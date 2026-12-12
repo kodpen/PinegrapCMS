@@ -294,7 +294,8 @@
     // space), its computed `maxWidth`, `display`, `position` and `tag`,
     // against the canvas' box `page`; `zoom` is canvas px per page px.
     // 'box' when it is the content box; 'into' when its children are looked
-    // at (as wide as the canvas, or centred without a max-width under it);
+    // at (as wide as the canvas, centred without a max-width under it, or
+    // display:contents);
     // 'skip' when it and what it holds are passed by (not a block of the
     // page's flow, or narrower and off centre).
     function contentBoxCheck(item, page, zoom) {
@@ -304,7 +305,10 @@
         var display = String(item.display || 'block');
         var position = String(item.position || 'static');
         if (NOT_A_BOX.test(String(item.tag || '').toUpperCase())) return 'skip';
-        if (display === 'none' || display === 'contents' || /^(inline|table-)/.test(display)) return 'skip';
+        // A see-through wrapper (the editor's own, display:contents) has
+        // no box of its own: its children are the page's.
+        if (display === 'contents') return 'into';
+        if (display === 'none' || /^(inline|table-)/.test(display)) return 'skip';
         if (position === 'fixed' || position === 'absolute') return 'skip';
         var left = num(item.left, NaN), right = num(item.right, NaN);
         if (!(right - left > 0)) return 'skip';

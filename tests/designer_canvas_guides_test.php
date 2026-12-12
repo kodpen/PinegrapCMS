@@ -407,7 +407,8 @@ function test_canvas_guides_content_box_check()
 		. ' G.contentBoxCheck(it({ left: 400, right: 1040, maxWidth: "none", display: "grid" }), page, 1),'
 		. ' G.contentBoxCheck(it({ display: "grid" }), page, 1),'
 		. ' G.contentBoxCheck(it({ left: 0, right: 0 }), page, 1),'
-		. ' G.contentBoxCheck(null, page, 1)'
+		. ' G.contentBoxCheck(null, page, 1),'
+		. ' G.contentBoxCheck(it({ left: 0, right: 0, display: "contents" }), page, 1)'
 		. '];');
 
 	if ($res === null) {
@@ -433,6 +434,7 @@ function test_canvas_guides_content_box_check()
 	pg_assert_same('box', $res[16], 'a grid is a block of the flow');
 	pg_assert_same('skip', $res[17], 'no width');
 	pg_assert_same('skip', $res[18], 'nothing');
+	pg_assert_same('into', $res[19], 'a see-through wrapper is looked into');
 }
 
 // A computed grid-template-columns read as track widths in page px;
