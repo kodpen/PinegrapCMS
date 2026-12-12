@@ -74,7 +74,7 @@ function test_marketplace_map_card_header_folds_links_into_a_menu_on_a_phone()
 {
 	$card = marketplace_map_card_source();
 	pg_assert_same(1, substr_count($card, 'class="pg-button pg-button-quiet pg-button-sm" href='), 'one link button, drawn for each link');
-	pg_assert_true(strpos($card, 'class="d-none sm:d-flex') !== false, 'the link buttons show from 576 px');
+	pg_assert_true(strpos($card, 'class="d-none sm:d-contents"') !== false, 'the link buttons show from 576 px, in the same row as Send all now');
 	pg_assert_true(strpos($card, 'class="pg-menu-wrap sm:d-none"') !== false, 'the menu shows under 576 px');
 	pg_assert_true(strpos($card, 'mode=listings') === false && strpos($card, 'mode=repricing') === false, 'no link is written by hand beside the list');
 }

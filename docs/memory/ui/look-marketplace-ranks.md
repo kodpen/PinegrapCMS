@@ -16,8 +16,9 @@ description: SH10 (#9755): the Marketplaces and Marketplace Products screens' bu
 ## How are the views and filters drawn?
 - The views (Catalogue on …, Products in this shop, Listings) and the three filter rows are `nav.pg-seg.pg-list-seg` with `a.pg-seg-item` (`is-active`, `aria-current="true"`), the count as `.pg-seg-count` keeping `data-mp-count` for the script. They scroll sideways on a phone. `tests/returns_commission_names_test.php` counts the three filter rows.
 
-## What was left?
-- The Matched products card's four header actions still wrap onto three lines on a phone. Architect (2026-11-15, channel message 5044): not this step's, left.
+## How does the Matched products card's header fit a phone?
+- Its links to Marketplace Products (Products in this shop; Match in bulk with pictures, Listings, Repricing where the marketplace and the site have them) come from one list, `pg_marketplace_map_links()` (`includes/fn/marketplace_status.php`).
+- From 576 px they are quiet small buttons beside Send all now (`d-none sm:d-contents`, so they wrap with it); under 576 px they are the "More actions" `⋯` menu (`pg-menu-wrap sm:d-none`). The header is then the title and one row: Send all now and `⋯`. ES5 (#15039); `tests/marketplace_map_card_header_test.php`.
 - The status column's count list is SH2's recipe.
 
 Related: docs/memory/ui/look-shared-buttons.md, docs/memory/ui/look-list-title-settings-tile.md

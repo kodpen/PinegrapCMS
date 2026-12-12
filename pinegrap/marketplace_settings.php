@@ -2543,7 +2543,7 @@ if ($selected) {
 					<button type="submit" class="pg-button pg-button-quiet pg-button-sm"' . ($map_counts['all'] ? '' : ' disabled') . '>
 						<i class="bi bi-arrow-repeat" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Send all now')) . '</span></button>
 				</form>
-				<div class="d-none sm:d-flex flex-wrap gap-3">' . $map_buttons . '
+				<div class="d-none sm:d-contents">' . $map_buttons . '
 				</div>
 				<span class="pg-menu-wrap sm:d-none"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
 					<ul class="menu pg-menu-end">' . $map_menu . '

@@ -30,5 +30,4 @@ description: Ease round ER9 of the Marketplaces screen (#15039): what stopped sw
 - Owner and architect (2026-12-11): channel poll 110, message 1731, "Duraklatılmış açılsın, pencere sorsun", in the decisions list by #15125; the architect named the button after the one switch.
 
 ## What is left?
-- The Matched products card's header actions wrap onto three lines on a phone (`look-marketplace-ranks.md`).
 - The Pricing tab and the work cards were not part of this round.
