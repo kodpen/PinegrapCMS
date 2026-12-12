@@ -353,6 +353,37 @@ function pg_site_push_language($value)
 }
 
 /**
+ * The language a device's notice (a stock notice, an order's moment) is
+ * written in, from the subscription's page language: the language itself
+ * when lang() has a file for it, else its base language when that has one
+ * (a page marked "tr-TR" is told in Turkish, not in English), else as it
+ * was. Pure but for the default check.
+ *
+ * @param string        $language  the subscription's language, or ''
+ * @param callable|null $known     function (code): bool, a language file
+ *                                 exists; null asks pg_lang_source()
+ * @return string
+ */
+function pg_site_push_text_language($language, $known = null)
+{
+    $language = (string) $language;
+
+    if (!is_callable($known)) {
+        $known = function ($code) {
+            return function_exists('pg_lang_source') && (pg_lang_source($code) !== null);
+        };
+    }
+
+    if (($language === '') || (strpos($language, '-') === false) || $known($language)) {
+        return $language;
+    }
+
+    $base = strtolower(substr($language, 0, strpos($language, '-')));
+
+    return $known($base) ? $base : $language;
+}
+
+/**
  * The subscription a post carries, checked, or the reason it is refused:
  * endpoint (not https or not a known service), keys. Pure.
  *
@@ -1384,9 +1415,11 @@ function pg_site_push_sent_query($message_id, $subscription_id, $time)
 }
 
 /**
- * The statement for a failed push: the row waits again or is given up. A
- * row the worker read while the push was on its way was shown, so it is
- * left as it is (no row changes). Pure.
+ * The statement for a failed push: the row waits again or is given up, and
+ * its flight stamp goes (no push of it is on its way, so a wake brought by
+ * another message must not read it as unread). A row the worker read while
+ * the push was on its way was shown, so it is left as it is (no row
+ * changes). Pure.
  *
  * @param int $message_id
  * @param int $subscription_id
@@ -1397,7 +1430,7 @@ function pg_site_push_sent_query($message_id, $subscription_id, $time)
 function pg_site_push_retry_query($message_id, $subscription_id, $status, $next_at)
 {
     return array(
-        "UPDATE site_push_queue SET status = ?, attempts = attempts + 1, next_at = ? WHERE message_id = ? AND subscription_id = ? AND status = ?",
+        "UPDATE site_push_queue SET status = ?, attempts = attempts + 1, next_at = ?, sent_at = 0 WHERE message_id = ? AND subscription_id = ? AND status = ?",
         array(
             (string) (int) $status,
             (string) (int) $next_at,
@@ -1405,6 +1438,23 @@ function pg_site_push_retry_query($message_id, $subscription_id, $status, $next_
             (string) (int) $subscription_id,
             (string) PG_SITE_PUSH_WAITING,
         ),
+    );
+}
+
+/**
+ * The statement for a push its service held back (429): the row keeps
+ * waiting and loses its flight stamp, since no push of it is on its way.
+ * Pure.
+ *
+ * @param int $message_id
+ * @param int $subscription_id
+ * @return array  array(sql, params)
+ */
+function pg_site_push_grounded_query($message_id, $subscription_id)
+{
+    return array(
+        "UPDATE site_push_queue SET sent_at = 0 WHERE message_id = ? AND subscription_id = ? AND status = ?",
+        array((string) (int) $message_id, (string) (int) $subscription_id, (string) PG_SITE_PUSH_WAITING),
     );
 }
 
@@ -1550,6 +1600,9 @@ function pg_site_push_queue_run($budget_seconds = 10)
                     // Rows of this service already on their way are judged by
                     // their own answers; the later groups leave it.
                     $held[(string) $row['service']] = true;
+
+                    list($sql, $params) = pg_site_push_grounded_query($message_id, $subscription_id);
+                    db_q($sql, $params);
 
                     db_q("UPDATE site_push_queue AS q
                         INNER JOIN site_push_subscription AS s ON s.id = q.subscription_id
@@ -1709,8 +1762,9 @@ function pg_site_push_watch_take($kind, $record_id, $subscription_id, $bit, $las
 }
 
 /**
- * The subscriptions waiting for a record, with their language. Joined to the
- * subscription: a wait whose browser is gone reaches nobody.
+ * The subscriptions waiting for a record, with the language their notice is
+ * written in (pg_site_push_text_language()). Joined to the subscription: a
+ * wait whose browser is gone reaches nobody.
  *
  * @param int $kind
  * @param int $record_id
@@ -1722,11 +1776,19 @@ function pg_site_push_watchers($kind, $record_id)
         return array();
     }
 
-    return db_items("SELECT w.subscription_id, s.language
+    $rows = db_items("SELECT w.subscription_id, s.language
         FROM site_push_watch AS w
         INNER JOIN site_push_subscription AS s ON s.id = w.subscription_id
         WHERE w.kind = '" . (int) $kind . "' AND w.record_id = '" . (int) $record_id . "'
         ORDER BY w.subscription_id");
+
+    // The language the notice is written in: a regional page language
+    // ("tr-TR") has no file of its own and would be told in English.
+    foreach ($rows as $index => $row) {
+        $rows[$index]['language'] = pg_site_push_text_language((string) $row['language']);
+    }
+
+    return $rows;
 }
 
 /**
