@@ -102,6 +102,9 @@
 
     var state = {
         open: false,
+        // Set by the start's "Fix what is found": Send gathers the Studio's
+        // findings and asks with them; emptying the box drops it.
+        found: false,
         pageId: 0,
         loaded: false,
         loading: false,
@@ -197,6 +200,8 @@
     // sees it.
     var STARTS = [
         { key: 'fix', icon: 'bi-magic', label: 'start_fix', text: { selection: 'start_fix_selection', page: 'start_fix_page', site: 'start_fix_site' } },
+        // "Fix what is found": the Studio's own findings go with the words.
+        { key: 'found', icon: 'bi-bug', label: 'start_found', found: true, text: { selection: 'start_found_page', page: 'start_found_page', site: 'start_found_site' } },
         { key: 'page_details', icon: 'bi-card-text', label: 'start_page_details', text: { selection: 'start_page_details_page', page: 'start_page_details_page', site: 'start_page_details_site' } },
         { key: 'design_details', icon: 'bi-gear', label: 'start_design_details', full: true, text: { selection: 'start_design_details_text', page: 'start_design_details_text', site: 'start_design_details_text' } },
         { key: 'picture', icon: 'bi-image', label: 'start_picture', text: { selection: 'start_picture_selection', page: 'start_picture_page', site: 'start_picture_page' } }
@@ -313,6 +318,13 @@
             el.chips.addEventListener('click', function (e) {
                 var x = e.target.closest && e.target.closest('[data-unattach]');
 
+                if (e.target.closest && e.target.closest('[data-unfound]')) {
+                    state.found = false;
+                    drawChips();
+                    el.input.focus();
+                    return;
+                }
+
                 if (x) {
                     state.attachments.splice(parseInt(x.getAttribute('data-unattach'), 10), 1);
                     drawChips();
@@ -384,6 +396,11 @@
         // "@claude ..." / "@ai ..." at the start picks who answers.
         el.input.addEventListener('input', function () {
             var m = /^\s*[@\/](claude|ai)\b/i.exec(el.input.value);
+
+            if (state.found && !el.input.value.trim()) {
+                state.found = false;
+                drawChips();
+            }
 
             if (m) {
                 var agent = m[1].toLowerCase();
@@ -617,13 +634,20 @@
         }).join('') + '</div>';
     }
 
+    // The chip saying the Studio's findings go with the request; its x
+    // leaves them out.
+    function foundChip() {
+        return '<div class="sd-ai-atts"><span class="sd-ai-att sd-ai-att-found"><span class="bi bi-bug" aria-hidden="true"></span><span class="sd-ai-att-name">' + esc(t('found_chip')) + '</span>' +
+            '<button type="button" class="sd-ai-att-x" data-unfound="1" aria-label="' + esc(t('attach_remove', { name: t('found_chip') })) + '"><span class="bi bi-x-lg" aria-hidden="true"></span></button></span></div>';
+    }
+
     function drawChips() {
         if (!el.chips) {
             return;
         }
 
-        el.chips.innerHTML = chipsHtml(state.attachments, true);
-        el.chips.hidden = !state.attachments.length;
+        el.chips.innerHTML = chipsHtml(state.attachments, true) + (state.found ? foundChip() : '');
+        el.chips.hidden = !state.attachments.length && !state.found;
         el.form.classList.toggle('sd-ai-waiting-upload', state.attachments.some(function (a) { return a.uploading; }));
     }
 
@@ -992,13 +1016,45 @@
             return;
         }
 
-        ask({
+        var fields = {
             scope: state.scope,
             node_id: tgt ? tgt.id : '',
             agent: state.agent,
             prompt: prompt,
             attachments: state.attachments.map(function (a) { return { kind: a.kind, id: a.id }; })
-        }, true);
+        };
+
+        if (!state.found) {
+            ask(fields, true);
+            return;
+        }
+
+        // "Fix what is found": the canvas's findings go along; the site adds
+        // its own and names them F1, F2, ... The size is the canvas's.
+        state.sending = true;
+        drawSending();
+        foundOnCanvas().then(function (list) {
+            var size = (state.scope !== 'site' && typeof b.size === 'function') ? b.size() : null;
+
+            state.sending = false;
+            fields.fix = 1;
+            fields.findings_json = JSON.stringify(list);
+            fields.size = size ? size.key : '';
+            ask(fields, true);
+        });
+    }
+
+    // What the Studio's own checks find on the canvas: the Accessibility
+    // view's faults and the Publish check's canvas audit. Never fails: a
+    // check that cannot run gives nothing.
+    function foundOnCanvas() {
+        var b = bridge();
+
+        if (typeof b.findings !== 'function') {
+            return Promise.resolve([]);
+        }
+
+        return Promise.resolve().then(function () { return b.findings(); }).catch(function () { return []; });
     }
 
     // Asks: from the box (clear the box once it is taken) or from "Go on"
@@ -1027,6 +1083,7 @@
                 el.input.value = '';
                 el.form.classList.remove('sd-ai-typed');
                 state.attachments = [];
+                state.found = false;
                 drawChips();
             }
 
@@ -2146,7 +2203,7 @@
     // Page and design details, then what the proposal places and the words
     // its finds replace (each with its hits), one line each.
     function drawDetails(p) {
-        return (p.details || []).concat(p.places || []).map(function (d) {
+        return (p.fixes || []).concat(p.details || [], p.places || []).map(function (d) {
             var vals = (d.values || []).map(function (v) { return v.label + ': ' + v.value; }).join(' · ');
 
             return '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(d.line) +
@@ -2772,7 +2829,11 @@
     function startRow(key) {
         starts().forEach(function (row) {
             if (row.key === key) {
-                el.input.value = t(row.text[state.scope] || row.text.page) + ' ';
+                var size = (row.found && state.scope !== 'site' && typeof bridge().size === 'function') ? bridge().size() : null;
+
+                el.input.value = (size ? t('start_found_size', { size: size.label }) : t(row.text[state.scope] || row.text.page)) + ' ';
+                state.found = !!row.found;
+                drawChips();
                 el.form.classList.add('sd-ai-typed');
                 el.input.focus();
                 el.input.setSelectionRange(el.input.value.length, el.input.value.length);

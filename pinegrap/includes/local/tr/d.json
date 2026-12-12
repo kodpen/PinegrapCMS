@@ -1898,6 +1898,7 @@
     "daily software update check received an invalid response from the software update server, so it is not known if there is a software update available": "günlük yazılım güncelleme denetimi yazılım güncelleme sunucusundan geçersiz bir yanıt aldı; bu yüzden bir yazılım güncellemesi olup olmadığı bilinmiyor",
     "daily-bake": "gunun-firini",
     "damaged, broken, faulty, replace": "hasarlı, kırık, kusurlu, değişim",
+    "dark": "koyu",
     "dashboard, widget, card style, backdrop, refresh, reset widgets, welcome": "dashboard, widget, card style, backdrop, refresh, reset widgets, welcome, panel, panel ekranı, panel ekrani, gösterge paneli, gosterge paneli, pano, bileşen, bilesen, kart tarzı, kart tarzi, arka plan, arkaplan, yenileme, yenile, sıfırla, sifirla, karşılama, karsilama",
     "data edit buttons": "veri düzenleme düğmeleri",
     "data is the flow: an object of name, nodes, edges, notes (or template and answers) and channel_id.": "data akışın kendisidir: name, nodes, edges, notes (ya da template ve answers) ve channel_id içeren bir nesne.",

@@ -65,6 +65,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_recipe.php');
 // The server's check of the page a proposal leaves.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_browser.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_fix.php');
 // The permission an assistant's application lacks for page work, said and
 // given where the assistant is chosen.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
@@ -2561,7 +2562,7 @@ function pg_design_ai_op_fields($op)
         $op[$key] = implode(' ', $words);
     }
 
-    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'name', 'find', 'replace', 'match_case', 'whole_word', 'regex', 'block', 'component', 'library', 'variant') as $key) {
+    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'name', 'find', 'replace', 'match_case', 'whole_word', 'regex', 'block', 'component', 'library', 'variant', 'finding') as $key) {
         if (isset($op[$key]) && !is_scalar($op[$key])) {
             return array('op' => $op, 'error' => $key . ': a string, not a list or an object.');
         }
@@ -3708,7 +3709,10 @@ function pg_design_ai_ask_scope($scope, $node_id)
  *                    mode go_on (its list and transcript go along, its words
  *                    are asked again) or again (asked afresh);
  *                    attachments [{kind file|folder, id}] (a request taken
- *                    up without any keeps those of the one it takes up)
+ *                    up without any keeps those of the one it takes up);
+ *                    fix (asked as "Fix what is found") with findings_json
+ *                    (the Studio's findings, pg_design_ai_fix_clean()) and
+ *                    size (pg_design_ai_fix_size())
  * @return array ok, error, request (pg_design_ai_request_present())
  */
 function pg_design_ai_ask($user, $args)
@@ -3870,6 +3874,18 @@ function pg_design_ai_ask($user, $args)
         $list = $attached['attachments'];
         pg_design_ai_work_change($id, function ($work) use ($list) {
             $work['attachments'] = $list;
+
+            return $work;
+        });
+    }
+
+    // "Fix what is found": the Studio's findings and the site's own, kept
+    // for the brief and the proposal's lines.
+    if (!empty($args['fix'])) {
+        $fix = pg_design_ai_fix_number(pg_design_ai_fix_clean(array_merge(pg_design_ai_fix_clean((string) ($args['findings_json'] ?? '')), pg_design_ai_fix_site_findings($tree, $page))));
+        $fix['size'] = pg_design_ai_fix_size($args['size'] ?? '');
+        pg_design_ai_work_change($id, function ($work) use ($fix) {
+            $work['fix'] = $fix;
 
             return $work;
         });
@@ -4281,6 +4297,14 @@ function pg_design_ai_proposal_create($args)
         return $fail(lang('The page could not be read.'));
     }
 
+    // A request for one screen size writes that size's values only.
+    $fix = pg_design_ai_fix_of($request);
+    $size_refusal = $fix ? pg_design_ai_fix_size_refusal($ops, $fix['size'] ?? '', pg_design_ai_css_of_node(pg_design_ai_css_node_find($base))) : '';
+
+    if ($size_refusal !== '') {
+        return $fail($size_refusal, -1, 'design_op_invalid');
+    }
+
     $result = pg_design_ai_apply_ops($base, $ops);
 
     if (!$result['ok']) {
@@ -4298,6 +4322,12 @@ function pg_design_ai_proposal_create($args)
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
         'check' => pg_design_ai_check($base, $result['tree']));
+
+    // The findings it names, for the card's lines.
+    if ($fix) {
+        $steps['fixes'] = pg_design_ai_fix_steps($fix, $ops);
+    }
+
     $node_id = mb_substr(trim((string) ($args['node_id'] ?? ($request ? $request['node_id'] : ''))), 0, 64);
 
     // A request for the whole site names no element; its proposal for a
@@ -4380,6 +4410,8 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'component_id' => $component_id,
         // Page details and design details, one line each (board B3).
         'details'     => pg_design_ai_details_present(is_array($ops) ? $ops : array()),
+        // "Fix what is found": the findings it fixes and the size it writes.
+        'fixes'       => pg_design_ai_fix_present($steps['fixes'] ?? null),
         // A component placed and the words a replace_text_many finds: one
         // line each, the hits counted before Apply.
         'places'      => pg_design_ai_place_present($steps['placed'] ?? array(), $steps['hits'] ?? array()),
@@ -4592,7 +4624,7 @@ function pg_design_ai_ops_words_only($ops)
             continue;
         }
 
-        if (($name !== 'update') || !array_key_exists('text', $op) || array_diff(array_keys($op), array('op', 'node', 'text'))) {
+        if (($name !== 'update') || !array_key_exists('text', $op) || array_diff(array_keys($op), array('op', 'node', 'text', 'finding'))) {
             return false;
         }
     }
@@ -5619,6 +5651,11 @@ function pg_design_ai_tools($row = null)
         $tools = array_merge($tools, pg_design_ai_console_tools(), array(pg_design_ai_picture_tool()));
     }
 
+    // A request asked as "Fix what is found": each change names its finding.
+    if (pg_design_ai_fix_of($row)) {
+        $tools = pg_design_ai_fix_tools($tools);
+    }
+
     if (!is_array($row) || !pg_design_ai_is_site_request($row)) {
         return $tools;
     }
@@ -6248,6 +6285,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         $op = array('op' => 'update', 'node' => $drawn['node'], 'attrs' => $attrs);
     } else {
         $op = pg_design_ai_tool_op($name, $args);
+
+        if (!isset($op['error']) && isset($args['finding']) && is_scalar($args['finding']) && ((string) $args['finding'] !== '')) {
+            $op['finding'] = mb_substr((string) $args['finding'], 0, 8);
+        }
     }
 
     if (isset($op['error'])) {
@@ -7766,6 +7807,12 @@ function pg_design_ai_editor_config($user)
             'start_picture_page'      => lang('Make a picture for the main picture of this page in the Artifact Canvas: use the attached picture and write the headline over it.'),
             'more'                => lang('More'),
             // The start's link and the sentence a recipe's row writes.
+            // "Fix what is found" (SA13): the Studio's findings as a request.
+            'start_found'         => lang('Fix what is found'),
+            'start_found_page'    => lang('Fix what the Studio\'s checks found on this page.'),
+            'start_found_site'    => lang('Fix what the Studio\'s checks found on this page, then on the other pages of this design.'),
+            'start_found_size'    => lang('Fix what the Studio\'s checks found on this page, for the {size} size only.'),
+            'found_chip'          => lang('The Studio\'s findings go with it'),
             'recipes_link'        => lang('Recipes: how a good page is made'),
             'recipe_use'          => lang('Follow the recipe “{title}” on this page.'),
             // The start's wide row: the box's text as the site's description.

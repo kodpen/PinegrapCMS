@@ -89,7 +89,7 @@ function pg_design_ai_work_path($id)
  */
 function pg_design_ai_work_read($id)
 {
-    $work = array('lines' => array(), 'transcript' => null, 'continues' => 0, 'before' => null, 'continued_by' => 0, 'attachments' => array());
+    $work = array('lines' => array(), 'transcript' => null, 'continues' => 0, 'before' => null, 'continued_by' => 0, 'attachments' => array(), 'fix' => null);
     $path = pg_design_ai_work_path($id);
 
     if (((int) $id <= 0) || !is_file($path)) {
@@ -865,6 +865,11 @@ function pg_design_ai_work_brief($row)
 
     if (function_exists('pg_design_ai_attach_brief')) {
         $parts = array_merge($parts, pg_design_ai_attach_brief((array) $work['attachments']));
+    }
+
+    // "Fix what is found": the findings, and the size it is asked for.
+    if (function_exists('pg_design_ai_fix_brief')) {
+        $parts = array_merge($parts, pg_design_ai_fix_brief(isset($work['fix']) && is_array($work['fix']) ? $work['fix'] : null));
     }
 
     return $parts;

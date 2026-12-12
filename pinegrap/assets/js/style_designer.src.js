@@ -106224,6 +106224,47 @@ const StyleDesigner = (function () {
     // put a proposed tree in place of the tab's own - as a single undo step,
     // so Ctrl+Z takes the whole proposal back and nothing is saved until the
     // page is published.
+    // What the Studio's own checks find on the page as the canvas holds
+    // it, for the Assistant's "Fix what is found": the Publish check's
+    // canvas audit (validateTree()) and the Accessibility view's faults
+    // (PGA11yReader over the canvas, as the view reads it). Each finding is
+    // { source, code, text, node }; the site words and numbers them.
+    function _sdAiA11yWords(code) {
+        return {
+            a11y_heading_order: _sdT('A heading level is skipped'),
+            a11y_img_alt: _sdT('Picture') + ' · ' + _sdT('no text'),
+            a11y_link_name: _sdT('Link · no name'),
+            a11y_button_name: _sdT('Button · no name'),
+            a11y_form_label: _sdT('Field · no label'),
+            a11y_frame_title: _sdT('Frame · no title')
+        }[code] || code;
+    }
+    function _sdAiFindings() {
+        var out = [];
+        try {
+            validateTree(tree).forEach(function (i) {
+                out.push({ source: 'audit', code: i.rule, text: (i.nodeLabel ? i.nodeLabel + ': ' : '') + i.label, node: (i.node && i.node._id) ? i.node._id : '' });
+            });
+        } catch (e) { /* the audit gives nothing */ }
+        var doc = canvasDoc;
+        if (!doc || !doc.body || !_sdPartUrls('accessview')) return Promise.resolve(out);
+        return _sdPartLoad('accessview').then(function () {
+            var R = window.PGA11yReader;
+            var win = doc.defaultView;
+            if (!R || !win) return out;
+            var r = R.read(R.fromDom(doc.body, {
+                skip: function (el) { return !el.hasAttribute('data-sd-id') && /(^|\s)sd-/.test(el.getAttribute('class') || '') && !el.querySelector('[data-sd-id]'); },
+                hidden: function (el) { var cs = win.getComputedStyle(el); return !!cs && (cs.display === 'none' || cs.visibility === 'hidden'); }
+            }));
+            [].concat(r.headings, r.pictures, r.controls).forEach(function (f) {
+                if (!f || !f.fault) return;
+                var text = _sdAiA11yWords(f.fault);
+                out.push({ source: 'access', code: f.fault, text: text + (f.text ? ' (' + String(f.text).slice(0, 60) + ')' : ''), node: f.node || '' });
+            });
+            return out;
+        }).catch(function () { return out; });
+    }
+
     function _sdAiBridge() {
         return {
             tree: function () { return tree; },
@@ -106289,6 +106330,15 @@ const StyleDesigner = (function () {
             // The Console list's newest rows (at most `max`), as the
             // assistant's console_read gives them: level, message, place
             // (file and line), repeat count.
+            // The canvas's screen size for "Fix what is found": key and
+            // label, null at Full width (every size).
+            size: function () {
+                var sizes = { 375: ['xs', _sdT('Mobile (XS)')], 576: ['sm', _sdT('Small (SM)')], 768: ['md', _sdT('Tablet (MD)')], 992: ['lg', _sdT('Laptop (LG)')], 1200: ['xl', _sdT('Desktop (XL)')] };
+                var b = document.querySelector('#sd-bp-bar .sd-bp-btn.active:not(.sd-bp-mail)');
+                var one = b ? sizes[parseInt(b.dataset.w, 10) || 0] : null;
+                return one ? { key: one[0], label: one[1] } : null;
+            },
+            findings: function () { return _sdAiFindings(); },
             consoleRows: function (max) {
                 return _sdConsoleRows.slice(-(parseInt(max, 10) || 60)).map(function (r) {
                     return { level: r.level, text: r.text, place: _sdConsolePlace(r.url, r.line), n: r.n || 1 };
