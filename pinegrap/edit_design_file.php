@@ -237,20 +237,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                     <input type="hidden" name="id" value="' . h($id) . '"><input type="hidden" name="from" value="' . h($from) . '">
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                     ' . pg_design_file_form_layout(
-                        '
-                            <div class="card my-7">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('File name') . '
-                                </h2>
-                                <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-12 my-3">
-                                            <label for="name" class="form-label">' . lang('File Name') . '</label>
-                                            <input value="' . h($file_name) . '" type="text" name="name" id="name" class="form-control" maxlength="100"/>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>' . pg_design_file_form_description_card($file_description),
+                        pg_design_file_form_description_card($file_description, false, $file_name, 100),
                         pg_design_file_form_summary_card($output_thumbnail, $summary_rows)
                         . pg_design_file_form_access_card(select_folder($file_folder), array('design' => true, 'theme' => $theme_row)),
                         '
