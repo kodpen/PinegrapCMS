@@ -9,7 +9,8 @@ module: booking_links
 - The same row and user give the same code for ever: the link cannot be renewed by itself (architect, agent channel message 6553). A row given to another user gets another code.
 
 ## Who can be booked through a link?
-- `pg_booking_link_member($code)` reads the row the code's id names (`pg_booking_link_staff_row()`, user joined, contact's name only) and `pg_booking_link_member_pick()` (pure) returns it only when the code is right and `pg_booking_link_bookable()`: switched on, user exists below role 3, at least one service. Every other case is null, so the page gives a wrong code and a member out of booking the same 404.
+- `pg_booking_link_member($code)` reads the row the code's id names (`pg_booking_link_staff_row()`, user joined, contact's name only) and `pg_booking_link_member_pick()` (pure) returns it only when the code is right and `pg_booking_link_bookable()`: switched on, user exists below role 3 and is not disabled, at least one service.
+- A disabled account (`user_disabled_at`, `core/user-disabled.md`) has no working link: before the booking messages hunt a member who left kept theirs. Every other case is null, so the page gives a wrong code and a member out of booking the same 404.
 
 ## Which services does a link offer?
 - `pg_booking_link_services($services, $member)` (pure): the bookable services of `pg_booking_widget_data()` the member's `service_ids` hold, without a deposit (`pg_booking_deposit_due()` not null is left out, architect message 6554). A service taken from the member leaves the link at once. `pg_booking_link_service()` picks one by id.

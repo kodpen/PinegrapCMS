@@ -16,6 +16,7 @@ module: booking_agenda
 
 ## What does a move made in the calendar do?
 - Nothing to the booking: its time changes only on the agenda and the manage page. `ws_calsync_moves()` is called a second time with the bookings map; each move found drops the event's `written` hash, so the same run writes the booking's time back.
+- A booking event deleted there is written back too: `ws_calsync_deleted()` (pure) finds the written events read back as gone (Google cancelled, Graph removed); the same run writes them again and the bell says "Booking #N was deleted in your calendar and written back: it still stands". Before this hunt the event stayed deleted while the booking stood.
 - `pg_booking_calendar_refused()` writes one panel bell row (`notifications`, action `booking_refused`, `target_user_id`, `reference_id` = booking id) "The move of booking #N in your calendar was not kept", opening `edit_booking.php?id=N`. Not a `ws_inbox` line: that table has no column to name a booking.
 
 ## What about busy times?

@@ -75,6 +75,9 @@ function test_booking_link_wrong_code_and_member_out_of_booking_are_one_answer()
 	pg_assert_same(null, pg_booking_link_member_pick($code, _booking_links_test_member(array('user_role' => 3)), $key), 'a user of role 3 cannot be staff');
 	pg_assert_same(null, pg_booking_link_member_pick($code, _booking_links_test_member(array('user_id' => 0)), $key), 'a deleted user');
 	pg_assert_same(null, pg_booking_link_member_pick($code, _booking_links_test_member(array('service_ids' => '[]')), $key), 'no services left');
+	pg_assert_same(null, pg_booking_link_member_pick($code, _booking_links_test_member(array('user_disabled_at' => 1790000000)), $key), 'a disabled account');
+	$enabled = _booking_links_test_member(array('user_disabled_at' => 0));
+	pg_assert_same($enabled, pg_booking_link_member_pick($code, $enabled, $key), 'an enabled account');
 }
 
 function test_booking_link_services_follow_the_member()
