@@ -30,8 +30,8 @@ function test_email_campaign_form_editable_fields()
 		'reply_email_address' => 'b@example.com',
 	));
 	pg_assert_contains(lang('Sender'), $html, 'from card title');
-	pg_assert_contains('value="Shop &lt;A&gt;" type="text" class="form-control" id="from_name" name="from_name"', $html, 'from name input');
-	pg_assert_contains('value="a@example.com" type="text" class="form-control" id="from_email_address" name="from_email_address"', $html, 'from address input');
+	pg_assert_contains('value="Shop &lt;A&gt;" type="text" class="pg-input" id="from_name" name="from_name"', $html, 'from name input');
+	pg_assert_contains('value="a@example.com" type="text" class="pg-input" id="from_email_address" name="from_email_address"', $html, 'from address input');
 	pg_assert_contains('id="reply_email_address" name="reply_email_address"', $html, 'reply-to input');
 
 	$html = pg_email_campaign_purpose_card('commercial');
@@ -73,7 +73,7 @@ function test_email_campaign_form_schedule_card_gate()
 
 	$html = pg_email_campaign_schedule_card('0000-00-00 00:00:00', false, true);
 	pg_assert_contains(lang('When to send'), $html, 'card title');
-	pg_assert_contains('<input value="" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />', $html, 'zero start time is blank');
+	pg_assert_contains('<input value="" type="text" maxlength="19" class="pg-input" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />', $html, 'zero start time is blank');
 	pg_assert_contains('datetimepicker_options', $html, 'picker options printed');
 }
 
@@ -129,7 +129,7 @@ function test_email_campaign_form_screens_use_the_layout()
 	}
 
 	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
-	pg_assert_contains('<label class="form-label" for="status">', $edit, 'the status select has a visible label');
+	pg_assert_contains('<label class="form-label pg-field-label" for="status">', $edit, 'the status select has a visible label');
 }
 
 // New campaign refuses on its own form (#10086): the refusals are listed

@@ -388,9 +388,9 @@ pg_page_shell(
                             ' . $output_contact_groups . '
                         </div>
                         <div class="col-12 md:col-6 my-3">
-                            <label class="form-label" for="entered_email_address">' . lang('Also send message to the following e-mail address') . '</label>
-                            <input type="text" class="form-control" id="entered_email_address" name="entered_email_address" maxlength="100" inputmode="email" data-inputmask-alias="email" value="' . h($entered_email_address) . '" aria-describedby="entered_email_address_help">
-                            <div class="form-text" id="entered_email_address_help">' . lang('One address, such as your own to see the message arrive.') . '</div>
+                            <label class="form-label pg-field-label" for="entered_email_address">' . lang('Also send message to the following e-mail address') . '</label>
+                            <input type="text" class="pg-input" id="entered_email_address" name="entered_email_address" maxlength="100" inputmode="email" data-inputmask-alias="email" value="' . h($entered_email_address) . '" aria-describedby="entered_email_address_help">
+                            <div class="pg-field-help" id="entered_email_address_help">' . lang('One address, such as your own to see the message arrive.') . '</div>
                         </div>'
                     ) . pg_email_campaign_from_card($posted ? array(
                         'from_name' => $_POST['from_name'],

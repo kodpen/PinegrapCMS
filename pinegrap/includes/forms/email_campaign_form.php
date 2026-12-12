@@ -179,9 +179,9 @@ function pg_email_campaign_from_card($values, $readonly = false)
         if ($readonly) {
             $fields[$name] = '<p>' . h($values[$name]) . '</p>';
         } elseif ($name == 'from_name') {
-            $fields[$name] = '<input value="' . h($values[$name]) . '" type="text" class="form-control" id="from_name" name="from_name" maxlength="100" />';
+            $fields[$name] = '<input value="' . h($values[$name]) . '" type="text" class="pg-input" id="from_name" name="from_name" maxlength="100" />';
         } else {
-            $fields[$name] = '<input value="' . h($values[$name]) . '" type="text" class="form-control" id="' . $name . '" name="' . $name . '" maxlength="100"' . (($name == 'from_email_address') ? ' required' : '') . ' inputmode="email" data-inputmask-alias="email"/>';
+            $fields[$name] = '<input value="' . h($values[$name]) . '" type="text" class="pg-input" id="' . $name . '" name="' . $name . '" maxlength="100"' . (($name == 'from_email_address') ? ' required' : '') . ' inputmode="email" data-inputmask-alias="email"/>';
         }
     }
 
@@ -189,7 +189,7 @@ function pg_email_campaign_from_card($values, $readonly = false)
     $label = function ($for, $text) use ($readonly) {
         return $readonly
             ? '<div class="form-label">' . $text . '</div>'
-            : '<label class="form-label" for="' . $for . '">' . $text . '</label>';
+            : '<label class="form-label pg-field-label" for="' . $for . '">' . $text . '</label>';
     };
 
     return pg_email_campaign_card(
@@ -269,15 +269,15 @@ function pg_email_campaign_schedule_card($start_time, $readonly = false, $enable
         }
 
         $field =
-            '<input value="' . $value . '" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />
-            <div class="form-text" id="start_time_help">' . $help . '</div>
+            '<input value="' . $value . '" type="text" maxlength="19" class="pg-input" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />
+            <div class="pg-field-help" id="start_time_help">' . $help . '</div>
             ' . get_date_time_picker_format() . pg_fields_script();
     }
 
     return pg_email_campaign_card(
         lang('When to send'),
         '<div class="col-12 my-3">
-            ' . ($readonly ? '<div class="form-label">' . lang('Date and time to send') . '</div>' : '<label class="form-label" for="start_time">' . lang('Date and time to send') . '</label>') . '
+            ' . ($readonly ? '<div class="form-label">' . lang('Date and time to send') . '</div>' : '<label class="form-label pg-field-label" for="start_time">' . lang('Date and time to send') . '</label>') . '
             ' . $field . '
         </div>');
 }
