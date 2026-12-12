@@ -29,8 +29,10 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `event-tickets-*`: 10 files; start at `event-tickets.md`.
 - `express-order-*`: 9 files.
 - `gift-card-*`: 11 files; start at `gift-card-overview.md`.
+- `marketplace-order-*`: 6 files.
 - `order-cancel-*`: 8 files.
 - `order-completion-*`: 10 files; start at `order-completion.md`.
+- `order-report-*`: 6 files.
 - `order-returns-*`: 15 files; start at `order-returns.md`.
 - `order-screen-*`: 8 files.
 - `orders-list-*`: 9 files.

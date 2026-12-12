@@ -1053,6 +1053,7 @@
 - toolbar-phone-fit.md: Toolbar filter forms capped to the bar (.pg-toolbar-filter), Edit Comment / Edit Theme File facts in the grow slot, Subscriptions date range wrapping at 375 px (#4264)
 - tour-auto-start-first-click.md: A guided tour opens on its own only while nobody has clicked or typed on the page: the touched flag in pg_tour.js, why (#12594), and the explorer tour's start without a pause
 - tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119) [decision: here]
+- translations-hunt.md: Bug hunt of the Translations screen, the glossary, the translation update runs and the translations API (2026-12-12, PR #15135): what was fixed, what read clean, what was left
 - translations-screen-activity.md: Translations screen "Activity" tab (TS4): the table of a language's updates, the filter, the drawer with failed texts and reasons, "Try again with the failed ones" with the fallback, "Stop"
 - translations-screen-automation.md: Translations screen automation (TS4): the automation line under the head, the dialog "Automation for <language>" that saves the engine, fallback and Translate on save, and the progress card
 - translations-screen-csv-import.md: Translations screen's Import CSV: which rows of a file are written, which are left as they are (unchanged), and what the import notice counts
