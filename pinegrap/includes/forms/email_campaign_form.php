@@ -209,6 +209,24 @@ function pg_email_campaign_from_card($values, $readonly = false)
 }
 
 /**
+ * A value row (Design examples › Value rows): an icon tile, the row's name
+ * and what it holds in one line, for a value that is read, not changed.
+ *
+ * @param string $tone  icon tile tone (pg-tone-<tone>)
+ * @param string $icon  Bootstrap icon class
+ * @param string $name  translated name, escaped here
+ * @param string $line  the value as HTML, already escaped
+ * @return string
+ */
+function pg_email_campaign_value_row($tone, $icon, $name, $line)
+{
+    return '<div class="pg-value-row">'
+        . '<span class="pg-icon-tile pg-tone-' . h($tone) . '" aria-hidden="true"><i class="bi ' . h($icon) . '"></i></span>'
+        . '<span class="pg-value-row-text"><span class="pg-value-row-name">' . h($name) . '</span><span class="pg-value-row-line text-break">' . $line . '</span></span>'
+        . '</div>';
+}
+
+/**
  * The 'When to send' card with the start time, printed only when the
  * e-mail campaign job runs on the server (else a campaign is sent by hand).
  *
@@ -217,9 +235,12 @@ function pg_email_campaign_from_card($values, $readonly = false)
  * @param bool|null $enabled     null asks email_campaign_job_enabled()
  * @param string|null $typed     text the field shows as it was typed (a
  *                               refused send time), instead of $start_time
+ * @param bool      $waits       New Campaign: says the time waits for Status
+ *                               "Ready to Send" (a new campaign is stored
+ *                               paused)
  * @return string
  */
-function pg_email_campaign_schedule_card($start_time, $readonly = false, $enabled = null, $typed = null)
+function pg_email_campaign_schedule_card($start_time, $readonly = false, $enabled = null, $typed = null, $waits = false)
 {
     if ($enabled === null) {
         $enabled = email_campaign_job_enabled();
@@ -241,9 +262,15 @@ function pg_email_campaign_schedule_card($start_time, $readonly = false, $enable
         }
     } else {
         $value = is_string($typed) ? h($typed) : prepare_form_data_for_output($start_time, 'date and time');
+        $help = lang('Leave blank to send as soon as possible.');
+
+        if ($waits) {
+            $help .= ' ' . lang('Nothing goes out before Status is set to Ready to Send on the next screen.');
+        }
+
         $field =
-            '<input value="' . $value . '" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime />
-            <div class="form-text">' . lang('Leave blank to send as soon as possible.') . '</div>
+            '<input value="' . $value . '" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />
+            <div class="form-text" id="start_time_help">' . $help . '</div>
             ' . get_date_time_picker_format() . pg_fields_script();
     }
 

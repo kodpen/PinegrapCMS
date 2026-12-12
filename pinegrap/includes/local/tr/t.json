@@ -5192,6 +5192,7 @@
     "The group's products to pick from (options of a select)": "Grubun seçilebilen ürünleri (bir seçim listesinin seçenekleri)",
     "The group's products to pick from (product_id) — catalog_item_view": "Grubun seçilebilen ürünleri (product_id) — catalog_item_view",
     "The groups changed in the meantime and the list has been loaded again. Try the move once more.": "Gruplar bu arada değişti ve liste yeniden yüklendi. Taşımayı bir kez daha deneyin.",
+    "The groups were chosen when the campaign was created; a contact in an excluded group does not get it.": "Gruplar kampanya oluşturulurken seçildi; hariç tutulan bir gruptaki kişi iletiyi almaz.",
     "The guest": "Konuk",
     "The guest link could not be made.": "Misafir bağlantısı oluşturulamadı.",
     "The guest link no longer works.": "Misafir bağlantısı artık çalışmıyor.",

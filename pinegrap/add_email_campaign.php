@@ -311,9 +311,9 @@ while ($row = mysqli_fetch_assoc($result)) {
             $output_contact_group_rows .=
                 '<tr>
                     <td id="contact_group_name_' . $id . '">' . pg_email_campaign_group_label($name, $counts['total'], $counts['opted_in']) . '</td>
-                    <td class="text-center"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="ignored" aria-labelledby="contact_group_name_' . $id . ' contact_group_ignore"' . $checked('ignored') . ' /></div></td>
-                    <td class="text-center"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="included" aria-labelledby="contact_group_name_' . $id . ' contact_group_include"' . $checked('included') . ' /></div></td>
-                    <td class="text-center"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="excluded" aria-labelledby="contact_group_name_' . $id . ' contact_group_exclude"' . $checked('excluded') . ' /></div></td>
+                    <td class="text-center" data-label="' . h(lang('Ignore')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="ignored" aria-labelledby="contact_group_name_' . $id . ' contact_group_ignore"' . $checked('ignored') . ' /></div></td>
+                    <td class="text-center" data-label="' . h(lang('Include')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="included" aria-labelledby="contact_group_name_' . $id . ' contact_group_include"' . $checked('included') . ' /></div></td>
+                    <td class="text-center" data-label="' . h(lang('Exclude')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="excluded" aria-labelledby="contact_group_name_' . $id . ' contact_group_exclude"' . $checked('excluded') . ' /></div></td>
                 </tr>';
         }
     }
@@ -324,7 +324,7 @@ if ($output_contact_group_rows != '') {
     $output_contact_groups =
         '<p class="pg-field-help mt-0" id="contact_groups_help">' . lang('Mark Include for each group that gets the message; Exclude keeps a group\'s contacts out even when they are in an included group.') . '</p>
         <div class="mb-3">
-            <table class="table" aria-describedby="contact_groups_help">
+            <table class="table pg-campaign-groups" aria-describedby="contact_groups_help">
                 <thead>
                     <tr>
                         <th scope="col"><span class="visually-hidden">' . lang('Contact Group') . '</span></th>
@@ -406,7 +406,9 @@ pg_page_shell(
                         $posted ? $start_time['value'] : '',
                         false,
                         null,
-                        ($posted && ($start_time['error'] !== '')) ? pg_email_campaign_posted_text($_POST, 'start_time') : null
+                        ($posted && ($start_time['error'] !== '')) ? pg_email_campaign_posted_text($_POST, 'start_time') : null,
+                        // Create stores the campaign paused.
+                        true
                     )
                         . pg_email_campaign_purpose_card(($posted && ($_POST['purpose'] !== null)) ? $_POST['purpose'] : 'commercial'),
                     '<button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1  btn-solid theme-success "><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
