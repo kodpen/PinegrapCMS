@@ -194,6 +194,7 @@
 - decisions-made-product-210.md: Decisions made, product part 210 (2026-12-11): the voice message tool is closed to an AI app connected by sign-in; the connector form waits for Anthropic's answer on the URL pattern
 - decisions-made-product-211.md: Decisions made, product part 211 (2026-12-11): the Product screen's cards are reordered and renamed by the ease round ER1; no right for orders alone is added
 - decisions-made-product-212.md: Decisions made, product part 212 (2026-12-11): a cancelled order's gift card e-mail that has not gone out is stopped, and set up again when the order is restored; gift_cards.email_campaign_id
+- decisions-made-product-213.md: Decisions made, product part 213 (2026-12-12): a new marketplace account still starts paused; the Connect dialog's last step says so and offers to switch the marketplace on
 - decisions-made-product-22.md: Decisions list, product part 22 (2026-11-01 evening on): the panel's own table driver replacing DataTables
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video

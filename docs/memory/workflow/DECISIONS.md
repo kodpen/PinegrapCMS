@@ -225,7 +225,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-15.md: May a transfer, payment or expense take a cash till below zero? (#4460)
 - decisions-made-product-150.md: How does the bar of the System Status gauge move? (owner, 2026-12-02, said to the architect)
 - decisions-made-product-150.md: When does the gauge flare red? (owner, 2026-12-02, said to the architect)
-- decisions-made-product-150.md: What did the architect settle around it?
 - decisions-made-product-151.md: Where is a new site's design chosen? (owner, 2026-11-30 and 2026-12-01, agent channel)
 - decisions-made-product-151.md: How many steps has the installer? (owner, 2026-12-01, agent question, message 170)
 - decisions-made-product-151.md: Is a site whose design is left for later open? (owner, 2026-12-01, agent question)
@@ -393,7 +392,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-211.md: May the ease round change the Product screen? (owner, 2026-12-11, agent channel poll 103, message 1650)
 - decisions-made-product-211.md: Is there a right for orders alone? (owner, 2026-12-11, agent channel poll 104, message 1651)
 - decisions-made-product-212.md: Does a cancelled order still mail its gift card? (owner, 2026-12-11, agent channel poll 108, message 1686)
-- decisions-made-product-212.md: What did the architect settle around it?
+- decisions-made-product-213.md: How does the Marketplaces Connect dialog end? (owner, 2026-12-12, agent channel poll 110, message 1731)
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
