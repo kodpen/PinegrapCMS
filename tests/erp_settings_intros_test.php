@@ -46,8 +46,9 @@ function test_erp_settings_intros_cards_post_the_same_names()
 	pg_assert_contains('name="\' . $field . \'"', erp_settings_intros_test_source('includes/erp/settings_cards.php'), 'stock planning\'s boxes keep their names');
 	pg_assert_contains("array('safety' => 'stock_plan_safety_days', 'cover' => 'stock_plan_cover_days', 'dead' => 'stock_plan_dead_days')", erp_settings_intros_test_source('includes/erp/stock_plan.php'), 'the three stock planning names');
 
+	// "form" names the template's form element, posted by none.
 	pg_assert_same(array(
-		'doc', 'efatura_threshold', 'late_fee', 'reset', 'rules', 'stock_plan', 'submit', 'template',
+		'doc', 'efatura_threshold', 'form', 'late_fee', 'reset', 'rules', 'stock_plan', 'submit', 'template',
 	), erp_settings_intros_test_names('erp_settings.php'), 'ERP Settings posts the same names');
 }
 
@@ -84,8 +85,11 @@ function test_erp_settings_intros_cards_keep_the_whole_text()
 
 	$source = erp_settings_intros_test_source('includes/erp/settings_cards.php');
 
-	foreach (array('erp-rules', 'late-fee', 'efatura-threshold', 'stock-plan') as $card) {
-		pg_assert_contains("pg_accounting_guide_button('" . $card . "')", $source, $card . ': the card carries its button');
+	pg_assert_contains("pg_accounting_guide_button('erp-rules')", $source, 'the rules card carries its button');
+	pg_assert_contains('pg_accounting_guide_button($card)', $source, 'an intro carries its button');
+
+	foreach (array('late-fee', 'efatura-threshold', 'stock-plan') as $card) {
+		pg_assert_contains("return erp_settings_card_intro('" . $card . "')", $source, $card . ': the card opens with its button and line');
 	}
 
 	pg_assert_false(strpos($source, '<p class="fg-secondary">\' . lang(\'A monthly rate') !== false, 'no long intro on the card');
@@ -147,4 +151,11 @@ function erp_settings_intros_test_tr($key)
 	$map = pg_test_language_map('tr');
 
 	return isset($map[$key]) ? (string) $map[$key] : '';
+}
+
+function test_erp_settings_intros_drawer_entry_without_a_title()
+{
+	$body = pg_accounting_guide_body(array(array('title' => '', 'text' => 'The whole intro.')));
+	pg_assert_false(strpos($body, 'pg-field-label') !== false, 'an intro is not headed by the card\'s name twice');
+	pg_assert_contains('The whole intro.', $body, 'its text');
 }

@@ -58,17 +58,17 @@ function test_settings_place_names_accessibility_cron_hint()
 	pg_assert_contains('İşleri genel işle birlikte çalıştır', settings_place_names_test_tr($key));
 }
 
-// Every Paraşüt message names the E-Invoice card of Ecommerce and the
-// section the Paraşüt fields sit in; no "Paraşüt card" is left.
+// Every Paraşüt message names the E-Invoice card of the accounting settings
+// and the switch the Paraşüt fields sit under; no "Paraşüt card" is left.
 function test_settings_place_names_parasut_messages()
 {
 	$keys = array(
 		'includes/fn/parasut.php' => array(
-			'The buyer\'s VKN/TCKN is read from the order\'s "{var:1}" field, chosen on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration), and that field is empty on this order.',
-			'Paraşüt no longer holds the default product/service {var:1} entered on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration), which invoice lines without a product card of their own go on. Enter there the id of a product or service Paraşüt holds; the document was not written.',
+			'The buyer\'s VKN/TCKN is read from the order\'s "{var:1}" field, chosen on the E-Invoice card of the accounting settings (Use Paraşüt), and that field is empty on this order.',
+			'Paraşüt no longer holds the default product/service {var:1} entered on the E-Invoice card of the accounting settings (Use Paraşüt), which invoice lines without a product card of their own go on. Enter there the id of a product or service Paraşüt holds; the document was not written.',
 		),
 		'includes/erp/edoc/parasut.php' => array(
-			'Line "{var:1}" has no Paraşüt product to go on. Enter the id of a generic service opened in Paraşüt as the default product/service on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration).',
+			'Line "{var:1}" has no Paraşüt product to go on. Enter the id of a generic service opened in Paraşüt as the default product/service on the E-Invoice card of the accounting settings (Use Paraşüt).',
 		),
 	);
 
@@ -83,8 +83,8 @@ function test_settings_place_names_parasut_messages()
 
 			$tr = settings_place_names_test_tr($key);
 
-			pg_assert_true(strpos($tr, 'E-Ticaret ayarlarının E-Fatura kart') !== false, 'Turkish names the E-Invoice card: ' . $tr);
-			pg_assert_contains('(Paraşüt Yapılandırmasını Etkinleştir)', $tr);
+			pg_assert_true(strpos($tr, 'Muhasebe ayarlarının E-Fatura kart') !== false, 'Turkish names the E-Invoice card: ' . $tr);
+			pg_assert_contains('(Paraşüt\'ü kullan)', $tr);
 		}
 	}
 }

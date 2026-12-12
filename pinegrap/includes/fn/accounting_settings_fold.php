@@ -667,8 +667,8 @@ function pg_accounting_guide_body($entries, $steps_title = '', $steps = array())
 
     foreach ($entries as $entry) {
         $html .= '
-                        <div class="mb-5">
-                            <div class="pg-field-label">' . h($entry['title']) . '</div>
+                        <div class="mb-5">' . (($entry['title'] !== '') ? '
+                            <div class="pg-field-label">' . h($entry['title']) . '</div>' : '') . '
                             <p class="pg-text-2 fg-secondary mb-0">' . h($entry['text']) . '</p>
                         </div>';
     }
@@ -691,4 +691,87 @@ function pg_accounting_auto_invoice_steps()
         array('title' => lang('Narrow it if you need to'), 'text' => lang('A smallest amount or a tax number leaves the other orders to the order screen.')),
         array('title' => lang('Watch the bell'), 'text' => lang('An order that cannot be invoiced yet waits on its screen with the reason, and the panel bell names it.')),
     );
+}
+
+/**
+ * The help of the ERP's own cards (includes/erp/settings_cards.php), drawn
+ * on Site Settings › Accounting and on ERP Settings: each item's one line on
+ * the card and its whole text for the card's "How does this work?" drawer.
+ * Pure but for lang().
+ *
+ * @param string $card the card's row key: erp-rules, late-fee,
+ *                     efatura-threshold, stock-plan
+ * @return array key => title, line, more; empty for another key
+ */
+function pg_accounting_cards_help($card)
+{
+    switch ((string) $card) {
+        case 'erp-rules':
+            return array(
+                'withholding' => array(
+                    'title' => lang('VAT withheld on sales, in the VAT report and the accountant\'s pack'),
+                    'line' => lang('The invoices carry the whole VAT either way; only the report\'s difference changes.'),
+                    'more' => lang('The invoices do not change: they carry the whole VAT and the withheld part either way. Only the difference the report works out does.'),
+                ),
+                'exemption' => array(
+                    'title' => lang('Exemption code for zero-rated lines'),
+                    'line' => lang('Written on a 0% e-document line whose product has no code; ask your accountant which fits.'),
+                    'more' => lang('A 0% line on an e-document has to say why it carries no VAT. A line takes its product\'s code when the product has one, otherwise this one; empty leaves the line without a code. Which code fits your sales is for your accountant to say.'),
+                ),
+            );
+
+        case 'late-fee':
+            return array(
+                'intro' => array(
+                    'title' => lang('Late payment fee'),
+                    'line' => lang('A monthly rate on what a customer owes past the due date; nothing is charged by itself.'),
+                    'more' => lang('A monthly rate on what a customer owes past the due date, counted day by day until it is paid. The account screen and the reconciliation letter screen show what an account has run up and write it on a sales invoice draft for you to check and issue; nothing is charged by itself.'),
+                ),
+            );
+
+        case 'efatura-threshold':
+            return array(
+                'intro' => array(
+                    'title' => lang('e-Fatura threshold'),
+                    'line' => lang('System Status warns as this year\'s sales near the amounts that make e-Fatura compulsory.'),
+                    'more' => lang('A seller outside e-Fatura must join it from the seventh month of the year after its gross sales reached one of these amounts. System Status weighs this year\'s completed orders against them and warns from four fifths on. The tax authority changes the amounts; enter the ones in force. 0 switches a warning off.'),
+                ),
+            );
+
+        case 'stock-plan':
+            return array(
+                'intro' => array(
+                    'title' => lang('Stock planning'),
+                    'line' => lang('These days shape the nightly plan of when each product runs out and how many to order.'),
+                    'more' => lang('Stock Planning works out every night, per product, when it runs out and how many to order. These days shape it from the next night on.'),
+                ),
+            );
+    }
+
+    return array();
+}
+
+/**
+ * A row's "How does this work?" drawer on a screen outside Site Settings
+ * (ERP Settings), drawn as the settings screen draws its drawers. Pure but
+ * for lang().
+ *
+ * @param string $row  the row's key
+ * @param string $name the card's name, plain text, under the title
+ * @param string $body HTML, pg_accounting_guide_body()
+ * @return string HTML
+ */
+function pg_accounting_guide_drawer($row, $name, $body)
+{
+    $id = pg_accounting_guide_id($row);
+    $close = lang('Close');
+
+    return '
+    <dialog class="drawer drawer-end pg-set-drawer" id="' . h($id) . '" aria-labelledby="' . h($id . '_title') . '">
+        <div class="drawer-header border-bottom">
+            <div class="flex-grow-1 min-w-0"><h5 class="drawer-title" id="' . h($id . '_title') . '">' . h(lang('How does this work?')) . '</h5><p class="small fg-2 mb-0 mt-1">' . h($name) . '</p></div>
+            <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h($close) . '"></button>
+        </div>
+        <div class="drawer-body">' . $body . '</div>
+    </dialog>';
 }

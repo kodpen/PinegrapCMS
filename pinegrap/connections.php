@@ -4642,7 +4642,7 @@ function connections_edoc_page($page, $id, $may_manage, $draft = null, $can_seal
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('accounting', 'pgset-invoice')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('The order screen\'s Create Invoice and E-Shipment')) . '</span>
-						<span class="pg-text-meta d-block">' . $card . ' › ' . h(lang('Enable Parasut Configuration')) . '</span>
+						<span class="pg-text-meta d-block">' . $card . ' › ' . h(lang('Use Paraşüt')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill($legacy ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>

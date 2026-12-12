@@ -13,7 +13,7 @@ module: connections_screen, parasut
 - Then `parasut_page_fields_html()`: the fold "A client from before the Developer Portal" (the three steps, user name and password), open only while the site's token is of that kind; "Advanced" (company number); "Save" (`erp/erp-parasut-connect-card.md`).
 - Save posts `parasut_save`: `parasut_page_save()` writes client id, user name, company number (empty keeps the saved one), the secret and password only when typed, then exchanges a code left in the box, as Connect does.
 - Status: the connection line (`parasut_connection_line()`: "Paraşüt is connected. · e-mail · company" for a portal connection), Last checked, a test-environment pill, and "Disconnect" (`parasut_remove` → `parasut_disconnect()`: ends the portal connection, drops the older token, secret and password; client ids, company number and user name stay).
-- Where it is used: the ERP's e-documents (the provider picked on the card) and the order screen's "Create Invoice" and "E-Shipment" (the "Enable Parasut Configuration" switch).
+- Where it is used: the ERP's e-documents (the provider picked on the card) and the order screen's "Create Invoice" and "E-Shipment" (the "Use Paraşüt" switch).
 
 ## What does Logo İşbaşı's page hold?
 - The driver's own boxes (`connections_edoc_fields()`): text, select, password drawn empty with "Stored. Leave empty to keep it." and a "Remove the saved value" tick. Buttons "Save" and "Save and try" (`edoc_save`; try runs `erp_edoc_test()`, which writes Last checked).
@@ -21,7 +21,7 @@ module: connections_screen, parasut
 - "Disconnect" (`edoc_remove` → `erp_edoc_credentials_forget()`): empties `credentials_enc`; the row, last check and the provider choice stay.
 
 ## What does the E-Invoice card keep?
-- The e-Document Provider radio, Test the connection, the GİB hand-over switch, "Enable Parasut Configuration" with Invoice Settings (identity number field, Default Product/Service ID, Default Warehouse ID). It stores no credential and exchanges no code (`erp/erp-edoc-settings-card.md`).
+- The e-Document Provider radio, Test the connection, the GİB hand-over switch, "Use Paraşüt" with Invoice Settings (identity number field, Default Product/Service ID, Default Warehouse ID). It stores no credential and exchanges no code (`erp/erp-edoc-settings-card.md`).
 - Per provider and for Paraşüt's switch a block `pg_edoc_card_connection_html()` (`#pgsub-edoc-<code>-connection`): "<name> connection", Connected teal / Not connected gray, "Manage in Connections" / "Connect in Connections".
 - Connected: `erp_edoc_connected()`: a driver with `erp_edoc_<code>_connected()` says (Paraşüt: a working or renewable token), else every required field stored.
 
