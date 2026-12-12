@@ -3470,7 +3470,9 @@ function pg_designer_pick_page_modal()
  * values (style_designer.css). The rows are drawn by the script; the texts it shows are the
  * hidden data-sdp-text spans. During the save the sheet stays open and
  * the Publish button shows progress; after it, data-sdp-result lists where
- * each page went and Done closes the sheet.
+ * each page went, with "View" on each page now on the site, and Done closes
+ * the sheet. One page put on the site gets its address with "Copy link" and
+ * "View page" as the main button.
  */
 function pg_designer_publish_sheet()
 {
@@ -3510,6 +3512,15 @@ function pg_designer_publish_sheet()
         'count-n'         => lang('{n} pages to publish'),
         'count-held'      => lang('{n} pages to publish, {b} held back by a blocking finding'),
         'result-failed'   => lang('Not checked'),
+        'one-live'        => lang('{page} is on the site'),
+        'just-now'        => lang('Published just now'),
+        'live-1'          => lang('1 page is on the site'),
+        'live-n'          => lang('{n} pages are on the site'),
+        'copy'            => lang('Copy link'),
+        'copied'          => lang('Copied'),
+        'view-page'       => lang('View page'),
+        'view'            => lang('View'),
+        'done'            => lang('Done'),
     );
     $spans = '';
     foreach ($texts as $k => $v) {
@@ -3523,6 +3534,7 @@ function pg_designer_publish_sheet()
                         <div class="sd-publish-title">
                             <h5 class="m-0" id="sdPublishSheetLabel">' . h(lang('Publish')) . '</h5>
                             <span data-sdp-pick data-sdp-count></span>
+                            <span class="d-none" data-sdp-result-count></span>
                         </div>
                         <button type="button" class="sd-publish-x ms-auto" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>
                     </div>
