@@ -31655,6 +31655,85 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-pane-board .ws-cb-card:hover {
     border-color: rgba(var(--ws-accent-rgb), .45);
 }
+/* A file dragged from the computer over a card (board D): a 2 px ring
+   inside the border, the corner kept. A picture shows the cover place at
+   the card's top (over a cover shown, its picture dimmed under the same
+   words); another file a line across the card's foot. */
+.ws-pane-board .ws-cb-card.ws-cb-file-over {
+    outline: 2px solid var(--pg-primary);
+    outline-offset: -2px;
+}
+.ws-cb-drop-place {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-bottom: 1.5px dashed var(--pg-primary-line);
+    background: var(--pg-primary-subtle);
+    color: var(--pg-primary-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    pointer-events: none;
+}
+.ws-cb-drop-place .bi {
+    font-size: 20px;
+}
+.ws-cb-drop-place.ws-cb-drop-over {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    aspect-ratio: 16 / 9;
+    border-radius: calc(var(--ws-cb-radius, 0px) - 1px) calc(var(--ws-cb-radius, 0px) - 1px) 0 0;
+    background: color-mix(in srgb, var(--pg-primary-subtle) 55%, transparent);
+}
+.ws-cb-card.ws-cb-file-cover .ws-cb-cover {
+    opacity: .45;
+}
+.ws-cb-drop-foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px calc(-1 * var(--ws-cb-pad-x, 0px)) -10px;
+    padding: 8px var(--ws-cb-pad-x, 12px);
+    border-radius: 0 0 calc(var(--ws-cb-radius, 0px) - 1px) calc(var(--ws-cb-radius, 0px) - 1px);
+    background: var(--pg-primary-subtle);
+    color: var(--pg-primary-ink);
+    font-size: 12px;
+    font-weight: 600;
+    pointer-events: none;
+}
+/* On its way: the dropped picture at once in the cover's place at 55 %,
+   a 4 px bar along its foot in the primary colour. */
+.ws-cb-drop-up.ws-cb-cover {
+    position: relative;
+    overflow: hidden;
+}
+.ws-cb-drop-up.ws-cb-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: .55;
+}
+.ws-cb-drop-bar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 4px;
+    background: var(--pg-border-color);
+}
+.ws-cb-drop-bar b {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--pg-primary);
+    transition: width .2s ease;
+}
 .ws-cb-decision .ws-cb-kind-icon {
     color: var(--pg-success);
 }

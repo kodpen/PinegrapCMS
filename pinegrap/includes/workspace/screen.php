@@ -329,6 +329,11 @@ function ws_js_strings()
         'cv_hidden'              => lang('Covers are hidden: Filter › Show covers'),
         'cv_not_picture'         => lang('Choose a picture: jpg, png, gif, webp or avif.'),
         'cv_more'                => ws_js_template('More actions for {var:1}', 1),
+        'cv_drop_cover'          => lang('Drop to make it the cover'),
+        'cv_drop_file'           => lang('Drop to add the file'),
+        'cv_file_added'          => ws_js_template('File added to {var:1}', 1),
+        'cv_files_added'         => ws_js_template('Files added to {var:1}', 1),
+        'cv_undo'                => lang('Undo'),
         // The menu's verb; the shared lang('Open') is the state word.
         'tr_file_open'           => lang('Open it'),
         'tr_file_menu'           => ws_js_template('What to do with {var:1}', 1),

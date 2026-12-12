@@ -164,3 +164,110 @@ function test_workspace_task_cover_menu_places()
 	pg_assert_true(strpos($read, 'noEase') !== false, 'the drawer\'s "⋯" leaves the two rows out');
 	pg_assert_true(strpos($list, 'assets/js/workspace_task_cover.js') !== false, 'the module is in the Workspace bundle');
 }
+
+// A file dropped on a Board card (BE2): only files from the computer, never
+// a card being moved.
+function test_workspace_task_cover_drop_takes_files_only()
+{
+	$out = workspace_task_cover_node("out = [C.dropTakes(['Files'], false), C.dropTakes(['text/plain', 'Files'], false), C.dropTakes(['text/plain'], false), C.dropTakes(['Files'], true), C.dropTakes([], false), C.dropTakes(null, false), C.dropTakes({ length: 1, 0: 'Files', contains: function (x) { return x === 'Files'; } }, false)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false, false, false, false, true), $out, 'files from the computer are taken; text, a card being moved and nothing are not; a DOMStringList is read too');
+}
+
+function test_workspace_task_cover_drop_cards()
+{
+	$code = "var task = { kind: 'task', can_edit: true };\n"
+		. "var board = { can_post: true, source: false, phone: false };\n"
+		. "out = [\n"
+		. "  C.dropCard(task, board),\n"
+		. "  C.dropCard({ kind: 'task', can_edit: false }, board),\n"
+		. "  C.dropCard(task, { can_post: false, source: false, phone: false }),\n"
+		. "  C.dropCard({ kind: 'row', can_edit: true }, board),\n"
+		. "  C.dropCard(task, { can_post: true, source: true, phone: false }),\n"
+		. "  C.dropCard(task, { can_post: true, source: false, phone: true }),\n"
+		. "  C.dropCard(task, { can_post: true, source: false, phone: false, busy: true }),\n"
+		. "  C.dropCard(null, board)\n"
+		. "];";
+	$out = workspace_task_cover_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false, false, false, false, false, false), $out, 'a task card the reader may change in a channel they may write to; not a row card, a source board, a phone or a card still uploading');
+}
+
+function test_workspace_task_cover_drop_plan()
+{
+	$code = "out = [\n"
+		. "  C.dropPlan([{ name: 'a.pdf' }, { name: 'b.JPG' }, { name: 'c.png' }]),\n"
+		. "  C.dropPlan([{ name: 'a.pdf' }, { name: 'b.svg' }]),\n"
+		. "  C.dropPlan([]),\n"
+		. "  C.dragPicture([{ kind: 'file', type: 'application/pdf' }, { kind: 'file', type: 'image/png' }]),\n"
+		. "  C.dragPicture([{ kind: 'file', type: 'image/svg+xml' }, { kind: 'string', type: 'image/png' }]),\n"
+		. "  C.dragPicture(null)\n"
+		. "];";
+	$out = workspace_task_cover_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('cover' => 1, 'pictures' => 2), $out[0], 'every file is added; the first picture becomes the cover');
+	pg_assert_same(array('cover' => -1, 'pictures' => 0), $out[1], 'no picture (SVG is not one): the cover stays');
+	pg_assert_same(array('cover' => -1, 'pictures' => 0), $out[2], 'nothing dropped');
+	pg_assert_same(true, $out[3], 'a picture among the dragged files shows the cover place');
+	pg_assert_same(false, $out[4], 'an SVG or a dragged string shows the foot line instead');
+	pg_assert_same(false, $out[5], 'nothing known of the drag');
+}
+
+// "Undo" stores the value the task held before the drop, whatever it was:
+// a chosen picture, 0 (the first picture shown) or -1 (none).
+function test_workspace_task_cover_drop_undo()
+{
+	$out = workspace_task_cover_node("out = [C.undoValue({ cover_file_id: 12 }), C.undoValue({ cover_file_id: 0 }), C.undoValue({ cover_file_id: -1 }), C.undoValue({}), C.undoValue(null), C.undoValue({ cover_file_id: '7' })];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(12, 0, -1, 0, 0, 7), $out, 'the stored choice comes back as it was; unknown reads as 0');
+}
+
+function test_workspace_task_cover_drop_toast_words()
+{
+	$out = workspace_task_cover_node("out = [C.toastText(t, 'file', 'T-139', false), C.toastText(t, 'files', 'T-139', false), C.toastText(t, 'file', 'T-139', true), C.toastText(t, 'added', 'T-139', false)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'cv_file_added(T-139)',
+		'cv_files_added(T-139)',
+		'cv_file_added(T-139)',
+		'cv_added(T-139)',
+	), $out, 'a file that is not a picture names the task; hidden covers do not matter to it; a picture says "Cover added to T-139"');
+}
+
+// The words of the drop are sent with the screen; the board takes the drop
+// only through the module, and the panel action can put a choice back.
+function test_workspace_task_cover_drop_places()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$board = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	foreach (array('cv_drop_cover', 'cv_drop_file', 'cv_file_added', 'cv_files_added', 'cv_undo') as $key) {
+		pg_assert_true(strpos($screen, "'" . $key . "'") !== false, $key . ' is among the screen\'s words');
+	}
+
+	pg_assert_true(strpos($board, 'PGWsTaskCover.dropTakes(') !== false, 'the board asks the module which drags it takes');
+	pg_assert_true(strpos($board, 'PGWsTaskCover.dropCard(') !== false, 'the board asks the module which cards take a drop');
+	pg_assert_true(strpos($board, 'PGWsTaskCover.drop(') !== false, 'the board hands the drop to the module');
+	pg_assert_true(strpos($actions, "request['restore']") !== false, 'ws_task_cover can put back the value a task held');
+}
