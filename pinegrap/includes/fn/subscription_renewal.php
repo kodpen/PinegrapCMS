@@ -836,7 +836,7 @@ function pg_subscription_renewal_commission_write($row, $order_id)
         ORDER BY id LIMIT 1", array((int) ($row['order_id'] ?? 0), $item_id));
     $profile = $result ? mysqli_fetch_assoc($result) : null;
 
-    if (!is_array($profile)) {
+    if (!is_array($profile) || pg_subscription_renewal_is_own_order((string) $profile['affiliate_code'], $order_id)) {
         return false;
     }
 
@@ -855,6 +855,31 @@ function pg_subscription_renewal_commission_write($row, $order_id)
         VALUES (?, ?, ?, ?, 'pending', ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())",
         array((string) generate_commission_reference_code(), $values['affiliate_code'], $values['order_id'],
             $values['amount'], $values['recurring_commission_profile_id']));
+}
+
+/**
+ * Whether a renewal order is its affiliate's own (pg_order_affiliate_rate_of()):
+ * a profile written before own orders were refused earns nothing on it.
+ *
+ * @param string $affiliate_code
+ * @param int    $order_id the renewal order
+ * @return bool
+ */
+function pg_subscription_renewal_is_own_order($affiliate_code, $order_id)
+{
+    $affiliate = pg_order_affiliate_row($affiliate_code);
+    $result = db_q("SELECT user_id, contact_id, billing_email_address FROM orders WHERE id = ?", array((int) $order_id));
+    $order = $result ? mysqli_fetch_assoc($result) : null;
+
+    if (!is_array($affiliate) || !is_array($order)) {
+        return false;
+    }
+
+    return pg_order_affiliate_rate_of($affiliate, array(
+        'user_id'    => (int) $order['user_id'],
+        'contact_id' => (int) $order['contact_id'],
+        'email'      => (string) $order['billing_email_address'],
+    )) === null;
 }
 
 /**

@@ -3496,7 +3496,11 @@ function submit_order($type) {
     $affiliate_rate = null;
 
     if ((AFFILIATE_PROGRAM == true) && ($affiliate_code != '')) {
-        $affiliate_rate = pg_order_affiliate_rate($affiliate_code);
+        $affiliate_rate = pg_order_affiliate_rate($affiliate_code, array(
+            'user_id'    => (int) $user_id,
+            'contact_id' => (int) $contact_id,
+            'email'      => (string) $billing_email_address,
+        ));
     }
 
     if ($affiliate_rate !== null) {

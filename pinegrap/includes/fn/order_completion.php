@@ -565,7 +565,11 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     $affiliate_rate = null;
 
     if ((AFFILIATE_PROGRAM == true) && ((string) $order['affiliate_code'] !== '')) {
-        $affiliate_rate = pg_order_affiliate_rate($order['affiliate_code']);
+        $affiliate_rate = pg_order_affiliate_rate($order['affiliate_code'], array(
+            'user_id'    => $user_id,
+            'contact_id' => (int) $order['contact_id'],
+            'email'      => (string) $order['billing_email_address'],
+        ));
     }
 
     $commission = ($affiliate_rate !== null)
@@ -4679,20 +4683,73 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
 /**
  * The commission rate of an approved affiliate: its own rate, or the
- * program's default when it has none.
+ * program's default when it has none. An affiliate earns nothing on their own
+ * order: null when the buyer is the affiliate (pg_order_affiliate_rate_of()).
  *
  * @param string $affiliate_code
- * @return float|string|null null when no approved affiliate has the code
+ * @param array  $buyer          user_id, contact_id, email (the billing
+ *                               e-mail); array() for no buyer
+ * @return float|string|null null when no approved affiliate has the code, or
+ *                           when the order is the affiliate's own
  */
-function pg_order_affiliate_rate($affiliate_code)
+function pg_order_affiliate_rate($affiliate_code, array $buyer = array())
 {
-    $result = db_q("SELECT affiliate_commission_rate FROM contacts WHERE (affiliate_code = ?) AND (affiliate_approved = 1)", array((string) $affiliate_code)) or output_error('Query failed.');
+    $row = pg_order_affiliate_row($affiliate_code);
 
-    if (mysqli_num_rows($result) == 0) {
+    return is_array($row) ? pg_order_affiliate_rate_of($row, $buyer) : null;
+}
+
+/**
+ * The approved affiliate holding a code, with its first account (the one the
+ * referral programme reads as the contact's, pg_referral_referrer()).
+ *
+ * @param string $affiliate_code
+ * @return array|null contact_id, email_address, affiliate_commission_rate,
+ *                    user_id (0 for none), user_email; null for no approved
+ *                    affiliate
+ */
+function pg_order_affiliate_row($affiliate_code)
+{
+    $result = db_q(
+        "SELECT
+            contacts.id AS contact_id, contacts.email_address, contacts.affiliate_commission_rate,
+            IFNULL(user.user_id, 0) AS user_id, IFNULL(user.user_email, '') AS user_email
+        FROM contacts
+        LEFT JOIN user ON user.user_id = (SELECT MIN(owner.user_id) FROM user AS owner WHERE owner.user_contact = contacts.id)
+        WHERE (contacts.affiliate_code = ?) AND (contacts.affiliate_approved = 1)
+        ORDER BY contacts.id
+        LIMIT 1", array((string) $affiliate_code)) or output_error('Query failed.');
+    $row = mysqli_fetch_assoc($result);
+
+    if (!is_array($row)) {
         return null;
     }
 
-    $row = mysqli_fetch_assoc($result);
+    return $row;
+}
+
+/**
+ * The commission rate an affiliate row gives an order: null when the buyer
+ * is the affiliate (pg_referral_is_self(): the same account, the same
+ * contact or the same folded e-mail), else the affiliate's rate or the
+ * program's default. Pure.
+ *
+ * @param array $row   pg_order_affiliate_row()
+ * @param array $buyer user_id, contact_id, email
+ * @return float|string|null
+ */
+function pg_order_affiliate_rate_of(array $row, array $buyer)
+{
+    $owner = array(
+        'user_id'       => (int) ($row['user_id'] ?? 0),
+        'contact_id'    => (int) ($row['contact_id'] ?? 0),
+        'email'         => (string) ($row['user_email'] ?? ''),
+        'contact_email' => (string) ($row['email_address'] ?? ''),
+    );
+
+    if (pg_referral_is_self($buyer, $owner)) {
+        return null;
+    }
 
     if ($row['affiliate_commission_rate'] == 0) {
         return AFFILIATE_DEFAULT_COMMISSION_RATE;
