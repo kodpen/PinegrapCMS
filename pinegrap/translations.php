@@ -552,7 +552,8 @@ $output_language_menu .= '<li><hr class="menu-divider"></li>'
     . '<li><a class="menu-item" href="' . h(pg_settings_link('languages', 'pgset-languages')) . '"><i class="bi bi-gear me-3" aria-hidden="true"></i>' . lang('Languages and Translation') . '</a></li>';
 
 // The filter tiles: the scope's count of each state, the one chosen marked.
-// The four state counts follow a save on the screen (.pg-tr-chip-count).
+// The state counts and the suspicious one follow a save on the screen
+// (.pg-tr-chip-count, countState() in translations.js).
 $output_tiles = '';
 $tile_specs = array(
     'all'        => array(lang('All'), $scope_stats['total'], ''),
@@ -571,7 +572,7 @@ foreach ($tile_specs as $key => $tile_spec) {
     $tile_mark = ($tile_spec[2] === 'blocking') ? '<i class="bi bi-eye-slash" aria-hidden="true"></i>' : (($tile_spec[2] !== '') ? '<span class="pg-tr-dot ' . $tile_spec[2] . '" aria-hidden="true"></span>' : '');
 
     $output_tiles .= '<a class="pg-card pg-figure pg-tr-tile' . (($key === $filter) ? ' active" aria-current="true' : '') . '" href="' . h($url(array('filter' => $key, 'p' => 0))) . '">'
-        . '<span class="pg-figure-value' . (in_array($key, array('all', 'pending', 'machine', 'reviewed'), true) ? ' pg-tr-chip-count" data-state="' . h($key) : '') . '">' . number_format((int) $tile_spec[1]) . '</span>'
+        . '<span class="pg-figure-value' . (in_array($key, array('all', 'pending', 'machine', 'reviewed', 'suspicious'), true) ? ' pg-tr-chip-count" data-state="' . h($key) : '') . '">' . number_format((int) $tile_spec[1]) . '</span>'
         . '<span class="pg-figure-label">' . $tile_mark . '<span>' . h($tile_spec[0]) . '</span></span></a>';
 }
 
