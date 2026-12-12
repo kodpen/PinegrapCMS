@@ -37,14 +37,40 @@ function pg_import_write_file($item, $import)
     $stored = pg_import_media_fetch($import, $related, (string) ($data['url'] ?? ''), array('description' => $caption));
 
     if (!$stored['ok']) {
-        return array('result' => 'failed', 'id' => 0, 'reason' => $stored['reason']);
+        return pg_import_file_answer($stored, false);
     }
 
     // A post written before its featured image's attachment gets it now.
     require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
     pg_import_record_attach_picture($import, $related, (string) ($item['source_key'] ?? ''), $stored['id']);
 
-    return array('result' => 'made', 'id' => $stored['id'], 'reason' => '');
+    $listed_here = (int) db_value("SELECT COUNT(*) FROM import_items
+        WHERE import_id = '" . (int) $import['id'] . "' AND kind = 'file' AND item_id = '" . (int) $stored['id'] . "'") > 0;
+
+    return pg_import_file_answer($stored, $listed_here);
+}
+
+/**
+ * The writer's answer for a fetch: made when this import lists the file
+ * (fetched now, or for a body earlier in this run); skipped when an earlier
+ * import fetched it, whose undo it stays with: made here, this import's
+ * undo would delete a file the earlier import's records show. Pure.
+ *
+ * @param array $stored      pg_import_media_fetch()
+ * @param bool  $listed_here whether an import_items row of this import names the file
+ * @return array{result:string,id:int,reason:string}
+ */
+function pg_import_file_answer($stored, $listed_here)
+{
+    if (empty($stored['ok'])) {
+        return array('result' => 'failed', 'id' => 0, 'reason' => (string) ($stored['reason'] ?? ''));
+    }
+
+    if (!$listed_here) {
+        return array('result' => 'skipped', 'id' => 0, 'reason' => lang('Imported already.'));
+    }
+
+    return array('result' => 'made', 'id' => (int) $stored['id'], 'reason' => '');
 }
 
 /**
