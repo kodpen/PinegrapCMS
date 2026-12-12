@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function sms_campaign_test_post($overrides = array())
 {
@@ -388,4 +389,12 @@ function test_sms_campaign_update_landed()
 
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_sms_campaign.php');
 	pg_assert_true(strpos($screen, '$saved === -1') !== false, 'the screen tells a campaign that left the editable states');
+}
+
+// The groups are the campaign's audience: a save whose group rows were not
+// written must not report the campaign as saved or scheduled, or the job
+// queues it to fewer groups (or none) than the screen showed.
+function test_sms_campaign_save_checks_its_group_writes()
+{
+	pg_assert_same(array(), sms_campaign_test_dropped_writes(pg_test_function_source('pg_sms_campaign_save')));
 }

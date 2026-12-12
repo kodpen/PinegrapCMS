@@ -470,7 +470,8 @@ function pg_sms_campaign_update_landed($affected, $status_now)
  * @param int   $id     0 for a new campaign
  * @param array $values pg_sms_campaign_decide() values
  * @param int   $user_id
- * @return int the campaign's id, 0 when it could not be written, -1 when the
+ * @return int the campaign's id, 0 when it or its groups could not be
+ *             written (a scheduled one is then kept as a draft), -1 when the
  *             campaign is no longer a draft or scheduled (queued, cancelled
  *             or deleted since the screen read it): nothing was written
  */
@@ -511,14 +512,24 @@ function pg_sms_campaign_save($id, $values, $user_id)
         return 0;
     }
 
-    db_q("DELETE FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?", array((string) (int) $id));
+    $written = (db_q("DELETE FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?", array((string) (int) $id)) !== false);
 
     foreach (array('included', 'excluded') as $type) {
         foreach ($values[$type] as $group_id) {
-            db_q(
+            $written = $written && (db_q(
                 "INSERT INTO contact_groups_sms_campaigns_xref (contact_group_id, sms_campaign_id, type) VALUES (?, ?, ?)",
-                array((string) (int) $group_id, (string) (int) $id, $type));
+                array((string) (int) $group_id, (string) (int) $id, $type)) !== false);
         }
+    }
+
+    // The groups are the audience: with some of them missing the job would
+    // send to fewer contacts than the screen showed, or, without an
+    // excluded group, to contacts it should leave out. The campaign is kept
+    // as a draft and the save reported as failed.
+    if (!$written) {
+        db_q("UPDATE sms_campaigns SET status = 'draft', start_at = 0 WHERE id = ? AND status = 'ready'", array((string) (int) $id)) or output_error('Query failed.');
+
+        return 0;
     }
 
     return (int) $id;
