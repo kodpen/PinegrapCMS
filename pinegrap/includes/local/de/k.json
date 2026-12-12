@@ -218,6 +218,7 @@
     "Key code ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).": "Schlüsselcode ({var:1}) wurde über die API von der Anwendung {var:2} (Schlüssel {var:3}) gelöscht.",
     "Key code ({var:1}) was deleted.": "Schlüsselcode ({var:1}) wurde gelöscht.",
     "Key code ({var:1}) was modified.": "Schlüsselcode ({var:1}) wurde geändert.",
+    "Key code and offer code": "Schlüsselcode und Angebotscode",
     "Key codes imported: {var:1} added, {var:2} changed, {var:3} unchanged, {var:4} line(s) skipped.": "Schlüsselcodes importiert: {var:1} hinzugefügt, {var:2} geändert, {var:3} unverändert, {var:4} Zeile(n) übersprungen.",
     "Key events": "Wichtige Ereignisse",
     "Key file": "Schlüsseldatei",

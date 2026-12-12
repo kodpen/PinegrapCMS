@@ -11,7 +11,7 @@ description: Ease round ER11 on Create File, Edit File, Edit Design File and Edi
 - Edit File: "File name", the content and conversion cards, "Description"; status column unchanged.
 - Edit Design File: "File name", "Description"; status column unchanged.
 - Edit Theme: "Name and description" (name, description); Summary, "Activate Theme to Make it Live", File Access Control.
-- The keys are the existing ones (`Name and description` "Ad ve açıklama", `File name` "Dosya adı"), used in the same sense; `Main Informations` stays for the screens that still use it (`plans/panel-ease-second-round.md`).
+- The keys are the existing ones (`Name and description` "Ad ve açıklama", `File name` "Dosya adı"), used in the same sense. The six other forms that still used `Main Informations` were renamed by ES1 (`main-informations-cards-ease-round.md`).
 
 ## What pins it?
 - `tests/file_screens_field_names_test.php`: the set of field names each of the four forms and `includes/forms/design_file_form.php` posts, and the card names.

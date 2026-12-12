@@ -19,7 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The form column (Main Informations and E-mail Subscription cards, then
+ * The form column (Contact Group Name and E-mail Subscription cards, then
  * the screen's own cards) and the sticky status column (a Summary of the
  * subscription and its type, plus the screen's own rows), in the edit
  * screen layout of product_builder.php. Below lg the status column follows
@@ -46,7 +46,7 @@ function pg_contact_group_form_cards($liveform, $form = array())
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Main Informations') . '
+                                    ' . lang('Contact Group Name') . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">

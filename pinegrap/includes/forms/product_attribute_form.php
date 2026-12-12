@@ -240,7 +240,7 @@ function pg_product_attribute_form_label_keys($label)
 }
 
 /**
- * The form column (Main Informations card with name and label, Options card
+ * The form column (Name and label card, Options card
  * with the option list script) and the status column: a sticky Summary of
  * the option count and, on the edit screen, how many products and product
  * groups use the attribute.
@@ -272,7 +272,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null)
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Main Informations') . '
+                                    ' . lang('Name and label') . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row g-5">

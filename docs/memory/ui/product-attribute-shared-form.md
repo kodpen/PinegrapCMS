@@ -5,7 +5,7 @@ description: The product attribute create and edit screens share includes/forms/
 
 ## Where is the product attribute form?
 - `includes/forms/product_attribute_form.php` (gate `PG_FUNCTIONS_DIR`). `add_product_attribute.php` and `edit_product_attribute.php` stay at the root as thin wrappers and `require_once` it.
-- `pg_product_attribute_form_cards($liveform)` prints the Main Informations card (name, label) and the Options card with its `init_product_attribute_options()` script.
+- `pg_product_attribute_form_cards($liveform)` prints the Name and label card (name, label) and the Options card with its `init_product_attribute_options()` script.
 - `…_output_options($options)` is the list that script starts with: the posted or stored JSON, or two empty options.
 
 ## Which help lines does the form show?
