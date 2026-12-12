@@ -230,7 +230,7 @@ function test_product_question_api_kind()
 function test_product_question_mail_wiring()
 {
 	$edit = product_questions_test_source('edit_comment.php');
-	pg_assert_true(strpos($edit, "if (\$answer_saved === 'added') {\n                pg_product_question_answer_mail(\$comment_id);") !== false, 'the Answer box mails once');
+	pg_assert_true(strpos($edit, "if ((\$answer_saved === 'added') && ((string) \$row['published'] === '1')) {\n                pg_product_question_answer_mail(\$comment_id);") !== false, 'the Answer box mails once');
 
 	$add = product_questions_test_source('add_comment.php');
 	pg_assert_true(strpos($add, "if ((\$comment_kind === 'answer') && (\$published == '1') && (\$comment_id > 0)) {\n    pg_product_question_answer_mail(\$parent_id);") !== false, 'a published answer from the page mails');
@@ -407,3 +407,28 @@ function test_product_question_list_names()
 	pg_assert_true(strpos($widget, "'<a id=\"' . h(\$list_anchor) . '\"></a>'") !== false, 'its own anchor');
 }
 
+// The asker hears of the answer when it reaches them: a question held for
+// moderation and published after staff answered it, or a held answer
+// published later, sent no mail, since only a new published answer did.
+function test_product_question_published_mail()
+{
+	pg_assert_same(7, pg_product_question_published_mail_id(array('id' => 7, 'kind' => 'question', 'answer_of' => 0)), 'a question published');
+	pg_assert_same(7, pg_product_question_published_mail_id(array('id' => 9, 'kind' => 'answer', 'answer_of' => 7)), 'an answer published');
+	pg_assert_same(0, pg_product_question_published_mail_id(array('id' => 9, 'kind' => 'answer', 'answer_of' => 0)), 'an answer of no question');
+	pg_assert_same(0, pg_product_question_published_mail_id(array('id' => 3, 'kind' => 'comment')), 'a comment');
+	pg_assert_same(0, pg_product_question_published_mail_id(array('id' => 3)), 'no kind');
+	pg_assert_same(0, pg_product_question_published_mail_id(null), 'no row');
+
+	// Each place that publishes a held comment asks it.
+	$form = product_questions_test_source('includes/forms/comment_form.php');
+	pg_assert_true(strpos($form, 'pg_product_question_published($comment[\'id\']);') !== false, 'the comment screen and the list');
+	$api = product_questions_test_source('includes/api/resources/comments.php');
+	pg_assert_true(strpos($api, 'pg_product_question_published($id);') !== false, 'the API');
+	$assist = product_questions_test_source('includes/workspace/assist_upkeep.php');
+	pg_assert_true(strpos($assist, 'pg_product_question_published($id);') !== false, 'the Workspace flow');
+
+	// The Answer box mails a new answer only when the question was already
+	// published; one published in the same save is mailed as published.
+	$edit = product_questions_test_source('edit_comment.php');
+	pg_assert_true(strpos($edit, "if ((\$answer_saved === 'added') && ((string) \$row['published'] === '1')) {") !== false, 'no second mail from the same save');
+}

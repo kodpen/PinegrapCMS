@@ -153,8 +153,9 @@ function pg_comment_form_save($id, array $columns, $user_id)
 /**
  * What a saved comment sets off: the record's comment count and newest
  * comment (read by the form lists and by the e-mails' subject), and, for a
- * comment just published, the e-mail to the record's submitter and the one
- * to the page's watchers.
+ * comment just published, the e-mail to the record's submitter, the one
+ * to the page's watchers and, for a product question or its answer, the
+ * asker's.
  *
  * @param array $comment the comment as it was before the save: id, page_id,
  *                       item_type, item_id, published,
@@ -178,4 +179,8 @@ function pg_comment_form_after_save(array $comment, $new_published)
     if ((int) $comment['comments_watcher_email_page_id'] != 0) {
         send_comment_email_to_watchers($comment['id']);
     }
+
+    // A product question or its answer published now: the asker hears of
+    // the answer (includes/fn/product_questions.php).
+    pg_product_question_published($comment['id']);
 }

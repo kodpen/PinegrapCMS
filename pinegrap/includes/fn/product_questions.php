@@ -635,8 +635,9 @@ function pg_product_question_answer_mail_due($question, $answer, $email)
 /**
  * Mail the asker that their question has an answer: the newest published
  * answer, once each time an answer is first published (edit_comment.php's
- * Answer box, add_comment.php when staff answer from the page). Answers
- * whether a mail was queued.
+ * Answer box, add_comment.php when staff answer from the page), or the
+ * question or its held answer is published later
+ * (pg_product_question_published()). Answers whether a mail was queued.
  *
  * @param mixed $question_id
  * @return bool
@@ -690,6 +691,54 @@ function pg_product_question_answer_mail($question_id)
     ));
 
     return true;
+}
+
+/**
+ * The question whose asker hears of its answer when this comment is
+ * published: a question's own id, an answer's question, 0 for anything
+ * else. Pure.
+ *
+ * @param mixed $row the comment: id, kind, answer_of
+ * @return int
+ */
+function pg_product_question_published_mail_id($row)
+{
+    if (!is_array($row) || !isset($row['kind'])) {
+        return 0;
+    }
+
+    if ($row['kind'] === 'question') {
+        return _pg_comments_row_int($row, 'id');
+    }
+
+    if ($row['kind'] === 'answer') {
+        return _pg_comments_row_int($row, 'answer_of');
+    }
+
+    return 0;
+}
+
+/**
+ * A held comment was just published (the comment screen, the Comments
+ * list, the API, a Workspace flow): when it is a question that has a
+ * published answer, or the answer to a published question, the asker is
+ * mailed (pg_product_question_answer_mail() checks both are published).
+ * Answers whether a mail was queued.
+ *
+ * @param mixed $comment_id
+ * @return bool
+ */
+function pg_product_question_published($comment_id)
+{
+    $id = (is_scalar($comment_id) && !is_bool($comment_id)) ? (int) $comment_id : 0;
+
+    if (($id <= 0) || !pg_product_questions_ready()) {
+        return false;
+    }
+
+    $question_id = pg_product_question_published_mail_id(db_item("SELECT id, kind, answer_of FROM comments WHERE id = '" . $id . "'"));
+
+    return ($question_id > 0) && pg_product_question_answer_mail($question_id);
 }
 
 /**
