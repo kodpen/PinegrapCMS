@@ -48702,8 +48702,10 @@ const StyleDesigner = (function () {
     }
 
     // The number a figure stands for (pg_parse_amount() on digits and
-    // separators): one separator with three digits after it is the decimal
-    // point only when the site writes one so (`decimal`, its language).
+    // separators): one separator with three digits after it groups
+    // thousands only after one to three digits with no leading zero, and
+    // only when the site does not write its decimal point so (`decimal`,
+    // its language); 0,025 and 1234.567 are always decimals.
     function _sdCondFigureNumber(figure, decimal) {
         var v = String(figure).replace(/ /g, '');
         var dot = v.lastIndexOf('.'), comma = v.lastIndexOf(',');
@@ -48713,7 +48715,9 @@ const StyleDesigner = (function () {
         } else if (dot !== -1 || comma !== -1) {
             var sep = dot !== -1 ? '.' : ',';
             if (v.split(sep).length === 2) {
-                point = (v.length - v.lastIndexOf(sep) - 1 === 3) ? (decimal === sep ? sep : '') : sep;
+                var at3 = v.lastIndexOf(sep);
+                point = (v.length - at3 - 1 === 3 && /^[1-9][0-9]{0,2}$/.test(v.slice(0, at3)))
+                    ? (decimal === sep ? sep : '') : sep;
             }
         }
         if (point === '') return parseFloat(v.replace(/[.,]/g, '')) || 0;
