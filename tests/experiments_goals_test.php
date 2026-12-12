@@ -77,6 +77,15 @@ function test_experiment_goal_matches()
 	pg_assert_true(pg_experiment_goal_matches($form_on, 'form', array('page_id' => 44)), 'a form on the named page');
 	pg_assert_false(pg_experiment_goal_matches($form_on, 'form', array('page_id' => 10)), 'not the named page');
 
+	// A form shown from another form page: the page that drew it counts.
+	pg_assert_true(pg_experiment_goal_matches($form, 'form', array('page_id' => 55, 'drawn_page_id' => 10)), 'a form drawn on the live page');
+	pg_assert_true(pg_experiment_goal_matches($form, 'form', array('page_id' => 55, 'drawn_page_id' => 91)), 'a form drawn on the variant');
+	pg_assert_false(pg_experiment_goal_matches($form, 'form', array('page_id' => 55, 'drawn_page_id' => 11)), 'a form drawn elsewhere');
+	pg_assert_same(array('page_id' => 55, 'drawn_page_id' => 10), pg_experiment_form_event('55', '10'), 'the drawing page is read');
+	pg_assert_same(array('page_id' => 55, 'drawn_page_id' => 0), pg_experiment_form_event('55', '10x'), 'not a whole number is ignored');
+	pg_assert_same(array('page_id' => 55, 'drawn_page_id' => 0), pg_experiment_form_event('55', array('10')), 'an array is ignored');
+	pg_assert_same(array('page_id' => 55, 'drawn_page_id' => 0), pg_experiment_form_event('55', null), 'no field');
+
 	pg_assert_true(pg_experiment_goal_matches(_test_experiment_goal_row(2, 'order'), 'order', array()), 'any order');
 
 	$click = _test_experiment_goal_row(3, 'click', 'signup');

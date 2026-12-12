@@ -818,7 +818,9 @@ function pg_experiment_goal_due(array $seen, $experiment_id, $today)
 /**
  * Whether an event is an experiment's goal. Pure.
  * - form: a custom form sent on the page goal_target names, or, without
- *   one, on the experiment's page or one of its variant drafts (page_id)
+ *   one, on the experiment's page or one of its variant drafts: the form's
+ *   own page (page_id) or the page that drew it (drawn_page_id), for a
+ *   Custom Form widget showing a form of another page
  * - order: any completed order
  * - click: a marked element on the experiment's own page (experiment_id)
  *   whose goal name is goal_target, or any marked element without one (name)
@@ -826,7 +828,7 @@ function pg_experiment_goal_due(array $seen, $experiment_id, $today)
  *
  * @param array  $experiment id, page_id, goal_kind, goal_target, variants
  * @param string $kind
- * @param array  $event page_id, experiment_id, name
+ * @param array  $event page_id, drawn_page_id, experiment_id, name
  * @return bool
  */
 function pg_experiment_goal_matches(array $experiment, $kind, array $event)
@@ -850,12 +852,19 @@ function pg_experiment_goal_matches(array $experiment, $kind, array $event)
                 return ctype_digit($target) && ((int) $target === $page_id);
             }
 
-            if ((int) ($experiment['page_id'] ?? 0) === $page_id) {
+            $pages = array($page_id);
+            $drawn_page_id = (int) ($event['drawn_page_id'] ?? 0);
+
+            if (($drawn_page_id > 0) && ($drawn_page_id !== $page_id)) {
+                $pages[] = $drawn_page_id;
+            }
+
+            if (in_array((int) ($experiment['page_id'] ?? 0), $pages, true)) {
                 return true;
             }
 
             foreach ((array) ($experiment['variants'] ?? array()) as $variant) {
-                if ((int) ($variant['draft_page_id'] ?? 0) === $page_id) {
+                if (in_array((int) ($variant['draft_page_id'] ?? 0), $pages, true)) {
                     return true;
                 }
             }
@@ -874,6 +883,27 @@ function pg_experiment_goal_matches(array $experiment, $kind, array $event)
     }
 
     return false;
+}
+
+/**
+ * The form goal's event from a submission: the form's own page and the page
+ * that drew it (the Custom Form widget's drawn_page_id field, set when it
+ * shows a form of another page). The field is unsigned: a value that is not
+ * a whole number is 0, and a forged page only counts for a visitor holding a
+ * variant of that page's running experiment. Pure.
+ *
+ * @param mixed $page_id       posted page_id
+ * @param mixed $drawn_page_id posted drawn_page_id, or null
+ * @return array page_id, drawn_page_id
+ */
+function pg_experiment_form_event($page_id, $drawn_page_id)
+{
+    $drawn = (is_string($drawn_page_id) && (preg_match('/^[1-9][0-9]{0,9}$/', $drawn_page_id) === 1)) ? (int) $drawn_page_id : 0;
+
+    return array(
+        'page_id' => is_scalar($page_id) ? (int) $page_id : 0,
+        'drawn_page_id' => $drawn,
+    );
 }
 
 /**

@@ -1792,7 +1792,9 @@ if ($liveform->check_form_errors() == false) {
 
     // A page experiment whose goal is this form counts it for the visitor's
     // variant, outside the visitor tracking switch (includes/fn/experiments.php).
-    pg_experiment_goal('form', array('page_id' => (int) $_POST['page_id']));
+    // A Custom Form widget showing another page's form names the page that
+    // drew it, so that page's experiment counts the form too.
+    pg_experiment_goal('form', pg_experiment_form_event($_POST['page_id'], $_POST['drawn_page_id'] ?? null));
 
     // Check if there are auto e-mail campaigns that should be created based on this custom form being submitted.
     create_auto_email_campaigns(array(

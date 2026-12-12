@@ -12,7 +12,7 @@ module: experiments
 - The API gave the parked name for a binned live page and a binned variant: `api_experiment_page_name()` strips the prefix (`pg_experiment_live_page_label()`), null for a deleted page.
 
 ## Which issue was opened?
-- #15113: the goal "A form is sent" never counts a Custom Form widget that shows an existing form, since the widget posts that form's own page id and the form goal has no target. The fix needs a choice of how a sent form is tied to the tested page.
+- #15113 (fixed): the goal "A form is sent" never counted a Custom Form widget that shows an existing form, since the widget posted only that form's own page id. The widget now also posts the drawing page (`visitors/experiment-goals.md`).
 
 ## What was read clean?
 - The weighted draw, the bucket cookie (parse, format, goal marks, resend after the cache strips Set-Cookie), the exclusions, the body swap and the per-variant cache copy with its private headers; views drawn and from a copy's beacon counted once (the beacon is only in the stored body; a stale copy is drawn by the lock holder only).
