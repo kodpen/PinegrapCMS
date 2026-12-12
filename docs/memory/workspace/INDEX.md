@@ -972,6 +972,7 @@
 - workspace-task-labels-actions.md: The panel actions behind labels on the task screens: ws_labels, ws_label_save, ws_label_archive, ws_task_labels (a whole set, or add and remove for a drop)
 - workspace-task-labels-places.md: Task labels outside the task screens: "#name" in /task and in a checklist item made into a task, tone dots on My Tasks, Planning Board and Work Calendar, the customer's history
 - workspace-task-labels-screens.md: Task labels on the task screens (BD5 first PR): the drawer's "Labels" row and picker, chips on the board card, List row and channel task card, "Label" in Filter, the Board's "By label"
+- workspace-task-labels-starter.md: The first six labels offered while a channel and the team have none: when, to whom, the picker's chips, "Add all six", "Make labels" on the Board
 - workspace-task-labels-templates.md: Task labels in channel templates (saved, applied, the labels a channel lacks made by name) and in the channel export's task line
 - workspace-task-labels.md: Task labels: ws_labels and ws_task_labels, team and channel labels, limits, rights, labels on tasks and the API, workspace.task.labels_changed, the Labels row in Team settings [decision: decisions-made-workspace-55.md, decisions-made-workspace-68.md]
 - workspace-task-look-drawing.md: The drawing of plan workspace-task-window-look (TL1 to TL5): six boards with numbered lists; the task window as chips and "Add", its sheets on a phone, the drawer, New task, a column's menu [decision: decisions-made-workspace-69.md]

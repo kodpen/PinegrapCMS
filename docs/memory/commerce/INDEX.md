@@ -273,7 +273,7 @@
 - marketplace-matching-hunt.md: Bug hunt of the marketplace bulk matching (#13333): read ceiling and stale run, Remove match and sure, code search case, suggestions of gone products, bulk accept message
 - marketplace-order-date.md: How an imported marketplace order is dated: ordered_at (the order's creation time) for order_date, paid_at and the charged rate; placed_at stays the pull cursor's modification time (#13635)
 - marketplace-order-import.md: Rules for importing marketplace orders (includes/api/outbound/orders.php): package as unit, map row first, side effects excluded, product matching, unmatched lines and their retry, relay emails. [decision: decisions-made-data.md]
-- marketplace-order-line-cancel.md: An imported marketplace order line cancelled while the package goes on (#15034): when it drops, stock, total, the lines_json record, the warning, the order screen [decision: here]
+- marketplace-order-line-cancel.md: An imported marketplace order line cancelled while the package goes on (#15034): when it drops, stock, total, the lines_json record, the warning, where it is shown [decision: here]
 - marketplace-order-money.md: Amounts of an imported marketplace order: per-unit price/tax/discount, the line's discount_total, mp_order_totals(), n11 line discounts that do not divide by the quantity.
 - marketplace-order-older-delivery.md: mp_import_order() skips a package copy whose placed_at is before the map row's remote_timestamp, so a retried webhook delivery never turns a package back (#14011)
 - marketplace-order-status-sync.md: Marketplace package status rules: first sight, fill-only dates, tracking once, cancel without refund or customer e-mail, stock restore, cancellations first, auto-accept only Created.
