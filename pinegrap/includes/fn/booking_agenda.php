@@ -1002,15 +1002,16 @@ function pg_booking_calendar_item_rows($rows)
 }
 
 /**
- * Tells a staff member that the move of a booking in their own Google or
- * Outlook calendar was not kept: a booking's time changes only on the
- * agenda and the manage page, and the event is written back. One bell line
- * aimed at the person, naming the booking by its id.
+ * Tells a staff member that the move, or the delete, of a booking in their
+ * own Google or Outlook calendar was not kept: a booking's time changes only
+ * on the agenda and the manage page, and the event is written back. One bell
+ * line aimed at the person, naming the booking by its id.
  *
  * @param int   $user_id
- * @param array $item pg_booking_calendar_item_rows()'s row
+ * @param array $item    pg_booking_calendar_item_rows()'s row
+ * @param bool  $deleted the event was deleted there, not moved
  */
-function pg_booking_calendar_refused($user_id, $item)
+function pg_booking_calendar_refused($user_id, $item, $deleted = false)
 {
     include_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
@@ -1018,7 +1019,9 @@ function pg_booking_calendar_refused($user_id, $item)
         return;
     }
 
-    $title = lang(array('string' => 'The move of booking #{var:1} in your calendar was not kept', 'vars' => (int) $item['id']));
+    $title = $deleted
+        ? lang(array('string' => 'Booking #{var:1} was deleted in your calendar and written back: it still stands', 'vars' => (int) $item['id']))
+        : lang(array('string' => 'The move of booking #{var:1} in your calendar was not kept', 'vars' => (int) $item['id']));
 
     db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
         VALUES ('booking_refused', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
