@@ -497,19 +497,22 @@ function pg_maintenance_fold_chat($targets, $kinds)
 }
 
 /**
- * The Problem report row: how many PHP errors the report counts. It never
- * asks for attention: the report only shows what other rows already watch.
+ * The Problem report row: how many PHP errors the report counts, and whether
+ * the report is sent. It never asks for attention: the report only shows
+ * what other rows already watch.
  *
  * @param array $report pg_problem_report_build()
+ * @param int   $mode   config.problem_report: 0 off, 1 anonymous, 2 with the Hostname
  * @return array line, pill, attention
  */
-function pg_maintenance_fold_problem_report($report)
+function pg_maintenance_fold_problem_report($report, $mode = 0)
 {
     $lines = isset($report['php_errors']['lines']) ? (int) $report['php_errors']['lines'] : 0;
+    $sent = ((int) $mode === 0) ? lang('nothing sent') : lang('sent once a day');
 
     if ($lines < 1) {
-        return array('line' => lang('No PHP error in the last day · nothing sent'), 'pill' => null, 'attention' => false);
+        return array('line' => lang('No PHP error in the last day') . ' · ' . $sent, 'pill' => null, 'attention' => false);
     }
 
-    return array('line' => lang(array('string' => '{var:1} PHP error{suffix:1} in the last day · nothing sent', 'vars' => array($lines), 'suffix' => array(($lines === 1) ? '' : 's'))), 'pill' => null, 'attention' => false);
+    return array('line' => lang(array('string' => '{var:1} PHP error{suffix:1} in the last day', 'vars' => array($lines), 'suffix' => array(($lines === 1) ? '' : 's'))) . ' · ' . $sent, 'pill' => null, 'attention' => false);
 }

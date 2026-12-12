@@ -919,6 +919,15 @@ if (function_exists('pg_ca_bundle_probe_daily')) {
     pg_ca_bundle_probe_daily();
 }
 
+// The problem report (includes/fn/problem_report_send.php): once a day, while
+// Site Settings › Updates and maintenance › Problem report is not Off, the
+// report goes to Kodpen; a failed send is tried on the next day's pass, a
+// wait Kodpen asks for is kept. Never in hosted or demo mode. A tick with
+// nothing due reads one small file.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
+
+pg_problem_report_daily();
+
 // The 404 log (includes/fn/not_found_log.php): once a day the addresses not
 // asked for in 90 days go, then the row cap. A tick with nothing due reads
 // one small file.

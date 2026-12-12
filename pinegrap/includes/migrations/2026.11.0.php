@@ -309,6 +309,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_page_item_translations(); // 11.0.320
 	upgrade_2026_11_0_pi_php_removed();       // 11.0.321
 	upgrade_2026_11_0_gift_card_campaign();      // 11.0.322
+	upgrade_2026_11_0_problem_report();          // 11.0.323
 
 }
 
@@ -10853,5 +10854,19 @@ function upgrade_2026_11_0_gift_card_campaign() {
 	install_add_column('gift_cards', 'email_campaign_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Gift cards: cancelling an order now stops the gift card e-mails it has not sent yet, and restoring the order sends them again; cards sold before this update are not affected.');
+
+}
+
+// 11.0.323 - Whether the site sends its problem report, and as whom
+// (includes/fn/problem_report_send.php): config.problem_report, 0 off (the
+// default, so every upgraded site starts with the report off), 1 anonymous,
+// 2 with the Hostname. The installation id and the send state live in
+// data/problem_report.json, not in the database. Column approved by the
+// owner.
+function upgrade_2026_11_0_problem_report() {
+
+	install_add_column('config', 'problem_report', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Problem report: Site Settings › Updates and maintenance can now send a daily problem report to Kodpen, anonymous or with the domain; it is off until you switch it on.');
 
 }

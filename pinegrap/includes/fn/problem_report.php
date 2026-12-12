@@ -919,11 +919,13 @@ function pg_problem_report_rows(array $report)
  * The download is a data: link with the download attribute, so the file is
  * exactly the JSON shown and no endpoint serves it.
  *
- * @param array $report pg_problem_report_build()
- * @param int   $now
+ * @param array  $report pg_problem_report_build()
+ * @param int    $now
+ * @param string $send   the choice and Send now (pg_problem_report_send_html()), '' for none
+ * @param int    $mode   config.problem_report: 0 off, 1 anonymous, 2 with the Hostname
  * @return string HTML
  */
-function pg_problem_report_card_html(array $report, $now)
+function pg_problem_report_card_html(array $report, $now, $send = '', $mode = 0)
 {
     $json = pg_problem_report_json($report);
     $rows = '';
@@ -940,8 +942,10 @@ function pg_problem_report_card_html(array $report, $now)
 
     return '
                     <div class="col-12">
-                        <p class="pg-text-meta fg-secondary mb-0">' . h(lang(array('string' => 'What a problem report holds: the errors of the last {var:1} hours, counted, with no address, name, path or value in it. Nothing is sent from this site.', 'vars' => array(pg_problem_report_hours())))) . '</p>
-                    </div>
+                        <p class="pg-text-meta fg-secondary mb-0">' . h(((int) $mode === 0)
+                            ? lang(array('string' => 'What a problem report holds: the errors of the last {var:1} hours, counted, with no address, name, path or value in it. Nothing is sent from this site.', 'vars' => array(pg_problem_report_hours())))
+                            : lang(array('string' => 'What a problem report holds: the errors of the last {var:1} hours, counted, with no address, name, path or value in it. It is sent to Kodpen once a day.', 'vars' => array(pg_problem_report_hours())))) . '</p>
+                    </div>' . $send . '
                     <div class="col-12">
                         <div class="pg-card-inner">' . $rows . '
                         </div>
