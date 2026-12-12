@@ -16,9 +16,9 @@ description: Decisions made, product part 207 (2026-12-11): an assistant held ba
 - The rule: a place that holds an assistant back for a permission its application lacks says so there in words, names the permission by its Application Access label, and offers "Give the permission" to a person who may open Application Access. A confirm names the application and the permission; on yes it is given and the place goes on. Anybody else reads who gives it.
 - A settings row never reads plain "Ready" for an assistant that a feature of the site cannot use: the row names what it cannot do yet, with the same button.
 - The giving is written to the Site Log.
-- First place: the Page Design Studio's Assistant and the two rows of Assistants and agents, step SA7b of the plan `studio-assistant` (`plans/studio-assistant-steps-3.md`). Another place that dims an assistant for the same reason follows this rule when a step next changes it.
+- First place: the Page Design Studio's Assistant and the two rows of Assistants and agents, step SA7b of the plan `studio-assistant` (`designer/studio-assistant-permission.md`). Another place that dims an assistant for the same reason follows this rule when a step next changes it.
 
 ## What changes for a running site?
 - No application gains a permission by the update. A site whose assistant lacked the permission sees the reason and the button where it saw a dimmed name.
 
-Related: docs/memory/plans/studio-assistant-steps-3.md, docs/memory/api/application-access-overview.md, docs/memory/ui/settings-claude-row.md
+Related: docs/memory/designer/studio-assistant-permission.md, docs/memory/api/application-access-overview.md, docs/memory/ui/settings-claude-row.md

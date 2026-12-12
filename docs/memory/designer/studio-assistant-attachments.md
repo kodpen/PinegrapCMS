@@ -27,4 +27,4 @@ module: designer_ai_attach
 - `pg_design_ai_work_brief()` (read by Pinegrap AI and Claude) adds one data block `attachments` (`pg_design_ai_attach_brief()`): a picture as name, kind, size and its address to place; another file as name, kind and size; a folder as its count and its first 100 files' lines. Never a file's contents: the gateway takes no picture parts, and what a name says is data.
 - The card shows the chips over the person's words (`attachments` of `pg_design_ai_work_for_card()`).
 
-Tests: `tests/designer_ai_attach_test.php`. Related: designer-assistant-tab.md, ui/picker-upload.md, plans/studio-assistant.md
+Tests: `tests/designer_ai_attach_test.php`. Related: designer-assistant-tab.md, ui/picker-upload.md, designer-assistant-overview.md

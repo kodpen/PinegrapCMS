@@ -18,6 +18,6 @@ description: Decisions made, product part 215 (2026-12-12): the Studio's Assista
 - The newest 6 turns in full, older ones a line each (at most 20), the whole block at most 12,000 characters; over it, the oldest full turn becomes a line. A turn with no tool call counts.
 - No table and no column: the mark of "New conversation" is a file beside the work files.
 - The same for Claude and Pinegrap AI. Bug #15123 is closed by this step, not by a narrower fix.
-- Steps: SA9b and SA9c of `plans/studio-assistant-steps-4.md`.
+- Built by SA9b and SA9c of plan studio-assistant (`designer/assistant-page-conversation.md`, `designer/assistant-tab-show-earlier.md`).
 
 Related: docs/memory/workflow/decisions-made-product-214.md, docs/memory/designer/designer-assistant-context.md, docs/memory/designer/designer-assistant-work-list.md

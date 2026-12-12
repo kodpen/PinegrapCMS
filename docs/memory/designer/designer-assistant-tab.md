@@ -17,7 +17,7 @@ description: The Page Design Studio's Assistant as the right column's third tab 
 
 ## What does the start show?
 - While nothing was asked on the page: "What shall we change?", "Write it, or start with one of these.", then rows in two columns. A row writes a sentence for the scope into the box; nothing runs before Send.
-- Rows live in `STARTS` (`designer_ai.js`); a row whose step has not landed is not drawn. After SA1 only "Fix this"; the other rows, the wide row and the Recipes link come with their steps (`studio-assistant-drawing.md`, board E).
+- Rows live in `STARTS` (`designer_ai.js`): "Fix this", "Fix what is found", "Page details", "Design details" (`full: true`, a designer's only), "Make a picture"; then the wide row "Build the site from a description" and the link "Recipes: how a good page is made".
 - Under 300 px the rows stand in one column; past four, the rest wait behind "More".
 
 ## Which refusals are drawn (board D3)?
@@ -32,4 +32,4 @@ description: The Page Design Studio's Assistant as the right column's third tab 
 ## Where is the look?
 - `style_designer.css`, block "ASSISTANT TAB": the writing box is a 16 px rounded box, the assistant's name with a caret opening a menu, Send a 30 px round button, quiet until something is typed. Only `--sd-*` values; the editor is dark in both schemes.
 
-Related: docs/memory/designer/studio-assistant-drawing.md, docs/memory/designer/designer-right-column.md, docs/memory/designer/designer-assistant-site-request.md
+Related: designer-assistant-overview.md, studio-assistant-drawing.md, designer-right-column.md

@@ -21,4 +21,4 @@ description: "Show earlier" in the Studio's Assistant tab (SA9c): the quiet row 
 ## Where are the tests?
 - `tests/designer_ai_earlier_test.php`: the cut (10 before, more left or not) and, in Node, the joined list, the next `before`, the dividers in place. The pure rules sit at the top of `assets/js/designer_ai.js`, before the editor's guard, so Node can run them.
 
-Related: docs/memory/designer/assistant-page-conversation.md, docs/memory/designer/designer-assistant-work-list.md, docs/memory/plans/studio-assistant-steps-4.md
+Related: docs/memory/designer/assistant-page-conversation.md, docs/memory/designer/designer-assistant-work-list.md, docs/memory/designer/designer-assistant-overview.md

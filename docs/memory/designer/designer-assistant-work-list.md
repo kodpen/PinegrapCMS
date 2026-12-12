@@ -30,4 +30,4 @@ description: The work's list of a request in the Studio's Assistant tab (SA2): a
 ## Where are the tests?
 - `tests/designer_ai_work_test.php`: lines, the limit, the transcript, who may take up, the shown states.
 
-Related: docs/memory/designer/designer-assistant-tab.md, docs/memory/designer/studio-assistant-drawing.md, docs/memory/plans/studio-assistant-steps.md
+Related: docs/memory/designer/designer-assistant-tab.md, docs/memory/designer/studio-assistant-drawing.md, docs/memory/designer/designer-assistant-overview.md

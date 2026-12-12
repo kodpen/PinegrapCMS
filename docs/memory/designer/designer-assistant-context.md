@@ -30,4 +30,4 @@ description: The Studio Assistant tab's Context row (four kinds, Compress, the f
 ## Where are the tests?
 - `tests/designer_ai_context_test.php`: tokens, kinds, the view, the fold, the month, the refusal's test.
 
-Related: docs/memory/designer/designer-assistant-tab.md, docs/memory/designer/designer-assistant-work-list.md, docs/memory/plans/studio-assistant.md
+Related: docs/memory/designer/designer-assistant-tab.md, docs/memory/designer/designer-assistant-work-list.md, docs/memory/designer/designer-assistant-overview.md

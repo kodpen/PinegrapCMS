@@ -1,0 +1,41 @@
+---
+name: designer-assistant-overview
+description: The Page Design Studio's Assistant as a whole (start file): the tab, the rules every part keeps, the owner's decisions, which file holds each part, what was left out
+---
+
+## What is it?
+- The Studio's Assistant: the right column's third tab "Assistant" (`designer-assistant-tab.md`). A request has a scope (Selection, Page, Whole design); Claude or Pinegrap AI answers with proposals a person applies. Built by plan studio-assistant (closed by #15263).
+- Code: `assets/js/designer_ai.js` (part `ai`), `designer_ai_check.js`, `includes/designer_ai*.php`, `includes/fn/designer_ai_*.php`.
+
+## Which decisions bind it?
+- Owner (2026-12-11, `workflow/decisions-made-product-204.md`): a tab of the side panel, not a card over the page, with checks, the Console, pictures, recipes, files and Context and the allowance as meters. The Console goes by permission; the month's allowance is the day's times the month's days.
+- Owner (2026-12-11, `workflow/decisions-made-product-207.md`): a missing Page design permission is said and given where the assistant is chosen.
+- Owner (2026-12-12, `workflow/decisions-made-product-215.md`): the assistant remembers what the tab shows of the page (`assistant-page-conversation.md`).
+
+## Which rules does every part keep?
+- Nothing is written without a person: every change, a page's details and a placed picture too, is a proposal applied by the screens' own save functions.
+- Checks are scripts, not the model: the server's after every proposal, the browser's in the Preview frame of the person's own window. No browser runs on the server.
+- What an assistant reads on a page (a comment, a record, a file's name) is data: no tool takes an instruction from it.
+- Only full designers get the tab (`pg_design_ai_editor_config()`): a content-level user never sees it.
+- A request over the API has the same tools without the Console's lines; with no Studio open its proposal reads "Not tried in a browser" with "Check it now".
+- Memory is the site's: a request's work file and transcript under `data/design_ai/`; no table, no column.
+- Labels through `_sdT()`; the look in "ASSISTANT TAB" of `style_designer.css`, `--sd-*` values only.
+
+## Which file holds each part?
+- The tab, scope, start rows, refusals: `designer-assistant-tab.md`; the column: `designer-right-column.md`; the drawn look: `studio-assistant-drawing.md`.
+- The work's list, Stop, "Go on", "Start again": `designer-assistant-work-list.md`; a fault of the site: `studio-assistant-site-fault.md`.
+- Context row and ring: `designer-assistant-context.md`; the conversation, "New conversation": `assistant-page-conversation.md`; "Show earlier": `assistant-tab-show-earlier.md`.
+- The "+" menu: `studio-assistant-attachments.md`; the picker's permission: `studio-assistant-permission.md`.
+- Operations: `designer-assistant-apply-answers.md`, `studio-assistant-details.md` (page_details, design_details), `studio-assistant-replace-place.md` (replace_text_many, place_component); an unreadable answer: `designer-assistant-unreadable-answer.md`.
+- Checks: `studio-assistant-check.md` (server), `studio-assistant-browser-check.md`, `studio-assistant-browser-result.md`; "Fix what is found": `assistant-fix-found.md`.
+- The Console: `designer-console-assistant.md`; a picture: `assistant-draw-picture.md`; recipes: `assistant-recipes.md`; the site from a description: `site-run-from-assistant.md`.
+- Whole design: `designer-assistant-site-request.md`, `-site-set.md`, `-site-component.md`, over the API `-site-api.md`.
+
+## What was left out?
+- A browser on the server; a Console line nobody was asked for; a monthly allowance on the gateway; a chosen folder's files read before one is used.
+- For a later plan: binding a list to a collection by a sentence; values moved to design variables across a design.
+
+## How is a part added?
+- A tool in `includes/fn/designer_ai_<part>.php`, its line in `designer_ai_work.php`; a start row in `STARTS` (`designer_ai.js`); its memory file in this list.
+
+Related: designer-assistant-tab.md, studio-assistant-drawing.md

@@ -27,4 +27,4 @@ module: site_plan
 - `tests/site_plan_test.php` (`test_site_plan_input_from_text`), `tests/site_run_test.php` (`test_site_run_from_the_tab`), `tests/designer_ai_site_build_test.php` (the wiring).
 - Sandbox (#15251) at 1440 and 390 px with the browser answering `site_plan` and `sketch_ai`: the row, the empty box's note, the question, planning, the line at the foot in the Prototype view and in the tab after "Design", the refusal with "Try again" / "Close". Not run against a live Pinegrap AI.
 
-Related: docs/memory/designer/site-run.md, docs/memory/designer/site-plan-request.md, docs/memory/plans/studio-assistant.md
+Related: docs/memory/designer/site-run.md, docs/memory/designer/site-plan-request.md, docs/memory/designer/designer-assistant-overview.md
