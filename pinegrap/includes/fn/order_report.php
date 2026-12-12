@@ -370,6 +370,29 @@ function pg_order_report_filter_sql($column, $operator, $operand_2)
 }
 
 /**
+ * The screen's date ranges with a newly saved report given the range of the
+ * new report it was saved from. A new report keeps its range under index 0
+ * and a saved one under its id, so without this the saved report opened on
+ * the default range instead of the period that was on screen at Save. A
+ * range already kept under the id is left alone. Pure.
+ *
+ * @param mixed $ranges the screen's session ranges, by report id (0: new)
+ * @param int   $id     the id the report was saved under
+ * @return array
+ */
+function pg_order_report_saved_range($ranges, $id)
+{
+    $ranges = is_array($ranges) ? $ranges : array();
+    $id = (int) $id;
+
+    if (($id > 0) && isset($ranges[0]) && is_array($ranges[0]) && !isset($ranges[$id])) {
+        $ranges[$id] = $ranges[0];
+    }
+
+    return $ranges;
+}
+
+/**
  * Whether a "day(s) ago" count can be stored: a whole number from 0 up to
  * what the INT UNSIGNED column holds; empty means today. Pure.
  *
