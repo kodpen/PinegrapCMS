@@ -3,6 +3,10 @@ name: designer-spacing-css
 description: The Spacing box in a design without Bootstrap: margin and padding as CSS on the pgs- class per size (pg_spacing_css.js), shorthands, the moved inline value, the style attribute fallback
 ---
 
+## Why CSS, and why the pgs- rule?
+- Owner (2026-12-12): a design without Bootstrap gets the Spacing box and the canvas handles; what is a class in a Bootstrap design is CSS there (`workflow/decisions-made-product-216.md`).
+- Architect (2026-12-12): the CSS goes on the element's own style rule, kept a screen size as Width and Height are, not the style attribute. No table, column or endpoint; no `!important` written; only the `pgs-` class enters the page's tree. Left out: negative margins by drag and a design variable in the box (typed values only).
+
 ## When does the box write CSS?
 - In a design without Bootstrap (`!_sdUsesBootstrap()`: Custom and a moved classic style). `_sdSpBoxHost()` then carries `css` (`_sdSpCssHost(nodes)`) and the part draws `_spcDraw()`; a Bootstrap design's host has `css: null` and writes today's classes, byte for byte (`designer-spacing-box.md`).
 - `_sdHideBootstrapControls()` keeps `[data-sd-spbox]` (and its section) and still removes the ten class rows and the corners' box.
@@ -25,3 +29,4 @@ description: The Spacing box in a design without Bootstrap: margin and padding a
 
 ## Where is it tested?
 - `tests/designer_spacing_css_test.php`: every side at every size written and read back, the cascade, shorthands, values and refusals, the moved inline value, the style attribute, the steps, a change over elements, the wiring. Not unit-tested: the drawing, drag and the stylesheet check in a browser.
+- Left, not seen in a browser (#15207): the grey "Set by the design's stylesheet" state, the style attribute fallback inside a system widget or shared component, and a moved classic style (`legacy`). Seen in every design, older than CD1: Shift+Enter in a side's field writes that side only; Enter on an invalid value closes the field without the red frame.

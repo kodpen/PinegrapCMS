@@ -1,6 +1,6 @@
 ---
 name: designer-spacing-box
-description: Style › Spacing as one box (DP7): outer and inner sides typed, dragged or stepped, Shift and Alt, the screen-size chooser in the head, the part 'spacing', what it writes (today's classes) and reads
+description: Style › Spacing as one box (DP7): outer and inner sides typed, dragged or stepped, Shift and Alt, the size chooser, the part 'spacing', what it writes (classes; CSS without Bootstrap)
 ---
 
 ## What does Style › Spacing show?

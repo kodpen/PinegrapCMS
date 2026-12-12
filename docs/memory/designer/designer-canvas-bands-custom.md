@@ -5,7 +5,7 @@ description: The canvas spacing bands in a design without Bootstrap (CD2 #15237)
 
 ## Do the bands show in a design without Bootstrap?
 - Yes, since CD2 (#15237): `_sdBandsNode()` has no `_sdUsesBootstrap()` condition. The same bands, handles, equal gaps, Shift, Alt, Escape and first-use line as a Bootstrap design (`designer-canvas-guides-bands.md`).
-- Owner (2026-12-12): the canvas guides and the handles work in a custom design too (`plans/designer-custom-spacing.md` until its close-out).
+- Owner (2026-12-12): the canvas guides and the handles work in a custom design too (`workflow/decisions-made-product-216.md`); the rules all guides keep: `designer-canvas-guides-overview.md`.
 
 ## What does a drag or an arrow write there?
 - The host's `css` (`_sdSpCssHost()`, from `_sdSpBoxHost()`): the part calls `PGSpacingCss.change()` and `host.css.commit()`, one undo step, as the Spacing box does (`designer-spacing-css.md`).
@@ -23,3 +23,4 @@ description: The canvas spacing bands in a design without Bootstrap (CD2 #15237)
 
 ## Where is it tested?
 - `tests/designer_spacing_css_test.php`: `change_over_elements`, `read_element`, `step_value`; `tests/designer_canvas_bands_test.php`: `in_a_design_without_bootstrap`. Drag, Alt, arrows, Escape, undo and the published page checked in Chromium on a sandbox at 1440 and 390 px.
+- Left (#15237): a moved classic style (`legacy`) was not opened, though it takes the same path; dev.pinegrap.com was not checked.
