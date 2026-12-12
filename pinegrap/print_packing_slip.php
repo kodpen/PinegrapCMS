@@ -151,7 +151,7 @@ $output_custom_field_1_heading = '';
 if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
     $number_of_columns++;
 
-    $output_custom_field_1_heading = '<th>' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '</th>';
+    $output_custom_field_1_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '</th>';
 }
 
 $output_custom_field_2_heading = '';
@@ -160,7 +160,7 @@ $output_custom_field_2_heading = '';
 if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
     $number_of_columns++;
 
-    $output_custom_field_2_heading = '<th>' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '</th>';
+    $output_custom_field_2_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '</th>';
 }
 
 $output_custom_field_3_heading = '';
@@ -169,7 +169,7 @@ $output_custom_field_3_heading = '';
 if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
     $number_of_columns++;
 
-    $output_custom_field_3_heading = '<th>' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '</th>';
+    $output_custom_field_3_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '</th>';
 }
 
 $output_custom_field_4_heading = '';
@@ -178,7 +178,7 @@ $output_custom_field_4_heading = '';
 if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
     $number_of_columns++;
 
-    $output_custom_field_4_heading = '<th>' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '</th>';
+    $output_custom_field_4_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '</th>';
 }
 
 // Get all order items for this ship to.
@@ -373,6 +373,14 @@ foreach ($order_items as $order_item) {
             height: 60px;
             margin-top: .5em;
         }
+
+        /* A long slip runs over several sheets: the heading row (a
+           <thead>) repeats on each, and an item row or its form answers
+           never splits between two sheets. */
+        @media print {
+            thead { display: table-header-group; }
+            tr, fieldset { break-inside: avoid; }
+        }
     }</style>
 
 
@@ -381,7 +389,7 @@ foreach ($order_items as $order_item) {
                 <tr>
                     <td style="padding-right: 1em">
                         <h1>' . lang('Packing Slip') . '</h1>
-                      <div class="text" style="display:inline">' . lang('Order') . '</div> #: ' . $order['order_number'] . '<br/>
+                      <div class="text" style="display:inline">' . lang('Order') . '</div> #: ' . h($order['order_number']) . '<br/>
                        <div class="text" style="display:inline">' . lang('Order Date') . ':</div> <time>' . get_absolute_time(array('timestamp' => $order['order_date'])) . '</time>
                        <div><svg class="order-code" data-pg-order-code="' . h($order['order_number']) . '" role="img" aria-label="' . h(lang('Order code')) . ' ' . h($order['order_number']) . '"></svg></div>
                     </td>
@@ -414,16 +422,20 @@ foreach ($order_items as $order_item) {
                 </tr>
             </table>
             <table class="order_items">
+                <thead>
                 <tr>
-                    <th>' . lang('Item') . '</th>
-                    <th>' . lang('Description') . '</th>
-                    <th>' . lang('Qty') . '</th>
+                    <th scope="col">' . lang('Item') . '</th>
+                    <th scope="col">' . lang('Description') . '</th>
+                    <th scope="col">' . lang('Qty') . '</th>
                     ' . $output_custom_field_1_heading . '
                     ' . $output_custom_field_2_heading . '
                     ' . $output_custom_field_3_heading . '
                     ' . $output_custom_field_4_heading . '
                 </tr>
+                </thead>
+                <tbody>
                 ' . $output_order_item_rows . '
+                </tbody>
             </table>
         </div>
         <script src="assets/lib/JsBarcode/JsBarcode.all.min.js"></script>
