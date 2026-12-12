@@ -3625,7 +3625,7 @@ body:not(.toolbar) .software-content > #footer {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  margin: 0 !important;
+  margin: 0;
   border-radius: var(--pg-radius-pill);
   white-space: nowrap;
 }
@@ -3701,7 +3701,7 @@ body:not(.toolbar) .software-content > #footer {
 /* The icons carry their own me-1 from the markup, which doubles the gap. */
 #button_bar .btn .material-icons,
 #button_bar .btn .bi {
-  margin: 0 !important;
+  margin: 0;
   font-size: 1rem;
   line-height: 1;
 }
@@ -3709,7 +3709,7 @@ body:not(.toolbar) .software-content > #footer {
    the markup carries goes, the recipe's gap spaces it. */
 .pg-toolbar .pg-button .bi,
 #button_bar .pg-button .bi {
-  margin: 0 !important;
+  margin: 0;
   line-height: 1;
 }
 /* A finger needs more than the 26px a mouse is happy with. Only the links need
@@ -5887,12 +5887,12 @@ nav.buttons.navigation .btn {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  margin: 0 !important;
+  margin: 0;
   border-radius: var(--pg-radius-pill) !important;
 }
 nav.buttons.navigation .btn .material-icons,
 nav.buttons.navigation .btn .bi {
-  margin: 0 !important;
+  margin: 0;
   font-size: 1.125rem;
 }
 
@@ -6985,7 +6985,7 @@ div#software_image_picker_container {
   --pg-accent-ink: #18181b;
 }
 .widget[widget-id="5"] .card-body {
-  margin: 0 !important;
+  margin: 0;
 }
 
 .card.widget .card-body .row.pointer:hover {
@@ -20187,7 +20187,7 @@ a.ws-chip-message:hover,
 }
 .ws-menu-sheet-step > .bi {
   margin: 0;
-  font-size: var(--pg-tap-icon);
+  font-size: 1.0625rem;
 }
 .ws-menu-sheet-step.is-first {
   background: color-mix(in srgb, var(--pg-success) 22%, transparent);
@@ -20207,9 +20207,17 @@ a.ws-chip-message:hover,
 .ws-menu-sheet-half.pg-button {
   justify-content: center;
   min-width: 0;
+  height: auto;
   min-height: 46px;
+  padding: 4px 8px;
   border-color: transparent;
   background: var(--pg-bg-1);
+  line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+}
+.ws-menu-sheet-half > .bi {
+  flex: none;
 }
 /* Under 576 px the box is one row: "+", the pill field with its hint,
    then the microphone or Send. The other tools wait in the sheet; the
@@ -23499,11 +23507,11 @@ a.ws-tr-file-face:focus-visible {
     height: 44px;
   }
   .ws-tr-quick {
-    gap: 8px;
+    gap: 6px;
   }
   .ws-tr-quick-chip {
     height: 38px;
-    padding: 0 15px;
+    padding: 0 12px;
   }
   .ws-tr-opt {
     min-height: 44px;
@@ -36790,7 +36798,7 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   --bs-btn-font-size: var(--pg-text-2);
   --bs-btn-font-weight: var(--pg-weight-strong);
   --bs-btn-border-radius: 8px;
-  margin: 0 !important;
+  margin: 0;
 }
 .pg-list-table-bar.is-empty > .pg-list-table-count,
 .pg-list-table-bar.is-empty > .pg-list-table-actions {
