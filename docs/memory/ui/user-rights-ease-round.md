@@ -1,6 +1,6 @@
 ---
 name: user-rights-ease-round
-description: Ease round ER4 on Create User / Edit User / Import Users: rights rows under five named sections, the "What this account can do" line under the role cards, what stopped the job, what is left
+description: Ease round ER4 and ES3 on Create User / Edit User / Import Users: rights rows under five named sections, the "What this account can do" line, the rows and drawers on a phone, what is left
 ---
 
 ## What job was tried, and what stopped it?
@@ -23,6 +23,15 @@ description: Ease round ER4 on Create User / Edit User / Import Users: rights ro
 ## What is left?
 - Switch labels (16 px) and help lines (14 px) on Account and Password are the panel-wide Bootstrap sizes, larger than look A's text; a panel-wide fix, not this screen's.
 - Whether "Packing only" should read as the narrow order right (an orders-only right was kept out, see above).
-- On a phone each row's title drops under its switch and icon (`.pg-perm` wrap rule).
+
+## How does a rights row stand on a phone?
+- Under 768 px `.pg-perm` is a grid: switch, icon, title and description, Choose on one line; the selection summary ("No selection", the counts) under the title. The wrapping flex row before dropped every title under its switch; nine rows took 1156 px on Edit User at 390 px, now 922 (ES3).
+- The switch has no 36 px gutter before it (the old check padding of `.pg-perm-gate-box`): it lines up with the section name above, at every width.
+- Choose is the look's ghost button (`pg-button pg-button-ghost pg-perm-open`), no longer `btn btn-sm btn-text`.
+- In a rights drawer a folder name keeps its tick box's line and wraps in its own column (label `flex: 1 1 0`); "Select all" keeps its switch's line and the "x of y selected" count takes the next line when it does not fit.
+- `tests/user_rights_phone_test.php` pins the phone rules and the button; `tests/user_rights_ease_test.php` the posted names.
+
+## What did ES3 leave?
+- On a phone the open expiry box's clear button (×) wraps under the date field.
 
 Related: docs/memory/ui/user-permission-rows.md, docs/memory/ui/user-shared-form.md, docs/memory/ui/panel-ease-round-rules.md

@@ -65,11 +65,11 @@ function pg_user_permission_row($group)
 		$output_button  = '';
 	} else {
 		$output_button =
-			'<button type="button" class="btn btn-sm btn-text theme-secondary pg-perm-open"'
+			'<button type="button" class="pg-button pg-button-ghost pg-perm-open"'
 			. ' data-bs-toggle="drawer" data-bs-target="#pgperm_panel_' . h($group['id']) . '"'
 			. ' aria-controls="pgperm_panel_' . h($group['id']) . '"'
 			. ' id="pgperm_open_' . h($group['id']) . '" aria-labelledby="pgperm_open_' . h($group['id']) . ' pgperm_row_title_' . h($group['id']) . '">'
-			. h(lang('Select')) . '<i class="bi bi-chevron-right ms-1"></i></button>';
+			. h(lang('Select')) . '<i class="bi bi-chevron-right"></i></button>';
 	}
 
 	$output_says = !empty($group['says'])
