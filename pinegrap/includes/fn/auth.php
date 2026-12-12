@@ -1002,7 +1002,7 @@ function pg_member_activate($form, $opts = array())
         // its link at the site's own host, never the sign-up's Host header.
         list($subject, $body) = pg_staff_lang(function () {
             return array(
-                lang('Registration Confirmation'),
+                lang('Membership Confirmation'),
                 get_membership_confirmation_screen(HOSTNAME_SETTING));
         });
 
