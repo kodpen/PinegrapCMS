@@ -273,11 +273,25 @@ window.PgTour = (function () {
         document.body.appendChild(bubble);
     }
 
+    // A key belongs to the tour when it is pressed in the bubble, or when
+    // nothing on the page holds focus.  A page field or button that has focus
+    // (put there by the screen's own script, or reached with Tab) keeps its
+    // keys: Enter, the arrows and typing go to it, not to the tour.
+    function keyIsForTour(target, box) {
+
+        if ((!target) || (target === document) || (target === document.body) ||
+            (target === document.documentElement)) { return true; }
+
+        return !!(box && box.contains(target));
+    }
+
     function onKey(event) {
 
         if (!running) { return; }
 
         if (event.key === 'Escape') { event.preventDefault(); finish(false); return; }
+
+        if (!keyIsForTour(event.target, bubble)) { return; }
 
         // Enter on a focused Skip or Back button is that button's own click;
         // reading it as Next would skip where the keyboard user asked to go.

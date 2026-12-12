@@ -5,7 +5,7 @@ description: The guided tour engine (assets/js/pg_tour.js, pg_tour.css): who use
 
 ## Who runs on the engine?
 - `assets/js/pg_tour.js` runs every panel tour: the frame tour on every screen (`includes/fn/tour.php`), the File and Catalog Manager tours (`view_folders.php`) and the Workspace tour (`workspace_tour.js`). Panel only. It is served unbundled through `pg_tour_assets()`: no `.min.js`, no `build_js.php` step.
-- A screen registers its steps (`PgTour.register`); the engine knows nothing about any screen. `tests/tour_engine_test.php` pins the engine rules below; `tests/return_key_buttons_test.php` pins the Enter guard in `onKey` (`return-key-default-button.md`).
+- A screen registers its steps (`PgTour.register`); the engine knows nothing about any screen. `tests/tour_engine_test.php` pins the engine rules below; `tests/return_key_buttons_test.php` pins the Enter guard in `onKey` (keys: `tour-keys.md`).
 
 ## How are steps counted?
 - `shownSteps()` lists the steps that will show: not `ruledOut()` (skipIf), and for a step without `before()` its target on screen (`targetReady()`); the current step always counts. The count (`labels.of`), the dots and the done label go by that list.

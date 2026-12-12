@@ -176,3 +176,70 @@ function test_tour_engine_auto_start_yields_to_a_first_click()
 
 	pg_assert_false(strpos(tour_engine_test_function('begin'), 'touched') !== false, 'start() from the menu plays whatever was clicked before');
 }
+
+// Runs keyIsForTour() of the engine in Node against stand-in nodes; null when
+// Node is not there.
+function tour_engine_test_key_is_for_tour($cases)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$function = tour_engine_test_function('keyIsForTour');
+	pg_assert_true($function !== '', 'the engine has keyIsForTour()');
+
+	$script = "var document = { body: { id: 'body' }, documentElement: { id: 'html' } };\n"
+		. "var bubble = { kids: ['next', 'skip', 'back', 'text'], contains: function (n) { return !!n && (this.kids.indexOf(n.id) !== -1); } };\n"
+		. $function . "\n"
+		. 'var nodes = { body: document.body, html: document.documentElement, none: null, doc: document };' . "\n"
+		. 'var cases = ' . json_encode($cases) . ";\n"
+		. 'console.log(JSON.stringify(cases.map(function (id) { return keyIsForTour(id in nodes ? nodes[id] : { id: id }, bubble); })));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgtour');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// Issue #15119: the tour read Enter and the arrow keys wherever they were
+// pressed, so a person typing in a page field or pressing Enter on a page
+// button got the tour's Next instead.  The tour takes a key only from its own
+// bubble, or when nothing on the page has focus.
+function test_tour_engine_leaves_keys_in_the_page_to_the_page()
+{
+	$cases = array('next', 'skip', 'text', 'body', 'html', 'none', 'doc', 'product_name', 'save_button');
+	$got = tour_engine_test_key_is_for_tour($cases);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true, true, true, true, true, false, false), $got, 'bubble parts and an unfocused page are the tour\'s; a page field or button is not');
+
+	$key = tour_engine_test_function('onKey');
+	$guard = strpos($key, 'keyIsForTour(event.target, bubble)');
+	$escape = strpos($key, "event.key === 'Escape'");
+	$enter = strpos($key, "(event.key === 'Enter')) { event.preventDefault(); move(1)");
+
+	pg_assert_true($guard !== false, 'onKey asks keyIsForTour() where the key was pressed');
+	pg_assert_true(($guard !== false) && ($enter !== false) && ($guard < $enter), 'asked before Enter or an arrow is read as a move');
+	pg_assert_true(($escape !== false) && ($guard !== false) && ($escape < $guard), 'Escape still closes the tour from anywhere');
+}

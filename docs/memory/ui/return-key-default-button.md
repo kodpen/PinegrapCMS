@@ -20,5 +20,4 @@ description: Return in a drawer form or a Site Settings category saves through a
 - `tests/return_key_buttons_test.php` pins all three.
 
 ## What does Enter do in the guided tour?
-- `assets/js/pg_tour.js` `onKey` listens on window in the capture phase: Escape ends, ArrowRight and Enter go to the next step, ArrowLeft back.
-- Enter on a focused bubble button other than Next returns early, so Skip and Back run their own click. Before PR #3190 Enter on them went to the next step (Space worked).
+- It moves the tour only from Next or with nothing focused; Skip, Back and every page field or button keep it (`tour-keys.md`).
