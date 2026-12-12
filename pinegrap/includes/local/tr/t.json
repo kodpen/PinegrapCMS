@@ -8461,6 +8461,7 @@
     "The site shows the signed-in member's balance, the reward points conversion form when they have points enough, and their cards.": "Site, oturum açmış üyenin bakiyesini, puanı yetiyorsa ödül puanı dönüştürme formunu ve kartlarını gösterir.",
     "The site shows this form when the member has points enough to convert; it posts with the form token.": "Site bu formu, üyenin dönüştürecek kadar puanı olduğunda gösterir; form, form belirteciyle gönderilir.",
     "The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.": "Site hâlâ kendi tablolarıyla çalışıyor. Kaldığı yerden sürdürmek için aynı yedeği seçip kurulumu başlatın ya da yüklenen kısmı silin.",
+    "The site still runs on its own tables. Install a new site again, with a design template or with the design chosen later, to continue where it stopped, or discard what was loaded.": "Site hâlâ kendi tablolarıyla çalışıyor. Kaldığı yerden sürdürmek için yeni siteyi yeniden kurun: bir tasarım şablonuyla ya da tasarımı sonra seçerek. Ya da yüklenen kısmı silin.",
     "The site uses the QuickBooks company {var:1}.": "Site {var:1} QuickBooks şirketini kullanıyor.",
     "The site uses the Xero organisation {var:1}.": "Site {var:1} Xero kuruluşunu kullanıyor.",
     "The site uses the Xero organisation {var:1}. Choose its accounts.": "Site {var:1} Xero kuruluşunu kullanıyor. Hesaplarını seçin.",

@@ -58,6 +58,17 @@ function pg_install_url_scheme($stored)
     return in_array($stored, array('http://', 'https://'), true) ? $stored : 'http://';
 }
 
+// What the Language step's "An unfinished restore" alert tells to do: a
+// backup is continued by choosing it again; a new site from the baseline
+// ($baseline) by installing a new site again with a design template or
+// with the design chosen later, the two that load the baseline. Pure but for lang().
+function pg_install_unfinished_restore_hint($baseline)
+{
+    return $baseline
+        ? lang('The site still runs on its own tables. Install a new site again, with a design template or with the design chosen later, to continue where it stopped, or discard what was loaded.')
+        : lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.');
+}
+
 // The installation screen asks the administrator's e-mail address and
 // password once (with show/hide); the server's checks compare each with its
 // confirm field. A post without a confirm field takes the value it confirms,
