@@ -72,6 +72,10 @@ function get_order_form($properties) {
         $discounted_product_prices = get_discounted_product_prices();
     }
 
+    // The price before the discount of every product, read once for the
+    // form, before prices turn into amounts.
+    $reference_prices = (count($products) > 0) ? pg_price_reference_page(pg_price_reference_page_items($products, $discounted_product_prices)) : array();
+
     if ($layout_type == 'system') {
         
         // set $shippable_products to false until we determine that there is at least one shippable product
@@ -150,7 +154,8 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                                . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
                             if ($available == TRUE) {
@@ -172,7 +177,8 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                                . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
                             if ($available == TRUE) {
@@ -204,7 +210,8 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                                . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
                             if ($available == TRUE) {
@@ -662,6 +669,14 @@ function get_order_form($properties) {
                     $product['full_description'] = add_edit_button_for_images('product', $product['id'], $product['full_description']);
                 }
                 
+                // The price before the discount ('' when none):
+                // reference_label, reference_price (the amount as text) and
+                // reference_price_info (the line the system layout prints).
+                $product_reference = isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null;
+                $product['reference_label'] = pg_price_reference_label($product_reference);
+                $product['reference_price'] = ($product['reference_label'] !== '') ? prepare_price_for_output($product_reference['price'], false, '', 'plain_text', true, false) : '';
+                $product['reference_price_info'] = pg_price_reference_html($product_reference);
+
                 $product['price_info'] = '';
 
                 switch ($product['selection_type']) {

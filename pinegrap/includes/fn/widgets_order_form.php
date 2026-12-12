@@ -358,7 +358,8 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
 // loop_area (list layout): one row per enabled product of the group, in the
 // group's order. Row tokens (the catalog's names): ^^__id^^, ^^__name^^,
 // ^^__short_description^^, ^^__description^^ (rich text),
-// ^^__price_formatted^^ (HTML: struck through when an offer lowers it),
+// ^^__price_formatted^^ (HTML: struck through when an offer lowers it,
+// the price before the discount under it),
 // ^^__image_url^^, ^^__image_alt^^, ^^__out_of_stock_message^^ (rich text).
 // Row controls by name, renamed per row: `product` (check box or quantity
 // box, named product_<id>) and `donation` (donation_<id>). Row flags:
@@ -412,9 +413,13 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $currency_code = defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string)VISITOR_CURRENCY_CODE_FOR_OUTPUT : '';
     $of_flags = pg_of_flags($layout, $products, $recipient, $skip_label, $currencies, $currency_code);
 
-    $price_html = function ($p) use ($discounted) {
+    // The price before the discount of every product, read once for the
+    // form, prints under a product's price (pg_price_reference_html()).
+    $references = $products ? pg_price_reference_page(pg_price_reference_page_items($products, $discounted)) : array();
+    $price_html = function ($p) use ($discounted, $references) {
         $id = $p['id'];
-        return prepare_price_for_output($p['price'], isset($discounted[$id]), isset($discounted[$id]) ? $discounted[$id] : '', 'html');
+        return prepare_price_for_output($p['price'], isset($discounted[$id]), isset($discounted[$id]) ? $discounted[$id] : '', 'html')
+            . pg_price_reference_html(isset($references[(int)$id]) ? $references[(int)$id] : null);
     };
 
     // A row's own flags are decided per row, below.

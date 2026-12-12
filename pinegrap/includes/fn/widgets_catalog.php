@@ -4492,9 +4492,12 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
  * @param int $product_id        Source product (the product being viewed).
  * @param int $catalog_detail_pid Page id used for per-card detail URLs.
  * @param int $count             Max number of items.
+ * @param bool $with_references  Read the price before the discount of
+ *                               the cards here (false: the caller reads
+ *                               them with _civ_xsell_with_references()).
  * @return array                 Normalized items list (possibly empty).
  */
-function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
+function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4, $with_references = true)
 {
     $items = array();
     if ($product_id <= 0) return $items;
@@ -4556,6 +4559,12 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
                 ), $url_prefix, $disc_prices);
             }
         }
+    }
+    // The price before the discount, read for every card at once; a
+    // caller drawing several products' cards reads them together instead.
+    if ($with_references && $items) {
+        $items = _civ_xsell_with_references($items, pg_price_reference_page(_civ_xsell_reference_items($items)),
+            defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$');
     }
     return $items;
 }
@@ -4837,7 +4846,63 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
         'discount_amount_formatted'=> $has_d ? pg_visitor_money(($orig_cents - $eff_cents) / 100, $currency) : '',
         'discount_percent'         => ($has_d && $orig_cents > 0) ? (string)((int)round((($orig_cents - $eff_cents) / $orig_cents) * 100)) : '',
         'price_block_html'         => _pg_format_price_with_discount($orig_cents, $eff_cents, $currency),
+        // Set by _civ_xsell_with_references(): the price before the
+        // discount as text, and its words; '' when there is none.
+        'reference_price'          => '',
+        'reference_label'          => '',
+        'is_group'                 => $is_group ? '1' : '0',
     );
+}
+
+/**
+ * The pg_price_reference_page() items of normalized cross-sell items
+ * (_civ_normalize_xsell_item()): product id => the price shown and whether
+ * an offer lowers it. A product group's card has none: its id is a
+ * group's.
+ *
+ * @param array $items normalized cross-sell items
+ * @return array
+ */
+function _civ_xsell_reference_items($items)
+{
+    $out = array();
+    foreach (is_array($items) ? $items : array() as $it) {
+        if (!is_array($it) || empty($it['id']) || !empty($it['is_group'])) continue;
+        $out[(int)$it['id']] = array(
+            'price'   => (int)$it['price_cents'],
+            'reduced' => !empty($it['has_discount']),
+        );
+    }
+    return $out;
+}
+
+/**
+ * Normalized cross-sell items with their price before the discount
+ * ($references: product id => pg_price_reference_page() result):
+ * reference_price (the amount as text, the currency sign a character),
+ * reference_label, and the line added after price_block_html, so a layout
+ * printing the block shows it with no change.
+ *
+ * @param array  $items      normalized cross-sell items
+ * @param array  $references pg_price_reference_page() of their products
+ * @param string $currency   the currency symbol the cards print
+ * @return array
+ */
+function _civ_xsell_with_references($items, $references, $currency)
+{
+    foreach (is_array($items) ? $items : array() as $i => $it) {
+        if (!is_array($it) || !empty($it['is_group'])) continue;
+        $pid = isset($it['id']) ? (int)$it['id'] : 0;
+        $tokens = pg_price_reference_tokens(isset($references[$pid]) ? $references[$pid] : null, $currency);
+        $items[$i]['reference_price'] = $tokens['__reference_price'];
+        $items[$i]['reference_label'] = $tokens['__reference_label'];
+        if ($tokens['__reference_label'] !== '') {
+            $items[$i]['price_block_html'] = (isset($it['price_block_html']) ? (string)$it['price_block_html'] : '')
+                . '<span class="pg-price-reference"><span class="pg-price-reference-label">' . h($tokens['__reference_label']) . ':</span> '
+                . '<span class="pg-price-reference-amount">' . h($tokens['__reference_price']) . '</span></span>';
+        }
+    }
+    return $items;
 }
 
 /**

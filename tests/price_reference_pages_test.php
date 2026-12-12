@@ -38,3 +38,31 @@ function test_price_reference_search_results_page()
 	pg_assert_contains('$reference_prices = pg_price_reference_catalog_items($catalog_items, $discounted_product_prices);', $source, 'the list is read once');
 	pg_assert_contains("\$output_price .= pg_price_reference_html(isset(\$reference_prices[\$item['id']]) ? \$reference_prices[\$item['id']] : null);", $source, 'a product prints its line');
 }
+
+// The Order Form page reads the references of its products once and prints
+// each under the product's price; a custom layout gets the line, the label
+// and the amount, and its starter layout prints the line.
+function test_price_reference_order_form_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_order_form.php');
+
+	pg_assert_same(1, substr_count($source, 'pg_price_reference_page('), 'the form is read once');
+	pg_assert_contains('pg_price_reference_page(pg_price_reference_page_items($products, $discounted_product_prices))', $source, 'its products are read');
+	pg_assert_same(3, substr_count($source, ". pg_price_reference_html(isset(\$reference_prices[\$product['id']]) ? \$reference_prices[\$product['id']] : null);"), 'each price of the system layout prints its line');
+	pg_assert_contains("\$product['reference_price_info'] = pg_price_reference_html(\$product_reference);", $source, 'a custom layout gets the line');
+	pg_assert_contains("\$product['reference_label'] = pg_price_reference_label(\$product_reference);", $source, 'a custom layout gets the label');
+
+	$starter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/order_form.php');
+	pg_assert_contains("<?=\$product['reference_price_info']?>", $starter, 'the starter layout prints the line');
+}
+
+// The order form widget reads the references of its products once and puts
+// the line after each product's price.
+function test_price_reference_order_form_widget()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_form.php');
+
+	pg_assert_same(1, substr_count($source, 'pg_price_reference_page('), 'the form is read once');
+	pg_assert_contains('pg_price_reference_page(pg_price_reference_page_items($products, $discounted))', $source, 'its products are read');
+	pg_assert_contains('. pg_price_reference_html(isset($references[(int)$id]) ? $references[(int)$id] : null);', $source, 'the line after the price');
+}

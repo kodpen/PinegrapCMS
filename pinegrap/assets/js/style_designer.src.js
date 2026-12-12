@@ -54188,6 +54188,10 @@ const StyleDesigner = (function () {
                     ]),
                     _sdPartEl('span', 'pg-price-block', _sdT('Price'), _sdPartWhen('__related_original_price', 'empty'), [
                         value('span', 'pg-price', _sdT('Price'), '__related_price')
+                    ]),
+                    _sdPartEl('div', 'pg-price-reference text-body-secondary', _sdT('Reference price'), _sdPartWhen('__related_reference_price', 'not_empty'), [
+                        value('span', 'pg-price-reference-label me-1', _sdT('Reference price label'), '__related_reference_label'),
+                        value('span', 'pg-price-reference-amount', _sdT('Price before the discount'), '__related_reference_price')
                     ])
                 ])
             ])
@@ -73028,7 +73032,9 @@ const StyleDesigner = (function () {
                 ['__related_url',               _sdT('Product address')],
                 ['__related_image_url',         _sdT('Image address')],
                 ['__related_price',             _sdT('Price')],
-                ['__related_original_price',    _sdT('Price before the discount')]
+                ['__related_original_price',    _sdT('Price before the discount')],
+                ['__related_reference_price',   _sdT('Price before the discount (the reference price rule, with symbol)')],
+                ['__related_reference_label',   _sdT('Reference price label (e.g. lowest price of the last 30 days)')]
             ]
         },
         'product.bundle_items': {
@@ -73779,6 +73785,8 @@ const StyleDesigner = (function () {
         __related_image_url: '',
         __related_price: '99.90',
         __related_original_price: '',
+        __related_reference_price: '',
+        __related_reference_label: '',
         __bundle_item_name: 'SKU-1002',
         __bundle_item_short_description: _sdT('Example product'),
         __bundle_item_quantity: '2',

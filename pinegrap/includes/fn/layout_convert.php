@@ -944,6 +944,8 @@ function _pg_lc_order_form_map($none)
             "\$product['full_description']" => 'token:__description,__out_of_stock_message',
             "h(\$product['image_url'])" => 'token:__image_url',
             "\$product['price_info']" => 'token:__price_formatted',
+            // The widget's price carries the price before the discount.
+            "\$product['reference_price_info']" => 'none',
             '$currency_symbol' => 'token:__currency_symbol',
             'h($currency_code)' => 'token:__currency_code',
             'h($add_button_label)' => 'token:__add_button_label',

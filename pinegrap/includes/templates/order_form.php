@@ -157,6 +157,7 @@ if (!defined('PG_INIT_LOADED')) {
 				<?php endif ?>
 				<?php else: ?>
 				<?=$product['price_info']?>
+				<?=$product['reference_price_info']?>
 				<?php endif ?>
 			</td>
 			<td class="text-center">
