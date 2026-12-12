@@ -18,7 +18,7 @@ module: sales_watch
 - The cost accepted: a discount typed wrong in an offer (90% for 9%) is not noticed. A price typed under half while an offer runs is still raised.
 
 ## How is it told?
-- One `price_error` row a pass: the products counted, the first three named with units, price and usual price ("under its cost" for `cost`); no cost figure, as the text also goes by e-mail and chat. The bell row links the first product closed, else the first named (`product_id`).
+- One `price_error` row a pass: the products counted, the first three named by Product Name (`short_description`, else the SKU: `pg_sales_watch_product_label()`, as the return spike) with units, price and usual price ("under its cost" for `cost`); one product reads in the singular ("1 product sells well below its usual price…"); no cost figure, as the text also goes by e-mail and chat. The bell row links the first product closed, else the first named (`product_id`).
 - Once a day per product: the subject `p<id>` in the state file; every product told gets its key after a send.
 
 ## When is a product taken off sale?
