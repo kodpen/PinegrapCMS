@@ -327,7 +327,7 @@ function pg_tr_job_fallback($job_id)
         return 0;
     }
 
-    $statuses = ((string) $job['status'] === 'failed') ? "'failed', 'skipped'" : "'failed'";
+    $statuses = "'" . implode("', '", pg_tr_activity_retry_statuses($job['status'])) . "'";
     $ids = db_values("SELECT string_id FROM translation_job_items WHERE job_id = '" . (int) $job['id'] . "' AND status IN ($statuses)");
     $ids = pg_tr_activity_retry_ids((array) $ids, pg_tr_screen_statuses((string) $job['language'], (array) $ids));
 

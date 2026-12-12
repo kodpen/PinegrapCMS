@@ -216,6 +216,21 @@ function pg_tr_activity_retry_ids($failed_ids, $statuses)
 }
 
 /**
+ * The job items an ended update hands on again, to "Try again with the
+ * failed ones" and to the fallback engine: its failed texts, and for an
+ * update that failed as a whole the ones it never reached (pg_tr_job_fail()
+ * skips them). A cancelled update's skipped texts were stopped on purpose.
+ * Pure.
+ *
+ * @param string $status translation_jobs.status
+ * @return string[] translation_job_items.status values
+ */
+function pg_tr_activity_retry_statuses($status)
+{
+    return ((string) $status === 'failed') ? array('failed', 'skipped') : array('failed');
+}
+
+/**
  * The names of the people who started updates, as a change is signed
  * elsewhere in the panel (pg_user_display_name()).
  *
@@ -309,7 +324,7 @@ function pg_tr_activity_failed_source($source, $format)
  *
  * @param int    $job_id
  * @param string $language
- * @return array|null job, skipped, failed (string_id, hash, source, format, error), failed_total
+ * @return array|null job, skipped, failed (string_id, hash, source, format, error), failed_total, retryable
  */
 function pg_tr_activity_job_detail($job_id, $language)
 {
@@ -322,6 +337,8 @@ function pg_tr_activity_job_detail($job_id, $language)
     $job_id = (int) $job['id'];
     $skipped = (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '$job_id' AND status = 'skipped'");
     $failed_total = (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '$job_id' AND status = 'failed'");
+    // What "Try again with the failed ones" would look at.
+    $retryable = (int) db_value("SELECT COUNT(*) FROM translation_job_items WHERE job_id = '$job_id' AND status IN ('" . implode("', '", pg_tr_activity_retry_statuses($job['status'])) . "')");
     $rows = db_items("SELECT i.string_id, i.error, s.hash, s.format, LEFT(s.source_text, 400) AS source
                       FROM translation_job_items i
                       INNER JOIN translation_strings s ON s.id = i.string_id
@@ -339,12 +356,13 @@ function pg_tr_activity_job_detail($job_id, $language)
         );
     }
 
-    return array('job' => $job, 'skipped' => $skipped, 'failed' => $failed, 'failed_total' => $failed_total);
+    return array('job' => $job, 'skipped' => $skipped, 'failed' => $failed, 'failed_total' => $failed_total, 'retryable' => $retryable);
 }
 
 /**
  * "Try again with the failed ones": the failed texts of a finished update
- * that are still pending go to a new update of the same engine, or of the
+ * (and those an update that failed as a whole never reached) that are
+ * still pending go to a new update of the same engine, or of the
  * language's fallback engine, filed under the same scope.
  *
  * @param string $language
@@ -376,7 +394,7 @@ function pg_tr_activity_retry($language, $job_id, $fallback, $user_id = 0)
         return $none;
     }
 
-    $failed = db_values("SELECT string_id FROM translation_job_items WHERE job_id = '" . (int) $job['id'] . "' AND status = 'failed'");
+    $failed = db_values("SELECT string_id FROM translation_job_items WHERE job_id = '" . (int) $job['id'] . "' AND status IN ('" . implode("', '", pg_tr_activity_retry_statuses($job['status'])) . "')");
     $ids = pg_tr_activity_retry_ids((array) $failed, pg_tr_screen_statuses($language, (array) $failed));
 
     if (!$ids) {

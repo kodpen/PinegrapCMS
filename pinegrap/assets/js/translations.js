@@ -1685,7 +1685,9 @@
         }
 
         drawerJob.open = !!data.open;
-        drawerJob.failed = failedTotal;
+        // An update that failed as a whole is tried again with the texts it
+        // never reached as well (pg_tr_activity_retry_statuses()).
+        drawerJob.failed = (data.retryable !== undefined) ? (parseInt(data.retryable, 10) || 0) : failedTotal;
         footJob();
     }
 
