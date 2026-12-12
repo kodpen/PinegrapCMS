@@ -15,6 +15,6 @@ description: Compare's Code tab (the line diff of the two sides' markup): a long
 - The title (`.sd-cmp-title`, "Compare with the live page" or "Revision #n" with the page name or author) is cut with an ellipsis; the icon, the Look / Code tabs and the close button never shrink, so they stay inside at any width. Under 768 px the short title "Compare" shows instead.
 
 ## Why?
-- Symptom (issue #15261): with `white-space: pre` and no `min-width: 0`, a markup line of a few hundred characters widened the window to the line's width and past the screen; the close button and the foot's "Close" were pushed out to the right and the line's end could not be reached. Fixed by #PRNUM.
+- Symptom (issue #15261): with `white-space: pre` and no `min-width: 0`, a markup line of a few hundred characters widened the window to the line's width and past the screen; the close button and the foot's "Close" were pushed out to the right and the line's end could not be reached. Fixed by #15264.
 
 Related: docs/memory/designer/designer-compare-look-tab.md, docs/memory/designer/page-revisions-history-panel.md
