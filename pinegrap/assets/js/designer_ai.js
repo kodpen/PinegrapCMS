@@ -130,7 +130,14 @@
         return ready(current) ? current : (ready(saved) ? saved : (first ? first.agent : ''));
     }
 
-    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent };
+    // The list with a request as the site answers it now in place of its
+    // card. One no longer listed is not added: a status call still under
+    // way when the Studio went to another page answers for the page left.
+    function listReplace(list, req) {
+        return (list || []).map(function (r) { return (req && r.id === req.id) ? req : r; });
+    }
+
+    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -1206,14 +1213,7 @@
     }
 
     function replace(req) {
-        for (var i = 0; i < state.requests.length; i++) {
-            if (state.requests[i].id === req.id) {
-                state.requests[i] = req;
-                return;
-            }
-        }
-
-        state.requests.unshift(req);
+        state.requests = listReplace(state.requests, req);
     }
 
     // A request that finished while the panel was closed says so.

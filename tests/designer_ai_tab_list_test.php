@@ -127,3 +127,21 @@ function test_designer_ai_tab_list_agent_kept()
 
 	pg_assert_same(array('ai', 'claude', 'claude', 'ai', ''), $res);
 }
+
+// A status answer replaces its card in place; one whose card is no longer
+// listed (the Studio went to another page meanwhile) adds nothing.
+function test_designer_ai_tab_list_replace_in_place()
+{
+	$res = designer_ai_tab_list_test_node('var list = [{ id: 30, s: "a" }, { id: 20, s: "a" }];'
+		. ' var one = L.replace(list, { id: 20, s: "b" });'
+		. ' var other = L.replace(list, { id: 99, s: "b" });'
+		. ' out = [one.map(function (r) { return r.id + r.s; }), other.map(function (r) { return r.id + r.s; }), list[1].s];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('30a', '20b'), $res[0], 'replaced in place');
+	pg_assert_same(array('30a', '20a'), $res[1], 'another page\'s request is not added');
+	pg_assert_same('a', $res[2], 'the list given is not changed');
+}
