@@ -907,7 +907,7 @@ function api_webhook_event_payloads_site() {
 
 		'campaign.sent' => array(
 			'fields' => array(
-				'id'      => array('integer', 'The campaign (GET /campaigns/{id}).'),
+				'id'      => array('integer', 'The campaign: an e-mail campaign (GET /campaigns/{id}) for channel email, an SMS campaign (listed by GET /campaigns/sms) for channel sms; the two are numbered apart.'),
 				'channel' => array('string', 'email or sms.'),
 				'type'    => array('string', 'manual or automatic.')
 			),
