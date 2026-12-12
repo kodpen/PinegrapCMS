@@ -6,7 +6,7 @@ description: add_file.php and edit_file.php draw the File Access Control and Des
 ## What is shared?
 - The two cards of `includes/forms/design_file_form.php` (`ui/design-file-shared-form.md`), loaded with `require_once` after `validate_area_access()`. Done in #2971.
 - Upload: `pg_design_file_form_access_card(select_folder($folder_id, 0), array('design' => ($user['role'] <= 1), 'design_checked' => false))` and `pg_design_file_form_description_card()`.
-- Edit: the same card with `select_folder($row['folder'])` and `'design_checked' => ($design == 1)`, and `pg_design_file_form_description_card($row['description'])`.
+- Edit: the same card with `select_folder($row['folder'])` and `'design_checked' => ($design == 1)`, and `pg_design_file_form_description_card($row['description'], false, $file_name)`, which also draws the File Name box. The rotate form keeps its own hidden `name`.
 - The Design File switch shows for role ≤ 1 only; `design_checked` (default true for the design file screens) leaves it off for a new upload and follows the stored flag on edit.
 
 ## How is Upload File laid out?
