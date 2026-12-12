@@ -6,7 +6,7 @@ description: SMS queue (sms_outbox, step 11.0.10, PR #610): pg_sms_enqueue() opt
 ## How does a message go out?
 - A request calls `pg_sms_enqueue($to, $text, $kind, $options)` (`includes/fn/sms.php`): no provider, no network. It refuses what `pg_sms_send()` would (`pg_sms_check()`), a demo site, a schema without `sms_outbox` and SMS not set up, so nothing collects on a site without SMS. Returns `ok, row, duplicate, error`.
 - Each pick (`pg_sms_queue_next_id()`) takes the oldest due row, every kind but `marketing` first (`pg_sms_queue_lanes()`): before, a code waited behind a campaign and expired.
-- `job.php` runs `pg_sms_queue_run(10, 15)` on every tick after the mail pass: no setting, no `pg_cron_jobs()` entry, one read when the table is empty. The SMS tab's Run now runs `(10, 20)`. The settings' test message stays immediate.
+- `job.php` runs `pg_sms_queue_run(15)` (seconds; pace: `sms-campaign-pace.md`) each tick after the mail pass: no setting, no `pg_cron_jobs()` entry, one read on an empty table. Run now `(20)`. The settings' test message stays immediate.
 
 ## What are the options?
 - `reference` names what the message is about (`order:438:received`): `[A-Za-z0-9:._/-]{1,64}`, anything else is refused (dropping it would lose the guard). UNIQUE, NULL for none: queueing the same reference again returns the first row with `duplicate`, as long as that row is kept.

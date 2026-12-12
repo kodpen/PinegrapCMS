@@ -13,6 +13,7 @@ module: sms_campaigns
 - `job.php` calls `pg_sms_campaigns_run_due()` (`includes/fn/sms_campaigns.php`) just before `pg_sms_queue_run()`, so one sent now goes out in the same run. At most 5 due campaigns a run; each is claimed by `UPDATE … SET status = 'queued' WHERE status = 'ready'` (one affected row): never queued twice.
 - Audience (`pg_sms_campaign_audience()`), as the e-mail campaign picks it: contacts of the included groups with `contacts.opt_in = 1`, in a subscription group not opted out of it, with a `mobile_phone`; numbers normalised by `pg_sms_number()`, one message per number (the first contact keeps it), numbers of excluded groups' contacts left out. Picked when queued, not when saved.
 - `pg_sms_campaign_queue()` calls only `pg_sms_enqueue(pg_sms_dial($number), $body, 'marketing', reference, expires_at)` (plus kept: bare digits misread foreign numbers, #7154): consent, İYS refusal, an empty sender identity and SMS not set up are refused there (`sms-marketing-kind.md`), counted as refused, never sent another way. The identity and label are appended by the layer. `expires_at` is the queueing time + 6 h (`pg_sms_campaign_expiry()`): a promotion is not sent the next morning after a stalled queue.
+- Pace, screen estimate, expired in Result: `sms-campaign-pace.md` (#15138).
 
 ## What do the screens do?
 - SMS campaigns are listed in Communication › Campaigns with the SMS channel (`view_email_campaigns.php?channel=sms`, rows from `pg_messages_campaign_sms_rows()` in `includes/fn/messages_campaigns.php`): role 3 sees their own, status, send time, result counts; Delete Selected goes through `pg_sms_campaigns_delete()` (queued messages stay in the queue). A warning while SMS is not set up. `view_sms_campaigns.php` only redirects there.
@@ -21,7 +22,6 @@ module: sms_campaigns
 
 ## What is not done?
 - API: `api/api-sms-campaigns.md`. Not run through a live provider.
-- A campaign past a few thousand numbers loses its tail to expiry (ten a job run): issue #15138.
 - `pg_sms_marketing_permission()` scans contacts and orders per number, so a campaign of many thousand numbers queues slowly; the contact id could be passed in.
 
 ## Tests?

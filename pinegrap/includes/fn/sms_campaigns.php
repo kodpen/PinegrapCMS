@@ -44,6 +44,54 @@ function pg_sms_campaign_expiry()
 }
 
 /**
+ * How many numbers of a campaign's audience are sent before their messages
+ * expire (pg_sms_campaign_expiry()), at the queue's pace: one pass every
+ * interval of the general job, each taking at most $per_pass marketing
+ * messages. An estimate for the screen: service messages and a slow provider
+ * take from the same passes. No database.
+ *
+ * @param int $audience numbers the campaign goes to
+ * @param int $per_pass pg_sms_queue_marketing_per_pass() when null
+ * @param int $interval seconds between passes (the general job's interval)
+ * @param int $expiry   pg_sms_campaign_expiry() when null
+ * @return int
+ */
+function pg_sms_campaign_reach($audience, $per_pass = null, $interval = 60, $expiry = null)
+{
+    $audience = max(0, (int) $audience);
+    $per_pass = ($per_pass === null) ? pg_sms_queue_marketing_per_pass() : (int) $per_pass;
+    $expiry = ($expiry === null) ? pg_sms_campaign_expiry() : (int) $expiry;
+
+    if ((int) $interval <= 0) {
+        return $audience;
+    }
+
+    // The first pass runs in the job run that queues the campaign.
+    return min($audience, $per_pass * (int) ceil($expiry / (int) $interval));
+}
+
+/**
+ * A queued campaign's result: the messages queued minus those that expired
+ * unsent, and what the queue still knows of them. No database.
+ *
+ * @param int   $queued_count the campaign's queued_count
+ * @param array $outbox       pg_sms_campaign_outbox_counts()
+ * @return array queued, sent, waiting, failed, expired
+ */
+function pg_sms_campaign_result_counts($queued_count, array $outbox)
+{
+    $expired = (int) ($outbox['expired'] ?? 0);
+
+    return array(
+        'queued'  => max(0, (int) $queued_count - $expired),
+        'sent'    => (int) ($outbox['sent'] ?? 0),
+        'waiting' => (int) ($outbox['queued'] ?? 0) + (int) ($outbox['sending'] ?? 0),
+        'failed'  => (int) ($outbox['failed'] ?? 0) + (int) ($outbox['uncertain'] ?? 0),
+        'expired' => $expired,
+    );
+}
+
+/**
  * The status names a campaign shows.
  *
  * @return array status => label
@@ -283,8 +331,6 @@ function pg_sms_campaign_queue($campaign, $audience, $now, $enqueue = 'pg_sms_en
  */
 function pg_sms_campaign_audience($campaign_id)
 {
-    $rows = array('included' => array(), 'excluded' => array());
-
     $result = db_q(
         "SELECT contact_group_id, type FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?",
         array((string) (int) $campaign_id));
@@ -298,6 +344,19 @@ function pg_sms_campaign_audience($campaign_id)
     while ($row = mysqli_fetch_assoc($result)) {
         $groups[] = $row;
     }
+
+    return pg_sms_campaign_audience_of_groups($groups);
+}
+
+/**
+ * The audience of a choice of contact groups, saved or on the screen.
+ *
+ * @param array $groups rows contact_group_id, type (included or excluded)
+ * @return array number => contact id
+ */
+function pg_sms_campaign_audience_of_groups(array $groups)
+{
+    $rows = array('included' => array(), 'excluded' => array());
 
     foreach ($groups as $group) {
         if ($group['type'] === 'included') {
@@ -402,21 +461,32 @@ function pg_sms_campaigns_run_due($now = null)
 
 /**
  * What became of a campaign's queued messages while the queue keeps them
- * (sent rows are swept after 7 days, failed ones after 30).
+ * (sent rows are swept after 7 days, failed ones after 30). A message past
+ * its expiry that never reached the provider counts as expired: a queued row
+ * the next run fails without an attempt, or a failed row with no provider
+ * (pg_sms_queue_run() records none for an expired one).
  *
  * @param int $campaign_id
- * @return array status => count
+ * @return array status (or expired) => count
  */
 function pg_sms_campaign_outbox_counts($campaign_id)
 {
     $counts = array();
 
     $result = db_q(
-        "SELECT status, COUNT(*) AS number FROM sms_outbox WHERE reference LIKE ? GROUP BY status",
-        array('smscampaign:' . (int) $campaign_id . ':%'));
+        "SELECT
+            CASE
+                WHEN (expires_at > 0) AND (expires_at <= ?) AND ((status = 'queued') OR ((status = 'failed') AND (provider = ''))) THEN 'expired'
+                ELSE status
+            END AS state,
+            COUNT(*) AS number
+        FROM sms_outbox
+        WHERE reference LIKE ?
+        GROUP BY state",
+        array((string) time(), 'smscampaign:' . (int) $campaign_id . ':%'));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $counts[$row['status']] = (int) $row['number'];
+        $counts[$row['state']] = (int) $row['number'];
     }
 
     return $counts;

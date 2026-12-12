@@ -1144,7 +1144,8 @@ function test_sms_queue_service_messages_go_before_marketing()
 	pg_assert_same(array("(kind <> 'marketing')", "(kind = 'marketing')"), $lanes);
 
 	$run = pg_test_function_source('pg_sms_queue_run');
-	pg_assert_contains('pg_sms_queue_next_id()', $run);
+	pg_assert_contains('pg_sms_queue_next_id($lanes)', $run);
+	pg_assert_contains('pg_sms_queue_pass_lanes(', $run);
 	pg_assert_true(strpos($run, 'ORDER BY send_after, id') === false, 'the run picks no row in plain queue order');
 
 	$next = pg_test_function_source('pg_sms_queue_next_id');

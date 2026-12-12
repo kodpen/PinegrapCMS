@@ -2275,6 +2275,7 @@
     "{var:1} questions": "{var:1} soru",
     "{var:1} question{suffix:1}": "{var:1} soru",
     "{var:1} queued, {var:2} refused": "{var:1} kuyruğa alındı, {var:2} reddedildi",
+    "{var:1} queued, {var:2} refused, {var:3} expired": "{var:1} sırada, {var:2} reddedildi, {var:3} süresi doldu",
     "{var:1} quote(s) expire within {var:2} days.": "{var:1} teklifin süresi {var:2} gün içinde doluyor.",
     "{var:1} quotes": "{var:1} alıntı",
     "{var:1} rate": "{var:1} oranı",

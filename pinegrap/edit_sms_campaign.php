@@ -246,13 +246,18 @@ if ($readonly) {
     if ($campaign['status'] === 'queued') {
         $outbox = pg_sms_campaign_outbox_counts($campaign['id']);
 
+        // A message that expired unsent is not counted as queued.
+        $counts = pg_sms_campaign_result_counts($campaign['queued_count'], $outbox);
+
         $output_delivery .=
             '<div class="col-12 my-3"><div class="form-label">' . lang('Result') . '</div><p class="mb-0">'
-            . lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($campaign['queued_count'], 0), pg_format_number($campaign['refused_count'], 0))))
+            . ($counts['expired']
+                ? lang(array('string' => '{var:1} queued, {var:2} refused, {var:3} expired', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0), pg_format_number($counts['expired'], 0))))
+                : lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0)))))
             . ($outbox ? '<br>' . lang(array('string' => 'In the SMS queue: {var:1} sent, {var:2} waiting, {var:3} failed', 'vars' => array(
-                pg_format_number($outbox['sent'] ?? 0, 0),
-                pg_format_number(($outbox['queued'] ?? 0) + ($outbox['sending'] ?? 0), 0),
-                pg_format_number(($outbox['failed'] ?? 0) + ($outbox['uncertain'] ?? 0), 0)))) : '')
+                pg_format_number($counts['sent'], 0),
+                pg_format_number($counts['waiting'], 0),
+                pg_format_number($counts['failed'], 0)))) : '')
             . '</p></div>';
     }
 } else {
@@ -266,7 +271,32 @@ if ($readonly) {
             </div>';
     }
 
+    // Before it is sent: an audience larger than the queue sends before the
+    // messages expire is told how many of its numbers will get one.
+    $output_reach = '';
+    $chosen = array();
+
+    foreach ($choices as $group_id => $choice) {
+        if (in_array($choice, array('included', 'excluded'), true)) {
+            $chosen[] = array('contact_group_id' => (int) $group_id, 'type' => $choice);
+        }
+    }
+
+    if (in_array('included', array_column($chosen, 'type'), true)) {
+        $audience_size = count(pg_sms_campaign_audience_of_groups($chosen));
+        $reach = pg_sms_campaign_reach($audience_size);
+
+        if ($reach < $audience_size) {
+            $output_reach =
+                '<div class="col-12 my-3"><div class="alert theme-warning" role="status"><p class="mb-0">' . h(lang(array(
+                    'string' => 'Of the {var:1} numbers of the selected contact groups, about {var:2} can be sent before the messages expire after {var:3} hours.',
+                    'vars'   => array(pg_format_number($audience_size, 0), pg_format_number($reach, 0), (int) (pg_sms_campaign_expiry() / 3600)),
+                ))) . '</p></div></div>';
+        }
+    }
+
     $output_delivery =
+        $output_reach .
         ($id ? pg_sms_campaign_status_row(lang('Status'), h($statuses[$campaign['status']] ?? $campaign['status'])) : '') . '
         <div class="col-12 my-3">
             <fieldset><legend class="form-label fs-md">' . lang('When') . '</legend>' . $output_send_options . '</fieldset>
