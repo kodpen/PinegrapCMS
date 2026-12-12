@@ -147,8 +147,9 @@ function pg_supplier_feed_drop_brake($matched, $dropped)
  * @param array      $item    buy_price
  * @param array|null $product tax_rate; null when the item has no live product
  * @param array      $values  buy (null when not read), vat
- * @param array      $context vat_included
- * @return array buy (net, null for none), item (columns to write), held (bool)
+ * @param array      $context vat_included, currency (the feed's)
+ * @return array buy (net, null for none), item (columns to write, the
+ *               currency with a new buy price), held (bool)
  */
 function pg_supplier_feed_item_buy($item, $product, $values, $context)
 {
@@ -173,12 +174,21 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
 
     $out['buy'] = (int) $buy;
 
-    if (pg_supplier_feed_price_held((int) $item['buy_price'], $buy)) {
+    // The last buy price is in the item's currency: after the feed's
+    // currency changed it is no measure for the new one.
+    $currency = isset($context['currency']) ? strtoupper((string) $context['currency']) : '';
+    $moved = ($currency !== '') && isset($item['currency']) && (strtoupper((string) $item['currency']) !== $currency);
+
+    if (!$moved && pg_supplier_feed_price_held((int) $item['buy_price'], $buy)) {
         $out['held'] = true;
         $out['item']['held_price'] = (int) $buy;
     } else {
         $out['item']['buy_price'] = (int) $buy;
         $out['item']['held_price'] = 0;
+
+        if ($currency !== '') {
+            $out['item']['currency'] = $currency;
+        }
     }
 
     return $out;
@@ -1008,7 +1018,7 @@ function pg_supplier_feed_item_write($feed, &$state, $context, $item, $products,
         $kept = pg_supplier_feed_item_buy($item, $product, $value, $context);
 
         if ($kept['held'] && ($product === null)) {
-            $kept['item'] = array('buy_price' => $kept['buy'], 'held_price' => 0);
+            $kept['item'] = array('buy_price' => $kept['buy'], 'held_price' => 0, 'currency' => $context['currency']);
         } elseif ($kept['held']) {
             $state['count']['held']++;
         }

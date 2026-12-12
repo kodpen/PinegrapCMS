@@ -360,3 +360,21 @@ function test_supplier_feed_sync_drop_counts_only_new_drops()
 	pg_assert_contains("seen_at < '1700000000'", $sql['missing'], 'missing from the pull');
 	pg_assert_contains('stock > 0', $sql['missing'], 'a product closed before is no new drop');
 }
+
+// An item's buy price is in its own currency column. After the feed's
+// currency is changed, the next buy price is kept with the new currency, and
+// the last one (in the old currency) neither holds it nor is compared with it.
+function test_supplier_feed_sync_item_buy_follows_the_feed_currency()
+{
+	$usd = supplier_feed_sync_test_context(array('currency' => 'USD'));
+	$item = supplier_feed_sync_test_item(array('buy_price' => 30000, 'currency' => 'TRY'));
+	$kept = pg_supplier_feed_item_buy($item, null, array('buy' => 1000, 'vat' => null), $usd);
+
+	pg_assert_false($kept['held'], 'a price in another currency is not held against the old one');
+	pg_assert_same(array('buy_price' => 1000, 'held_price' => 0, 'currency' => 'USD'), $kept['item'], 'kept with the feed\'s currency');
+
+	$same = pg_supplier_feed_item_buy(supplier_feed_sync_test_item(array('currency' => 'usd')), null, array('buy' => 300, 'vat' => null), $usd);
+
+	pg_assert_true($same['held'], 'the same currency still holds under half');
+	pg_assert_same(array('held_price' => 300), $same['item'], 'a held price leaves the currency alone');
+}
