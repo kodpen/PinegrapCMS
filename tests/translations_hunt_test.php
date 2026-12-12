@@ -27,7 +27,7 @@ function translations_hunt_test_body($file, $name)
 	pg_assert_true($start !== false, $name . ' exists in ' . $file);
 	$end = strpos($source, "\nfunction ", $start + 1);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 // "apple" beside "Apple", or a term for one language beside the same term
