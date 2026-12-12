@@ -9,6 +9,7 @@ module: site_plan
 
 ## What does it take and send?
 - `brief` as an array or JSON, checked by `pg_site_plan_input()` with `pg_site_brief_check()`: a brief with a mistake is refused with its first field's words.
+- Or `text` and `name` (the Assistant tab, `site-run-from-assistant.md`): `pg_site_brief_from_text()` makes the brief (the site's name, else the design's; the stored purpose's pages), checked the same; the answer's `plan.brief` is the brief asked with.
 - System rules: one page per page of the brief, in its order, none added; name, address, purpose, 3 to 8 sections in words, menu; the theme as the five questions' keys (looks, type feels, rooms listed); the shared writer rules; the JSON shape last. User: the brief as JSON. Temperature 0.5.
 
 ## How much room does the answer get?

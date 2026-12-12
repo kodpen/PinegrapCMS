@@ -3520,6 +3520,7 @@
     "Write in a sentence what the scheduled action should do.": "Programlanmış işlemin ne yapacağını bir cümleyle yazın.",
     "Write in capitals": "Büyük harfle yaz",
     "Write in small letters": "Küçük harfle yaz",
+    "Write in the box what the site is for: what you do and for whom. Then choose this row again.": "Sitenin ne için olduğunu kutuya yazın: ne yaptığınızı ve kimin için. Sonra bu satırı yeniden seçin.",
     "Write in the cells. Tab moves to the next one; right-click a cell for rows, columns and alignment.": "Hücrelere yazın; Tab bir sonrakine geçer. Satır, sütun ve hizalama için hücreye sağ tıklayın.",
     "Write in the channel they joined: “{var:1}”": "Katıldığı kanala yaz: “{var:1}”",
     "Write in {var:1}: “{var:2}”": "{var:1} kanalına yaz: “{var:2}”",

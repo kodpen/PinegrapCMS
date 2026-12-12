@@ -14,7 +14,9 @@
  * is made; a refused request ends the run with its reason. Nothing is
  * saved: Save keeps the drafts, as after "Build the page". Not needed to
  * open a page: the core runs this file when such a design opens
- * (_sdSiteRun(), pg_designer_parts()).
+ * (_sdSiteRun(), pg_designer_parts()), or when the Assistant tab's "Build
+ * the site from a description" hands it a plan (_sdSiteBuild()), whose
+ * line then stands in the tab.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -119,17 +121,23 @@ StyleDesigner.definePart('siterun', function (K) {
         return { page: _sdT('Page'), sections: _sdT('Sections from top to bottom'), header: _sdT('Header'), footer: _sdT('Footer') };
     }
 
-    function start(h) {
+    // `given` is a plan handed over by the Assistant tab's "Build the site
+    // from a description"; without it the plan waits in this browser.
+    // False when no run starts: one is under way, or nothing to make.
+    function start(h, given) {
+        if (run && !run.end) return false;
+        // The line of a run that ended goes with the new run.
+        if (run) close();
         host = h;
-        if (run) return;
-        var plan = take();
-        if (!plan) return;
+        var plan = given || take();
+        if (!plan || !Array.isArray(plan.pages) || !plan.pages.length) return false;
         var list = pair(plan.pages, host.pages());
-        if (!list.length) return;
+        if (!list.length) return false;
         var m = menus(plan.pages);
         run = { plan: plan, list: list, i: 0, made: 0, step: '', tok: 0, end: null, building: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
-        if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return; }
+        if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
+        return true;
     }
 
     // The build host with the run's header and footer: the plan's menu,
@@ -288,12 +296,15 @@ StyleDesigner.definePart('siterun', function (K) {
             card.setAttribute('role', 'status');
             card.setAttribute('aria-live', 'polite');
         }
-        if (!card.parentNode) document.body.appendChild(card);
+        // The Assistant tab's run shows its line in the tab (host.where());
+        // the New design window's at the foot of the screen.
+        var where = (typeof host.where === 'function') ? host.where() : null;
+        if (card.parentNode !== (where || document.body)) (where || document.body).appendChild(card);
         var t = text();
         var end = run.end;
         var tone = end ? end.tone : 'blue';
         var icon = end ? { teal: 'bi-check-lg', blue: 'bi-pause-fill', rose: 'bi-x-lg' }[tone] : 'bi-arrow-repeat sd-sketch-spin';
-        card.className = 'sd-sr' + (end ? ' sd-sr-end' : '');
+        card.className = 'sd-sr' + (where ? ' sd-sr-in' : '') + (end ? ' sd-sr-end' : '');
         card.innerHTML = '<span class="sd-skb-tile sd-skb-' + tone + '" aria-hidden="true"><span class="bi ' + icon + '"></span></span>'
             + '<div class="sd-sr-text"><div class="sd-sr-title">' + esc(t.title) + '</div>'
             + (t.line ? '<div class="sd-sr-line">' + esc(t.line) + '</div>' : '')
@@ -309,9 +320,17 @@ StyleDesigner.definePart('siterun', function (K) {
         card.appendChild(acts);
     }
 
+    // The line moved where the host now says (the core calls it when the
+    // view or the right column's tab changed); its words stay.
+    function place() {
+        if (!run || !card || !card.parentNode || typeof host.where !== 'function') return;
+        draw();
+    }
+
     return {
         start: start,
         stop: stop,
+        place: place,
         running: function () { return !!(run && !run.end); },
         pure: { words: words, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
     };

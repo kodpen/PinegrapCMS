@@ -7756,6 +7756,18 @@ function pg_design_ai_editor_config($user)
             'start_picture_selection' => lang('Make a picture for this element in the Artifact Canvas: use the attached picture and write the headline over it.'),
             'start_picture_page'      => lang('Make a picture for the main picture of this page in the Artifact Canvas: use the attached picture and write the headline over it.'),
             'more'                => lang('More'),
+            // The start's wide row: the box's text as the site's description.
+            'start_site'       => lang('Build the site from a description'),
+            'start_site_small' => lang('Describe it'),
+            'site_empty'       => lang('Write in the box what the site is for: what you do and for whom. Then choose this row again.'),
+            'site_adds'        => lang('This adds pages to the design. Nothing is replaced.'),
+            'site_go'          => lang('Build the site'),
+            'site_cancel'      => lang('Cancel'),
+            'site_close'       => lang('Close'),
+            'site_planning'    => lang('Planning your pages…'),
+            'site_failed'      => lang('The plan of pages could not be made. Please try again.'),
+            'site_lost'        => lang('The connection was lost. Please try again.'),
+            'site_drafts'      => lang('Making this site takes about {run} drafts and {left} are left today. Try again tomorrow.'),
             // Refusals, drawn as notes in the conversation.
             'none_ready'     => lang('No assistant is ready on this site.'),
             // An assistant whose application lacks the page permission

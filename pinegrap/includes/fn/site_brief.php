@@ -305,6 +305,41 @@ function pg_site_brief_page_names()
 }
 
 /**
+ * A brief from one description, as the Studio's Assistant tab sends it
+ * ("Build the site from a description"): the description is "What do you
+ * do?", the name is the site's (else the design's, cut to the name's
+ * limit), the kind the set-up card's purpose and the pages the ones that
+ * kind starts with, named as the chips name them. Not checked: the plan's
+ * request checks it as any brief. Pure.
+ *
+ * @param mixed  $text    the description
+ * @param string $name    the site's or the design's name
+ * @param string $purpose a key of pg_launch_journey_purposes(), '' for none
+ * @return array the brief's fields
+ */
+function pg_site_brief_from_text($text, $name, $purpose)
+{
+    $limits = pg_site_brief_limits();
+    $kind = pg_launch_journey_purpose($purpose);
+    $names = pg_site_brief_page_names();
+    $pages = array();
+
+    foreach (pg_site_brief_pages_for($kind) as $key) {
+        $pages[] = $names[$key];
+    }
+
+    return array(
+        'name'      => mb_substr(pg_site_brief_text($name), 0, $limits['name'], 'UTF-8'),
+        'what'      => is_string($text) ? $text : '',
+        'kind'      => $kind,
+        'customers' => '',
+        'tone'      => 'friendly',
+        'pages'     => $pages,
+        'colour'    => '',
+    );
+}
+
+/**
  * The words the start's part uses, translated.
  *
  * @return array

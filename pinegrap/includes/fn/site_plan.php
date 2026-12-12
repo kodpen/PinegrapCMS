@@ -236,17 +236,27 @@ function pg_site_plan_unread($cut)
 /**
  * The request's brief, checked as the pane checks it (pg_site_brief_check()):
  * error '' when it can be asked, else the words of its first mistake. The
- * brief may come as an array or as JSON.
+ * brief may come as an array or as JSON, or be made from a description
+ * (text, with the design's name) by pg_site_brief_from_text().
  *
- * @param array $request brief
+ * @param array  $request brief, or text and name
+ * @param string $site    the site's name, the made brief's name first
+ * @param string $purpose the set-up card's purpose, '' for none
  * @return array brief, error
  */
-function pg_site_plan_input($request)
+function pg_site_plan_input($request, $site = '', $purpose = '')
 {
     $raw = (is_array($request) && isset($request['brief'])) ? $request['brief'] : null;
 
     if (is_string($raw)) {
         $raw = json_decode($raw, true);
+    }
+
+    // The Assistant tab's description: the brief is made from it, named
+    // after the site, else after the design the request names.
+    if ($raw === null && is_array($request) && isset($request['text']) && is_string($request['text'])) {
+        $design = (isset($request['name']) && is_string($request['name'])) ? $request['name'] : '';
+        $raw = pg_site_brief_from_text($request['text'], trim((string) $site) !== '' ? (string) $site : $design, (string) $purpose);
     }
 
     if (!is_array($raw)) {
@@ -304,9 +314,11 @@ function pg_site_plan_messages($brief, $language)
  * The New design window's request (designer/site_plan): the plan of pages
  * for a brief, with the day's drafts: cap, left after this request, and
  * run, what making the plan would take. off is true when Pinegrap AI is
- * not there, so the window can show the start disabled.
+ * not there, so the window can show the start disabled. The Studio's
+ * Assistant tab sends a description (text) instead of a brief; the
+ * answer gives the brief asked with.
  *
- * @param array $request brief
+ * @param array $request brief, or text and name
  * @param array $user    validate_user()
  * @return array the JSON answer
  */
@@ -322,7 +334,12 @@ function pg_site_plan_request($request, $user)
         return $fail(lang('Pinegrap AI is off.') . ' ' . $problem, true);
     }
 
-    $in = pg_site_plan_input($request);
+    $purpose = '';
+    if (function_exists('pg_launch_journey_stored')) {
+        $stored = pg_launch_journey_stored();
+        $purpose = $stored['purpose'] !== '' ? $stored['purpose'] : $stored['suggested'];
+    }
+    $in = pg_site_plan_input($request, defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $purpose);
 
     if ($in['error'] !== '') {
         return $fail($in['error']);
@@ -372,7 +389,7 @@ function pg_site_plan_request($request, $user)
 
     return array(
         'status' => 'success',
-        'plan'   => array('pages' => $pages, 'theme' => pg_site_plan_theme($answer, $in['brief']['colour'])),
+        'plan'   => array('brief' => $in['brief'], 'pages' => $pages, 'theme' => pg_site_plan_theme($answer, $in['brief']['colour'])),
         'drafts' => array(
             'cap'  => $cap,
             'left' => max(0, $cap - (int) $take['count']),

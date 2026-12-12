@@ -29803,6 +29803,7 @@ const StyleDesigner = (function () {
         _sdRailSyncRight();
         if (key === 'assistant' && !aiWas) _sdAiRun(function (ai) { ai.shown(); });
         else if (key !== 'assistant' && aiWas && _sdPartLoaded('ai') && window.PgDesignerAI) window.PgDesignerAI.hidden();
+        _sdSiteRunPlace();
     }
 
     // The line under the Options search box that says nothing matched; made
@@ -84748,6 +84749,7 @@ const StyleDesigner = (function () {
         _sdProtoCommentsTell();
         _sdProtoLoad();
         _sdProto.ui.viewport.focus({ preventScroll: true });
+        _sdSiteRunPlace();
     }
 
     function _sdProtoClose() {
@@ -84777,6 +84779,7 @@ const StyleDesigner = (function () {
         _sdCanvasBarMode(false);
         var btn = document.getElementById('sd-vb-design');
         if (btn) btn.focus();
+        _sdSiteRunPlace();
     }
 
     // What the view lies over (the page's frame, the empty page's starts)
@@ -86217,6 +86220,71 @@ const StyleDesigner = (function () {
         if (!_design || !_design.siteRun || _sdProto.siteRun) return;
         _sdProto.siteRun = true;
         _sdPartCall('siterun', 'start', [_sdSiteRunHost()]).catch(_sdPartFailed);
+    }
+
+    // "Build the site from a description" of the Assistant tab
+    // (designer_ai.js): the plan's pages are added as new sketch frames
+    // right of the map (nothing on it is replaced), and the part 'siterun'
+    // makes those pages only, its line in the tab's `where`. Answers
+    // { ok } or { ok: false, message }.
+    function _sdSiteBuild(plan, where) {
+        var pages = (plan && Array.isArray(plan.pages)) ? plan.pages : [];
+        if (!pages.length) return Promise.resolve({ ok: false, message: '' });
+        if (_sdPartApis.siterun && _sdPartApis.siterun.running && _sdPartApis.siterun.running()) {
+            return Promise.resolve({ ok: false, message: _sdT('A site is being made already.') });
+        }
+        return new Promise(function (resolve) {
+            var go = function () {
+                var data = _sdSketchData();
+                if (data.pages.length + pages.length > SD_SKETCH.pages) {
+                    resolve({ ok: false, message: _sdT('A sketch can have at most {var:1} pages.', SD_SKETCH.pages) });
+                    return;
+                }
+                var right = null;
+                var top = null;
+                _sdProto.items.forEach(function (item) {
+                    right = Math.max(right === null ? -Infinity : right, item.x + item.w);
+                    top = Math.min(top === null ? Infinity : top, item.y);
+                });
+                var x = right === null ? 0 : right + 96;
+                var ids = {};
+                pages.forEach(function (p) {
+                    var id = data.n++;
+                    ids[id] = true;
+                    data.pages.push({
+                        id: id, name: String(p.name || '').slice(0, 120), x: window.PGGraphCanvas.snap(x), y: window.PGGraphCanvas.snap(top === null ? 0 : top), boxes: [],
+                        details: { address: String(p.address || ''), typed: true, type: 'standard' }
+                    });
+                    x += SD_SKETCH.w + 96;
+                });
+                if (!_sdProto.sketchOn) _sdSketchSwitch(true);
+                _sdProto.sk.sel = null;
+                _sdSketchChanged(false);
+                var host = _sdSiteRunHost();
+                host.pages = function () { return _sdSketchData().pages.filter(function (p) { return ids[p.id]; }); };
+                // In the tab while it is in sight; at the foot of the
+                // screen while the Prototype view (which the run draws in)
+                // or another tab covers it.
+                host.where = function () { return (where && !_sdProto.open && _sdAiTabShown()) ? where : null; };
+                _sdPartCall('siterun', 'start', [host, plan]).then(function (started) {
+                    resolve(started ? { ok: true } : { ok: false, message: '' });
+                }, function (e) {
+                    _sdPartFailed(e);
+                    resolve({ ok: false, message: _sdT('This part of the editor could not be loaded. Check the connection and try again.') });
+                });
+            };
+            if (_sdProto.open) { go(); return; }
+            _sdProtoOpen();
+            if (!_sdProto.open) { resolve({ ok: false, message: '' }); return; }
+            // The map is read first: the new frames go right of its frames.
+            _sdProto.afterDraw = { seq: _sdProto.seq, run: go };
+        });
+    }
+
+    // The run's line moves where its host says, once the view or the
+    // right column's tab changed.
+    function _sdSiteRunPlace() {
+        if (_sdPartApis.siterun && typeof _sdPartApis.siterun.place === 'function') _sdPartApis.siterun.place();
     }
 
     // What the part 'siterun' drives: the sketch pages, the hosts of
@@ -106196,6 +106264,17 @@ const StyleDesigner = (function () {
             design: function () { var n = document.getElementById('sd-design-menu-name'); return n ? String(n.textContent || '').trim() : ''; },
             narrow: function () { var c = document.getElementById('sd-panel-right'); return !!(c && c.classList.contains('sd-rcol-narrow')); },
             pane: function () { return document.getElementById('sd-rcol-assistant'); },
+            // "Build the site from a description": a designer's, with
+            // Pinegrap AI writing; asks first when the design has pages
+            // (a saved one, or a tab with something on it).
+            siteBuildOn: function () { return _sdAccess() === 'full' && !!(_design && _design.sketchAi) && !!_sdPartUrls('siterun'); },
+            hasPages: function () {
+                return (typeof _pages !== 'undefined' ? _pages : []).some(function (p) {
+                    var t = _pgTreeOf(p);
+                    return (p.page_id || 0) > 0 || !!(t && t.children && t.children.length);
+                });
+            },
+            siteBuild: _sdSiteBuild,
             // The page as the Preview draws it, with a proposal's tree in
             // place of the tab's, its system widgets drawn by the server:
             // the browser check's document (designer_ai_check.js).

@@ -239,6 +239,9 @@
                     '<span class="sd-ai-scope-wide">' + esc(t('scope_site')) + '</span><span class="sd-ai-scope-short" aria-hidden="true">' + esc(t('scope_site_short')) + '</span></button>' : '') +
             '</div>' +
             '<div class="sd-ai-target"></div>' +
+            // "Build the site from a description": its question, then the
+            // run's line with Stop (style_designer_siterun.js).
+            '<div class="sd-ai-site" aria-live="polite"></div>' +
             '<div class="sd-ai-list" aria-live="polite"></div>' +
             // Not a <form>: the panel's shortcut handler (Ctrl+S in
             // backend.js) submits the form around the focused field natively,
@@ -275,6 +278,7 @@
         el.panel = panel;
         el.scope = panel.querySelector('.sd-ai-scope');
         el.list = panel.querySelector('.sd-ai-list');
+        el.site = panel.querySelector('.sd-ai-site');
         el.form = panel.querySelector('.sd-ai-compose');
         el.target = panel.querySelector('.sd-ai-target');
         el.agentBtn = panel.querySelector('.sd-ai-agent-btn');
@@ -400,6 +404,7 @@
         el.input.addEventListener('blur', function () { el.form.classList.remove('sd-ai-focus'); });
 
         el.list.addEventListener('click', onListClick);
+        el.site.addEventListener('click', onSiteClick);
         el.scope.addEventListener('click', onScopeClick);
         el.scope.addEventListener('keydown', onScopeKey);
         el.agentBtn.addEventListener('click', function () { agentMenu(el.agentMenu.hidden); });
@@ -1942,6 +1947,10 @@
             html += '<button type="button" class="sd-ai-qa sd-ai-qa-more" data-act="more-starts"' + (narrow ? '' : ' hidden') + '><span class="bi bi-three-dots" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(t('more')) + '</span></button>';
         }
 
+        if (siteOffered()) {
+            html += '<button type="button" class="sd-ai-qa sd-ai-qa-wide" data-act="site-build"><span class="bi bi-stars" aria-hidden="true"></span><span class="sd-ai-qa-txt">' + esc(t('start_site')) + '</span><small>' + esc(t('start_site_small')) + '</small></button>';
+        }
+
         return html + '</div>';
     }
 
@@ -2489,6 +2498,11 @@
             return;
         }
 
+        if (act === 'site-build') {
+            siteAsk();
+            return;
+        }
+
         if (act === 'show-earlier') {
             showEarlier(btn);
             return;
@@ -2589,6 +2603,117 @@
             continues: req.id,
             mode: mode
         }, false);
+    }
+
+    /* ------------------------------------------------------------------
+       Build the site from a description (the start's wide row)
+       ------------------------------------------------------------------ */
+
+    // A designer's, with Pinegrap AI writing (the editor says).
+    function siteOffered() {
+        var b = bridge();
+
+        return !!(b && typeof b.siteBuildOn === 'function' && b.siteBuildOn());
+    }
+
+    // The box's text is the description. A design with pages asks first:
+    // the run adds pages and replaces none.
+    function siteAsk() {
+        var text = el.input.value.trim();
+
+        // A run under way keeps its line; its Stop is the way out.
+        if (el.site.querySelector('.sd-sr:not(.sd-sr-end)')) {
+            return;
+        }
+
+        if (!text) {
+            siteSay('<div class="sd-ai-note" role="status"><span class="bi bi-info-circle" aria-hidden="true"></span><span>' + esc(t('site_empty')) + '</span></div>');
+            el.input.focus();
+            return;
+        }
+
+        if (bridge().hasPages()) {
+            siteSay('<div class="sd-ai-ask" role="group" aria-label="' + esc(t('start_site')) + '">' +
+                '<b><span class="bi bi-stars" aria-hidden="true"></span>' + esc(t('start_site')) + '</b>' +
+                '<p>' + esc(t('site_adds')) + '</p>' +
+                '<div class="sd-ai-prop-btns">' +
+                    '<button type="button" class="sd-ai-btn-primary" data-site="go">' + esc(t('site_go')) + '</button>' +
+                    '<button type="button" class="sd-ai-btn-ghost sd-ai-ask-no" data-site="close">' + esc(t('site_cancel')) + '</button>' +
+                '</div></div>');
+            var go = el.site.querySelector('[data-site="go"]');
+
+            if (go) {
+                go.focus();
+            }
+
+            return;
+        }
+
+        siteGo(text);
+    }
+
+    function siteSay(html) {
+        el.site.innerHTML = html;
+    }
+
+    // The plan of pages for the description (designer/site_plan, as the
+    // New design window asks it), then the run makes them.
+    function siteGo(text) {
+        var b = bridge();
+
+        siteSay('<div class="sd-ai-site-wait" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>' + esc(t('site_planning')) + '</div>');
+
+        b.post('site_plan', { text: text, name: b.design() }).then(null, function () {
+            throw new Error(t('site_lost'));
+        }).then(function (resp) {
+            if (!resp || resp.status !== 'success' || !resp.plan || !Array.isArray(resp.plan.pages)) {
+                throw new Error((resp && resp.message) || t('site_failed'));
+            }
+
+            var d = resp.drafts || {};
+
+            // The run would stop half way: the day's drafts are too few.
+            if (d.run > d.left) {
+                throw new Error(t('site_drafts', { run: d.run, left: d.left }));
+            }
+
+            siteSay('');
+
+            return b.siteBuild({ brief: resp.plan.brief || {}, pages: resp.plan.pages, theme: resp.plan.theme || {} }, el.site).then(function (r) {
+                if (!r || !r.ok) {
+                    throw new Error((r && r.message) || t('site_failed'));
+                }
+
+                el.input.value = '';
+                el.form.classList.remove('sd-ai-typed');
+            });
+        }).catch(function (err) {
+            siteSay('<div class="sd-ai-note" role="alert"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' + esc((err && err.message) || t('site_failed')) +
+                ' <button type="button" class="sd-ai-link" data-site="close">' + esc(t('site_close')) + '</button></span></div>');
+        });
+    }
+
+    function onSiteClick(e) {
+        var btn = e.target.closest ? e.target.closest('[data-site]') : null;
+
+        if (!btn) {
+            return;
+        }
+
+        if (btn.getAttribute('data-site') === 'go') {
+            var text = el.input.value.trim();
+
+            if (text) {
+                siteGo(text);
+            } else {
+                siteAsk();
+            }
+
+            return;
+        }
+
+        siteSay('');
+        el.input.focus();
     }
 
     // A row of the start writes its sentence into the box for the scope
