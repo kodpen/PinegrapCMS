@@ -12655,6 +12655,14 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-set-fold-body {
   padding: 2px 16px 18px 63px;
 }
+/* A card in a row loses its frame and its sides. Its .row still pulls half
+   a gutter out on each side, so the card keeps half a gutter of padding and
+   stands that far out into the row's own padding instead: the fields stay
+   where they were and the row ends inside the card, which no longer
+   overflows (Updates and maintenance › Problem report, 12 px). */
+.pg-set-fold-body > .pg-set-card {
+  margin-inline: -.75rem;
+}
 .pg-set-fold-body > .pg-set-card > .card {
   border: 0;
   border-radius: 0;
@@ -12663,7 +12671,7 @@ html.pg-is-leaving * { cursor: progress !important; }
 }
 .pg-set-fold-body > .pg-set-card > .card > .card-header,
 .pg-set-fold-body > .pg-set-card > .card > .card-body {
-  padding-inline: 0;
+  padding-inline: .75rem;
 }
 /* A settings card's body is an inner card (.pg-card-inner) with an inset
    line drawn by its shadow; inside a row that line would sit flush against
