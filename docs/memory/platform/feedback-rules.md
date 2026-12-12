@@ -21,5 +21,5 @@ module: feedback
 
 ## How is an answer link signed?
 - `pg_feedback_token_make($purpose, $response_id, $issued_at, $key)`: id and issue time in base 36, then an HMAC-SHA256 of `feedback-<purpose>:<id>:<issued>` under `ENCRYPTION_KEY` (`pg_feedback_key()`), the per-feature pattern of `pg_booking_manage_token()`.
-- Purposes: `answer` and `stop`; a token of another purpose, another key, older than 30 days or more than 5 minutes ahead returns 0 from `pg_feedback_token_check()`. Only `pg_feedback_token_hash()` (sha256) is stored, in `token_hash`.
+- Purposes: `answer` and `stop`; a token of another purpose, another key, a bad signature or more than 5 minutes ahead returns 0 from `pg_feedback_token_check()`. An `answer` token older than 30 days (`PG_FEEDBACK_TOKEN_DAYS`) returns 0 too; a `stop` token has no age limit, so "Don't ask me again" in an old survey e-mail still works (#15007). Architect (2026-12-12): no age limit for `stop`. Only `pg_feedback_token_hash()` (sha256) is stored, in `token_hash`.
 - Tests: `tests/feedback_test.php`. The whole feature: `feedback-loop.md`.
