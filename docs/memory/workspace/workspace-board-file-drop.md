@@ -16,11 +16,13 @@ description: A file dropped on a channel Board card (BE2, #15180): which drags a
 - After the drop: the picture at once in the cover's place at 55 % with a 4 px bar, or the foot line with the bar. A refusal takes it away (the cover shown comes back) and says why in a toast.
 
 ## How is it sent?
-- `PGWsTaskCover.drop()` (`workspace_task_cover.js`), the same parts as "Add a cover…": each file through `ws_attach` with the task's tag, then one `ws_task_save` of the description with every new tag; the first picture is chosen with `ws_task_cover` unless it shows already. Files too large are refused one by one before sending.
+- `PGWsTaskCover.drop()` (`workspace_task_cover.js`), the same parts as "Add a cover…": each file through `ws_attach` with the task's tag, then one `ws_task_save` of the description with every new tag; the first picture sent is chosen with `ws_task_cover` unless it shows already. Files too large are refused one by one before sending.
+- A file the store refuses (`ws_attach`) leaves the others going; the ones sent are tagged and the refusal is said as "name: the store's sentence". Before, the drop stopped there and the files already posted in the channel were never tagged on the task.
 - Toasts: "Cover added to T-139" with "Undo" for 6 seconds; "File added to T-139" / "Files added to T-139" when no picture came, the cover unchanged.
 
 ## What does "Undo" do?
-- Stores the `cover_file_id` the task held before the drop (`undoValue()`: a chosen picture, 0, or -1) through `ws_task_cover` with `restore` (`ws_task_cover_restore()`, checked by `ws_task_cover_check()` as the API route checks it). The files stay on the task. Before BE2 the panel action could only press a picture, so 0 could not be put back.
+- Puts back what the card showed before the drop (`undoValue()`, from the task read before it) through `ws_task_cover` with `restore` (`ws_task_cover_restore()`, checked by `ws_task_cover_check()` as the API route checks it): the stored choice (a chosen picture, 0 or -1); -1 when no cover showed, since 0 would show the dropped picture as the first one; 0 for a stored picture no longer tagged, which the check refuses. The files stay on the task. Before BE2 the panel action could only press a picture, so 0 could not be put back.
+- A task whose card showed a tagged product's picture gets 0 back, which shows the dropped picture: no stored value brings the product's picture back while a file picture is tagged.
 
 ## Where is it tested?
 - `tests/workspace_task_cover_menu_test.php`: the drags taken, the cards, the plan of a drop, what Undo stores, the toast's words and the places.
