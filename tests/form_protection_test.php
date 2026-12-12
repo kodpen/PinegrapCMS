@@ -338,3 +338,19 @@ function test_form_protection_captcha_section_added()
 	$ensure = strpos($widgets, "pg_cf_ensure_section(\$tree_decoded, 'captcha');");
 	pg_assert_true(($ensure !== false) && ($ensure < strpos($widgets, 'pg_cf_apply_section_bindings($tree_decoded, $cf_sections);')), 'the form widget adds the section before filling it');
 }
+
+// Only a visitor sent back for another fault gets the next form signed the
+// minimum time ago: a post refused as too fast would otherwise be let
+// through by its own refusal on an immediate second post.
+function test_form_protection_retry_noted()
+{
+	pg_assert_true(pg_cf_retry_noted(true, true, 'ok'), 'a field error after a fill time that passed');
+	pg_assert_true(pg_cf_retry_noted(true, true, ''), 'a field error before the fill time was judged');
+	pg_assert_true(pg_cf_retry_noted(true, true, 'old'), 'an expired form: the person has waited long enough');
+	pg_assert_true(!pg_cf_retry_noted(true, true, 'fast'), 'refused as too fast: no head start for the next post');
+	pg_assert_true(!pg_cf_retry_noted(true, false, 'ok'), 'no error: nothing to note');
+	pg_assert_true(!pg_cf_retry_noted(false, true, 'ok'), 'staff or saving for later: unprotected');
+
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	pg_assert_contains("if (pg_cf_retry_noted(\$form_protected, \$liveform->check_form_errors(), \$form_issued)) {", $form, 'custom_form.php notes the retry through the rule');
+}
