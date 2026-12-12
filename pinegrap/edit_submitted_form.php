@@ -470,16 +470,16 @@ if (!$_POST) {
     )));
     $output_summary_buttons = trim($output_page_button . ' ' . $output_workspace_button);
 
-    // A record of a content form (a blog post, a collection record) is
-    // audited for SEO as a page of its own (includes/fn/seo_record.php): its
-    // panel as Edit Page draws it. A form visitors only submit has none.
+    // A record of a content form (a blog post, a collection record) or of a
+    // form whose records the site map lists is audited for SEO as a page of
+    // its own (includes/fn/seo_record.php): its panel as Edit Page draws it.
+    // Any other form visitors only submit has none.
     $output_seo_card = '';
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-    if (pg_schema_has('seo_record') && pg_form_content_page_ids(array((int) $custom_form_page_id))) {
+    if (pg_seo_record_screen_shows(array((int) $custom_form_page_id))) {
         require_once(PG_FUNCTIONS_DIR . '/seo.php');
         require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
         $output_seo_card = pg_submitted_form_status_card(lang('Search Engine Optimization'), pg_seo_record_panel($id) . pg_seo_render_run_script());
     }

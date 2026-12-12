@@ -130,3 +130,25 @@ function test_seo_record_unscored_note_names_a_failed_render()
 	pg_assert_same(pg_seo_issue_label('render_failed', 1, 'Division by zero'), pg_seo_record_unscored_note($failed));
 	pg_assert_same(lang('A record gets its SEO score once it is public on its record page and listed in the site map.'), pg_seo_record_unscored_note(array()));
 }
+
+// A form whose records the site map lists gets the SEO card and column as a
+// content form does, though visitors only submit it (a staff directory);
+// a form neither content nor listed gets none.
+function test_seo_record_screen_forms_takes_listed_forms_too()
+{
+	pg_assert_same(array(296, 313), pg_seo_record_screen_forms(array(296, 313, 40), array(296), array(313)));
+	pg_assert_same(array(313), pg_seo_record_screen_forms(array('313', 0, -2, 313), array(), array(313)));
+	pg_assert_same(array(), pg_seo_record_screen_forms(array(40), array(296), array(313)));
+	pg_assert_same(array(), pg_seo_record_screen_forms(array(), array(296), array(313)));
+}
+
+// The Submitted Forms list shows the column only while every narrowed form
+// has it: the dashboard's Records link narrows to a blog form and a listed
+// staff form, and that list carries the column.
+function test_seo_record_screen_every_needs_each_narrowed_form()
+{
+	pg_assert_true(pg_seo_record_screen_every(array(296, 313), array(296), array(313)), 'content and listed');
+	pg_assert_true(pg_seo_record_screen_every(array('313', 313), array(), array(313)), 'one listed form');
+	pg_assert_true(!pg_seo_record_screen_every(array(296, 40), array(296), array(313)), 'one form neither');
+	pg_assert_true(!pg_seo_record_screen_every(array(), array(296), array(313)), 'not narrowed');
+}
