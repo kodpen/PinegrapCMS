@@ -21,5 +21,6 @@ module: ready_reports
 
 ## What does Save do with a ready report?
 - It saves a new report: a ready report opens without `id`, the form posts no `ready` or `days` (its address is `view_order_report.php`), so the save's `field_in_session('id')` is empty and `INSERT INTO order_reports` runs. The saved report opens by its id, which wins over `ready`.
+- It opens on the period that was on screen: the range sits under the session's index 0 for a new or ready report and under the id for a saved one, so `pg_order_report_saved_range()` copies index 0 to the new id on INSERT (any new report). Before, Save of "Sales over time" for Today opened on the default 31 days (#15148).
 
 Tests: `tests/order_report_ready_test.php`, `tests/dashboard_v2_shop_test.php`.
