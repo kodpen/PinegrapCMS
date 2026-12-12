@@ -27,7 +27,7 @@ description: Ease round ER9 of the Marketplaces screen (#15039): what stopped sw
 - Switching on starts both the orders and the stock and price sending switched on for the account: a new one sends stock always and prices unless "Send prices as well as stock" was cleared in Connect.
 - The primary button ticks the drawer's "Switch this marketplace on" (`edit_status`) and submits the drawer's form: the account screen's own save, no second path. "Later" writes nothing; the paused account shows as before.
 - A marketplace without `pull_orders` gets no step: the drawer's "Orders are not brought in from … yet." line and the notice stay. The `connected` flag is dropped from the address once shown.
-- Owner and architect (2026-12-11): channel poll 110, message 1731, "Duraklatılmış açılsın, pencere sorsun", in the decisions list by #15125; the architect named the button after the one switch.
+- Owner and architect (2026-12-12): channel poll 110, message 1731, "Duraklatılmış açılsın, pencere sorsun", in the decisions list by #15125; the architect named the button after the one switch.
 
 ## What is left?
 - The Matched products card's header actions wrap onto three lines on a phone (`look-marketplace-ranks.md`).
