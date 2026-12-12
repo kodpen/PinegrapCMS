@@ -71,3 +71,13 @@ function test_product_group_screens_store_the_post_before_each_refusal()
 		pg_assert_true(strpos($source, 'pg_product_group_form_redraw_members(') !== false, $file . ': draws the ticks and places');
 	}
 }
+
+function test_product_group_chosen_count_counts_the_rows_chosen_shows()
+{
+	$html = pg_product_group_form_products_card(array('table_id' => 't', 'title' => 'x', 'card_class' => '', 'image_header' => '', 'rows' => '', 'total_unselected' => 0, 'loaded' => 0, 'product_group_id' => 0));
+
+	// A child group row is chosen (applyFilter() shows it in Chosen), so the
+	// count beside Chosen counts it too.
+	pg_assert_false(strpos($html, '$count.text($ticked.length)') !== false, 'the count is not the ticked products alone');
+	pg_assert_contains('$count.text($tbody.children("tr").filter(function() { return isChosen(this); }).length)', $html, 'the count is the chosen rows');
+}

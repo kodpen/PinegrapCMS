@@ -575,7 +575,8 @@ function pg_product_group_form_products_card($form)
                             // twelve with an "x" each; "n more" opens Chosen.
                             function renderChosen() {
                                 var $ticked = productBoxes().filter(":checked");
-                                $count.text($ticked.length);
+                                // Child groups are chosen rows as well; the tags list products only.
+                                $count.text($tbody.children("tr").filter(function() { return isChosen(this); }).length);
                                 $tags.empty().prop("hidden", $ticked.length === 0);
                                 $ticked.slice(0, tagLimit).each(function() {
                                     var name = $(this).attr("data-name") || "";
