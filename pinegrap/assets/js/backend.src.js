@@ -11627,7 +11627,10 @@ function pgConfirmFocusAction(variant) {
     // Wrappers that lay the field and its add-ons out in one row (no wrap): an
     // error message inside one squeezes the field to a sliver, so it goes
     // after the wrapper.
-    var PG_FEEDBACK_WRAPPERS = '.input-group, .form-adorn, .chip-input, .switch';
+    // A look A field wrapper (a span or label .pg-input holding the input
+    // and its end part) counts as one; a .pg-input that is the box itself
+    // does not.
+    var PG_FEEDBACK_WRAPPERS = '.input-group, .form-adorn, .chip-input, .switch, span.pg-input, label.pg-input';
 
     function pgIsFeedback(node) {
         return !!(node && node.classList && node.classList.contains('invalid-feedback'));
