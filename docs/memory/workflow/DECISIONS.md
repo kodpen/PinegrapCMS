@@ -396,6 +396,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-214.md: What happens to one line a marketplace cancels after the import? (owner, 2026-12-12, agent channel poll 112, message 1743)
 - decisions-made-product-214.md: May the Product screen's Bundle card change? (owner, 2026-12-12, agent channel poll 113, message 1750)
 - decisions-made-product-215.md: How much of a conversation does the Studio's Assistant remember? (owner, 2026-12-12, agent channel poll 111, message 1737)
+- decisions-made-product-216.md: Do the canvas guides and the spacing handles work in a custom design? (owner, 2026-12-12, agent channel message 1827)
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
