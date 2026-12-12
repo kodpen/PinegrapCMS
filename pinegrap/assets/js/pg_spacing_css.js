@@ -366,6 +366,9 @@
         var scale = kind === 'm' ? SCALE.concat(['auto']) : SCALE;
         var last = scale.length - 1;
         var f = String(from == null ? '' : from).trim();
+        // No step of travel (a drag back where it began) keeps the value
+        // as typed, off the scale or not.
+        if (!delta) return f;
         var i;
         if (f === 'auto' && kind === 'm') i = last;
         else {
