@@ -8699,6 +8699,16 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-qa-wide:hover { background: linear-gradient(135deg, rgba(124,92,255,.28), rgba(58,160,255,.20)); border-color: rgba(124,92,255,.6); }
 .sd-ai-qa-wide .bi { color: #b9a2ff; }
 .sd-ai-qa-wide small { flex: none; margin-left: auto; color: var(--sd-text-muted); font-size: 11px; font-weight: 500; }
+/* The start's link "Recipes: how a good page is made"; opened, the recipes
+   as start rows under it. */
+.sd-ai-recipes-link {
+    display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; padding: 0; border: 0; background: none;
+    color: var(--sd-accent); font-size: 11.5px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.sd-ai-recipes-link:hover { text-decoration: underline; }
+.sd-ai-recipes-link:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); border-radius: 4px; }
+/* One column: a recipe's title is a short sentence, read whole. */
+.sd-ai-recipes { grid-template-columns: 1fr; }
 /* Its question, its wait and the run's line (style_designer_siterun.js)
    between the scope's line and the conversation. */
 .sd-ai-site:empty { display: none; }

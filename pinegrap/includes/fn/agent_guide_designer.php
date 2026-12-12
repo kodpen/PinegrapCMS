@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_designer_recipes.php');
 
 /**
  * Five worked operation lists, each a wish and the ops that do it, written
@@ -31,20 +32,20 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 function pg_agent_guide_designer_examples() {
 
 	return array(
-		array('wish' => 'Centred heading', 'ops' => array(
+		array('wish' => 'Centre', 'ops' => array(
 			array('op' => 'update', 'node' => 'sd_3', 'text' => 'Sale', 'add_classes' => 'text-center')
 		)),
 		array('wish' => 'Own look', 'ops' => array(
 			array('op' => 'update', 'node' => 'sd_2', 'add_classes' => 'pg-glow'),
 			array('op' => 'css', 'css' => '.pg-glow{box-shadow:0 0 24px rgba(13,110,253,.5)}')
 		)),
-		array('wish' => 'A link after text', 'ops' => array(
+		array('wish' => 'Link after', 'ops' => array(
 			array('op' => 'insert', 'after' => 'sd_4', 'html' => '<p><a href="/contact">Contact us</a></p>')
 		)),
 		array('wish' => 'Menu first', 'ops' => array(
 			array('op' => 'move', 'node' => 'sd_5', 'before' => 'sd_3')
 		)),
-		array('wish' => 'Section redone, menu kept', 'ops' => array(
+		array('wish' => 'Redo, keep menu', 'ops' => array(
 			array('op' => 'replace', 'node' => 'sd_2', 'html' => '<section class="py-5"><h2 data-pg="sd_3">Sale</h2><pg-keep data-pg="sd_5"></pg-keep></section>')
 		))
 	);
@@ -139,6 +140,10 @@ function pg_agent_guide_designer_sections() {
 		$examples[] = $example['wish'] . ': ' . json_encode($example['ops'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 	}
 
+	// The recipes, sub-topics of this one (agent_guide_designer_recipes.php),
+	// named in full by the topic list.
+	$examples[] = 'Recipes: designer/<name> topics, listed by {tool:guide.read}.';
+
 	return array(
 
 		array(
@@ -157,7 +162,7 @@ function pg_agent_guide_designer_sections() {
 			'heading' => 'Operations',
 			'lines'   => array_merge(
 				array('Send ops to {tool:design.proposals.create}: in order, all or nothing, dry_run true first; a refusal names ops[N].'),
-				array('All pages\' words: {tool:design.search}. A whole-site request: one proposal a page, set = its id.'),
+				array('All pages\' words: {tool:design.search}. Whole site: one proposal a page, set = its id.'),
 				array_values($ops),
 				array($html)
 			)
@@ -167,9 +172,9 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'classes',
 			'heading' => 'Classes that work',
 			'lines'   => array(
-				'{tool:design.designs.list}: each design\'s framework, colours, fonts; a page\'s design_id names it.',
+				'{tool:design.designs.list}: framework, colours, fonts by design; a page\'s design_id names it.',
 				'bootstrap5: ' . pg_design_ai_framework_line(array('framework' => 'bootstrap5')),
-				'custom or legacy: no framework; the css operation and your own classes.'
+				'custom, legacy: no framework; the css operation and own classes.'
 			)
 		),
 
@@ -177,7 +182,7 @@ function pg_agent_guide_designer_sections() {
 			'id'      => 'widgets',
 			'heading' => 'System widgets',
 			'lines'   => array(
-				'A system widget is kind="shared_ref <its name>"; a designer places one.',
+				'A widget is kind="shared_ref <name>"; a designer places it.',
 				'Widget kinds: ' . implode('; ', $widgets) . '.'
 			)
 		),

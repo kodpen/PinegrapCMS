@@ -6,6 +6,7 @@ module: agent_guide, agent_guide_start
 
 ## What is the guide, and where does a topic live?
 - `pg_agent_guide_registry()` (`includes/fn/agent_guide.php`) names eight topics: start, designer, content, forms, store, workspace, erp, panel. Each: title, when (one sentence), module (`''`, store, workspace, erp), tools (route id prefixes), file.
+- Sub-topics (`<id>/<name>`, declared by `pg_agent_guide_<id>_subtopics()`): `designer/assistant-recipes.md`.
 - A topic's text is built by its own file, `includes/fn/agent_guide_<id>.php`, declaring `pg_agent_guide_<id>_sections()`: a list of `id` (`[a-z_]`), `heading`, `lines`. A line is text, or `array('text', 'module')` kept only while that module is on. A topic whose file is not there is not listed: adding a topic is adding its file, the engine is not touched.
 - Built in #10710 (plan ai-guide, AG1) with start; content, forms and store: `agent-guide-areas.md`; designer, workspace, erp and panel: their files, listed in `agent-guide-overview.md`.
 
@@ -22,7 +23,7 @@ module: agent_guide, agent_guide_start
 
 ## How does MCP give it?
 - `'mcp' => true` on the route: `pg_mcp_route_is_offered()` offers a scope-less route only with it, so `guide_read` is listed to every caller; `auth.me` stays out.
-- Resources `pinegrap://guide` and the template `pinegrap://guide/{topic}` (topic `[a-z][a-z_]{0,31}`) over the same route (`mcp-resources-prompts.md`).
+- Resources `pinegrap://guide` and the template `pinegrap://guide/{topic}` (topic `[a-z][a-z_]{0,31}`, or a sub-topic such as `designer/hero`) over the same route (`mcp-resources-prompts.md`).
 - `pg_mcp_instructions_guide()`: two lines in the opening instructions, between the conventions and the rules.
 - `pg_mcp_tool_guidance()` ends a tool's description with "Guide: <topic>." when its route falls under a listed topic's prefixes (`pg_mcp_tool_guide_line()`); the form lines of `mcp-form-guidance.md` now sit in `pg_mcp_tool_guidance_own()`. MCP only: the OpenAPI document keeps the route text.
 

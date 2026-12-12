@@ -22,7 +22,8 @@ module: agent_guide_designer
 - No Bootstrap button class in a worked list: the push checks (`check_bs6.php`, `check_look.php`) read `includes/fn/` as panel markup.
 
 ## How big is it?
-- 4,094 bytes with every module on (SW5, `designer/designer-assistant-site-api.md`), under the 4,096 limit; a new line needs another one shortened.
+- 4,089 bytes with every module on at SA12 (#15257), under the 4,096 limit: the recipes' line was paid for by shortening the topic's own lines (wishes of the worked lists, widgets, custom or legacy). A new line needs another one shortened; the lines shared with the prompt stay.
+- Its recipes are sub-topics `designer/<name>`: `designer/assistant-recipes.md`.
 - At AG2 the tool list grew 850 bytes: the 36 design tools end with "Guide: designer.".
 
 ## What does design_designs_list give for an agent?

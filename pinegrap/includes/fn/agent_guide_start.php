@@ -75,7 +75,8 @@ function pg_agent_guide_start_sections() {
 			'id'      => 'next',
 			'heading' => 'Before work in an area',
 			'lines'   => array(
-				'Read the area\'s topic with {tool:guide.read} before the first work in it; without topic it lists the topics.'
+				'Read the area\'s topic with {tool:guide.read} before the first work in it; without topic it lists the topics.',
+				'Recipes, read before a page\'s common jobs: designer/hero, designer/landing-page, designer/shop-page, designer/forms, designer/type-and-colour, designer/pictures.'
 			)
 		)
 

@@ -61,6 +61,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
 // Several finds and replacements in one call, and a ready part placed.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_recipe.php');
 // The server's check of the page a proposal leaves.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_browser.php');
@@ -5476,7 +5477,7 @@ define('PG_DESIGN_AI_READ_MAX', 24000);
 function pg_design_ai_tool_names()
 {
     return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
-        'replace_text_many', 'find_components', 'place_component');
+        'replace_text_many', 'find_components', 'place_component', 'read_recipe');
 }
 
 /**
@@ -5609,6 +5610,7 @@ function pg_design_ai_tools($row = null)
             'variant'   => array('type' => 'string', 'description' => 'A shared component\'s variant.'),
             'fields'    => array('type' => 'object', 'description' => 'A shared component\'s open fields: label => value.'),
         ), array('page_id', 'node', 'where')),
+        pg_design_ai_recipe_tool(),
     );
 
     // A request asked in the Studio reads the Console it was asked with,
@@ -6082,6 +6084,11 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     // The ready parts of the site, not of a page.
     if ($name === 'find_components') {
         return pg_design_ai_find_components($args);
+    }
+
+    // A recipe of the guide, not of a page.
+    if ($name === 'read_recipe') {
+        return pg_design_ai_recipe_read(is_array($args) ? $args : array());
     }
 
     $page_id = (int) ($args['page_id'] ?? 0);
@@ -7729,6 +7736,8 @@ function pg_design_ai_editor_config($user)
         // Each assistant's own row, for the link of a note naming it.
         'settingsUrls' => array('claude' => $base . pg_settings_workspace_link('ws-claude'), 'ai' => $base . pg_settings_workspace_link('ws-ai')),
         'attachMax'   => PG_DESIGN_AI_ATTACH_MAX,
+        // The recipes the start's link lists (designer_ai_recipe.php).
+        'recipes'     => pg_design_ai_recipes(),
         'text'        => array(
             'title'          => lang('Assistant'),
             // The scope: what a request may touch, and the line under it.
@@ -7756,6 +7765,9 @@ function pg_design_ai_editor_config($user)
             'start_picture_selection' => lang('Make a picture for this element in the Artifact Canvas: use the attached picture and write the headline over it.'),
             'start_picture_page'      => lang('Make a picture for the main picture of this page in the Artifact Canvas: use the attached picture and write the headline over it.'),
             'more'                => lang('More'),
+            // The start's link and the sentence a recipe's row writes.
+            'recipes_link'        => lang('Recipes: how a good page is made'),
+            'recipe_use'          => lang('Follow the recipe “{title}” on this page.'),
             // The start's wide row: the box's text as the site's description.
             'start_site'       => lang('Build the site from a description'),
             'start_site_small' => lang('Describe it'),
