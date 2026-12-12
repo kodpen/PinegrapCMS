@@ -175,6 +175,18 @@ function ws_record_site_text($text, $most)
 }
 
 /**
+ * The WHERE of a select from its conditions, '' for none: a manager's
+ * newest subscriptions have no row rule and no search. Pure.
+ *
+ * @param string[] $where
+ * @return string
+ */
+function ws_record_site_where_sql($where)
+{
+    return empty($where) ? '' : ' WHERE ' . implode(' AND ', (array) $where);
+}
+
+/**
  * Marks a record of a kind with no tag as read, so propose_change takes
  * its id (ws_ai_seen_record()).
  *
@@ -608,7 +620,7 @@ function ws_record_site_subscription_rows($asker, $reader, &$state, $try, $id = 
 
     $out = array();
 
-    foreach ((array) api_rows(api_customer_subscriptions_select_sql() . ' WHERE ' . implode(' AND ', $where)
+    foreach ((array) api_rows(api_customer_subscriptions_select_sql() . ws_record_site_where_sql($where)
         . ' ORDER BY s.updated_at DESC, s.id DESC LIMIT ' . (int) WS_RECORD_SITE_MAX) as $row) {
         $line = ws_record_site_subscription_line($asker, $row, $reader['scopes']);
         $out[] = $line;
