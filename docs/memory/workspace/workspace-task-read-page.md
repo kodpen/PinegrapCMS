@@ -1,6 +1,6 @@
 ---
 name: workspace-task-read-page
-description: The task drawer's read page (TM3, TL1): value chips that save at once through ws_task_save and the hidden form; column, Labels, fields, Files and sub-tasks on it; New task and More
+description: The task drawer's read page (TM3, TL1): value chips that save at once through ws_task_save and the hidden form; column, Labels, fields, Files and sub-tasks; New task's own file
 ---
 
 ## What does an opened task show?
@@ -23,7 +23,7 @@ description: The task drawer's read page (TM3, TL1): value chips that save at on
 - Status changes go through `taskDrawer.setStatus()`, which asks a survey follow-up's outcome and confirms starting a task that waits for others.
 
 ## What does New task show?
-- `PGWsTaskRead.newForm()` rearranges the same form: Title, Description, Responsible people, Due beside Task priority, then "More" (Starts, due time, reminder, repeat, estimate, department, Post the card in, Tagged records). "More" starts open when the place it was opened from set one of those (`defaults`).
+- `PGWsTaskRead.newForm()`: the title, a description line and chips with "Add" over the hidden form (`workspace-task-new-form.md`).
 
 ## Keys and phone?
 - Esc closes an open picker first, then the drawer; arrows move in a menu and by a day and a week in the month. A part shown from "Add to the task" stays shown while the same task is drawn again.

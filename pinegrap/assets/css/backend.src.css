@@ -23209,15 +23209,6 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-part-body > .ws-task-links-head:first-child {
   display: none;
 }
-/* New task's "More" turns its caret when open. */
-.ws-tr-fold-chev {
-  color: var(--pg-fg-3);
-  font-size: var(--pg-text-meta);
-  transition: transform 0.15s;
-}
-.ws-tr-more.is-open .ws-tr-fold-chev {
-  transform: rotate(180deg);
-}
 /* On a sub-task, under the title: "Part of T-128". */
 .ws-tr-part-of {
   color: var(--pg-fg-3);
@@ -23411,39 +23402,119 @@ a.ws-tr-file-face:focus-visible {
 .ws-tr-step.is-done:hover {
   background: color-mix(in srgb, var(--pg-tone-teal) 24%, transparent);
 }
-/* New task: five fields, the rest under "More". */
-.ws-tr-more {
-  margin-bottom: 16px;
-  border-radius: 12px;
-  background: var(--pg-surface-inset);
-  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+/* New task (workspace_task_read.js, newForm()): "New task" and the
+   channel in the head, the title without a border, a quiet description
+   line whose tools show once it holds the caret, the chips, the foot. On
+   a phone it is a sheet on the keyboard (--ws-tr-kb) and the chips scroll
+   sideways in one line. */
+.ws-tr-new .drawer-header .drawer-title {
+  color: var(--pg-fg-emphasis);
+  font-size: var(--pg-text-base);
+  font-weight: var(--pg-weight-title);
 }
-.ws-tr-more-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
+.ws-tr-nt-where {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pg-accent);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-tr-nt-where:hover,
+.ws-tr-nt-where[aria-expanded="true"] {
+  background: var(--pg-hover);
+}
+.ws-tr-nt-where:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--pg-accent);
+}
+.ws-tr-nt {
+  padding: 18px 0 16px;
+}
+.ws-tr-nt > .ws-task-link-note {
+  margin: 0 20px 12px;
+}
+.ws-tr-nt-title {
+  display: block;
+  width: calc(100% - 40px);
+  margin: 0 20px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--pg-fg-body);
-  text-align: start;
+  font-size: var(--pg-text-record-title);
+  font-weight: var(--pg-weight-title);
+  line-height: 30px;
+  letter-spacing: -0.018em;
 }
-.ws-tr-more-text {
+.ws-tr-nt-title:focus {
+  outline: 0;
+}
+.ws-tr-nt-title::placeholder {
+  color: var(--pg-fg-3);
+}
+.ws-tr-nt-desc {
+  margin: 6px 20px 14px;
+}
+.ws-tr-nt-desc .ws-rich.ws-rich-field {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-base);
+}
+.ws-tr-nt-desc .ws-note-actions {
+  display: none;
+}
+.ws-tr-nt-desc:focus-within .ws-note-actions {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
 }
-.ws-tr-more-name {
-  font-weight: var(--pg-weight-strong);
+.ws-tr-nt-warn:not(:empty) {
+  margin: 12px 20px 0;
 }
-.ws-tr-more-line {
-  color: var(--pg-fg-2);
-  font-size: var(--pg-text-2);
+.ws-tr-new .drawer-footer {
+  justify-content: flex-end;
 }
-.ws-tr-more-body {
-  padding: 0 14px 14px;
+.ws-tr-new .drawer-footer > .pg-button {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--pg-radius-pill);
+}
+@media (max-width: 575.98px) {
+  .ws-tr-new.drawer {
+    top: auto;
+    bottom: var(--ws-tr-kb, 0px);
+    width: 100vw !important;
+    height: auto;
+    max-height: calc(100dvh - var(--ws-tr-kb, 0px) - 48px);
+    border-radius: 16px 16px 0 0;
+  }
+  .ws-tr-new .drawer-header .btn-close {
+    display: inline-block;
+    margin-inline-start: auto;
+  }
+  .ws-tr-nt-facts {
+    flex-wrap: nowrap;
+    margin: 0 -20px;
+    padding: 2px 20px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ws-tr-nt-facts > .ws-tr-chip-wrap {
+    flex: none;
+    max-width: 80vw;
+  }
+  .ws-tr-new .drawer-footer > .pg-button {
+    height: 44px;
+    padding: 0 20px;
+  }
 }
 @media (max-width: 575.98px) {
   .ws-tr .drawer-header .btn-close {

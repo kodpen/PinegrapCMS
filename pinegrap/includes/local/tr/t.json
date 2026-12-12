@@ -313,6 +313,7 @@
     "Task note": "Görev notu",
     "Task priority": "Öncelik",
     "Task status": "Görev durumu",
+    "Task title": "Görev başlığı",
     "Task when stock runs low": "Stok azalınca görev",
     "Task {var:1}": "{var:1}. görev",
     "Task {var:1} cannot start after it is due.": "{var:1}. görev bitiş gününden sonra başlayamaz.",

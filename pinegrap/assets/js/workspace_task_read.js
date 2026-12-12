@@ -19,8 +19,9 @@
  *     then drawn again from the stored task; a refusal puts the old value
  *     back and says the store's sentence under the chips.
  *   PGWsTaskRead.newForm(drawer, body, helpers)
- *     New task: Title, Description, Responsible people, Due beside Task
- *     priority; every other field folded under "More".
+ *     New task: the title, a quiet description line and chips (the people,
+ *     "Due date", the column it starts in, "Add" with what the old "More"
+ *     held); the chips write the hidden form, "Create the task" sends it.
  *
  * On a phone a picker is a sheet from the bottom edge and a Back arrow takes
  * Close's place (backend.src.css, .ws-tr). Served minified inside
@@ -320,6 +321,79 @@
         return (all || (list.length <= 2)) ? list.slice() : list.slice(-2);
     }
 
+    // ── New task (pure) ──────────────────────────────────────────────────
+
+    // The tiles of New task's "Add": what today's "More" held.
+    var NEW_TILES = [
+        { key: 'start', icon: 'bi-calendar-plus', tone: 'teal', text: 'tr_tile_start' },
+        { key: 'remind', icon: 'bi-bell', tone: 'amber', text: 'tr_tile_reminder' },
+        { key: 'repeat', icon: 'bi-arrow-repeat', tone: 'teal', text: 'tr_repeat' },
+        { key: 'estimate', icon: 'bi-stopwatch', tone: 'gray', text: 'tr_estimate' },
+        { key: 'priority', icon: 'bi-flag', tone: 'rose', text: 'tr_tile_priority' },
+        { key: 'department', icon: 'bi-building', tone: 'gray', text: 'department' },
+        { key: 'channel', icon: 'bi-hash', tone: 'blue', text: 'post_card_in' },
+        { key: 'refs', icon: 'bi-link-45deg', tone: 'blue', text: 'tr_tile_record' }
+    ];
+
+    // New task's chips, from the form's values: the people (dashed with
+    // nobody chosen), "Due date" (dashed until a day is chosen), the column
+    // the task starts in, every value set from "Add" in the page's order,
+    // then "Add". The channel stands in the head. facts: { repeat, remind }.
+    function newChipKeys(values, facts) {
+        var keys = [(values.assignees || []).length ? 'people' : 'people-add', values.due_date ? 'due' : 'due-add', 'column'];
+
+        if (values.priority && (values.priority !== 'normal')) {
+            keys.push('priority');
+        }
+
+        if (values.start_date) {
+            keys.push('start');
+        }
+
+        if (values.estimate_minutes > 0) {
+            keys.push('estimate');
+        }
+
+        if (facts.repeat) {
+            keys.push('repeat');
+        }
+
+        if (facts.remind) {
+            keys.push('remind');
+        }
+
+        if (values.department_id) {
+            keys.push('department');
+        }
+
+        if ((values.refs || []).length) {
+            keys.push('refs');
+        }
+
+        keys.push('add');
+
+        return keys;
+    }
+
+    // The tiles of New task's "Add": what the form offers (facts.offer) and
+    // is not set yet. facts: { offer, repeat, remind }.
+    function newTiles(values, facts) {
+        var held = {
+            start: !!values.start_date,
+            remind: !!facts.remind,
+            repeat: !!facts.repeat,
+            estimate: values.estimate_minutes > 0,
+            priority: !!values.priority && (values.priority !== 'normal'),
+            department: !!values.department_id,
+            channel: !!values.channel_id,
+            refs: !!(values.refs || []).length
+        };
+
+        return NEW_TILES.filter(function (tile) {
+            return !!(facts.offer || {})[tile.key] && !held[tile.key];
+        });
+    }
+
     // ── The picker under a value ─────────────────────────────────────────
 
     function closePicker(keepFocus) {
@@ -467,6 +541,13 @@
     // Saves the hidden form as it stands, the form's way, after one of its
     // fields was written; draws the page again from the stored task.
     function saveValue(ctx, key, shown, force) {
+        // New task saves nothing until "Create the task": its chips are
+        // drawn again from the form.
+        if (ctx.fresh) {
+            ctx.fresh(key);
+            return;
+        }
+
         var h = ctx.h;
         var task = ctx.task;
         var data = ctx.drawer.values();
@@ -530,7 +611,7 @@
     // ── The head ─────────────────────────────────────────────────────────
 
     function reset(node) {
-        node.classList.remove('ws-tr');
+        node.classList.remove('ws-tr', 'ws-tr-new');
         Array.prototype.forEach.call(node.querySelectorAll('.ws-tr-head'), function (item) { item.remove(); });
     }
 
@@ -992,6 +1073,24 @@
 
         part.classList.add('ws-tr-hosted');
         box.appendChild(part);
+
+        // New task: the box writes the form as it is changed; "Done" closes it.
+        if (ctx.fresh) {
+            var done = h.button('pg-button pg-button-fill pg-button-sm', h.t('tr_done'), 'bi-check2');
+
+            done.addEventListener('click', function () { closePicker(); });
+            foot.appendChild(h.el('span', 'ws-grow'));
+            foot.appendChild(done);
+            box.appendChild(foot);
+            open.onClose = function () {
+                part.classList.remove('ws-tr-hosted');
+                home.appendChild(part);
+                ctx.fresh(key, true);
+            };
+
+            return;
+        }
+
         cancel.addEventListener('click', function () { closePicker(); });
         save.addEventListener('click', function () {
             open.onClose = null;
@@ -2305,76 +2404,329 @@
 
     // ── New task ─────────────────────────────────────────────────────────
 
-    // Five fields, the rest folded under "More"; opened from a place that
-    // already set one of those, "More" starts open.
-    function newForm(drawer, body, h) {
-        var f = drawer.fields;
-        var defaults = drawer.defaults || {};
-        var holder = function (control) { return control ? control.closest('.ws-plan-field') : null; };
-        var title = holder(f.title);
-        var desc = holder(f.description.input);
-        var people = holder(f.people);
-        var due = holder(f.due);
-        var priority = holder(f.priority);
+    // The reminder in its box's own words; '' when none is set.
+    function remindText(ctx) {
+        var remind = ctx.drawer.fields.remind;
 
-        reset(drawer.node);
+        if (!remind || (String(remind.value().remind_minutes) === '')) {
+            return '';
+        }
 
-        if (!title || !desc || !people || !due || !priority) {
+        var note = remind.node.querySelector('.ws-when-summary');
+
+        return (note && note.textContent) || ctx.h.t('tr_remind');
+    }
+
+    // The column a new task starts in: the board column it was made from
+    // (channel_board.php names it in the column's "add"), else "To do".
+    function newColumn(ctx) {
+        var h = ctx.h;
+        var column = (ctx.drawer.defaults || {}).column || {};
+        var status = column.status || 'todo';
+        var dot = dotText(ctx, STATUS_TONES[status] || 'gray', column.name || (h.boot().statuses || {}).todo || status);
+
+        if (column.tone) {
+            dot.classList.add('ws-cb-tone-' + column.tone);
+        }
+
+        return dot;
+    }
+
+    function newChip(ctx, key, values, repeat, remind) {
+        var h = ctx.h;
+        var t = h.t;
+        var boot = h.boot();
+        var f = ctx.drawer.fields;
+        var opts = function (pickKey, extra) {
+            var one = ctx.pickers[pickKey] || {};
+
+            return Object.assign({ name: one.name, pick: one.fill || null, wide: one.wide }, extra || {});
+        };
+
+        switch (key) {
+            case 'people':
+                var list = h.el('span', 'ws-tr-people');
+                var faces = h.el('span', 'ws-tr-faces');
+                var chosen = (boot.people || []).filter(function (member) { return values.assignees.indexOf(member.id) !== -1; });
+
+                chosen.forEach(function (member) { faces.appendChild(h.avatar(member)); });
+                list.appendChild(faces);
+                list.appendChild(document.createTextNode(chosen.map(function (member) { return String(member.name || '').split(' ')[0]; }).join(', ')));
+
+                return valueChip(ctx, key, '', list, opts('people'));
+            case 'people-add':
+                return valueChip(ctx, 'people', 'bi-person-plus', t('people'), opts('people', { tone: 'add' }));
+            case 'due':
+                var today = localToday();
+                var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + f.remind.time.value : '';
+
+                return valueChip(ctx, key, 'bi-calendar3', dayText(values.due_date) + time,
+                    opts('due', { tone: dueTone({ due_date: values.due_date, overdue: values.due_date < today }, today) }));
+            case 'due-add':
+                return valueChip(ctx, 'due', 'bi-calendar3', t('tr_due_add'), opts('due', { tone: 'add' }));
+            case 'column':
+                return valueChip(ctx, key, '', newColumn(ctx), { name: t('tr_status') });
+            case 'priority':
+                return valueChip(ctx, key, 'bi-flag-fill', (boot.priorities || {})[values.priority] || values.priority,
+                    opts('priority', { tone: (values.priority === 'urgent') ? 'late' : ((values.priority === 'high') ? 'soon' : '') }));
+            case 'start':
+                return valueChip(ctx, key, 'bi-calendar-event', named(ctx, t('start_date'), dayText(values.start_date)), opts('start'));
+            case 'estimate':
+                return valueChip(ctx, key, 'bi-stopwatch', named(ctx, t('estimate_hours'), String(f.estimate.value)), opts('estimate'));
+            case 'repeat':
+                return valueChip(ctx, key, 'bi-arrow-repeat', repeat, opts('repeat'));
+            case 'remind':
+                return valueChip(ctx, key, 'bi-bell', remind, opts('remind'));
+            case 'department':
+                var item = (boot.departments || []).filter(function (one) { return one.id === values.department_id; })[0];
+                var dept = dotText(ctx, 'gray', item ? item.name : t('department'));
+
+                if (item && item.color) {
+                    dept.style.setProperty('--pg-tone', item.color);
+                }
+
+                return valueChip(ctx, key, '', dept, opts('department'));
+            case 'refs':
+                return valueChip(ctx, key, 'bi-link-45deg', ctx.drawer.refs.map(function (ref) { return ref.label; }).join(', '), opts('refs'));
+            case 'add':
+                return valueChip(ctx, key, 'bi-plus-lg', t('tr_add'), { name: t('tr_add_to_task'), tone: 'add', wide: 'add', pick: function (box) { newAddBox(ctx, box); } });
+        }
+
+        return null;
+    }
+
+    // The chips drawn again from the form as it stands.
+    function newChips(ctx) {
+        var values = ctx.drawer.values();
+        var repeat = repeatText(ctx);
+        var remind = remindText(ctx);
+
+        ctx.h.clear(ctx.factsBox);
+        newChipKeys(values, { repeat: !!repeat, remind: !!remind }).forEach(function (key) {
+            var chip = newChip(ctx, key, values, repeat, remind);
+
+            if (chip) {
+                ctx.factsBox.appendChild(chip);
+            }
+        });
+    }
+
+    // "Add" of New task: a tile a value today's "More" held and the form
+    // does not hold yet; a tile opens that value's picker in the box's place.
+    function newAddBox(ctx, box) {
+        var h = ctx.h;
+        var t = h.t;
+        var add = picker.opener;
+        var offer = {};
+
+        NEW_TILES.forEach(function (tile) { offer[tile.key] = !!ctx.pickers[tile.key]; });
+
+        var tiles = newTiles(ctx.drawer.values(), { offer: offer, repeat: !!repeatText(ctx), remind: !!remindText(ctx) });
+
+        box.appendChild(h.el('div', 'ws-tr-add-title', t('tr_add_to_task')));
+
+        if (!tiles.length) {
+            box.appendChild(h.el('div', 'ws-tr-quiet ws-tr-add-none', t('tr_add_nothing')));
             return;
         }
 
-        var pair = h.el('div', 'row g-3');
+        var grid = box.appendChild(h.el('div', 'ws-tr-tiles'));
 
-        [due, priority].forEach(function (row) {
-            var cell = row.parentNode;
-            var col = h.el('div', 'col-6');
+        tiles.forEach(function (tile) {
+            var name = t(tile.text);
 
-            col.appendChild(row);
-            pair.appendChild(col);
+            grid.appendChild(tileButton(ctx, tile.icon, tile.tone, name, function () {
+                var one = ctx.pickers[tile.key];
 
-            if (cell && cell.classList.contains('col-6') && !cell.firstChild) {
-                cell.remove();
-            }
+                closePicker(true);
+                add.setAttribute('data-ws-tr-name', name);
+                openPicker(ctx, ctx.factsBox, add, function (inner, open) { one.fill(inner, open); }, one.wide);
+            }));
         });
+    }
 
-        var more = h.el('div', 'ws-tr-more');
-        var toggle = h.el('button', 'ws-tr-more-head');
-        var words = h.el('span', 'ws-tr-more-text');
-        var inner = h.el('div', 'ws-tr-more-body');
-        var open = !!(defaults.start_date || defaults.department_id || defaults.channel_id || defaults.estimate_hours || (defaults.refs && defaults.refs.length));
+    // The pickers of the page's chips, with the two only New task has:
+    // "Post the card in" and the tagged records.
+    function newPickers(ctx) {
+        var h = ctx.h;
+        var f = ctx.drawer.fields;
+        var list = valuePickers(ctx);
 
-        toggle.type = 'button';
-        inner.id = h.nextId('ws-tr-more-');
-        toggle.setAttribute('aria-controls', inner.id);
-        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        toggle.appendChild(h.el('span', 'pg-icon-tile pg-tone-gray', '')).appendChild(h.icon('bi-sliders'));
-        words.appendChild(h.el('span', 'ws-tr-more-name', h.t('more')));
-        words.appendChild(h.el('span', 'ws-tr-more-line', h.t('tr_more_line')));
-        toggle.appendChild(words);
-        toggle.appendChild(h.icon('bi-chevron-down', 'ws-tr-fold-chev'));
-        more.classList.toggle('is-open', open);
-        inner.hidden = !open;
-        toggle.addEventListener('click', function () {
-            var now = inner.hidden;
+        if (f.channel) {
+            list.channel = { name: h.t('post_card_in'), fill: function (box) {
+                pickMenu(ctx, box, Array.prototype.map.call(f.channel.options, function (row) {
+                    return { key: row.value, node: h.el('span', '', row.text), save: 'channel', text: row.text };
+                }), f.channel.value, function (key) {
+                    f.channel.value = String(key);
+                    f.channel.dispatchEvent(new Event('change'));
+                });
+            } };
+        }
 
-            inner.hidden = !now;
-            more.classList.toggle('is-open', now);
-            toggle.setAttribute('aria-expanded', now ? 'true' : 'false');
-        });
+        if (f.refs && f.refs.parentNode) {
+            list.refs = { name: h.t('about_records'), wide: true, fill: function (box, open) { pickBox(ctx, box, open, 'refs', f.refs.parentNode); } };
+        }
 
-        // Everything but the five fields, the note of a linked list and the
-        // warnings goes under "More", in the order it was built.
-        Array.prototype.slice.call(body.children).forEach(function (child) {
-            if ((child === title) || (child === desc) || (child === people) || (child === f.warnings) || child.classList.contains('ws-task-link-note')) {
+        return list;
+    }
+
+    // The channel the card is posted in, beside "New task" in the head; a
+    // press opens the channel list.
+    function newHead(ctx) {
+        var h = ctx.h;
+        var f = ctx.drawer.fields;
+        var node = ctx.drawer.node;
+
+        Array.prototype.forEach.call(node.querySelectorAll('.ws-tr-head'), function (item) { item.remove(); });
+
+        if (!f.channel || !(parseInt(f.channel.value, 10) > 0)) {
+            return;
+        }
+
+        var title = node.querySelector('.drawer-header .drawer-title');
+        var anchor = h.el('span', 'ws-tr-head ws-tr-anchor');
+        var link = h.el('button', 'ws-tr-nt-where', f.channel.options[f.channel.selectedIndex].text);
+
+        link.type = 'button';
+        link.title = h.t('post_card_in');
+        link.setAttribute('aria-haspopup', 'dialog');
+        link.setAttribute('aria-expanded', 'false');
+        link.setAttribute('data-ws-tr-key', 'channel');
+        link.setAttribute('data-ws-tr-name', h.t('post_card_in'));
+        link.addEventListener('click', function () {
+            if (picker && (picker.opener === link)) {
+                closePicker();
                 return;
             }
 
-            inner.appendChild(child);
+            ctx.reopen = '';
+            openPicker(ctx, anchor, link, ctx.pickers.channel.fill);
+        });
+        anchor.appendChild(link);
+        title.after(anchor);
+    }
+
+    // On a phone New task is a sheet on the keyboard: the drawer's bottom
+    // follows the visual viewport's (--ws-tr-kb).
+    function keyboardFit(node) {
+        var view = window.visualViewport;
+
+        if (!view || node.wsTrKeyboard) {
+            return;
+        }
+
+        node.wsTrKeyboard = function () {
+            var gap = node.classList.contains('ws-tr-new') ? Math.max(0, window.innerHeight - view.height - view.offsetTop) : 0;
+
+            node.style.setProperty('--ws-tr-kb', Math.round(gap) + 'px');
+        };
+        view.addEventListener('resize', node.wsTrKeyboard);
+        view.addEventListener('scroll', node.wsTrKeyboard);
+    }
+
+    // New task (board E): the title, a quiet description line, the chips
+    // (the people, "Due date", the column it starts in, "Add") and the
+    // foot's "Cancel" and "Create the task". "Add" offers what the old
+    // "More" held; a value chosen becomes a chip. The chips write the
+    // drawer's form, kept hidden, and "Create the task" sends it as before;
+    // Ctrl+Enter creates too.
+    function newForm(drawer, body, h) {
+        var f = drawer.fields;
+        var node = drawer.node;
+        var title = f.title;
+        var desc = f.description.input.closest('.ws-desc-field');
+        var form = h.el('div', 'ws-tr-form d-none');
+        var top = h.el('div', 'ws-tr-top ws-tr-nt');
+        var facts = h.el('div', 'ws-tr-top-facts');
+        var ctx = { drawer: drawer, task: null, h: h, body: body, editable: true, state: {}, reopen: '' };
+
+        closePicker(true);
+        reset(node);
+
+        if (!title || !desc) {
+            return;
+        }
+
+        // A duplicate's and a linked list's notes stay first; the rest of
+        // the form is kept, hidden, for the chips to write.
+        Array.prototype.slice.call(body.children).forEach(function (child) {
+            if (!child.classList.contains('ws-task-link-note')) {
+                form.appendChild(child);
+            }
         });
 
-        more.appendChild(toggle);
-        more.appendChild(inner);
-        [title, desc, people, pair, more, f.warnings].forEach(function (node) { body.appendChild(node); });
+        node.classList.add('ws-tr', 'ws-tr-new');
+        title.className = 'ws-tr-nt-title';
+        title.placeholder = h.t('tr_task_title');
+        title.setAttribute('aria-label', h.t('title'));
+        top.appendChild(title);
+        desc.classList.add('ws-tr-nt-desc');
+        f.description.input.setAttribute('data-placeholder', h.t('tr_add_description'));
+        f.description.input.setAttribute('aria-label', h.t('description'));
+        top.appendChild(desc);
+        ctx.factsBox = h.el('div', 'ws-tr-facts ws-tr-nt-facts');
+        facts.appendChild(ctx.factsBox);
+        top.appendChild(facts);
+        f.warnings.className = 'ws-tr-nt-warn';
+        top.appendChild(f.warnings);
+        body.appendChild(top);
+        body.appendChild(form);
+
+        ctx.pickers = newPickers(ctx);
+        ctx.fresh = function (key) {
+            var reopen = ctx.reopen;
+            var search = ctx.search || '';
+
+            closePicker(true);
+            ctx.reopen = '';
+
+            if (key === 'channel') {
+                newHead(ctx);
+            }
+
+            newChips(ctx);
+            drawer.check();
+
+            var target = node.querySelector('[data-ws-tr-key="' + key + '"]') || ctx.factsBox.querySelector('[data-ws-tr-key="add"]');
+
+            // People are chosen one after another: the list stays open.
+            if ((reopen === 'people') && target) {
+                target.click();
+
+                var find = picker && picker.box.querySelector('.ws-tr-search');
+
+                if (find) {
+                    find.value = search;
+                    find.dispatchEvent(new Event('input'));
+                    find.focus();
+                }
+            } else if (target) {
+                target.focus({ preventScroll: true });
+            }
+        };
+
+        newHead(ctx);
+        newChips(ctx);
+        keyboardFit(node);
+
+        if (node.wsTrKeyboard) {
+            node.wsTrKeyboard();
+        }
+
+        [title, desc].forEach(function (field) {
+            field.addEventListener('keydown', function (event) {
+                if ((event.key === 'Enter') && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+                    event.preventDefault();
+                    drawer.save(false);
+                }
+            });
+        });
+
+        window.requestAnimationFrame(function () {
+            if (document.body.contains(title)) {
+                title.focus({ preventScroll: true });
+            }
+        });
     }
 
     window.PGWsTaskRead = { page: page, newForm: newForm };
