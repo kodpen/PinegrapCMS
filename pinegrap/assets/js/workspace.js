@@ -8809,6 +8809,7 @@
 
             self.task = task;
             self.refsChanged = null;
+            self.notesDrawn = null;
             // Records only: the people on the task have their own field.
             self.refs = (task ? task.refs : (defaults.refs || [])).filter(function (ref) {
                 return !ref.token || ref.token.indexOf('<#') === 0;
@@ -9515,6 +9516,13 @@
 
         drawNotes: function (task) {
             var self = this;
+
+            // The read page draws its notes itself (workspace_task_read.js).
+            if (self.notesDrawn) {
+                self.notesDrawn(task);
+                return;
+            }
+
             var box = clear(self.notesBox);
             var head = el('div', 'ws-task-notes-head');
 

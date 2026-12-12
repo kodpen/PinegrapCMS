@@ -22336,8 +22336,8 @@ button.ws-mt-done:focus-visible,
 }
 /* A task opened to read in the task drawer (workspace_task_read.js): the
    number and the status control in the head, the title changed in place,
-   value rows with a 132 px label column, each opening its picker under its
-   value, the description with its checklist, the parts as fold rows. On a
+   the value chips, each opening its picker under the chips, the description
+   with its checklist, the parts that hold something, the foot. On a
    phone a Back arrow takes Close's place and a picker is a bottom sheet. */
 .ws-tr .drawer-header {
   gap: 10px;
@@ -22937,18 +22937,81 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-hosted > .row:first-of-type {
   display: none;
 }
-.ws-tr-label {
+/* Under the chips: the description, then the parts that hold something,
+   each open under its heading and count (workspace_task_read.js). */
+.ws-tr-label,
+.ws-tr-part-head {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-height: 28px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+}
+.ws-tr-label-name,
+.ws-tr-part-name {
+  margin: 0;
+  color: var(--pg-fg-body);
+  font-size: 13.5px;
+  font-weight: 680;
+  line-height: 1.3;
+}
+.ws-tr-part-name:focus {
+  outline: 0;
+}
+.ws-tr-part-name:focus-visible {
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--pg-accent);
+}
+.ws-tr-part-count,
+.ws-tr-desc-count {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+/* The checklist's share beside the heading: a 72 px bar, then "3/5". */
+.ws-tr-desc-bar {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--pg-tone-gray) 22%, transparent);
+}
+.ws-tr-desc-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--pg-accent);
+}
+/* "Edit", "Add", "Show all 4": quiet links at a heading's right. */
+.ws-tr-part-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pg-accent);
+  font-size: var(--pg-text-2);
   font-weight: var(--pg-weight-strong);
+  white-space: nowrap;
+}
+.ws-tr-part-link:hover {
+  text-decoration: underline;
+}
+.ws-tr-part-link:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--pg-accent);
 }
 .ws-tr-desc {
-  margin: 16px 20px 0;
-  font-size: var(--pg-text-base);
+  margin: 6px 20px 0;
+  font-size: 14.5px;
+}
+.ws-tr-desc-text {
+  line-height: 1.55;
 }
 .ws-tr-desc-text .ws-checklist {
   margin: 4px 0 0;
@@ -22958,8 +23021,14 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-desc-text .ws-check {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 32px;
+  gap: 12px;
+  min-height: 42px;
+}
+.ws-tr-desc-text .ws-check input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }
 .ws-tr-desc-text .ws-check.is-busy {
   opacity: 0.55;
@@ -22968,7 +23037,7 @@ button.ws-tr-chip:focus-visible,
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .ws-tr-desc-text .ws-check-who {
@@ -22980,12 +23049,12 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-add {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 32px;
+  gap: 12px;
+  min-height: 42px;
   color: var(--pg-fg-3);
 }
 .ws-tr-add > .bi {
-  width: 18px;
+  width: 20px;
   text-align: center;
 }
 .ws-tr-add-input {
@@ -23000,82 +23069,59 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-add:focus-within {
   box-shadow: inset 0 -1px 0 var(--pg-accent);
 }
-.ws-tr-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 24px;
-  margin-top: 6px;
-  color: var(--pg-fg-2);
-  font-size: var(--pg-text-meta);
-}
-.ws-tr-progress > .progress {
-  flex: none;
-  width: 96px;
-}
-.ws-tr-folds {
-  margin: 16px 20px 0;
-  border-top: 1px solid var(--pg-border-color-translucent);
-}
-.ws-tr-fold {
-  border-bottom: 1px solid var(--pg-border-color-translucent);
-}
-.ws-tr-fold-head {
+/* No description yet: a 48 px tinted box that opens the writing box. */
+.ws-tr-desc-empty {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   height: 48px;
-  padding: 0;
+  padding: 0 14px;
   border: 0;
-  background: none;
-  color: var(--pg-fg-body);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pg-tone-gray) 10%, transparent);
+  color: var(--pg-fg-3);
   font-size: var(--pg-text-base);
-  font-weight: var(--pg-weight-strong);
   text-align: start;
 }
-.ws-tr-fold-head:focus-visible {
-  outline: 2px solid var(--pg-accent);
-  outline-offset: -2px;
-  border-radius: 8px;
+.ws-tr-desc-empty:hover {
+  background: color-mix(in srgb, var(--pg-tone-gray) 16%, transparent);
 }
-.ws-tr-fold-icon {
-  width: 18px;
-  color: var(--pg-fg-3);
-  text-align: center;
+.ws-tr-desc-empty:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--pg-accent);
 }
-.ws-tr-fold-state {
-  margin-left: auto;
-  color: var(--pg-fg-2);
-  font-size: var(--pg-text-meta);
-  font-weight: var(--pg-weight-regular);
-  white-space: nowrap;
+.ws-tr-desc.is-empty > .ws-tr-label {
+  display: none;
 }
+.ws-tr-parts {
+  margin: 0 20px;
+}
+.ws-tr-part {
+  margin-top: 22px;
+}
+/* A part's body is the form's own block; its head and label give way to
+   the part's heading. */
+.ws-tr-part > .ws-tr-part-body {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--pg-text-2);
+}
+.ws-tr-part-body > .pg-field-label,
+.ws-tr-part-body .ws-task-time-head,
+.ws-tr-part-body.ws-task-links > .ws-task-links-head:first-child,
+.ws-tr-part-body > .ws-task-links-head:first-child {
+  display: none;
+}
+/* New task's "More" turns its caret when open. */
 .ws-tr-fold-chev {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
   transition: transform 0.15s;
 }
-.is-open > .ws-tr-fold-head > .ws-tr-fold-chev,
 .ws-tr-more.is-open .ws-tr-fold-chev {
   transform: rotate(180deg);
-}
-.ws-tr-fold-body {
-  padding: 0 0 16px 28px;
-  font-size: var(--pg-text-2);
-}
-.ws-tr-fold-body > * {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ws-tr-fold-body .ws-task-time-head,
-.ws-tr-fold-body > .ws-task-links > .ws-task-links-head:first-child,
-.ws-tr-fold-body > .ws-task-approvals > .ws-task-links-head:first-child,
-.ws-tr-fold-body .ws-task-notes-head,
-.ws-tr-fold-body > .ws-plan-field > .pg-field-label,
-.ws-tr-fold-body > .mb-5 > .pg-field-label {
-  display: none;
 }
 /* On a sub-task, under the title: "Part of T-128". */
 .ws-tr-part-of {
@@ -23091,97 +23137,184 @@ button.ws-tr-chip:focus-visible,
   text-decoration: underline;
 }
 .ws-tr-made {
-  margin: 14px 20px 20px;
+  margin: 22px 20px 20px;
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
 }
-/* "Files": the tagged files as cards two a row, the cover named on its
-   card, a dashed "Add a file" as high as a card last. */
+/* "Files": a line of 104 x 78 px tiles that scrolls sideways; a picture
+   fills its tile, another file shows its icon and name; the cover's tile
+   carries "Cover". */
 .ws-tr-files {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: 8px;
+  margin: 0 -20px;
+  padding: 2px 20px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
 }
 .ws-tr-files-part .ws-tr-why {
   padding: 8px 0 0;
 }
-.ws-tr-file,
-.ws-tr-file-add {
-  min-height: 62px;
-  border-radius: 14px;
-}
 .ws-tr-file {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 8px 6px 8px 8px;
-  border: 1px solid var(--pg-border-color);
-  background: var(--pg-card-bg);
+  position: relative;
+  flex: 0 0 104px;
+  height: 78px;
+  scroll-snap-align: start;
 }
-.ws-tr-file-tile {
-  display: inline-grid;
-  flex: 0 0 44px;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--pg-bg-2);
+.ws-tr-file-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--pg-border-color);
+  border-radius: 12px;
+  background: var(--pg-card-bg);
   color: var(--pg-fg-2);
-  font-size: 11px;
-  font-weight: var(--pg-weight-strong);
+  text-decoration: none;
+}
+.ws-tr-file.is-picture .ws-tr-file-face {
+  padding: 0;
+  border: 0;
+}
+a.ws-tr-file-face:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--pg-accent);
+}
+.ws-tr-file-img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
-.ws-tr-file-text {
-  flex: 1 1 auto;
-  min-width: 0;
+.ws-tr-file-ext {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--pg-tone-rose-text);
+  font-size: 20px;
+  line-height: 1;
+}
+.ws-tr-file-ext-name {
+  margin-top: 2px;
+  color: var(--pg-fg-3);
+  font-size: 10px;
+  font-weight: var(--pg-weight-strong);
 }
 .ws-tr-file-name {
-  display: block;
+  max-width: 100%;
   overflow: hidden;
-  color: var(--pg-fg-1);
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
   font-weight: var(--pg-weight-medium);
-  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-a.ws-tr-file-name:hover {
-  text-decoration: underline;
-}
-.ws-tr-file-meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--pg-fg-3);
-  font-size: var(--pg-text-meta);
-  overflow: hidden;
-  white-space: nowrap;
-}
-/* The cover is quiet text in the size line: an image icon, "Cover · 1.2 MB". */
 .ws-tr-file-cover {
-  font-size: 12px;
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 1px 8px;
+  border-radius: var(--pg-radius-pill);
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 11px;
+  font-weight: var(--pg-weight-strong);
 }
 .ws-tr-file-more {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: color-mix(in srgb, var(--pg-card-bg) 85%, transparent);
+  opacity: 0;
 }
-.ws-tr-file-add-wrap {
+.ws-tr-file:hover .ws-tr-file-more,
+.ws-tr-file-more:focus-visible,
+.ws-tr-file-more[aria-expanded="true"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .ws-tr-file-more {
+    opacity: 1;
+  }
+}
+/* Notes: a face of 28 px, the name and time, the text. */
+.ws-tr-notes .ws-task-note {
   display: flex;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: var(--pg-text-base);
 }
-.ws-tr-file-add {
-  display: inline-flex;
+.ws-tr-notes .ws-task-note-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+/* The foot: the note box and the task's next step, 38 px high in the
+   drawer, 44 on a phone; the note box grows into the writing box. */
+.ws-tr .drawer-footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-tr .drawer-footer.d-none {
+  display: none;
+}
+.ws-tr .drawer-footer > * {
+  margin: 0;
+}
+.ws-tr-note-pill {
+  display: flex;
   flex: 1 1 auto;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px dashed var(--pg-border-color);
-  background: transparent;
-  color: var(--pg-fg-2);
-  font-weight: var(--pg-weight-medium);
+  gap: 8px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--pg-radius-pill);
+  background: color-mix(in srgb, var(--pg-tone-gray) 12%, transparent);
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-base);
+  text-align: start;
 }
-.ws-tr-file-add:hover,
-.ws-tr-file-add:focus-visible {
-  border-color: var(--pg-primary);
-  color: var(--pg-fg-1);
+.ws-tr-note-pill:hover {
+  background: color-mix(in srgb, var(--pg-tone-gray) 18%, transparent);
+}
+.ws-tr-note-pill:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--pg-accent);
+}
+.ws-tr-note-write {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-tr .drawer-footer > .ws-tr-step {
+  flex: none;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: var(--pg-radius-pill);
+}
+.ws-tr .drawer-footer.is-writing > .ws-tr-step {
+  display: none;
+}
+/* "Mark done": the done status's tone as a subtle button. */
+.ws-tr-step.is-done {
+  border: 0;
+  background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
+  color: color-mix(in srgb, var(--pg-tone-teal) 80%, var(--pg-fg-emphasis));
+  font-weight: var(--pg-weight-strong);
+}
+.ws-tr-step.is-done:hover {
+  background: color-mix(in srgb, var(--pg-tone-teal) 24%, transparent);
 }
 /* New task: five fields, the rest under "More". */
 .ws-tr-more {
@@ -23281,13 +23414,14 @@ a.ws-tr-file-name:hover {
   .ws-tr-opt {
     min-height: 44px;
   }
-  .ws-tr-files {
-    grid-template-columns: minmax(0, 1fr);
-  }
   /* A finger's target, over .pg-icon-button-sm's 28 px. */
   .ws-tr-file .ws-tr-file-more {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
+  }
+  .ws-tr-note-pill,
+  .ws-tr .drawer-footer > .ws-tr-step {
+    height: 44px;
   }
 }
 
