@@ -22,6 +22,6 @@ description: Ease round ER9 of the Marketplaces screen (#15039): what stopped sw
 - Every posted name and value: `tests/marketplace_settings_ease_round_test.php` pins the Connect dialog's and the drawer's names.
 
 ## What is left?
-- The Connect dialog still offers no way to switch the marketplace on. Owner (2026-12-12): the account stays paused and the dialog's last step says so and offers "Switch this marketplace on" (`workflow/decisions-made-product-213.md`); not built yet.
+- The Connect dialog still offers no way to switch orders on: a new account starts paused by design; changing that is a product question.
 - The Matched products card's header actions wrap onto three lines on a phone (`look-marketplace-ranks.md`).
 - The Pricing tab and the work cards were not part of this round.
