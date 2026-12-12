@@ -539,7 +539,7 @@ function pg_booking_widget_data()
         FROM booking_staff
         LEFT JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE booking_staff.enabled = 1 AND user.user_id IS NOT NULL
+        WHERE booking_staff.enabled = 1 AND user.user_id IS NOT NULL" . pg_user_enabled_sql('user') . "
         ORDER BY booking_staff.id");
 
     foreach ($staff as $index => $row) {

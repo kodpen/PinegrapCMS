@@ -484,7 +484,8 @@ function pg_booking_agenda_staff()
         "SELECT
             booking_staff.id, booking_staff.user_id, booking_staff.service_ids, booking_staff.hours,
             booking_staff.exceptions, booking_staff.enabled,
-            user.user_username, contacts.first_name, contacts.last_name
+            user.user_id AS account_user_id, user.user_username" . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ",
+            contacts.first_name, contacts.last_name
         FROM booking_staff
         LEFT JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -501,6 +502,10 @@ function pg_booking_agenda_staff()
             'hours'       => (string) $row['hours'],
             'exceptions'  => (string) $row['exceptions'],
             'enabled'     => (int) $row['enabled'] === 1,
+            'account_enabled' => pg_booking_agenda_account_enabled(array(
+                'user_id'          => $row['account_user_id'],
+                'user_disabled_at' => $row['user_disabled_at'] ?? 0,
+            )),
         );
     }
 
@@ -509,6 +514,49 @@ function pg_booking_agenda_staff()
     });
 
     return $staff;
+}
+
+/**
+ * Is the staff member's panel account there and switched on (pure)? A
+ * disabled account (user.user_disabled_at > 0) or a deleted user takes no new
+ * booking; a row read before the column existed is enabled.
+ *
+ * @param array $row user_id (null when the user row is gone), user_disabled_at
+ * @return bool
+ */
+function pg_booking_agenda_account_enabled($row)
+{
+    if (array_key_exists('user_id', $row) && ($row['user_id'] === null)) {
+        return false;
+    }
+
+    return !pg_user_is_disabled($row);
+}
+
+/**
+ * The staff members a new booking may be made for (pure): switched on for
+ * bookings, with an enabled panel account, and the scoped one alone when the
+ * viewer sees only their own.
+ *
+ * @param array    $staff pg_booking_agenda_staff()
+ * @param int|null $scope the one staff id the viewer sees, null for all
+ * @return array id => row
+ */
+function pg_booking_offered_staff($staff, $scope)
+{
+    $out = array();
+
+    foreach ((array) $staff as $id => $member) {
+        if (empty($member['enabled']) || (isset($member['account_enabled']) && !$member['account_enabled'])) {
+            continue;
+        }
+
+        if (($scope === null) || ((int) $id === (int) $scope)) {
+            $out[$id] = $member;
+        }
+    }
+
+    return $out;
 }
 
 /**
