@@ -5066,17 +5066,57 @@ const StyleDesigner = (function () {
     function _sdCommentsSettingsShortcut(node) {
         var w = _sdCommentsWidgetOf(node);
         if (!w) return '';
-        return '<div class="sd-prop-row" style="margin-bottom:6px">' +
+        return '<div class="sd-prop-row" style="margin:0 12px 6px;padding:0">' +
             '<button type="button" class="btn btn-sm btn-outline theme-primary w-100" id="sd-cmt-open-settings" data-sw-id="' + w.sid + '">' +
                 '<i class="bi bi-chat-square-text me-1"></i>' + esc(_sdT('Comment settings')) +
             '</button>' +
-            (_getCmtVal('pg_comments') !== '1'
-                ? '<div style="font-size:.66rem;color:#b45309;margin-top:3px;line-height:1.45">' +
-                      '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
-                      esc(_sdT('Comments are off for this page: the widget draws nothing until they are on.')) +
-                  '</div>'
-                : '') +
+            (_getCmtVal('pg_comments') !== '1' ? _sdCommentsOffWarn() : '') +
         '</div>';
+    }
+
+    // The warning shown while the page's comments are off, under the
+    // "Comments" switch of the widget's settings and on the "Comment
+    // settings" bar of a node inside it, with a button that turns them on
+    // (bound in bindPropEvents(), [data-sd-cmt-on]).
+    function _sdCommentsOffWarn() {
+        return '<div style="font-size:.66rem;color:#b45309;margin-top:3px;line-height:1.45">' +
+                '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
+                esc(_sdT('Comments are off for this page: the widget draws nothing until they are on.')) +
+            '</div>' +
+            '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-1" data-sd-cmt-on="1">' +
+                '<span class="bi bi-toggle-on me-1" aria-hidden="true"></span>' + esc(_sdT('Turn comments on')) +
+            '</button>';
+    }
+
+    // Whether placing a widget turns the page's comments on: a thread (kind
+    // 'comments', never a list of recent comments) placed on the page's own
+    // tree, not inside a shared component, while the page's "Comments"
+    // switch (pg_comments) is off. Only the act of placing does it; a save
+    // never turns a page's comments on by itself.
+    function _sdCommentsPlaceTurnsOn(cfg, onPageTree, current) {
+        return _swKindOf(cfg) === 'comments' && !!onPageTree && String(current) !== '1';
+    }
+
+    // A placement `ref` just put on the page (from the palette, or by "Make
+    // designable"): a comments thread turns the page's comments on, as the
+    // panel's switch does, saved with the page, and says so. A widget whose
+    // settings are not loaded yet is fetched first; by then the page may
+    // have changed, and a placement no longer on the open page's tree
+    // changes nothing.
+    function _sdCommentsOnForPlaced(ref, fetched) {
+        if (!ref || ref.type !== 'shared_ref' || !ref.props) return;
+        var sid = parseInt(ref.props.sharedId, 10) || 0;
+        if (!sid) return;
+        var cfg = _cfCfgOf(sid);
+        if (!cfg && !fetched) {
+            prefetchShared([sid], function () { _sdCommentsOnForPlaced(ref, true); });
+            return;
+        }
+        var onPage = !_sdComponentOnly() && !!findParent(ref, tree);
+        if (!_sdCommentsPlaceTurnsOn(cfg, onPage, _getCmtVal('pg_comments'))) return;
+        _setCmtVal('pg_comments', '1');
+        _sdCommentSettingsChanged(true);
+        sdToast(esc(_sdT('Comments are now on for this page, so the widget shows them; the setting is saved with the page.')), 'success', 7000);
     }
 
     // The "Form settings" bar on top of the panel of any node inside a
@@ -21835,6 +21875,7 @@ const StyleDesigner = (function () {
             if (_droppedSid > 0 && (!_sharedCache[_droppedSid] || !_sharedCache[_droppedSid].tree)) {
                 prefetchShared([_droppedSid], function() { render(); });
             }
+            if (dragData && dragData.source === 'palette') _sdCommentsOnForPlaced(_origDroppedNode);
         }
         // Refresh recently used section after palette drop
         if (dragData && dragData.source === 'palette') {
@@ -30595,6 +30636,7 @@ const StyleDesigner = (function () {
                         if (_dbSid > 0 && (!_sharedCache[_dbSid] || !_sharedCache[_dbSid].tree)) {
                             prefetchShared([_dbSid], function() { render(); });
                         }
+                        _sdCommentsOnForPlaced(n);
                     });
                     // Right-click: rename / delete context menu
                     el.addEventListener('contextmenu', function (e) {
@@ -30883,6 +30925,7 @@ const StyleDesigner = (function () {
                     if (_dbSid > 0 && (!_sharedCache[_dbSid] || !_sharedCache[_dbSid].tree)) {
                         prefetchShared([_dbSid], function () { render(); });
                     }
+                    _sdCommentsOnForPlaced(n);
                 });
                 // Right-click context menu — rename + delete (cascade)
                 el.addEventListener('contextmenu', function (e) {
@@ -42346,14 +42389,12 @@ const StyleDesigner = (function () {
         var offWarn = '';
         if (opts.widget) {
             var _cmtPage = (typeof _pgActivePage === 'function') ? _pgActivePage() : null;
-            title = esc(_sdT('Comment settings for {var}', (_cmtPage && _cmtPage.page_name) ? _cmtPage.page_name : _sdT('this page')));
+            title = (_cmtPage && _cmtPage.page_name)
+                ? esc(_sdT('Comment settings for {var}', _cmtPage.page_name))
+                : esc(_sdT('Comment settings for this page'));
             lead = '<div style="font-size:.7rem;color:#6c757d;line-height:1.4;margin-bottom:6px">' +
                 esc(_sdT('Saved with this page; other pages that show this widget keep their own.')) + '</div>';
-            if (!_cmtEnabled) {
-                offWarn = '<div style="font-size:.66rem;color:#b45309;margin-top:3px;line-height:1.45">' +
-                    '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
-                    esc(_sdT('Comments are off for this page: the widget draws nothing until they are on.')) + '</div>';
-            }
+            if (!_cmtEnabled) offWarn = _sdCommentsOffWarn();
         }
         return sect('bi-chat-square-text', title,
             '<div id="sd-cmt-settings">' +
@@ -61370,6 +61411,7 @@ const StyleDesigner = (function () {
             render();
             if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
             if (done) done(newName);
+            _sdCommentsOnForPlaced(ref);
         });
     }
 
@@ -64923,6 +64965,14 @@ const StyleDesigner = (function () {
         document.querySelectorAll('#sd-properties [data-cmt-prop]').forEach(function(el) {
             el.addEventListener('change', function() {
                 _setCmtVal(this.getAttribute('data-cmt-prop'), this.checked ? '1' : '0');
+                _sdCommentSettingsChanged(true);
+            });
+        });
+        // "Turn comments on" under the comments-off warning: the "Comments"
+        // switch set, as a click on it does.
+        document.querySelectorAll('#sd-properties [data-sd-cmt-on]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                _setCmtVal('pg_comments', '1');
                 _sdCommentSettingsChanged(true);
             });
         });
@@ -71786,9 +71836,10 @@ const StyleDesigner = (function () {
 
         _swCreateRow(widgetName, cfg, starterTree, function (newId, newName) {
             saveState();
-            _swInsertRef(newId, newName, target, insertCtx);
+            var placed = _swInsertRef(newId, newName, target, insertCtx);
             if (type === 'custom_form') _cfSeedNotifyAddress(newId);
             render();
+            _sdCommentsOnForPlaced(placed);
             // Refresh the "System" tab so the new widget appears in "In this design".
             // Do NOT refresh the "Shared" tab — system widgets are excluded from there.
             if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
@@ -72023,6 +72074,7 @@ const StyleDesigner = (function () {
             var msg = esc(_sdT('The fixed block is now the Comments widget "{var}": the same comments, watchers and settings.', name));
             if (!created && (!cfg || cfg.featured !== 'filter')) msg += ' ' + esc(_sdT('Its display options are shared with the other pages that show it.'));
             sdToast(msg, 'success', 7000);
+            _sdCommentsOnForPlaced(ref);
         };
         var ownName = _swAutoName('comments', null, { designWide: true });
         var reuse = function (sid) {
