@@ -265,6 +265,7 @@ if ($_POST) {
         // erp_lock_set() reads an empty date as lifting it, which only the
         // Lift the lock button asks for.
         if (($action === 'lock') && (trim((string) ($_POST['lock_date'] ?? '')) === '')) {
+            $liveform->add_fields_to_session();
             $liveform->mark_error('lock_date', lang('Enter the lock date as a date.'));
             go($screen_url('settings'));
         }
@@ -272,6 +273,8 @@ if ($_POST) {
         $locked = erp_lock_set(($action === 'lock') ? (string) ($_POST['lock_date'] ?? '') : '', (int) $user['id']);
 
         if (!$locked['success']) {
+            // Keep the date sent, so the box shows what was refused.
+            $liveform->add_fields_to_session();
             $liveform->mark_error('lock_date', h($locked['error']));
             go($screen_url('settings'));
         }
@@ -894,7 +897,10 @@ if (($tab === 'settings') && $can_settings) {
         ? lang(array('string' => 'Last month\'s pack goes to {var:1} on the first days of the month.', 'vars' => $settings['email']))
         : lang('No pack is sent by itself.');
 
-    $lock_default = ($lock_date !== '') ? $lock_date : $last_month['to'];
+    $lock_refused = (!$liveform->prefill() && ((string) $liveform->get_field_value('erp_action') === 'lock'))
+        ? (string) $liveform->get_field_value('lock_date')
+        : null;
+    $lock_default = erp_accountant_lock_field_value($lock_date, $last_month['to'], $lock_refused);
     $lock_html = '
                 <p class="pg-text-2 mb-4">' . h(($lock_date !== '')
                     ? lang('Documents and receipts dated on or before this day can no longer be issued, cancelled, returned or paid. A return made now is dated now, in the open period.')

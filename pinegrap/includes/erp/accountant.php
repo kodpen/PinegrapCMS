@@ -157,6 +157,25 @@ function erp_accountant_period($input)
 }
 
 /**
+ * The value of the Settings tab's lock date box: the date a refused Lock was
+ * sent with, so the reason under the box speaks of what was typed; else the
+ * stored lock, else the end of last month.
+ *
+ * @param string      $lock_date       the stored lock, '' for none
+ * @param string      $last_month_end  Y-m-d
+ * @param string|null $refused         the refused date, null when no Lock was refused
+ * @return string
+ */
+function erp_accountant_lock_field_value($lock_date, $last_month_end, $refused)
+{
+    if ($refused !== null) {
+        return (string) $refused;
+    }
+
+    return ((string) $lock_date !== '') ? (string) $lock_date : (string) $last_month_end;
+}
+
+/**
  * A period as the pack and its file names write it: "2026-09" for a whole
  * month, "2026-09-01_2026-09-15" otherwise.
  *
