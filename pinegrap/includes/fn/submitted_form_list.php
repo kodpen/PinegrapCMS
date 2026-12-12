@@ -1452,7 +1452,7 @@ function pg_submitted_form_list_source($user, $params)
     // (includes/fn/seo_record.php) beside the form's name, as the Pages
     // list has it; a click opens its analysis in the Details panel.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
-    $seo = pg_seo_record_screen_shows(pg_submitted_form_list_reply_forms($state));
+    $seo = pg_seo_record_screen_shows((array) pg_submitted_form_list_reply_forms($state));
     $tables = $filter['tables'];
 
     if ($seo) {
