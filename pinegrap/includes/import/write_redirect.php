@@ -146,17 +146,21 @@ function pg_import_redirect_is_own_address($name, $page_name)
 }
 
 /**
- * A record's address on the page that shows it, from the site's root. Pure.
+ * A record's address on the page that shows it, from the host's root under
+ * the site's path: a short link's /x address is read from the host's root,
+ * so a site installed at /cms/ needs /cms/ in front. Pure.
  *
  * @param string $page_name
  * @param string $reference_code
  * @param string $address_name
  * @param bool   $pretty
+ * @param string $base the site's path (PATH), '/' when it is the host's root
  * @return string
  */
-function pg_import_redirect_record_url($page_name, $reference_code, $address_name, $pretty)
+function pg_import_redirect_record_url($page_name, $reference_code, $address_name, $pretty, $base = '/')
 {
-    $url = '/' . encode_url_path((string) $page_name);
+    $base = trim((string) $base, '/');
+    $url = '/' . (($base !== '') ? $base . '/' : '') . encode_url_path((string) $page_name);
     $address_name = trim((string) $address_name);
 
     if ($pretty && ($address_name !== '')) {
@@ -209,7 +213,7 @@ function pg_import_redirect_destination($kind, $id)
             return lang('The form has no page that shows its records.');
         }
 
-        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url($page_name, $record['reference_code'], $record['address_name'], check_if_pretty_urls_are_enabled($record['page_id'])));
+        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url($page_name, $record['reference_code'], $record['address_name'], check_if_pretty_urls_are_enabled($record['page_id']), defined('PATH') ? PATH : '/'));
     }
 
     return '';

@@ -1,0 +1,62 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for faults found in the content import (includes/import/): the
+ * redirect a record gets on a site installed below the host's root, a
+ * record kept at its old address, and an attachment whose file an earlier
+ * import fetched.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!function_exists('pg_short_link_name_from_address')) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/import/write_redirect.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/import/write_file.php');
+
+function test_content_import_record_url_below_the_site_path()
+{
+	// A site at /cms/: a link to /blog/... left the site for the host's root.
+	pg_assert_same('/cms/blog/hello-world', pg_import_redirect_record_url('blog', 'AB12CD', 'hello-world', true, '/cms/'), 'pretty, below the site path');
+	pg_assert_same('/cms/blog?r=AB12CD', pg_import_redirect_record_url('blog', 'AB12CD', '', true, '/cms/'), 'reference code, below the site path');
+	pg_assert_same('/blog/hello-world', pg_import_redirect_record_url('blog', 'AB12CD', 'hello-world', true, '/'), 'site at the root');
+	pg_assert_same('/blog/hello-world', pg_import_redirect_record_url('blog', 'AB12CD', 'hello-world', true, ''), 'no path given');
+}
+
+function test_content_import_record_at_its_old_address_needs_no_redirect()
+{
+	// A post at /blog/hello-world/ that became the record at /blog/hello-world.
+	pg_assert_true(pg_import_redirect_is_own_url('blog/hello-world', '/blog/hello-world', '/'), 'same address');
+	pg_assert_true(pg_import_redirect_is_own_url('Blog/Hello-World', '/cms/blog/hello-world', '/cms/'), 'case ignored, below the site path');
+	pg_assert_true(!pg_import_redirect_is_own_url('2020/01/hello-world', '/blog/hello-world', '/'), 'a dated address moves');
+	pg_assert_true(!pg_import_redirect_is_own_url('blog/hello-world', '/blog?r=AB12CD', '/'), 'reference address');
+	pg_assert_true(!pg_import_redirect_is_own_url('', '/blog/hello-world', '/'), 'no name');
+}
+
+function test_content_import_attachment_fetched_by_an_earlier_import()
+{
+	$stored = array('ok' => true, 'id' => 41, 'name' => 'photo.jpg', 'reason' => '');
+
+	pg_assert_same('made', pg_import_file_answer($stored, true)['result'], 'a file this import lists is made');
+	pg_assert_same(41, pg_import_file_answer($stored, true)['id'], 'with its id');
+
+	// The earlier import holds the file: undoing this one must not delete it.
+	$earlier = pg_import_file_answer($stored, false);
+	pg_assert_same('skipped', $earlier['result'], 'a file an earlier import fetched is not made again');
+	pg_assert_same(0, $earlier['id'], 'no id to undo');
+
+	$failed = pg_import_file_answer(array('ok' => false, 'id' => 0, 'name' => '', 'reason' => 'The old site answered 404.'), false);
+	pg_assert_same('failed', $failed['result'], 'a failed fetch');
+	pg_assert_same('The old site answered 404.', $failed['reason'], 'its reason');
+}
