@@ -1,6 +1,6 @@
 ---
 name: workspace-task-files-cover
-description: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", the paper clip, the API
+description: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", from the card, the clip, the API
 module: ws_task_files
 ---
 
@@ -15,6 +15,9 @@ module: ws_task_files
 - `ws_tasks.cover_file_id` INT (2026.11.0, 11.0.309; owner approved 2026-12-04): a tagged file id once chosen, 0 by itself, -1 none.
 - Shown: the chosen picture while still tagged and openable, else the first such picture, else the main picture of the first tagged product, else none; -1 shows none (`ws_task_cover_choice()`, pure). A picture is jpg, jpeg, png, gif, webp, avif by name; SVG is not.
 - "Use as cover" calls `ws_task_cover` (panel action): the pressed picture, or -1 when it is the cover shown already ("a second press takes it off", `ws_task_cover_pressed()`). Only a tagged picture is taken: `ws_task_cover_check()`, shared with the API route.
+
+## Can a cover be chosen from the card?
+- Yes (BE1, BE2, owner 2026-12-11): the card's "⋯" and the task menu's "Add a cover…" / "Change the cover…" open the cover box or the file chooser (`workspace-board-card-menu.md`); a picture dropped on a channel Board card is added and becomes its cover, with "Undo" (`workspace-board-file-drop.md`). Both write as the drawer does: `ws_attach`, `ws_task_save`, `ws_task_cover`.
 
 ## Where does the cover and the paper clip show?
 - Channel Board: the cover 16:9 across the card's top, its 320 px copy (`ws_file_thumb_url()`), read for all cards at once in `ws_channel_board()` (`ws_task_covers_map()`).
