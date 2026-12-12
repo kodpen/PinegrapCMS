@@ -859,3 +859,38 @@ console.log(JSON.stringify({ emptyAgain: emptyAgain, sameDay: sameDay, withTime:
 	pg_assert_same(array('due'), $result['withTime'], 'the same day with a time changed saves');
 	pg_assert_same('09:15', $result['form'], 'and writes the time');
 }
+
+// The reminder box opens on its number, not on the due time, whose time
+// picker would open over the box; the repeat box on how it repeats.
+function test_workspace_task_read_box_opens_on_its_choice()
+{
+	$part = workspace_task_read_test_function('pickBox');
+
+	pg_assert_true($part !== '', 'pickBox() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $part . '
+function closePicker() {}
+function redraw() {}
+function saveValue() {}
+function hosted(key) {
+	var home = new El("div");
+	var part = new El("div");
+	var select = new El("select"); var number = new El("input"); var time = new El("input");
+	part.querySelector = function (selector) {
+		return (selector === "select") ? select : ((selector.indexOf("number") !== -1) ? number : null);
+	};
+	home.appendChild(part);
+	pickBox({ h: h }, new El("div"), {}, key, part);
+	return { select: select.getAttribute("data-ws-tr-first"), number: number.getAttribute("data-ws-tr-first"), time: time.getAttribute("data-ws-tr-first") };
+}
+console.log(JSON.stringify({ repeat: hosted("repeat"), remind: hosted("remind") }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('', $result['repeat']['select'], 'the repeat box opens on how it repeats');
+	pg_assert_same('', $result['remind']['number'], 'the reminder box opens on its number');
+	pg_assert_same(null, $result['remind']['time'], 'not on the due time');
+}

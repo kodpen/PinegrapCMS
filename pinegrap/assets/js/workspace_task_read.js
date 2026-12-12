@@ -1096,8 +1096,10 @@
         box.appendChild(part);
 
         // The repeat box opens on how it repeats, not on its start date,
-        // whose calendar would cover the box.
-        var choice = (key === 'repeat') ? part.querySelector('select') : null;
+        // whose calendar would cover the box; the reminder box on its
+        // number, not on the due time, whose time picker would.
+        var choice = (key === 'repeat') ? part.querySelector('select')
+            : ((key === 'remind') ? part.querySelector('input[type="number"]') : null);
 
         if (choice) {
             choice.setAttribute('data-ws-tr-first', '');
