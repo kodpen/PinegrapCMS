@@ -25,9 +25,12 @@
  *   for every size.
  * - value(): any CSS length, `auto` on margins, a var(--…) or a calc(); a
  *   bare number is px; a value with `;`, `{` or `}` is refused.
- * - step(), px(): a drag or an arrow key on Bootstrap's scale (0, 0.25rem,
- *   0.5rem, 1rem, 1.5rem, 3rem), so both kinds of design space alike, and
- *   the pixels a value shows.
+ * - readEl(), change(): a side of one element (the style attribute over
+ *   the class's rules) and one change over the selected elements, as the
+ *   Spacing box and the canvas bands write it.
+ * - step(), px(), stepValue(): a drag or an arrow key on Bootstrap's scale
+ *   (0, 0.25rem, 0.5rem, 1rem, 1.5rem, 3rem), so both kinds of design space
+ *   alike, the pixels a value shows, and a canvas band's step as a length.
  *
  * window.PGSpacingCss in a browser; module.exports under Node. Plain ES5.
  * A source of the designer part 'spacing' (style_designer_spacing.min.js,
@@ -292,6 +295,54 @@
         return { text: text, style: join(list.filter(function (d) { return !isSpace(d.name); })) };
     }
 
+    // ── One element, and a change over the selection
+
+    // Each side of `kind` on one element at `size`: from the style
+    // attribute where a custom style is `off`, else from the class's rules,
+    // a side the attribute holds over them (it beats every rule).
+    function readEl(text, cls, style, kind, size, off) {
+        var inl = styleRead(style, kind);
+        if (off) return inl;
+        var r = read(text, cls, kind, size);
+        SIDES.forEach(function (s) { if (inl[s].value) r[s] = { value: inl[s].value, here: true, size: size }; });
+        return r;
+    }
+
+    // `val` ('' clears) on `o.sides` of `o.kind` at `o.size` over `els`
+    // ([{ cls, cssClass, style }], cls '' without a custom style class) as
+    // one change: a class made at the first value (`o.newClass(text)`), a
+    // side the style attribute holds moved into the base rule first; where
+    // a custom style is `o.off`, or an element without a class is cleared,
+    // the style attribute. { text, changes }: each element's
+    // { cssClass, style } or null.
+    function change(text, els, o) {
+        text = String(text || '');
+        var val = o.val;
+        var changes = (els || []).map(function (n) {
+            if (!n) return null;
+            var style = String(n.style || ''), cls = n.cls || '';
+            if (o.off || (!cls && !val)) {
+                var ns = styleWrite(style, o.kind, o.sides, val, o.all);
+                return ns === style ? null : { style: ns };
+            }
+            if (value(val, o.kind) === null) return null;
+            var ch = {};
+            if (!cls) {
+                cls = o.newClass ? o.newClass(text) : '';
+                if (!cls) return null;
+                ch.cssClass = String(n.cssClass || '').split(/\s+/).filter(Boolean).concat([cls]).join(' ');
+            }
+            if (inline(style)) {
+                var mv = moveInline(text, cls, style);
+                text = mv.text;
+                ch.style = mv.style;
+            }
+            text = write(text, cls, o.kind, o.size, o.sides, val, o.all);
+            return ch.cssClass != null || ch.style != null ? ch : null;
+        });
+        return { text: text, changes: changes };
+    }
+
     // ── Steps
 
     // A value's pixels at a 16 px root, or null (a %, a var(), auto).
@@ -334,11 +385,20 @@
         return scale[Math.max(0, Math.min(last, i + delta))];
     }
 
+    // A canvas band's step ('0' to '5', 'auto') as the length it writes;
+    // null for anything else.
+    function stepValue(s) {
+        if (s === 'auto') return 'auto';
+        var i = /^[0-5]$/.test(String(s)) ? parseInt(s, 10) : -1;
+        return i < 0 ? null : SCALE[i];
+    }
+
     var api = {
         SIZES: SIZES, SIDES: SIDES, KINDS: KINDS, SCALE: SCALE,
         prop: prop, value: value, read: read, held: held, write: write,
         inline: inline, styleRead: styleRead, styleWrite: styleWrite, moveInline: moveInline,
-        step: step, px: px
+        readEl: readEl, change: change,
+        step: step, px: px, stepValue: stepValue
     };
 
     root.PGSpacingCss = api;

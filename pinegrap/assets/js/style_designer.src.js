@@ -65989,12 +65989,13 @@ const StyleDesigner = (function () {
         });
     }
 
-    // One selected element the operator may change, on the Design canvas of
-    // a Bootstrap design, with no element being dragged; null otherwise.
+    // One selected element the operator may change, on the Design canvas,
+    // with no element being dragged; null otherwise. A design without
+    // Bootstrap gets them too: the host's `css` writes the side as CSS.
     function _sdBandsNode() {
         var node = (selectedNode && selectedNodes.length <= 1) ? selectedNode : null;
         var show = !!(node && node.props && node.type !== 'root' && canvasDoc && canvasDoc.body && canvasIframe &&
-            _collab.mayEdit && !_sdProto.open && !dragData && !_sdGuidesOff() && _sdUsesBootstrap() &&
+            _collab.mayEdit && !_sdProto.open && !dragData && !_sdGuidesOff() &&
             !_sdPanelLockReason([node]) && _sdCanvasInnerOf(node));
         return show ? node : null;
     }
@@ -66039,9 +66040,11 @@ const StyleDesigner = (function () {
 
     // A column in a row gets a handle on its end edge: its wrapper (the flex
     // item that carries the col-* classes), the row it sits in, and the
-    // commit that writes the Column options' width for a screen size.
+    // commit that writes the Column options' width for a screen size. Only
+    // in a Bootstrap design: the span is a col-* class; without Bootstrap a
+    // child's width is the Width row.
     function _sdBandsCol(node) {
-        if (node.type !== 'col') return null;
+        if (node.type !== 'col' || !_sdUsesBootstrap()) return null;
         var up = _sdAnyParent(node), parent = up && up.parent;
         if (!parent || parent.type !== 'row') return null;
         var wrap = _findCanvasEl(node);

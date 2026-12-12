@@ -305,12 +305,12 @@ function test_spacing_css_change_over_elements()
 		return;
 	}
 
-	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n@media (min-width: 768px) {\n  .pgs-abc123 {\n    padding-top: 1.5rem;\n  }\n}\n", $r['a']['text'], 'the rule at the size');
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n\n@media (min-width: 768px) {\n  .pgs-abc123 {\n    padding-top: 1.5rem;\n  }\n}\n", $r['a']['text'], 'the rule at the size');
 	pg_assert_same(array(null), $r['a']['changes'], 'the element itself unchanged');
 	pg_assert_same(array(array('cssClass' => 'card pgs-new001')), $r['b']['changes'], 'a class made at the first value');
 	pg_assert_same(".pgs-new001 {\n  margin-top: 1rem;\n  margin-bottom: 1rem;\n}\n", $r['b']['text']);
 	pg_assert_same(array(array('style' => 'color: blue')), $r['c']['changes'], 'the inline side left the attribute');
-	pg_assert_same(".pgs-abc123 {\n  color: red;\n  margin-top: 5px;\n}\n@media (min-width: 992px) {\n  .pgs-abc123 {\n    margin-bottom: 0;\n  }\n}\n", $r['c']['text'], 'moved into the base rule, then written at the size');
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n  margin-top: 5px;\n}\n\n@media (min-width: 992px) {\n  .pgs-abc123 {\n    margin-bottom: 0;\n  }\n}\n", $r['c']['text'], 'moved into the base rule, then written at the size');
 	pg_assert_same(array(array('style' => 'color: blue; margin: auto')), $r['d']['changes'], 'off: the style attribute');
 	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n", $r['d']['text'], 'off: the text untouched');
 	pg_assert_same(array(null, null), $r['e']['changes'], 'clearing nothing changes nothing');
