@@ -147,6 +147,29 @@ function test_designer_custom_style_at_rule_start()
 	pg_assert_same(str_replace('blue', 'green', $r['sup']), $r['supAgain'], 'a second write changes the same rule');
 }
 
+// Split gives the element a copy of every rule of its class, the
+// @media rule of each screen size too (a margin at MD, a width at LG):
+// before, only the base rule was copied and the split element lost its
+// per-size values.
+function test_designer_custom_style_split_copies_the_sizes()
+{
+	$r = designer_custom_style_run(
+		'var t = ".pgs-abc123 {\n  margin-top: 1rem;\n}\n\n@media (min-width: 768px) {\n  .pgs-abc123 {\n    margin-top: 3rem;\n    padding: 0;\n  }\n}\n";'
+		. 'var only = "@media (min-width: 992px) {\n  .pgs-abc123 {\n    width: 50%;\n  }\n}\n";'
+		. 'console.log(JSON.stringify({ both: C.split(t, "pgs-abc123", "pgs-zzz999"), only: C.split(only, "pgs-abc123", "pgs-zzz999") }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	$copy = "@media (min-width: 768px) {\n  .pgs-zzz999 {\n    margin-top: 3rem;\n    padding: 0;\n  }\n}\n";
+	pg_assert_contains(".pgs-zzz999 {\n  margin-top: 1rem;\n}\n", $r['both'], 'the base rule');
+	pg_assert_contains($copy, $r['both'], 'the MD rule');
+	pg_assert_contains(".pgs-abc123 {\n    margin-top: 3rem;", $r['both'], 'the original stays');
+	pg_assert_contains("@media (min-width: 992px) {\n  .pgs-zzz999 {\n    width: 50%;\n  }\n}\n", $r['only'], 'a class with no base rule');
+}
+
 function test_designer_custom_style_warnings()
 {
 	$r = designer_custom_style_run(
