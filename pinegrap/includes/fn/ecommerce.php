@@ -9797,7 +9797,9 @@ function pg_visitor_money_text($base_amount, $symbol = null)
  * When both separators appear, the last one is the decimal one. A separator
  * that appears more than once groups thousands. A single separator with one
  * or two digits after it is the decimal one; with three digits (1.500,
- * 1,500) the site language decides, as it does for how figures are shown.
+ * 1,500) the site language decides, as it does for how figures are shown,
+ * but only when one to three digits with no leading zero stand before it:
+ * 0,025, .025 and 1234.567 can only be decimals, never a thousands group.
  * Anything else that is not a digit or a minus sign is ignored (symbols,
  * spaces).
  *
@@ -9824,7 +9826,8 @@ function pg_parse_amount($value)
             $decimal = '';
         } else {
             $after = strlen($value) - strrpos($value, $sep) - 1;
-            if ($after === 3) {
+            $before = substr($value, 0, strrpos($value, $sep));
+            if (($after === 3) && preg_match('/^[1-9][0-9]{0,2}$/', $before)) {
                 $s = pg_number_separators();
                 $decimal = ($s['decimal'] === $sep) ? $sep : '';
             } else {
