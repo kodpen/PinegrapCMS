@@ -73,19 +73,29 @@ function api_reports_sales($params) {
 
 	$max = api_reports_sales_max_periods();
 
-	// One row past the most an answer carries tells a window that holds more
-	// apart from one that holds exactly that many.
+	// A cart has no figures of its own until it is placed: asked for carts,
+	// each is summed from its active lines and its recipients' shipping, as
+	// the Order Report sums one.
+	$carts = ($statuses === array('incomplete'));
+
+	$columns = '';
+
 	// A market's order keeps its amounts in the currency it was charged in:
 	// each is read in base at the order's own rate before it is added up.
+	foreach (api_reports_sales_figures($carts) as $name => $expr) {
+
+		$columns .= ",\n\t\t\tSUM(" . pg_order_base_sql($expr) . ") AS " . $name;
+
+	}
+
+	$joins = $carts ? api_reports_sales_cart_joins($from, $to, pg_order_item_active_sql('cart_items')) : '';
+
+	// One row past the most an answer carries tells a window that holds more
+	// apart from one that holds exactly that many.
 	$rows = api_rows("SELECT " . $period . " AS period,
-			COUNT(*) AS orders,
-			SUM(" . pg_order_base_sql('orders.subtotal') . ") AS subtotal,
-			SUM(" . pg_order_base_sql('orders.discount') . ") AS discount,
-			SUM(" . pg_order_base_sql('orders.tax') . ") AS tax,
-			SUM(" . pg_order_base_sql('orders.shipping') . ") AS shipping,
-			SUM(" . pg_order_base_sql('orders.surcharge') . ") AS surcharge,
-			SUM(" . pg_order_base_sql('orders.total') . ") AS total
+			COUNT(*) AS orders" . $columns . "
 		FROM orders
+		" . $joins . "
 		" . $where . "
 		GROUP BY period
 		ORDER BY period ASC
@@ -124,6 +134,77 @@ function api_reports_sales($params) {
 		'totals'   => $tally['totals'],
 		'periods'  => $tally['periods']
 	));
+
+}
+
+// The money figures of the sales report, each an SQL expression over one
+// order, in base currency before pg_order_base_sql(). A placed order's
+// orders.total is subtotal - discount + tax + shipping - gift card + card
+// surcharge + installment charge, so every figure of it is here and a
+// period's figures make its total. A cart's figures are not written until
+// it is placed: its subtotal and tax come from its active lines, its
+// shipping from its recipients (api_reports_sales_cart_joins()), its
+// discount when it was sent to pay; gift card and charges are settled at
+// placing. Pure.
+function api_reports_sales_figures($carts) {
+
+	if (!$carts) {
+
+		$figures = array();
+
+		foreach (array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'total') as $name) {
+
+			$figures[$name] = 'orders.' . $name;
+
+		}
+
+		return $figures;
+
+	}
+
+	$subtotal = 'COALESCE(cart_lines.subtotal, 0)';
+
+	$tax = 'COALESCE(cart_lines.tax, 0)';
+
+	$shipping = 'COALESCE(cart_ships.shipping, 0)';
+
+	return array(
+		'subtotal'            => $subtotal,
+		'discount'            => 'orders.discount',
+		'tax'                 => $tax,
+		'shipping'            => $shipping,
+		'gift_card_discount'  => '0',
+		'surcharge'           => '0',
+		'installment_charges' => '0',
+		'total'               => '(' . $subtotal . ' - orders.discount + ' . $tax . ' + ' . $shipping . ')'
+	);
+
+}
+
+// The joins that give each cart of the window its lines summed (cart_lines:
+// subtotal, tax) and its recipients' shipping (cart_ships), as the Order
+// Report reads a cart: only active lines count, and a recipient only while it
+// holds one. Both read only the window's carts. $active is
+// pg_order_item_active_sql('cart_items'). Pure.
+function api_reports_sales_cart_joins($from, $to, $active) {
+
+	$carts = "(cart_orders.status = 'incomplete') AND (cart_orders.order_date >= " . (int)$from . ") AND (cart_orders.order_date <= " . (int)$to . ")";
+
+	return "LEFT JOIN (SELECT cart_items.order_id,
+				SUM(cart_items.price * CAST(cart_items.quantity AS SIGNED)) AS subtotal,
+				SUM(cart_items.tax_total) AS tax
+			FROM order_items AS cart_items
+			INNER JOIN orders AS cart_orders ON cart_orders.id = cart_items.order_id
+			WHERE " . $carts . $active . "
+			GROUP BY cart_items.order_id) AS cart_lines ON cart_lines.order_id = orders.id
+		LEFT JOIN (SELECT cart_recipients.order_id,
+				SUM(cart_recipients.shipping_cost) AS shipping
+			FROM ship_tos AS cart_recipients
+			INNER JOIN orders AS cart_orders ON cart_orders.id = cart_recipients.order_id
+			WHERE " . $carts . "
+				AND EXISTS (SELECT 1 FROM order_items AS cart_items
+					WHERE cart_items.ship_to_id = cart_recipients.id" . $active . ")
+			GROUP BY cart_recipients.order_id) AS cart_ships ON cart_ships.order_id = orders.id";
 
 }
 
@@ -218,7 +299,8 @@ function api_reports_sales_tally($rows, $max) {
 	$periods = array();
 
 	$totals = array('orders' => 0, 'subtotal' => 0, 'discount' => 0, 'tax' => 0,
-		'shipping' => 0, 'surcharge' => 0, 'total' => 0);
+		'shipping' => 0, 'gift_card_discount' => 0, 'surcharge' => 0,
+		'installment_charges' => 0, 'total' => 0);
 
 	foreach ($rows as $row) {
 
@@ -229,7 +311,9 @@ function api_reports_sales_tally($rows, $max) {
 			'discount'  => api_money($row['discount']),
 			'tax'       => api_money($row['tax']),
 			'shipping'  => api_money($row['shipping']),
+			'gift_card_discount' => api_money($row['gift_card_discount'] ?? 0),
 			'surcharge' => api_money($row['surcharge']),
+			'installment_charges' => api_money($row['installment_charges'] ?? 0),
 			'total'     => api_money($row['total'])
 		);
 
@@ -256,7 +340,9 @@ function api_sales_report_schema() {
 		'discount'  => 'integer',
 		'tax'       => 'integer',
 		'shipping'  => 'integer',
+		'gift_card_discount' => 'integer',
 		'surcharge' => 'integer',
+		'installment_charges' => 'integer',
 		'total'     => 'integer'
 	);
 
