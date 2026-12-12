@@ -11,15 +11,17 @@ description: Steps SR1 to SR6 of the site problem report plan: the summary and i
 
 - SR2. The Kodpen API's intake, in the vendor's private repository. Nothing of it is written here (`workflow/decisions-made-product-220.md`).
 
-- SR3. Consent and the daily send: column `config.problem_report` TINYINT, 0 off (the default), 1 anonymous, 2 with the Hostname, approved by the owner (2026-12-04); the question and the identity choice where the Update channel is set; the general job's daily pass and its wait after failures; the Last sent line and Send now; the transfer's row for the Privacy centre (`core/privacy-inventory.md`); the settings text. Gate: one site sends for seven days.
+- SR3a (`free`). The switch and the send: column `config.problem_report` TINYINT, 0 off (the default), 1 anonymous, 2 with the Hostname, approved by the owner (2026-12-04); the choice on the Problem report card; the installation id; the general job's daily pass and its waits; "Last sent" and "Send now". The call: `site-problem-report-send.md`. Gate: every answer of that file under test with a stand-in. Screen step.
+
+- SR3b. The question and the words, after SR3a: the question and the identity choice where the Update channel is set, opening on anonymous; the consent text (90 days, no IP address, nothing erased on switching off); the transfer's row for the Privacy centre (`core/privacy-inventory.md`). Screen step.
 
 - SR4 (`free`). Panel JavaScript errors: a standalone collector in the mould of `csp_report.php` (`waf/waf-csp-builtin-and-reporter.md`), counted per signature in a file; listeners for `error` and `unhandledrejection` in the panel, at most ten sends a session; shown on Site Log and carried by the report.
 
-- SR5. The reader's rule (memory only): how a signature becomes a `bug` issue with a `beta-report` label, what is left out as a server's own fault, when a signature counts as fixed (not seen for seven days after the build that carries its fix).
+- SR5. The reader's rule (memory only), waiting: nobody opens a `bug` issue from a report for now (owner 2026-12-13, `workflow/decisions-made-product-221.md`).
 
 - SR6. Later: Report this error on a Site Log line; a Send feedback button that adds the screen and the build, for faults that log nothing.
 
 ## What order?
 - SR1 and SR4 go now, side by side: neither sends anything nor changes the schema.
 - SR2 is given out by a coordinator the owner assigns, with access to the vendor's repository; never by a worker of this one.
-- SR3 waits for SR1 and SR2, and is marked `free` only once the owner says the intake answers; what it asked of the owner is answered (`workflow/decisions-made-product-155.md`). SR5 after SR3, SR6 after SR5.
+- SR3a goes now: the owner passed on the call before the intake is open (`workflow/decisions-made-product-221.md`); one report end to end is checked once he says the intake answers. SR3b after SR3a. What both asked of the owner is answered (`workflow/decisions-made-product-155.md`, `-221.md`). SR5 waits for his word, SR6 after SR5.

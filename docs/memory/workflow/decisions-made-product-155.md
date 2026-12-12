@@ -20,6 +20,6 @@ description: Decisions made, product part 155 (2026-12-04), the site problem rep
 - Asked: the setting is on every site and starts off; whether the question, where the Update channel is set, is asked on every site or only on those of the beta channel.
 - His answer: "A: Her sitede sorulsun". Not chosen: "B: Yalnız beta kanalındaki sitelerde".
 - Decided: the question is asked on every site, the stable channel's too; the report stays off until the site's owner says yes. Hosted and demo mode keep it off, as the plan binds.
-- Still his: who opens the `bug` issue from a report and how long the vendor keeps one; asked before SR5 and SR2 are given out.
+- How long a report is kept and who opens the `bug` issue were answered on 2026-12-13: `decisions-made-product-221.md`.
 
 Related: docs/memory/workflow/decisions-made-product-154.md, docs/memory/plans/site-problem-report.md, docs/memory/plans/site-problem-report-steps.md

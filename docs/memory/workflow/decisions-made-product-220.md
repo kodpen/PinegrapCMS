@@ -11,5 +11,5 @@ description: Decisions made, product part 220 (2026-12-12): nothing of the Kodpe
 - Owner (2026-12-12): "api kısmının bilgilerini bu depoya sızdırmıyoruz, hosting platform kararları riski, uygun bir koordinatörü yakın zamanda bu iş için depoya erişir ekilde atıyacağım"
 - So: no contract, brief, schema, limit, retention rule or screen of the vendor's side is written in this repository, in memory, a plan, an issue or a PR. This repository is public, and such text would show how the hosting platform is run.
 - What stays here: what the site itself does and sends (`platform/vendor-api-client.md`, the client's own test vectors), and the fact that a step waits for the vendor's side.
-- SR2 is given out by a coordinator the owner assigns, with access to that repository. SR3 and SR5 are not given out here until the owner says the intake answers (`plans/site-problem-report-steps.md`).
+- SR2 is given out by a coordinator the owner assigns, with access to that repository. When the steps that wait for it go out here: `decisions-made-product-221.md` (`plans/site-problem-report-steps.md`).
 - The same holds for any later plan with a part on the Kodpen API: this repository names the step and that it is the vendor's, nothing more.

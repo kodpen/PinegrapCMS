@@ -28,7 +28,8 @@ description: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem repor
 - PHP 7.1, no library; only the end of the log is read, as `error_spike` does.
 
 ## What is open?
-- Who opens the `bug` issue (proposed: a reader session that checks each signature against its `git_ref` first, not the server).
+- Who opens the `bug` issue: nobody for now (owner 2026-12-13, `workflow/decisions-made-product-221.md`).
+- The intake is not open yet; the owner tells the agent channel when it answers. The site's side of the call: `site-problem-report-send.md`.
 - The Kodpen API's side is in Kodpen's private repository and is the vendor's to decide there: nothing of it is written here (owner 2026-12-12, `workflow/decisions-made-product-220.md`).
 
 ## Which steps?
