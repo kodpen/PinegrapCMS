@@ -51,6 +51,7 @@
 - seo-links-hunt.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - seo-record-audit-rows.md: Where a record's SEO audit is stored (seo_record, kind record in seo_issue and seo_link, step 11.0.311) and what clears it when the record is deleted for good
 - seo-record-pass.md: SEO pass over public records (blog posts, collections): which records, the order in the budget, the stale mark on save, the four-group score, the clean-up
+- seo-record-screen-forms.md: Which forms' records show their SEO audit on Edit Submitted Form and Submitted Forms: content forms and every form whose records the site map lists (#15055) [decision: here]
 - seo-record-screens.md: Where a record's SEO audit shows in the panel: the Edit Submitted Form SEO card, the Submitted Forms score column, the dashboard SEO health card, Visitors "Pages and Google", seo_score in the API
 - seo-structure-non-html-output.md: Pages may output JSON/XML/CSV, so SEO/structure rules must not assume an HTML document; what the structure check does with such output and the robots splice risk.
 - site-search-rollup.md: site_search_daily (11.0.147), the per-day search rollup: who counts (no staff), once per visit, the signed result click through page_view.php, the 400-day sweep. [decision: decisions-made-product-170.md, decisions-made-product-19.md]
