@@ -2511,29 +2511,44 @@ if ($selected) {
 	// marketplace_products.php: the shop's products with their pictures, and
 	// the marketplace's catalogue where the connector reads it. This card
 	// says how many and leads there.
+	// The links to Marketplace Products are quiet buttons from 576 px and the
+	// "More actions" menu under it, so on a phone the header keeps one row:
+	// the title, Send all now and the menu.
+	$map_links = pg_marketplace_map_links($selected_id, $can_read_products, $can_listings, mp_pricing_ready());
+
+	$map_buttons = '';
+
+	$map_menu = '';
+
+	foreach ($map_links as $map_link) {
+
+		$map_buttons .= '
+					<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($map_link['href']) . '">
+						<i class="bi ' . $map_link['icon'] . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($map_link['label']) . '</span></a>';
+
+		$map_menu .= '
+						<li><a class="menu-item" href="' . h($map_link['href']) . '"><i class="bi ' . $map_link['icon'] . ' me-3" aria-hidden="true"></i>' . h($map_link['label']) . '</a></li>';
+
+	}
+
 	echo '
 	<div class="card mb-5" id="mp-map">
 		<div class="card-header bg-reset border-0 d-flex align-items-center flex-wrap gap-3">
-			<h2 class="pg-title-section mb-0">' . lang('Matched products') . '</h2>
-			<div class="ms-auto d-flex flex-wrap justify-content-end gap-3">
+			<h2 class="pg-title-section mb-0">' . h(lang('Matched products')) . '</h2>
+			<div class="ms-auto d-flex flex-wrap justify-content-end align-items-center gap-3">
 				<form method="post" action="marketplace_settings.php" class="d-inline">
 					' . get_token_field() . '
 					<input type="hidden" name="mp_action" value="push_all">
 					<input type="hidden" name="account_id" value="' . $selected_id . '">
 					<button type="submit" class="pg-button pg-button-quiet pg-button-sm"' . ($map_counts['all'] ? '' : ' disabled') . '>
-						<i class="bi bi-arrow-repeat"></i>' . lang('Send all now') . '</button>
+						<i class="bi bi-arrow-repeat" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Send all now')) . '</span></button>
 				</form>
-				<a class="pg-button pg-button-quiet pg-button-sm" href="marketplace_products.php?account=' . $selected_id . '&amp;mode=shop">
-					<i class="bi bi-shop"></i>' . h(lang('Products in this shop')) . '</a>'
-				. ($can_read_products ? '
-				<a class="pg-button pg-button-quiet pg-button-sm" href="marketplace_products.php?account=' . $selected_id . '">
-					<i class="bi bi-boxes"></i>' . h(lang('Match in bulk with pictures')) . '</a>' : '')
-				. ($can_listings ? '
-				<a class="pg-button pg-button-quiet pg-button-sm" href="marketplace_products.php?account=' . $selected_id . '&amp;mode=listings">
-					<i class="bi bi-tags"></i>' . h(lang('Listings')) . '</a>' : '')
-				. (mp_pricing_ready() ? '
-				<a class="pg-button pg-button-quiet pg-button-sm" href="marketplace_products.php?account=' . $selected_id . '&amp;mode=repricing">
-					<i class="bi bi-graph-down-arrow"></i>' . h(lang('Repricing')) . '</a>' : '') . '
+				<div class="d-none sm:d-contents">' . $map_buttons . '
+				</div>
+				<span class="pg-menu-wrap sm:d-none"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+					<ul class="menu pg-menu-end">' . $map_menu . '
+					</ul>
+				</span>
 			</div>
 		</div>
 		<div class="card-body">'
