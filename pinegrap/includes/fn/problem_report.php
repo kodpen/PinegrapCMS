@@ -820,7 +820,7 @@ function pg_problem_report_rows(array $report)
         $line = lang(array('string' => '{var:1} errors of {var:2} kinds', 'vars' => array((int) $js['reports'], count($js['signatures']) + (int) $js['more'])));
     }
 
-    $rows[] = array('tone' => 'amber', 'icon' => 'bi-filetype-js', 'name' => lang('Panel JavaScript errors'), 'line' => $line);
+    $rows[] = array('tone' => 'blue', 'icon' => 'bi-filetype-js', 'name' => lang('Panel JavaScript errors'), 'line' => $line);
 
     $slow = $section('slow_screens');
 
