@@ -40,6 +40,9 @@
  *                       done(null);
  *                       without it, or without the image editor on the
  *                       page, the text list alone is drawn
+ *             present   {auto, stay, loop}: the play options of a .pptx
+ *                       the canvas saved; Present then offers Play, P and
+ *                       plays as they say; without it, no Play
  *           for a canvas (pgOfficeView.renderCanvas(), only looked at):
  *             editCanvas  function (): opens the canvas in the Artifact
  *                       Canvas; without it the button is not drawn
@@ -10962,6 +10965,9 @@
         // pictures read from their own addresses, Present playing as the
         // canvas says (doc.present).
         var canvasDoc = (options && options.canvas) || null;
+        // What Present plays by: the canvas's document, or the play options
+        // the door answered for a .pptx the canvas saved (options.present).
+        var playBy = playDoc(canvasDoc, options ? options.present : null);
         var dataReads = (options && options.dataReads) || null;
 
         if (!pages.length || (!ask && !canvasDoc) || !(design.width > 0) || !(design.height > 0) || typeof window === 'undefined' || !window.pgImageEditor || !window.pgImageEditor.load) {
@@ -11507,9 +11513,10 @@
             var closeGlyph = el('span', 'bi bi-x-lg');
             var wentFull = false;
             var drawn = '';
-            // A canvas plays as its options say (the model's PRESENT part):
-            // P or the button plays and pauses, each scene stays its time.
-            var play = canvasDoc ? { on: false, timer: 0, at: -1, M: null } : null;
+            // A canvas, or a .pptx it saved, plays as its options say (the
+            // model's PRESENT part): P or the button plays and pauses, each
+            // scene stays its time.
+            var play = playBy ? { on: false, timer: 0, at: -1, M: null } : null;
             var playButton = null;
 
             order.forEach(function (index, position) {
@@ -11567,7 +11574,7 @@
                 clearTimeout(play.timer);
                 play.at = at;
                 play.timer = setTimeout(function () {
-                    var to = play.M.presentNext(at, order.length, play.M.presentOptions(canvasDoc).loop);
+                    var to = play.M.presentNext(at, order.length, play.M.presentOptions(playBy).loop);
 
                     play.timer = 0;
 
@@ -11577,7 +11584,7 @@
                     }
 
                     show(to);
-                }, play.M.presentStay(canvasDoc, order[at]));
+                }, play.M.presentStay(playBy, order[at]));
             }
 
             function setPlaying(on) {
@@ -11592,7 +11599,7 @@
                 drawPlay();
 
                 if (play.on) {
-                    show(play.M.presentPlayFrom(at, order.length, play.M.presentOptions(canvasDoc).loop));
+                    show(play.M.presentPlayFrom(at, order.length, play.M.presentOptions(playBy).loop));
                     schedule();
                 }
             }
@@ -11770,7 +11777,7 @@
 
                     play.M = parts.M;
 
-                    if (play.M.presentAutoStart(canvasDoc, reduced)) {
+                    if (play.M.presentAutoStart(playBy, reduced)) {
                         setPlaying(true);
                     }
                 });
@@ -11784,6 +11791,17 @@
         }
 
         return null;
+    }
+
+    // The document Present plays by: a canvas's own, else the play options
+    // answered for a .pptx the canvas saved, as a document holding only
+    // them; null for any other presentation, which gets no Play.
+    function playDoc(canvasDoc, present) {
+        if (canvasDoc) {
+            return canvasDoc;
+        }
+
+        return (present && (typeof present === 'object') && !Array.isArray(present)) ? { present: present } : null;
     }
 
     // A canvas of two scenes or more as the Slides view: the scenes drawn in
@@ -11939,7 +11957,8 @@
             canvasView: canvasViewOf,
             canvasPages: canvasPages,
             scenesPill: scenesPill,
-            heldReads: heldReads
+            heldReads: heldReads,
+            playDoc: playDoc
         },
         renderCanvas: renderCanvas,
         docPicture: {

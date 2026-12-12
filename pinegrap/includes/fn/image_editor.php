@@ -4201,6 +4201,54 @@ function pg_image_editor_canvas_slides_pick($name, $doc)
 }
 
 /**
+ * The play options a preview's Present plays a .pptx by: the kept canvas
+ * document's present member alone, for a .pptx the canvas saved whose
+ * newest kept version still holds the saved bytes
+ * (pg_image_editor_canvas_open_doc()); null for any other file, so a .pptx
+ * changed outside plays as any presentation. The caller has checked the
+ * reader's right to view the file.
+ *
+ * @param int $file_id
+ * @return array|null auto, stay, loop
+ */
+function pg_image_editor_canvas_pptx_present($file_id)
+{
+    $name = ((int) $file_id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
+
+    return pg_image_editor_canvas_pptx_present_pick($name, (pg_image_editor_canvas_kind_of($name) === 'pptx') ? pg_image_editor_canvas_open_doc((int) $file_id) : null);
+}
+
+/**
+ * The play options answered for a file: for a .pptx with a canvas document,
+ * its present member read as the editor reads it (M.presentOptions():
+ * absent or odd values are off, the scene's own time, off), with no other
+ * key of the document; else null. Pure.
+ *
+ * @param string $name
+ * @param mixed  $doc  pg_image_editor_canvas_open_doc()'s answer
+ * @return array|null auto, stay, loop
+ */
+function pg_image_editor_canvas_pptx_present_pick($name, $doc)
+{
+    if (is_object($doc)) {
+        $doc = json_decode(json_encode($doc), true);
+    }
+
+    if ((pg_image_editor_canvas_kind_of($name) !== 'pptx') || !is_array($doc) || !isset($doc['artboard']) || !is_array($doc['artboard'])) {
+        return null;
+    }
+
+    $present = (isset($doc['present']) && is_array($doc['present'])) ? $doc['present'] : array();
+    $stay = isset($present['stay']) ? $present['stay'] : 'scene';
+
+    return array(
+        'auto' => isset($present['auto']) && ($present['auto'] === true),
+        'stay' => in_array($stay, array(5, 10, 20, 30), true) ? $stay : 'scene',
+        'loop' => isset($present['loop']) && ($present['loop'] === true),
+    );
+}
+
+/**
  * A canvas's drawn picture saved as a new file of a folder, in one of the
  * formats a save writes here (pg_image_editor_export_formats()): a PNG as it
  * was drawn, any other format encoded by the engine at the save's own
