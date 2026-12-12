@@ -16,6 +16,6 @@ description: Bug hunt of affiliates and commissions (2026-12-11): what was fixed
 - `?a=` sent as an array is dropped by `get_page.php` before `init_tracking()`.
 
 ## What was left?
-- #15072: an affiliate earns a commission on their own order (no "self" check as the referral programme has); a product decision for the architect.
+- #15072: an affiliate earned a commission on their own order; refused since #15235 (`affiliate-own-order.md`).
 - The contact screen still accepts a long or referral-shaped code (`pg_contact_form_affiliate_code_refusal()`); staff-typed, outside the sign-up form.
 - A `software[affiliate_code]` cookie sent as an array reaches `get_affiliate_code()` as an array; only the sender's own visit is touched.
