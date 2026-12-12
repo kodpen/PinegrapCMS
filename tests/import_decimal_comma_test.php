@@ -52,7 +52,7 @@ function test_contact_and_user_imports_read_the_commission_rate()
 	pg_assert_true(strpos($contacts, 'pg_import_contact_value(') !== false, 'through the contact cell reader');
 
 	$users = file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
-	pg_assert_true(strpos($users, 'pg_import_contact_cell(') !== false, 'user import reads the contact cell');
+	pg_assert_true(strpos($users, 'pg_user_import_contact_row(') !== false, 'user import reads the contact cells through the shared reader');
 
 	pg_assert_same('12.50', pg_import_contact_cell('affiliate_commission_rate', ' 12,5 '), 'rate cell');
 	pg_assert_same('0.00', pg_import_contact_cell('affiliate_commission_rate', ''), 'empty rate cell');
