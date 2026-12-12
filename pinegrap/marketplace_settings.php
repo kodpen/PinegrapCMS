@@ -3368,7 +3368,7 @@ if ($selected) {
 		' . get_token_field() . '
 		<input type="hidden" name="mp_action" value="update">
 		<input type="hidden" name="account_id" value="' . $selected_id . '">
-		<div class="drawer-header border-bottom">
+		<div class="drawer-header">
 			<h5 class="drawer-title mp-name" id="mp_drawer_title"><i class="bi bi-sliders me-3"></i>' . h($selected['name']) . '</h5>
 			<button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
 		</div>
@@ -3470,9 +3470,9 @@ if ($selected) {
 			</div>') . '
 			</div>' . $pricing_pane . '
 		</div>
-		<div class="drawer-footer border-top p-5 d-flex gap-3">
-			<button type="button" class="pg-button pg-button-ghost flex-grow-1" data-bs-dismiss="drawer">' . lang('Cancel') . '</button>
-			<button type="submit" class="pg-button pg-button-fill flex-grow-1">' . lang('Save') . '</button>
+		<div class="drawer-footer d-flex gap-3">
+			<button type="button" class="pg-button pg-button-ghost" data-bs-dismiss="drawer">' . lang('Cancel') . '</button>
+			<button type="submit" class="pg-button pg-button-fill">' . lang('Save') . '</button>
 		</div>
 	</form>
 </dialog>';

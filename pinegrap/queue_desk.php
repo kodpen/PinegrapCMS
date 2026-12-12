@@ -275,7 +275,7 @@ $qd_transfer = '<dialog class="drawer drawer-end" id="qd_transfer" aria-labelled
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">' . $qd_choices . '</div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_transfer" value="1" class="pg-button pg-button-fill">' . h(lang('Send')) . '</button>
             </div>

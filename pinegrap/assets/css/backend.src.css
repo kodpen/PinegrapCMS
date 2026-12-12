@@ -243,20 +243,30 @@ input.btn-check:disabled + .btn {
 /* The panel's drawer: the card's surface, a 1 px line all round and the
    sheet's shadow; the head without a line, the body the only part that
    scrolls, the foot under a line with no fill of its own. The gap and the
-   corner are the unlayered variables at the end of this sheet. :where()
-   weighs nothing, so a screen's own rule wins wherever it stands. */
+   corner are the unlayered variables at the end of this sheet. The parts
+   are matched at any depth: most drawers wrap them in a <form> or a flex
+   <div>. The title is the section title's 17/650 in the Display cut.
+   :where() weighs nothing, so a screen's own rule wins wherever it stands;
+   the title weighs one class, so a screen's title rule of two wins. */
 :where(.drawer) {
   background: linear-gradient(180deg, var(--pg-surface-1), var(--pg-surface-2));
   border-color: var(--pg-border-color-translucent);
   box-shadow: var(--pg-shadow-sheet);
 }
-:where(.drawer > .drawer-header) {
+:where(.drawer .drawer-header) {
   padding: 16px 12px 6px 20px;
 }
-:where(.drawer > .drawer-body) {
+/* One class of weight: the h5 most titles are drawn as sets its own size. */
+.drawer :where(.drawer-title) {
+  font-size: var(--pg-text-section-title);
+  font-weight: var(--pg-weight-title);
+  letter-spacing: var(--pg-tracking-section-title);
+  font-variation-settings: var(--pg-opsz-display);
+}
+:where(.drawer .drawer-body) {
   padding: 10px 20px 14px;
 }
-:where(.drawer > .drawer-footer) {
+:where(.drawer .drawer-footer) {
   padding: 14px 20px;
   background: none;
   border-block-start: 1px solid var(--pg-border-color-translucent);
@@ -13557,6 +13567,11 @@ html.pg-is-leaving * { cursor: progress !important; }
 }
 
 .pg-sale-recent { --pg-drawer-width: min(430px, 100vw); }
+/* Orders › Delivery problems: a short drawer's phone sheet fits its content
+   up to 88% of the screen; from the side it keeps the full height. */
+.pg-dp-fit.drawer-bottom {
+  max-height: 88vh;
+}
 .pg-sale-rs {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

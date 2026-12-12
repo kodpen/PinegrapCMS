@@ -522,7 +522,7 @@ echo
                 <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body p-0" id="pg_sale_recent_body"></div>
-            <div class="border-top px-5 py-3 small"><a href="view_orders.php" class="pg-link-body-emphasis">' . lang('All orders') . ' <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+            <div class="drawer-footer justify-content-start small"><a href="view_orders.php" class="pg-link-body-emphasis">' . lang('All orders') . ' <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
         </dialog>
 
         <dialog class="dialog pg-dialog-centered" id="pg_sale_keys" aria-labelledby="pg_sale_keys_title">

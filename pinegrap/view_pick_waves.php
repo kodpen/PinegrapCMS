@@ -171,7 +171,7 @@ $waves_drawer = '
                     <div class="pg-field-help" id="pick_wave_single_item_help">' . h(lang('Each one is packed straight from the pick.')) . '</div></div>
                 </div>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">
+            <div class="drawer-footer d-flex align-items-center gap-3">
                 <span class="flex-grow-1 pg-text-2" role="status" aria-live="polite" data-pg-pick-line></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_make" value="1" class="pg-button pg-button-fill" data-pg-pick-make>' . h(lang('Make the wave')) . '</button>

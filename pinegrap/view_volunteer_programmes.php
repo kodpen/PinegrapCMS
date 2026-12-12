@@ -101,7 +101,7 @@ if ($vp_staff) {
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="vp_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="vp_add_name" name="name" maxlength="150" required></div>
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="vp_add_form">' . h(lang('Application form')) . '</label><select class="pg-input" id="vp_add_form" name="page_id" aria-describedby="vp_add_form_help">' . $vp_form_options . '</select><div class="pg-field-help" id="vp_add_form_help">' . h(lang('A custom form whose e-mail field makes a contact.')) . '</div></div>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_add" value="1" class="pg-button pg-button-fill">' . h(lang('Add')) . '</button>
             </div>

@@ -200,7 +200,7 @@ function pg_volunteer_shift_add_html(array $programme, $monday, array $post, $op
                     <span class="d-inline-flex align-items-center gap-2"><label class="pg-text-meta" for="vs_weeks">' . h(lang('Weeks')) . '</label><span class="d-inline-block" style="width:6rem"><input type="number" class="pg-input" id="vs_weeks" name="weeks" min="2" max="' . PG_VOLUNTEER_SERIES_WEEKS . '" step="1" value="' . $value('weeks', '4') . '"></span></span>
                 </div>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_shift_add" value="1" class="pg-button pg-button-fill">' . h(lang('Add shift')) . '</button>
             </div>
@@ -302,7 +302,7 @@ function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call
                 ' . $roles . '
                 <p class="pg-text-meta mb-0">' . h($call_hint) . '</p>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3 flex-wrap"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3 flex-wrap"><span class="flex-grow-1"></span>
                 <button type="submit" name="submit_shift_remove" value="1" class="pg-button pg-button-danger"' . ($kept ? ' disabled title="' . h(lang('Hours were recorded on this shift: it stays.')) . '"' : '') . ' data-confirm-content="' . h(($told > 0) ? lang(array('string' => 'The shift is removed. {var:1} volunteers who signed up or wait are told by e-mail.', 'vars' => array($told))) : lang('The shift is removed. Nobody signed up for it.')) . '">' . h(lang('Remove')) . '</button>
                 <button type="submit" name="submit_shift_call" value="1" class="pg-button pg-button-quiet"' . (($to_call > 0) ? '' : ' disabled') . '><i class="bi bi-megaphone" aria-hidden="true"></i>' . h(lang('Call volunteers')) . '</button>
             </div>

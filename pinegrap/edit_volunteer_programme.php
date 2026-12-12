@@ -487,7 +487,7 @@ if ($vp_person !== null) {
                 <h6 class="pg-field-label">' . h(lang('Hours')) . '</h6>
                 <p class="pg-text-2 mb-0">' . h(lang(array('string' => '{var:1} approved hours this year', 'vars' => array($vp_hours_text($vp_person['year_minutes']))))) . (($vp_person['show_up'] !== null) ? ' · ' . h(lang(array('string' => 'show-up rate {var:1}%', 'vars' => array($vp_person['show_up'])))) : '') . '</p>
             </div>
-            ' . (($buttons !== '') ? '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>' . $buttons . '</div>' : '') . '
+            ' . (($buttons !== '') ? '<div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>' . $buttons . '</div>' : '') . '
         </div>
     </dialog>';
 }
