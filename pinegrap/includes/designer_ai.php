@@ -5206,7 +5206,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
  * @param string $sub     ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_dismiss |
- *                        ai_cancel | ai_compress | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
+ *                        ai_cancel | ai_compress | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
  * @param array  $request the decoded request body
  * @param array  $user
  * @return array
@@ -5234,6 +5234,8 @@ function pg_design_ai_panel($sub, $request, $user)
                 'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
                 'requests' => ($page_id > 0) ? pg_design_ai_requests_for_page($page_id, 10, (int) $user['id']) : array(),
                 'usage'    => pg_design_ai_usage(),
+                // "New conversation" marks: the tab draws a separator row.
+                'marks'    => pg_design_ai_talk_marks($page_id),
             );
 
         // "Give the permission" on a not ready assistant of the picker,
@@ -5310,6 +5312,13 @@ function pg_design_ai_panel($sub, $request, $user)
             $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
 
             return $state['ok'] ? array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage()) : $error($state['error']);
+
+        // "New conversation" on the Context row: the page's next request
+        // is told nothing from before it.
+        case 'ai_new_conversation':
+            $marked = pg_design_ai_talk_mark($user, (int) ($request['page_id'] ?? 0));
+
+            return $marked['ok'] ? array('status' => 'success', 'marks' => $marked['marks']) : $error($marked['error']);
 
         case 'ai_apply':
             $applied = pg_design_ai_apply_to_editor($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['tree_json'] ?? ''), (string) ($request['details_json'] ?? ''));
@@ -7666,6 +7675,8 @@ function pg_design_ai_editor_config($user)
             'ctx_auto'         => lang('Compressed by itself at 90%'),
             'ctx_sub'          => lang('This conversation'),
             'compress'         => lang('Compress'),
+            'new_conversation'    => lang('New conversation'),
+            'new_conversation_at' => lang('New conversation · {time}'),
             'summarised'       => lang('Older steps were summarised'),
             'usage_hint'       => lang('Context and allowance'),
             'usage_sub'        => lang('Licence allowance'),

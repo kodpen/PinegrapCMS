@@ -8596,8 +8596,13 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-ctxo em { font-style: normal; font-weight: 600; color: var(--sd-text); text-align: right; }
 .sd-ai-ctxo-ft { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--sd-text-muted); font-size: 11px; }
 .sd-ai-ctxo-ft .sd-ai-btn-ghost { margin-left: auto; padding: .2rem .6rem; font-size: 11.5px; }
+.sd-ai-ctxo-ft > span:first-child { margin-right: auto; }
+.sd-ai-ctxo-ft .sd-ai-link { font-size: 11.5px; }
 /* "Older steps were summarised", a quiet line over the list it folded into. */
 .sd-ai-sum { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
+/* "New conversation · time": the cards above it are no longer told. */
+.sd-ai-sep { margin: .7rem 0 .2rem; }
+.sd-ai-sep::before, .sd-ai-sep::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--sd-border-strong); }
 
 /* The ring beside Send: the highest of Today, This month and Context. */
 .sd-ai-ring-wrap { flex: none; }

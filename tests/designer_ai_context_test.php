@@ -110,3 +110,17 @@ function test_designer_ai_usage_spent()
 	pg_assert_false(pg_design_ai_usage_spent(array('today' => array('limit' => 0, 'used' => 9000))), 'no daily limit');
 	pg_assert_true(pg_design_ai_usage_spent(array('today' => array('limit' => 5000, 'used' => 5000))), 'the day used up');
 }
+
+function test_designer_ai_context_conversation_block_counts_as_conversation()
+{
+	$talk = pg_ai_data_block(PG_DESIGN_AI_TALK_BLOCK, str_repeat('t', 4000));
+	$page = str_repeat('p', 8000);
+	$kinds = pg_design_ai_context_measure(array(
+		array('role' => 'system', 'content' => ''),
+		array('role' => 'user', 'content' => "The conversation:\n" . $talk . "\n" . $page),
+	));
+
+	pg_assert_same(pg_design_ai_context_tokens($talk), $kinds['conversation'], 'the page\'s conversation is Conversation');
+	pg_assert_true(($kinds['pages'] >= 2000) && ($kinds['pages'] < 2010), 'the rest of the brief stays Pages read');
+	pg_assert_same(0, pg_design_ai_context_talk_tokens($page), 'a brief without it');
+}
