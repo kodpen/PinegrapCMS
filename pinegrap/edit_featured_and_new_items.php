@@ -189,10 +189,9 @@ if (!$_POST) {
     }
 
     if ($output_empty !== '') {
-        $output_rows_part = '
-                                <div class="card-body pt-0">
-                                    <div class="pg-card-inner"><div class="ws-empty py-5" role="status"><i class="bi bi-stars" aria-hidden="true"></i>' . h($output_empty) . '</div></div>
-                                </div>';
+        $output_rows_part = '';
+        $output_empty = '
+                                    <div class="pg-card-inner mt-4"><div class="ws-empty py-5" role="status"><i class="bi bi-stars" aria-hidden="true"></i>' . h($output_empty) . '</div></div>';
     } else {
         $output_rows_part = '
                                 <div class="card-body p-0 position-relative">
@@ -246,7 +245,7 @@ if (!$_POST) {
                                     <div class="d-flex flex-wrap align-items-center gap-3">
                                         <label class="pg-input pg-input-sm pg-fn-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" form="pg_fn_filter" name="query" id="pg_fn_search" value="' . h($view['query']) . '" placeholder="' . h(lang('Find a product or group')) . '" aria-label="' . h(lang('Find a product or group')) . '" autocomplete="off"></label>
                                         <span class="pg-seg" role="group" aria-label="' . h(lang('Show')) . '">' . $output_segments . '</span>
-                                    </div>
+                                    </div>' . $output_empty . '
                                 </div>' . $output_rows_part . '
                             </div>
                         </div>
