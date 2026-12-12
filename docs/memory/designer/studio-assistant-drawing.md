@@ -1,11 +1,11 @@
 ---
 name: studio-assistant-drawing
-description: Drawing of the Page Design Studio's Assistant tab (2026-12-11): the sheet, which board belongs to which step SA1 to SA13, what it fixes for the tab, the writing box, proposals, checks, the Console
+description: Drawing of the Studio's Assistant tab (2026-12-11, in git at 52b0856fee): which board belongs to which step SA1 to SA13, what it fixes for the tab, the writing box, proposals, checks, the Console
 ---
 
 ## Where is it?
-- `docs/memory/designer/studio-assistant-drawing/`: `assistant.html`, `assistant.css`, `drawing.css` (the editor's chrome, the frame drawing's file as it stood at `592ad1f18a`), `assistant-dark.jpg`, `assistant-light.jpg`. The editor is dark in both pictures.
-- Drawn by the architect for plan `studio-assistant` (`plans/studio-assistant.md`); the owner's words: `workflow/decisions-made-product-204.md`. Removed once built.
+- Removed once built (`workflow/drawing-leaves-repo.md`); in git at `52b0856fee` under `docs/memory/designer/studio-assistant-drawing/`: `assistant.html`, `assistant.css`, `drawing.css` (the editor's chrome, the frame drawing's file as it stood at `592ad1f18a`), `assistant-dark.jpg`, `assistant-light.jpg`. The editor is dark in both pictures.
+- Drawn by the architect for plan `studio-assistant` (`designer-assistant-overview.md`); the owner's words: `workflow/decisions-made-product-204.md`.
 - Rendered with a browser's headless screenshot at scale 1 and a 1592 px window; `#light` on the address gives the light sheet.
 
 ## Which board belongs to which step?
@@ -35,4 +35,4 @@ description: Drawing of the Page Design Studio's Assistant tab (2026-12-11): the
 ## What are the new parts?
 - The Context row, the ring and its popover, the scope line, attachment chips, the work's list, the proposal card with a check's line, the permission card. Each is built from `--sd-*` values; none joins the Design examples screen, which holds the panel's look, not the editor's.
 
-Related: docs/memory/plans/studio-assistant.md, docs/memory/designer/designer-right-column.md, docs/memory/workflow/designer-sheet-rules.md
+Related: docs/memory/designer/designer-assistant-overview.md, docs/memory/designer/designer-right-column.md, docs/memory/workflow/designer-sheet-rules.md

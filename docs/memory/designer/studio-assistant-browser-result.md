@@ -22,4 +22,4 @@ module: designer_ai_browser
 ## Where are the tests?
 - `tests/designer_ai_browser_test.php`: the runner's pure functions in Node (steps, hook placement, summary) and the server's clean, lines, card line, tool result, the panel's calls.
 
-Related: docs/memory/designer/studio-assistant-browser-check.md, docs/memory/designer/studio-assistant-check.md, docs/memory/plans/studio-assistant-steps-2.md
+Related: docs/memory/designer/studio-assistant-browser-check.md, docs/memory/designer/studio-assistant-check.md, docs/memory/designer/designer-assistant-overview.md
