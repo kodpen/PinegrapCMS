@@ -151,6 +151,36 @@ function test_designer_ai_set_run_takes_back_only_applied_pages()
 	pg_assert_same(array('reverted' => 1, 'unchanged' => 4), $ran['counts']);
 }
 
+// Two proposals of one set on the same page (the API takes more than one a
+// page): the second was applied on top of the first, so Take all back has to
+// take the newest back first, or the older one finds the page "saved again".
+function test_designer_ai_set_takes_back_the_newest_first()
+{
+	$rows = array(
+		array('id' => 11, 'page_id' => 4, 'node_id' => '', 'status' => 'applied', 'applied_to' => 'page'),
+		array('id' => 12, 'page_id' => 9, 'node_id' => '', 'status' => 'applied', 'applied_to' => 'page'),
+		array('id' => 16, 'page_id' => 4, 'node_id' => '', 'status' => 'applied', 'applied_to' => 'page'),
+	);
+	// The page as it is now: the change last applied on it.
+	$top = array(4 => 16, 9 => 12);
+	$under = array(16 => 11, 11 => 0, 12 => 0);
+
+	$ran = pg_design_ai_set_run(pg_design_ai_set_order($rows, 'revert'), array('applied'), function ($row) use (&$top, $under) {
+		$id = (int) $row['id'];
+
+		if ($top[(int) $row['page_id']] !== $id) {
+			return array('ok' => false, 'error' => 'The page was saved again after this change.', 'code' => 'changed');
+		}
+
+		$top[(int) $row['page_id']] = $under[$id];
+
+		return array('ok' => true, 'error' => '', 'code' => 'reverted');
+	});
+
+	pg_assert_same(array('reverted' => 3), $ran['counts'], 'every change of the set is taken back in one press');
+	pg_assert_same(array(11, 12, 16), array_column(pg_design_ai_set_order($rows, 'apply'), 'id'), 'Apply all keeps the order they were made in');
+}
+
 function test_designer_ai_set_item_says_held_and_changes()
 {
 	$item = pg_design_ai_set_item(array('id' => 11, 'page_id' => 4, 'page_name' => 'about', 'status' => 'pending', 'ops_count' => 3), array(4 => true));
