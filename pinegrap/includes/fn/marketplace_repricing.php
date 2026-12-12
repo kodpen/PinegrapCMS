@@ -178,6 +178,40 @@ function mp_repricing_try_first($rules)
 }
 
 /**
+ * What set the price an account sends, from mp_pricing_product_price():
+ * the listing's own price, the robot's, the rules' or the site price.
+ *
+ * @param array $channel  own, robot, rule (bool)
+ * @return string  'own', 'robot', 'rule' or 'site'
+ */
+function mp_repricing_price_from($channel)
+{
+    if (!empty($channel['own'])) {
+        return 'own';
+    }
+
+    if (!empty($channel['robot'])) {
+        return 'robot';
+    }
+
+    return !empty($channel['rule']) ? 'rule' : 'site';
+}
+
+/**
+ * The words beside a price for what set it, on the Repricing list and a
+ * product's row alike.
+ *
+ * @param string $by  mp_repricing_price_from()
+ * @return string
+ */
+function mp_repricing_price_from_label($by)
+{
+    $labels = array('own' => lang('Own price'), 'robot' => lang('by the robot'), 'rule' => lang('by the rules'), 'site' => lang('the site price'));
+
+    return isset($labels[(string) $by]) ? $labels[(string) $by] : $labels['site'];
+}
+
+/**
  * The buybox rank as a product's row shows it: "Winning" as a green pill,
  * "Buybox rank: N" otherwise, "Not read yet" as a grey pill.
  *
@@ -591,14 +625,13 @@ function mp_repricing_product_list_row($account, $listing)
 {
     $strategies = mp_pricing_strategies($account['provider']);
     $state = mp_repricing_state($listing);
-    $by = array('own' => lang('Own price'), 'robot' => lang('by the robot'), 'rule' => lang('by the rules'), 'site' => lang('the site price'));
     $product = '<a href="marketplace_products.php?account=' . (int) $account['id'] . '&amp;mode=shop&amp;q='
         . h(rawurlencode(($listing['code'] !== '') ? $listing['code'] : $listing['title'])) . '">' . h($listing['title']) . '</a>'
         . ' <span class="pg-text-meta">' . h($listing['code']) . '</span>';
 
     $cells = array(
         'product' => pg_list_cell($product, ''),
-        'price' => pg_list_cell(mp_repricing_money($listing['price']) . ' <span class="pg-text-meta">' . h($by[$listing['by']]) . '</span>', 'text-end'),
+        'price' => pg_list_cell(mp_repricing_money($listing['price']) . ' <span class="pg-text-meta">' . h(mp_repricing_price_from_label($listing['by'])) . '</span>', 'text-end'),
         'buybox' => pg_list_cell(mp_repricing_money($listing['buybox_price']), 'text-end'),
         'rank' => pg_list_cell(mp_repricing_rank_cell($state['rank']), 'text-end'),
         // A strategy the marketplace lacks is sent as Fixed.

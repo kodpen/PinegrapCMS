@@ -20,6 +20,7 @@ module: marketplace_repricing
 
 ## What does a product's marketplace row gain? (Products in this shop)
 - Where the connector names `buybox`: rank 1 as a green pill "Winning", else "Buybox rank: N" (no ordinal ending) with the buybox price, never read as a grey pill "Not read yet" (`mp_repricing_rank_html()`). The last change: "Last change: old → new", reason pill, relative time.
+- Its Channel price names what set it as the products list does: "by the robot", "by the rules" or "the site price" (`mp_repricing_price_from()`, `mp_repricing_price_from_label()`); until the 2026-12-12 hunt a robot's price read "by the rules".
 - The floor there is `lang('Floor price')` (Taban fiyat): `lang('Floor')` is a building's floor in the coworking templates.
 
 ## What is tested?

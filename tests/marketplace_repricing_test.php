@@ -135,3 +135,16 @@ function test_marketplace_repricing_view_condition()
 	pg_assert_same('1 = 0', mp_repricing_view_condition('no_cost', array()), 'no ids: nothing');
 	pg_assert_same('1 = 1', mp_repricing_view_condition('all', array()), 'all');
 }
+
+// What set the price a product's row shows, from mp_pricing_product_price():
+// the robot's price is the robot's, not the rules', as the Repricing list
+// says.
+function test_marketplace_repricing_price_from()
+{
+	pg_assert_same('own', mp_repricing_price_from(array('own' => true, 'robot' => false, 'rule' => false)), 'own price');
+	pg_assert_same('robot', mp_repricing_price_from(array('own' => false, 'robot' => true, 'rule' => true)), 'robot price');
+	pg_assert_same('rule', mp_repricing_price_from(array('own' => false, 'robot' => false, 'rule' => true)), 'rules price');
+	pg_assert_same('site', mp_repricing_price_from(array('own' => false, 'robot' => false, 'rule' => false)), 'site price');
+	pg_assert_same(lang('by the robot'), mp_repricing_price_from_label('robot'), 'the robot\'s label');
+	pg_assert_same(lang('the site price'), mp_repricing_price_from_label('site'), 'the site price\'s label');
+}

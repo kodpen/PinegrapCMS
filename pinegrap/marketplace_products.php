@@ -788,7 +788,8 @@ function mp_products_state_pill($state, $provider_name) {
 }
 
 // A matched product's pricing on the account: the channel price it goes
-// out at (grey while the rules set it), the floor, and its own price and
+// out at (grey unless typed, with what set it: the robot, the rules or the
+// site price), the floor, and its own price and
 // strategy with their Save. Empty before the repricer's tables are there.
 function mp_products_pricing_html($account, $row) {
 
@@ -854,7 +855,7 @@ function mp_products_pricing_html($account, $row) {
 		. '<div class="mpp-meta">'
 		. '<span>' . h(lang('Channel price')) . ': <b class="pg-tabular' . ($channel['own'] ? '' : ' pg-text-2') . '">'
 			. pg_format_money($channel['price'] / 100, BASE_CURRENCY_SYMBOL) . '</b>'
-			. ($channel['own'] ? '' : ' <span class="pg-text-meta">' . h($channel['rule'] ? lang('by the rules') : lang('the site price')) . '</span>') . '</span>'
+			. ($channel['own'] ? '' : ' <span class="pg-text-meta">' . h(mp_repricing_price_from_label(mp_repricing_price_from($channel))) . '</span>') . '</span>'
 		. '<span class="pg-text-meta">' . (($floor !== null)
 			? h(lang('Floor price')) . ': <span class="pg-tabular">' . pg_format_money($floor / 100, BASE_CURRENCY_SYMBOL) . '</span>'
 			: h(lang('No floor: no cost is known'))) . '</span>'
