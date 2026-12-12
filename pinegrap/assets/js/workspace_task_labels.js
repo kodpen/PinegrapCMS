@@ -16,13 +16,22 @@
  *   PGWsTaskLabels.float(h, task, anchor, changed)
  *     The same picker opened by "Labels…" of the task menu, in a floating
  *     box 280 px wide by the card (workspace_task_cover.js).
+ *   PGWsTaskLabels.makeButton(h, channelId, done)
+ *     "Make labels" beside the Board's lone "No label" column: the first
+ *     labels in a floating box, for who may make a label in the channel.
  *   PGWsTaskLabels.filter(k, channelId, value, change)
  *     The "Label" field of a screen's Filter popover: "Every label", "No
  *     label", then the labels offered (the team's alone on My Tasks).
  *
  * A task's labels are written with ws_task_labels (the whole set, or add and
  * remove for a drop on the Board's "By label"), labels with ws_label_save and
- * ws_label_archive; the store's refusals are said as it words them. Served
+ * ws_label_archive; the store's refusals are said as it words them.
+ *
+ * While the channel and the team have no label at all, ws_labels hands over
+ * a first set (ws_label_starter_set(): six names in the panel's language,
+ * each with its tone) for who may make a label in the channel: the picker
+ * offers it under its search as chips, a chip makes that channel label and
+ * ticks it, "Add all six" makes the missing ones and ticks none. Served
  * minified inside assets/js/workspace.min.js (pg_js_bundles()); after editing
  * run `php tools/build_js.php`.
  *
@@ -40,6 +49,11 @@
     // The labels offered per channel, read once a screen and read again
     // after a label is made, changed or archived.
     var lists = {};
+
+    // The first set a picker was offered, by channel: kept while that
+    // picker stays open, so a chip made leaves the set and "Add all six"
+    // makes the rest; a picker opened afresh asks the store again.
+    var kept = {};
 
     function toneClass(tone) {
         return 'ws-lb-tone-' + ((TONES.indexOf(tone) === -1) ? 'gray' : tone);
@@ -127,6 +141,99 @@
         return (labels || []).map(function (label) { return label.id; });
     }
 
+    // The chips of the first set still to make: those whose name no label
+    // offered has, case not counted. Pure.
+    function starterLeft(starter, data) {
+        var names = ((data && data.team) || []).concat((data && data.channel) || []).map(function (label) {
+            return String(label.name).toLowerCase();
+        });
+
+        return (starter || []).filter(function (item) {
+            return names.indexOf(String(item.name).toLowerCase()) === -1;
+        });
+    }
+
+    // What the picker says when no row is drawn for an empty search:
+    // "start" the first set, "none_yet" no label exists and the reader may
+    // make none, "nothing" today's "No label matches.". Pure.
+    function emptyLine(data, left, words) {
+        if (words) {
+            return 'nothing';
+        }
+
+        if (left && left.length) {
+            return 'start';
+        }
+
+        return (data && data.empty) ? 'none_yet' : 'nothing';
+    }
+
+    // Makes the given labels of the first set in the channel one after
+    // another; resolves to the last label made.
+    function makeStarter(h, channelId, items) {
+        var made = null;
+
+        return items.reduce(function (chain, item) {
+            return chain.then(function () {
+                return h.api('ws_label_save', { name: item.name, tone: item.tone, channel_id: channelId, scope: 'channel' }).then(function (answer) {
+                    made = answer.label || made;
+                });
+            });
+        }, Promise.resolve()).then(function () {
+            return read(h.api, channelId, true).then(function () {
+                return made;
+            }, function () {
+                return made;
+            });
+        });
+    }
+
+    // The first set: "No labels yet. Start with these:", a chip with a plus
+    // for each label still to make, then "Add all six" under a hairline.
+    // pressed(items, control) makes them; a refusal goes in the line below.
+    function starterBlock(h, left, pressed) {
+        var block = node('div', 'ws-lb-start');
+        var chipsRow = node('div', 'ws-lb-start-set');
+        var why = node('div', 'ws-lb-why ws-lb-start-why');
+        var all = node('button', 'ws-tr-opt ws-lb-make ws-lb-add-all');
+        var controls = [];
+
+        function press(items, control) {
+            controls.forEach(function (item) { item.disabled = true; });
+            why.textContent = '';
+            pressed(items, control).catch(function (error) {
+                controls.forEach(function (item) { item.disabled = false; });
+                why.textContent = (error && error.message) ? error.message : h.t('error_generic');
+            });
+        }
+
+        block.appendChild(node('div', 'ws-lb-start-line', h.t('lb_start')));
+        left.forEach(function (item) {
+            var chip = node('button', 'ws-lb-start-chip ' + toneClass(item.tone));
+
+            chip.type = 'button';
+            chip.setAttribute('aria-label', h.t('lb_add_one', item.name));
+            chip.appendChild(h.icon('bi-plus'));
+            chip.appendChild(node('span', 'ws-lb-name', item.name));
+            chip.addEventListener('click', function () { press([item], chip); });
+            controls.push(chip);
+            chipsRow.appendChild(chip);
+        });
+        block.appendChild(chipsRow);
+        block.appendChild(why);
+        block.appendChild(node('div', 'ws-lb-start-rule'));
+
+        all.type = 'button';
+        all.setAttribute('data-ws-tr-opt', '');
+        all.appendChild(h.icon('bi-plus-lg'));
+        all.appendChild(node('span', 'ws-lb-name', h.t('lb_add_all')));
+        all.addEventListener('click', function () { press(left, all); });
+        controls.push(all);
+        block.appendChild(all);
+
+        return block;
+    }
+
     // The labels offered on a channel's tasks with what the person may make.
     function read(api, channelId, fresh) {
         var key = String(channelId || 0);
@@ -184,6 +291,7 @@
         var search = node('input', 'pg-input pg-input-sm ws-tr-search');
         var list = node('div', 'ws-tr-options ws-lb-options');
         var data = null;
+        var keyOf = String(channelId || 0);
 
         box.classList.add('ws-lb-pick');
         search.type = 'search';
@@ -283,6 +391,9 @@
                 });
             });
 
+            var left = (!words && kept[keyOf]) ? starterLeft(kept[keyOf], data) : [];
+            var line = emptyLine(data, left, words);
+
             if (words && !exact && (data.can_team || data.can_channel)) {
                 var make = node('button', 'ws-tr-opt ws-lb-make');
 
@@ -292,9 +403,28 @@
                 make.appendChild(node('span', 'ws-lb-name', t('lb_make', words)));
                 make.addEventListener('click', function () { form(null, words); });
                 list.appendChild(make);
+            } else if (line === 'start') {
+                list.appendChild(starterBlock(h, left, startPressed));
             } else if (!shown) {
-                list.appendChild(node('div', 'ws-lb-quiet', t('lb_nothing')));
+                list.appendChild(node('div', 'ws-lb-quiet', (line === 'none_yet') ? t('lb_none_yet') : t('lb_nothing')));
             }
+        }
+
+        // A chip makes its label in the channel and ticks it on the task;
+        // "Add all six" makes the missing ones and ticks none.
+        function startPressed(items) {
+            return makeStarter(h, channelId, items).then(function (made) {
+                if ((items.length === 1) && made) {
+                    save(ctx, parts, ids(ctx.task.labels).concat([made.id]), '');
+                    return;
+                }
+
+                return h.api('ws_task_get', { task_id: ctx.task.id }).then(function (got) {
+                    if (parts.stillShown(ctx.drawer, ctx.task.id)) {
+                        parts.redraw(ctx, got.task, { focus: 'labels', reopen: 'labels', search: '' });
+                    }
+                });
+            });
         }
 
         // The small form that makes a label, or changes one (with "Move to
@@ -455,6 +585,12 @@
         read(h.api, channelId, false).then(function (answer) {
             data = answer;
 
+            if (answer.starter && answer.starter.length) {
+                kept[keyOf] = answer.starter;
+            } else if (!ctx.state.reopen) {
+                delete kept[keyOf];
+            }
+
             if (document.body.contains(box)) {
                 draw();
             }
@@ -513,6 +649,60 @@
         }).catch(h.fail);
     }
 
+    // ── "Make labels" on the Board ───────────────────────────────────────
+
+    // "Make labels": the dashed button beside the lone "No label" column of
+    // "By label", shown once the store offers the first set. It opens the
+    // set in a floating box under it; a chip makes that channel label, "Add
+    // all six" the missing ones; then done() reads the board again.
+    function makeButton(h, channelId, done) {
+        var wrap = node('div', 'ws-cb-add-col ws-lb-make-col');
+        var button = node('button', 'ws-cb-add-col-button');
+
+        wrap.hidden = true;
+        button.type = 'button';
+        button.appendChild(h.icon('bi-tags'));
+        button.appendChild(node('span', '', h.t('lb_make_labels')));
+        wrap.appendChild(button);
+
+        read(h.api, channelId, false).then(function (data) {
+            if (data.starter && data.starter.length && window.PGWsTaskCover) {
+                kept[String(channelId)] = data.starter;
+                wrap.hidden = false;
+            }
+        }).catch(function () {});
+
+        button.addEventListener('click', function () {
+            var cover = window.PGWsTaskCover;
+            var left = kept[String(channelId)] || [];
+
+            if (!cover || !left.length) {
+                return;
+            }
+
+            var shell = cover.floatBox(h, button, 'ws-lb-pick ws-lb-float', h.t('lb_make_labels'));
+
+            shell.box.appendChild(starterBlock(h, left, function (items) {
+                return makeStarter(h, channelId, items).then(function () {
+                    shell.close();
+
+                    if (done) {
+                        done();
+                    }
+                });
+            }));
+            shell.place();
+
+            var first = shell.box.querySelector('.ws-lb-start-chip');
+
+            if (first) {
+                first.focus({ preventScroll: true });
+            }
+        });
+
+        return wrap;
+    }
+
     // ── The "Label" of a Filter popover ──────────────────────────────────
 
     // A select: "Every label" (0), "No label" (-1), then the labels offered;
@@ -545,5 +735,8 @@
         return select;
     }
 
-    window.PGWsTaskLabels = { chips: chips, dots: dots, row: row, float: float, filter: filter, toneClass: toneClass, ids: ids };
+    window.PGWsTaskLabels = {
+        chips: chips, dots: dots, row: row, float: float, filter: filter, makeButton: makeButton,
+        toneClass: toneClass, ids: ids, starterLeft: starterLeft, emptyLine: emptyLine
+    };
 }());
