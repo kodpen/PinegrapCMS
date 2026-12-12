@@ -9,7 +9,10 @@ description: New task in the task drawer (TL4, board E): title, a quiet descript
 - "Add" (`newTiles()`) lists what the old "More" held and is not set: start, reminder, repeat, estimate, priority, department, "Post the card in", tagged records. The chips write the hidden form (`saveValue()` calls `ctx.fresh`); Repeat, Remind and the records show their form box with "Done". Nothing is saved before "Create the task", which sends `taskDrawer.values()` as before.
 - On a phone it is a sheet on the keyboard (`--ws-tr-kb` from `visualViewport`), the chips in one line that scrolls sideways, the foot's buttons 44 px.
 
+## What was left unchecked?
+- A real phone keyboard: `--ws-tr-kb` was seen only at 0 in headless Chromium; and the column chip's tone dot for a channel's own column (the sandbox had status columns only) (#15236).
+
 ## Why?
-- Owner (2026-12-12, `workflow/decisions-made-workspace-69.md`): New task was five fields and a "More" fold; it is built again as drawn (plan workspace-task-window-look, step TL4), the same chips and "Add" an opened task has.
+- Owner (2026-12-12, `workflow/decisions-made-workspace-69.md`): New task was five fields and a "More" fold; it is built again as drawn (step TL4, #15236), the same chips and "Add" an opened task has.
 
 Related: docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-task-look-drawing.md

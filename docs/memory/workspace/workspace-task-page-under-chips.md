@@ -24,6 +24,6 @@ description: The task page under the chips (TL2): the description's heading and 
 - `tests/workspace_task_read_test.php`: `partKeys()`, `fileTiles()`, `footStep()`, `notesShown()`.
 
 ## Why?
-- Owner (2026-12-12, `workflow/decisions-made-workspace-69.md`): seven fold rows, five of them empty, and the description below the first screen. Plan `workspace-task-window-look`, step TL2; Board B lines 6 to 9, 11, 12 and D line 3 of `workspace-task-look-drawing.md`.
+- Owner (2026-12-12, `workflow/decisions-made-workspace-69.md`): seven fold rows, five of them empty, and the description below the first screen. Step TL2 (#15195); Board B lines 6 to 9, 11, 12 and D line 3 of `workspace-task-look-drawing.md`.
 
 Related: docs/memory/workspace/workspace-task-page-top.md, docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-task-files-card.md
