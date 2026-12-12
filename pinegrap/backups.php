@@ -153,7 +153,10 @@ if (!$_POST && $backup_s3_on) {
 	                                    </tr>';
 			}
 
+			// The wrapper scrolls the table inside the card on a phone, where
+			// .pg-card-table keeps its readable width.
 			$output_remote_body = '
+	                            <div class="table-responsive">
 	                            <table class="table table-hover mb-0 pg-card-table">
 	                                <thead>
 	                                    <tr>
@@ -165,7 +168,8 @@ if (!$_POST && $backup_s3_on) {
 	                                </thead>
 	                                <tbody>' . $output_remote_rows . '
 	                                </tbody>
-	                            </table>' . ($remote_archives['truncated'] ? '
+	                            </table>
+	                            </div>' . ($remote_archives['truncated'] ? '
 	                            <div class="p-5 form-text">' . lang('Only the first 2,000 objects of the bucket were read.') . '</div>' : '');
 		}
 	}
