@@ -488,9 +488,10 @@ function pg_contact_form_commission_rate_value($rate)
  * @param string $line  The one line under the name
  * @param bool   $open
  * @param string $html  The fields
+ * @param array|null $pill words and a tone class beside the line, or null
  * @return string
  */
-function pg_contact_form_fold($key, $name, $icon, $line, $open, $html)
+function pg_contact_form_fold($key, $name, $icon, $line, $open, $html, $pill = null)
 {
     return '
                                     <div class="pg-set-fold mt-5">' . pg_settings_fold_row(array(
@@ -499,7 +500,7 @@ function pg_contact_form_fold($key, $name, $icon, $line, $open, $html)
                                         'icon' => $icon,
                                         'tone' => '',
                                         'line' => $line,
-                                        'pill' => null,
+                                        'pill' => $pill,
                                         'html' => '<div class="row">' . $html . '</div>',
                                     ), $open) . '
                                     </div>';
@@ -1054,6 +1055,36 @@ function pg_contact_form_groups_card($groups_html)
 }
 
 /**
+ * The Membership Access row's line and pill: the member id, and when the
+ * expiration date has passed, the date it ended with an Ended pill. The
+ * date is read as the form shows it (the site's format, or as typed after a
+ * refused save); the last day still counts. Pure but for lang().
+ *
+ * @param array  $values the form's values (member_id, expiration_date)
+ * @param string $today  the site's date, Y-m-d
+ * @return array line, pill (array words, tone class; or null)
+ */
+function pg_contact_form_membership_state($values, $today)
+{
+    $member_id = trim((string) ($values['member_id'] ?? ''));
+
+    if ($member_id === '') {
+        return array('line' => lang('No membership'), 'pill' => null);
+    }
+
+    $shown = trim((string) ($values['expiration_date'] ?? ''));
+    $iso = pg_date_input_iso($shown);
+
+    if (($iso !== '') && ($iso < (string) $today)) {
+        return array(
+            'line' => lang(array('string' => '{var:1}, ended on {var:2}', 'vars' => array($member_id, $shown))),
+            'pill' => array(lang('Ended'), 'pg-tone-amber'));
+    }
+
+    return array('line' => $member_id, 'pill' => null);
+}
+
+/**
  * The last card: membership access and, while the affiliate program is on,
  * the affiliate fields, each folded under one line of its state.
  *
@@ -1064,7 +1095,9 @@ function pg_contact_form_more_card($values)
 {
     $membership = array('member_id', 'expiration_date');
 
-    $output = pg_contact_form_fold('membership', lang('Membership Access'), 'bi-person-badge', pg_contact_form_fold_line($values, array('member_id'), lang('No membership')), pg_contact_form_any_filled($values, $membership), '
+    $state = pg_contact_form_membership_state($values, date('Y-m-d'));
+
+    $output = pg_contact_form_fold('membership', lang('Membership Access'), 'bi-person-badge', $state['line'], pg_contact_form_any_filled($values, $membership), '
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="member_id" class="form-label">' . h(MEMBER_ID_LABEL) . '</label>
                                             <input value="' . pg_contact_form_value($values, 'member_id') . '" type="text" name="member_id" id="member_id" class="form-control" maxlength="50" aria-describedby="member_id_hint" />
@@ -1075,7 +1108,7 @@ function pg_contact_form_more_card($values)
                                             <input value="' . pg_contact_form_value($values, 'expiration_date') . '" type="text" name="expiration_date" id="expiration_date" class="form-control" data-pg-date aria-describedby="expiration_date_hint" />
                                             <div class="form-text" id="expiration_date_hint">' . lang('leave blank for lifetime membership') . '</div>
                                             ' . get_date_picker_format() . pg_fields_script() . '
-                                        </div>');
+                                        </div>', $state['pill']);
 
     if (AFFILIATE_PROGRAM == true) {
         $rate = pg_contact_form_commission_rate_value($values['affiliate_commission_rate'] ?? '');
