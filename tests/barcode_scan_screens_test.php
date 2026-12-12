@@ -54,7 +54,7 @@ function test_barcode_decrease_answers_the_units_taken()
 	$source = barcode_scan_screens_test_source('barcode_decrease_inventory.php');
 
 	pg_assert_contains('$taken = pg_barcode_scan_taken($inventory_quantity, $new_inventory_quantity);', $source, 'taken from the figures written');
-	pg_assert_contains("'quantity'=> '-' . \$taken,", $source, 'row shows the units taken');
+	pg_assert_contains("'quantity'=> (\$taken > 0) ? '-' . \$taken : '0',", $source, 'row shows the units taken, 0 unsigned');
 	pg_assert_contains("'short' => pg_barcode_scan_short_text(\$quantity, \$taken, (\$scan === null) ? '' : \$scan['location']['name']),", $source, 'note in the answer');
 	pg_assert_true(strpos($source, "'quantity'=> '-' . \$quantity,") === false, 'not the scanned figure');
 	pg_assert_contains('response.data.short', $source, 'the screen shows the note');

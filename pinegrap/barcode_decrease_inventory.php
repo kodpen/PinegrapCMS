@@ -518,7 +518,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                 'inventory_quantity' => $inventory_quantity,
                 'new_inventory_quantity'=> $new_inventory_quantity,
                 'location' => ($scan === null) ? '' : $scan['location']['name'],
-                'quantity'=> '-' . $taken,
+                'quantity'=> ($taken > 0) ? '-' . $taken : '0',
                 'short' => pg_barcode_scan_short_text($quantity, $taken, ($scan === null) ? '' : $scan['location']['name']),
                 // The scan time in the site's date order and clock.
                 'scanned_at' => get_absolute_time(array('timestamp' => time())),
