@@ -97,7 +97,28 @@
         return before.top;
     }
 
-    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter };
+    // The waiting request the next status call is for, and in how many ms:
+    // each at its own pace from its last call (Pinegrap AI's call carries
+    // it on, Claude is only looked in on), the one due first goes first, so
+    // an older Claude request never holds a Pinegrap AI one up. `soon` (just
+    // asked): in 400 ms, the one not looked in on yet first. `last` is
+    // request id => the time of its last call. Null when nothing waits.
+    function listPollNext(waiting, last, now, soon) {
+        var best = null;
+
+        (waiting || []).forEach(function (r) {
+            var at = (last && last[r.id]) || 0;
+            var due = soon ? at : (at || now) + (r.agent === 'ai' ? 1500 : 12000);
+
+            if (!best || due < best.due || (due === best.due && r.id < best.req.id)) {
+                best = { req: r, due: due };
+            }
+        });
+
+        return best ? { req: best.req, delay: soon ? 400 : Math.max(0, best.due - now) } : null;
+    }
+
+    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -133,6 +154,8 @@
         setBusy: {},
         pollTimer: null,
         polling: false,
+        // Request id => when its last status call came back.
+        polled: {},
         sending: false,
         problem: '',
         syncTimer: null,
@@ -1133,8 +1156,9 @@
         return state.requests.filter(function (r) { return r && r.waiting; });
     }
 
-    // One status call at a time. For Pinegrap AI the call is what carries
-    // the request on, so the next one follows right after; Claude is only
+    // One status call at a time, for the waiting request due first
+    // (listPollNext()). For Pinegrap AI the call is what carries the
+    // request on, so the next one follows right after; Claude is only
     // looked in on.
     function poll(soon) {
         if (state.polling) {
@@ -1144,20 +1168,20 @@
         clearTimeout(state.pollTimer);
         setBusyDot();
 
-        var list = waiting();
+        var next = listPollNext(waiting(), state.polled, Date.now(), soon);
 
-        if (!list.length) {
+        if (!next) {
             return;
         }
 
-        var req = list[list.length - 1];
-        var delay = soon ? 400 : (req.agent === 'ai' ? 1500 : 12000);
+        var req = next.req;
 
         state.pollTimer = setTimeout(function () {
             state.polling = true;
 
             post('ai_status', { request_id: req.id }).then(function (resp) {
                 state.polling = false;
+                state.polled[req.id] = Date.now();
                 replace(resp.request);
 
                 if (resp.usage !== undefined) {
@@ -1176,9 +1200,10 @@
                 poll();
             }).catch(function () {
                 state.polling = false;
+                state.polled[req.id] = Date.now();
                 state.pollTimer = setTimeout(function () { poll(); }, 15000);
             });
-        }, delay);
+        }, next.delay);
     }
 
     function replace(req) {

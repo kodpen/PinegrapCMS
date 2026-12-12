@@ -81,3 +81,30 @@ function test_designer_ai_tab_list_keeps_the_reader()
 
 	pg_assert_same(array(1700, 1700, 100, 1700, 1700), $res);
 }
+
+// Several requests wait: each is looked in on at its own pace, the one due
+// first goes first, so an older Claude request never holds up a Pinegrap AI
+// one, which moves only by these calls.
+function test_designer_ai_tab_list_polls_every_waiting_request()
+{
+	$res = designer_ai_tab_list_test_node('var both = [{ id: 19, agent: "ai" }, { id: 18, agent: "claude" }];'
+		. ' function pick(list, last, now, soon) { var n = L.pollNext(list, last, now, soon); return [n.req.id, n.delay]; }'
+		. ' out = ['
+		. '  pick(both, {}, 1000, false),'
+		. '  pick(both, { 18: 1000, 19: 1000 }, 2000, false),'
+		. '  pick(both, { 18: 1000, 19: 14000 }, 14000, false),'
+		. '  pick(both, { 18: 900 }, 1000, true),'
+		. '  pick([{ id: 18, agent: "claude" }], { 18: 1000 }, 2000, false),'
+		. '  L.pollNext([], {}, 0, false)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(19, 1500), $res[0], 'Pinegrap AI first: its pace is the shorter');
+	pg_assert_same(array(19, 500), $res[1], 'Pinegrap AI again before Claude is due');
+	pg_assert_same(array(18, 0), $res[2], 'Claude once it is due, though Pinegrap AI keeps waiting');
+	pg_assert_same(array(19, 400), $res[3], 'soon: the one not looked in on yet');
+	pg_assert_same(array(18, 11000), $res[4], 'Claude alone at its own pace');
+	pg_assert_same(null, $res[5], 'nothing waits');
+}
