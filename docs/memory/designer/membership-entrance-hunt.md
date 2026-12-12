@@ -12,6 +12,8 @@ module: signin
 - On that return the classic screen drew the sign-in buttons again, which the widget never does (`designer/member-widgets-tokens-and-fields.md`); a second press only came back to the same screen. Now no buttons while the pending record lives.
 - The fifteen-minute life of the pending record is `pg_signin_membership_pending_live()` on this screen; `pg_member_activate()` and the widget keep their own copy of the same check.
 
+- An expired membership is still activated on purpose; the confirmation says it ended: `commerce/membership-expired-activation.md` (#15178).
+
 ## What read clean?
 - Member id: number and surname on file must match a contact with no account, one message for every failure (`pg_member_activate()`); the error text puts `h(MEMBER_ID_LABEL)` into an unescaped alert, which is right.
 - A repeated wrong id: the script is in `waf_sensitive_scripts()`, so posts are rate limited; the login half has the throttle and question gates.
@@ -19,5 +21,4 @@ module: signin
 - Escaping: hidden `send_to` fields, labels and prefilled values go through `h()` / `output_field()`.
 
 ## What was left, and why?
-- An expired membership (`expiration_date` in the past) can still be activated: the account opens and a membership page then refuses it with "membership could not be verified". Activation never read the date; whether it should refuse is a product question, not a fault fixed here.
 - On the Google return the address field stays editable, while the account always takes the verified address; the widget behaves the same way.
