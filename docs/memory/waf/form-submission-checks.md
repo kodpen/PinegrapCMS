@@ -16,7 +16,7 @@ description: custom_form.php protections other than the limits - order of the ch
 ## How does the fill time work?
 - `pg_form_issued` = `<time>.<32 hex>`, HMAC-SHA256 over `pg-form-issued|<time>` with `ENCRYPTION_KEY` (`pg_cf_issued_token()`). Under 3 s: "Please take a moment..."; missing, bad or over 24 h: "This form has expired...". No key: no field, no check. Checked whether or not the CAPTCHA is on.
 - Printed by `pg_cf_issued_field()` in the three renderers: `get_custom_form_screen_content.php` (standard and `$system` of custom layouts) and the designer `$form_open` in `includes/fn/widgets.php`.
-- A protected submission sent back with any error sets `$_SESSION['software']['pg_form_retry']`; the next form drawn (used once, ignored after 10 min) is signed 3 s in the past (`pg_cf_issued_time()`), so an immediate second submit is not refused as too fast.
+- Sent back with any error but "too fast" (`pg_cf_retry_noted()`), a protected submission sets `$_SESSION['software']['pg_form_retry']`; the next form drawn (used once, ignored after 10 min) is signed 3 s in the past (`pg_cf_issued_time()`), so a quick second submit passes. Before #15147 a "too fast" refusal set it too, so a script passed by posting twice.
 - Stateless by design: the token is not tied to a session, form or page and can be reused for 24 h. One harvested token plus one 3 s wait passes everywhere; it stops only the simplest scripts.
 
 ## How does StopForumSpam work now?

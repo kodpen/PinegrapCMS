@@ -8450,6 +8450,9 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     $opt_label   = defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '';
 
     pg_member_keep_designed_rules($tree, $rules_html);
+    // The sign-up asks the CAPTCHA while it is on (validate_captcha_answer()),
+    // so a design without the block gets one before its submit button.
+    if ($captcha !== '') pg_cf_ensure_section($tree, 'captcha');
     pg_cf_apply_section_bindings($tree, array(
         'captcha'        => $captcha,
         'password_rules' => $rules_html,
@@ -10292,6 +10295,9 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         'captcha' => ($cf_liveform && defined('CAPTCHA') && CAPTCHA && function_exists('get_captcha_fields'))
             ? (string)get_captcha_fields($cf_liveform) : '',
     );
+    // custom_form.php asks every visitor the CAPTCHA while it is on, so a
+    // form designed without the block gets one before its submit button.
+    if ($cf_sections['captcha'] !== '') pg_cf_ensure_section($tree_decoded, 'captcha');
     pg_cf_apply_section_bindings($tree_decoded, $cf_sections);
     if ($cf_payment['kind'] === 'step') pg_cf_insert_payment_step($tree_decoded, $cf_payment['html'], lang('Payment'));
 

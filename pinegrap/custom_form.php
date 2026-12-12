@@ -563,6 +563,7 @@ $form_fee = ($action == 'submit') ? pg_form_payment_check($liveform, (int) $_POS
 // The protections below hold every submission but staff's
 // (pg_user_has_panel_access()); saving for later writes nothing to anyone.
 $form_protected = ($action == 'submit') && !pg_user_has_panel_access();
+$form_issued = '';
 
 // A person needs a few seconds to fill a form; a script posting the moment
 // it loaded the page, or a form drawn more than a day ago, is sent back. The
@@ -696,8 +697,9 @@ if ($liveform->check_form_errors() == false) {
 }
 
 // A visitor sent back with an error has spent the fill time once; the form
-// drawn for them next is signed accordingly (pg_cf_issued_time()).
-if ($form_protected && $liveform->check_form_errors()) {
+// drawn for them next is signed accordingly (pg_cf_issued_time()), unless
+// the refusal was for posting too fast (pg_cf_retry_noted()).
+if (pg_cf_retry_noted($form_protected, $liveform->check_form_errors(), $form_issued)) {
     $_SESSION['software']['pg_form_retry'] = time();
 }
 

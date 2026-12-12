@@ -308,3 +308,51 @@ function test_form_protection_visitor_address_counted()
 		pg_assert_false(pg_cf_visitor_address_counted($ip), 'not counted: ' . $ip);
 	}
 }
+
+// A designed form whose CAPTCHA block was removed still gets one, before its
+// submit button, so a visitor can answer the question custom_form.php asks.
+function test_form_protection_captcha_section_added()
+{
+	$submit = array('type' => 'semantic', 'children' => array(), 'props' => array('tag' => 'button', 'btnType' => 'submit', 'text' => 'Send'));
+	$input = array('type' => 'semantic', 'children' => array(), 'props' => array('tag' => 'input'));
+	$tree = array('type' => 'semantic', 'props' => array(), 'children' => array(
+		$input,
+		array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array($submit)),
+	));
+
+	pg_assert_true(pg_cf_ensure_section($tree, 'captcha'), 'added');
+	pg_assert_same('captcha', $tree['children'][1]['children'][0]['props']['_bindings']['section'], 'right before the submit, in its container');
+	pg_assert_same('button', $tree['children'][1]['children'][1]['props']['tag'], 'the submit follows');
+
+	pg_assert_true(!pg_cf_ensure_section($tree, 'captcha'), 'a tree that has the section is left alone');
+	pg_assert_same(2, count($tree['children'][1]['children']), 'not added twice');
+
+	$bare = array('type' => 'semantic', 'props' => array(), 'children' => array($input));
+	pg_assert_true(pg_cf_ensure_section($bare, 'captcha'), 'no submit: added');
+	pg_assert_same('captcha', $bare['children'][1]['props']['_bindings']['section'], 'at the end of the form');
+
+	pg_cf_apply_section_bindings($bare, array('captcha' => '<div class="captcha">What is 1 + 2 ?</div>'));
+	pg_assert_contains('What is 1 + 2 ?', $bare['children'][1]['children'][0]['props']['html'], 'filled by the section binding');
+
+	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$ensure = strpos($widgets, "pg_cf_ensure_section(\$tree_decoded, 'captcha');");
+	pg_assert_true(($ensure !== false) && ($ensure < strpos($widgets, 'pg_cf_apply_section_bindings($tree_decoded, $cf_sections);')), 'the form widget adds the section before filling it');
+	$register = strpos($widgets, "if (\$captcha !== '') pg_cf_ensure_section(\$tree, 'captcha');");
+	pg_assert_true(($register !== false) && ($register < strpos($widgets, "pg_cf_apply_section_bindings(\$tree, array(\n        'captcha'        => \$captcha,")), 'the sign-up widget adds it too');
+}
+
+// Only a visitor sent back for another fault gets the next form signed the
+// minimum time ago: a post refused as too fast would otherwise be let
+// through by its own refusal on an immediate second post.
+function test_form_protection_retry_noted()
+{
+	pg_assert_true(pg_cf_retry_noted(true, true, 'ok'), 'a field error after a fill time that passed');
+	pg_assert_true(pg_cf_retry_noted(true, true, ''), 'a field error before the fill time was judged');
+	pg_assert_true(pg_cf_retry_noted(true, true, 'old'), 'an expired form: the person has waited long enough');
+	pg_assert_true(!pg_cf_retry_noted(true, true, 'fast'), 'refused as too fast: no head start for the next post');
+	pg_assert_true(!pg_cf_retry_noted(true, false, 'ok'), 'no error: nothing to note');
+	pg_assert_true(!pg_cf_retry_noted(false, true, 'ok'), 'staff or saving for later: unprotected');
+
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	pg_assert_contains("if (pg_cf_retry_noted(\$form_protected, \$liveform->check_form_errors(), \$form_issued)) {", $form, 'custom_form.php notes the retry through the rule');
+}
