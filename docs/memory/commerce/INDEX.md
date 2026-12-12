@@ -49,6 +49,7 @@
 - booking-link-page.md: The meeting link's page book_with.php (SL2): checks before reading, hold and confirm with source link, the one 404, the done card; the meeting address in the mails and the .ics
 - booking-manage.md: A customer's own booking (BK7): booking_manage.php from the mail's signed link, cancel and move within the policy window, .ics download, the my_account widget's bookings section
 - booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out [decision: decisions-made-product-25.md, decisions-made-product-64.md, decisions-made-schema-26.md]
+- booking-messages-links-hunt.md: The bug hunt of booking messages, meeting links and bookings on the Workspace calendar (2026-12-12): what it fixed, what became an issue, what read clean
 - booking-messages.md: Booking mails, SMS, .ics and reminders: booking.* events, four campaign profile actions (11.0.161), the .ics attachment, SMS kind booking, reminders by the general job without a column [decision: decisions-made-product-19.md]
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
 - booking-visitor-hunt.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
@@ -296,6 +297,8 @@
 - markets-price-lists-hunt.md: Bug hunt of markets and price lists (#15001): offers at the fixed market price, order sums read in base, Mailchimp in the order currency; what read clean, what was left
 - markets.md: Markets (11.0.286): the markets and market_countries tables, orders.market_id, the rounding codes, the Markets screen and its drawer, what a save and a delete refuse
 - measure-units-helpers.md: includes/fn/measure_units.php, the shared weight and size helpers: the site's Units reader, the typed decimal reader, the lb/in to kg/cm conversion and the unit label; who calls them
+- membership-expired-activation.md: An expired membership is still activated; the confirmation screen and the staff notice say it ended (pg_membership_ended(), the rule shared with the contact's Ended pill) [decision: here]
+- memberships-hunt.md: Bug hunt of Memberships (#15167): the job's fatal on cron, the confirmation for a signed-out visitor, the contact's Ended pill, the staff notice subject; what read clean and what was left
 - merchant-center-issues.md: Google Merchant Center product issues: when they are read, how the summary merges contexts, the System Status row
 - merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source [decision: here]
 - merchant-center.md: Google Merchant Center via the Merchant API (PR #3213): feed.php as a fetched data source, cached product issues on System Status, state in config.product_feeds
@@ -529,6 +532,7 @@
 - product-tax-rate.md: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics, line-total tax in order_items.tax_total, deprecated order_items.tax, PayPal Express tax field. [decision: decisions-made-data.md, decisions-made-product-147.md]
 - product-variants-hunt.md: Bug hunt of product variants and variant sets (2026-12-11): the designer picker's order, API price rule values and group name, the API set check left as an issue, what read clean
 - products-bulk-change-stock-bin-price.md: Change Selected (edit_products.php) and the Catalog Manager bulk edit: out_of_stock by the shared rule, binned products skipped, only real price changes reported (#4214, #4215, #4220, PR #4279)
+- products-bulk-edit-hunt.md: Bug hunt of the products list's Change Selected / Edit Selected (edit_products.php, 2026-12-12): bundles and refused location counts no longer reported as changed; what read clean, what was left
 - products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965) [decision: decisions-made-product-178.md]
 - products-list-bulk-writes.md: Products list and Catalog Manager bulk writes: bundle component refusal, restore limited to the bin, SEO stale mark, marketplace send
 - products-variant-model.md: products/product_groups access and price units, the no-separate-variant-table model and its xref tables, external API field source, and the no per-row queries list rule. [decision: decisions-made-product-26.md]
@@ -673,7 +677,7 @@
 - variant-price-rules.md: How variant prices are computed from attribute price rules (base, multiplier, delta), the fixed order and rounding, the top a rule price may reach, the single compute function and its JS preview twin.
 - variant-set-api-rows.md: POST /product-groups/variant-sets holds its variant rows against each other (#12556): every row names each attribute, no two rows share options
 - variant-set-form-template.md: Variant-set product form model: template rows on the product group, copies on each product, form_fields row shapes, pg_pb_apply_form_template rules (2026.4).
-- variant-set-member-api-hold.md: PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098): 422, module, what remains [decision: here]
+- variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains [decision: here]
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
 - verified-shipping-addresses-hunt.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
 - visitor-currency-zero-rate.md: init.php uses a visitor's chosen currency only while its exchange rate is above zero (pg_visitor_currency_row()); a 0 rate falls back to the base currency

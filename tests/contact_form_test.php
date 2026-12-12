@@ -393,3 +393,26 @@ function test_contact_form_rule_group_keeps_the_contact()
 	$quick = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/contact_list_edit.php');
 	pg_assert_contains('pg_contact_form_keeps_a_group($user, $groups, $post, $may_edit, pg_contact_form_rule_group_kept($user, pg_contact_form_rule_group_ids($contact_id), $may_edit))', $quick, 'the list\'s groups cell too');
 }
+
+function test_contact_form_membership_state_shows_an_ended_membership()
+{
+	// The Membership Access row said only the member id, so an ended
+	// membership read the same as a running one until the row was opened.
+	$none = pg_contact_form_membership_state(array('member_id' => '', 'expiration_date' => '2026-01-01'), '2026-12-12');
+	pg_assert_same(lang('No membership'), $none['line'], 'no member id');
+	pg_assert_same(null, $none['pill'], 'no pill without a membership');
+
+	$running = pg_contact_form_membership_state(array('member_id' => 'M100', 'expiration_date' => '2026-12-12'), '2026-12-12');
+	pg_assert_same('M100', $running['line'], 'the last day still runs');
+	pg_assert_same(null, $running['pill'], 'no pill while it runs');
+
+	$lifetime = pg_contact_form_membership_state(array('member_id' => 'M100', 'expiration_date' => ''), '2026-12-12');
+	pg_assert_same('M100', $lifetime['line'], 'a lifetime membership');
+
+	$ended = pg_contact_form_membership_state(array('member_id' => ' M100 ', 'expiration_date' => '2026-12-11'), '2026-12-12');
+	pg_assert_same(lang(array('string' => '{var:1}, ended on {var:2}', 'vars' => array('M100', '2026-12-11'))), $ended['line'], 'the date it ended, as the form shows it');
+	pg_assert_same(array(lang('Ended'), 'pg-tone-amber'), $ended['pill'], 'an Ended pill');
+
+	$typo = pg_contact_form_membership_state(array('member_id' => 'M100', 'expiration_date' => 'soon'), '2026-12-12');
+	pg_assert_same('M100', $typo['line'], 'a date that is not one reads as no date');
+}

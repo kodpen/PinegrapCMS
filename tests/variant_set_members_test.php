@@ -90,6 +90,23 @@ function test_variant_set_members_several_added_at_once()
 	)), 'a product already in the set is not held against itself');
 }
 
+// POST /products: a product not yet written, filed into the sets among its
+// group_ids, is held against each of them.
+function test_variant_set_members_new_product_into_sets()
+{
+	$shapes = array(
+		7 => variant_set_members_test_shape(),
+		9 => array('attributes' => array(1), 'members' => array(401 => array(1 => 12)))
+	);
+
+	pg_assert_same(array('group_id' => 7, 'fit' => array('clash' => 202)), pg_variant_set_new_product_problem(array(2 => 21, 1 => 10), $shapes), 'Red-M that 202 holds');
+	pg_assert_same(array('group_id' => 7, 'fit' => array('missing' => 2)), pg_variant_set_new_product_problem(array(1 => 11), $shapes), 'size left out');
+	pg_assert_same(array('group_id' => 7, 'fit' => array('missing' => 1)), pg_variant_set_new_product_problem(array(), $shapes), 'no options at all');
+	pg_assert_same(array('group_id' => 9, 'fit' => array('outside' => 2)), pg_variant_set_new_product_problem(array(1 => 13, 2 => 21), $shapes), 'fits the first set, size is outside the second');
+	pg_assert_same(array(), pg_variant_set_new_product_problem(array(1 => 11, 2 => 21), array(7 => $shapes[7])), 'Blue-M fits');
+	pg_assert_same(array(), pg_variant_set_new_product_problem(array(1 => 10), array()), 'no set among the groups');
+}
+
 // The screen keeps its own copy until its next PR moves it to the module:
 // both have to answer the same.
 function test_variant_set_members_same_answer_as_the_product_screen()

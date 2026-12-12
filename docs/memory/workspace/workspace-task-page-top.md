@@ -13,7 +13,7 @@ description: The task page's top (plan step TL1): cover with "Change the cover",
 - A chip opens the picker its row opened before (`valuePickers()`), under the chip line from its left edge, and saves the same way. A refusal stands under the chips.
 
 ## What does "Add" list?
-- `addTiles()`: only what the task does not hold (`tileHeld()`) and the page offers (`offers()`), in this order: Responsible people, Labels, Cover, File, Checklist, Start date, Reminder, Repeat, Estimate, Priority, Department, Tagged record, Dependency, Customer approval, Hand to an assistant. Then "This channel’s fields": `fieldTiles()`, one a field with no value.
+- `addTiles()`: only what the task does not hold (`tileHeld()`) and the page offers (`offers()`), in this order: Responsible people, Labels, Cover, File, Checklist, Start date, Reminder, Repeat, Estimate, Priority, Department, Tagged record, Dependency, Customer approval, Hand to an assistant, Time spent (TL2: its part is drawn only once time is logged, so the tile is the way in; for who may log time). Then "This channel’s fields": `fieldTiles()`, one a field with no value.
 - A value's tile opens its picker in the box's place. File opens the file chooser and adds it as "Add a file"; Checklist an "Add an item" box (`ws_task_item_add`); Tagged record, Dependency, Customer approval and Hand to an assistant open their part below and focus its first field.
 - A box 372 px wide under the chips in the drawer, tiles 44 px; a bottom sheet titled "Add to the task" on a phone, tiles 52 px.
 

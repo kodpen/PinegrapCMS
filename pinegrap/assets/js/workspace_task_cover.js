@@ -13,13 +13,20 @@
  *     "Upload a picture" and "No cover". A chosen picture is written with
  *     ws_task_cover, an uploaded one is sent as the drawer's "Add a file"
  *     sends it (ws_attach, then tagged at the end of the description).
+ *   PGWsTaskCover.drop(h, task, files, view, changed)
+ *     Files dropped on a Board card (workspace_board_channel.js): all sent
+ *     as "Add a file" sends them, the first picture chosen as the cover; the
+ *     toast's "Undo" puts back the choice the task held (ws_task_cover with
+ *     restore). dropTakes(), dropCard() and dragPicture() say which drags
+ *     and cards take one.
  *   PGWsTaskCover.floatBox(h, anchor, className, label)
  *     The floating box both open: under the card, over it when there is no
  *     room; a sheet from the bottom edge under 768 px. Esc and a press
  *     outside close it and the focus goes back where it was.
  *
  * The label picker itself is the drawer's (PGWsTaskLabels.float()). The
- * pure parts (the rows, the tiles, the toast's words) are tested in
+ * pure parts (the rows, the tiles, the toast's words, which drops are
+ * taken, what Undo stores) are tested in
  * tests/workspace_task_cover_menu_test.php. Served minified inside
  * assets/js/workspace.min.js (pg_js_bundles()); after editing run
  * `php tools/build_js.php`.
@@ -91,11 +98,76 @@
     }
 
     // The toast after a choice: what happened, and where to show covers
-    // again while "Show covers" is off.
+    // again while "Show covers" is off. A dropped file that is not a
+    // picture ('file', 'files') leaves the cover alone.
     function toastText(t, kind, number, hidden) {
+        if ((kind === 'file') || (kind === 'files')) {
+            return t((kind === 'files') ? 'cv_files_added' : 'cv_file_added', number || '');
+        }
+
         var words = (kind === 'removed') ? t('cv_removed') : ((kind === 'changed') ? t('cv_changed') : t('cv_added', number || ''));
 
         return hidden && (kind !== 'removed') ? words + ' ' + t('cv_hidden') : words;
+    }
+
+    // ── A file dropped on a card: the pure parts ─────────────────────────
+
+    // Only files dragged from the computer; a card being moved keeps the
+    // columns' drop places. types is an array or a DOMStringList.
+    function dropTakes(types, moving) {
+        if (moving || !types) {
+            return false;
+        }
+
+        if (typeof types.contains === 'function') {
+            return !!types.contains('Files');
+        }
+
+        return Array.prototype.indexOf.call(types, 'Files') !== -1;
+    }
+
+    // Which cards take a drop: a task the reader may change, on the
+    // channel's own Board (not a source's: a workflow table's rows, My
+    // Tasks), in a channel they may write to, not on a phone, and not while
+    // its last drop is still on its way.
+    function dropCard(item, board) {
+        board = board || {};
+
+        return !!(item && (item.kind === 'task') && item.can_edit && board.can_post && !board.source && !board.phone && !board.busy);
+    }
+
+    // While dragging only the files' types are known: a picture among them
+    // shows the cover place, else the foot line. SVG is not a picture.
+    function dragPicture(items) {
+        return Array.prototype.some.call(items || [], function (item) {
+            return !!item && (item.kind === 'file') && /^image\/(jpeg|pjpeg|png|gif|webp|avif)$/i.test(String(item.type || ''));
+        });
+    }
+
+    // Every dropped file is added; the first picture becomes the cover.
+    function dropPlan(files) {
+        var cover = -1;
+        var count = 0;
+
+        Array.prototype.forEach.call(files || [], function (file, index) {
+            if (file && isPicture(file.name)) {
+                count++;
+
+                if (cover === -1) {
+                    cover = index;
+                }
+            }
+        });
+
+        return { cover: cover, pictures: count };
+    }
+
+    // What "Undo" stores: the choice the task held before the drop, a
+    // chosen picture, 0 (the first picture shows) or -1 (none).
+    function undoValue(before) {
+        var value = parseInt(before && before.cover_file_id, 10);
+
+        return isNaN(value) ? 0 : value;
     }
 
     // ── The floating box ─────────────────────────────────────────────────
@@ -196,6 +268,28 @@
 
     // ── Choosing the cover ───────────────────────────────────────────────
 
+    // One file sent as the drawer's "Add a file" sends it: to the task's
+    // channel with the task's tag for words. Resolves to the new file's id,
+    // 0 when none came back; started() is handed the request (to abort it).
+    function attach(h, current, taskId, file, onProgress, started) {
+        var request = h.apiUpload('ws_attach', { channel_id: current.channel.id, name: file.name, body: '<#task:' + taskId + '>' }, file, file.name, onProgress);
+
+        if (started) {
+            started(request);
+        }
+
+        return request.done.then(function (data) {
+            return data.file_id || 0;
+        });
+    }
+
+    // The description with the new files' tags at its end.
+    function withTags(description, ids) {
+        var text = String(description || '').replace(/\s+$/, '');
+
+        return text + (text ? '\n' : '') + ids.map(function (id) { return '<#file:' + id + '>'; }).join('\n');
+    }
+
     function coversHidden() {
         return document.documentElement.classList.contains('ws-covers-off');
     }
@@ -244,6 +338,14 @@
         });
     }
 
+    // Chooses a new picture as the cover, unless the card shows it already
+    // (a press on the cover shown would take it off).
+    function makeCover(h, taskId, fileId) {
+        return h.api('ws_task_get', { task_id: taskId }).then(function (got) {
+            return (tiles(got.task.files).cover === fileId) ? true : h.api('ws_task_cover', { task_id: taskId, file_id: fileId });
+        });
+    }
+
     // Sent as the drawer's "Add a file" sends it: to the channel with the
     // task's tag for words, then tagged at the end of the description; then
     // chosen, unless the card shows it already (a press on the cover shown
@@ -276,21 +378,20 @@
             }
 
             had = !tiles(current.files).none || !!current.cover;
-            request = h.apiUpload('ws_attach', { channel_id: current.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
-                card.progress(loaded, total);
-            });
 
-            return request.done.then(function (data) {
+            return attach(h, current, task.id, file, function (loaded, total) {
+                card.progress(loaded, total);
+            }, function (started) {
+                request = started;
+            }).then(function (fileId) {
                 card.remove();
 
-                if (!data.file_id) {
+                if (!fileId) {
                     return null;
                 }
 
-                var text = String(current.description || '').replace(/\s+$/, '');
-
-                return tagFile(h, task.id, text + (text ? '\n' : '') + '<#file:' + data.file_id + '>', false).then(function (saved) {
-                    return saved ? data.file_id : null;
+                return tagFile(h, task.id, withTags(current.description, [fileId]), false).then(function (saved) {
+                    return saved ? fileId : null;
                 });
             });
         }).then(function (fileId) {
@@ -298,15 +399,7 @@
                 return null;
             }
 
-            return h.api('ws_task_get', { task_id: task.id }).then(function (got) {
-                var now = tiles(got.task.files);
-
-                if (now.cover === fileId) {
-                    return true;
-                }
-
-                return h.api('ws_task_cover', { task_id: task.id, file_id: fileId });
-            }).then(function () {
+            return makeCover(h, task.id, fileId).then(function () {
                 say(h, had ? 'changed' : 'added', task);
                 changed();
             });
@@ -318,6 +411,105 @@
             } else {
                 h.fail(error);
             }
+        });
+    }
+
+    // Files dropped on a Board card: each sent as "Add a file" sends it,
+    // all tagged in one save of the description; the first picture becomes
+    // the cover, and the toast's "Undo" stores the choice the task held
+    // before (the files stay on the task). view draws the card's part:
+    // start(picture or null), progress(loaded, total), end().
+    function drop(h, task, files, view, changed) {
+        var max = (h.boot().upload || {}).max || 0;
+        var list = Array.prototype.slice.call(files || []).filter(function (file) {
+            if (max && (file.size > max)) {
+                h.toast(file.name + ': ' + h.t('file_too_large', Math.floor(max / 1048576)), 'danger');
+                return false;
+            }
+
+            return true;
+        });
+
+        if (!list.length) {
+            view.end();
+            return;
+        }
+
+        var plan = dropPlan(list);
+        var total = list.reduce(function (sum, file) { return sum + (file.size || 0); }, 0);
+        var sent = 0;
+        var before = null;
+
+        view.start(plan.cover >= 0 ? list[plan.cover] : null);
+
+        h.api('ws_task_get', { task_id: task.id }).then(function (got) {
+            var current = got.task;
+            var ids = [];
+            var coverId = 0;
+
+            if (!current || !current.channel) {
+                throw new Error(h.t('error_generic'));
+            }
+
+            before = current;
+
+            // One after another, so the bar reads the whole drop.
+            return list.reduce(function (chain, file, index) {
+                return chain.then(function () {
+                    return attach(h, current, task.id, file, function (loaded) {
+                        view.progress(sent + loaded, total);
+                    }).then(function (fileId) {
+                        sent += file.size || 0;
+
+                        if (fileId) {
+                            ids.push(fileId);
+
+                            if (index === plan.cover) {
+                                coverId = fileId;
+                            }
+                        }
+                    });
+                });
+            }, Promise.resolve()).then(function () {
+                if (!ids.length) {
+                    return null;
+                }
+
+                return tagFile(h, task.id, withTags(current.description, ids), false).then(function (saved) {
+                    return saved ? { cover: coverId, count: ids.length } : null;
+                });
+            });
+        }).then(function (done) {
+            if (!done) {
+                view.end();
+                return null;
+            }
+
+            if (!done.cover) {
+                view.end();
+                h.toast(toastText(h.t, (done.count > 1) ? 'files' : 'file', task.number || ''), 'success');
+                changed();
+                return null;
+            }
+
+            return makeCover(h, task.id, done.cover).then(function () {
+                var restore = undoValue(before);
+
+                view.end();
+                h.toast(toastText(h.t, 'added', task.number || '', coversHidden()), 'success', {
+                    label: h.t('cv_undo'),
+                    delay: 6000,
+                    onClick: function () {
+                        h.api('ws_task_cover', { task_id: task.id, file_id: restore, restore: 1 }).then(function () {
+                            changed();
+                        }).catch(h.fail);
+                    }
+                });
+                changed();
+            });
+        }).catch(function (error) {
+            view.end();
+            h.fail(error);
         });
     }
 
@@ -431,6 +623,12 @@
         tiles: tiles,
         toastText: toastText,
         isPicture: isPicture,
+        dropTakes: dropTakes,
+        dropCard: dropCard,
+        dragPicture: dragPicture,
+        dropPlan: dropPlan,
+        undoValue: undoValue,
+        drop: drop,
         open: openCover,
         floatBox: floatBox,
         close: function () { close(true); }

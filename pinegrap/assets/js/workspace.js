@@ -8809,6 +8809,7 @@
 
             self.task = task;
             self.refsChanged = null;
+            self.notesDrawn = null;
             // Records only: the people on the task have their own field.
             self.refs = (task ? task.refs : (defaults.refs || [])).filter(function (ref) {
                 return !ref.token || ref.token.indexOf('<#') === 0;
@@ -9515,6 +9516,13 @@
 
         drawNotes: function (task) {
             var self = this;
+
+            // The read page draws its notes itself (workspace_task_read.js).
+            if (self.notesDrawn) {
+                self.notesDrawn(task);
+                return;
+            }
+
             var box = clear(self.notesBox);
             var head = el('div', 'ws-task-notes-head');
 
@@ -25502,8 +25510,15 @@
             var depth = 0;
             var overlay = null;
 
+            // Files over the Board's columns are its own: a card takes them
+            // (PGWsChannelBoard.takesFiles(), workspace-board-file-drop.md).
             function hasFiles(event) {
                 var types = event.dataTransfer ? Array.prototype.slice.call(event.dataTransfer.types || []) : [];
+
+                if (window.PGWsChannelBoard && window.PGWsChannelBoard.takesFiles && window.PGWsChannelBoard.takesFiles(event.target)) {
+                    return false;
+                }
+
                 return types.indexOf('Files') !== -1;
             }
 
@@ -37902,6 +37917,9 @@
             // box opened from its rows stands by (taskMenu()).
             menuSource: function (node) { ctxSource = node; },
             taskMenu: taskMenu,
+            // The helpers PGWsTaskCover works with (a file dropped on a
+            // Board card).
+            readHelpers: readHelpers,
             moveTask: moveTask,
             askSeries: askSeries,
             scheduledList: scheduledList,

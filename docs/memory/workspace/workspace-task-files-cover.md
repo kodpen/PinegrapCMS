@@ -9,7 +9,7 @@ module: ws_task_files
 - A file deleted since it was tagged is left out; a file the reader may not open is listed without its link (`ws_refs_resolve()` decides, as for "Tagged records").
 
 ## What does the task drawer show?
-- The fold row "Files" before "Tagged records" with the count, its cards, their "⋯" menu and "Add a file": `workspace-task-files-card.md`.
+- The part "Files" before "Tagged records" with the count, its tiles, their "⋯" menu and "Add": `workspace-task-files-card.md`.
 
 ## How is the cover chosen?
 - `ws_tasks.cover_file_id` INT (2026.11.0, 11.0.309; owner approved 2026-12-04): a tagged file id once chosen, 0 by itself, -1 none.

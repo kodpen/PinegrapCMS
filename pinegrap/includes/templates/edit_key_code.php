@@ -39,7 +39,7 @@ if (!defined('PG_INIT_LOADED')) {
                     <div class="col-12 lg:col-8 2xl:col-9 order-1">
                         <div class="card mb-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">
-                                <?=lang('Main Informations')?>
+                                <?=lang('Key code and offer code')?>
                             </h2>
                             <div class="card-body pt-0">
                                 <div class="row">

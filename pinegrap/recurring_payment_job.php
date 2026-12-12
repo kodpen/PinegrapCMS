@@ -43,6 +43,13 @@ if (!defined('PG_CRON_DISPATCH')) {
 // A job also when a signed-in manager opens it: its contact lines name no one.
 pg_audit_as_job(true);
 
+// Read by the render path (a custom form's send_to) of the receipts and the
+// disabled profile's e-mail page; a run from cron has no request, so
+// init.php defined none and such a page stopped the job.
+if (!defined('REQUEST_URL')) {
+    define('REQUEST_URL', defined('PATH') ? PATH : '/');
+}
+
 // Subscriptions run by the store through a payment driver (iyzico, Stripe):
 // the due ones are charged and each paid renewal becomes an order
 // (includes/fn/subscription_renewal.php). First, so a legacy gateway that

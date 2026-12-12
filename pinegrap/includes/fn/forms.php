@@ -1196,6 +1196,49 @@ function get_registration_confirmation_screen($host = null)
     return $output;
 }
 /**
+ * Whether a membership's expiration date has passed. The date may be stored
+ * (Y-m-d) or as a panel form shows it (pg_date_input_iso()); the last day
+ * still counts, and no date, 0000-00-00 or text that is no date is a
+ * lifetime membership. Pure.
+ *
+ * @param mixed  $expiration_date the contact's expiration_date
+ * @param string $today           the site's date, Y-m-d
+ * @return bool
+ */
+function pg_membership_ended($expiration_date, $today)
+{
+    $iso = pg_date_input_iso($expiration_date);
+
+    return ($iso !== '') && ($iso < (string) $today);
+}
+
+/**
+ * The line the membership confirmation (the visitor's screen and the staff
+ * notice) adds when the activated membership has already ended: the account
+ * opens, but member pages refuse it until the membership is renewed. ''
+ * while the membership runs, for a lifetime one, or with no member id.
+ * Pure but for lang().
+ *
+ * @param string $member_id       the contact's member id
+ * @param mixed  $expiration_date the contact's expiration_date (Y-m-d)
+ * @param string $today           the site's date, Y-m-d
+ * @return string HTML
+ */
+function pg_membership_confirmation_ended_notice($member_id, $expiration_date, $today)
+{
+    if ((trim((string) $member_id) === '') || !pg_membership_ended($expiration_date, $today)) {
+        return '';
+    }
+
+    $date = prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false);
+
+    return '<p>' . h(lang(array(
+        'string' => 'The account is open, but its membership ended on {var:1}. Member pages stay closed until the membership is renewed.',
+        'vars'   => $date))) . '</p>
+        ';
+}
+
+/**
  * The membership confirmation screen.
  *
  * @param string|null $host host of the default content's "Continue" link;

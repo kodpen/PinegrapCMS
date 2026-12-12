@@ -129,3 +129,22 @@ function test_settings_refused_field_in_a_drawer_opens_it()
 	pg_assert_contains('window.pgUI.drawer.show(drawer).then(show);', $js);
 	pg_assert_contains('control.reportValidity();', $js);
 }
+
+function test_settings_restore_raises_a_native_change()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	$start = strpos($js, 'window.pgSettingsRestore = function (form, data)');
+	$restore = substr($js, $start, strpos($js, "\n};\n", $start) - $start);
+
+	// A card that opens its parts from a native listener (the Backups card's
+	// remote destination, addEventListener("change")) never heard jQuery's
+	// trigger('change'): after a refused save with S3 chosen, the select
+	// showed it while the bucket and key fields marked in error stayed hidden.
+	// A native event reaches both kinds of listener.
+	pg_assert_contains("control.dispatchEvent(new Event('change', { bubbles: true }));", $restore, 'a restored select or box raises a native change');
+	pg_assert_true(strpos($restore, "\$(control).trigger('change')") === false, 'not a jQuery-only change');
+
+	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.php');
+	pg_assert_contains('type.addEventListener("change", sync);', $card, 'the Backups card listens natively');
+}

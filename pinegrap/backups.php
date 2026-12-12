@@ -84,10 +84,11 @@ foreach ($directory as $backup_number => $backup_folder) {
 		'cells' => array(
 			// The marks stand before the name: a long name is cut with an
 			// ellipsis at the cell's width, and marks after it were cut too.
-			'name' => pg_list_cell('<span class="badge rounded-pill ' . ($backup_is_archive ? 'theme-primary' : 'theme-secondary') . ' me-1">' . ($backup_is_archive ? lang('Archive') : lang('Folder')) . '</span>' . ($backup_incomplete ? '
+			// The Excel file takes the bare name, not the badges' words.
+			'name' => pg_list_cell_export(pg_list_cell('<span class="badge rounded-pill ' . ($backup_is_archive ? 'theme-primary' : 'theme-secondary') . ' me-1">' . ($backup_is_archive ? lang('Archive') : lang('Folder')) . '</span>' . ($backup_incomplete ? '
 				<span class="badge rounded-pill theme-warning me-1" title="' . h(lang('This folder holds no complete backup and cannot be restored.')) . '">' . lang('Incomplete') . '</span>' : '') . '
 				' . h($backup_folder),
-				'align-middle', array('data-pg-sort-value' => $backup_folder)),
+				'align-middle', array('data-pg-sort-value' => $backup_folder)), 'text', $backup_folder),
 			'last_modified' => pg_list_cell_export(pg_list_cell('<time datetime="' . date('c', $backup_time) . '">' . h(get_absolute_time(array('timestamp' => $backup_time, 'format' => 'plain_text'))) . '</time>',
 				'align-middle', array('data-pg-sort-value' => $backup_time)), 'datetime', pg_list_export_time($backup_time)),
 			'size' => pg_list_cell(h(convert_bytes_to_string($backup_size, 2)), 'align-middle', array('data-pg-sort-value' => $backup_size)),
@@ -153,7 +154,10 @@ if (!$_POST && $backup_s3_on) {
 	                                    </tr>';
 			}
 
+			// The wrapper scrolls the table inside the card on a phone, where
+			// .pg-card-table keeps its readable width.
 			$output_remote_body = '
+	                            <div class="table-responsive">
 	                            <table class="table table-hover mb-0 pg-card-table">
 	                                <thead>
 	                                    <tr>
@@ -165,7 +169,8 @@ if (!$_POST && $backup_s3_on) {
 	                                </thead>
 	                                <tbody>' . $output_remote_rows . '
 	                                </tbody>
-	                            </table>' . ($remote_archives['truncated'] ? '
+	                            </table>
+	                            </div>' . ($remote_archives['truncated'] ? '
 	                            <div class="p-5 form-text">' . lang('Only the first 2,000 objects of the bucket were read.') . '</div>' : '');
 		}
 	}

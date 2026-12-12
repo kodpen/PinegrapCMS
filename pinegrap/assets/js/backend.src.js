@@ -16469,9 +16469,12 @@ window.pgSettingsRestore = function (form, data) {
             }
         });
 
-        // A box or a list that opens part of a card does so on change.
+        // A box or a list that opens part of a card does so on change. A
+        // native event: jQuery's trigger('change') reaches only handlers
+        // bound through jQuery, and a card listening with addEventListener
+        // (the Backups card's destination) kept the wrong fields shown.
         changed.forEach(function (control) {
-            $(control).trigger('change');
+            control.dispatchEvent(new Event('change', { bubbles: true }));
         });
     }
 

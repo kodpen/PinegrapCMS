@@ -736,3 +736,43 @@ JS
 
 	pg_assert_same(array('card' => 'card', 'removed' => 'switch', 'none' => 'switch'), $result, 'focus goes back to the card button that opened the sheet');
 }
+
+// The details panel copies the row's buttons by their markup, so the
+// question a row button asks (data-confirm-content, bound at page load in
+// backend.src.js) never reached the copy: Delete in the Backup Manager's
+// panel removed a backup unasked. The panel asks it itself.
+function test_list_table_js_details_copy_asks_the_question()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+function button(question, classes) {
+    return {
+        getAttribute: function (name) { return (name === 'data-confirm-content') ? question : null; },
+        classList: { contains: function (c) { return (classes || '').split(' ').indexOf(c) !== -1; } }
+    };
+}
+function event() { return { stopped: false, preventDefault: function () { this.stopped = true; } }; }
+var asked = [];
+var host = { pgConfirmClick: function (el, e) { asked.push('panel'); e.preventDefault(); return false; } };
+var plain = { confirm: function (q) { asked.push('browser:' + q); return false; } };
+var e1 = event(), e2 = event(), e3 = event(), e4 = event();
+var out = [
+    T.detailsAsk(button('Delete the backup x permanently?'), e1, host), e1.stopped,
+    T.detailsAsk(button(''), e2, host), e2.stopped,
+    T.detailsAsk(button('Remove?', 'btn no-submit'), e3, host), e3.stopped,
+    T.detailsAsk(button('Delete?'), e4, plain), e4.stopped
+];
+console.log(JSON.stringify({ out: out, asked: asked }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, true, true, false, true, false, false, true), $result['out']);
+	pg_assert_same(array('panel', 'browser:Delete?'), $result['asked']);
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
+	pg_assert_contains("actions.querySelectorAll('[data-confirm-content]')", $js, 'the panel binds its copies');
+}

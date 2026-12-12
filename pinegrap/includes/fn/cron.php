@@ -1799,3 +1799,23 @@ function pg_cron_job_active($name)
 
     return true;
 }
+
+/**
+ * The dispatchable jobs whose own config gate keeps them from working
+ * (pg_cron_job_active()): the dispatcher passes them over and their script
+ * ends at once, so they record no run. The stopped-job checks leave them out.
+ *
+ * @return array<int,string>
+ */
+function pg_cron_inactive_jobs()
+{
+    $inactive = array();
+
+    foreach (pg_cron_jobs() as $name => $job) {
+        if (!empty($job['dispatch']) && !pg_cron_job_active($name)) {
+            $inactive[] = $name;
+        }
+    }
+
+    return $inactive;
+}

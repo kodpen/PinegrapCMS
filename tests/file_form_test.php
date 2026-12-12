@@ -49,7 +49,7 @@ function test_file_form_screens_use_the_cards()
 	pg_assert_contains('class="dropzone"', $add, 'dropzone stays in the upload screen');
 
 	pg_assert_contains("pg_design_file_form_access_card(select_folder(\$row['folder']), array('design' => (\$user['role'] <= 1), 'design_checked' => (\$design == 1)))", $edit, 'edit folder card');
-	pg_assert_contains("pg_design_file_form_description_card(\$row['description'])", $edit, 'edit description card');
-	pg_assert_contains('id="name" class="form-control', $edit, 'rename stays in the edit screen');
+	pg_assert_contains("pg_design_file_form_description_card(\$row['description'], false, \$file_name)", $edit, 'edit name and description card');
+	pg_assert_false(strpos($edit, 'id="name"') !== false, 'edit_file.php draws no name box itself');
 	pg_assert_contains('db_q("DELETE FROM files WHERE id = ?"', $edit, 'delete stays in the edit screen');
 }

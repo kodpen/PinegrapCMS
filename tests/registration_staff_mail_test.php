@@ -41,17 +41,20 @@ function test_registration_staff_mail_notices_use_setting_and_staff_language()
 	// The sign-up notice is shared with signin.php, so it has a function of
 	// its own; the membership one stays inside pg_member_activate().
 	$notices = array(
-		'REGISTRATION_EMAIL_ADDRESS' => array('get_registration_confirmation_screen(HOSTNAME_SETTING)', 'function pg_member_registration_notice(', "\n}\n"),
-		'MEMBERSHIP_EMAIL_ADDRESS' => array('get_membership_confirmation_screen(HOSTNAME_SETTING)', 'if (MEMBERSHIP_EMAIL_ADDRESS) {', '$form->remove();'),
+		'REGISTRATION_EMAIL_ADDRESS' => array('get_registration_confirmation_screen(HOSTNAME_SETTING)', 'function pg_member_registration_notice(', "\n}\n", 'Registration Confirmation'),
+		// A membership activation is named as one: under the registration
+		// subject the membership mailbox could not tell the two apart.
+		'MEMBERSHIP_EMAIL_ADDRESS' => array('get_membership_confirmation_screen(HOSTNAME_SETTING)', 'if (MEMBERSHIP_EMAIL_ADDRESS) {', '$form->remove();', 'Membership Confirmation'),
 	);
 
 	foreach ($notices as $constant => $notice) {
-		list($body, $from, $to) = $notice;
+		list($body, $from, $to, $subject) = $notice;
 		$part = registration_staff_mail_part('includes/fn/auth.php', $from, $to);
 
 		pg_assert_contains('pg_staff_lang(function ()', $part, $constant . ' built in the software language');
 		pg_assert_contains($body, $part, $constant . ' body on the site host');
-		pg_assert_true(strpos($part, 'pg_staff_lang(') < strpos($part, "lang('Registration Confirmation')"), $constant . ' subject inside the builder');
+		pg_assert_contains("lang('" . $subject . "')", $part, $constant . ' subject');
+		pg_assert_true(strpos($part, 'pg_staff_lang(') < strpos($part, "lang('" . $subject . "')"), $constant . ' subject inside the builder');
 		pg_assert_true(strpos($part, 'pg_staff_lang(') < strpos($part, $body), $constant . ' body inside the builder');
 	}
 }

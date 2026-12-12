@@ -474,9 +474,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // "Save and test the connection": the settings above are stored first, so
     // the test reads exactly what the next automatic backup will use. A small
     // file is sent under a fixed name, so repeated tests replace one another
-    // on the remote side instead of piling up. The outcome is a notice either
-    // way: the settings dialog carries notices and errors, not warnings, and
-    // an error would mark the save itself as refused.
+    // on the remote side instead of piling up. A refusal is a warning: the
+    // settings were saved all the same, which an error would deny, and a
+    // notice put it in the green "saved" box beside "Site Settings saved.".
     if (post_value('backup_remote_test') && function_exists('pg_backup_settings_ready') && pg_backup_settings_ready()) {
 
         pg_backup_settings(true);
@@ -511,26 +511,28 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             if ($backup_test_result['ok']) {
                 $liveform->add_notice(lang('The remote backup destination accepted the test file.'));
             } else {
-                $liveform->add_notice(lang(array('string' => 'The remote backup destination refused the test file: {var:1}', 'vars' => array(h($backup_test_result['error'])))));
+                $liveform->add_warning(lang(array('string' => 'The remote backup destination refused the test file: {var:1}', 'vars' => array(h($backup_test_result['error'])))));
             }
         }
     }
 
     // Storage: written after the rest of the category, then "Save and test"
-    // reads exactly what was stored. The outcome is a notice either way, as
-    // for the backup test.
+    // reads exactly what was stored. A failure is a warning, as for the
+    // backup test: the rest of the category was saved.
     if ($object_storage_new !== null) {
 
         if (!pg_os_settings_save($object_storage_new, $object_storage_on, USER_ID)) {
-            $liveform->add_notice(lang('This site has no encryption key, so the storage settings were not saved.'));
+            $liveform->add_warning(lang('This site has no encryption key, so the storage settings were not saved.'));
         } elseif (post_value('object_storage_test')) {
 
             $object_storage_test = pg_os_test(pg_os_settings());
             pg_os_health_test_save($object_storage_test, time());
 
-            $liveform->add_notice($object_storage_test['ok']
-                ? lang('The storage accepted, returned and deleted the test file.')
-                : lang(array('string' => 'The storage test failed: {var:1}', 'vars' => array(h($object_storage_test['message'])))));
+            if ($object_storage_test['ok']) {
+                $liveform->add_notice(lang('The storage accepted, returned and deleted the test file.'));
+            } else {
+                $liveform->add_warning(lang(array('string' => 'The storage test failed: {var:1}', 'vars' => array(h($object_storage_test['message'])))));
+            }
         }
 
         // The Files buttons, after the settings they work with were saved.

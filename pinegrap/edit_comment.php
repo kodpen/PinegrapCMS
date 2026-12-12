@@ -653,8 +653,10 @@ if (!$_POST) {
         if ($comment_kind === 'question') {
             $answer_saved = pg_product_question_answer_save($comment_id, $liveform->get_field_value('question_answer'), (int) $user['id'], (string) ($user['username'] ?? ''));
 
-            // The asker hears of a new answer once.
-            if ($answer_saved === 'added') {
+            // The asker hears of a new answer once: here when the question
+            // was already published; a question published in this save is
+            // mailed with its answer by pg_comment_form_after_save().
+            if (($answer_saved === 'added') && ((string) $row['published'] === '1')) {
                 pg_product_question_answer_mail($comment_id);
             }
 
