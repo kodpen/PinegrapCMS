@@ -19,6 +19,7 @@
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
+- assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
 - assistant-page-conversation.md: The Studio Assistant remembers the page's conversation (#15123): 6 turns in full, 20 as lines, the 12,000-character block, Context's Conversation, "New conversation" [decision: here]
 - assistant-recipes.md: The recipes (SA12, #15257): six sub-topics of the guide's designer topic, read over guide_read and by the Assistant's read_recipe; the start's link lists them
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab (SA9c): the quiet row above the oldest card, ai_earlier loads the 10 requests before it, the row stays while more are left, dividers drawn in place

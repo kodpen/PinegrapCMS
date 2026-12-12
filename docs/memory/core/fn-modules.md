@@ -184,6 +184,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer_ai_check`: [[studio-assistant-check]]
 - `designer_ai_console`: [[agent-browser-wait]], [[designer-console-assistant]]
 - `designer_ai_details`: [[studio-assistant-details]]
+- `designer_ai_fix`: [[assistant-fix-found]]
 - `designer_ai_permission`: [[studio-assistant-permission]]
 - `designer_ai_picture`: [[assistant-draw-picture]]
 - `designer_ai_place`: [[studio-assistant-replace-place]]
