@@ -7932,6 +7932,12 @@ function change_page_type(page_type) {
 
     pg_page_row('layout_type_row', check_if_page_type_supports_layout(page_type));
 
+    // The named groups of a type's settings (Express Order's "Cart and
+    // Products") show with that type's rows only.
+    document.querySelectorAll('.pg-page-type-group').forEach(function (group) {
+        group.classList.toggle('d-none', group.getAttribute('data-pg-type-group') !== page_type);
+    });
+
     // The type the page was saved with, for the "Save & Continue" check below.
     var picker = document.getElementById('page_type');
     var original_page_type = picker ? picker.getAttribute('data-original-type') : '';

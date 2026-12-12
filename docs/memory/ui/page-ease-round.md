@@ -1,6 +1,6 @@
 ---
 name: page-ease-round
-description: Create Page and Edit Page ease round (ER2, #15031): what stopped a first-time user, how the type choice reads now, the card names, what was left for a second round
+description: Create Page and Edit Page ease rounds (ER2, ES10, #15031): what stopped a first-time user, the type groups, card and group names, Layout Type under Advanced, one-line SEO help, what is left
 ---
 
 ## What stopped the job?
@@ -22,9 +22,15 @@ description: Create Page and Edit Page ease round (ER2, #15031): what stopped a 
 ## What pins it?
 - `tests/page_screen_field_names_test.php`: the literal posted names of the three files, unchanged. `tests/page_type_lines_test.php`: a line a type, on the picker, swapped by the script; the card names.
 
-## What was left for a second round?
-- The grouping of `select_page_type()` (shared with the Pages list quick edit): "Miscellaneous" could split into sign-in pages and site pages.
+## What did the second round (ES10) change?
+- Use first: make a Login page, then an Express Order page. Sign-in pages hid in "Miscellaneous" among Error and Search Results; Express Order was 21 rows in one 1,724 px list (2,434 px at 390); Layout Type stood first for every type; SEO help ran up to 147 px a field at 390.
+- `select_page_type()` (`includes/fn/forms.php`, also the Pages list quick edit): "Site Pages" (E-mail a Friend, Error, Folder View, Photo Gallery, Search Results) and "Sign-In Pages" (Login, Logout, Forgot/Set/Change Password). Values and rights unchanged.
+- Express Order's groups: Cart and Products (offer code moved up here), Checkout Fields, Payment and Account, Buttons, Hook Code, After the Order. Shopping Cart's: Cart and Products, Buttons, Hook Code, After the Cart.
+- A group is a heading row `pg_page_form_type_group()` with `data-pg-type-group`; `change_page_type()` shows only the chosen type's.
+- Layout Type stands last in the card, in `pg_sub_fold()` "Advanced" with its value as the state; a Custom layout opens it.
+- SEO: nofollow, canonical, noarchive and snippet help is one line; the old text stays under "How does this work?" (`pg_page_form_seo_help()`).
+- Pinned by `tests/page_type_groups_test.php` and `tests/page_screen_field_names_test.php`.
+
+## What is still left?
 - A starting-point sheet of choice cards (`screen-composition-rules.md`) instead of a select, for a new page.
-- Layout Type (System/Custom) stands first in Page Type Settings; few people change it, so it could fold under "Advanced".
-- The long SEO help texts (canonical address, noarchive, snippet length) are over one line each.
-- Express Order and Shopping Cart settings are long single lists with no groups.
+- Order Preview and other checkout types' long lists have no groups yet.
