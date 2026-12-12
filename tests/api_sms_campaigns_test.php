@@ -112,3 +112,17 @@ function test_api_sms_campaigns_list_loads_its_module()
 
 	pg_assert_true(($start !== false) && ($require !== false) && ($ready !== false) && ($require < $ready), 'required above the readiness check');
 }
+
+// The payload's id names a row of either table: an SMS campaign's id is not
+// an e-mail campaign's, so the field must not send an SMS id to
+// GET /campaigns/{id}, which answers with another campaign or 404.
+function test_campaign_sent_payload_names_both_tables()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_payloads.php');
+
+	$payloads = api_webhook_event_payloads_site();
+	$id = $payloads['campaign.sent']['fields']['id'][1];
+
+	pg_assert_contains('GET /campaigns/{id}', $id);
+	pg_assert_contains('GET /campaigns/sms', $id);
+}

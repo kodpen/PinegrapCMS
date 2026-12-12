@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/sms/netgsm.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function sms_test_app()
 {
@@ -1130,4 +1131,24 @@ function test_sms_connections_clears_the_form_after_the_page()
 	pg_assert_true($cleared > strpos($source, 'connections_figma_page($page, $is_manager, $can_seal, $liveform)'), 'after the Figma page');
 	pg_assert_true($cleared < strpos($source, 'pg_connections_back_due($back, $back_done, $back_state)'), 'before the return to the card');
 	pg_assert_contains('pg_sms_settings_page_fields($id, $liveform)', $source);
+}
+
+// A due service message (a sign-in code, an order message) is sent before
+// any due marketing message: a campaign queues thousands at once, and the
+// run sends ten a tick, so in queue order a code queued after a campaign
+// waited hours behind it and expired.
+function test_sms_queue_service_messages_go_before_marketing()
+{
+	$lanes = pg_sms_queue_lanes();
+
+	pg_assert_same(array("(kind <> 'marketing')", "(kind = 'marketing')"), $lanes);
+
+	$run = pg_test_function_source('pg_sms_queue_run');
+	pg_assert_contains('pg_sms_queue_next_id()', $run);
+	pg_assert_true(strpos($run, 'ORDER BY send_after, id') === false, 'the run picks no row in plain queue order');
+
+	$next = pg_test_function_source('pg_sms_queue_next_id');
+	pg_assert_contains('pg_sms_queue_lanes()', $next);
+	pg_assert_contains("(status = 'queued')", $next);
+	pg_assert_contains('(send_after <= UNIX_TIMESTAMP())', $next);
 }

@@ -1419,6 +1419,47 @@ function pg_sms_queue_outcome($row, $send, $now)
 }
 
 /**
+ * The order in which due messages are taken, one SQL condition on
+ * sms_outbox.kind each: every service message before any marketing one. A
+ * campaign queues one message per number at once and a run sends only a few,
+ * so in plain queue order a sign-in code or an order message queued after a
+ * campaign waited behind all of it and expired. Pure.
+ *
+ * @return array conditions, first lane first
+ */
+function pg_sms_queue_lanes()
+{
+    return array("(kind <> 'marketing')", "(kind = 'marketing')");
+}
+
+/**
+ * The next due message to send: the oldest of the first lane
+ * (pg_sms_queue_lanes()) that has one.
+ *
+ * @return int sms_outbox id, 0 when nothing is due
+ */
+function pg_sms_queue_next_id()
+{
+    foreach (pg_sms_queue_lanes() as $lane) {
+        $id = (int) db_value(
+            "SELECT id
+            FROM sms_outbox
+            WHERE
+                (status = 'queued')
+                AND (send_after <= UNIX_TIMESTAMP())
+                AND " . $lane . "
+            ORDER BY send_after, id
+            LIMIT 1");
+
+        if ($id) {
+            return $id;
+        }
+    }
+
+    return 0;
+}
+
+/**
  * Sends what is due in the queue. Called by job.php on every run and by the
  * Run now button of the queue screen. Bounded by a row count and wall-clock
  * time: a provider that does not answer costs its timeout per message, and
@@ -1484,14 +1525,7 @@ function pg_sms_queue_run($limit = 10, $seconds = 15)
 
     for ($looked = 0; ($looked < (int) $limit) && (microtime(true) < $deadline); $looked++) {
 
-        $id = (int) db_value(
-            "SELECT id
-            FROM sms_outbox
-            WHERE
-                (status = 'queued')
-                AND (send_after <= UNIX_TIMESTAMP())
-            ORDER BY send_after, id
-            LIMIT 1");
+        $id = pg_sms_queue_next_id();
 
         if (!$id) {
             break;
