@@ -17,7 +17,8 @@ module: picker_products
 
 ## Which screens search through it?
 - Create and Edit Product Group, "Products to Include": while products are still unloaded, the search asks `picker.php?kind=product&request=search` (100 at most) and then `get_unselected_products` with `ids` for the rows the table lacks; the action no longer takes a text (`pg_product_group_form_ids_sql()`). Before, it had its own name `LIKE` (`q`), which missed "Işık" for "isik".
-- Edit Featured & New Items: the "Feature a product" field above the search. A pick (or ×) sends the GET form `#pg_fn_product_form` with `product`; the screen then lists that product's rows in each of its groups with the groups above (`pg_featured_new_product_rows()`); the save and the pager keep `product` in the address (`pg_featured_new_product_query()`). The field's value never goes to the save form.
+- The card's in-browser filter folds the same way (case, the Turkish i, accents): before, it hid the "Işık" row the search had brought.
+- Edit Featured & New Items: the "Feature a product" field above the search. A pick (or ×) sends the GET form `#pg_fn_product_form` with `product`; the screen then lists that product's rows in each of its groups with the groups above (`pg_featured_new_product_rows()`); the save and the pager keep `product` in the address (`pg_featured_new_product_query()`). The field's value never goes to the save form; the field is at most 32rem wide (`.pg-fn-product`).
 
 ## What pins it?
 - `tests/picker_product_test.php` (kind, rights, item, field, both screens and their posted names), `tests/picker_js_test.php` (`fieldMeta` detail, `resultsKey` for a record kind), `tests/product_group_pick_test.php`, `tests/featured_new_items_test.php`.

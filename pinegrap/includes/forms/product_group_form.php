@@ -464,16 +464,23 @@ function pg_product_group_form_products_card($form)
                                 return $productsTable.find("tbody input[name=\"products[]\"]");
                             }
 
+                            // Case, the Turkish i and accents do not matter, as in the
+                            // picker\'s match: "isik" shows the "Işık" row it brought.
+                            function fold(text) {
+                                text = String(text).replace(/[İIı]/g, "i").toLowerCase();
+                                return text.normalize ? text.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : text;
+                            }
+
                             // The name a search looks in.
                             function rowText(row) {
-                                return $(row).children("td.chart_label").text().toLowerCase();
+                                return fold($(row).children("td.chart_label").text());
                             }
 
                             // Shows the rows the search and All / Chosen leave; a child
                             // group (no tick box) counts as chosen. Load More only makes
                             // sense on All with no search: the search asks the server.
                             function applyFilter() {
-                                var q = query.toLowerCase();
+                                var q = fold(query);
                                 var shown = 0;
                                 $productsTable.children("tbody").children("tr").each(function() {
                                     var box = $(this).find("input[name=\"products[]\"]")[0];

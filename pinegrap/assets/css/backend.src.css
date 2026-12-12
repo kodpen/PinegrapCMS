@@ -47191,8 +47191,10 @@ main#content.pg-install {
 }
 
 /* Edit Featured & New Items: the search beside the view switch takes the
-   free room, the two boxes of a row keep the width of what they hold. */
+   free room, the two boxes of a row keep the width of what they hold; the
+   product field is as wide as a product's name and line need. */
 .pg-fn-search { flex: 1 1 14rem; max-width: 24rem; }
+.pg-fn-product { max-width: 32rem; }
 .pg-fn-order { width: 5.5rem; }
 .pg-fn-date { width: 9.5rem; }
 /* On a phone a row stacks: the name over its two boxes, each box under its
