@@ -224,3 +224,55 @@ function test_mp_line_cancel_other_readers_take_the_record()
 	pg_assert_same(array(array('remote_line_id' => 'x', 'code' => 'Z')), $plain['lines']);
 	pg_assert_same(array(), mp_sync_package_from_row(array('lines_json' => ''))['lines']);
 }
+
+// The sentences the order screen and the Imported orders card both show of
+// a package's lines cancelled on the marketplace after the import, from one
+// pure function: a warned line, a dropped line, both, and none.
+function test_mp_line_cancel_notes_a_warned_line()
+{
+	$warned = _mp_line_cancel_line('A', 2) + array('warned' => 1, 'warned_as' => 'invoiced');
+	$notes = mp_line_cancel_notes(array($warned, _mp_line_cancel_line('B', 1)), 'TRY');
+
+	pg_assert_same(1, count($notes));
+	pg_assert_same('warned', $notes[0]['kind']);
+	pg_assert_same('warning', $notes[0]['tone']);
+	pg_assert_same('Cancelled on the marketplace, still on this order', $notes[0]['title']);
+	pg_assert_true(strpos($notes[0]['text'], 'Settle them on the marketplace') !== false);
+	pg_assert_same(array('1 × Product A (' . mp_line_cancel_money(1000, 'TRY') . '), after it was invoiced'), $notes[0]['lines']);
+
+	$shipped = mp_line_cancel_notes(array(array('warned_as' => 'shipped') + $warned), 'TRY');
+	pg_assert_true(substr($shipped[0]['lines'][0], -strlen('after it was shipped')) === 'after it was shipped');
+}
+
+function test_mp_line_cancel_notes_a_dropped_line()
+{
+	$dropped = _mp_line_cancel_line('B', 0) + array('dropped' => 2);
+	$notes = mp_line_cancel_notes(json_encode(array($dropped)), 'TRY');
+
+	pg_assert_same(1, count($notes));
+	pg_assert_same('dropped', $notes[0]['kind']);
+	pg_assert_same('info', $notes[0]['tone']);
+	pg_assert_same('Cancelled on the marketplace after the import', $notes[0]['title']);
+	pg_assert_true(strpos($notes[0]['text'], 'the marketplace pays the buyer back') !== false);
+	pg_assert_same(array('2 × Product B (' . mp_line_cancel_money(2000, 'TRY') . ')'), $notes[0]['lines']);
+}
+
+function test_mp_line_cancel_notes_both_warned_first()
+{
+	$warned = _mp_line_cancel_line('A', 2) + array('warned' => 1, 'warned_as' => 'shipped');
+	$dropped = _mp_line_cancel_line('B', 0) + array('dropped' => 1);
+
+	$notes = mp_line_cancel_notes(array($dropped, $warned), 'TRY');
+
+	pg_assert_same(array('warned', 'dropped'), array_column($notes, 'kind'));
+	pg_assert_same(1, count($notes[0]['lines']));
+	pg_assert_same(1, count($notes[1]['lines']));
+}
+
+function test_mp_line_cancel_notes_none()
+{
+	pg_assert_same(array(), mp_line_cancel_notes(array(_mp_line_cancel_line('A', 1)), 'TRY'));
+	pg_assert_same(array(), mp_line_cancel_notes('', 'TRY'));
+	pg_assert_same(array(), mp_line_cancel_notes('not json', 'TRY'));
+	pg_assert_same(array(), mp_line_cancel_notes(null, 'TRY'));
+}

@@ -325,13 +325,81 @@ function mp_line_cancel_dropped_json($json)
 }
 
 /**
+ * The sentences shown of a package's lines cancelled on the marketplace
+ * after the import, the same on the order screen and on the Imported orders
+ * card of Marketplaces: the warned lines (still on the order, a warning)
+ * first, then the dropped lines (taken off it, information). Each note has
+ * its kind, tone, title, explanation and one sentence a line. Nothing when
+ * no line was cancelled. Pure but for lang() and the number format.
+ *
+ * @param array|string $lines    the map row's held lines, or its lines_json text
+ * @param string       $currency the order's currency code
+ * @return array list of array(kind, tone, icon, title, text, lines)
+ */
+function mp_line_cancel_notes($lines, $currency)
+{
+    if (!is_array($lines)) {
+        $lines = json_decode((string) $lines, true);
+        $lines = is_array($lines) ? $lines : array();
+    }
+
+    $notes = array();
+
+    $warned = array();
+    foreach (mp_line_cancel_warned($lines) as $line) {
+        $units = (int) $line['warned'];
+        $warned[] = lang(array(
+            'string' => ((string) (isset($line['warned_as']) ? $line['warned_as'] : '') === 'invoiced')
+                ? '{var:1} × {var:2} ({var:3}), after it was invoiced'
+                : '{var:1} × {var:2} ({var:3}), after it was shipped',
+            'vars'   => array($units, (string) (isset($line['name']) ? $line['name'] : ''),
+                mp_line_cancel_money(mp_line_cancel_amount($line, $units), $currency))
+        ));
+    }
+
+    if ($warned) {
+        $notes[] = array(
+            'kind'  => 'warned',
+            'tone'  => 'warning',
+            'icon'  => 'bi-exclamation-triangle',
+            'title' => lang('Cancelled on the marketplace, still on this order'),
+            'text'  => lang('The order had shipped or was invoiced, so these lines were not taken off it. Settle them on the marketplace: a return, or a credit note for the invoice.'),
+            'lines' => $warned,
+        );
+    }
+
+    $dropped = array();
+    foreach (mp_line_cancel_dropped($lines) as $line) {
+        $units = (int) $line['dropped'];
+        $dropped[] = lang(array(
+            'string' => '{var:1} × {var:2} ({var:3})',
+            'vars'   => array($units, (string) (isset($line['name']) ? $line['name'] : ''),
+                mp_line_cancel_money(mp_line_cancel_amount($line, $units), $currency))
+        ));
+    }
+
+    if ($dropped) {
+        $notes[] = array(
+            'kind'  => 'dropped',
+            'tone'  => 'info',
+            'icon'  => 'bi-dash-circle',
+            'title' => lang('Cancelled on the marketplace after the import'),
+            'text'  => lang('These lines left the order, its total was worked out again and their stock came back. No refund was made: the marketplace pays the buyer back.'),
+            'lines' => $dropped,
+        );
+    }
+
+    return $notes;
+}
+
+/**
  * What the order screen shows of an imported marketplace order: the map
  * row's note (a refusal, a notice), the lines dropped after the import and
  * the lines cancelled after it shipped or was invoiced, which stay. Nothing
  * for an order no marketplace package wrote.
  *
  * @param int $order_id
- * @return array list of array(note, dropped, warned)
+ * @return array list of array(note, dropped, warned, lines)
  */
 function mp_line_cancel_order_notes($order_id)
 {
@@ -352,7 +420,7 @@ function mp_line_cancel_order_notes($order_id)
         $warned = mp_line_cancel_warned($lines);
 
         if (($note !== '') || $dropped || $warned) {
-            $notes[] = array('note' => $note, 'dropped' => $dropped, 'warned' => $warned);
+            $notes[] = array('note' => $note, 'dropped' => $dropped, 'warned' => $warned, 'lines' => $lines);
         }
     }
 
