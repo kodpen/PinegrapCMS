@@ -5629,6 +5629,7 @@
     "Address Verified": "Adres Doğrulaması",
     "Address a resource, for example {var:1}.": "Bir kaynak adresleyin, örneğin {var:1}.",
     "Address and access": "Adres ve erişim",
+    "Address and search engines": "Adres ve arama motorları",
     "Address autocomplete": "Adres otomatik tamamlama",
     "Address autocomplete is switched on but gives no suggestions until a key is entered.": "Adres otomatik tamamlama açık ama bir anahtar girilene kadar öneri vermez.",
     "Address autocomplete is switched on but gives no suggestions until the provider is connected in Connections.": "Adres otomatik tamamlama açık, ancak sağlayıcı Bağlantılar'da bağlanana kadar öneri vermez.",

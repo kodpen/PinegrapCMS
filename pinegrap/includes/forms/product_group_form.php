@@ -22,6 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The Details and web browser keywords folds; a module loaded on demand.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
 /**
  * The order the products offered for the group are paged in, first batch
  * and Load More alike. Imports and bulk edits stamp many rows with the same
@@ -159,10 +162,16 @@ function pg_product_group_form_cards($liveform, $values, $form)
     $display_type_browse_checked = ($v['display_type'] == 'browse') ? ' checked="checked"' : '';
     $display_type_select_checked = ($v['display_type'] == 'browse') ? '' : ' checked="checked"';
 
+    // Details and the web browser keywords are rarely filled: each folds,
+    // and a stored value opens its fold so it is never hidden.
+    // Pictures and embeds count: a Details holding only an image is filled.
+    $details_filled = trim(str_replace('&nbsp;', '', strip_tags((string) $v['details'], '<img><iframe><video><embed><object>'))) !== '';
+    $meta_keywords_filled = trim(str_replace(',', '', (string) $v['meta_keywords'])) !== '';
+
     return '
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . ($form['is_new'] ? lang('New Product Group Information') : lang('Product Group Information')) . '
+                                    ' . lang('Name and description') . '
                                 </h2>
                                 <div class="card-body">
                                     <div class="row">
@@ -172,10 +181,12 @@ function pg_product_group_form_cards($liveform, $values, $form)
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="short_description" class="form-label">' . lang('Short Description') . '</label>
-                                            <input type="text" name="short_description" placeholder="' . lang('Short Description') . '" id="short_description" maxlength="100" class="form-control" value="' . h($v['short_description']) . '" />
+                                            <input type="text" name="short_description" id="short_description" aria-describedby="short_description_hint" maxlength="100" class="form-control" value="' . h($v['short_description']) . '" />
+                                            <div class="form-text" id="short_description_hint">' . h(lang('Shown under the name in catalog lists.')) . '</div>
                                         </div>
                                         <div class="col-12 mt-1 mb-3">
                                             <label for="full_description" class="form-label">' . lang('Full Description') . '</label>
+                                            <div class="form-text mt-0 mb-2">' . h(lang('What customers read on the group\'s catalog page.')) . '</div>
                                             <textarea id="full_description" name="full_description">' . h(prepare_rich_text_editor_content_for_output($v['full_description'])) . '</textarea>
                                         </div>
                                     </div>
@@ -183,43 +194,43 @@ function pg_product_group_form_cards($liveform, $values, $form)
                             </div>
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Catalog Page Display Options') . '
+                                    ' . lang('How the group shows in the catalog') . '
                                 </h2>
                                 <div class="card-body">
                                     <div class="row">
                                         <div class="col-12 my-3">
                                             <fieldset' . ($form['is_root'] ? ' disabled aria-describedby="display_type_root_note"' : '') . '>
                                                 <legend class="form-label fs-md">' . lang('Display Type') . '</legend>
-                                                <div class="form-field  d-inline-grid me-5" title="' . lang('Display contents for browsing on catalog page') . '">
-                                                    <input class="radio collapse-switcher"  type="radio" id="browse" name="display_type" value="browse" aria-describedby="display_type_browse_help" ' . $display_type_browse_checked . '/>
-                                                    <label for="browse">' . lang('Browse') . '</label>
-                                                    <span class="visually-hidden" id="display_type_browse_help">' . lang('Display contents for browsing on catalog page') . '</span>
+                                                <div class="pg-group-display-choice">
+                                                    <div class="form-field">
+                                                        <input class="radio collapse-switcher" type="radio" id="browse" name="display_type" value="browse" aria-describedby="display_type_browse_help"' . $display_type_browse_checked . '/>
+                                                        <label for="browse">' . lang('Browse') . '</label>
+                                                    </div>
+                                                    <div class="form-text" id="display_type_browse_help">' . h(lang('Display contents for browsing on catalog page')) . '</div>
                                                 </div>
-                                                <div class="form-field  d-inline-grid me-5" title="' . lang('Display contents for selection on catalog detail page') . '">
-                                                    <input class="radio collapse-switcher"  type="radio" id="select" name="display_type" value="select" aria-describedby="display_type_select_help" ' . $display_type_select_checked . ' data-bs-target="#display_type_select_row"/>
-                                                    <label for="select">' . lang('Select') . '</label>
-                                                    <span class="visually-hidden" id="display_type_select_help">' . lang('Display contents for selection on catalog detail page') . '</span>
+                                                <div class="pg-group-display-choice">
+                                                    <div class="form-field">
+                                                        <input class="radio collapse-switcher" type="radio" id="select" name="display_type" value="select" aria-describedby="display_type_select_help"' . $display_type_select_checked . ' data-bs-target="#display_type_select_row"/>
+                                                        <label for="select">' . lang('Select') . '</label>
+                                                    </div>
+                                                    <div class="form-text" id="display_type_select_help">' . h(lang('Product group behaves like a product and provides the ability to select options in product detail page.')) . '</div>
                                                 </div>
                                             </fieldset>
                                             ' . ($form['is_root'] ? '<div class="form-text" id="display_type_root_note">' . h(lang('The top product group is always shown for browsing.')) . '</div>' : '') . '
-                                            <div class="collapse popover fade bs-popover-bottom p-0 mb-3 w-100" id="display_type_select_row">
-                                                <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(111px, 0px);"></div>
-                                                <div class="popover-body">
-                                                    <div class="row">
-                                                        <div class="col-12 my-3">
-                                                            <div class="alert theme-primary">' . lang('Product group behaves like a product and provides the ability to select options in product detail page.') . '</div>
-                                                        </div>
-                                                        <div class="col-12 mt-1 mb-3">
-                                                            <label for="details" class="form-label">' . lang('Details') . '</label>
-                                                            <textarea id="details" name="details">' . h(prepare_rich_text_editor_content_for_output($v['details'])) . '</textarea>
-                                                        </div>
-                                                        <div class="col-12 mt-5 mb-3">
-                                                            <label for="keywords" class="form-label">' . lang('Search Keywords') . '</label>
-                                                            <input type="text" name="keywords" id="keywords" class="form-control tagin min-height-tagin" data-pg-chips data-placeholder="' . lang('Add tags') . '"  maxlength="255" value="' . h($v['keywords']) . '"/>' . pg_fields_script() . '
-                                                        </div>
-                                                        ' . $form['attributes'] . '
-                                                    </div>
+                                        </div>
+                                        <div class="col-12 collapse" id="display_type_select_row">
+                                            <div class="row">
+                                                <div class="col-12 my-3">
+                                                    ' . pg_sub_fold(lang('Details'), $details_filled ? lang('Filled') : lang('Empty'), '
+                                                    <label for="details" class="visually-hidden">' . lang('Details') . '</label>
+                                                    <textarea id="details" name="details">' . h(prepare_rich_text_editor_content_for_output($v['details'])) . '</textarea>', 'display_type_details_fold', $details_filled) . '
                                                 </div>
+                                                <div class="col-12 my-3">
+                                                    <label for="keywords" class="form-label">' . lang('Search Keywords') . '</label>
+                                                    <input type="text" name="keywords" id="keywords" aria-describedby="keywords_hint" class="form-control tagin min-height-tagin" data-pg-chips data-placeholder="' . lang('Add tags') . '"  maxlength="255" value="' . h($v['keywords']) . '"/>' . pg_fields_script() . '
+                                                    <div class="form-text" id="keywords_hint">' . h(lang('Shown on the detail page as tags that open a site search.')) . '</div>
+                                                </div>
+                                                ' . $form['attributes'] . '
                                             </div>
                                         </div>
                                     </div>
@@ -252,7 +263,7 @@ function pg_product_group_form_cards($liveform, $values, $form)
 
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('SEO') . $form['seo_badge'] . '
+                                    ' . lang('Address and search engines') . $form['seo_badge'] . '
                                 </h2>
                                 <div class="card-body">
                                     <div class="row">
@@ -262,19 +273,22 @@ function pg_product_group_form_cards($liveform, $values, $form)
                                                 <label class="input-group-text material-icons" aria-hidden="true">public</label>
                                                 <input type="text" name="address_name" id="address_name" aria-describedby="address_name_hint" class="form-control" value="' . h($v['address_name']) . '" />
                                             </div>
-                                            <div class="form-text" id="address_name_hint">' . lang('This option determines the url address of the product. Automatically assigned if left blank.') . ' <code>' . h(URL_SCHEME . HOSTNAME . OUTPUT_PATH . '{' . lang('Catalog Name') . '}') . '</code></div>
+                                            <div class="form-text" id="address_name_hint">' . h(lang('The address of the group\'s page, made from the short description or the name when left blank.')) . ' <code>' . h(URL_SCHEME . HOSTNAME . OUTPUT_PATH . '{' . lang('Catalog Name') . '}') . '</code></div>
                                         </div>
                                         <div class="col-12 mt-1 mb-3">
                                             <label for="title" class="form-label">' . lang('Web Browser Title') . '</label>
-                                            <input type="text" name="title" id="title" class="form-control" maxlength="255" value="' . h($v['title']) . '" />
+                                            <input type="text" name="title" id="title" aria-describedby="title_hint" class="form-control" maxlength="255" value="' . h($v['title']) . '" />
+                                            <div class="form-text" id="title_hint">' . h(lang('Shown on the browser tab and as the link in search results.')) . '</div>
                                         </div>
                                         <div class="col-12 mt-1 mb-3">
                                             <label for="meta_description" class="form-label">' . lang('Web Browser Description') . '</label>
-                                            <textarea name="meta_description" id="meta_description" class="form-control" maxlength="255" >' . h($v['meta_description']) . '</textarea>
+                                            <textarea name="meta_description" id="meta_description" aria-describedby="meta_description_hint" class="form-control" maxlength="255" >' . h($v['meta_description']) . '</textarea>
+                                            <div class="form-text" id="meta_description_hint">' . h(lang('The text search engines may show under that link.')) . '</div>
                                         </div>
                                         <div class="col-12 mt-1 mb-3">
-                                            <label for="meta_keywords" class="form-label">' . lang('Web Browser Keywords') . '</label>
-                                            <input type="text" name="meta_keywords" id="meta_keywords" class="form-control tagin min-height-tagin" data-pg-chips data-placeholder="' . lang('Add tags') . '"  maxlength="255" value="' . h($v['meta_keywords']) . '"/>' . pg_fields_script() . '
+                                            ' . pg_sub_fold(lang('Web Browser Keywords'), $meta_keywords_filled ? lang('Filled') : lang('Empty'), '
+                                            <label for="meta_keywords" class="visually-hidden">' . lang('Web Browser Keywords') . '</label>
+                                            <input type="text" name="meta_keywords" id="meta_keywords" class="form-control tagin min-height-tagin" data-pg-chips data-placeholder="' . lang('Add tags') . '"  maxlength="255" value="' . h($v['meta_keywords']) . '"/>' . pg_fields_script(), 'meta_keywords_fold', $meta_keywords_filled) . '
                                         </div>
                                         ' . $form['seo_checklist'] . '
                                     </div>
