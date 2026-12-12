@@ -408,20 +408,22 @@ function pg_comments_widget_page_param($value)
  * 'rows' for pg_sw_list_publish(). Every link ends at the comments' anchor,
  * as the comment_pagination section's links do.
  *
- * @param mixed $page
- * @param mixed $pages
+ * @param mixed  $page
+ * @param mixed  $pages
+ * @param string $param  the page parameter (pg_product_question_list_names())
+ * @param string $anchor the list's anchor
  * @return array
  */
-function pg_comments_widget_paging($page, $pages)
+function pg_comments_widget_paging($page, $pages, $param = 'comments_page', $anchor = 'software_comments')
 {
     $page = is_scalar($page) ? (int) $page : 1;
     $pages = is_scalar($pages) ? (int) $pages : 1;
-    $paging = pg_sw_list_paging('comments_page', $page, $pages, 'software_comments');
+    $paging = pg_sw_list_paging($param, $page, $pages, $anchor);
 
     return array(
         'tokens' => $paging['tokens'],
         'flags' => $paging['flags'],
-        'rows' => pg_sw_list_paging_rows('comments_page', $page, $pages, 'software_comments'),
+        'rows' => pg_sw_list_paging_rows($param, $page, $pages, $anchor),
     );
 }
 
@@ -538,7 +540,7 @@ function pg_comments_widget_page_url($path, $params, $drop, $add, $fragment)
  * The two addresses of the featured filter: 'all' shows every comment
  * (?comments=all), 'featured' goes back to the featured ones. The current
  * query is kept, except ?comments, the comment an address named (?comment=)
- * and the page of the thread (?comments_page=), which belong to another
+ * and the page of the thread (?comments_page=, ?questions_page=), which belong to another
  * view, and any value that is not a scalar, each name and value
  * urlencode()d as the classic block wrote them. Both end at
  * #software_comments. Raw: the token escape does h().
@@ -552,7 +554,7 @@ function pg_comments_widget_view_urls($path, $params)
     $query = '';
 
     foreach ((is_array($params) ? $params : array()) as $name => $value) {
-        if (in_array((string) $name, array('comments', 'comment', 'comments_page'), true) || !is_scalar($value)) {
+        if (in_array((string) $name, array('comments', 'comment', 'comments_page', 'questions_page'), true) || !is_scalar($value)) {
             continue;
         }
 
@@ -870,7 +872,7 @@ function pg_comments_widget_link_values($entry, $parent, $parent_on_page, $path,
     $parent_id = is_array($parent) ? _pg_comments_row_int($parent, 'id') : 0;
     $parent_name = ($parent_id > 0) ? _pg_comments_row_text($parent, 'name') : '';
     $permalink = function ($comment_id) use ($path, $params) {
-        return pg_comments_widget_page_url($path, $params, array('comment', 'comments_page', 'comments', 'reply_to'), array('comment' => $comment_id), 'c-' . $comment_id);
+        return pg_comments_widget_page_url($path, $params, array('comment', 'comments_page', 'questions_page', 'comments', 'reply_to'), array('comment' => $comment_id), 'c-' . $comment_id);
     };
 
     $comment_links = array(
@@ -3273,8 +3275,9 @@ function pg_comments_default_tree()
  * carries the watch handler's anchor and messages when no drawn watch form
  * does (pg_comments_watchers_feedback()). A link to a comment's
  * anchor keeps reaching it (pg_comments_row_anchor_links()). The output
- * starts with the #software_comments anchor the featured and page links aim
- * at.
+ * starts with the list's anchor the featured and page links aim at:
+ * 'list_anchor' (pg_product_question_list_names()), #software_comments by
+ * default.
  *
  * @param mixed $tree
  * @param mixed $data
@@ -3452,7 +3455,9 @@ function pg_comments_widget_draw($tree, $data)
 
     // After the rows are in: a box the design marked pg-hide-if-empty around
     // the list goes when there are none.
-    return ($recent ? '' : '<a id="software_comments"></a>') . pg_sw_hide_empty_fields($html);
+    $list_anchor = (isset($data['list_anchor']) && is_string($data['list_anchor']) && ($data['list_anchor'] !== '')) ? $data['list_anchor'] : 'software_comments';
+
+    return ($recent ? '' : '<a id="' . h($list_anchor) . '"></a>') . pg_sw_hide_empty_fields($html);
 }
 
 // ============================================================================
@@ -4776,7 +4781,8 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // which also leaves the featured filter; else the featured view the
     // classic block reads from ?comments. The search index is never paged.
     $target = max(0, pg_comment_parent_posted_id(isset($_GET['comment']) ? $_GET['comment'] : null));
-    $wanted = pg_comments_widget_page_param(isset($_GET['comments_page']) ? $_GET['comments_page'] : null);
+    $list_names = pg_product_question_list_names($questions);
+    $wanted = pg_comments_widget_page_param(isset($_GET[$list_names['page']]) ? $_GET[$list_names['page']] : null);
     $options = pg_comments_widget_options($cfg);
 
     if ($target > 0) {
@@ -4803,10 +4809,11 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     if (pg_preview_as_flag('empty')) $read = array('rows' => array(), 'count' => 0) + $read;
 
     // An answer is drawn only under its question: one whose question the
-    // reader may not see would stand alone at the top of the list.
+    // reader may not see would stand alone at the top of the list. The count
+    // is the questions', since the widget's label names questions.
     if ($questions) {
         $kept = pg_product_question_rows_with_question($read['rows']);
-        $read['count'] = max(0, (int) $read['count'] - (count($read['rows']) - count($kept)));
+        $read['count'] = pg_product_question_count($kept);
         $read['rows'] = $kept;
     }
 
@@ -5106,9 +5113,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         'comment_rating_input' => ($settings['rating'] && $can_comment) ? pg_comments_rating_input_html($field('rating')) : '',
         'comment_publish' => '',
         'comment_watchers' => '',
-        'comment_pagination' => pg_sw_pagination_html('comments_page', $paged['page'], $paged['pages'], 'software_comments'),
+        'comment_pagination' => pg_sw_pagination_html($list_names['page'], $paged['page'], $paged['pages'], $list_names['anchor']),
     );
-    $paging = pg_comments_widget_paging($paged['page'], $paged['pages']);
+    $paging = pg_comments_widget_paging($paged['page'], $paged['pages'], $list_names['page'], $list_names['anchor']);
 
     if ($can_publish) {
         if ($field('publish') !== '') {
@@ -5242,6 +5249,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         'controls' => $controls,
         'sections' => $sections,
         'paging' => $paging,
+        'list_anchor' => $list_names['anchor'],
         'slots' => $slots,
         'edit_chips' => $is_staff && pg_sw_edit_chips_on(),
     ));
