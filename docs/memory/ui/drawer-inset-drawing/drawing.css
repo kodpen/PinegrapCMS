@@ -1,0 +1,82 @@
+/* The drawer drawing: the sheet's own parts, then a drawer in its three shapes, on the look's tokens (../look-sheet/sheet.css). */
+@font-face { font-family: Inter; src: url("../../../../pinegrap/assets/fonts/inter/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+.stage { width: 1400px; box-sizing: content-box; }
+.sheet-title { font: 650 24px/1.3 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; margin: 0 4px 4px; }
+.sheet-sub { color: var(--fg2); margin: 0 4px 28px; font-size: 14px; max-width: 1100px; }
+.sheet-sub b { color: var(--fg); font-weight: 600; }
+.part { margin: 0 4px 16px; padding: 0 0 10px; border-bottom: 1px solid var(--line); font: 650 20px/1.3 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
+.part em { font-style: normal; font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--fg2); margin-left: 10px; }
+.board { display: flex; gap: 32px; align-items: flex-start; margin-bottom: 48px; }
+.board .col { flex: none; }
+.lbl2 { margin: 0 4px 8px; font-size: 12px; font-weight: 600; color: var(--fg2); }
+.lbl2 em { font-style: normal; font-weight: 400; color: var(--fg3); margin-left: 6px; }
+.notes { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--fg2); }
+.notes li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.notes li:last-child { border-bottom: 0; }
+.notes b { color: var(--fg); font-weight: 600; }
+.notes code { font: 500 12px/1 ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); border-radius: 5px; padding: 2px 5px; }
+.pin { flex: none; width: 17px; height: 17px; border-radius: 50%; background: #ffd24a; color: #1b1b1b; font: 700 10px/17px Inter, sans-serif; text-align: center; display: inline-block; }
+.notes .pin { margin-top: 1px; }
+.pin.at { position: absolute; z-index: 6; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+
+/* the right end of a screen: the page, the scrim, the drawer */
+.crop { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 14px 4px 4px 14px;
+  background: radial-gradient(700px 360px at 10% -10%, var(--glow1), transparent 62%), var(--page); }
+.crop .pg { position: absolute; inset: 0; padding: 20px 18px; display: grid; gap: 12px; align-content: start; }
+.crop .pg .pcard { height: 96px; padding: 16px; display: grid; gap: 9px; align-content: start; }
+.crop .pg .pcard.t { height: 180px; }
+.crop .scrim { position: absolute; inset: 0; background: var(--scrim); backdrop-filter: blur(2px); }
+.edge { display: flex; justify-content: space-between; margin: 7px 4px 0; font-size: 11.5px; color: var(--fg3); }
+
+.dw { position: absolute; z-index: 2; width: 430px; display: flex; flex-direction: column; overflow: hidden; }
+.dw.flush { top: 0; right: 0; bottom: 0; background: var(--surf1); border-left: 1px solid var(--line); box-shadow: -20px 0 44px -22px rgba(0,0,0,.55); }
+.dw.bs { top: 16px; right: 16px; bottom: 16px; border-radius: 12px; background: var(--surf1); border: 1px solid var(--line); box-shadow: 0 10px 28px -10px rgba(0,0,0,.45); }
+.dw.pgd { top: 12px; right: 12px; bottom: 12px; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); background: linear-gradient(180deg, var(--surf1), var(--surf2)); }
+.dw.rel { position: relative; inset: auto; height: 520px; }
+.dh { flex: none; display: flex; align-items: center; padding: 16px 12px 6px 20px; }
+.dh h2 { margin: 0 auto 0 0; font: 650 17px/1.3 "Inter Display", Inter, sans-serif; letter-spacing: -.015em; }
+.db { flex: 1; min-height: 0; overflow: hidden; padding: 10px 20px 14px; }
+.db.bleed { padding: 0; }
+.db .f { margin-bottom: 14px; }
+.db .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.db .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.db .row .t { flex: 1; min-width: 0; }
+.db .row b { display: block; font-weight: 550; }
+.db .row small { display: block; font-size: 12.5px; color: var(--fg2); }
+.df { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
+.df .hint { margin-right: auto; font-size: 12px; color: var(--fg3); }
+.df.fill { background: var(--quiet); }
+
+/* a tab strip and rows that run from line to line */
+.tabs { flex: none; display: flex; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.tabs span { padding: 8px 0 10px; font-size: 13px; font-weight: 550; color: var(--fg2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs span.on { color: var(--fg); border-bottom-color: var(--accent); }
+.lr { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+.lr.hov { background: var(--hover); }
+.lr .t { flex: 1; min-width: 0; }
+.lr b { display: block; font-weight: 550; }
+.lr small { display: block; font-size: 12.5px; color: var(--fg2); }
+.incard { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 14px; margin-bottom: 12px; }
+.incard b { display: block; font-weight: 550; margin-bottom: 4px; }
+.incard small { display: block; font-size: 12.5px; color: var(--fg2); }
+
+/* a gap's measure */
+.mk { position: absolute; z-index: 5; background: var(--amber); }
+.mk i { position: absolute; font: 700 10px/1 Inter, sans-serif; font-style: normal; color: var(--amber); white-space: nowrap; }
+
+/* a phone */
+.ph { position: relative; width: 390px; height: 700px; overflow: hidden; border-radius: 30px; border: 1px solid var(--line); background: var(--page); }
+.ph .pg { position: absolute; inset: 0; padding: 56px 14px 0; display: grid; gap: 10px; align-content: start; }
+.ph .pg .pcard { height: 84px; padding: 14px; display: grid; gap: 8px; align-content: start; }
+.ph .scrim { position: absolute; inset: 0; background: var(--scrim); backdrop-filter: blur(2px); }
+.ph .dw.side { top: 8px; right: 8px; bottom: 8px; left: 8px; width: auto; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); background: linear-gradient(180deg, var(--surf1), var(--surf2)); }
+.ph .dw.bottom { left: 8px; right: 8px; bottom: 8px; width: auto; height: 440px; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); background: linear-gradient(180deg, var(--surf1), var(--surf2)); }
+.ph .dw.oldbottom { left: 0; right: 0; bottom: 0; width: auto; height: 440px; border-radius: 20px 20px 0 0; border-top: 1px solid var(--line); background: var(--surf1); }
+
+/* the corners side by side */
+.radii { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+.rb { flex: none; display: grid; place-items: center; text-align: center; border: 1px solid var(--line); background: linear-gradient(180deg, var(--surf1), var(--surf2)); font-size: 12px; color: var(--fg2); line-height: 1.35; }
+.rb b { display: block; font: 650 20px/1.1 "Inter Display", Inter, sans-serif; color: var(--fg); }
+.rb.no { opacity: .55; border-style: dashed; }
+.nest { position: relative; width: 300px; height: 190px; border-radius: 20px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--surf1), var(--surf2)); padding: 20px; }
+.nest .incard { height: 100%; margin: 0; display: grid; place-items: center; font-size: 12px; color: var(--fg2); text-align: center; }

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Panel look A: a drawer that floats off the screen's edge</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="drawing.css">
+<script>if (location.hash === '#light') { document.documentElement.setAttribute('data-theme', 'light'); }</script>
+</head>
+<body>
+<div class="stage">
+  <p class="sheet-title">Panel · a drawer floats off the screen's edge</p>
+  <p class="sheet-sub">Plan panel-drawer-inset (2026-12-12). Every drawer of the panel and the Workspace <b>leaves a gap to the screen's edge</b>, as Bootstrap 6 builds a drawer, and takes <b>the dialog's corner and surface</b>. Today the panel sets the gap to nothing and the corner square. The drawers' contents ("New shift", "Marketplace settings", "Print a label") are examples; the measures are the rule.</p>
+
+  <!-- ============ A · B ============ -->
+  <p class="part">A · Today, and Bootstrap 6 as it ships <em>for the difference; neither is built</em></p>
+  <div class="board">
+    <div class="col">
+      <p class="lbl2">Today <em>gap 0 · corner 0</em></p>
+      <div class="crop" style="width:520px;height:470px">
+        <div class="pg"><div class="pcard t"><span class="sk" style="width:120px"></span><span class="sk" style="width:60px"></span></div><div class="pcard"><span class="sk" style="width:90px"></span></div><div class="pcard"><span class="sk" style="width:70px"></span></div></div>
+        <div class="scrim"></div>
+        <section class="dw flush">
+          <div class="dh"><h2>New shift</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="db">
+            <div class="f"><span class="lab">Name</span><div class="in">Saturday stall</div></div>
+            <div class="f two"><div><span class="lab">Day</span><div class="in">19 Dec 2026<i class="bi bi-calendar3 end"></i></div></div><div><span class="lab">Starts</span><div class="in">10:00</div></div></div>
+            <div class="f"><span class="lab">Place</span><div class="in">Market square<i class="bi bi-chevron-down end"></i></div></div>
+            <div class="row"><div class="t"><b>Volunteers pick it themselves</b><small>Shown on the programme's page.</small></div><span class="sw on"></span></div>
+          </div>
+          <div class="df"><button class="btn ghost">Cancel</button><button class="btn fill">Add the shift</button></div>
+        </section>
+      </div>
+      <div class="edge"><span>← the page</span><span>the screen's edge →</span></div>
+    </div>
+    <div class="col">
+      <p class="lbl2">Bootstrap 6 as it ships <em>gap 16 · corner 12</em></p>
+      <div class="crop" style="width:520px;height:470px">
+        <div class="pg"><div class="pcard t"><span class="sk" style="width:120px"></span><span class="sk" style="width:60px"></span></div><div class="pcard"><span class="sk" style="width:90px"></span></div><div class="pcard"><span class="sk" style="width:70px"></span></div></div>
+        <div class="scrim"></div>
+        <span class="mk" style="top:0;right:150px;width:2px;height:16px"><i style="left:7px;top:3px">16</i></span>
+        <section class="dw bs">
+          <div class="dh"><h2>New shift</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="db">
+            <div class="f"><span class="lab">Name</span><div class="in">Saturday stall</div></div>
+            <div class="f two"><div><span class="lab">Day</span><div class="in">19 Dec 2026<i class="bi bi-calendar3 end"></i></div></div><div><span class="lab">Starts</span><div class="in">10:00</div></div></div>
+            <div class="f"><span class="lab">Place</span><div class="in">Market square<i class="bi bi-chevron-down end"></i></div></div>
+            <div class="row"><div class="t"><b>Volunteers pick it themselves</b><small>Shown on the programme's page.</small></div><span class="sw on"></span></div>
+          </div>
+          <div class="df"><button class="btn ghost">Cancel</button><button class="btn fill">Add the shift</button></div>
+        </section>
+      </div>
+      <div class="edge"><span>← the page</span><span>the screen's edge →</span></div>
+    </div>
+    <ul class="notes">
+      <li><span><b>Today</b> a drawer is pressed against the edge and square. The panel sets Bootstrap 6's gap and corner to nothing (one rule in <code>backend.src.css</code>), kept from the old look.</span></li>
+      <li><span><b>Two screens</b> already float theirs: the report settings and Connections. Every other drawer is flush: 48 files open one from the right, 18 one from the bottom.</span></li>
+      <li><span><b>Bootstrap 6</b> leaves 16 px on every side and rounds by 12 px.</span></li>
+      <li><span><b>Its 12 px corner</b> is smaller than the 16 px card and the 20 px dialog of the panel: a drawer would be the squarest floating thing on the screen. Board C keeps the gap and takes the dialog's corner.</span></li>
+    </ul>
+  </div>
+
+  <!-- ============ C ============ -->
+  <p class="part">C · The panel's drawer <em>step PD1; the default of every drawer</em></p>
+  <div class="board">
+    <div class="col">
+      <div class="crop" style="width:600px;height:620px">
+        <div class="pg"><div class="pcard t"><span class="sk" style="width:140px"></span><span class="sk" style="width:70px"></span></div><div class="pcard"><span class="sk" style="width:90px"></span></div><div class="pcard"><span class="sk" style="width:110px"></span></div><div class="pcard"><span class="sk" style="width:80px"></span></div></div>
+        <div class="scrim"></div>
+        <span class="mk" style="top:0;right:140px;width:2px;height:12px"><i style="left:7px;top:1px">12</i></span>
+        <span class="mk" style="top:200px;right:0;width:12px;height:2px"><i style="right:1px;top:-13px">12</i></span>
+        <span class="mk" style="bottom:0;right:140px;width:2px;height:12px"><i style="left:7px;bottom:1px">12</i></span>
+        <span class="mk" style="top:470px;left:158px;width:430px;height:2px"><i style="left:150px;top:7px">430, or as the screen sets</i></span>
+        <span class="pin at" style="left:578px;top:230px">1</span>
+        <span class="pin at" style="left:148px;top:3px">2</span>
+        <span class="pin at" style="left:149px;top:330px">3</span>
+        <span class="pin at" style="left:320px;top:24px">4</span>
+        <span class="pin at" style="left:540px;top:425px">5</span>
+        <span class="pin at" style="left:330px;top:566px">6</span>
+        <span class="pin at" style="left:60px;top:210px">7</span>
+        <span class="pin at" style="left:330px;top:488px">8</span>
+        <section class="dw pgd">
+          <div class="dh"><h2>New shift</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="db">
+            <div class="f"><span class="lab">Name</span><div class="in">Saturday stall</div></div>
+            <div class="f two"><div><span class="lab">Day</span><div class="in">19 Dec 2026<i class="bi bi-calendar3 end"></i></div></div><div><span class="lab">Starts</span><div class="in">10:00</div></div></div>
+            <div class="f"><span class="lab">Place</span><div class="in">Market square<i class="bi bi-chevron-down end"></i></div></div>
+            <div class="f"><span class="lab">People needed <em>optional</em></span><div class="in">4</div></div>
+            <div class="row"><div class="t"><b>Volunteers pick it themselves</b><small>Shown on the programme's page.</small></div><span class="sw on"></span></div>
+          </div>
+          <div class="df"><span class="hint"><kbd>Esc</kbd> closes</span><button class="btn ghost">Cancel</button><button class="btn fill">Add the shift</button></div>
+        </section>
+      </div>
+      <div class="edge"><span>← the page</span><span>the screen's edge →</span></div>
+    </div>
+    <ul class="notes">
+      <li><span class="pin">1</span><span><b>The gap.</b> Today 0. 12 px on every side the drawer does not come from as well: top, right and bottom for a drawer from the right. Under 576 px: 8 px (board E). One value for every drawer: the default of <code>--pg-drawer-inset</code>.</span></li>
+      <li><span class="pin">2</span><span><b>The corner.</b> Today square. 20 px on all four corners, the dialog's (<code>--pg-radius-sheet</code>), at every width. Not Bootstrap's 12 px.</span></li>
+      <li><span class="pin">3</span><span><b>The surface.</b> Today the page's ground with a line on the inner side only. The card's gradient, a 1 px line all round, the sheet's shadow: what the report settings drawer has today, now the default.</span></li>
+      <li><span class="pin">4</span><span><b>The head.</b> Padding 16 12 6 20, the title 17/650 in the Display cut, the close icon button at the right. No line under it; a head with tabs has the line under the tabs (board D).</span></li>
+      <li><span class="pin">5</span><span><b>The body</b> is the only part that scrolls. Padding 10 20 14.</span></li>
+      <li><span class="pin">6</span><span><b>The foot.</b> A line above it, padding 14 20, buttons at the right: "Cancel" (ghost) before the filled main button; a hint or a third way out at the left. No fill of its own.</span></li>
+      <li><span class="pin">7</span><span><b>The scrim</b> is the dialog's and now shows in the gap too. A click on it, the gap included, or Esc closes the drawer as today.</span></li>
+      <li><span class="pin">8</span><span><b>The width</b> stays what each screen sets (430 px where none is set). Never wider than the screen less the two gaps: a width written as <code>min(480px, 100%)</code> is capped by the drawer's own max-width.</span></li>
+      <li><span class="pin" style="background:none;box-shadow:inset 0 0 0 1px var(--fg3);color:var(--fg2)">–</span><span><b>Motion</b> is Bootstrap's: the drawer slides in from beyond the edge in 0.3 s; none under reduced motion.</span></li>
+    </ul>
+  </div>
+
+  <!-- ============ D ============ -->
+  <p class="part">D · What sits at the corners <em>steps PD2 to PD4; checked on every drawer</em></p>
+  <div class="board">
+    <div class="col">
+      <p class="lbl2">Tabs, rows from line to line, a filled foot</p>
+      <div style="position:relative">
+        <span class="pin at" style="left:300px;top:66px">1</span>
+        <span class="pin at" style="left:400px;top:178px">2</span>
+        <span class="pin at" style="left:200px;top:484px">3</span>
+        <section class="dw pgd rel">
+          <div class="dh"><h2>Marketplace settings</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="tabs"><span>General</span><span class="on">Pricing</span><span>Shipping</span></div>
+          <div class="db bleed">
+            <div class="lr"><div class="t"><b>Price list</b><small>Retail, in the shop's currency</small></div><i class="bi bi-chevron-right" style="color:var(--fg3)"></i></div>
+            <div class="lr hov"><div class="t"><b>Commission</b><small>12 % on every category</small></div><i class="bi bi-chevron-right" style="color:var(--fg3)"></i></div>
+            <div class="lr"><div class="t"><b>Rounding</b><small>To .90</small></div><i class="bi bi-chevron-right" style="color:var(--fg3)"></i></div>
+            <div class="lr"><div class="t"><b>Lowest price</b><small>Never under cost plus 8 %</small></div><i class="bi bi-chevron-right" style="color:var(--fg3)"></i></div>
+          </div>
+          <div class="df fill"><span class="hint">2 changes</span><button class="btn ghost">Undo</button><button class="btn fill">Save</button></div>
+        </section>
+      </div>
+    </div>
+    <div class="col">
+      <p class="lbl2">Cards inside, a save bar</p>
+      <div style="position:relative">
+        <span class="pin at" style="left:392px;top:84px">4</span>
+        <span class="pin at" style="left:404px;top:476px">5</span>
+        <span class="pin at" style="left:411px;top:300px">6</span>
+        <section class="dw pgd rel">
+          <div class="dh"><h2>Privacy request</h2><button class="ib"><i class="bi bi-three-dots"></i></button><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="db">
+            <div class="incard"><b>Asked for</b><small>A copy of the data · received 4 Dec 2026</small></div>
+            <div class="incard"><b>Answer by</b><small>3 Jan 2027 · 22 days left</small></div>
+            <div class="f"><span class="lab">Note <em>only the team sees it</em></span><div class="in area">Identity checked by e-mail.</div></div>
+          </div>
+          <div class="df"><button class="btn ghost">Close</button><button class="btn fill">Mark as answered</button></div>
+        </section>
+      </div>
+    </div>
+    <ul class="notes">
+      <li><span class="pin">1</span><span><b>A tab strip</b> or any band under the head runs from line to line; its line is the head's line.</span></li>
+      <li><span class="pin">2</span><span><b>A row that runs from line to line</b> keeps doing so: its hover fill and its lines are cut by the drawer's corner, the row gets no corner of its own.</span></li>
+      <li><span class="pin">3</span><span><b>A foot or head with a fill of its own</b> is cut by the drawer's corner (the drawer hides what overflows). Nothing paints outside the round corner; no square fill shows through.</span></li>
+      <li><span class="pin">4</span><span><b>A card inside</b> has the 14 px corner and sits 20 px from the drawer's line.</span></li>
+      <li><span class="pin">5</span><span><b>A save bar</b> is the drawer's foot, inside it and above its bottom corner; never fixed to the screen's bottom edge.</span></li>
+      <li><span class="pin">6</span><span><b>Heights.</b> A part written as the screen's height (<code>100vh</code>, <code>100dvh</code>) is the drawer's height now (<code>100%</code>): the drawer is 24 px shorter than the screen.</span></li>
+    </ul>
+  </div>
+
+  <!-- ============ E ============ -->
+  <p class="part">E · On a phone, 390 px <em>step PD1; under 576 px</em></p>
+  <div class="board">
+    <div class="col">
+      <p class="lbl2">A drawer from the side</p>
+      <div class="ph">
+        <div class="pg"><div class="pcard"><span class="sk" style="width:120px"></span></div><div class="pcard"><span class="sk" style="width:90px"></span></div></div>
+        <div class="scrim"></div>
+        <span class="mk" style="top:0;right:120px;width:2px;height:8px"><i style="left:6px;top:-1px">8</i></span>
+        <span class="pin at" style="left:369px;top:300px">1</span>
+        <span class="pin at" style="left:34px;top:1px">2</span>
+        <section class="dw side">
+          <div class="dh"><h2>New shift</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="db">
+            <div class="f"><span class="lab">Name</span><div class="in">Saturday stall</div></div>
+            <div class="f two"><div><span class="lab">Day</span><div class="in">19 Dec 2026</div></div><div><span class="lab">Starts</span><div class="in">10:00</div></div></div>
+            <div class="f"><span class="lab">Place</span><div class="in">Market square<i class="bi bi-chevron-down end"></i></div></div>
+            <div class="row"><div class="t"><b>Volunteers pick it themselves</b><small>Shown on the programme's page.</small></div><span class="sw on"></span></div>
+          </div>
+          <div class="df"><button class="btn ghost">Cancel</button><button class="btn fill">Add the shift</button></div>
+        </section>
+      </div>
+    </div>
+    <div class="col">
+      <p class="lbl2">A sheet from the bottom</p>
+      <div class="ph">
+        <div class="pg"><div class="pcard"><span class="sk" style="width:120px"></span></div><div class="pcard"><span class="sk" style="width:90px"></span></div><div class="pcard"><span class="sk" style="width:70px"></span></div></div>
+        <div class="scrim"></div>
+        <span class="mk" style="bottom:0;left:120px;width:2px;height:8px"><i style="left:6px;bottom:-1px">8</i></span>
+        <span class="pin at" style="left:2px;top:470px">3</span>
+        <span class="pin at" style="left:186px;top:243px">4</span>
+        <span class="pin at" style="left:300px;top:676px">5</span>
+        <section class="dw bottom">
+          <div class="dh"><h2>Print a label</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="db bleed">
+            <div class="lr"><span class="tile t-blue"><i class="bi bi-truck"></i></span><div class="t"><b>Standard parcel</b><small>1 to 3 days</small></div><span class="ck on"><i class="bi bi-check"></i></span></div>
+            <div class="lr"><span class="tile t-teal"><i class="bi bi-lightning"></i></span><div class="t"><b>Next day</b><small>Ordered before 14:00</small></div><span class="ck"></span></div>
+            <div class="lr"><span class="tile t-amber"><i class="bi bi-box-seam"></i></span><div class="t"><b>Pick-up point</b><small>The buyer collects it</small></div><span class="ck"></span></div>
+          </div>
+          <div class="df"><button class="btn ghost">Cancel</button><button class="btn fill">Print</button></div>
+        </section>
+      </div>
+    </div>
+    <ul class="notes">
+      <li><span class="pin">1</span><span><b>The gap on a phone</b> is 8 px. A drawer from the side fills the width less the two gaps; today it fills the whole screen.</span></li>
+      <li><span class="pin">2</span><span><b>The corner</b> stays 20 px on all four corners.</span></li>
+      <li><span class="pin">3</span><span><b>A sheet from the bottom floats too:</b> 8 px from the left, the right and the bottom. Today it is flush, where it is rounded only at its two top corners.</span></li>
+      <li><span class="pin">4</span><span><b>Its height</b> stays what the screen sets (<code>--pg-drawer-height</code>), never more than the screen less the two gaps.</span></li>
+      <li><span class="pin">5</span><span><b>The bottom gap</b> adds the phone's safe area: 8 px plus <code>env(safe-area-inset-bottom)</code>, so the sheet clears the home bar.</span></li>
+      <li><span class="pin" style="background:none;box-shadow:inset 0 0 0 1px var(--fg3);color:var(--fg2)">–</span><span><b>Head, body and foot</b> are board C's, with the same paddings.</span></li>
+    </ul>
+  </div>
+
+  <!-- ============ F ============ -->
+  <p class="part">F · The corners, side by side <em>what was weighed</em></p>
+  <div class="board">
+    <div class="col">
+      <div class="radii">
+        <div class="rb no" style="width:120px;height:84px;border-radius:12px"><span><b>12</b>Bootstrap's drawer<br>not used</span></div>
+        <div class="rb" style="width:120px;height:44px;border-radius:10px"><span><b style="font-size:15px;display:inline">10</b> field, button</span></div>
+        <div class="rb" style="width:120px;height:84px;border-radius:14px"><span><b>14</b>card in a drawer</span></div>
+        <div class="rb" style="width:120px;height:84px;border-radius:16px"><span><b>16</b>card on a page</span></div>
+        <div class="rb" style="width:140px;height:110px;border-radius:20px"><span><b>20</b>dialog</span></div>
+        <div class="rb" style="width:140px;height:110px;border-radius:20px;border-color:var(--accent)"><span><b>20</b>drawer</span></div>
+      </div>
+      <p class="lbl2" style="margin-top:26px">A card in a drawer <em>20 outside, 20 px of padding, 14 inside</em></p>
+      <div class="nest"><div class="incard">14 px corner<br>20 px from the line</div></div>
+    </div>
+    <ul class="notes">
+      <li><span><b>One corner for what floats over a page:</b> a dialog and a drawer both have 20 px. A drawer is a dialog at the edge; it does not get a corner of its own.</span></li>
+      <li><span><b>Bootstrap's 12 px</b> is dropped: it is under the 14 px card that sits inside the drawer, so the inner corner would be rounder than the outer one.</span></li>
+      <li><span><b>What is inside steps down:</b> a card 14, a field or a button 10. The corner of a part is never larger than the corner of what holds it.</span></li>
+      <li><span><b>The gap is 12 px, not Bootstrap's 16:</b> the two drawers that float today use 12, and 16 px on each side takes 32 px from a drawer on a small screen.</span></li>
+      <li><span><b>Not in this plan:</b> the main menu's drawer on a phone (not a Bootstrap drawer; it keeps the edge) and the Page Design Studio's "Theme" drawer (it lies over the right column with no scrim).</span></li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
