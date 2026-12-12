@@ -354,36 +354,13 @@ function pg_currency_form_exchange_rate($posted, $base)
         return 1;
     }
 
-    $exchange_rate = pg_normalize_amount(pg_currency_form_rate_decimal($posted));
+    $exchange_rate = pg_normalize_amount($posted);
 
     if (is_numeric($exchange_rate)) {
         $exchange_rate = number_format((float) $exchange_rate, 5, '.', '');
     }
 
     return $exchange_rate;
-}
-
-/**
- * A typed rate with one decimal mark whose digits before it cannot lead a
- * thousands-grouped number (none, a leading 0, four or more) in the machine
- * format ("0,025" -> "0.025"); anything else as it came, for
- * pg_normalize_amount(). That one reads three digits after a mark other
- * than the panel's decimal one as a thousands group, so a rate typed
- * "0,025" in the list's quick edit (no mask there) on a panel writing
- * "0.025" was stored as 25. Pure.
- *
- * @param mixed $posted
- * @return string
- */
-function pg_currency_form_rate_decimal($posted)
-{
-    $raw = trim(str_replace(array("\u{00A0}", ' '), '', (string) $posted));
-
-    if (preg_match('/^(-?)([0-9]*)[.,]([0-9]+)$/', $raw, $parts) && !preg_match('/^[1-9][0-9]{0,2}$/', $parts[2])) {
-        return $parts[1] . (($parts[2] === '') ? '0' : $parts[2]) . '.' . $parts[3];
-    }
-
-    return $raw;
 }
 
 /**

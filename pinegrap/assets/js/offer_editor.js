@@ -88,7 +88,9 @@
     // the server reads a typed amount (pg_parse_amount()): with both
     // separators the last one is the decimal one; a separator seen more than
     // once groups thousands; a single one with one or two digits after it is
-    // the decimal one, and with three ("1.250") the site's separators decide.
+    // the decimal one, and with three ("1.250") the site's separators decide
+    // when one to three digits with no leading zero stand before it ("0,025"
+    // and "1234.567" are decimals).
     function inputToCents(text) {
         var s = String(text || '').replace(/[\s\u00a0]/g, '');
         var negative = (s.charAt(0) === '-');
@@ -101,7 +103,7 @@
         } else {
             var sep = (lastDot !== -1) ? '.' : ((lastComma !== -1) ? ',' : '');
             if (sep && s.split(sep).length === 2) {
-                if (s.length - s.lastIndexOf(sep) - 1 === 3) {
+                if ((s.length - s.lastIndexOf(sep) - 1 === 3) && /^[1-9][0-9]{0,2}$/.test(s.substring(0, s.lastIndexOf(sep)))) {
                     var seps = C.money_separators || { decimal: '.', thousands: ',' };
                     decimal = (seps.decimal === sep) ? sep : '';
                 } else {
