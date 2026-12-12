@@ -98188,6 +98188,8 @@ const StyleDesigner = (function () {
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,
+                // Never saved: the sheet's chip says "New page".
+                fresh: !(p.page_id > 0),
                 // A page on the site that changed can be compared with it, a
                 // new version with the page it replaces.
                 compare: (state === 'live' && changed || state === 'version') && p.page_id > 0 && !p.pickedPending,

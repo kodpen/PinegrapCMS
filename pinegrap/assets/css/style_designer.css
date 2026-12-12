@@ -8989,29 +8989,41 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-strip-draftshort .sd-tab.active .sd-tab-version-badge { border-color: var(--sd-accent); }
 #sd-ajax-save.sd-publish-draft { background: #373e47; border-color: #545d68; }
 #sd-ajax-save.sd-publish-draft:hover { background: #444c56; }
-/* The Publish sheet (pg_designer_publish.js): one row per page, its state
-   as a pill at the end. */
+/* The Publish sheet (pg_designer_publish.js): the pages going on the site
+   as cards (box, name, one chip, Compare, the result on a second line), the
+   unchanged pages as plain rows under a folded line. */
 .sd-publish-row { cursor: pointer; border-color: #30363d; }
 .sd-publish-row:has(input:disabled) { cursor: default; opacity: .65; }
+.sd-publish-cards { display: grid; gap: .5rem; padding: 0 1rem .25rem; }
+.sd-publish-card { display: flex; align-items: center; gap: .75rem; padding: .625rem .875rem .625rem 2.5rem; border-radius: 8px; background: #22262d; box-shadow: inset 0 0 0 1px #30363d; }
+.sd-publish-card:hover { box-shadow: inset 0 0 0 1px #444c56; }
+.sd-publish-cards > .sd-publish-reason, .sd-publish-cards > .sd-publish-findings { margin-top: -.5rem; border-radius: 0 0 8px 8px; }
 .sd-publish-state { font-weight: 500; border: 1px solid currentColor; background: transparent; }
-.sd-publish-state-live { color: #3fb950; }
+.sd-publish-state-changed { color: #d29922; }
+.sd-publish-state-new { color: #3fb950; }
 .sd-publish-state-draft { color: #8b949e; }
 .sd-publish-state-scheduled { color: #d29922; }
 .sd-publish-state-held { color: #a371f7; }
-/* When the name and the pill do not fit side by side, the row wraps and the
-   pill goes under the name, starting where the name starts: the box stands
-   in the row's start padding, on the first line, out of the flow. The pill's
-   text may break; the name is cut only when it is longer than the row. */
-.sd-publish-row { position: relative; flex-wrap: wrap; row-gap: .25rem; padding-inline-start: 2.5rem; }
-.sd-publish-row > .check { position: absolute; inset-inline-start: 1rem; top: .625rem; }
-.sd-publish-row > .sd-publish-state { max-width: 100%; white-space: normal; text-align: start; line-height: 1.3; }
-/* The Publish check: the sheet is wider for the findings; a checked row's
-   result at its end (Checking…, Ready, n to look at, n blocking) opens the
-   page's findings under it, in five groups of cards. On a narrow sheet the
-   result goes to a second line under the name. */
+.sd-publish-state-version { color: var(--sd-accent); }
+.sd-publish-cmp-txt { margin-inline-start: .375rem; }
+/* The second line under the name: no content rights, the check's result
+   ("Ready to publish" and "{n} suggestions", or "{n} blocking:" with the
+   first finding and its button), "Publish anyway". */
+.sd-publish-sub { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; min-width: 0; }
+.sd-publish-block-text { flex: 1 1 12rem; min-width: 0; font-size: .75rem; color: #ff8a8a; }
+.sd-publish-still { border-top: 1px solid #30363d; margin-top: .5rem; }
+.sd-publish-more { min-width: 17rem; }
+.sd-publish-more .menu-item { display: flex; align-items: flex-start; white-space: normal; }
+.sd-publish-more .sd-menu-item-danger,
+.sd-publish-more .sd-menu-item-danger:hover,
+.sd-publish-more .sd-menu-item-danger:focus-visible { color: var(--sd-danger); }
+.sd-publish-more .sd-menu-item-danger:hover,
+.sd-publish-more .sd-menu-item-danger:focus-visible { background: color-mix(in srgb, var(--sd-danger) 18%, transparent); }
+/* The Publish check: the sheet is wider for the findings; a ticked row's
+   result on its second line opens the page's findings under it, in five
+   groups of cards. */
 #sdPublishSheet { --bs-dialog-width: 620px; }
 .sd-publish-dim { opacity: .6; }
-.sd-publish-brk { display: none; }
 .sd-publish-result { flex: none; display: inline-flex; align-items: center; gap: .375rem; height: 1.5rem; padding: 0 .5rem 0 .5625rem; border: 0; border-radius: 6px; font-size: .75rem; font-weight: 600; background: transparent; color: #8b949e; white-space: nowrap; }
 .sd-publish-result > .bi:last-child { font-size: .5625rem; opacity: .8; }
 .sd-publish-result.is-run { font-weight: 500; padding-inline-end: 0; }
@@ -9020,6 +9032,9 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-result.is-warn { color: #e3b341; background: rgba(210, 153, 34, .15); }
 .sd-publish-result.is-bad { color: #ff8a8a; background: rgba(255, 107, 107, .15); }
 .sd-publish-result.is-none { background: rgba(139, 148, 158, .12); }
+.sd-publish-result.is-ok:not(button) { background: transparent; padding-inline-start: 0; }
+.sd-publish-result.is-look { padding-inline-start: .25rem; font-weight: 500; color: #8b949e; }
+.sd-publish-result.is-look:hover { color: #c9d1d9; text-decoration: underline; }
 .sd-publish-result.is-open { box-shadow: inset 0 0 0 1px currentColor; }
 .sd-publish-result:focus-visible { outline: 2px solid #58a6ff; outline-offset: 1px; }
 .sd-publish-findings { padding: .25rem .875rem .75rem 2.75rem; background: #191c21; border-top: 1px solid #30363d; }
@@ -9070,7 +9085,6 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-pc-unused-rule { display: flex; gap: .5rem; align-items: baseline; padding: .0625rem 0; }
 .sd-pc-unused-rule code { color: #c9d1d9; font-size: .6875rem; overflow-wrap: anywhere; }
 @media (max-width: 575.98px) {
-    .sd-publish-brk { display: block; flex: 1 1 100%; height: 0; }
     .sd-publish-findings { padding-inline-start: .875rem; }
     .sd-pc-finding, .sd-pc-note, .sd-pc-fixed, .sd-pc-ignored, .sd-pc-unused, .sd-pc-bars { margin-inline-start: 0; }
     .sd-pc-bar-row { grid-template-columns: 1fr auto; }

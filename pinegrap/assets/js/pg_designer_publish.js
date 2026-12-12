@@ -1,14 +1,16 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The visual designer's Publish sheet. Pressing Publish lists every page of
- * the design with its state (a draft, on the site, waiting for its publish
- * time, a variant an open experiment holds) and whether it changed since
- * the last save. The drafts and the changed pages come checked; "Publish
- * selected" puts the checked drafts on the site and writes the design in
- * one save, holding back the unchecked pages on the site that changed (they
- * stay unsaved in the editor). The two "take off the site" actions of the
- * old publishing menu sit at the sheet's foot.
+ * The visual designer's Publish sheet. Pressing Publish lists the pages
+ * going on the site first, a card each with one chip (changed, a new page,
+ * a draft, waiting for its publish time, a new version, a variant an open
+ * experiment holds), and folds the pages on the site that did not change
+ * into one line. The drafts and the changed pages come ticked; the main
+ * button ("Publish", "Publish {n} pages") puts the ticked drafts on the
+ * site and writes the design in one save, holding back the unticked pages
+ * on the site that changed (they stay unsaved in the editor). The foot's
+ * "More" menu holds the two "take off the site" actions and "Save as a new
+ * version".
  *
  * The editor (style_designer.js) owns the pages and the save; it opens the
  * sheet with a bridge:
@@ -48,7 +50,7 @@
  * A design opened from a template and never saved: the sheet asks the
  * server what Publish sets up on the site (designer/template_setup, the
  * features the template needs that are off) and lists it above the pages;
- * Publish selected runs it just before the save, and the result lists what
+ * Publish runs it just before the save, and the result lists what
  * was set up. The words come with the server's answer.
  * On a site that has a home page or a page of a name the template brings,
  * the server's answer also asks (`replace`): "Make this the site's design"
@@ -143,7 +145,7 @@ var PgDesignerPublish = (function () {
         }).map(function (r) { return r.key; });
     }
 
-    // What "Publish selected" does with the checked keys: `publish` the
+    // What the main button does with the checked keys: `publish` the
     // drafts to put on the site, `hold` the changed pages on the site left
     // out of the save, `versions` the new versions published by their
     // bundles after the save (saved as drafts in it), `save` whether there
@@ -267,6 +269,7 @@ var PgDesignerPublish = (function () {
     var results = {};   // the Publish check: key => summary
     var pending = {};   // key => true while the page is checked
     var openKey = '';   // the row whose findings are shown
+    var unfold = false; // the unchanged pages are listed
     var round = 0;      // answers of an earlier opening are dropped
     // The new versions published after the save: { todo, replace, done,
     // ask: key => why, reply, hold, rows }; null when none runs.
@@ -317,9 +320,28 @@ var PgDesignerPublish = (function () {
         return (t && t[key]) || key;
     }
 
-    function rowEl(r) {
+    // Whether a row goes on the site with Publish (a card under "Going on
+    // the site"): a draft, a scheduled or held page, a new version, a new
+    // page and a page on the site that changed. The others are the pages on
+    // the site as they are, folded into one line.
+    function going(r) {
+        return !!r && !(r.state === 'live' && !r.changed);
+    }
+
+    // A card's one chip: its data-sdp-text key, or a held row's own words.
+    function chip(r) {
+        if (r.state === 'held') return { text: r.label || text('state-held'), kind: 'held' };
+        if (r.state === 'version') return { text: text('chip-version'), kind: 'version' };
+        if (r.state === 'draft' || r.state === 'scheduled') return { text: text('state-' + r.state), kind: r.state };
+        return r.fresh ? { text: text('chip-new'), kind: 'new' } : { text: text('changed'), kind: 'changed' };
+    }
+
+    // One page: a card under "Going on the site" (box, name, chip, Compare,
+    // the result on a second line) or, `plain`, a row of the unchanged
+    // pages (box and name; a result when it is ticked).
+    function rowEl(r, plain) {
         var item = document.createElement('label');
-        item.className = 'list-group-item bg-transparent d-flex align-items-center gap-3 sd-publish-row';
+        item.className = 'sd-publish-row ' + (plain ? 'list-group-item bg-transparent' : 'sd-publish-card');
         item.setAttribute('data-key', r.key);
         var box = document.createElement('input');
         box.type = 'checkbox';
@@ -340,20 +362,18 @@ var PgDesignerPublish = (function () {
         if (has(blocked, r.key) && !has(anyway, r.key)) name.classList.add('sd-publish-dim');
         name.textContent = r.name;
         if (r.active) name.classList.add('fw-semibold');
-        var state = document.createElement('span');
-        // A new version is a draft: it wears the draft's badge.
-        state.className = 'badge sd-publish-state sd-publish-state-' + (r.state === 'version' ? 'draft' : r.state);
-        // A held row may bring its own words (a release bundle's draft names
-        // the bundle); otherwise the state's text from the markup.
-        state.textContent = r.label || text('state-' + r.state);
-        if (r.note) { state.title = r.note; item.title = r.note; }
+        if (r.note) item.title = r.note;
         item.appendChild(box);
         item.appendChild(name);
-        if (r.changed) {
-            var ch = document.createElement('span');
-            ch.className = 'small fg-warning text-nowrap';
-            ch.textContent = text('changed');
-            item.appendChild(ch);
+        if (!plain) {
+            var c = chip(r);
+            var state = document.createElement('span');
+            state.className = 'badge sd-publish-state sd-publish-state-' + c.kind;
+            state.textContent = c.text;
+            // A new version names the page it replaces; a held row why.
+            if (r.state === 'version' && r.label) state.title = r.label;
+            else if (r.note) state.title = r.note;
+            item.appendChild(state);
         }
         if (r.compare && bridge && typeof bridge.compare === 'function') {
             var cmp = document.createElement('button');
@@ -362,6 +382,10 @@ var PgDesignerPublish = (function () {
             cmp.title = text('compare');
             cmp.setAttribute('aria-label', text('compare'));
             cmp.innerHTML = '<span class="bi bi-arrow-left-right" aria-hidden="true"></span>';
+            var ct = document.createElement('span');
+            ct.className = 'sd-publish-cmp-txt';
+            ct.textContent = text('compare-short');
+            cmp.appendChild(ct);
             cmp.addEventListener('click', function (e) {
                 // Inside the row's label: the click must not tick the box.
                 e.preventDefault();
@@ -369,21 +393,17 @@ var PgDesignerPublish = (function () {
             });
             item.appendChild(cmp);
         }
+        // The second line: no content rights, the check's result, "Publish
+        // anyway".
+        var sub = document.createElement('span');
+        sub.className = 'sd-publish-sub';
         if (r.locked) {
             var lk = document.createElement('span');
-            lk.className = 'small fg-secondary text-nowrap';
+            lk.className = 'small fg-secondary';
             lk.textContent = text('locked');
-            item.appendChild(lk);
+            sub.appendChild(lk);
         }
-        item.appendChild(state);
-        var res = resultEl(r);
-        if (res) {
-            // On a narrow sheet the result goes to a second line.
-            var brk = document.createElement('span');
-            brk.className = 'sd-publish-brk';
-            item.appendChild(brk);
-            item.appendChild(res);
-        }
+        resultEls(r).forEach(function (n) { sub.appendChild(n); });
         if (((r.state === 'held' && r.override) || has(blocked, r.key)) && !has(anyway, r.key)) {
             var any = document.createElement('button');
             any.type = 'button';
@@ -397,42 +417,29 @@ var PgDesignerPublish = (function () {
                 var f = el() && el().querySelector('[data-sdp-reason="' + r.key + '"]');
                 if (f) f.focus();
             });
-            item.appendChild(any);
+            sub.appendChild(any);
         }
+        if (sub.firstChild) item.appendChild(sub);
         return item;
     }
 
-    // The result at the end of a checked row: "Checking…" while it runs,
-    // then a button that opens the page's findings under the row.
-    function resultEl(r) {
-        if (!bridge || typeof bridge.check !== 'function' || (!checked[r.key] && !has(results, r.key))) return null;
-        var how = result(results[r.key], has(pending, r.key));
-        if (!how) return null;
-        var label = text(how.text).replace('{n}', String(how.n));
-        var ICON = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', bad: 'bi-sign-stop-fill', none: 'bi-dash-circle' };
-        if (how.kind === 'run') {
-            var run = document.createElement('span');
-            run.className = 'sd-publish-result is-run';
-            var sp = document.createElement('span');
-            sp.className = 'spinner-border spinner-border-sm';
-            sp.setAttribute('aria-hidden', 'true');
-            run.appendChild(sp);
-            run.appendChild(document.createTextNode(label));
-            return run;
-        }
+    // The toggle that opens a page's findings under its row.
+    function toggleEl(r, cls, label, icon) {
         var b = document.createElement('button');
         b.type = 'button';
-        b.className = 'sd-publish-result is-' + how.kind + (openKey === r.key ? ' is-open' : '');
+        b.className = 'sd-publish-result ' + cls + (openKey === r.key ? ' is-open' : '');
         b.setAttribute('aria-expanded', openKey === r.key ? 'true' : 'false');
         b.setAttribute('data-sdp-result-key', r.key);
-        var ic = document.createElement('span');
-        ic.className = 'bi ' + ICON[how.kind];
-        ic.setAttribute('aria-hidden', 'true');
+        if (icon) {
+            var ic = document.createElement('span');
+            ic.className = 'bi ' + icon;
+            ic.setAttribute('aria-hidden', 'true');
+            b.appendChild(ic);
+        }
+        b.appendChild(document.createTextNode(label));
         var ch = document.createElement('span');
         ch.className = 'bi ' + (openKey === r.key ? 'bi-chevron-up' : 'bi-chevron-down');
         ch.setAttribute('aria-hidden', 'true');
-        b.appendChild(ic);
-        b.appendChild(document.createTextNode(label));
         b.appendChild(ch);
         b.addEventListener('click', function (e) {
             e.preventDefault();
@@ -442,6 +449,75 @@ var PgDesignerPublish = (function () {
             if (again) again.focus();
         });
         return b;
+    }
+
+    // The first blocking finding of a page, from the check's listing: its
+    // sentence and its button ("Fix" or "Show me"), pressed through the
+    // listing's own button. Null when the listing has none.
+    function firstBlock(r) {
+        if (!bridge || typeof bridge.findings !== 'function') return null;
+        var box = bridge.findings(r.key, function () {
+            delete results[r.key];
+            ask([r.key]);
+            draw();
+        });
+        var card = box ? box.querySelector('.sd-pc-finding.is-block') : null;
+        if (!card) return null;
+        var t = card.querySelector('.sd-pc-text');
+        var act = card.querySelector('.sd-pc-act');
+        return { text: t ? t.textContent : '', act: act };
+    }
+
+    // The result on a checked row's second line: "Checking…" while it
+    // runs; "Ready to publish" and a quiet "{n} suggestions" that opens
+    // the findings under the row; "{n} blocking:" with the first finding's
+    // sentence and its button; "Not checked".
+    function resultEls(r) {
+        if (!bridge || typeof bridge.check !== 'function' || (!checked[r.key] && !has(results, r.key))) return [];
+        var how = result(results[r.key], has(pending, r.key));
+        if (!how) return [];
+        var label = text(how.text).replace('{n}', String(how.n));
+        if (how.kind === 'run') {
+            var run = document.createElement('span');
+            run.className = 'sd-publish-result is-run';
+            var sp = document.createElement('span');
+            sp.className = 'spinner-border spinner-border-sm';
+            sp.setAttribute('aria-hidden', 'true');
+            run.appendChild(sp);
+            run.appendChild(document.createTextNode(label));
+            return [run];
+        }
+        if (how.kind === 'ok' || how.kind === 'warn') {
+            var ok = document.createElement('span');
+            ok.className = 'sd-publish-result is-ok';
+            ok.innerHTML = '<span class="bi bi-check-circle-fill" aria-hidden="true"></span>';
+            ok.appendChild(document.createTextNode(text('result-ready')));
+            if (how.kind === 'ok') return [ok];
+            return [ok, toggleEl(r, 'is-look', label, '')];
+        }
+        if (how.kind === 'bad') {
+            var out = [toggleEl(r, 'is-bad', label, 'bi-sign-stop-fill')];
+            var first = firstBlock(r);
+            if (first && first.text) {
+                var line = document.createElement('span');
+                line.className = 'sd-publish-block-text';
+                line.textContent = first.text;
+                out.push(line);
+            }
+            if (first && first.act) {
+                var go = document.createElement('button');
+                go.type = 'button';
+                go.className = 'pg-button pg-button-quiet pg-button-sm text-nowrap';
+                go.textContent = first.act.textContent;
+                go.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    first.act.click();
+                });
+                out.push(go);
+            }
+            return out;
+        }
+        return [toggleEl(r, 'is-none', label, 'bi-dash-circle')];
     }
 
     // The findings of the open row, drawn by the check.
@@ -563,6 +639,11 @@ var PgDesignerPublish = (function () {
         var go = root.querySelector('[data-sdp-act="publish"]');
         var waits = setupWaits(setup);
         if (go) go.disabled = !p.save || p.missing || p.waiting || !!vrun || waits;
+        // "Publish" for one ticked page, "Publish {n} pages" for more; the
+        // label is left alone while the save shows its progress.
+        var n = rows.filter(function (r) { return checked[r.key] && selectable(r, anyway, checkState().blocked); }).length;
+        var gl = go ? go.querySelector('[data-sdp-publish-label]') : null;
+        if (gl) gl.textContent = n > 1 ? text('publish-n').replace('{n}', String(n)) : text('publish-1');
         var miss = root.querySelector('[data-sdp-replace-missing]');
         if (miss) miss.classList.toggle('d-none', !(setup && setup.answered && !setup.choice));
         var all = root.querySelector('[data-sdp-act="all"]');
@@ -578,9 +659,14 @@ var PgDesignerPublish = (function () {
         if (note) note.classList.toggle('d-none', !p.hold.length);
         var active = null;
         rows.forEach(function (r) { if (r.active) active = r; });
+        // The "More" menu's items sit in list items; the menu goes when
+        // none of them is offered.
+        var offered = 0;
         var showOff = function (act, on) {
             var b = root.querySelector('[data-sdp-act="' + act + '"]');
-            if (b) b.classList.toggle('d-none', !on);
+            var li = b ? (b.closest('li') || b) : null;
+            if (li) li.classList.toggle('d-none', !on);
+            if (on) offered++;
         };
         // While a new version's ask is open, only its two buttons act.
         showOff('page-draft', !vrun && !!active && active.state === 'live' && !active.home && !active.locked);
@@ -593,7 +679,10 @@ var PgDesignerPublish = (function () {
             nv.classList.toggle('d-none', !nvLabel);
             var nvText = nv.querySelector('[data-sdp-version-label]');
             if (nvText && nvLabel) nvText.textContent = nvLabel;
+            if (nvLabel) offered++;
         }
+        var more = root.querySelector('[data-sdp-more]');
+        if (more) more.classList.toggle('d-none', !offered);
     }
 
     // The template a never-saved design was opened from, '' otherwise.
@@ -786,7 +875,7 @@ var PgDesignerPublish = (function () {
         if (b) list.parentNode.insertBefore(b, list);
     }
 
-    // Publish selected: the set-up first, then the save, whatever it
+    // Publish: the set-up first, then the save, whatever it
     // answered (a failed set-up must not keep the pages off the site).
     function setupThen(fn) {
         if (!setup || setup.ran) { fn(); return; }
@@ -806,18 +895,65 @@ var PgDesignerPublish = (function () {
         });
     }
 
+    // The pick view: "Going on the site" with a card a page, then the
+    // unchanged pages folded into one line with "Show all" (open, and
+    // saying so, when nothing changed).
     function draw() {
         var root = el();
         var list = root ? root.querySelector('[data-sdp-list]') : null;
         if (!list) return;
         list.textContent = '';
-        current.forEach(function (r) {
-            if (vrun && has(vrun.ask, r.key)) { list.appendChild(askEl(r)); return; }
-            list.appendChild(rowEl(r));
-            if (has(anyway, r.key)) list.appendChild(reasonEl(r));
+        var put = function (into, r, plain) {
+            if (vrun && has(vrun.ask, r.key)) { into.appendChild(askEl(r)); return; }
+            into.appendChild(rowEl(r, plain));
+            if (has(anyway, r.key)) into.appendChild(reasonEl(r));
             var f = findingsEl(r);
-            if (f) list.appendChild(f);
-        });
+            if (f) into.appendChild(f);
+        };
+        var go = current.filter(going);
+        var still = current.filter(function (r) { return !going(r); });
+        if (go.length) {
+            var head = document.createElement('div');
+            head.className = 'small fw-semibold px-5 pt-3 pb-2';
+            head.textContent = text('going');
+            list.appendChild(head);
+            var cards = document.createElement('div');
+            cards.className = 'sd-publish-cards';
+            go.forEach(function (r) { put(cards, r, false); });
+            list.appendChild(cards);
+        }
+        if (still.length) {
+            if (!go.length) unfold = true;
+            var line = document.createElement('div');
+            line.className = 'd-flex align-items-center gap-3 px-5 pt-3 pb-2 sd-publish-still';
+            var lt = document.createElement('span');
+            lt.className = 'small fg-secondary flex-grow-1';
+            lt.textContent = !go.length ? text('still-none')
+                : (still.length === 1 ? text('still-1') : text('still-n').replace('{n}', String(still.length)));
+            line.appendChild(lt);
+            if (go.length) {
+                var tg = document.createElement('button');
+                tg.type = 'button';
+                tg.className = 'btn btn-sm btn-text theme-primary text-nowrap';
+                tg.setAttribute('aria-expanded', unfold ? 'true' : 'false');
+                tg.setAttribute('data-sdp-fold', '');
+                tg.textContent = text(unfold ? 'show-less' : 'show-all');
+                tg.addEventListener('click', function () {
+                    unfold = !unfold;
+                    draw();
+                    var again = el() && el().querySelector('[data-sdp-fold]');
+                    if (again) again.focus();
+                });
+                line.appendChild(tg);
+            }
+            list.appendChild(line);
+            if (unfold) {
+                var plain = document.createElement('div');
+                plain.className = 'list-group list-group-flush';
+                still.forEach(function (r) { put(plain, r, true); });
+                list.appendChild(plain);
+            }
+        }
         sync();
     }
 
@@ -830,14 +966,12 @@ var PgDesignerPublish = (function () {
         ['[data-sdp-pick]', '[data-sdp-list]'].forEach(function (sel) { var n = q(sel); if (n) n.classList.toggle('d-none', result); });
         var res = q('[data-sdp-result]');
         if (res) res.classList.toggle('d-none', !result);
-        ['publish', 'page-draft', 'all-draft'].forEach(function (act) {
-            var b = q('[data-sdp-act="' + act + '"]');
-            if (b && result) b.classList.add('d-none');
-        });
-        var nv = q('[data-sdp-version]');
-        if (nv && result) nv.classList.add('d-none');
+        // The result view has Done only; the pick view's "More" is shown
+        // by sync().
+        var more = q('[data-sdp-more]');
+        if (more && result) more.classList.add('d-none');
         var go = q('[data-sdp-act="publish"]');
-        if (go && !result) go.classList.remove('d-none');
+        if (go) go.classList.toggle('d-none', result);
         var done = q('[data-sdp-act="done"]');
         if (done) done.classList.toggle('d-none', !result);
         if (result) {
@@ -870,11 +1004,11 @@ var PgDesignerPublish = (function () {
             }
             go.setAttribute('aria-busy', on ? 'true' : 'false');
         }
-        root.querySelectorAll('[data-sdp-act], [data-sdp-list] input').forEach(function (n) {
+        root.querySelectorAll('[data-sdp-act], [data-sdp-more] > button, [data-sdp-list] input').forEach(function (n) {
             if (on) n.disabled = true;
         });
         if (!on) {
-            root.querySelectorAll('[data-sdp-act], [data-sdp-list] input').forEach(function (n) { n.disabled = false; });
+            root.querySelectorAll('[data-sdp-act], [data-sdp-more] > button, [data-sdp-list] input').forEach(function (n) { n.disabled = false; });
             draw();
         }
     }
@@ -924,6 +1058,8 @@ var PgDesignerPublish = (function () {
                 var every = all.every(function (k) { return checked[k]; });
                 checked = {};
                 if (!every) all.forEach(function (k) { checked[k] = true; });
+                // Ticked, the unchanged pages are shown.
+                if (!every && rows.some(function (r) { return !going(r) && checked[r.key]; })) unfold = true;
                 ask(Object.keys(checked));
                 draw();
             } else if (act === 'publish') {
@@ -982,6 +1118,8 @@ var PgDesignerPublish = (function () {
         pending = {};
         round++;
         openKey = b.reopen ? String(b.reopen) : '';
+        // "Back to Publish" to an unchanged page opens the fold.
+        unfold = !!openKey && current.some(function (r) { return r.key === openKey && !going(r); });
         defaults(current).forEach(function (k) { checked[k] = true; });
         if (openKey) checked[openKey] = true;
         // What Publish sets up for the template: asked once a design, kept
@@ -1027,6 +1165,6 @@ var PgDesignerPublish = (function () {
         return Promise.resolve();
     }
 
-    return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits,
+    return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
              open: open, close: close, update: update };
 })();
