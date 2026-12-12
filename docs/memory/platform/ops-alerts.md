@@ -11,7 +11,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `data/temp/ops_alerts_state.json`: send times, last pass, certificate reading; a cache.
 
 ## When is an alert sent again?
-- Once per code per 24 h (`pg_ops_alert_due()`): the later of the newest bell row and the state file; claimed in the state file under `flock()` first. With a subject (`pg_ops_alert($code, $detail, $subject)`, sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); with no file, the code's newest bell row, once a day per code (`pg_ops_alert_reads_bell()`, #11358).
+- Once per code per 24 h: the later of the newest bell row and the state file; claimed in the state file under `flock()` first. With a subject (`pg_ops_alert($code, $detail, $subject)`, sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); with no file, the code's newest bell row (`pg_ops_alert_reads_bell()`, #11358).
 
 ## Which channels and settings?
 - Bell always (it is the record); Slack, Teams and Telegram targets choose codes. E-mail (`ops_alert_email`) to `ops_alert_recipients` or the site address, queued; a `direct` code (`mail_failures`) is sent at once. Device banner (`ops_alert_push`) needs the Device notifications job.
@@ -31,6 +31,6 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `cert_expiring`: https and a public host only; read once a day (`pg_ops_certificate_end()`), judged every pass; a failed reading says nothing.
 
 ## Which scheduled jobs count as stopped?
-- The catalogue's `stale_after`, as on the tile; the general job's is 2 h. Stopped, it is the only one named; as it cannot report its own death System Status and `health.php` call `pg_ops_alerts_check_cron()` too (mail then goes out directly).
-- Inline job only while switched on (the mail pass always); dispatched job when selected or while dispatching is off; silent a week past its limit = retired, no longer alerted; never run is not a failure.
+- The catalogue's `stale_after`, as on the tile; the general job's is 2 h. Stopped, it is the only one named; as it cannot report its own death System Status and `health.php` call `pg_ops_alerts_check_cron()` too.
+- Inline job only while switched on (the mail pass always); dispatched job when selected or while dispatching is off; silent a week past its limit = retired; never run is not a failure; a job its own setting stops (`pg_cron_inactive_jobs()`: campaign mail off) never counts.
 
