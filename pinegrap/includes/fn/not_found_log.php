@@ -206,16 +206,18 @@ function pg_not_found_log_is_prefetch($server)
  *              the 404 is about a record named in the query string (?r=,
  *              ?id=) of a page that is there, which no redirect fixes
  *   reshaped   the name is not the address as asked (a / at the end or
- *              doubled, which the stored form drops) and a page took part of
- *              the address (live_page) or a page or file has the name
- *              (page_answers): the
- *              slash variant of a live address failed, and a short link under
- *              the name would take the live address over
+ *              doubled, which the stored form drops) and a page or file has
+ *              the name (page_answers), or a page took part of the address
+ *              (live_page) and its item lookup did not say that no item has
+ *              the name (item_named false; true or null, a page type with no
+ *              lookup, keeps it out): the slash variant of a live address
+ *              failed, and a short link under the name would take the live
+ *              address over
  *   prefetch   pg_not_found_log_is_prefetch()
  *   waf_rule   the firewall logged this request (a signature, a rate, a bot)
  *   automated  pg_request_is_automated(); logged only as a verified crawler
  *
- * @param array $request method, rendering, name, live_page, reshaped, page_answers, prefetch, waf_rule, automated, verified_crawler
+ * @param array $request method, rendering, name, live_page, reshaped, page_answers, item_named, prefetch, waf_rule, automated, verified_crawler
  * @return string
  */
 function pg_not_found_log_decide($request)
@@ -232,7 +234,8 @@ function pg_not_found_log_decide($request)
         return '';
     }
 
-    if (!empty($request['reshaped']) && (!empty($request['live_page']) || !empty($request['page_answers']))) {
+    if (!empty($request['reshaped']) && (!empty($request['page_answers'])
+        || (!empty($request['live_page']) && (($request['item_named'] ?? null) !== false)))) {
         return '';
     }
 
@@ -270,6 +273,131 @@ function pg_not_found_log_asks_named($name, $reshaped, $live_page)
     }
 
     return (bool) $reshaped;
+}
+
+/**
+ * Whether pg_not_found_log_mark() asks the item lookup of the page that took
+ * part of the address (pg_not_found_log_item_named()): only for a name the
+ * stored form changed (reshaped: /blog/post/ kept as blog/post) at a live page
+ * (live_page), with an item part after the page's name. Pure.
+ *
+ * @param string $name      pg_not_found_log_name()
+ * @param bool   $reshaped  the name is not the address as asked
+ * @param bool   $live_page the request opened a page
+ * @return bool
+ */
+function pg_not_found_log_asks_item($name, $reshaped, $live_page)
+{
+    $name = (string) $name;
+
+    return $reshaped && $live_page && ($name !== '') && (strpos($name, '/') !== false);
+}
+
+/**
+ * The item lookup a page type has for the part of an address after its name:
+ * 'form_record' for a classic form list view (get_page.php sends
+ * /<list>/<address name> to its record), '' for every other type. A page built
+ * in the visual editor reads the part in its widgets while it is drawn, and a
+ * catalog page answers an unknown item itself: neither has a lookup to ask
+ * at the end of a request, so their slash variants stay out of the log. Pure.
+ *
+ * @param string $page_type page.page_type
+ * @return string
+ */
+function pg_not_found_log_item_lookup($page_type)
+{
+    return ((string) $page_type === 'form list view') ? 'form_record' : '';
+}
+
+/**
+ * Whether the address without the slash names an item of the page it starts
+ * with: true (an item has the name), false (none has: the address without the
+ * slash answers 404 too), null (the page type has no lookup,
+ * pg_not_found_log_item_lookup()). Reads what get_page.php's form list view
+ * case reads: the list's form (collection a), whether its pretty URLs are on
+ * (a title field), then a record of that address name or one that had it
+ * before (form_old_address, sent on with a 301). With pretty URLs off the
+ * address is a page name of its own (pg_not_found_log_page_named()). Asked only
+ * when pg_not_found_log_asks_item() says so; db_q() only, since this runs
+ * inside output_error().
+ *
+ * @param string $name pg_not_found_log_name()
+ * @return bool|null
+ */
+function pg_not_found_log_item_named($name)
+{
+    $name = (string) $name;
+    $slash = strpos($name, '/');
+
+    if ($slash === false) {
+        return null;
+    }
+
+    $result = db_q("SELECT page_id, page_type FROM page WHERE page_name = ? LIMIT 1", array((string) substr($name, 0, $slash)));
+    $page = $result ? mysqli_fetch_assoc($result) : null;
+
+    if (!is_array($page) || (pg_not_found_log_item_lookup($page['page_type']) !== 'form_record')) {
+        return null;
+    }
+
+    $result = db_q(
+        "SELECT form_list_view_pages.custom_form_page_id
+        FROM form_list_view_pages
+        WHERE
+            (form_list_view_pages.page_id = ?)
+            AND (form_list_view_pages.collection = 'a')
+        LIMIT 1",
+        array((string) (int) $page['page_id']));
+    $row = $result ? mysqli_fetch_row($result) : null;
+    $form_page_id = is_array($row) ? (int) $row[0] : 0;
+
+    if ($form_page_id <= 0) {
+        return null;
+    }
+
+    $result = db_q(
+        "SELECT
+            (SELECT pretty_urls FROM custom_form_pages WHERE page_id = ?),
+            (SELECT COUNT(*) FROM form_fields WHERE (page_id = ?) AND (rss_field = 'title'))",
+        array((string) $form_page_id, (string) $form_page_id));
+    $row = $result ? mysqli_fetch_row($result) : null;
+
+    if (!is_array($row)) {
+        return null;
+    }
+
+    if (((int) $row[0] !== 1) || ((int) $row[1] === 0)) {
+        return pg_not_found_log_page_named($name);
+    }
+
+    $address_name = trim((string) substr($name, $slash + 1));
+    $result = db_q("SELECT 1 FROM forms WHERE (page_id = ?) AND (address_name = ?) LIMIT 1", array((string) $form_page_id, $address_name));
+
+    if ($result === false) {
+        return null;
+    }
+
+    if (mysqli_num_rows($result) > 0) {
+        return true;
+    }
+
+    if (function_exists('pg_record_old_address_ready') && pg_record_old_address_ready()) {
+        $result = db_q(
+            "SELECT 1 FROM form_old_address
+            WHERE (page_id = ?) AND (address_name = ?)
+            LIMIT 1",
+            array((string) $form_page_id, $address_name));
+
+        if ($result === false) {
+            return null;
+        }
+
+        if (mysqli_num_rows($result) > 0) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -345,7 +473,8 @@ function pg_not_found_log_pending($set = null)
  * when the answer is known to be a 404 (pg_not_found_log_write()). Once per
  * request: the error page drawn for the 404 may report a missing record of
  * its own. Runs no query but the schema probe, which the short link check
- * before it has usually cached.
+ * before it has usually cached, and the page and item lookups a reshaped
+ * name asks for (pg_not_found_log_asks_named(), pg_not_found_log_asks_item()).
  *
  * @return void
  */
@@ -374,7 +503,7 @@ function pg_not_found_log_mark()
     $reshaped = ($name !== '') && ($name !== str_replace(' ', '_', (string) PG_SHORT_LINK_PATH));
     $user_agent = isset($_SERVER['HTTP_USER_AGENT']) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
 
-    $class = pg_not_found_log_decide(array(
+    $request = array(
         'method'           => isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : 'GET',
         'rendering'        => (function_exists('pg_seo_rendering') && pg_seo_rendering()) || defined('UPDATE_SEARCH_INDEX') || !empty($context['email']),
         'name'             => $name,
@@ -385,7 +514,18 @@ function pg_not_found_log_mark()
         'waf_rule'         => function_exists('waf_last_rule') ? waf_last_rule() : '',
         'automated'        => $automated,
         'verified_crawler' => $automated && function_exists('waf_bot_verified') && waf_bot_verified() && !pg_not_found_log_ai_fetcher($user_agent),
-    ));
+        'item_named'       => false,
+    );
+
+    // The slash variant of an address under a live page (/blog/post/) is
+    // recorded only when no item has the name. The decision is first taken as
+    // if none had, so the lookup runs only for a request it would record.
+    $class = pg_not_found_log_decide($request);
+
+    if (($class !== '') && pg_not_found_log_asks_item($name, $reshaped, $live_page)) {
+        $request['item_named'] = pg_not_found_log_item_named($name);
+        $class = pg_not_found_log_decide($request);
+    }
 
     if (($class === '') || !pg_not_found_log_ready()) {
         return;
