@@ -1270,7 +1270,6 @@ function ws_task_field_js_strings()
     }
 
     return array(
-        'tf_fields'        => lang('Fields'),
         'tf_title'         => lang('Task fields'),
         'tf_on_card'       => lang('On the card'),
         'tf_menu'          => ws_js_template('More actions for {var:1}', 1),

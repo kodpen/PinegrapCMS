@@ -1,19 +1,19 @@
 ---
 name: workspace-task-read-page
-description: The task drawer's read page (TM3): rows that save at once through ws_task_save and the hidden form; column, Labels, fields, Files and sub-tasks on it; New task and More
+description: The task drawer's read page (TM3, TL1): value chips that save at once through ws_task_save and the hidden form; column, Labels, fields, Files and sub-tasks on it; New task and More
 ---
 
 ## What does an opened task show?
 - The task drawer (`taskDrawer` in workspace.js, shared by every screen) draws an existing task as a page: `PGWsTaskRead.page()` in `workspace_task_read.js`, drawn in `workspace-task-read-drawing.md`.
 - Head: the number, the status control (a pill with a caret; its menu the five statuses, the channel's columns under each, the pill reading the column; "Open it again" first on a finished task), "Saved" after a save, the ⋯ menu (`taskMenu()`, "Duplicate" among it), Close. On a phone a Back arrow takes Close's place.
-- Then the title changed in place (Enter saves, Esc gives up), "Part of T-n" on a sub-task (`workspace-subtasks.md`), the value rows (Responsible people, Starts, Due, Task priority, Labels, the channel's own fields with the quiet link "Fields", Department, Channel, Repeat, Remind, Estimate), the description with its checklist, the parts folded (Files, Tagged records, Assistant, Time spent, Dependencies, Customer approval, the survey answer, Notes) and "Created by …".
+- Then the top (`workspace-task-page-top.md`): the cover, the channel link with "Part of T-n" on a sub-task (`workspace-subtasks.md`), the label chips, the title changed in place (Enter saves, Esc gives up), the value chips and "Add"; then the description with its checklist, the parts folded (Files, Tagged records, Assistant, Time spent, Dependencies, Customer approval, the survey answer, Notes) and "Created by …".
 - Labels and field values save on their own, not through the form (`workspace-task-labels-screens.md`, `workspace-task-fields-screens.md`); "Files" and the cover: `workspace-task-files-cover.md`.
-- Channel is a link (a task's channel is not changed). A reader who may not change the task gets no pencil, picker or "Edit".
+- A task's channel is not changed. A reader who may not change the task gets no picker, "Add" or "Edit".
 
 ## How is one value saved?
-- `taskDrawer.render()` builds the whole form; the page moves it into a hidden `.ws-tr-form`. A row's picker writes that form's field and `saveValue()` sends `taskDrawer.values()` to `ws_task_save`, the form's own action, with its clash check and "Save it anyway".
-- After a save the page is drawn again from `ws_task_get`; a refusal draws the task as it was, with the store's sentence in rose under the row (`state.why`).
-- Repeat and Remind show their form boxes under the row with Save and Cancel; closing without Save draws the page again, so nothing half-changed rides along with the next save.
+- `taskDrawer.render()` builds the whole form; the page moves it into a hidden `.ws-tr-form`. A chip's picker writes that form's field and `saveValue()` sends `taskDrawer.values()` to `ws_task_save`, the form's own action, with its clash check and "Save it anyway".
+- After a save the page is drawn again from `ws_task_get`; a refusal draws the task as it was, with the store's sentence in rose under the chips (`state.why`).
+- Repeat and Remind show their form boxes under the chips with Save and Cancel; closing without Save draws the page again, so nothing half-changed rides along with the next save.
 - A tagged record added or removed saves at once (`taskDrawer.refsChanged`).
 - Answers, due time, refusals: `workspace-task-read-saves.md`.
 
@@ -27,7 +27,7 @@ description: The task drawer's read page (TM3): rows that save at once through w
 
 ## Keys and phone?
 - Esc closes an open picker first, then the drawer; arrows move in a menu and by a day and a week in the month. Folds keep open while the same task is drawn again.
-- At 575.98 px and under, pickers are bottom sheets with 44 px days and rows; the label column is 104 px.
+- At 575.98 px and under, pickers and "Add to the task" are bottom sheets with 44 px days and rows; chips are 36 px.
 
 ## Where are the styles and texts?
 - `backend.src.css`, the `.ws-tr-*` block; the title size is `--pg-text-record-title`.

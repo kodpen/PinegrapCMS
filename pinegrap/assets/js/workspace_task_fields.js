@@ -3,13 +3,12 @@
  *
  * Workspace - a channel's own task fields on the task screens
  * (includes/workspace/task_fields.php):
- *   PGWsTaskFields.rows(ctx, parts)
- *     The task drawer's value rows after "Labels", one a field in the
- *     channel's order, each value edited in its row as that type's cell:
- *     a text or figure field in place (Enter and leaving save, Esc gives
- *     up), a menu of the choices, the people picker or a date box under the
- *     row, a checkbox ticked on the press. "None" when empty; under the last
- *     row the quiet link "Fields" for who may change the channel's settings.
+ *   PGWsTaskFields.chips(ctx, parts) / .edit(ctx, parts, id, box)
+ *     The task page's value chips of the fields holding a value, in the
+ *     channel's order, and one field's editor under them as that type's
+ *     cell: a box for a text or figure, a menu of the choices, the people
+ *     picker, a date box, a checkbox row. A field with no value is a tile
+ *     of "Add to the task"; the window "Task fields" is in the task's "⋯".
  *     ctx and parts are handed in by assets/js/workspace_task_read.js.
  *   PGWsTaskFields.open(channelId, changed)
  *     The window "Task fields": the count "4 of 10" in its head, a row a
@@ -138,118 +137,6 @@
         });
     }
 
-    // Text, number and money: the value turns into its field in the row.
-    function inlineRow(ctx, parts, row) {
-        var h = ctx.h;
-        var key = rowKey(row);
-        var value = shown(ctx, row);
-        var wrap = parts.valueRow(ctx, key, row.name, value || h.t('tr_none'), { empty: !value });
-
-        if (!ctx.editable) {
-            return wrap;
-        }
-
-        var plain = wrap.querySelector('.ws-tr-row');
-        var button = h.el('button', 'ws-tr-row');
-
-        button.type = 'button';
-        button.setAttribute('data-ws-tr-key', key);
-        button.setAttribute('data-ws-tr-name', row.name);
-
-        while (plain.firstChild) {
-            button.appendChild(plain.firstChild);
-        }
-
-        button.appendChild(h.icon('bi-pencil', 'ws-tr-pen'));
-        plain.parentNode.replaceChild(button, plain);
-        button.addEventListener('click', function () {
-            var field = h.el('input', 'pg-input pg-input-sm ws-tf-input' + ((row.type === 'text') ? '' : ' is-figure'));
-            var edit = h.el('div', 'ws-tr-row is-editing');
-            var done = false;
-
-            field.type = 'text';
-            field.value = row.form;
-            field.setAttribute('aria-label', row.name);
-            field.inputMode = (row.type === 'text') ? 'text' : 'decimal';
-            edit.appendChild(h.el('span', 'ws-tr-k', row.name));
-            edit.appendChild(field);
-
-            if ((row.type === 'money') && row.options && row.options.currency) {
-                edit.appendChild(h.el('span', 'pg-text-meta ws-tf-unit', row.options.currency));
-            }
-
-            function finish(keep) {
-                if (done) {
-                    return;
-                }
-
-                done = true;
-
-                if (keep && (field.value.trim() !== String(row.form).trim())) {
-                    save(ctx, parts, row, field.value);
-                    return;
-                }
-
-                edit.parentNode.replaceChild(button, edit);
-                button.focus();
-            }
-
-            field.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter') {
-                    event.preventDefault();
-                    finish(true);
-                } else if (event.key === 'Escape') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    finish(false);
-                }
-            });
-            field.addEventListener('blur', function () { finish(true); });
-            button.parentNode.replaceChild(edit, button);
-            field.focus();
-            field.select();
-        });
-
-        return wrap;
-    }
-
-    // A checkbox: its 16 px box, ticked or cleared on the press.
-    function checkRow(ctx, parts, row) {
-        var h = ctx.h;
-        var box = h.el('input', 'check ws-tf-check');
-        var wrap = parts.valueRow(ctx, rowKey(row), row.name, box, {});
-
-        box.type = 'checkbox';
-        box.checked = row.form === '1';
-        box.disabled = !ctx.editable;
-        box.setAttribute('aria-label', row.name);
-        box.setAttribute('data-ws-tr-key', rowKey(row));
-        box.addEventListener('change', function () {
-            save(ctx, parts, row, box.checked ? '1' : '');
-        });
-
-        return wrap;
-    }
-
-    // Status, person and date: a picker under the row, as the drawer's own.
-    function pickRow(ctx, parts, row) {
-        var h = ctx.h;
-        var value = shown(ctx, row);
-
-        return parts.valueRow(ctx, rowKey(row), row.name, value || h.t('tr_none'), {
-            empty: !value,
-            pick: function (box) {
-                if (row.type === 'status') {
-                    pickStatus(ctx, parts, row, box);
-                } else if (row.type === 'person') {
-                    pickPerson(ctx, parts, row, box);
-                } else {
-                    pickDate(ctx, parts, row, box);
-                }
-            }
-        });
-    }
-
     function choose(ctx, parts, row, value) {
         parts.closePicker(true);
 
@@ -361,44 +248,101 @@
         box.appendChild(foot);
     }
 
-    function rows(ctx, parts) {
+    // Text, number and money: the value typed in its box under the chip;
+    // Enter and "Save" write it.
+    function pickText(ctx, parts, row, box) {
         var h = ctx.h;
-        var part = ctx.task.field_drawer;
-        var list = document.createDocumentFragment();
+        var field = h.el('input', 'pg-input pg-input-sm ws-tf-input' + ((row.type === 'text') ? '' : ' is-figure'));
+        var foot = h.el('div', 'ws-tr-pick-foot');
+        var ok = h.button('pg-button pg-button-fill pg-button-sm', t('tf_save'), 'bi-check2');
 
-        if (!part) {
-            return list;
-        }
-
-        (part.rows || []).forEach(function (row) {
-            if (row.type === 'checkbox') {
-                list.appendChild(checkRow(ctx, parts, row));
-            } else if ((row.type === 'status') || (row.type === 'person') || (row.type === 'date')) {
-                list.appendChild(ctx.editable ? pickRow(ctx, parts, row) : parts.valueRow(ctx, rowKey(row), row.name, shown(ctx, row) || h.t('tr_none'), { empty: row.text === '' }));
-            } else {
-                list.appendChild(inlineRow(ctx, parts, row));
+        field.type = 'text';
+        field.value = row.form;
+        field.setAttribute('aria-label', row.name);
+        field.inputMode = (row.type === 'text') ? 'text' : 'decimal';
+        field.addEventListener('keydown', function (event) {
+            if ((event.key === 'Enter') && !event.isComposing) {
+                event.preventDefault();
+                choose(ctx, parts, row, field.value.trim());
             }
         });
+        ok.addEventListener('click', function () { choose(ctx, parts, row, field.value.trim()); });
+        box.appendChild(h.el('div', 'ws-tr-pick-label', row.name));
+        foot.appendChild(field);
 
-        // The quiet "Fields" under the last row opens the window; the page is
-        // read again once it closes, for the rows it changed.
-        if (part.manage && ctx.task.channel_id) {
-            var link = h.button('pg-button pg-button-ghost pg-button-sm ws-tf-link', t('tf_fields'), 'bi-sliders2');
-            var task = ctx.task;
-
-            link.addEventListener('click', function () {
-                open(task.channel_id, function () {
-                    h.api('ws_task_get', { task_id: task.id }).then(function (got) {
-                        if (parts.stillShown(ctx.drawer, task.id)) {
-                            parts.redraw(ctx, got.task, {});
-                        }
-                    }).catch(function () {});
-                });
-            });
-            list.appendChild(link);
+        if ((row.type === 'money') && row.options && row.options.currency) {
+            foot.appendChild(h.el('span', 'pg-text-meta ws-tf-unit', row.options.currency));
         }
 
+        foot.appendChild(ok);
+        box.appendChild(foot);
+    }
+
+    // A checkbox: one row, ticked or cleared on the press.
+    function pickCheck(ctx, parts, row, box) {
+        var on = String(row.form) === '1';
+
+        box.appendChild(parts.option(ctx, ctx.h.el('span', '', row.name), on, function () {
+            choose(ctx, parts, row, on ? '' : '1');
+        }));
+    }
+
+    // The editor of one field under the task page's chips, by type.
+    function editor(ctx, parts, row, box) {
+        if (row.type === 'status') {
+            pickStatus(ctx, parts, row, box);
+        } else if (row.type === 'person') {
+            pickPerson(ctx, parts, row, box);
+        } else if (row.type === 'date') {
+            pickDate(ctx, parts, row, box);
+        } else if (row.type === 'checkbox') {
+            pickCheck(ctx, parts, row, box);
+        } else {
+            pickText(ctx, parts, row, box);
+        }
+    }
+
+    function fieldRows(ctx) {
+        return (ctx.task.field_drawer && ctx.task.field_drawer.rows) || [];
+    }
+
+    // The task page's chips of the fields that hold a value, in the
+    // channel's order: the field's name small, then its value; a chip
+    // opens its field's editor for who may change the task.
+    function chips(ctx, parts) {
+        var h = ctx.h;
+        var list = [];
+
+        fieldRows(ctx).forEach(function (row) {
+            var filled = (row.type === 'checkbox') ? (String(row.form) === '1') : (row.text !== '');
+
+            if (!filled) {
+                return;
+            }
+
+            var value = h.el('span', 'ws-tf-chip');
+
+            if (row.type !== 'checkbox') {
+                value.appendChild(h.el('small', 'ws-tf-chip-name', row.name));
+            }
+
+            value.appendChild((row.type === 'checkbox') ? document.createTextNode(row.name) : shown(ctx, row));
+            list.push(parts.chip(ctx, rowKey(row), ICONS[row.type] || 'bi-sliders', value, {
+                name: row.name,
+                pick: ctx.editable ? function (box) { editor(ctx, parts, row, box); } : null
+            }));
+        });
+
         return list;
+    }
+
+    // One field's editor by its id, for the tile of "Add to the task".
+    function edit(ctx, parts, id, box) {
+        var row = fieldRows(ctx).filter(function (item) { return String(item.id) === String(id); })[0];
+
+        if (row) {
+            editor(ctx, parts, row, box);
+        }
     }
 
     // ── The window "Task fields" ─────────────────────────────────────────
@@ -870,5 +814,5 @@
         return line;
     }
 
-    window.PGWsTaskFields = { rows: rows, open: open, cardLine: cardLine };
+    window.PGWsTaskFields = { chips: chips, edit: edit, icons: ICONS, open: open, cardLine: cardLine };
 })();

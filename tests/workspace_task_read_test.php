@@ -346,3 +346,106 @@ console.log(JSON.stringify({ lines: lines.length, open: !!opened.keys.refs, key:
 	pg_assert_same('refs', $result['key'], 'the search is where the focus comes back to');
 	pg_assert_true($result['described'], 'the search is described by the sentence');
 }
+
+// The value chips of the page's top (Board B line 4): one a value the task
+// holds, in the drawing's order; a dashed "Due date" without a due date and
+// "Add" last for who may change the task; Normal priority shows no chip.
+function test_workspace_task_read_chip_order()
+{
+	$chips = workspace_task_read_test_function('chipKeys');
+
+	pg_assert_true($chips !== '', 'chipKeys() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_function('fieldFilled') . $chips . '
+var full = { assignees: [{ id: 1 }], due_date: "2026-12-13", priority: "urgent", start_date: "2026-12-10", estimate_label: "2 h", department: { id: 4 },
+	field_drawer: { rows: [{ id: 7, type: "text", text: "Blue" }, { id: 8, type: "number", text: "" }, { id: 9, type: "checkbox", text: "Yes", form: "1" }, { id: 10, type: "checkbox", text: "", form: "" }] } };
+var made = { assignees: [{ id: 1 }], due_date: null, priority: "normal", start_date: null, estimate_label: "", department: null, field_drawer: null };
+console.log(JSON.stringify({
+	full: chipKeys(full, { repeat: true, remind: true, editable: true }),
+	reader: chipKeys(full, { repeat: false, remind: false, editable: false }),
+	made: chipKeys(made, { editable: true }),
+	madeReader: chipKeys(made, { editable: false }),
+	nobody: chipKeys({ assignees: [], priority: "low" }, { editable: true })
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('people', 'due', 'priority', 'start', 'estimate', 'repeat', 'remind', 'department', 'tf-7', 'tf-9', 'add'), $result['full'], 'people, due, priority, starts, estimate, repeat, remind, department, the channel\'s fields, then "Add"');
+	pg_assert_same(array('people', 'due', 'priority', 'start', 'estimate', 'department', 'tf-7', 'tf-9'), $result['reader'], 'a reader who may not change the task gets no "Add"');
+	pg_assert_same(array('people', 'due-add', 'add'), $result['made'], 'a task just made: the people, the dashed "Due date" and "Add"');
+	pg_assert_same(array('people'), $result['madeReader'], 'a reader gets no dashed chip');
+	pg_assert_same(array('due-add', 'priority', 'add'), $result['nobody'], 'Low priority is a chip; the dashed due chip keeps the due place');
+}
+
+// Due soon is amber, late rose; a finished task's due date is plain.
+function test_workspace_task_read_due_tone()
+{
+	$parts = workspace_task_read_test_function('isoDay') . workspace_task_read_test_function('shiftDay') . workspace_task_read_test_function('dueTone');
+
+	pg_assert_true(workspace_task_read_test_function('dueTone') !== '', 'dueTone() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($parts . '
+var today = "2026-12-12";
+console.log(JSON.stringify([
+	dueTone({ due_date: "2026-12-11", overdue: true, open: true }, today),
+	dueTone({ due_date: "2026-12-12", overdue: false, open: true }, today),
+	dueTone({ due_date: "2026-12-13", overdue: false, open: true }, today),
+	dueTone({ due_date: "2026-12-14", overdue: false, open: true }, today),
+	dueTone({ due_date: "2026-12-13", overdue: false, open: false }, today),
+	dueTone({ due_date: null, open: true }, today)
+]));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('late', 'soon', 'soon', '', '', ''), $result);
+}
+
+// "Add to the task" (Board C lines 1 and 2): the tiles of what the task does
+// not hold yet, in the drawing's order, each only where the page offers it;
+// the channel's fields with no value under their own heading.
+function test_workspace_task_read_add_tiles()
+{
+	$parts = workspace_task_read_test_function('tileHeld') . workspace_task_read_test_function('addTiles') . workspace_task_read_test_function('fieldTiles');
+
+	pg_assert_true(workspace_task_read_test_function('addTiles') !== '', 'addTiles() is in workspace_task_read.js');
+	pg_assert_true(workspace_task_read_test_function('fieldTiles') !== '', 'fieldTiles() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node('var ADD_TILES = ' . workspace_task_read_test_tiles_literal() . ';' . $parts . '
+var all = { people: 1, labels: 1, cover: 1, file: 1, checklist: 1, start: 1, remind: 1, repeat: 1, estimate: 1, priority: 1, department: 1, refs: 1, links: 1, approval: 1, assistant: 1 };
+var made = { assignees: [{ id: 1 }], labels: [], cover: null, files: [], checklist: { own_count: 0, message: null }, start_date: null, remind_label: "", estimate_label: "", priority: "normal", department: null, links: { blocked_by: [], blocks: [] }, approvals: { items: [] }, delegate_name: "" };
+var full = { assignees: [{ id: 1 }], labels: [{ id: 2 }], cover: { file_id: 3 }, files: [{ id: 3 }], checklist: { own_count: 2 }, start_date: "2026-12-01", remind_label: "1 day before", estimate_label: "2 h", priority: "high", department: { id: 1 }, links: { blocked_by: [{ id: 5 }], blocks: [] }, approvals: { items: [{ id: 1 }] }, delegate_name: "Claude" };
+var keys = function (list) { return list.map(function (tile) { return tile.key; }); };
+console.log(JSON.stringify({
+	made: keys(addTiles(made, { offer: all, repeat: false, refs: 0 })),
+	full: keys(addTiles(full, { offer: all, repeat: true, refs: 1 })),
+	nobody: keys(addTiles({ assignees: [], priority: "normal" }, { offer: { people: 1, priority: 1, labels: 0 }, refs: 0 })),
+	fields: fieldTiles({ field_drawer: { rows: [{ id: 7, type: "text", name: "Budget", text: "" }, { id: 8, type: "money", name: "Price", text: "12" }, { id: 9, type: "checkbox", name: "Printed", text: "", form: "" }] } }, { text: "bi-type", checkbox: "bi-check2-square" }),
+	noFields: fieldTiles({ field_drawer: null }, {})
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('labels', 'cover', 'file', 'checklist', 'start', 'remind', 'repeat', 'estimate', 'priority', 'department', 'refs', 'links', 'approval', 'assistant'), $result['made'], 'a task just made lists everything a task can hold, in the drawing\'s order');
+	pg_assert_same(array(), $result['full'], 'a task holding every part lists nothing');
+	pg_assert_same(array('people', 'priority'), $result['nobody'], 'a task with nobody offers the people first; a part the page does not offer is left out');
+	pg_assert_same(array(
+		array('key' => 'tf-7', 'id' => 7, 'name' => 'Budget', 'icon' => 'bi-type'),
+		array('key' => 'tf-9', 'id' => 9, 'name' => 'Printed', 'icon' => 'bi-check2-square'),
+	), $result['fields'], 'one tile a field with no value');
+	pg_assert_same(array(), $result['noFields']);
+}
+
+// The ADD_TILES table of workspace_task_read.js, as written there.
+function workspace_task_read_test_tiles_literal()
+{
+	return preg_match('/\n    var ADD_TILES = (\[.*?\n    \]);\n/s', workspace_task_read_test_source(), $match) ? $match[1] : '[]';
+}
