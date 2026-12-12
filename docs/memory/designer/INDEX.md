@@ -20,6 +20,7 @@
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
 - assistant-page-conversation.md: The Studio Assistant remembers the page's conversation (#15123): 6 turns in full, 20 as lines, the 12,000-character block, Context's Conversation, "New conversation" [decision: here]
+- assistant-recipes.md: The recipes (SA12, #15257): six sub-topics of the guide's designer topic, read over guide_read and by the Assistant's read_recipe; the start's link lists them
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab (SA9c): the quiet row above the oldest card, ai_earlier loads the 10 requests before it, the row stays while more are left, dividers drawn in place
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
