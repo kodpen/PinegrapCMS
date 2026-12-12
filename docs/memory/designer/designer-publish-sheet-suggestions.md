@@ -20,11 +20,11 @@ description: The Publish sheet's suggestions view (PE3): "{n} suggestions" opens
 - Which finding gets Fix or Show me, Ignore and its reason, "Try again", the weight bars and the unused rules: `designer-publish-check-fix-ignore.md`.
 
 ## How is a missing H1 put right?
-- `audit:h1_missing` on a page with headings: up to three of them in the page's order (`PgPublishFindings.headings(tree, 3)`: a heading item or a semantic h1-h6 with words, text cut at 60 characters, a shared component not walked), each a radio with its level ("H3"); the first is chosen.
+- `audit:h1_missing` on a page with headings: up to three of them in the page's order (`PgPublishFindings.headings(tree, 3)`: a heading item or a semantic h1-h6 with words, text cut at 60 characters, a shared component not walked), each a radio with its level ("H3") in a group named "Which heading is the main one?"; the first is chosen.
 - "Make it the H1" sets the chosen heading's tag to `h1` through `_sdPageEdit()`: one undo step, saved by the same Publish. The card turns into "Fixed: “…” is the H1 now." with Undo, which puts the old level back.
 - No heading on the page: "Show me" alone (Page Settings, as for any finding of the page).
 
 ## What did it replace?
 - The findings opened under the row in a fold, all five groups always listed with "Nothing found".
 
-Built in plan `designer-publish-ease` step PE3, boards E and G. Tests: `tests/designer_publish_sheet_test.php`, `designer_publish_check_test.php`, `designer_publish_findings_test.php`.
+Built in #15271 (plan `designer-publish-ease` step PE3, boards E and G). Tests: `tests/designer_publish_sheet_test.php`, `designer_publish_check_test.php`, `designer_publish_findings_test.php`.

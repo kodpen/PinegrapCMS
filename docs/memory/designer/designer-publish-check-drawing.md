@@ -1,28 +1,24 @@
 ---
 name: designer-publish-check-drawing
-description: The drawing of the Publish check (PC4 #11577, PC5 #11607): the sheet, its seven boards and what each step builds from it
+description: The two drawings of the Publish sheet and its Publish check (PC4/PC5 boards P1-P7, plan designer-publish-ease boards A-G): where they are in git, what the owner said, what was built differently
 ---
 
-## Where is the drawing?
-- `designer/designer-publish-check-drawing/` (removed once built; in git at `592ad1f18a`): `publish-check.html` with a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sits on top of `ui/look-sheet/sheet.css`.
-- The Publish sheet is the designer's own window and is dark in both pictures. It is drawn as it is today (head, pick line, rows, hold note, foot with its four buttons), 620 px wide instead of 500.
-- The sample pages are "Home", "Shop", "Summer sale", "Contact", "About us". Names, counts, paths and the weight figures are examples; the labels are the steps'.
+## Where are the drawings?
+- Both are built and removed; they live in git only. The Publish check's: `designer/designer-publish-check-drawing/publish-check.html` at `592ad1f18a`, boards P1 to P7 (steps PC4 #11577, PC5 #11607). The sheet made easier: `designer/designer-publish-ease-drawing/publish-ease.html` at `4441a8dfb8`, boards A to G (PE1 #15266, PE2 #15269, PE3 #15271, PE4 #15277).
+- Each had a `-dark.jpg` and a `-light.jpg` picture; `drawing.css` sat on top of `ui/look-sheet/sheet.css`. Names, counts, paths and weight figures in them are examples.
 
-## Which board belongs to which step?
-- PC4, part "The results and the findings": P1 the result of each checked page (busy at opening, the three results); P2 a row opened into the five groups, a check that could not run, the designer after a press on a path; P3 a blocking page (the row, the four blocking findings, "Publish anyway" with its reason); P4 narrow. Details: `designer-publish-check-drawing-results.md`.
-- PC5, part "Fix, Show me, Ignore and the weight": P5 "Fix" before and after, "Show me"; P6 "Ignore on this page" (the reason, the ignored list); P7 the Weight group with its four measures, its findings and the list of unused rules. Details: `designer-publish-check-drawing-findings.md`.
+## What does the sheet look like now?
+- Not as P1 to P7 draw it. The second drawing replaced their rows (a result tag with a chevron at the row's end, the findings opened under the row, five group heads always listed, "Publish selected", one line over the canvas).
+- As built: the pick view (`designer-publish-sheet-pick-view.md`), the result after publishing (`designer-publish-sheet-view-page.md`), the suggestions view (`designer-publish-sheet-suggestions.md`), the card over the canvas (`designer-publish-show-me-card.md`); Fix, Ignore and Weight from P5 to P7 still hold (`designer-publish-check-fix-ignore.md`).
 
-## What does the drawing add to the designer's bars?
-- Nothing. No button is added to the page bar, the canvas bar or a panel's head (`designer-light-and-simple.md`), and no menu row or palette row: the check lives inside the Publish sheet, which opens as today.
-- Over the canvas only one line, and only after a press on a finding's path or on "Show me": the finding's sentence with "Back to Publish". It goes with Escape or with the next selection.
-- The buttons inside the sheet are quiet and small: "Fix", "Show me", "Try again", "Undo", "Ignore", "Cancel", "Stop ignoring", "Publish anyway". The solid button stays "Publish selected".
+## Which values is the sheet drawn on?
+- The Page Design Studio's own, dark in both themes, as variables on `.sd-publish-sheet` and `.sd-pc-walk` in `assets/css/style_designer.css` (`--sdp-*`): ground `#171b21`, raised `#1f242c` / `#262c36`, field `#11151a`, lines `#2a313b` / `#343c48`, text `#e8ebf0`, labels `#aab3bf`, quiet `#8c96a4`, accent `#5b9bff`, filled button `#2563eb`, amber `#f5b54a`, green `#3ecf8e`, red `#ff6b6b`.
+- Window 560 px, `#1b2027`, radius 14; cards radius 10; buttons 28 px high, the main one 32 px; the More menu 330 px, radius 12. No inline colours.
+- The Studio's own parts: the segmented row, the menu, the quiet and the filled button, the icon button. New with the sheet: the page card, the state pill with a dot, the result line, the unchanged-pages row, the result tile and address row, the finding card with its tile, the heading chooser, the card over the canvas.
 
-## Which states are drawn?
-- Busy: "Checking…" in a row's result place and "Checking n pages…" in the foot (P1). Filled: P1, P2. Nothing found: a group says "Nothing found"; a page with no finding says "Ready".
-- Error: a check that could not run (P2). Refused: a blocking page (P3); "Publish selected" off while a reason is missing (P3). Narrow: P4.
-- Not drawn: a page not saved yet. The groups that read the server's render say in one line that they run once the page is saved, as the audit panel does (`editor-audit-panel.md`).
+## What did the owner say about the drawing?
+- Owner (2026-12-12), on a first drawing of the easier sheet made outside the Studio's values: "1. modern değil, 2. si site tasarım diline çok aykırı bir dil olmuş. birde sayfaları karşılaştırma düğmelerini göremedim". It was withdrawn; nothing was copied from it. Compare became a named button on every row.
+- Owner (2026-12-12), shown the redrawn one: "bu şekilde onaylıyorum". The decision: `workflow/decisions-made-product-219.md`.
 
-## Which parts are drawn from a Design example, and which are new?
-- From the Design examples: the Result line ("Fixed: …" with "Undo").
-- The designer's own parts, as they are today: the Publish sheet and its rows (`designer-publish-sheet.md`), the held row's "Publish anyway" with a required reason field (`designer-publish-sheet-held-row.md`).
-- New: the result at the end of a row (a filled tag with a mark and a chevron, green, amber or rose), the findings area under a row with its five group heads, the finding card, the four weight bars with the budget's mark, the list of unused rules, the line over the canvas.
+## What did neither drawing add?
+- Nothing on the designer's bars: no button on the page bar, the canvas bar or a panel's head, no menu or palette row (`designer-light-and-simple.md`). The sheet opens as before; the check runs only in it.

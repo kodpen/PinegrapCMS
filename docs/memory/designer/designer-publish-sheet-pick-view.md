@@ -21,8 +21,8 @@ description: The Publish sheet's pick view: the head's counting line, cards for 
 - "Checking {n} pages…" beside the main button: "Publish" for one ticked page, "Publish {n} pages" for more (`data-sdp-publish-label`), dimmed with none ticked or as `plan()` says. The hold note stays above the foot.
 
 ## How is it drawn?
-- On the Studio's own values, as variables on `.sd-publish-sheet` in `style_designer.css` (`designer-publish-ease-drawing.md`): window 560 px, radius 14, cards radius 10, buttons 28 px, the main one 32 px, the menu 330 px. No inline colours on the dialog.
+- On the Studio's own values, as variables on `.sd-publish-sheet` in `style_designer.css` (the values: `designer-publish-check-drawing.md`): window 560 px, radius 14, cards radius 10, buttons 28 px, the main one 32 px, the menu 330 px. No inline colours on the dialog.
 - Under 576 px the window is a sheet from the bottom edge, 16 px from each side; Compare shows its icon alone, its name the tooltip and accessible name.
 
 ## What did not change?
-- Which pages open ticked, what Publish writes, held rows, blocking findings, "Publish anyway" and its reason, the one save (`designer-publish-sheet.md`). Built in plan `designer-publish-ease` step PE1, boards B, C and G.
+- Which pages open ticked, what Publish writes, held rows, blocking findings, "Publish anyway" and its reason, the one save (`designer-publish-sheet.md`). Built in #15266 (plan `designer-publish-ease` step PE1, boards B, C and G).

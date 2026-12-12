@@ -1,6 +1,6 @@
 ---
 name: designer-publish-show-me-card
-description: The Publish check's card over the canvas after "Show me" or a press on a finding's path (PE4, board F): its parts, previous and next through the page's findings, when it goes
+description: The Publish check's card over the canvas after "Show me" or a press on a finding's path (PE4 #15277, board F): its parts, previous and next through the page's findings, when it goes
 ---
 
 ## What shows after "Show me"?
@@ -21,4 +21,4 @@ description: The Publish check's card over the canvas after "Show me" or a press
 ## Where do its looks come from?
 - The sheet's `--sdp-*` values, set on `.sd-pc-walk` as on `.sd-publish-sheet` (`assets/css/style_designer.css`); the icon buttons are `.sd-publish-x`, "Back to Publish" `.sd-publish-btn-line`.
 
-Related: docs/memory/designer/designer-publish-check-results.md, docs/memory/designer/designer-publish-check-fix-ignore.md, docs/memory/designer/designer-publish-ease-drawing.md
+Related: docs/memory/designer/designer-publish-check-results.md, docs/memory/designer/designer-publish-check-fix-ignore.md, docs/memory/designer/designer-publish-check-drawing.md
