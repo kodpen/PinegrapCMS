@@ -1,6 +1,6 @@
 ---
 name: workspace-channel-board-columns
-description: The Board tab's own columns (BD2, #13184): "By status" draws a channel's columns, the column menu, "Add a column", the work limit, drops and "Move to"; the actions behind them
+description: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By status" draws a channel's columns, the column menu, "Add a column", the work limit, drops and "Move to"; the actions behind them
 ---
 
 ## What does "By status" draw?
@@ -13,9 +13,14 @@ description: The Board tab's own columns (BD2, #13184): "By status" draws a chan
 - "Add a column" stands after the last column of "Waiting", not at 12 columns. Its form offers "To do", "In progress", "Waiting", "Done"; the new column takes the first tone no column wears.
 
 ## What does the column menu hold?
-- "Rename" (in place, Enter or leaving saves, Esc gives up), "Colour" (eight tones, saves at once, the menu stays open), "Work limit" (0 to 999; not on "Done"), "Move left" / "Move right" (dimmed at the end of its status), "Delete the column" (asks, naming the heir; dimmed on a status's only column). "Cancelled": Rename and Colour only.
-- At phone width the menu is a bottom sheet. A colour or limit written while open reads the board again when the menu closes.
-- A sync reading (`stamp()`) waits while a menu, a rename or the add form is open.
+- Drawn as Board F of `workspace-task-look-drawing.md` (TL5). At the top the name as a field with the column's dot: a press puts the cursor in it; Enter saves and closes, Esc gives the typed name up, an empty name puts the old one back.
+- "Colour": a small label over eight dots across the menu's width, the chosen one ringed with a tick; a press saves at once and the menu stays open.
+- "Work limit": a stepper (minus, the number or "No limit", plus; 0 to 999, minus at 1 gives "No limit"; `stageLimitStep()`, `tests/workspace_column_menu_test.php`), saved 600 ms after the last press.
+- "Move left" / "Move right": two buttons side by side, the one that cannot move dimmed. "Delete the column" under a hairline: asks, naming the heir; dimmed on a status's only column.
+- "Done" has no "Work limit"; "Cancelled" only the name and "Colour". The head no longer turns into a rename field.
+- 284 px wide on the desktop (dots 24 px, stepper 30 px, buttons 36 px). At phone width a bottom sheet (dots 36 px, stepper 42 px, buttons 46 px); the first tone takes the focus, not the name, so no keyboard rises.
+- A name or limit not yet saved is saved as the menu goes (`open.flush`). What was written while it was open reads the board again once those writes are in.
+- A sync reading (`stamp()`) waits while a menu or the add form is open.
 
 ## How does a move write?
 - A drop on a column the channel made: `ws_task_stage` (`ws_task_set_stage()`); on a default column: `ws_task_status` as before. The drop place reads "Drop here: goes to “name”" on own columns.

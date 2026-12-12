@@ -60,6 +60,7 @@
     "Raise a sales invoice from an order that has been paid for but not yet invoiced.": "Bedeli tahsil edilmiş ancak henüz faturalanmamış bir siparişten satış faturası kesin.",
     "Raise hand": "El kaldır",
     "Raise it gently until it touches, then mark the wall.": "Kitabı değene kadar yavaşça kaldırın, sonra duvarı işaretleyin.",
+    "Raise the work limit": "İş sınırını yükselt",
     "Raised": "Toplanan",
     "Raised from an order: the order took the goods out of stock, so this document does not move it.": "Siparişten kesildi: malı sipariş stoktan düştü, bu belge stoğu değiştirmez.",
     "Raised so far": "Şu ana kadar toplanan",

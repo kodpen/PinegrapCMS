@@ -32415,24 +32415,76 @@ label.ws-cb-mi:hover {
         height: 40px;
     }
 }
-.ws-cb-mi-wrap {
-    flex-wrap: wrap;
-    padding-top: 8px;
-    padding-bottom: 9px;
+/* A column's menu (workspace_board_channel.js, stageMenuOpen()): the name
+   as a field with the column's dot, "Colour" as a small label over eight
+   dots that share the menu's width, the work limit as a stepper, the two
+   moves side by side. 284 px on the desktop; a bottom sheet on a phone
+   with bigger targets (the .ws-cb-sheet rules further down). */
+.ws-cb-menu.ws-cb-stage-menu {
+    width: 284px;
+    padding: 8px;
 }
-.ws-cb-tones {
+.ws-cb-namefield {
     display: flex;
-    flex-basis: 100%;
+    align-items: center;
     gap: 8px;
-    padding-inline-start: 12px;
+    min-height: 36px;
+    margin: 0 0 4px;
+    padding: 0 10px;
+    border: 1px solid var(--pg-border-color);
+    border-radius: var(--pg-radius-button);
+    background: var(--pg-card-bg);
+    cursor: text;
+}
+.ws-cb-namefield:focus-within {
+    border-color: var(--pg-primary);
+    box-shadow: 0 0 0 3px var(--pg-primary-bg-subtle);
+}
+.ws-cb-namefield .ws-cb-name {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: inherit;
+    font-weight: var(--pg-weight-strong);
+}
+.ws-cb-namefield-icon {
+    color: var(--pg-fg-3);
+}
+.ws-cb-menu-label {
+    padding: 10px 10px 6px;
+    color: var(--pg-fg-2);
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+}
+.ws-cb-tonegrid {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 8px 10px;
 }
 .ws-cb-tone {
-    width: 18px;
-    height: 18px;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: var(--ws-cb-tone);
+    color: var(--pg-card-bg);
+    font-size: 12px;
+}
+.ws-cb-tone > .bi {
+    visibility: hidden;
+}
+.ws-cb-tone-on > .bi {
+    visibility: visible;
 }
 .ws-cb-tone-on {
     box-shadow: 0 0 0 2px var(--pg-card-bg), 0 0 0 4px var(--pg-fg-2);
@@ -32444,27 +32496,78 @@ label.ws-cb-mi:hover {
 .ws-cb-mi > span {
     white-space: nowrap;
 }
-.ws-cb-mi .ws-cb-limit {
+.ws-cb-stepper {
+    display: inline-flex;
     flex: none;
-    width: 56px;
-    height: 28px;
+    align-items: center;
     margin-inline-start: auto;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+    border-radius: var(--pg-radius-round);
+    background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
 }
-.ws-cb-col-head .ws-cb-rename {
-    flex: 1 1 0;
-    width: 0;
-    min-width: 80px;
+.ws-cb-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
     height: 30px;
-    border-color: var(--pg-primary);
-    border-radius: var(--pg-radius-chip);
-    box-shadow: 0 0 0 3px var(--pg-primary-bg-subtle);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--pg-fg-2);
 }
-.ws-cb-rename-hint {
-    margin: -6px 6px 8px;
-    color: var(--pg-fg-3);
+.ws-cb-step:hover:not([disabled]) {
+    background: color-mix(in srgb, var(--pg-tone-gray) 18%, transparent);
+}
+.ws-cb-step:focus-visible {
+    outline: 2px solid var(--ws-accent);
+    outline-offset: -2px;
+}
+.ws-cb-step[disabled] {
+    opacity: .45;
+}
+.ws-cb-step-value {
+    min-width: 62px;
     font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+.ws-cb-moves {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 6px 4px 4px;
+}
+.ws-cb-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--pg-radius-seg);
+    background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
+    color: inherit;
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+}
+.ws-cb-move-right {
+    flex-direction: row-reverse;
+}
+.ws-cb-move > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ws-cb-move:hover:not([disabled]),
+.ws-cb-move:focus-visible {
+    background: color-mix(in srgb, var(--pg-tone-gray) 22%, transparent);
+}
+.ws-cb-move[disabled] {
+    opacity: .45;
 }
 .ws-cb-add-col {
     flex: none;
@@ -32552,37 +32655,43 @@ label.ws-cb-mi:hover {
     border-radius: var(--pg-radius-round);
     background: color-mix(in srgb, var(--pg-tone-gray) 40%, transparent);
 }
-.ws-cb-sheet-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 10px 8px;
-    font-size: var(--pg-text-base);
-    font-weight: var(--pg-weight-title);
-}
 .ws-cb-sheet .ws-cb-mi {
     min-height: 48px;
     border-radius: var(--pg-radius-chip);
 }
-/* The eight 30 px dots need 310 px with 10 px gaps; the sheet's row has
-   314 px at 360 and less below. The row is capped at 310 px and its gaps
-   shrink to 4 px instead of overflowing: an overflowing row made the sheet
-   (overflow-y: auto, so x scrolls too) pan sideways under a press. */
-.ws-cb-sheet .ws-cb-tones {
-    justify-content: space-between;
-    gap: 4px;
-    max-width: 310px;
-    padding-top: 4px;
-    padding-inline-start: 0;
+.ws-cb-sheet .ws-cb-namefield {
+    min-height: 48px;
+    border-radius: var(--pg-radius-chip);
+}
+/* Eight 36 px dots across the sheet, each its own target with at least
+   8 px between them: 344 px, which a 390 px phone's sheet holds; below
+   that the dots shrink rather than make the sheet pan sideways. */
+.ws-cb-sheet .ws-cb-tonegrid {
+    padding: 4px 10px 12px;
 }
 .ws-cb-sheet .ws-cb-tone {
-    flex: none;
-    width: 30px;
-    height: 30px;
+    flex: 0 1 36px;
+    width: 36px;
+    height: auto;
+    min-width: 28px;
+    aspect-ratio: 1;
+    font-size: 17px;
 }
-.ws-cb-sheet .ws-cb-mi .ws-cb-limit {
-    width: 72px;
-    height: 40px;
+.ws-cb-sheet .ws-cb-tone-on {
+    box-shadow: 0 0 0 3px var(--pg-card-bg), 0 0 0 5px var(--pg-fg-2);
+}
+.ws-cb-sheet .ws-cb-step {
+    width: 42px;
+    height: 42px;
+    font-size: 17px;
+}
+.ws-cb-sheet .ws-cb-step-value {
+    min-width: 74px;
+    font-size: var(--pg-text-base);
+}
+.ws-cb-sheet .ws-cb-move {
+    min-height: 46px;
+    border-radius: var(--pg-radius-chip);
 }
 /* My Tasks' Board layout (workspace_my_tasks_board.js): the channel
    board's columns; on a phone one column a screen, snapped as it scrolls
