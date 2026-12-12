@@ -57,15 +57,9 @@ if ($booking_id !== 0) {
     }
 }
 
-// The staff members a new booking may be made for: the enabled ones the
-// viewer sees.
-$booking_offered_staff = array();
-
-foreach ($booking_staff as $booking_member) {
-    if ($booking_member['enabled'] && (($booking_scope === null) || ($booking_member['id'] === $booking_scope))) {
-        $booking_offered_staff[$booking_member['id']] = $booking_member;
-    }
-}
+// The staff members a new booking may be made for: the enabled ones with an
+// enabled account the viewer sees.
+$booking_offered_staff = pg_booking_offered_staff($booking_staff, $booking_scope);
 
 $booking_offered_services = array();
 

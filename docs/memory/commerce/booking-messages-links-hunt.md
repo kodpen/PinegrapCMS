@@ -11,7 +11,7 @@ description: The bug hunt of booking messages, meeting links and bookings on the
 - A booking event the staff member deleted in Google or Outlook stayed deleted while the booking stood: `ws_calsync_deleted()` finds it and the sync writes it back with a bell line (`workspace/workspace-bookings.md`).
 
 ## What became an issue?
-- #15171: the booking widget still offers a disabled staff account (`pg_booking_widget_data()`), the visitor side's file.
+- #15171: the booking widget still offered a disabled staff account; fixed, see [[booking-disabled-staff]].
 - #15172: the manage page does not show the meeting address of a link booking; a screen change.
 
 ## What read clean?

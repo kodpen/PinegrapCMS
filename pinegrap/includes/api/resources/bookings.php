@@ -254,22 +254,11 @@ function api_booking_answer($id, $scope, $status_code = 200) {
 
 }
 
-// The enabled staff members the owner may book for, by id.
+// The enabled staff members with an enabled account the owner may book for,
+// by id.
 function api_bookings_offered_staff($scope) {
 
-	$out = array();
-
-	foreach (pg_booking_agenda_staff() as $id => $member) {
-
-		if ($member['enabled'] && (($scope === null) || ($id === $scope))) {
-
-			$out[$id] = $member;
-
-		}
-
-	}
-
-	return $out;
+	return pg_booking_offered_staff(pg_booking_agenda_staff(), $scope);
 
 }
 
