@@ -152,3 +152,50 @@ function test_variant_set_members_same_answer_as_the_product_screen()
 		}
 	}
 }
+
+// A group switched to a variant set (#15184): its members held against each
+// other and the set's attributes once the save is written.
+
+function test_variant_set_switch_two_clashing_members_are_named()
+{
+	$members = array(
+		203 => array(1 => 10, 2 => 20),
+		201 => array(1 => 10, 2 => 20),
+		202 => array(1 => 10, 2 => 21)
+	);
+
+	pg_assert_same(array(array('product_id' => 203, 'fit' => array('clash' => 201))), pg_variant_set_switch_problems(array(1, 2), $members), 'the later of two Red-S members, pointing at the earlier');
+}
+
+function test_variant_set_switch_member_missing_an_attribute_is_named()
+{
+	$members = array(
+		201 => array(1 => 10, 2 => 20),
+		202 => array(1 => 11),
+		204 => array()
+	);
+
+	pg_assert_same(array(
+		array('product_id' => 202, 'fit' => array('missing' => 2)),
+		array('product_id' => 204, 'fit' => array('missing' => 1))
+	), pg_variant_set_switch_problems(array(1, 2), $members), 'size left out, and no options at all');
+
+	pg_assert_same(array(array('product_id' => 100, 'fit' => array('missing' => 0))), pg_variant_set_switch_problems(array(), array(100 => array(), 101 => array(1 => 10))), 'no options beside a member that has some, a new group with no set attributes');
+}
+
+function test_variant_set_switch_clean_set_passes()
+{
+	pg_assert_same(array(), pg_variant_set_switch_problems(array(1, 2), variant_set_members_test_shape()['members']), 'Red-S, Red-M and Blue-S');
+	pg_assert_same(array(), pg_variant_set_switch_problems(array(), array(201 => array(), 202 => array())), 'members with nothing to vary on');
+	pg_assert_same(array(), pg_variant_set_switch_problems(array(1), array()), 'no members');
+}
+
+function test_variant_set_switch_unchanged_select_group_is_not_checked()
+{
+	pg_assert_same(false, pg_variant_set_switch_checked('select', 'select', array(201, 202), array(202, 201)), 'a set saved with the same members');
+	pg_assert_same(true, pg_variant_set_switch_checked('select', 'select', array(201, 202), array(201, 202, 203)), 'a set given another member');
+	pg_assert_same(true, pg_variant_set_switch_checked('select', 'select', array(201, 202), array(201)), 'a set losing a member');
+	pg_assert_same(true, pg_variant_set_switch_checked('browse', 'select', array(201, 202), array(201, 202)), 'switched to select');
+	pg_assert_same(true, pg_variant_set_switch_checked('', 'select', array(), array(201)), 'a new set');
+	pg_assert_same(false, pg_variant_set_switch_checked('select', 'browse', array(201), array(202)), 'switched back to browse');
+}

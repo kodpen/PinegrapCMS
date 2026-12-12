@@ -919,6 +919,99 @@ function pg_product_group_form_member_rows($listed, $stored_ids)
 }
 
 /**
+ * The group's members once an Edit save is written: the rows the save
+ * leaves alone, the rows it would delete but keeps because the product is
+ * in the Recycle Bin, and the ticked products. Pure; follows
+ * pg_product_group_form_member_rows() and
+ * pg_product_group_form_link_products().
+ *
+ * @param array $stored_ids    Products linked to the group now
+ * @param mixed $listed        listed_product_ids as posted, null when not posted
+ * @param mixed $ticked        The posted products field
+ * @param array $recycled_ids  Products in the Recycle Bin (empty when the bin is off)
+ * @return int[]  Sorted product ids
+ */
+function pg_product_group_form_members_after($stored_ids, $listed, $ticked, $recycled_ids)
+{
+    $rows = pg_product_group_form_member_rows($listed, $stored_ids);
+    $recycled = array_map('intval', (array) $recycled_ids);
+    $after = $rows['keep'];
+
+    foreach ($rows['delete'] as $id) {
+        if (in_array((int) $id, $recycled, true)) {
+            $after[] = (int) $id;
+        }
+    }
+
+    if (!empty($ticked) && is_array($ticked)) {
+        foreach (pg_product_group_form_link_ids($ticked) as $id) {
+            $after[] = (int) $id;
+        }
+    }
+
+    $after = array_values(array_unique(array_map('intval', $after)));
+    sort($after);
+
+    return $after;
+}
+
+/**
+ * The attribute ids a posted group form stores as the set's attributes
+ * (the attributes field the form posts as JSON); none when not posted.
+ *
+ * @param mixed $posted
+ * @return int[]
+ */
+function pg_product_group_form_posted_attribute_ids($posted)
+{
+    if (!is_string($posted) || ($posted === '')) {
+        return array();
+    }
+
+    $ids = array();
+
+    foreach ((array) json_decode($posted, true) as $attribute) {
+        if (is_array($attribute) && isset($attribute['id']) && is_scalar($attribute['id']) && ((int) $attribute['id'] > 0)) {
+            $ids[] = (int) $attribute['id'];
+        }
+    }
+
+    return array_values(array_unique($ids));
+}
+
+/**
+ * Why a group save may not make or keep the group a variant set, '' when it
+ * may: after the save its members are held against each other and against
+ * the set's attributes (pg_variant_set_switch_problems()), but only when the
+ * group turns into a set in this save or its members change. Reads the
+ * members' stored options; writes nothing.
+ *
+ * @param string $type_before     display_type stored before the save ('' for a new group)
+ * @param string $type_after      display_type after the save
+ * @param array  $ids_before      Member product ids before the save
+ * @param array  $ids_after       Member product ids after the save
+ * @param array  $set_attributes  The set's attribute ids after the save
+ * @return string  Plain text
+ */
+function pg_product_group_form_variant_set_refusal($type_before, $type_after, $ids_before, $ids_after, $set_attributes)
+{
+    if (!pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $ids_after)) {
+        return '';
+    }
+
+    $options = pg_variant_set_product_options($ids_after);
+    $members = array();
+
+    foreach (array_map('intval', $ids_after) as $product_id) {
+        $members[$product_id] = isset($options[$product_id]) ? $options[$product_id] : array();
+    }
+
+    $problems = pg_variant_set_switch_problems($set_attributes, $members);
+
+    return $problems ? pg_variant_set_switch_sentence($problems) : '';
+}
+
+/**
  * The posted value of a sort order box as the number stored: an empty box
  * is 0, and false when the value is no whole number from 0 to 65535. The
  * sort_order columns are smallint unsigned, so a negative or decimal value

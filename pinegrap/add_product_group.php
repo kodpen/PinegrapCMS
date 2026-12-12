@@ -168,6 +168,18 @@ $liveform->remove_form();
 
     $_POST['parent_id'] = (int) $_POST['parent_id'];
 
+    // A new variant set is held against the options of the products chosen
+    // for it: a new group stores no set attributes, so this is about two
+    // products of one combination and a product with no options at all.
+    $new_member_ids = (!empty($_POST['products']) && is_array($_POST['products'])) ? pg_product_group_form_link_ids($_POST['products']) : array();
+    $variant_set_refusal = pg_product_group_form_variant_set_refusal('', (string) ($_POST['display_type'] ?? ''), array(), $new_member_ids, array());
+
+    if ($variant_set_refusal !== '') {
+        $liveform->mark_error('display_type', h($variant_set_refusal));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_product_group.php');
+        exit();
+    }
+
     // The address is made from the address name, the short description or the name.
     $address_name = pg_product_group_form_address_source($_POST);
     

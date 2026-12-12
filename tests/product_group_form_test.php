@@ -172,3 +172,20 @@ function test_product_group_form_edit_switch_marks_group_seo_stale()
 	pg_assert_true($change !== false && $mark !== false && $change < $mark, 'a status change marks the score stale');
 	pg_assert_true($update !== false && $mark < $update, 'before the UPDATE');
 }
+
+function test_product_group_form_members_after_save()
+{
+	// Stored 1, 2, 3, 9; the form listed 1, 2, 3; 2 is ticked again, 3 is in
+	// the bin, 9 was linked after the form opened, 5 is newly ticked.
+	pg_assert_same(array(2, 3, 5, 9), pg_product_group_form_members_after(array(1, 2, 3, 9), '1,2,3', array('2', '5', 'x'), array(3)), 'kept, binned, ticked');
+	pg_assert_same(array(4), pg_product_group_form_members_after(array(1, 2), null, array('4'), array()), 'no listed field rewrites every row');
+	pg_assert_same(array(), pg_product_group_form_members_after(array(), '', null, array()), 'nothing at all');
+}
+
+function test_product_group_form_posted_attribute_ids()
+{
+	pg_assert_same(array(2, 1), pg_product_group_form_posted_attribute_ids('[{"id":"2","default_option_id":"0"},{"id":1},{"id":2},{"x":3}]'), 'ids in posted order, once');
+	pg_assert_same(array(), pg_product_group_form_posted_attribute_ids(''), 'not posted');
+	pg_assert_same(array(), pg_product_group_form_posted_attribute_ids(array('a')), 'not a string');
+	pg_assert_same(array(), pg_product_group_form_posted_attribute_ids('not json'), 'not JSON');
+}

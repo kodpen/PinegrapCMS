@@ -590,10 +590,6 @@ if (!$_POST) {
     // What the screen the save returns to says.
     $product_group_notice = '';
 
-    // Delete product group images references (we do this for both delete and update).
-    if ($binning_group == false) {
-        db("DELETE FROM product_groups_images_xref WHERE product_group = '" . escape($_POST['id'] ?? '') . "'");
-    }
 
     // The group and every group under it go to the bin together, the way a
     // folder does; the products in it stay where else they are listed.
@@ -610,6 +606,8 @@ if (!$_POST) {
     } elseif (($_POST['submit_button'] ?? '') == 'Delete') {
         // if the parent_id is not set to 0, allow user to delete the product group because it is not the root product group
         if ($parent_id != '0') {
+            db("DELETE FROM product_groups_images_xref WHERE product_group = '" . escape($_POST['id'] ?? '') . "'");
+
             $search_results_pages_using_current_product_group = pg_product_group_form_search_results_pages($_POST['id'])['current'];
 
             // loop through the search result pages for this product group and delete it's tag cloud
@@ -701,6 +699,28 @@ if (!$_POST) {
             exit();
         }
         
+        // A group made a variant set, or a set whose members change, is held
+        // against its members' options before anything is written: two
+        // members of one combination or a member short of an attribute
+        // could not be bought from the storefront picker.
+        $stored_member_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . e($_POST['id'] ?? '') . "'"));
+        $recycled_member_ids = ($stored_member_ids && pg_catalog_bin_ready())
+            ? (array) db_values("SELECT id FROM products WHERE recycled = '1' AND id IN (" . implode(',', $stored_member_ids) . ")")
+            : array();
+        $stored_display_type = (string) db_value("SELECT display_type FROM product_groups WHERE id = '" . e($_POST['id'] ?? '') . "'");
+        $variant_set_refusal = pg_product_group_form_variant_set_refusal(
+            $stored_display_type,
+            ($_POST['parent_id'] != 0) ? (string) ($_POST['display_type'] ?? '') : $stored_display_type,
+            $stored_member_ids,
+            pg_product_group_form_members_after($stored_member_ids, isset($_POST['listed_product_ids']) ? $_POST['listed_product_ids'] : null, $_POST['products'] ?? null, $recycled_member_ids),
+            pg_product_group_form_posted_attribute_ids($_POST['attributes'] ?? ''));
+
+        if ($variant_set_refusal !== '') {
+            $liveform->mark_error('display_type', h($variant_set_refusal));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $_POST['id']);
+            exit();
+        }
+
         // assume that we will not update the display type until we find out otherwise
         $sql_display_type = "";
         
@@ -846,6 +866,8 @@ if (!$_POST) {
         }
 
         $kept_product_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . e($_POST['id'] ?? '') . "'"));
+
+        db("DELETE FROM product_groups_images_xref WHERE product_group = '" . escape($_POST['id'] ?? '') . "'");
 
         foreach ($more_group_images as $value) {
             db_q("INSERT INTO product_groups_images_xref (product_group, file_name) VALUES (?, ?)", array((string) ($_POST['id'] ?? ''), (string) $value)) or output_error('Query failed');
