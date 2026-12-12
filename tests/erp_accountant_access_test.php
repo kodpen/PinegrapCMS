@@ -140,3 +140,14 @@ function test_erp_accountant_access_address_is_accountant()
 	pg_assert_false(erp_accountant_access_address_is_accountant('', $people), 'blank');
 	pg_assert_false(erp_accountant_access_address_is_accountant('ayse@example.com', array()), 'nobody invited');
 }
+
+// The invitation sent again is the first one's mail: its fields carry the
+// read-only right, so its Login line names the Accountant screen too.
+function test_erp_accountant_access_again_fields()
+{
+	$fields = erp_accountant_access_again_fields(array('user_username' => 'ayse', 'user_email' => 'a@example.com'));
+
+	pg_assert_same('a@example.com', $fields['email']);
+	pg_assert_same('1', $fields['manage_erp_readonly']);
+	pg_assert_true(erp_accountant_access_lands_on_screen($fields, false, true), 'the mail sends the accountant to the Accountant screen');
+}

@@ -1924,11 +1924,7 @@ function erp_accountant_access_invite_again($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
-    $mail = pg_user_new_account_mail((int) $person['user_id'], array(
-        'email' => (string) $person['user_email'],
-        'role' => 3,
-        'manage_erp' => '1',
-    ));
+    $mail = pg_user_new_account_mail((int) $person['user_id'], erp_accountant_access_again_fields($person));
 
     return array('success' => true, 'username' => (string) $person['user_username'], 'email' => (string) $person['user_email'],
         'sent' => (bool) $mail['sent']);

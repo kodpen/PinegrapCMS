@@ -94,6 +94,19 @@ function erp_accountant_access_invite_fields($name, $email)
 }
 
 /**
+ * The fields the invitation sent again is mailed with: those of the first
+ * invitation, so the mail's Login line names the Accountant screen
+ * (pg_user_new_account_mail() asks erp_accountant_access_lands_on_screen()).
+ *
+ * @param array $row  user_username, user_email
+ * @return array
+ */
+function erp_accountant_access_again_fields($row)
+{
+    return erp_accountant_access_invite_fields((string) ($row['user_username'] ?? ''), (string) ($row['user_email'] ?? ''));
+}
+
+/**
  * Whether a user row is one of the row's accountants: a user (role 3) with
  * the ERP and its read-only right. Only such an account is sent the
  * invitation again or loses the access, so the row never touches another.
