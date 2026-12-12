@@ -8,7 +8,8 @@
  * The spacing box of Style › Spacing, the corner box of Style › Border and
  * corner, and a length per screen size, drawn when the section is first
  * shown: their pure mappings (window.PGSpacingBox, window.PGCornerBox,
- * window.PGSizeStyle), then the part.
+ * window.PGSizeStyle, window.PGSpacingCss for a design without Bootstrap),
+ * then the part.
  *
  * Memory: docs/memory/designer/designer-spacing-box.md
  *
@@ -27,6 +28,7 @@ return array(
 		'assets/js/pg_spacing_box.js',
 		'assets/js/pg_corner_box.js',
 		'assets/js/pg_size_style.js',
+		'assets/js/pg_spacing_css.js',
 		'assets/js/style_designer_spacing.js',
 	),
 	'when'    => 'always',

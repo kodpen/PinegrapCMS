@@ -25,6 +25,12 @@
  * with "Detach" is a row under the box. Binding drops the side's classes,
  * which are !important; writing a class drops the side's inline value.
  *
+ * In a design without Bootstrap the host carries `css` and the box writes
+ * CSS lengths instead (window.PGSpacingCss): a side shows its length
+ * ("24px", "1.5rem"), is typed as any length, auto on margins or a
+ * var(--…), and steps on Bootstrap's scale with the pixels shown while it
+ * is dragged; a value the design's stylesheet beats on the canvas is grey.
+ *
  * Not needed to open a page: the core runs this file the first time the
  * Spacing section is shown (_sdSpBoxBind(), pg_designer_parts()) and hands
  * it a host: the elements' classes, the chosen size and the commit.
@@ -42,6 +48,7 @@ StyleDesigner.definePart('spacing', function (K) {
     var B = window.PGSpacingBox;
     var R = window.PGCornerBox;
     var Z = window.PGSizeStyle;
+    var P = window.PGSpacingCss;
 
     // Pixels of vertical pointer travel for one step of a drag.
     var DRAG_STEP = 8;
@@ -68,11 +75,14 @@ StyleDesigner.definePart('spacing', function (K) {
         return v;
     }
 
-    // A typed value and a step of a drag or an arrow key, by kind.
-    function _spbVal(kind, side, text) {
+    // A typed value and a step of a drag or an arrow key, by kind; a CSS
+    // length where the host writes CSS.
+    function _spbVal(kind, side, text, host) {
+        if (host && host.css) return P.value(text, kind);
         return kind === 'r' ? R.value(text, side) : B.value(text, kind);
     }
-    function _spbStep(kind, from, delta) {
+    function _spbStep(kind, from, delta, host) {
+        if (host && host.css) return P.step(from, delta, kind);
         return kind === 'r' ? R.step(from, delta) : B.step(from, delta, kind);
     }
 
@@ -253,6 +263,7 @@ StyleDesigner.definePart('spacing', function (K) {
     function _spbCommit(host, btn, val, shift, alt) {
         var kind = btn.getAttribute('data-k'), side = btn.getAttribute('data-s');
         refocus = kind + '-' + side;
+        if (host.css) { _spcCommit(host, kind, side, val, shift, alt); return; }
         if (kind === 'r') {
             var rto = R.sides(side, shift, alt);
             host.commit(function (list) { return R.write(list, rto.sides, val, rto.all); }, host.vars ? ['border-radius'] : null);
@@ -273,12 +284,12 @@ StyleDesigner.definePart('spacing', function (K) {
         input.className = btn.className.replace(/\bis-set\b|\bis-mixed\b/g, '') + ' is-edit';
         input.value = btn.classList.contains('is-mixed') ? '' : (btn.getAttribute('data-v') || '');
         input.setAttribute('aria-label', btn.getAttribute('aria-label') || '');
-        input.setAttribute('maxlength', '8');
+        input.setAttribute('maxlength', host.css ? '64' : '8');
         input.setAttribute('autocomplete', 'off');
         var done = false;
         var finish = function (write, shift, alt) {
             if (done) return;
-            var v = _spbVal(kind, side, input.value);
+            var v = _spbVal(kind, side, input.value, host);
             if (write && v === null) {
                 input.classList.add('is-bad');
                 input.setAttribute('aria-invalid', 'true');
@@ -299,7 +310,7 @@ StyleDesigner.definePart('spacing', function (K) {
         input.addEventListener('input', function () { input.classList.remove('is-bad'); input.removeAttribute('aria-invalid'); });
         input.addEventListener('blur', function () {
             // An invalid value left behind is not written.
-            if (_spbVal(kind, side, input.value) === null) { input.value = btn.getAttribute('data-v') || ''; finish(false); return; }
+            if (_spbVal(kind, side, input.value, host) === null) { input.value = btn.getAttribute('data-v') || ''; finish(false); return; }
             finish(true, mods.shift, mods.alt);
         });
         // "Variables" beside the field, on a side that takes one: pressing
@@ -370,8 +381,8 @@ StyleDesigner.definePart('spacing', function (K) {
                 if (!moved && Math.abs(dy) < 4) return;
                 moved = true;
                 btn.classList.add('is-drag');
-                shown = _spbStep(kind, from, Math.round(dy / DRAG_STEP));
-                btn.textContent = _spbText(shown, kind);
+                shown = _spbStep(kind, from, Math.round(dy / DRAG_STEP), host);
+                btn.textContent = (host.css && P.px(shown)) || _spbText(shown, kind);
             };
             var up = function (ev) {
                 end(ev, ev.type === 'pointerup', ev.type === 'pointerup');
@@ -406,7 +417,7 @@ StyleDesigner.definePart('spacing', function (K) {
                 var v = btn.getAttribute('data-v') || '';
                 if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                     e.preventDefault();
-                    _spbCommit(host, btn, _spbStep(kind, v, e.key === 'ArrowUp' ? 1 : -1), e.shiftKey, e.altKey);
+                    _spbCommit(host, btn, _spbStep(kind, v, e.key === 'ArrowUp' ? 1 : -1, host), e.shiftKey, e.altKey);
                 } else if (e.key === 'Delete' || e.key === 'Backspace') {
                     e.preventDefault();
                     _spbCommit(host, btn, '', e.shiftKey, e.altKey);
@@ -524,10 +535,146 @@ StyleDesigner.definePart('spacing', function (K) {
         }
     }
 
+    // ── The box in a design without Bootstrap: CSS lengths
+
+    // A side of `kind` on one element: from the style attribute where a
+    // custom style is off, else from the class's rules at the host's size,
+    // a side the attribute holds over them (it beats every rule).
+    function _spcReadOne(host, n, kind) {
+        var css = host.css;
+        var inl = P.styleRead(css.style(n), kind);
+        if (css.off) return inl;
+        var r = P.read(css.text(), css.classOf(n), kind, host.size);
+        P.SIDES.forEach(function (s) { if (inl[s].value) r[s] = { value: inl[s].value, here: true, size: host.size }; });
+        return r;
+    }
+
+    // Each side over every element: { value, here, size, mixed }.
+    function _spcRead(host, kind) {
+        var reads = host.css.nodes.map(function (n) { return _spcReadOne(host, n, kind); });
+        var out = {};
+        P.SIDES.forEach(function (side) {
+            var first = reads[0][side];
+            out[side] = {
+                value: first.value, size: first.size,
+                here: reads.every(function (r) { return r[side].here; }),
+                mixed: reads.some(function (r) { return r[side].value !== first.value; })
+            };
+        });
+        return out;
+    }
+
+    // Whether the side's drawn length on the canvas differs from its value
+    // because a rule of the design's stylesheet wins: one element, a length
+    // in px or rem, the canvas at the chosen size.
+    function _spcSheet(host, kind, side, r) {
+        var css = host.css;
+        if (css.nodes.length !== 1 || r.mixed || !r.value) return false;
+        if (!css.off && css.canvasSize() !== host.size) return false;
+        var m = /^([-+]?(?:\d+\.?\d*|\.\d+))(px|rem)?$/i.exec(r.value);
+        if (!m || (!m[2] && parseFloat(m[1]) !== 0)) return false;
+        var want = parseFloat(m[1]) * (m[2] && m[2].toLowerCase() === 'rem' ? css.rootPx() : 1);
+        var drawn = parseFloat(css.drawn(P.prop(kind, side)));
+        return isFinite(drawn) && Math.abs(drawn - want) > 0.5;
+    }
+
+    function _spcSideHtml(host, kind, side, r) {
+        var name = _spbSideName(kind, side);
+        var sheet = _spcSheet(host, kind, side, r);
+        var shown = r.mixed ? '~' : (r.value ? _spbText(r.value) : '0');
+        var said = r.mixed ? _sdT('— Multiple —') : shown;
+        var why = r.mixed ? '' : (sheet ? _sdT('Set by the design\'s stylesheet')
+            : (r.here ? '' : (r.size ? _sdT('inherited from {var}', r.size.toUpperCase()) : _sdT('default'))));
+        var how = kind === 'm'
+            ? _sdT('Click and type a length such as 24px or 1.5rem, or auto, or drag up and down. Shift changes the opposite side too, Alt all four.')
+            : _sdT('Click and type a length such as 24px or 1.5rem, or drag up and down. Shift changes the opposite side too, Alt all four.');
+        return '<button type="button" class="sd-spb-v sd-spb-' + side + ' is-lit' + (r.here && !r.mixed && !sheet ? ' is-set' : '') +
+            (r.mixed ? ' is-mixed' : '') + (sheet ? ' is-sheet' : '') + '"' +
+            ' data-k="' + kind + '" data-s="' + side + '" data-v="' + esc(r.mixed ? '' : r.value) + '"' +
+            ' aria-label="' + esc(name + ': ' + said + (why ? ', ' + why : '')) + '"' +
+            ' title="' + esc(name + ' — ' + (sheet ? _sdT('Set by the design\'s stylesheet') + '. ' : '') + how) + '"' +
+            (host.locked ? ' disabled' : '') + '>' + esc(shown) + '</button>';
+    }
+
+    function _spcBoxHtml(host) {
+        var sides = function (kind) {
+            var r = _spcRead(host, kind);
+            return P.SIDES.map(function (s) { return _spcSideHtml(host, kind, s, r[s]); }).join('');
+        };
+        var count = host.css.nodes.length;
+        var core = count > 1 ? _sdT('{var} elements', count) : _sdT('content');
+        return '<div class="sd-spb" role="group" aria-label="' + esc(_sdT('Spacing') + (host.css.off ? '' : ' · ' + host.size.toUpperCase())) + '">' +
+            '<div class="sd-spb-m"><span class="sd-spb-lab" aria-hidden="true">' + esc(_sdT('outer')) + '</span>' + sides('m') +
+                '<div class="sd-spb-p"><span class="sd-spb-lab" aria-hidden="true">' + esc(_sdT('inner')) + '</span>' + sides('p') +
+                    '<div class="sd-spb-core">' + esc(core) + '</div>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    }
+
+    // Writes `val` on the side with the sides Shift and Alt add, on every
+    // element, as one change: the class made at the first value, a side
+    // the style attribute holds moved into the base rule first; where a
+    // custom style is off, the style attribute.
+    function _spcCommit(host, kind, side, val, shift, alt) {
+        var css = host.css, to = B.sides(side, shift, alt);
+        var text = css.text();
+        var changes = css.nodes.map(function (n) {
+            if (!n || !n.props) return null;
+            var style = css.style(n);
+            var cls = css.classOf(n);
+            if (css.off || (!cls && !val)) {
+                var ns = P.styleWrite(style, kind, to.sides, val, to.all);
+                return ns === style ? null : { style: ns };
+            }
+            var ch = {};
+            if (!cls) {
+                cls = css.newClass(text);
+                if (!cls) return null;
+                ch.cssClass = String(n.props.cssClass || '').split(/\s+/).filter(Boolean).concat([cls]).join(' ');
+            }
+            if (P.inline(style)) {
+                var mv = P.moveInline(text, cls, style);
+                text = mv.text;
+                ch.style = mv.style;
+            }
+            text = P.write(text, cls, kind, host.size, to.sides, val, to.all);
+            return ch.cssClass != null || ch.style != null ? ch : null;
+        });
+        css.commit(text, changes);
+    }
+
+    // The chooser: a size whose rule holds a margin or padding has the dot.
+    function _spcSizesHtml(host) {
+        var has = {}, text = host.css.text();
+        host.css.nodes.forEach(function (n) { P.held(text, host.css.classOf(n)).forEach(function (s) { has[s] = true; }); });
+        return _spbChooserHtml(host.size, has);
+    }
+
+    // The CSS box and, unless a custom style is off (one value for every
+    // size there), the chooser.
+    function _spcDraw(host) {
+        var el = host.el;
+        el.innerHTML = _spcBoxHtml(host);
+        _spbBind(host, el);
+        var bar = host.css.off ? null : _spbBar(el);
+        if (bar) {
+            bar._spbHost = host;
+            bar.innerHTML = _spcSizesHtml(host);
+        }
+        if (refocus && refocus.indexOf('r-') !== 0) {
+            var parts = refocus.split('-');
+            refocus = '';
+            var b = el.querySelector('.sd-spb-v[data-k="' + parts[0] + '"][data-s="' + parts[1] + '"]');
+            if (b && !b.disabled) b.focus();
+        }
+    }
+
     // Draws the box into host.el and the chooser into its section's head.
     function draw(host) {
         var el = host.el;
         if (!el || !el.isConnected) return;
+        if (host.css) { _spcDraw(host); return; }
         el.innerHTML = _spbBoxHtml(host);
         _spbBind(host, el);
         _spbVarBind(host);

@@ -2859,6 +2859,8 @@
     "Click and type 0 to 5 or auto, or drag up and down. Shift changes the opposite side too, Alt all four.": "Tıkla ve yaz (0–5 ya da oto) veya yukarı-aşağı sürükle. Shift karşı kenarı da, Alt dört kenarı birden değiştirir.",
     "Click and type 0 to 5, circle or pill, or drag up and down. Alt also removes the side values.": "Tıklayıp 0–5, daire ya da hap yazın veya yukarı-aşağı sürükleyin. Alt kenar değerlerini de kaldırır.",
     "Click and type 0 to 5, or drag up and down. Shift changes the opposite side too, Alt all four corners.": "Tıklayıp 0–5 yazın veya yukarı-aşağı sürükleyin. Shift karşı kenarı da, Alt dört köşeyi birden değiştirir.",
+    "Click and type a length such as 24px or 1.5rem, or auto, or drag up and down. Shift changes the opposite side too, Alt all four.": "Tıklayıp 24px ya da 1.5rem gibi bir uzunluk veya auto yazın ya da yukarı aşağı sürükleyin. Shift karşı tarafı da, Alt dört tarafı birden değiştirir.",
+    "Click and type a length such as 24px or 1.5rem, or drag up and down. Shift changes the opposite side too, Alt all four.": "Tıklayıp 24px ya da 1.5rem gibi bir uzunluk yazın ya da yukarı aşağı sürükleyin. Shift karşı tarafı da, Alt dört tarafı birden değiştirir.",
     "Click any text and write your own. Blocks move with drag and drop.": "Herhangi bir metne tıklayıp kendi yazınızı yazın. Bloklar sürükle-bırak ile yer değiştirir.",
     "Click anything on the page, then change how it looks here.": "Sayfada herhangi bir şeye tıklayın, sonra görünümünü buradan değiştirin.",
     "Click anywhere on the image to add text.": "Görselde bir yere tıklayarak metin ekleyin.",
