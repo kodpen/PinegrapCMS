@@ -517,20 +517,22 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     }
 
     // Storage: written after the rest of the category, then "Save and test"
-    // reads exactly what was stored. The outcome is a notice either way, as
-    // for the backup test.
+    // reads exactly what was stored. A failure is a warning, as for the
+    // backup test: the rest of the category was saved.
     if ($object_storage_new !== null) {
 
         if (!pg_os_settings_save($object_storage_new, $object_storage_on, USER_ID)) {
-            $liveform->add_notice(lang('This site has no encryption key, so the storage settings were not saved.'));
+            $liveform->add_warning(lang('This site has no encryption key, so the storage settings were not saved.'));
         } elseif (post_value('object_storage_test')) {
 
             $object_storage_test = pg_os_test(pg_os_settings());
             pg_os_health_test_save($object_storage_test, time());
 
-            $liveform->add_notice($object_storage_test['ok']
-                ? lang('The storage accepted, returned and deleted the test file.')
-                : lang(array('string' => 'The storage test failed: {var:1}', 'vars' => array(h($object_storage_test['message'])))));
+            if ($object_storage_test['ok']) {
+                $liveform->add_notice(lang('The storage accepted, returned and deleted the test file.'));
+            } else {
+                $liveform->add_warning(lang(array('string' => 'The storage test failed: {var:1}', 'vars' => array(h($object_storage_test['message'])))));
+            }
         }
 
         // The Files buttons, after the settings they work with were saved.

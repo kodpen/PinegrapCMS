@@ -141,3 +141,14 @@ function test_settings_backup_card_refused_test_is_a_warning()
 	$pane = settings_backup_card_test_source('settings_pane.php');
 	pg_assert_contains('$liveform->get_warning_messages()', $pane, 'the dialog carries warnings');
 }
+
+function test_settings_storage_card_failures_are_warnings()
+{
+	$save = settings_backup_card_test_source('includes/settings/maintenance.save.php');
+
+	// The Storage card on the same page: a failed test, or settings that
+	// could not be stored, were announced in the green "saved" box too.
+	pg_assert_contains("\$liveform->add_warning(lang('This site has no encryption key, so the storage settings were not saved.'));", $save, 'storage not saved is a warning');
+	pg_assert_contains("\$liveform->add_warning(lang(array('string' => 'The storage test failed: {var:1}'", $save, 'a failed storage test is a warning');
+	pg_assert_contains("\$liveform->add_notice(lang('The storage accepted, returned and deleted the test file.'));", $save, 'a passed one stays a notice');
+}
