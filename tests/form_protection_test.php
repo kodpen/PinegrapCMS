@@ -308,3 +308,33 @@ function test_form_protection_visitor_address_counted()
 		pg_assert_false(pg_cf_visitor_address_counted($ip), 'not counted: ' . $ip);
 	}
 }
+
+// A designed form whose CAPTCHA block was removed still gets one, before its
+// submit button, so a visitor can answer the question custom_form.php asks.
+function test_form_protection_captcha_section_added()
+{
+	$submit = array('type' => 'semantic', 'children' => array(), 'props' => array('tag' => 'button', 'btnType' => 'submit', 'text' => 'Send'));
+	$input = array('type' => 'semantic', 'children' => array(), 'props' => array('tag' => 'input'));
+	$tree = array('type' => 'semantic', 'props' => array(), 'children' => array(
+		$input,
+		array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array($submit)),
+	));
+
+	pg_assert_true(pg_cf_ensure_section($tree, 'captcha'), 'added');
+	pg_assert_same('captcha', $tree['children'][1]['children'][0]['props']['_bindings']['section'], 'right before the submit, in its container');
+	pg_assert_same('button', $tree['children'][1]['children'][1]['props']['tag'], 'the submit follows');
+
+	pg_assert_true(!pg_cf_ensure_section($tree, 'captcha'), 'a tree that has the section is left alone');
+	pg_assert_same(2, count($tree['children'][1]['children']), 'not added twice');
+
+	$bare = array('type' => 'semantic', 'props' => array(), 'children' => array($input));
+	pg_assert_true(pg_cf_ensure_section($bare, 'captcha'), 'no submit: added');
+	pg_assert_same('captcha', $bare['children'][1]['props']['_bindings']['section'], 'at the end of the form');
+
+	pg_cf_apply_section_bindings($bare, array('captcha' => '<div class="captcha">What is 1 + 2 ?</div>'));
+	pg_assert_contains('What is 1 + 2 ?', $bare['children'][1]['children'][0]['props']['html'], 'filled by the section binding');
+
+	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$ensure = strpos($widgets, "pg_cf_ensure_section(\$tree_decoded, 'captcha');");
+	pg_assert_true(($ensure !== false) && ($ensure < strpos($widgets, 'pg_cf_apply_section_bindings($tree_decoded, $cf_sections);')), 'the form widget adds the section before filling it');
+}
