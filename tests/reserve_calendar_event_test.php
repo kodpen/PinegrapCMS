@@ -139,3 +139,29 @@ function test_reserve_calendar_event_refuses_calendars_off()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	pg_assert_contains("(!defined('CALENDARS') || (CALENDARS != true))", $source, 'calendars off refuses the reservation');
 }
+
+// A date removed from the calendar (or cut off by a shorter series) after a
+// visitor put it in the cart: the cart's check let it through to checkout,
+// so the visitor paid for a date that does not take place.
+function test_reserve_calendar_event_cart_date_gone()
+{
+	$separate = array('recurrence' => '1', 'separate_reservations' => '1', 'total_recurrence_number' => '5');
+	$shared = array('recurrence' => '1', 'separate_reservations' => '0', 'total_recurrence_number' => '5');
+	$single = array('recurrence' => '0', 'separate_reservations' => '0', 'total_recurrence_number' => '0');
+
+	pg_assert_false(pg_calendar_reserved_date_gone($separate, '3', array()), 'a date that takes place');
+	pg_assert_true(pg_calendar_reserved_date_gone($separate, '3', array('3')), 'a removed date');
+	pg_assert_true(pg_calendar_reserved_date_gone($separate, 7, array()), 'past the last date of a shortened series');
+	pg_assert_false(pg_calendar_reserved_date_gone($shared, 0, array('0')), 'shared places book the series, not its first date');
+	pg_assert_false(pg_calendar_reserved_date_gone($single, 0, array()), 'a single event');
+}
+
+function test_reserve_calendar_event_cart_check_reads_removed_dates()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$start = strpos($source, 'function check_reservations(');
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
+
+	pg_assert_contains('pg_calendar_reserved_date_gone(', $body, 'the cart drops a line whose date was removed');
+	pg_assert_contains('FROM calendar_event_exceptions', $body, 'it reads the removed dates');
+}

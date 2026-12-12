@@ -10503,6 +10503,15 @@ function check_reservations($liveform)
         // loop through all reservation order items in order to perform maintenance on them
         foreach ($reservation_order_items as $reservation_order_item) {
             $calendar_event = get_calendar_event($reservation_order_item['calendar_event_id'], $reservation_order_item['recurrence_number']);
+            // A date removed from the calendar, or cut off by a shorter
+            // series, since the line was added is no longer available.
+            $removed_dates = array();
+            if ($calendar_event != false) {
+                $result = db_q("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?", array((string) $reservation_order_item['calendar_event_id'])) or output_error(lang('Query failed.'));
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $removed_dates[] = $row['recurrence_number'];
+                }
+            }
             // prepare product description in case we need to add a notice
             $product_description = '';
             // if there is a name, then add it to the description
@@ -10524,12 +10533,13 @@ function check_reservations($liveform)
             // if the calendar event no longer exists,
             // or if the product no longer exists,
             // or if the product is disabled,
+            // or if its date was removed from the calendar,
             // or if the calendar event is no longer published,
             // or if reservations are no longer enabled for the calendar event,
             // or if this event is not a recurring event or it is a recurring event but it separates reservations and the event/instance is in the past,
             // or if this event is a recurring event and it does not separate reservations and the initial instance is in the past and it does not have any recurring instances in the future,
             // then remove order item and add notice because reservations should not be allowed for this product anymore
-            if (($calendar_event == false) || ($reservation_order_item['product_id'] == '') || ($reservation_order_item['product_enabled'] == 0) || ($calendar_event['published'] == 0) || ($calendar_event['reservations'] == 0) || ((($calendar_event['total_recurrence_number'] == 0) || ($calendar_event['separate_reservations'] == 1)) && (strtotime($calendar_event['end_date_and_time']) < time())) || (($calendar_event['total_recurrence_number'] > 0) && ($calendar_event['separate_reservations'] == 0) && (strtotime($calendar_event['end_date_and_time']) < time()) && (check_for_recurring_instance_in_the_future($calendar_event['id']) == false))) {
+            if (($calendar_event == false) || pg_calendar_reserved_date_gone($calendar_event, $reservation_order_item['recurrence_number'], $removed_dates) || ($reservation_order_item['product_id'] == '') || ($reservation_order_item['product_enabled'] == 0) || ($calendar_event['published'] == 0) || ($calendar_event['reservations'] == 0) || ((($calendar_event['total_recurrence_number'] == 0) || ($calendar_event['separate_reservations'] == 1)) && (strtotime($calendar_event['end_date_and_time']) < time())) || (($calendar_event['total_recurrence_number'] > 0) && ($calendar_event['separate_reservations'] == 0) && (strtotime($calendar_event['end_date_and_time']) < time()) && (check_for_recurring_instance_in_the_future($calendar_event['id']) == false))) {
                 remove_order_item($reservation_order_item['id']);
                 $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))));
                 // else reservations are enabled so if reservations are limited, then check if there are available spots
