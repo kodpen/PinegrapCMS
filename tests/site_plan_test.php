@@ -173,6 +173,37 @@ function test_site_plan_input()
 }
 
 /**
+ * The Assistant tab's description: the brief is made from it, named after
+ * the site (else the design), with the pages of the site's kind; a short
+ * description is refused with the pane's words.
+ */
+function test_site_plan_input_from_text()
+{
+	$text = 'A family bakery: sourdough bread and cakes to order since 1998.';
+	$in = pg_site_plan_input(array('text' => $text, 'name' => 'Design one'), 'Ekmek Evi', 'shop');
+	pg_assert_same('', $in['error'], 'a description is enough');
+	pg_assert_same('Ekmek Evi', $in['brief']['name'], 'named after the site');
+	pg_assert_same($text, $in['brief']['what'], 'the description is what it does');
+	pg_assert_same('shop', $in['brief']['kind'], 'the site\'s kind');
+	$names = pg_site_brief_page_names();
+	pg_assert_same(array($names['home'], $names['products'], $names['about'], $names['faq'], $names['contact']), $in['brief']['pages'], 'the kind\'s pages');
+
+	$in = pg_site_plan_input(array('text' => $text, 'name' => 'Design one'), '', '');
+	pg_assert_same('Design one', $in['brief']['name'], 'no site name: the design\'s');
+	pg_assert_same('other', $in['brief']['kind'], 'no purpose: other');
+
+	$in = pg_site_plan_input(array('text' => $text, 'name' => str_repeat('n', 120)), '', '');
+	pg_assert_same('', $in['error'], 'a long design name is cut, not refused');
+
+	$in = pg_site_plan_input(array('text' => 'Bread.'), 'Ekmek Evi', '');
+	$words = pg_site_brief_texts();
+	pg_assert_same($words['errors']['what'], $in['error'], 'too short: the pane\'s words');
+
+	$in = pg_site_plan_input(array('text' => $text, 'brief' => _site_plan_brief()), 'Other', '');
+	pg_assert_same('Ekmek Evi', $in['brief']['name'], 'a brief wins over a description');
+}
+
+/**
  * The messages: the rules name the language, the looks, the type feels,
  * the rooms and the answer's shape last; the user's message is the brief
  * as JSON.

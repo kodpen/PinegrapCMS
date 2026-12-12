@@ -8681,7 +8681,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-hello span { display: block; margin-top: 3px; color: var(--sd-text-muted); font-size: 12px; }
 .sd-ai-qas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .sd-rcol-narrow .sd-ai-qas { grid-template-columns: 1fr; }
-.sd-rcol-narrow .sd-ai-qas:not(.sd-ai-qas-all) .sd-ai-qa:nth-child(n+5):not(.sd-ai-qa-more) { display: none; }
+.sd-rcol-narrow .sd-ai-qas:not(.sd-ai-qas-all) .sd-ai-qa:nth-child(n+5):not(.sd-ai-qa-more):not(.sd-ai-qa-wide) { display: none; }
 .sd-ai-qa {
     height: 38px; padding: 0 10px; min-width: 0; display: flex; align-items: center; gap: 9px;
     border-radius: 10px; border: 1px solid var(--sd-panel-border); background: var(--sd-raised-bg);
@@ -8691,6 +8691,22 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-qa:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); border-color: var(--sd-accent-line); }
 .sd-ai-qa .bi { flex: none; font-size: 14px; color: var(--sd-accent); }
 .sd-ai-qa-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* "Build the site from a description": the row across both columns. */
+.sd-ai-qa-wide {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, rgba(124,92,255,.20), rgba(58,160,255,.14)); border-color: rgba(124,92,255,.42);
+}
+.sd-ai-qa-wide:hover { background: linear-gradient(135deg, rgba(124,92,255,.28), rgba(58,160,255,.20)); border-color: rgba(124,92,255,.6); }
+.sd-ai-qa-wide .bi { color: #b9a2ff; }
+.sd-ai-qa-wide small { flex: none; margin-left: auto; color: var(--sd-text-muted); font-size: 11px; font-weight: 500; }
+/* Its question, its wait and the run's line (style_designer_siterun.js)
+   between the scope's line and the conversation. */
+.sd-ai-site:empty { display: none; }
+.sd-ai-site { margin: 8px 4px 0; }
+.sd-ai-site > .sd-ai-ask { margin-top: 0; }
+.sd-ai-site-wait { display: flex; align-items: center; gap: 8px; padding: 9px 11px; font-size: 12px; color: var(--sd-label); }
+.sd-sr.sd-sr-in { position: static; transform: none; width: auto; box-shadow: none; flex-wrap: wrap; }
+.sd-sr.sd-sr-in .sd-sr-acts { flex-basis: 100%; justify-content: flex-end; }
 
 /* A refusal in the conversation. */
 .sd-ai-note {

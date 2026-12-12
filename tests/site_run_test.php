@@ -169,6 +169,69 @@ JS
 }
 
 /**
+ * The Assistant tab's run: the plan is handed over (one waiting in the
+ * browser stays), the line stands in the tab's place, a second start while
+ * one runs is refused, and a start after the end takes the old line away.
+ */
+function test_site_run_from_the_tab()
+{
+	$out = site_run_test_node(<<<'JS'
+var pages = [{ id: 5, name: 'Home', boxes: [], details: { address: 'home' } }];
+var built = {};
+var gate = null;
+var ai = {
+	draw: function (h, f) { h.page(f).boxes = [{ id: 1 }]; return new Promise(function (r) { gate = r; }); },
+	write: function () { return Promise.resolve({ ok: true }); },
+	stop: function () {}
+};
+var build = { auto: function (b, f) { var p = pages[0]; p.built = { uid: 'u5' }; built.u5 = true; return Promise.resolve({ ok: true }); } };
+var slot = new El('div', 'sd-ai-site');
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { page: host.page, pageOf: function (uid) { return built[uid] ? {} : null; } }; },
+	build: function () { return { site: function () { return { name: 'Site', path: '/', pages: [] }; }, shared: function () { return Promise.resolve({ props: { sharedId: 1, sharedName: 'x' } }); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function (id, name) { return { props: { sharedId: id, sharedName: name } }; },
+	zoom: function () {},
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function () {},
+	where: function () { return slot; }
+};
+store.pg_site_plan = '{"pages":[{"name":"Other"}]}';
+var plan = { brief: { name: 'Fish' }, pages: [{ name: 'Home', address: 'home', purpose: 'Welcome.', sections: ['Hero'], menu: 'main' }] };
+var first = part.start(host, plan);
+var second = part.start(host, plan);
+setTimeout(function () {
+	var running = { inSlot: slot.children.length === 1 && slot.children[0].className === 'sd-sr sd-sr-in', body: document.body.children.length };
+	gate({ ok: true, boxes: 1 });
+	setTimeout(function () {
+		var ended = slot.children[0];
+		var endedIn = ended && ended.className === 'sd-sr sd-sr-in sd-sr-end';
+		pages = [{ id: 6, name: 'About', boxes: [{ id: 1 }], details: { address: 'about' } }];
+		var third = part.start(host, { brief: {}, pages: [{ name: 'About', address: 'about', sections: ['A'], menu: 'main' }] });
+		out = { first: first, second: second, running: running, endedIn: endedIn, third: third, oldGone: ended.parentNode === null, kept: store.pg_site_plan, none: part.start(host, { pages: [] }) };
+		console.log(JSON.stringify(out));
+	}, 20);
+}, 20);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['first'] && !$out['second'], 'started once; a second start while it runs is refused');
+	pg_assert_same(array('inSlot' => true, 'body' => 0), $out['running'], 'the line stands in the tab, not at the foot of the screen');
+	pg_assert_true($out['endedIn'], 'the end line stays in the tab');
+	pg_assert_true($out['third'] && $out['oldGone'], 'a new start after the end takes the old line away');
+	pg_assert_same('{"pages":[{"name":"Other"}]}', $out['kept'], 'a plan waiting in the browser is not taken');
+	pg_assert_same(false, $out['none'], 'no second start while the new run goes');
+}
+
+/**
  * A refused request ends the run with its reason and keeps what is made;
  * "Try again" goes on from the page; Stop ends a run as stopped; no plan
  * or Pinegrap AI off makes nothing.

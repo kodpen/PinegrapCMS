@@ -1,0 +1,29 @@
+---
+name: site-run-from-assistant
+description: The Assistant tab's "Build the site from a description" (SA11): the box's text as the brief, the question on a design with pages, new sketch frames only, the run's line in the tab
+module: site_plan
+---
+
+## Who sees the row?
+- The start's wide row "Build the site from a description" with "Describe it" at its right (board A): a designer's (`_sdAccess()` full) with Pinegrap AI writing (`_design.sketchAi`) and the part `siterun` (bridge `siteBuildOn()`). A content-level user never sees it. Under 300 px it is never folded under "More".
+
+## What does a click do?
+- The box's text is the description; an empty box says "Write in the box what the site is for: what you do and for whom. Then choose this row again." and focuses it.
+- A design with pages (a saved page, or a tab with something on it: bridge `hasPages()`) asks first in the tab: "This adds pages to the design. Nothing is replaced." with "Build the site" filled and "Cancel".
+- Then "Planning your pages…" and `designer/site_plan` with `text` and the design's name (`site-plan-request.md`): the brief is the site's name, the description, the stored purpose's pages, Friendly.
+- A plan whose drafts (`drafts.run`) are more than `drafts.left` is refused before the run: "Making this site takes about {run} drafts and {left} are left today. Try again tomorrow."
+- A refusal, a lost connection or a full sketch (50 pages) is a note in the tab with "Close"; the box keeps the text.
+
+## What does the editor do with the plan?
+- `_sdSiteBuild(plan, where)` opens the Prototype view, adds one empty sketch frame a plan page right of everything on the map (name, `details.address`, typed), and starts `siterun` with a host whose `pages()` are those new frames only: an older sketch page is never drawn into or paired.
+- The theme is not changed: the design keeps its own. Nothing is saved, as after the New design window's run.
+
+## Where are the line and Stop?
+- In the tab's `.sd-ai-site`, between the scope's line and the conversation: the run's card with class `sd-sr-in` (in the flow, not fixed). Its words and buttons are the run's (`site-run.md`): Stop, "Go on", "Try again", "Got it", "Close".
+- While a run goes the row does nothing more; a new start after the end takes the old line away. The box is emptied once the run starts.
+
+## Tests and what was not checked?
+- `tests/site_plan_test.php` (`test_site_plan_input_from_text`), `tests/site_run_test.php` (`test_site_run_from_the_tab`), `tests/designer_ai_site_build_test.php` (the wiring).
+- Not run against a live Pinegrap AI.
+
+Related: docs/memory/designer/site-run.md, docs/memory/designer/site-plan-request.md, docs/memory/plans/studio-assistant.md

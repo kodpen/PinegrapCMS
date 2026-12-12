@@ -6,7 +6,8 @@ module: output
 
 ## Where does it start?
 - "Make my site" (`site-plan-screen.md`) opens `add_system_style.php?start=describe`: `auto_sketch` and `site_run` (`sdDesign.siteRun`). Once `_sdSketchStart()` has shown the sketch, `_sdSiteRun()` loads the designer part `siterun` (`includes/designer_parts/siterun.php`, `when: designer`, `assets/js/style_designer_siterun.js`) and calls `start(_sdSiteRunHost())`, once per editor.
-- `start()` takes `pg_site_plan` from `localStorage` and removes it: a reload does not make the site again or spend the day's drafts twice. No plan, or no sketch page paired with it (by `details.address`, else by place), makes nothing.
+- `start(host, plan)` takes the plan given, else `pg_site_plan` from `localStorage`, removed: a reload does not make the site again. No plan or no sketch page paired (by `details.address`, else place): nothing; false while a run goes.
+- The Assistant tab's run (`site-run-from-assistant.md`) has its line in `host.where()`.
 
 ## What does a page go through?
 - Its "Page details" get the plan's name as title and its purpose as description, when empty. The Prototype view zooms to it.
@@ -28,8 +29,8 @@ module: output
 - A refused or failed request ends the run with its reason (the server's message, e.g. the day's drafts used) and the same kept line, "Try again" and "Close". "Go on" / "Try again" start again on that page where it stopped (`pure.stepOf()`: no box draws, drawn builds, built writes). Pinegrap AI off ends it with "Pinegrap AI is off." and no way on.
 
 ## Tests and what was not checked?
-- `tests/site_run_test.php`: the pure parts, and in Node a run against stand-in parts (order, header and footer once, details, refusal, Try again, Stop, no second start), the wiring. `tests/sketch_builder_test.php`: the footer's own list.
-- Sandbox at 1440 and 390 px with stand-in `designer/sketch_ai` answers (#12165): four pages, two shared rows; refusal, Try again, Stop. Not run against a live Pinegrap AI.
-- Sizes: core `style_designer.min.js` +404 bytes (+191 gzip); the part 7,839 (3,429 gzip), loaded only on `?start=describe`.
+- `tests/site_run_test.php`: the pure parts; in Node a run on stand-in parts (order, header and footer once, details, refusal, Try again, Stop, no second start); the wiring. `tests/sketch_builder_test.php`: the footer's own list.
+- Sandbox at 1440 and 390 px with stand-in `designer/sketch_ai` answers (#12165): four pages, two shared rows; refusal, Try again, Stop. No live Pinegrap AI.
+- The part is loaded only on `?start=describe` or the tab's row.
 
 Related: docs/memory/designer/site-plan-screen.md, docs/memory/designer/sketch-ai.md, docs/memory/designer/sketch-build.md
