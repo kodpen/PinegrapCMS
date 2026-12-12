@@ -204,14 +204,28 @@ function test_featured_new_items_posted_fields_unchanged()
 	pg_assert_contains('get_token_field()', $source);
 
 	preg_match_all('/\sname="([a-z_]+)"/', $source, $names);
-	pg_assert_same(array('form', 'submit_save', 'max_input_vars_test'), $names[1], 'no other named field in the markup (the search box has none)');
-	pg_assert_contains('<input type="search" id="pg_fn_search" placeholder=', $source);
+	pg_assert_same(array('show', 'form', 'query', 'submit_save', 'max_input_vars_test'), $names[1], 'no other named field in the markup');
+	pg_assert_contains('<input type="hidden" form="pg_fn_filter" name="show"', $source, 'the view belongs to the search form, not the save');
+	pg_assert_contains('<input type="search" form="pg_fn_filter" name="query" id="pg_fn_search"', $source, 'the search box belongs to the search form, not the save');
+	pg_assert_contains('<form id="pg_fn_filter" action="edit_featured_and_new_items.php" method="get"', $source);
 
 	$script = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/featured_new_items.js');
-	pg_assert_contains('row.hidden = ', $script, 'rows are hidden');
 	foreach (array('.remove(', 'removeChild', '.disabled', 'innerHTML', 'setAttribute(\'name\'', 'removeAttribute(\'name\'') as $never) {
 		pg_assert_false(strpos($script, $never) !== false, 'the script never takes a box out of the post: ' . $never);
 	}
+}
+
+// The screen draws one page of rows from the server (#15118): the rows of
+// other pages are not posted, and the save keeps them as they are.
+function test_featured_new_items_draws_one_page()
+{
+	$source = featured_new_items_source();
+
+	pg_assert_contains("pg_featured_new_page(\$items, \$visible_rows, \$view['page'], 100)", $source, 'a page holds 100 rows');
+	pg_assert_contains("foreach (\$view_page['rows'] as \$item_index) {", $source, 'only the page\'s rows are drawn');
+	pg_assert_contains("'/edit_featured_and_new_items.php' . \$view_query);", $source, 'the save goes back to the view it was posted from');
+	pg_assert_contains("lang('No product or group yet. Add products in Products, then feature them here.')", $source, 'All has an empty state');
+	pg_assert_contains('<div class="ws-empty py-5" role="status">', $source, 'the look\'s empty state');
 }
 
 function test_featured_new_row_groups()
@@ -235,4 +249,81 @@ function test_featured_new_row_groups()
 		'each row lists the groups above it, the root left out'
 	);
 	pg_assert_same(array(), pg_featured_new_row_groups(array()), 'no rows');
+}
+
+// The rows a view and a search list (#15118): All with no search lists every
+// row; a view or a search lists the rows it finds, each with the groups above
+// it, never the root group.
+function test_featured_new_visible_rows()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$items = array(
+		array('type' => 'product group', 'id' => 1, 'parent_product_group_id' => 0, 'level' => 0, 'name' => 'Root', 'featured' => 0, 'new_date' => '0000-00-00'),
+		array('type' => 'product group', 'id' => 2, 'parent_product_group_id' => 1, 'level' => 1, 'name' => 'Lights', 'featured' => 0, 'new_date' => '0000-00-00'),
+		array('type' => 'product', 'id' => 10, 'parent_product_group_id' => 2, 'level' => 2, 'name' => 'Lamp', 'short_description' => 'Brass desk lamp', 'featured' => 1, 'new_date' => '0000-00-00'),
+		array('type' => 'product', 'id' => 11, 'parent_product_group_id' => 2, 'level' => 2, 'name' => 'Yıldız', 'short_description' => 'Star light', 'featured' => 0, 'new_date' => '2026-12-01'),
+		array('type' => 'product group', 'id' => 3, 'parent_product_group_id' => 1, 'level' => 1, 'name' => 'Chairs', 'featured' => 1, 'new_date' => '0000-00-00'),
+		array('type' => 'product', 'id' => 10, 'parent_product_group_id' => 3, 'level' => 2, 'name' => 'Lamp', 'short_description' => 'Brass desk lamp', 'featured' => 0, 'new_date' => ''),
+	);
+
+	pg_assert_same(array(0, 1, 2, 3, 4, 5), pg_featured_new_visible_rows($items, 'all', ''), 'All lists every row');
+	pg_assert_same(array(1, 2, 4), pg_featured_new_visible_rows($items, 'featured', ''), 'featured rows as stored, with their groups');
+	pg_assert_same(array(1, 3), pg_featured_new_visible_rows($items, 'new', ''), 'a New on Date as stored; an empty one is none');
+	pg_assert_same(array(1, 2, 4, 5), pg_featured_new_visible_rows($items, 'all', 'brass LAMP'), 'every word, any case, a product in two groups twice');
+	pg_assert_same(array(1, 3), pg_featured_new_visible_rows($items, 'all', 'yildiz'), 'the Turkish i is folded');
+	pg_assert_same(array(1, 2), pg_featured_new_visible_rows($items, 'featured', 'lamp'), 'view and search together');
+	pg_assert_same(array(), pg_featured_new_visible_rows($items, 'all', 'root'), 'the root group is never found');
+	pg_assert_same(array(), pg_featured_new_visible_rows($items, 'all', 'sofa'));
+	pg_assert_same(array(), pg_featured_new_visible_rows(array(), 'all', ''));
+}
+
+// One page of the listed rows (#15118): at most a page's rows, so a save never
+// posts more boxes than max_input_vars takes, led by the groups above its
+// first row that an earlier page showed.
+function test_featured_new_page()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$items = array(
+		array('type' => 'product group', 'id' => 1, 'parent_product_group_id' => 0, 'level' => 0),
+		array('type' => 'product group', 'id' => 2, 'parent_product_group_id' => 1, 'level' => 1),
+	);
+	for ($id = 10; $id < 15; $id++) {
+		$items[] = array('type' => 'product', 'id' => $id, 'parent_product_group_id' => 2, 'level' => 2);
+	}
+	$visible = range(0, 6);
+
+	$first = pg_featured_new_page($items, $visible, 1, 3);
+	pg_assert_same(array(0, 1, 2), $first['rows']);
+	pg_assert_same(array('page' => 1, 'pages' => 3, 'first' => 1, 'last' => 3, 'total' => 7), array_diff_key($first, array('rows' => 1)));
+
+	$second = pg_featured_new_page($items, $visible, 2, 3);
+	pg_assert_same(array(1, 3, 4, 5), $second['rows'], 'the group above leads the page, the root has no row there');
+	pg_assert_same(4, $second['first']);
+	pg_assert_same(6, $second['last']);
+
+	$last = pg_featured_new_page($items, $visible, 99, 3);
+	pg_assert_same(3, $last['page'], 'past the end is the last page');
+	pg_assert_same(array(1, 6), $last['rows']);
+
+	pg_assert_same(1, pg_featured_new_page($items, $visible, -4, 3)['page'], 'before the start is the first page');
+
+	$none = pg_featured_new_page($items, array(), 1, 3);
+	pg_assert_same(array('rows' => array(), 'page' => 1, 'pages' => 1, 'first' => 0, 'last' => 0, 'total' => 0), $none);
+}
+
+// What the address carries (#15118): a known view, the search, a page number.
+function test_featured_new_view_params()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	pg_assert_same(array('show' => 'all', 'query' => '', 'page' => 1), pg_featured_new_view_params(array()));
+	pg_assert_same(array('show' => 'new', 'query' => 'lamp', 'page' => 3), pg_featured_new_view_params(array('show' => 'new', 'query' => ' lamp ', 'page' => '3')));
+	pg_assert_same(array('show' => 'all', 'query' => '', 'page' => 1), pg_featured_new_view_params(array('show' => 'x', 'query' => array('a'), 'page' => 'abc')));
+
+	pg_assert_same('', pg_featured_new_view_query(array('show' => 'all', 'query' => '', 'page' => 1)), 'the plain view has no query');
+	pg_assert_same('?show=featured&query=brass+lamp&page=2', pg_featured_new_view_query(array('show' => 'featured', 'query' => 'brass lamp', 'page' => 1), 2));
+	pg_assert_same('?query=a%26b', pg_featured_new_view_query(array('show' => 'all', 'query' => 'a&b', 'page' => 4), 1));
 }

@@ -2481,6 +2481,7 @@
     "No product matches “{var:1}”. Try another name or code.": "“{var:1}” ile eşleşen ürün yok. Başka bir ad ya da kod deneyin.",
     "No product of the group can be ordered": "Grubun hiçbir ürünü sipariş edilemez",
     "No product on sale is at or below its minimum.": "Satıştaki hiçbir ürün minimumunda ya da altında değil.",
+    "No product or group yet. Add products in Products, then feature them here.": "Henüz ürün ya da grup yok. Ürünler'den ürün ekleyin, sonra burada öne çıkarın.",
     "No product shown can be ordered": "Gösterilen hiçbir ürün sipariş edilemez",
     "No product that tracks stock is planned yet.": "Stok takibi yapılan hiçbir ürün henüz planlanmadı.",
     "No product that tracks stock matches.": "Stok izleyen ürünlerden eşleşen yok.",

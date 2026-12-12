@@ -90,6 +90,158 @@ function pg_featured_new_row_groups($items)
     return $rows;
 }
 
+// The rows Edit Featured & New Items lists for a view (all, featured, new)
+// and a search, as indexes into $items in list order. All with no search
+// lists every row. Otherwise a row is listed when it is featured (Featured)
+// or has a New on Date (New) as stored and its text holds every searched word
+// (any case, the Turkish i folded); each found row brings the groups above
+// it, so a product in two groups can be told apart. The root group has no
+// boxes and is never found.
+function pg_featured_new_visible_rows($items, $show, $search)
+{
+    $items = (array) $items;
+    $words = array_map('pg_list_search_fold', pg_list_search_terms($search));
+
+    if ($show !== 'featured' && $show !== 'new' && !$words) {
+        return array_keys($items);
+    }
+
+    $row_groups = pg_featured_new_row_groups($items);
+    $group_rows = pg_featured_new_group_rows($items);
+    $listed = array();
+
+    foreach ($items as $index => $item) {
+        if (!is_array($item) || (int) ($item['parent_product_group_id'] ?? 0) === 0) {
+            continue;
+        }
+
+        if ($show === 'featured' && (int) ($item['featured'] ?? 0) !== 1) {
+            continue;
+        }
+
+        $new_date = (string) ($item['new_date'] ?? '');
+        if ($show === 'new' && ($new_date === '' || $new_date === '0000-00-00')) {
+            continue;
+        }
+
+        $text = (string) ($item['name'] ?? '');
+        if (($item['type'] ?? '') !== 'product group') {
+            $text .= ' - ' . (string) ($item['short_description'] ?? '');
+        }
+        $text = pg_list_search_fold($text);
+
+        foreach ($words as $word) {
+            if (mb_strpos($text, $word, 0, 'UTF-8') === false) {
+                continue 2;
+            }
+        }
+
+        foreach ($row_groups[$index] ?? array() as $group_id) {
+            if (isset($group_rows[$group_id])) {
+                $listed[$group_rows[$group_id]] = true;
+            }
+        }
+        $listed[$index] = true;
+    }
+
+    // Keys follow list order: sort them, as a group is added after the rows
+    // before it were.
+    $listed = array_keys($listed);
+    sort($listed);
+
+    return $listed;
+}
+
+// The index of each product group's row by the group's id (the root left out).
+function pg_featured_new_group_rows($items)
+{
+    $rows = array();
+
+    foreach ((array) $items as $index => $item) {
+        if (is_array($item) && ($item['type'] ?? '') === 'product group' && (int) ($item['parent_product_group_id'] ?? 0) !== 0) {
+            $rows[(int) ($item['id'] ?? 0)] = $index;
+        }
+    }
+
+    return $rows;
+}
+
+// One page of the rows Edit Featured & New Items lists ($visible, from
+// pg_featured_new_visible_rows()): at most $per_page of them from $page (1
+// first, held inside the pages there are), so a save posts the boxes of one
+// page and never more fields than max_input_vars takes. The groups above the
+// page's first row that an earlier page showed lead it, so its products are
+// not read without their group; the root group has no row there. 'first' and
+// 'last' count the listed rows (1 first; 0 with none).
+function pg_featured_new_page($items, $visible, $page, $per_page)
+{
+    $visible = array_values((array) $visible);
+    $per_page = max(1, (int) $per_page);
+    $total = count($visible);
+    $pages = max(1, (int) ceil($total / $per_page));
+    $page = min($pages, max(1, (int) $page));
+    $offset = ($page - 1) * $per_page;
+    $rows = array_slice($visible, $offset, $per_page);
+
+    if ($rows && $offset > 0) {
+        $row_groups = pg_featured_new_row_groups($items);
+        $group_rows = pg_featured_new_group_rows($items);
+        $lead = array();
+
+        foreach ($row_groups[$rows[0]] ?? array() as $group_id) {
+            if (isset($group_rows[$group_id]) && !in_array($group_rows[$group_id], $rows, true)) {
+                $lead[] = $group_rows[$group_id];
+            }
+        }
+
+        $rows = array_merge($lead, $rows);
+    }
+
+    return array(
+        'rows' => $rows,
+        'page' => $page,
+        'pages' => $pages,
+        'first' => $total ? $offset + 1 : 0,
+        'last' => $total ? $offset + count(array_slice($visible, $offset, $per_page)) : 0,
+        'total' => $total,
+    );
+}
+
+// The view, search and page of Edit Featured & New Items, from its address.
+function pg_featured_new_view_params($get)
+{
+    $get = (array) $get;
+    $show = (string) (is_scalar($get['show'] ?? null) ? $get['show'] : '');
+    $query = is_scalar($get['query'] ?? null) ? trim((string) $get['query']) : '';
+    $page = (is_scalar($get['page'] ?? null) && preg_match('/^[0-9]{1,9}$/', (string) $get['page'])) ? max(1, (int) $get['page']) : 1;
+
+    return array(
+        'show' => in_array($show, array('featured', 'new'), true) ? $show : 'all',
+        'query' => mb_substr($query, 0, 200, 'UTF-8'),
+        'page' => $page,
+    );
+}
+
+// The address query of a view of Edit Featured & New Items ('' for All, no
+// search, page 1), on $page when given; defaults are left out.
+function pg_featured_new_view_query($params, $page = null)
+{
+    $page = ($page === null) ? (int) ($params['page'] ?? 1) : (int) $page;
+    $query = array();
+
+    if (($params['show'] ?? 'all') !== 'all') {
+        $query['show'] = $params['show'];
+    }
+    if ((string) ($params['query'] ?? '') !== '') {
+        $query['query'] = (string) $params['query'];
+    }
+    if ($page > 1) {
+        $query['page'] = $page;
+    }
+
+    return $query ? '?' . http_build_query($query) : '';
+}
+
 // The Summary of Edit Featured & New Items, from the rows the screen lists
 // (get_items_that_can_be_featured_and_new()): the product groups and the
 // distinct products under them, the rows featured and the rows with a New on
