@@ -400,6 +400,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-217.md: May the Product screen change as the second ease round's step ES6 draws it? (owner, 2026-12-12, agent channel poll 114, message 1858)
 - decisions-made-product-218.md: Does an affiliate earn a commission on their own order? (owner, 2026-12-12, agent channel poll 115, message 1877)
 - decisions-made-product-218.md: What do the scheduled jobs do while the site is in maintenance mode? (owner, 2026-12-12, agent channel poll 116, message 1878)
+- decisions-made-product-219.md: Is the designer's Publish sheet redrawn for ease? (owner, 2026-12-12, in the architect's session)
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
