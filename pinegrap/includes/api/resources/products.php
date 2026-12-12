@@ -718,9 +718,15 @@ function api_products_create($params) {
 
 	$barcode = api_products_barcode($params);
 
+	$group_ids = api_products_create_group_ids($params);
+
+	$attributes = api_products_create_attributes($params);
+
+	api_products_create_variant_set_hold($attributes, $group_ids, array_key_exists('attributes', $params));
+
 	$relations = array(
-		'group_ids'   => api_products_create_group_ids($params),
-		'attributes'  => api_products_create_attributes($params),
+		'group_ids'   => $group_ids,
+		'attributes'  => $attributes,
 		'images'      => ($images === null) ? array() : $images,
 		// No form behind this request, so the builder is told not to look for
 		// one rather than left to read whatever $_POST happens to hold.
@@ -1072,6 +1078,44 @@ function api_products_variant_set_hold($id, $attributes, $group_ids) {
 			api_fail_validation(pg_variant_set_fit_sentence($fit, 'api_value'), ($attributes !== null) ? 'attributes' : 'group_ids');
 
 		}
+
+	}
+
+}
+
+// A new product filed into a variant set (a group_ids entry with
+// display_type select) held against it as an update is: one option of every
+// attribute the set varies on, none from outside it, no combination a member
+// has. Refused with 422 on attributes when they were sent, else on group_ids.
+function api_products_create_variant_set_hold($attributes, $group_ids, $attributes_sent) {
+
+	$shapes = array();
+
+	foreach (pg_variant_set_group_ids($group_ids, 'api_rows') as $group_id) {
+
+		$shapes[$group_id] = pg_variant_set_shape($group_id, 'api_rows');
+
+	}
+
+	if (empty($shapes)) {
+
+		return;
+
+	}
+
+	$options = array();
+
+	foreach ($attributes as $attribute) {
+
+		$options[(int)$attribute['attribute_id']] = (int)$attribute['option_id'];
+
+	}
+
+	$problem = pg_variant_set_new_product_problem($options, $shapes);
+
+	if ($problem) {
+
+		api_fail_validation(pg_variant_set_fit_sentence($problem['fit'], 'api_value'), $attributes_sent ? 'attributes' : 'group_ids');
 
 	}
 

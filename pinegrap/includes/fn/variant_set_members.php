@@ -148,6 +148,28 @@ function pg_variant_set_new_members_problem($shape, $new)
 }
 
 /**
+ * The first set a product not yet written does not fit, its options held
+ * against each set it is filed into (POST /products with group_ids). Having
+ * no id, it is no member of any set yet, so every member counts.
+ *
+ * @param array $options  attribute id => option id
+ * @param array $shapes   group id => pg_variant_set_shape()
+ * @return array  array() when it fits them all, else array('group_id' => , 'fit' => pg_variant_set_member_fit() answer)
+ */
+function pg_variant_set_new_product_problem($options, $shapes)
+{
+    foreach ($shapes as $group_id => $shape) {
+        $fit = pg_variant_set_member_check(0, $options, $shape);
+
+        if ($fit) {
+            return array('group_id' => (int) $group_id, 'fit' => $fit);
+        }
+    }
+
+    return array();
+}
+
+/**
  * Which of the groups are variant sets (display_type select).
  *
  * @param array    $group_ids
