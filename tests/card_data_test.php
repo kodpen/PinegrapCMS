@@ -116,3 +116,11 @@ function test_view_order_masks_plain_card_number()
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_same(2, substr_count($src, 'pg_card_number_for_user($card_number, $user)'), 'decrypted and plain branches');
 }
+
+// Order Report's Card Number level masks both the decrypted and the plain stored number through the helper (#15150).
+function test_order_report_masks_plain_card_number()
+{
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
+	pg_assert_same(2, substr_count($src, 'pg_card_number_for_user($card_number, $user)'), 'decrypted and plain branches');
+	pg_assert_same(false, strpos($src, 'protect_credit_card_number('), 'no masking of its own');
+}
