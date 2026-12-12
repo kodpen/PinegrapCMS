@@ -121,7 +121,7 @@ $start_drawer = '
 // No survey yet: one line on what a survey does and the Add button, in
 // place of an empty table and a toolbar.
 if ($surveys === array()) {
-    $body = '<div class="pg-card mb-5"><p class="pg-text-2">' . h(lang('A survey asks one question after a service, with a score and a comment, and tells you when someone was unhappy.')) . '</p>' . $add_button . '</div>';
+    $body = '<div class="pg-card p-5 mb-5"><p class="pg-text-2">' . h(lang('A survey asks one question after a service, with a score and a comment, and tells you when someone was unhappy.')) . '</p>' . $add_button . '</div>';
 } else {
     $body = pg_screen_toolbar(array(
             'primary' => $add_button,

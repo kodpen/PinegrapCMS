@@ -245,7 +245,7 @@ if ($fs['touchpoint'] === 'periodic') {
     $delay = pg_feedback_delay_split($fs['delay_minutes']);
     $fs_filter .= '<div class="col-12 md:col-6"><label class="pg-field-label" for="fs_delay">' . h(lang('Delay')) . '</label><div class="d-flex gap-2">'
         . '<input type="number" class="pg-input" id="fs_delay" name="delay_amount" min="0" max="2160" value="' . $delay['amount'] . '" aria-describedby="fs_delay_help">'
-        . '<select class="pg-input w-auto" name="delay_unit" aria-label="' . h(lang('Unit')) . '"><option value="hours">' . h(lang('hours')) . '</option><option value="days"' . (($delay['unit'] === 'days') ? ' selected' : '') . '>' . h(lang('days')) . '</option></select></div>'
+        . '<select class="pg-input w-auto flex-shrink-0" name="delay_unit" aria-label="' . h(lang('Unit')) . '"><option value="hours">' . h(lang('hours')) . '</option><option value="days"' . (($delay['unit'] === 'days') ? ' selected' : '') . '>' . h(lang('days')) . '</option></select></div>'
         . '<div class="pg-field-help" id="fs_delay_help">' . h(lang('Sent between 09:00 and 20:00, site time.')) . '</div></div>';
 }
 
@@ -298,7 +298,7 @@ $fs_status = '
                                     . '<span class="pg-pill pg-tone-' . ($fs['enabled'] ? 'teal">' . h(lang('On')) : 'gray">' . h(lang('Off'))) . '</span></div>
                                     <p class="pg-text-meta">' . h($fs['enabled'] ? lang('Surveys go out as customers reach this point.') : lang('Nothing is sent while the survey is off.')) . '</p>
                                     <h3 class="pg-title-status mt-5">' . h(lang('E-mail preview')) . '</h3>
-                                    <div class="pg-card-inner p-4" aria-hidden="true">' . $fs_previews . '</div>
+                                    <div class="pg-card-inner p-4 overflow-x-auto" data-bs-theme="light" style="color-scheme:light;background:var(--pg-surface-1)" aria-hidden="true">' . $fs_previews . '</div>
                                     <div class="mt-5"><button type="submit" name="send_test" value="' . $fs_id . '" class="pg-button pg-button-quiet" aria-describedby="fs_test_help">' . h(lang('Send me a test')) . '</button>
                                     <div class="pg-field-help" id="fs_test_help">' . h((trim((string) $user['email_address']) !== '') ? lang(array('string' => 'Saves the survey, then sends its e-mail to {var:1}.', 'vars' => array($user['email_address']))) : lang('Your user has no e-mail address, so the test has nowhere to go.')) . '</div></div>
                                     ' . (($fs_id > 0) ? '<div class="mt-5 pt-3 border-top"><button type="submit" name="submit_remove" value="' . $fs_id . '" formnovalidate class="pg-button pg-button-danger" data-confirm-content="' . h($fs_used ? lang('The survey is switched off and leaves the list. Its answers stay in the results.') : lang('The survey is deleted. Nothing was sent with it.')) . '"><i class="bi ' . ($fs_used ? 'bi-archive' : 'bi-trash') . '" aria-hidden="true"></i>' . h($fs_used ? lang('Archive') : lang('Delete')) . '</button></div>' : '') . '
@@ -307,6 +307,10 @@ $fs_status = '
                         </div>';
 
 $fs_title = ($fs_id > 0) ? $fs['name'] : lang('Add survey');
+
+// The form opens with a hidden Save: Enter in a field clicks the form's first
+// submit button, which would otherwise be "Send me a test" in the status
+// column, saving and mailing a test.
 
 echo pg_page_shell(array(
     'title' => $fs_title,
@@ -326,6 +330,7 @@ echo pg_page_shell(array(
             ' . $liveform->get_messages() . '
             <form name="form" action="edit_feedback_survey.php" method="post" id="fs_form">
                 ' . get_token_field() . '
+                <button type="submit" name="submit_save" value="1" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="id" value="' . $fs_id . '">
                 <div class="row">
                     <div class="col-12 lg:col-8 2xl:col-9 order-1">' . $fs_question . $fs_sent_after . $fs_sent_by . $fs_low . $fs_answer . '
