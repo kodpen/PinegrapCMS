@@ -29,8 +29,7 @@ description: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem repor
 
 ## What is open?
 - Who opens the `bug` issue (proposed: a reader session that checks each signature against its `git_ref` first, not the server).
-- How long the vendor keeps a report.
-- The Kodpen API's side is in Kodpen's private repository: proposed here, not read.
+- The Kodpen API's side is in Kodpen's private repository and is the vendor's to decide there: nothing of it is written here (owner 2026-12-12, `workflow/decisions-made-product-220.md`).
 
 ## Which steps?
 - `site-problem-report-steps.md`. Claim as `[plan:site-problem-report] <step> — <topic>`.

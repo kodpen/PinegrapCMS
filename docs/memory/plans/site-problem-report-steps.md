@@ -9,7 +9,7 @@ description: Steps SR1 to SR6 of the site problem report plan: the summary and i
 ## Which steps?
 - SR1 (`free`). The summary and its preview, nothing sent: pure functions that read the records, fold messages and count signatures, with tests; a card under Site Settings › Updates and maintenance showing the report, with Download JSON. Gate: a log seeded with an e-mail address, an IP address and a full path gives a clean report (a test). No schema.
 
-- SR2. The Kodpen API's intake (the vendor's repository): `POST /v1/reports`, a schema check, a daily limit, keeping and erasing; shared vectors under `tests/fixtures/vendor_api/`; the list in the vendor's panel. Gate: one report end to end on the vendor's docker API.
+- SR2. The Kodpen API's intake, in the vendor's private repository. Nothing of it is written here (`workflow/decisions-made-product-220.md`).
 
 - SR3. Consent and the daily send: column `config.problem_report` TINYINT, 0 off (the default), 1 anonymous, 2 with the Hostname, approved by the owner (2026-12-04); the question and the identity choice where the Update channel is set; the general job's daily pass and its wait after failures; the Last sent line and Send now; the transfer's row for the Privacy centre (`core/privacy-inventory.md`); the settings text. Gate: one site sends for seven days.
 
@@ -21,5 +21,5 @@ description: Steps SR1 to SR6 of the site problem report plan: the summary and i
 
 ## What order?
 - SR1 and SR4 go now, side by side: neither sends anything nor changes the schema.
-- SR2 is built in the vendor's private repository, not by a worker of this one.
-- SR3 waits for SR1 and SR2; what it asked of the owner is answered (`workflow/decisions-made-product-155.md`). SR5 after SR3, SR6 after SR5.
+- SR2 is given out by a coordinator the owner assigns, with access to the vendor's repository; never by a worker of this one.
+- SR3 waits for SR1 and SR2, and is marked `free` only once the owner says the intake answers; what it asked of the owner is answered (`workflow/decisions-made-product-155.md`). SR5 after SR3, SR6 after SR5.
