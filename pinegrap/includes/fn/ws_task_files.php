@@ -533,6 +533,30 @@ function ws_task_cover_set($viewer, $task, $file_id)
 }
 
 /**
+ * Stores a cover choice as it is given: a tagged picture, 0 (the first
+ * picture) or -1 (none). The Board's "Undo" after a file dropped on a card
+ * puts back the value the task held with it.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @param int   $value
+ * @return array ok, error, cover_file_id
+ */
+function ws_task_cover_restore($viewer, $task, $value)
+{
+    $value = (int) $value;
+    $check = ws_task_cover_check($viewer, $task, $value);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error'], 'cover_file_id' => 0);
+    }
+
+    ws_task_cover_write($task, $value);
+
+    return array('ok' => true, 'error' => '', 'cover_file_id' => $value);
+}
+
+/**
  * The line a delete confirmation adds when tasks tag the message's file: a
  * delete for everyone takes only the message, the tasks keep the file, its
  * tag and their cover. Pure.

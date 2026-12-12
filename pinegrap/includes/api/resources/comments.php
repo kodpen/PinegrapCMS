@@ -493,6 +493,9 @@ function api_comments_update($params) {
 
 		}
 
+		// A product question or its answer: the asker hears of the answer.
+		pg_product_question_published($id);
+
 	}
 
 	api_ok(api_comment_present(api_comment_load_or_fail($id)));

@@ -1167,6 +1167,7 @@
     "Booked {var:1}": "{var:1} randevusu aldı",
     "Booking": "Randevu",
     "Booking #{var:1}": "Randevu #{var:1}",
+    "Booking #{var:1} was deleted in your calendar and written back: it still stands": "#{var:1} numaralı randevu takviminizde silindi ve geri yazıldı: randevu geçerli",
     "Booking (Arrival Windows)": "Rezervasyon (Geliş Aralıkları)",
     "Booking (Call to Action)": "Randevu (Eylem Çağrısı)",
     "Booking (Split)": "Randevu (İkiye Bölünmüş)",

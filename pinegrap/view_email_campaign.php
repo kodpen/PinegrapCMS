@@ -88,6 +88,7 @@ $query =
         action,
         action_item_id,
         calendar_event_recurrence_number,
+        order_id,
         format,
         body,
         created_user_id,
@@ -107,6 +108,7 @@ $type = $row['type'];
 $action = $row['action'];
 $action_item_id = $row['action_item_id'];
 $calendar_event_recurrence_number = $row['calendar_event_recurrence_number'];
+$order_id = (int) $row['order_id'];
 $format = $row['format'];
 $body = $row['body'];
 $created_user_id = $row['created_user_id'];
@@ -234,6 +236,14 @@ if ($_GET['r']) {
                 'name' => 'calendar_event_end_date_and_time',
                 'data' => $calendar_event['end_date_and_time'],
                 'type' => 'date and time');
+
+        // An abandoned cart's mail names the order, as the send filled it:
+        // the web version showed ^^order_reference_code^^ as typed.
+        } else if (($action == 'order_abandoned') && ($order_id > 0)) {
+            $fields[] = array(
+                'name' => 'order_reference_code',
+                'data' => (string) db_value("SELECT reference_code FROM orders WHERE id = '" . $order_id . "'"),
+                'type' => '');
         }
     }
 

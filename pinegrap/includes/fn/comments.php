@@ -1549,7 +1549,7 @@ function pg_comment_return_url($path, $comment_id, $featured)
 
     $query = array();
     parse_str(isset($parts['query']) ? $parts['query'] : '', $query);
-    unset($query['reply_to'], $query['comments_page'], $query['comment']);
+    unset($query['reply_to'], $query['comments_page'], $query['questions_page'], $query['comment']);
 
     if ($featured) {
         unset($query['comments']);

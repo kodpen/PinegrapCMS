@@ -312,13 +312,13 @@ answerAll().then(answerAll).then(function () {
 	pg_assert_same(array(5), $result['twoSaves'], 'of two saves of the same task only the later one draws the page');
 }
 
-// A tagged record the store refused says why in its part, opened, and the
+// A tagged record the store refused says why in its part, shown, and the
 // focus goes back to the part's search.
 function test_workspace_task_read_refused_record_says_why()
 {
 	$parts = '';
 
-	foreach (array('why', 'fold', 'folds') as $name) {
+	foreach (array('why', 'section', 'tileHeld', 'partKeys', 'recordCount', 'folds') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -417,9 +417,9 @@ function test_workspace_task_read_add_tiles()
 	pg_assert_true(workspace_task_read_test_function('fieldTiles') !== '', 'fieldTiles() is in workspace_task_read.js');
 
 	$result = workspace_task_read_test_node('var ADD_TILES = ' . workspace_task_read_test_tiles_literal() . ';' . $parts . '
-var all = { people: 1, labels: 1, cover: 1, file: 1, checklist: 1, start: 1, remind: 1, repeat: 1, estimate: 1, priority: 1, department: 1, refs: 1, links: 1, approval: 1, assistant: 1 };
+var all = { people: 1, labels: 1, cover: 1, file: 1, checklist: 1, start: 1, remind: 1, repeat: 1, estimate: 1, priority: 1, department: 1, refs: 1, links: 1, approval: 1, assistant: 1, time: 1 };
 var made = { assignees: [{ id: 1 }], labels: [], cover: null, files: [], checklist: { own_count: 0, message: null }, start_date: null, remind_label: "", estimate_label: "", priority: "normal", department: null, links: { blocked_by: [], blocks: [] }, approvals: { items: [] }, delegate_name: "" };
-var full = { assignees: [{ id: 1 }], labels: [{ id: 2 }], cover: { file_id: 3 }, files: [{ id: 3 }], checklist: { own_count: 2 }, start_date: "2026-12-01", remind_label: "1 day before", estimate_label: "2 h", priority: "high", department: { id: 1 }, links: { blocked_by: [{ id: 5 }], blocks: [] }, approvals: { items: [{ id: 1 }] }, delegate_name: "Claude" };
+var full = { assignees: [{ id: 1 }], labels: [{ id: 2 }], cover: { file_id: 3 }, files: [{ id: 3 }], checklist: { own_count: 2 }, start_date: "2026-12-01", remind_label: "1 day before", estimate_label: "2 h", priority: "high", department: { id: 1 }, links: { blocked_by: [{ id: 5 }], blocks: [] }, approvals: { items: [{ id: 1 }] }, delegate_name: "Claude", time: { total: 30, timer: null } };
 var keys = function (list) { return list.map(function (tile) { return tile.key; }); };
 console.log(JSON.stringify({
 	made: keys(addTiles(made, { offer: all, repeat: false, refs: 0 })),
@@ -434,7 +434,7 @@ console.log(JSON.stringify({
 		return;
 	}
 
-	pg_assert_same(array('labels', 'cover', 'file', 'checklist', 'start', 'remind', 'repeat', 'estimate', 'priority', 'department', 'refs', 'links', 'approval', 'assistant'), $result['made'], 'a task just made lists everything a task can hold, in the drawing\'s order');
+	pg_assert_same(array('labels', 'cover', 'file', 'checklist', 'start', 'remind', 'repeat', 'estimate', 'priority', 'department', 'refs', 'links', 'approval', 'assistant', 'time'), $result['made'], 'a task just made lists everything a task can hold, in the drawing\'s order; Time spent last, as its part is drawn only once time is logged');
 	pg_assert_same(array(), $result['full'], 'a task holding every part lists nothing');
 	pg_assert_same(array('people', 'priority'), $result['nobody'], 'a task with nobody offers the people first; a part the page does not offer is left out');
 	pg_assert_same(array(
@@ -448,4 +448,111 @@ console.log(JSON.stringify({
 function workspace_task_read_test_tiles_literal()
 {
 	return preg_match('/\n    var ADD_TILES = (\[.*?\n    \]);\n/s', workspace_task_read_test_source(), $match) ? $match[1] : '[]';
+}
+
+// The parts under the description (Board B line 7): drawn only when they
+// hold something, in today's order; the survey answer always holds one.
+function test_workspace_task_read_part_keys()
+{
+	$parts = workspace_task_read_test_function('tileHeld') . workspace_task_read_test_function('partKeys');
+
+	pg_assert_true(workspace_task_read_test_function('partKeys') !== '', 'partKeys() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($parts . '
+var made = { files: [], delegate_name: "", time: { total: 0, timer: null }, links: { blocked_by: [], blocks: [] }, approvals: { items: [] }, feedback: null, notes: [] };
+var full = { files: [{ id: 1 }], delegate_name: "Claude", time: { total: 30, timer: null }, links: { blocked_by: [{ id: 5 }], blocks: [] }, approvals: { items: [{ id: 1 }] }, feedback: { title: "Survey" }, notes: [{ id: 1 }] };
+var timer = { files: [], time: { total: 0, timer: { here: true } }, notes: [] };
+var elsewhere = { files: [], time: { total: 0, timer: { here: false } }, notes: [] };
+console.log(JSON.stringify({
+	made: partKeys(made, { refs: 0 }),
+	full: partKeys(full, { refs: 2 }),
+	timer: partKeys(timer, { refs: 0 }),
+	elsewhere: partKeys(elsewhere, { refs: 0 })
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(), $result['made'], 'a task just made draws no part');
+	pg_assert_same(array('files', 'refs', 'assistant', 'time', 'links', 'approval', 'feedback', 'notes'), $result['full'], 'Files, Tagged records, Assistant, Time spent, Dependencies, Customer approval, the survey answer, Notes');
+	pg_assert_same(array('time'), $result['timer'], 'a timer running on the task is time it holds');
+	pg_assert_same(array(), $result['elsewhere'], 'a timer on another task is not');
+}
+
+// "Files" as tiles (Board B line 7): the cover's tile first and marked, then
+// the rest in the task's order; a picture shows itself, another file its
+// extension.
+function test_workspace_task_read_file_tiles()
+{
+	pg_assert_true(workspace_task_read_test_function('fileTiles') !== '', 'fileTiles() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_function('fileTiles') . '
+console.log(JSON.stringify({
+	tiles: fileTiles({ files: [
+		{ id: 1, name: "brief.pdf", size: 10, url: "/f/1" },
+		{ id: 2, name: "banner.png", thumb: "/t/2", cover: true, picture: true, url: "/f/2" },
+		{ id: 3, name: "README", url: "" },
+		{ id: 4, name: "sketch.jpeg", thumb: "/t/4", picture: true, url: "/f/4" }
+	] }),
+	none: fileTiles({ files: null })
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(2, 1, 3, 4), array_map(function ($tile) { return $tile['id']; }, $result['tiles']), 'the cover first, then the task\'s order');
+	pg_assert_same(array(true, false, false, false), array_map(function ($tile) { return $tile['cover']; }, $result['tiles']), 'only the cover\'s tile is marked');
+	pg_assert_same(array('', 'PDF', '', ''), array_map(function ($tile) { return $tile['ext']; }, $result['tiles']), 'a picture shows itself; a file its extension; none without one');
+	pg_assert_same(array('/t/2', '', '', '/t/4'), array_map(function ($tile) { return $tile['thumb']; }, $result['tiles']));
+	pg_assert_same(array(), $result['none']);
+}
+
+// The foot's button (Board B lines 9 and 12): "Start work" filled on a task
+// to do, "Mark done" on one in progress or waiting, none on a finished one
+// or for who may not change the task.
+function test_workspace_task_read_foot_step()
+{
+	pg_assert_true(workspace_task_read_test_function('footStep') !== '', 'footStep() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_function('footStep') . '
+var one = function (status, editable) { return footStep({ status: status, open: (status !== "done") && (status !== "cancelled") }, editable); };
+console.log(JSON.stringify([one("todo", true), one("doing", true), one("waiting", true), one("done", true), one("cancelled", true), one("todo", false)]));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('status' => 'doing', 'text' => 'start_work', 'icon' => 'bi-play-fill', 'look' => 'fill'), $result[0], 'a task to do: "Start work", filled');
+	pg_assert_same(array('status' => 'done', 'text' => 'mark_done', 'icon' => 'bi-check2', 'look' => 'done'), $result[1], 'in progress: "Mark done", green subtle');
+	pg_assert_same($result[1], $result[2], 'waiting: "Mark done" too');
+	pg_assert_same(null, $result[3], 'a finished task has no button');
+	pg_assert_same(null, $result[4], 'nor a cancelled one');
+	pg_assert_same(null, $result[5], 'who may not change the task gets none');
+}
+
+// Notes (Board B line 8): the two newest, oldest of them first; "Show all n"
+// shows every note.
+function test_workspace_task_read_notes_shown()
+{
+	pg_assert_true(workspace_task_read_test_function('notesShown') !== '', 'notesShown() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_function('notesShown') . '
+var ids = function (list) { return list.map(function (note) { return note.id; }); };
+var notes = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+console.log(JSON.stringify({ two: ids(notesShown(notes, false)), all: ids(notesShown(notes, true)), few: ids(notesShown([{ id: 9 }], false)), none: notesShown(null, false) }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(3, 4), $result['two'], 'the two newest, in the order they were written');
+	pg_assert_same(array(1, 2, 3, 4), $result['all']);
+	pg_assert_same(array(9), $result['few']);
+	pg_assert_same(array(), $result['none']);
 }

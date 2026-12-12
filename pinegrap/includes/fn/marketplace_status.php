@@ -124,6 +124,40 @@ function pg_marketplace_offers_switch_on($account, $can_pull_orders)
         && (($account['status'] ?? '') === 'paused');
 }
 
+/**
+ * The Matched products card's links to Marketplace Products, in the order
+ * the card draws them: the shop's products always, then the catalogue, the
+ * listings and repricing where the marketplace and the site have them. The
+ * card draws them as buttons from 576 px and as its "More actions" menu
+ * under it. Pure but for lang().
+ *
+ * @param int $account_id
+ * @param bool $can_read_products mp_can($provider, 'read_products')
+ * @param bool $can_listings the connector draws the Listings view
+ * @param bool $can_repricing mp_pricing_ready()
+ * @return array[] each with href (not escaped), icon and label
+ */
+function pg_marketplace_map_links($account_id, $can_read_products, $can_listings, $can_repricing)
+{
+    $base = 'marketplace_products.php?account=' . (int) $account_id;
+
+    $links = array(array('href' => $base . '&mode=shop', 'icon' => 'bi-shop', 'label' => lang('Products in this shop')));
+
+    if ($can_read_products) {
+        $links[] = array('href' => $base, 'icon' => 'bi-boxes', 'label' => lang('Match in bulk with pictures'));
+    }
+
+    if ($can_listings) {
+        $links[] = array('href' => $base . '&mode=listings', 'icon' => 'bi-tags', 'label' => lang('Listings'));
+    }
+
+    if ($can_repricing) {
+        $links[] = array('href' => $base . '&mode=repricing', 'icon' => 'bi-graph-down-arrow', 'label' => lang('Repricing'));
+    }
+
+    return $links;
+}
+
 /* ---------------------------------------------------------------------------
    Readers
    --------------------------------------------------------------------------- */

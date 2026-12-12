@@ -77,7 +77,9 @@
         // type, picture, thumb, count }; one being uploaded has no id yet.
         attachments: [],
         // The browser checks running now: proposal id => { done, total }.
-        checking: {}
+        checking: {},
+        // The page's "New conversation" marks, oldest first: { after, at }.
+        marks: []
     };
 
     var el = {};
@@ -260,9 +262,12 @@
         });
         el.ctxOpen.addEventListener('click', function (e) {
             var btn = e.target.closest && e.target.closest('[data-act="compress"]');
+            var fresh = e.target.closest && e.target.closest('[data-act="new-conversation"]');
 
             if (btn) {
                 compress(btn);
+            } else if (fresh) {
+                newConversation(fresh);
             }
         });
         el.ring.addEventListener('click', function () {
@@ -832,6 +837,7 @@
             state.problem = resp.page_ok ? '' : (resp.problem || '');
             state.requests = resp.requests || [];
             state.usage = resp.usage || null;
+            state.marks = resp.marks || [];
 
             if (retireIfUnset()) {
                 return;
@@ -1487,7 +1493,8 @@
         }
 
         var req = current();
-        var ctx = (req && req.context) ? req.context : { percent: 0, kinds: {}, summarised: false };
+        var fresh = req && lastMark() >= req.id;
+        var ctx = (req && req.context && !fresh) ? req.context : { percent: 0, kinds: {}, summarised: false };
         var kinds = ctx.kinds || {};
         var claude = (state.agent || (req && req.agent)) === 'claude';
         var tone = toneOf(ctx.percent, false);
@@ -1504,7 +1511,8 @@
         });
 
         open += '<div class="sd-ai-ctxo-ft"><span>' + esc(t('ctx_auto')) + '</span>' +
-            (req && req.compressible ? '<button type="button" class="sd-ai-btn-ghost" data-act="compress">' + esc(t('compress')) + '</button>' : '') + '</div>';
+            (req && req.compressible && !fresh ? '<button type="button" class="sd-ai-btn-ghost" data-act="compress">' + esc(t('compress')) + '</button>' : '') +
+            (req && !fresh && state.pageId > 0 ? '<button type="button" class="sd-ai-link" data-act="new-conversation">' + esc(t('new_conversation')) + '</button>' : '') + '</div>';
 
         el.ctxOpen.innerHTML = open;
         el.ctxOpen.hidden = !state.ctxOpen;
@@ -1570,6 +1578,57 @@
             btn.disabled = false;
             toast(esc(problem(err)), 'danger');
         });
+    }
+
+    // The newest "New conversation" mark: the request id it starts after.
+    function lastMark() {
+        return (state.marks || []).reduce(function (n, m) { return Math.max(n, Number(m.after) || 0); }, 0);
+    }
+
+    // "New conversation": the page's next request is told nothing from
+    // before it; the cards stay, a separator row goes between.
+    function newConversation(btn) {
+        btn.disabled = true;
+
+        post('ai_new_conversation', { page_id: state.pageId }).then(function (resp) {
+            state.marks = resp.marks || state.marks;
+            draw();
+        }).catch(function (err) {
+            btn.disabled = false;
+            toast(esc(problem(err)), 'danger');
+        });
+    }
+
+    // The separator rows among the cards, oldest first: a mark is drawn
+    // above the first card asked after it; several in one gap are one row.
+    // A mark older than every card shown is left out.
+    function separators(reqs) {
+        var out = {};
+        var oldest = reqs.length ? reqs[0].id : 0;
+
+        (state.marks || []).forEach(function (m) {
+            var after = Number(m.after) || 0;
+            var next = null;
+
+            if (!oldest || after < oldest) {
+                return;
+            }
+
+            reqs.forEach(function (r) {
+                if (!next && r.id > after) {
+                    next = r;
+                }
+            });
+
+            out[next ? next.id : 0] = m;
+        });
+
+        return out;
+    }
+
+    function separatorRow(m) {
+        return '<div class="sd-ai-sum sd-ai-sep" role="separator"><span class="bi bi-chat-left" aria-hidden="true"></span>' +
+            esc(t('new_conversation_at', { time: day(m.at) })) + '</div>';
     }
 
     // The writing box's assistant: its name and a caret, a menu of the
@@ -1723,9 +1782,14 @@
                     ' · <button type="button" class="sd-ai-link" data-act="console-take-back">' + esc(t('console_take_back')) + '</button></div>';
             }
 
-            state.requests.slice().reverse().forEach(function (req) {
-                html += drawRequest(req);
+            var reqs = state.requests.slice().reverse();
+            var seps = separators(reqs);
+
+            reqs.forEach(function (req) {
+                html += (seps[req.id] ? separatorRow(seps[req.id]) : '') + drawRequest(req);
             });
+
+            html += seps[0] ? separatorRow(seps[0]) : '';
 
             if (state.problem) {
                 html += note(state.problem);
@@ -2486,6 +2550,7 @@
             post('ai_state', { page_id: b.page() ? b.page().page_id : 0 }).then(function (resp) {
                 state.requests = resp.requests || state.requests;
                 state.usage = resp.usage || state.usage;
+                state.marks = resp.marks || state.marks;
                 var found = null;
 
                 (resp.requests || []).forEach(function (r) {
@@ -2529,6 +2594,7 @@
                         state.requests = resp.requests || [];
                         state.problem = resp.page_ok ? '' : (resp.problem || '');
                         state.usage = resp.usage || null;
+                        state.marks = resp.marks || [];
 
                         if (retireIfUnset()) {
                             return;

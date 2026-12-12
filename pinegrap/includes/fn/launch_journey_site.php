@@ -192,7 +192,7 @@ function pg_launch_journey_cron_fact($now)
         return 'never';
     }
 
-    $stalled = pg_ops_cron_stalled(pg_cron_jobs(), $runs, $now, pg_cron_dispatch_list(), (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED));
+    $stalled = pg_ops_cron_stalled(pg_cron_jobs(), $runs, $now, pg_cron_dispatch_list(), (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED), pg_cron_inactive_jobs());
 
     return $stalled ? 'stalled' : 'ok';
 }

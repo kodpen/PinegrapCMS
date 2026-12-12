@@ -84,9 +84,12 @@ function pg_booking_link_code_valid($code, $member, $key)
 
 /**
  * Whether a staff row can be booked through a link: switched on, a user who
- * still exists below role 3, and at least one service. Pure.
+ * still exists below role 3 and whose account is not disabled (someone who
+ * left keeps their staff row, and the link they handed out would go on
+ * filling their days), and at least one service. Pure.
  *
- * @param mixed $member booking_staff row with user_role
+ * @param mixed $member booking_staff row with user_role and, once the
+ *                      column exists, user_disabled_at
  * @return bool
  */
 function pg_booking_link_bookable($member)
@@ -95,6 +98,7 @@ function pg_booking_link_bookable($member)
         && !empty($member['enabled'])
         && !empty($member['user_id'])
         && isset($member['user_role']) && ((int) $member['user_role'] < 3)
+        && ((int) ($member['user_disabled_at'] ?? 0) === 0)
         && (pg_booking_service_ids(isset($member['service_ids']) ? $member['service_ids'] : '') !== array());
 }
 
@@ -117,8 +121,8 @@ function pg_booking_link_member_pick($code, $member, $key)
 }
 
 /**
- * The staff row of a booking staff member with their user's role and the
- * contact's name, null when there is none.
+ * The staff row of a booking staff member with their user's role, the
+ * account's disabled stamp and the contact's name, null when there is none.
  *
  * @param int $staff_id
  * @return array|null
@@ -130,7 +134,7 @@ function pg_booking_link_staff_row($staff_id)
     }
 
     $row = db_item(
-        "SELECT booking_staff.*, user.user_role, contacts.first_name, contacts.last_name
+        "SELECT booking_staff.*, user.user_role" . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ", contacts.first_name, contacts.last_name
         FROM booking_staff
         INNER JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact

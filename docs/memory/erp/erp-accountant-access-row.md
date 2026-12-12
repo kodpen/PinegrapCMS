@@ -32,4 +32,4 @@ module: erp_accountant_access
 ## Where are the tests?
 - `tests/erp_accountant_access_test.php` (the pure checks).
 
-Related: docs/memory/erp/erp-readonly-accountant-right.md, docs/memory/core/admin-new-account-email-link.md, docs/memory/plans/erp-accountant-screen.md
+Related: docs/memory/erp/erp-readonly-accountant-right.md, docs/memory/core/admin-new-account-email-link.md, docs/memory/erp/erp-accountant-screen.md

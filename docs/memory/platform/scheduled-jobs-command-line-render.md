@@ -15,6 +15,7 @@ user. Rules, all keeping the output a web run produces:
 - `REQUEST_URL`: `init.php` defines it only when there is a Host header. Both
   jobs define `PATH` in its place. In PHP 8 an undefined constant is a thrown
   Error: the first custom form page (its hidden `send_to`) ended the indexer.
+  Other jobs: `cron-page-render-request-url.md`.
 - No session user: screens that read `$_SESSION['sessionusername']` read it
   with `?? ''` and start a missing user row as `null` columns
   (`get_my_account_profile.php`, `get_affiliate_sign_up_form_screen_content.php`).

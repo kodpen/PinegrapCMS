@@ -11,7 +11,7 @@ description: Decisions made, product part 208 (2026-12-11): the accountant gets 
 - Owner (2026-12-11): "bu özelliklerden işe yararları alalım özellikle mali müşavir ekranı mantıklı geldi bana".
 
 ## What is taken, and what is the architect's part?
-- Architect (2026-12-11): the accountant's screen is taken, as the plan `erp-accountant-screen`. Much of it is there: the accountant pack (`erp/erp-accountant-pack.md`) and the read-only right (`erp/erp-readonly-accountant-right.md`).
+- Architect (2026-12-11): the accountant's screen is taken; built as Accounting › Accountant (`erp/erp-accountant-screen.md`). Much of it is there: the accountant pack (`erp/erp-accountant-pack.md`) and the read-only right (`erp/erp-readonly-accountant-right.md`).
 - What is missing is what the owner liked: the period read on the screen itself (its figures, its sales and purchases) before any file is built; an invitation made on that screen, where today a user is created and a switch found on Edit User; the accountant landing there after the sign-in.
 - The figures on the screen come from `erp_accountant_collect()`, the pack's own source, so screen and workbook never differ. No schema change: an invitation writes the two rights the user row already has.
 - An invitation never changes an account that exists: an address a user already has is refused, with a link to that user. "Remove access" clears the two rights and never deletes the user. Both are written to the Site Log.
@@ -26,4 +26,4 @@ description: Decisions made, product part 208 (2026-12-11): the accountant gets 
 - Etsy addresses from Etsy's own order file: an application made in Turkey gets no buyer address, so its orders stand without one (`commerce/etsy-orders.md`). A file read that fills the address of orders already imported is worth a step. It waits for a real file from a shop: its columns are never guessed.
 - Trendyol micro export: a package's line is taken with VAT inside (`commerce/trendyol-orders.md`) and no driver sends an export invoice. It waits for a seller in that programme and a read of Trendyol's document.
 
-Related: docs/memory/plans/erp-accountant-screen.md, docs/memory/erp/erp-accountant-pack.md, docs/memory/erp/erp-readonly-accountant-right.md
+Related: docs/memory/erp/erp-accountant-screen.md, docs/memory/erp/erp-accountant-pack.md, docs/memory/erp/erp-readonly-accountant-right.md

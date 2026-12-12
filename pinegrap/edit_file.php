@@ -650,21 +650,8 @@ if (!isset($_POST['name'])) {
                         'secondary' => array($image_buttons, $output_file_links),
                     )) . '
                     ' . pg_design_file_form_layout(
-                        '
-                            <div class="card my-7">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('File name') . '
-                                </h2>
-                                <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-12 my-3">
-                                            <label for="name" class="form-label">' . lang('File Name') . '</label>
-                                            <input value="' . h($file_name) . '" type="text" name="name" id="name" class="form-control"/>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>' . $output_file_content_row
-                            . pg_design_file_form_description_card($row['description'])
+                        pg_design_file_form_description_card($row['description'], false, $file_name)
+                            . $output_file_content_row
                             . $output_convert_rows,
                         $output_thumbnail
                         . pg_design_file_form_summary_card('', $summary_rows)

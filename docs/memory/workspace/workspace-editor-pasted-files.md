@@ -10,7 +10,7 @@ description: A file pasted, dropped or picked into a Workspace writing box waits
 - Any other box drops pasted files; its words still paste.
 
 ## When does a file in the conversation's box go?
-- With Send (or Enter), never at the paste. A file pasted, dropped on the conversation (`bindDrop()`, which opens the Messages tab first) or picked with "Attach a file" (from this device or from the file manager) waits in the box as a chip over the field.
+- With Send (or Enter), never at the paste. A file pasted, dropped on the conversation (`bindDrop()`, which opens the Messages tab first; not over the Board tab's "Board" view, whose cards take files: `workspace-board-file-drop.md`) or picked with "Attach a file" (from this device or from the file manager) waits in the box as a chip over the field.
 - The chip (`drawWaiting()`, `.ws-wait-file`): a picture's thumbnail (an object URL) or a file icon, the name, the size (`sizeLabel()`) and a remove button (`dropWaiting()`).
 - Send is live with words or a waiting file: the microphone gives way to Send while a file waits (`voiceSwap()`, `hasWaiting()`). `send()` hands the files to `sendWaiting()`, which posts them as `uploadFiles()` posts several: one message each, read as one group (`workspace-file-groups.md`), the box's words with the first, a reply bar's message answered.
 - A file that fails waits again; Cancel on the upload card drops it and the files behind it. The box is emptied only while it still holds the words sent (`clearSent()`); a second Send meanwhile posts nothing (`workspace-composer-send-once.md`).

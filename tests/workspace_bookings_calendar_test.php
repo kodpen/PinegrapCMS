@@ -82,6 +82,22 @@ function test_workspace_bookings_calendar_sync_move_refused()
 	);
 }
 
+function test_workspace_bookings_calendar_sync_delete_written_back()
+{
+	$tz = 'Europe/Istanbul';
+	$items = ws_calsync_booking_feed_items(workspace_bookings_calendar_test_items(), 'https://example.com/pinegrap/');
+	$id = ws_calsync_event_id('example.com', 'ws-booking-7');
+	$other = ws_calsync_event_id('example.com', 'ws-task-3');
+	$bodies = array($id => ws_calsync_google_body($items[0], $tz));
+	$written = array($id => ws_calsync_body_hash($bodies[$id]), $other => 'x');
+	$booked = array($id => 7);
+
+	pg_assert_same(array($id), ws_calsync_deleted(array($id => null), $written, $booked), 'a booking deleted in the calendar is found, to be written back');
+	pg_assert_same(array(), ws_calsync_deleted(array($other => null), $written, $booked), 'a task deleted there is not a booking');
+	pg_assert_same(array(), ws_calsync_deleted(array($id => array('date' => '2026-11-10', 'time' => '15:00')), $written, $booked), 'a move is not a delete');
+	pg_assert_same(array(), ws_calsync_deleted(array($id => null), array(), $booked), 'an event never written is not deleted by the person');
+}
+
 function test_workspace_bookings_calendar_place()
 {
 	$events = ws_booking_calendar_events(workspace_bookings_calendar_test_items());

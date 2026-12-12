@@ -191,6 +191,34 @@ function test_ops_alerts_cron_dispatched_selection()
 	pg_assert_same(array('seo_score_job'), pg_ops_cron_stalled($jobs, $runs, $now, array(), false));
 }
 
+// A job whose own setting stops it (E-mail Campaigns with campaign mail off)
+// is never started by the dispatcher and ends at once from its own crontab
+// line: it has not stopped, it was switched off.
+function test_ops_alerts_cron_inactive_job()
+{
+	$now = 2000000000;
+	$jobs = pg_test_ops_alerts_jobs();
+
+	$runs = array(
+		'job'           => $now - 60,
+		'seo_score_job' => $now - 172801,
+	);
+
+	pg_assert_same(array(), pg_ops_cron_stalled($jobs, $runs, $now, array('seo_score_job'), true, array('seo_score_job')));
+	pg_assert_same(array(), pg_ops_cron_stalled($jobs, $runs, $now, array(), false, array('seo_score_job')));
+	pg_assert_same(array('seo_score_job'), pg_ops_cron_stalled($jobs, $runs, $now, array('seo_score_job'), true, array('auto_backup')));
+}
+
+// The callers pass the jobs whose own setting stops them.
+function test_ops_alerts_cron_callers_pass_inactive()
+{
+	foreach (array('includes/fn/ops_alerts.php', 'includes/fn/launch_journey_site.php', 'includes/fn/problem_report.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_true(strpos($source, 'pg_cron_inactive_jobs()') !== false, $file);
+	}
+}
+
 // The general job's limit is two hours, the number the alert and the System
 // Status tile read from the same catalogue.
 function test_ops_alerts_general_job_limit_in_catalogue()

@@ -179,7 +179,7 @@ function pg_short_link_form_cards($liveform, $form)
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Main Informations') . '
+                                    ' . lang('Short Link Name') . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">

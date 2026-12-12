@@ -338,6 +338,11 @@ function ws_change_write_comment($viewer, $action, $record, $values)
             if ($mails['watchers'] && function_exists('send_comment_email_to_watchers')) {
                 send_comment_email_to_watchers($id);
             }
+
+            // A product question or its answer: the asker hears of the answer.
+            if (function_exists('pg_product_question_published')) {
+                pg_product_question_published($id);
+            }
         }
     }
 

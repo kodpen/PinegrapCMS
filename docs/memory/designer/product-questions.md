@@ -16,6 +16,7 @@ module: product_questions
 ## How does the widget show them?
 - Display › Shows: Comments and reviews / Product questions (`cfg.shows`, `pg_product_question_widget_shows()`; JS `_sdCommentsDisplaySect()` hides Featured and Replies for questions).
 - Questions mode draws nothing off a product thread or before the step; reads `pg_comments_rows(..., 'kind' => 'questions')` (never a review read), threaded, featured none, label "Question", no rating or file, only staff get a reply control and only on an unanswered question; an answer whose question the reader cannot see is not drawn (`pg_product_question_rows_with_question()`); the form posts `kind=question` (`pg_comments_form_hidden_html()` 7th argument).
+- Its count is the questions' (`pg_product_question_count()`); it pages at `?questions_page=` to `#software_questions` (`pg_product_question_list_names()`), apart from the reviews' `comments_page` (#15169, [[product-questions-hunt]]).
 - It claims `pg_comments_widget_claim($page_id, 'questions')`, apart from the comments claim, so a reviews widget and a questions widget sit on one product page; only the comments claim stands the classic block down.
 
 ## Where does staff answer?
