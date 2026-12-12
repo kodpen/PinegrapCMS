@@ -340,6 +340,15 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
         case 'update_inventory_quantity':
             $barcode = trim((string) ($request['barcode'] ?? ''));
 
+            // A blank code is no scan: looked up, it matched a product whose
+            // product code is empty.
+            if ($barcode === '') {
+                echo encode_json(array(
+                    'status' => 'error',
+                    'message' => lang('Scan or type a barcode.')));
+                exit();
+            }
+
             // A whole count of 1 or more: the stock column is an integer, so
             // 1.5 would be stored as 2 while the screen says 1.5.
             $quantity = pg_barcode_scan_quantity($request['quantity'] ?? null);
