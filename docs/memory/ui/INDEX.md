@@ -715,6 +715,7 @@
 - messages-area-survey-edit.md: Add and Edit survey (edit_feedback_survey.php, FD2): Question, Sent after, Sent by, Low scores, After the answer cards, status column, the texts JSON and filters, Send me a test
 - messages-area-surveys-tab.md: Communication › Surveys (FD2): the satisfaction survey list, its gate, Add survey's starting points drawer, the row's Send me a test, Delete or Archive [decision: here]
 - messages-area-templates-tab.md: Communication › Templates (MA6 #9294, WA3b #9355): SMS texts edited on their card, WhatsApp templates with state, reason and Refresh, e-mail designs (MA5d) [decision: here]
+- messages-surveys-hunt.md: Bug hunt of Communication › Surveys (list, Add and Edit survey, Results, 2026-12-11): seven faults fixed (Enter sent a test, dark preview, overflow at 390 px), what read clean, what was left
 - migration-page-type-properties.md: Migration screen classic copy: a page's page type properties keep this site's columns, page ids mapped to the copied pages, other ids 0
 - migration-screen.md: The Migration screen (migration.php): source password handling, API URL check, error details, wording
 - min-w-0-class.md: A flex column that must shrink takes Bootstrap 6's min-w-0; min-width-0 is defined nowhere and let long row titles widen a phone screen (PR #11382)

@@ -35,7 +35,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-screen-*`: 8 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 10 files; start at `payment-drivers.md`.
-- `pick-pack-*`: 9 files; start at `pick-pack.md`.
+- `pick-pack-*`: 10 files; start at `pick-pack.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-form-*`: 6 files.
 - `product-price-*`: 6 files.
