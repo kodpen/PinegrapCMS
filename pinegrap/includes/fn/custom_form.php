@@ -6615,6 +6615,24 @@ function pg_cf_issued_time($now, $retry_at, $min = 3)
 }
 
 /**
+ * Whether a protected submission sent back with an error has the next form
+ * drawn for the visitor signed the minimum time ago (pg_cf_issued_time()),
+ * so correcting one field and submitting again within seconds is not refused
+ * as too fast. Not after a refusal for being too fast itself: then the next
+ * post would pass at once, and a script would beat the fill time by posting
+ * twice.
+ *
+ * @param bool   $protected  the submission is held to the protections
+ * @param bool   $has_errors it is sent back with an error
+ * @param string $issued     pg_cf_issued_verdict(), '' when not judged
+ * @return bool
+ */
+function pg_cf_retry_noted($protected, $has_errors, $issued)
+{
+    return $protected && $has_errors && ((string) $issued !== 'fast');
+}
+
+/**
  * The hidden field every form posting to custom_form.php carries. Empty on a
  * site without an encryption key.
  *
