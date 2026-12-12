@@ -42236,6 +42236,19 @@ textarea.pg-campaign-text {
 .pg-start.pg-start-choice.pg-campaign-purpose {
   grid-template-columns: 1fr;
 }
+/* New Campaign's contact groups on a phone: a group a block, its name the
+   whole width on top and its Ignore / Include / Exclude radios on one line
+   under it, each with its column's name (data-label) after it, so a long
+   name keeps its words on a line. The header stays for screen readers: the
+   radios are named by its cells (aria-labelledby). */
+@media (max-width: 575.98px) {
+  .pg-campaign-groups thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .pg-campaign-groups tbody > tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; border-bottom: 1px solid var(--pg-border-color-translucent); }
+  .pg-campaign-groups tbody > tr:last-child { border-bottom: 0; }
+  .pg-campaign-groups tbody > tr > td { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 4px 0; border: 0; background: none; }
+  .pg-campaign-groups tbody > tr > td:first-child { grid-column: 1 / -1; font-weight: var(--pg-weight-strong); }
+  .pg-campaign-groups tbody > tr > td[data-label]::after { content: attr(data-label); font-size: var(--pg-text-2); color: var(--pg-fg-2); }
+}
 .pg-start-choice .form-field-card {
   display: flex;
   flex-direction: column;

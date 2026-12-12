@@ -335,7 +335,7 @@ if (!$_POST) {
                 // if contact group is included
                 if ($contact_group_type == 'included') {
                     if ($output_included_contact_groups) {
-                        $output_included_contact_groups .= '<br />';
+                        $output_included_contact_groups .= ', ';
                     }
                     
                     $output_included_contact_groups .= h($contact_group_name);
@@ -343,7 +343,7 @@ if (!$_POST) {
                 // else contact group is excluded
                 } else {
                     if ($output_excluded_contact_groups) {
-                        $output_excluded_contact_groups .= '<br />';
+                        $output_excluded_contact_groups .= ', ';
                     }
                     
                     $output_excluded_contact_groups .= h($contact_group_name);
@@ -374,23 +374,18 @@ if (!$_POST) {
                 $output_entered_email_address = '[' . lang('None') . ']';
             }
 
+            // The groups are fixed once the campaign is created: the look's
+            // alert says so, and each list is a value row (Design examples ›
+            // Value rows).
             $output_to_rows = pg_email_campaign_card(
                 lang('Recipients'),
                 '<div class="col-12 my-3">
-                                    <div class="alert theme-primary">
-                                        <p>' . lang('Send message to all Subscribers in my selected Contact Groups') . '</p>
-                                        <p>' . $output_included_contact_groups . '</p>
-                                    </div>
-
-                                    <div class="alert theme-warning">
-                                        <p>' . lang('But don\'t send message to any Subscribers that also exist in any of the following Contact Groups') . '</p>
-                                        <p>' . $output_excluded_contact_groups . '</p>
-                                    </div>
-
-                                    <div class="alert theme-secondary ">
-                                        <p>' . lang('Also send message to the following e-mail address') . '</p>
-                                        <p>' . $output_entered_email_address . '</p>
-                                    </div>
+                    <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('The groups were chosen when the campaign was created; a contact in an excluded group does not get it.')) . '</div>
+                    <div class="pg-card-inner">
+                        ' . pg_email_campaign_value_row('teal', 'bi-people', lang('Include'), $output_included_contact_groups) . '
+                        ' . pg_email_campaign_value_row('amber', 'bi-person-dash', lang('Exclude'), $output_excluded_contact_groups) . '
+                        ' . pg_email_campaign_value_row('blue', 'bi-envelope', lang('Also send message to the following e-mail address'), $output_entered_email_address) . '
+                    </div>
                 </div>');
 
             break;
@@ -401,14 +396,13 @@ if (!$_POST) {
             $output_to_rows = pg_email_campaign_card(
                 lang('E-Mail Message To'),
                 '<div class="col-12 my-3">
-                                    <div class="alert theme-primary">
-                                        <p>' . lang('To') . '</p>
-                                        <p>' . h($to_email_address) . '</p>
-                                    </div>
-                                    <div class="alert theme-secondary ">
-                                        <p>' . lang('BCC E-mail Address') . '</p>
-                                        <div>' . $output_bcc_email_address . '</div>
-                                    </div>
+                    <div class="pg-card-inner">
+                        ' . pg_email_campaign_value_row('blue', 'bi-envelope', lang('To'), h($to_email_address)) . '
+                    </div>
+                </div>
+                <div class="col-12 my-3">
+                    ' . ($readonly ? '<div class="form-label">' . lang('BCC E-mail Address') . '</div>' : '<label class="form-label" for="bcc_email_address">' . lang('BCC E-mail Address') . '</label>') . '
+                    ' . $output_bcc_email_address . '
                 </div>');
 
             break;

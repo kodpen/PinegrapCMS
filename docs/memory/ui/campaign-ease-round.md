@@ -1,6 +1,6 @@
 ---
 name: campaign-ease-round
-description: Ease round ER7 of New Campaign (add_email_campaign.php, includes/forms/email_campaign_form.php): what stopped the job, the purpose as choice cards in plain words, card names, what is left
+description: Ease round ER7 of New Campaign (add_email_campaign.php, includes/forms/email_campaign_form.php): what stopped the job, the purpose as choice cards in plain words, card names
 ---
 
 ## What was the job, and what stopped it?
@@ -20,10 +20,7 @@ description: Ease round ER7 of New Campaign (add_email_campaign.php, includes/fo
 - Field names, values, ids, defaults (commercial on New Campaign), the save checks and the API. `tests/campaign_ease_round_test.php` pins the set of field names New Campaign posts.
 - Shared keys: "Commercial", "Transactional", "Purpose", "Also send message to the following e-mail address" keep their words; the new words have their own keys.
 
-## What is left for a second round?
-- On a phone the groups table squeezes the group name into a narrow column (one word a line for a long name); a stacked row would fix it.
-- In the content card, Tab from the body kind (Design / Paste HTML / Plain text) goes back to Subject: the body kind comes first in the source (`includes/fn/campaign_content.php`).
-- Create stores the campaign paused; a send time typed here waits for Status "Ready to Send" on Edit Campaign. The notice after Create says so; nothing on New Campaign does.
-- Edit Campaign's Recipients still shows the blue banner sentence (read-only list).
+## What came after?
+- The second round (ES4): `campaign-ease-second-round.md`.
 
 Related: docs/memory/ui/email-campaign-shared-form.md, docs/memory/ui/email-campaign-create-refusals.md, docs/memory/ui/panel-ease-round-rules.md

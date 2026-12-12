@@ -302,6 +302,43 @@ function pg_campaign_content_script()
 {
     return '<script>
     (function () {
+        // The kind radios come before the grid in the source (CSS shows the
+        // chosen kind\'s parts from them), so the keyboard is led in the
+        // order the card reads: Subject, the body kind, then the chosen
+        // kind\'s first field; Shift+Tab walks it back.
+        var firstField = {design: "page_id", html: "html_body", text: "email_body"};
+
+        document.addEventListener("keydown", function (event) {
+            if ((event.key !== "Tab") || event.altKey || event.ctrlKey || event.metaKey) {
+                return;
+            }
+
+            var from = event.target;
+            var card = (from && from.closest) ? from.closest(".pg-campaign-content") : null;
+            var kind = card ? card.querySelector(".pg-campaign-kind:checked") : null;
+
+            if (!kind || (card.querySelectorAll(".pg-campaign-kind").length < 2)) {
+                return;
+            }
+
+            var subject = document.getElementById("subject");
+            var body = document.getElementById(firstField[kind.value] || "");
+            var to = null;
+
+            if ((from === subject) && !event.shiftKey) {
+                to = kind;
+            } else if (from.classList.contains("pg-campaign-kind")) {
+                to = event.shiftKey ? subject : body;
+            } else if ((from === body) && event.shiftKey) {
+                to = kind;
+            }
+
+            if (to) {
+                event.preventDefault();
+                to.focus();
+            }
+        });
+
         document.addEventListener("change", function (event) {
             var input = event.target;
 

@@ -3648,6 +3648,7 @@
     "Nothing found": "Hiçbir şey bulunamadı",
     "Nothing found to clean.": "Temizlenecek bir şey bulunamadı.",
     "Nothing found.": "Bir şey bulunamadı.",
+    "Nothing goes out before Status is set to Ready to Send on the next screen.": "Sonraki ekranda Durum \"Gönderilmeye Hazır\" yapılmadan hiçbir şey gönderilmez.",
     "Nothing has been counted yet.": "Henüz bir şey sayılmadı.",
     "Nothing has been read yet.": "Henüz hiçbir şey okunmadı.",
     "Nothing has been recorded yet.": "Henüz bir şey kaydedilmedi.",

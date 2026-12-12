@@ -73,7 +73,7 @@ function test_email_campaign_form_schedule_card_gate()
 
 	$html = pg_email_campaign_schedule_card('0000-00-00 00:00:00', false, true);
 	pg_assert_contains(lang('When to send'), $html, 'card title');
-	pg_assert_contains('<input value="" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime />', $html, 'zero start time is blank');
+	pg_assert_contains('<input value="" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />', $html, 'zero start time is blank');
 	pg_assert_contains('datetimepicker_options', $html, 'picker options printed');
 }
 

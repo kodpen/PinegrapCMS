@@ -11,7 +11,8 @@ description: The e-mail campaign create and edit screens share includes/forms/em
 - `pg_email_campaign_card($title, $body)`: the full-width card every part uses (the screens also use it for create's contact-group card).
 - The subject and body are the content card since MA5b #9426 (`campaign-content-step.md`); `pg_email_campaign_message_card()`, `pg_email_campaign_subject_row()` and `pg_email_campaign_format_row()` are no longer called by the screens, only by their tests.
 - `pg_email_campaign_from_card($values, $readonly)`: from name, from address, reply-to. Create prefills `ORGANIZATION_NAME` and the user's address.
-- `pg_email_campaign_schedule_card($start_time, $readonly, $enabled)` ("When to send"): `''` unless `email_campaign_job_enabled()` (or `$enabled`); a zero date is blank; read-only and blank prints "Immediately" (before #2925 that branch never ran). Prints `get_date_time_picker_format() . pg_fields_script()`, no timepicker call (`bs6_timepicker_addon_test.php`).
+- `pg_email_campaign_schedule_card($start_time, $readonly, $enabled)` ("When to send"): `''` unless `email_campaign_job_enabled()` (or `$enabled`); a zero date is blank; read-only and blank prints "Immediately" (before #2925 that branch never ran). `$waits` (New Campaign): nothing goes out before "Ready to Send". Prints `get_date_time_picker_format() . pg_fields_script()`, no timepicker call (`bs6_timepicker_addon_test.php`).
+- `pg_email_campaign_value_row()`: a read value as a value row (Edit's Recipients, an automatic To).
 - `pg_email_campaign_purpose_card($purpose, $readonly)`: CAN-SPAM commercial/transactional as two choice cards in plain words ("What kind of message is it?", `pg_email_campaign_purpose_choices()`, `campaign-ease-round.md`); anything but `commercial` checks transactional.
 
 ## How are its headings named?
@@ -27,5 +28,5 @@ description: The e-mail campaign create and edit screens share includes/forms/em
 
 ## What stays in the screens?
 - Create: the page_id single-value guard, the page and contact-group queries, the contact-group table, the entered address, Create, the whole save.
-- Edit: the not-found guard, the role-3 owner check, status select, progress, profile and order boxes, body textarea or preview iframe, the to rows (manual/automatic, BCC on automatic), Save, the UPDATE and the `send_to` redirect.
+- Edit: the not-found guard, the role-3 owner check, status select, progress, profile and order boxes, body textarea or preview iframe, the to rows (manual/automatic as value rows, BCC a labelled field on automatic), Save, the UPDATE and the `send_to` redirect.
 - Every query stays: `db_q_campaigns_visitor_report_test.php` counts add 13, edit 7.
