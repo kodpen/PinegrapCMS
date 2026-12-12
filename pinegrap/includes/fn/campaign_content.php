@@ -191,7 +191,9 @@ function pg_campaign_content_card($o)
     }
 
     // Right: how the body is made.
-    $side = '<div class="pg-field-label">' . h(lang('Body')) . '</div>'
+    // Once stored, the kind is a value headed "Format": headed "Body", a
+    // plain-text campaign read "Body" twice, over the kind and its text area.
+    $side = '<div class="pg-field-label">' . h(($mode === 'add') ? lang('Body') : lang('Format')) . '</div>'
         . (($mode === 'add') ? '<div class="pg-seg pg-campaign-kinds" role="radiogroup" aria-label="' . h(lang('Body')) . '">' . $segments . '</div>' : '<p class="pg-text-2 mb-3">' . h(lang($kinds[$kind])) . '</p>');
 
     if (in_array('design', $offered, true)) {

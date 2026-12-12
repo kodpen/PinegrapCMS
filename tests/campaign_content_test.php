@@ -99,6 +99,22 @@ function test_campaign_content_card_edit_pasted_and_read()
 	pg_assert_false(strpos($read, 'body_preview_phone"><i') !== false, 'no phone preview for plain text');
 }
 
+function test_campaign_content_stored_kind_is_headed_format()
+{
+	// Once stored, the kind is a value, not a choice: the side column heads
+	// it "Format", so a plain-text campaign is not headed "Body" twice
+	// (the kind and the text area's label).
+	foreach (array('edit', 'read') as $mode) {
+		$card = pg_campaign_content_card(array('mode' => $mode, 'kind' => 'text', 'text' => 'Hi'));
+
+		pg_assert_contains('<div class="pg-field-label">Format</div><p class="pg-text-2 mb-3">Plain text</p>', $card, $mode . ': the stored kind under "Format"');
+		pg_assert_same(1, substr_count($card, '>Body</'), $mode . ': "Body" heads the text area only');
+	}
+
+	$add = pg_campaign_content_card(array('mode' => 'add', 'kind' => 'text'));
+	pg_assert_contains('<div class="pg-field-label">Body</div><div class="pg-seg pg-campaign-kinds"', $add, 'create keeps the "Body" choice');
+}
+
 function test_campaign_content_add_screen_uses_the_page_view_picker()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
