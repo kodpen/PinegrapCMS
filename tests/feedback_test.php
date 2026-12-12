@@ -159,6 +159,17 @@ function test_feedback_token()
 	pg_assert_same(0, pg_feedback_token_check($token, 'stop', $now, $key), 'a token of another purpose is refused');
 	pg_assert_same(0, pg_feedback_token_check($token, 'answer', $now + 31 * 86400, $key), 'a token older than 30 days is refused');
 	pg_assert_same(0, pg_feedback_token_check($token, 'answer', $now, 'another-key'), 'a token under another key is refused');
+
+	// "Don't ask me again" holds for good: its link has no age limit, but
+	// still needs its own signature.
+	$stop = pg_feedback_token_make('stop', 41, $now, $key);
+	pg_assert_same(41, pg_feedback_token_check($stop, 'stop', $now + 31 * 86400, $key), 'a 31-day stop token passes');
+	pg_assert_same(41, pg_feedback_token_check($stop, 'stop', $now + 2 * 365 * 86400, $key), 'a 2-year stop token passes');
+	pg_assert_same(0, pg_feedback_token_check($stop, 'stop', $now - 7200, $key), 'a stop token from the future is refused');
+	pg_assert_same(0, pg_feedback_token_check($stop, 'stop', $now + 31 * 86400, 'another-key'), 'a stop token under another key is refused');
+	pg_assert_same(0, pg_feedback_token_check(substr($stop, 0, -1) . (substr($stop, -1) === '0' ? '1' : '0'), 'stop', $now, $key), 'a stop token with a bad signature is refused');
+	pg_assert_same(0, pg_feedback_token_check(substr($token, 0, -1) . (substr($token, -1) === '0' ? '1' : '0'), 'answer', $now, $key), 'an answer token with a bad signature is refused');
+	pg_assert_same(0, pg_feedback_token_check($stop, 'answer', $now, $key), 'a stop token does not open the answer page');
 	pg_assert_same(0, pg_feedback_token_check(base_convert('42', 10, 36) . substr($token, strpos($token, '.')), 'answer', $now, $key), 'a changed response is refused');
 	pg_assert_same(0, pg_feedback_token_check('junk', 'answer', $now, $key), 'junk is refused');
 	pg_assert_same(0, pg_feedback_token_check($token, 'answer', $now - 7200, $key), 'a token from the future is refused');

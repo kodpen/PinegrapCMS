@@ -32,7 +32,7 @@ define('PG_FEEDBACK_BAND_HIGH', 3);
 /** Days between two surveys to the same person, across all surveys. */
 define('PG_FEEDBACK_REST_DAYS', 30);
 
-/** Days an answer link stays valid. */
+/** Days an answer link stays valid; a "Don't ask me again" link has no limit. */
 define('PG_FEEDBACK_TOKEN_DAYS', 30);
 
 /** Seconds a token's issue time may lie ahead of this server's clock. */
@@ -477,7 +477,9 @@ function pg_feedback_token_make($purpose, $response_id, $issued_at, $key)
 
 /**
  * The response a token names when it was made for this purpose under this
- * key and is not older than 30 days; 0 otherwise. Pure.
+ * key; 0 otherwise. An 'answer' token runs out after PG_FEEDBACK_TOKEN_DAYS;
+ * a 'stop' token never does, so the opt-out in every survey message keeps
+ * working. Neither may be issued ahead of the clock. Pure.
  *
  * @param mixed  $token
  * @param string $purpose
@@ -506,7 +508,8 @@ function pg_feedback_token_check($token, $purpose, $now, $key)
 
     $now = (int) $now;
 
-    if (($issued_at > $now + PG_FEEDBACK_TOKEN_SKEW) || ($now - $issued_at > PG_FEEDBACK_TOKEN_DAYS * 86400)) {
+    if (($issued_at > $now + PG_FEEDBACK_TOKEN_SKEW)
+        || (((string) $purpose === 'answer') && ($now - $issued_at > PG_FEEDBACK_TOKEN_DAYS * 86400))) {
         return 0;
     }
 

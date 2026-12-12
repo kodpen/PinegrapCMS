@@ -71,7 +71,8 @@ $fb_survey = $fb_row ? pg_feedback_answer_survey($fb_row['survey_id']) : null;
 $fb_state = ($fb_row && $fb_survey) ? pg_feedback_answer_state($fb_row, $fb_now) : 'closed';
 $fb_title = lang('Your opinion');
 
-// "Don't ask me again" is open while the link is valid, whatever the answer.
+// "Don't ask me again" is open for good, whatever the answer or the
+// survey's state; its link has no age limit.
 if (!$fb_row || !$fb_survey || (($fb_stop_token === '') && ($fb_state === 'closed'))) {
     set_response_code(404);
     print output_header_secure(array('title' => $fb_title))
