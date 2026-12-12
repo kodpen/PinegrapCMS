@@ -44,7 +44,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-activity-*`: 8 files; start at `designer-activity.md`.
 - `designer-assistant-*`: 9 files.
 - `designer-blocks-*`: 75 files; start at `designer-blocks-overview.md`.
-- `designer-canvas-*`: 27 files; start at `designer-canvas-overview.md`.
+- `designer-canvas-*`: 28 files; start at `designer-canvas-overview.md`.
 - `designer-cleanup-*`: 6 files; start at `designer-cleanup.md`.
 - `designer-code-*`: 6 files.
 - `designer-compare-*`: 7 files.

@@ -1198,6 +1198,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-refunds.md: Money back through payment drivers (PRs #873, #903): the order's driver for the order screen's refund and the cancellation's void, log_name, the outcome lines
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
+- commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
 - commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by paid unsent orders), the count movement note, the held query
 - commerce/pick-pack-tables.md: Pick and pack's four tables and their keys, the reserved `lines` column, what an order's deletion removes, the "Packing only" right user.manage_packing
 - commerce/pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs, what is not built
@@ -1364,6 +1365,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-blocks-map.md: The map of the "Map of places" block (#10581): the Maps switch and its tiles in Site Settings, Features, consent before any tile, the vendored Leaflet, the Firewall copy line, headers unchanged
 - designer/designer-blocks-overview.md: Start file for the designer-blocks-* files: what a block family is in the Blocks palette, the rule that binds it, where the families list and the adding steps are
 - designer/designer-bottom-panel-heads.md: Page Design Studio bottom panel: stays at the bottom (no side docking), parts by its own width, widths and floors, heads with tabs and one chevron, the tools row, the size badge
+- designer/designer-canvas-bands-custom.md: The canvas spacing bands in a design without Bootstrap (CD2 #15237): a step written as a CSS length through PGSpacingCss for the canvas size, the pixel label, no column handle, Escape on a key change
 - designer/designer-canvas-guides-overview.md: Canvas guides on the designer canvas (CG1 #11517 to CG5 #11623): what is built, the rules every guide keeps, the two parts, which file holds what
 - designer/designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers
 - designer/designer-chrome-measures.md: The Page Design Studio chrome's sizes beside its colour tokens: type, heights, gaps, corners, shadows, focus ring, changed dot, the Options panel's parts in order and each control's states
