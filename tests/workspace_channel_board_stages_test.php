@@ -144,9 +144,10 @@ function test_workspace_channel_board_stages_script()
 
 	pg_assert_contains("(column.stage.status === 'waiting') && column.stage.last", $js, '"Add a column" after the last column of Waiting');
 
-	// A typed work limit is saved when the menu closes by a press outside
-	// it or Esc: Firefox and Safari fire no blur on a removed field.
-	pg_assert_contains('open.flush = saveLimit;', $js, 'the limit field hands the menu its save');
+	// A typed name and a stepped work limit are saved when the menu closes
+	// by a press outside it or Esc: Firefox and Safari fire no blur on a
+	// removed field.
+	pg_assert_contains("open.flush = function () {\n            saveName();\n            saveLimit();", $js, 'the name and the limit hand the menu their save');
 	$close = substr($js, strpos($js, 'function stageMenuClose('), 800);
 	pg_assert_true(strpos($close, 'open.flush()') !== false && strpos($close, 'open.flush()') < strpos($close, 'open.layer.remove()'), 'the menu saves the limit before it goes');
 

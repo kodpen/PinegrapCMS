@@ -76,7 +76,7 @@ function test_workspace_column_menu_limit_steps()
 		return;
 	}
 
-	pg_assert_same(array(1, 0, 0, 2, 4, 999, 999, 999, 1, 1), $steps, 'plus from "No limit" gives 1, minus at 1 gives "No limit", 999 at most');
+	pg_assert_same(array(1, 0, 0, 2, 4, 999, 999, 998, 1, 1), $steps, 'plus from "No limit" gives 1, minus at 1 gives "No limit", 999 at most');
 }
 
 function test_workspace_column_menu_parts()

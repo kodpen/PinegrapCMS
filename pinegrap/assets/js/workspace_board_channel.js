@@ -49,9 +49,9 @@
  * "By status" draws the channel's own columns when it made some
  * (includes/workspace/channel_stages.php), each tied to a status; a drop
  * writes the column (ws_task_stage). Who may change the channel's settings
- * gets a column menu ("⋯": rename in place, colour, work limit, move,
- * delete) and "Add a column" after the last column of "Waiting"; the first
- * change writes the channel's five columns on the server.
+ * gets a column menu ("⋯": the name as a field, colour, work limit,
+ * move, delete) and "Add a column" after the last column of "Waiting";
+ * the first change writes the channel's five columns on the server.
  *
  * The workflow tables screen (workspace_wtables.php) mounts the same board
  * over a table's rows by a status column (window.PGWsChannelBoard.mountSource()):
@@ -751,7 +751,6 @@
             stageMenuClose(self, false);
         }
 
-        self.renaming = false;
         self.adding = false;
         // The cards are drawn anew: none of them is in hand.
         self.lifted = null;
@@ -2116,9 +2115,7 @@
         document.removeEventListener('mousedown', open.outside, true);
         document.removeEventListener('keydown', open.keys, true);
 
-        // A work limit typed but not yet saved is saved as the menu goes:
-        // Firefox and Safari fire no blur on a field taken out of the page,
-        // so a press outside the menu or Esc would drop it.
+        // A name or a work limit not yet saved is saved as the menu goes.
         if (open.flush) {
             open.flush();
         }
@@ -2130,88 +2127,121 @@
             open.button.focus();
         }
 
-        // A colour or a limit written while it was open: the board is read
-        // again now that no menu stands on it.
+        // A name, a colour or a limit written while it was open: the board
+        // is read again once those writes are in and no menu stands on it.
         if (open.changed) {
-            load(self);
+            Promise.all((open.writes || []).map(function (written) {
+                return written.catch(function () {});
+            })).then(function () { load(self); });
         }
     }
 
+    // The work limit one step on: plus from "No limit" (0) gives 1, minus
+    // at 1 gives "No limit" again; 999 at most.
+    function stageLimitStep(limit, delta) {
+        var value = parseInt(limit, 10);
+
+        value = (isNaN(value) || (value < 0)) ? 0 : Math.min(value, 999);
+
+        return Math.max(0, Math.min(999, value + delta));
+    }
+
     // The menu under "⋯", its right edge on the button's; a bottom sheet
-    // at phone width. "Done" offers every row but "Work limit"; "Cancelled"
-    // only "Rename" and "Colour".
+    // at phone width. From the top: the name as a field with the column's
+    // dot, the eight tones, the work limit's stepper, the two moves side by
+    // side, then "Delete the column". "Done" offers every part but "Work
+    // limit"; "Cancelled" only the name and the tones. A tone saves at
+    // once; the name on Enter or leaving the field; the limit a moment after
+    // the last press. What is still unsaved is saved as the menu goes.
     function stageMenuOpen(self, column, node, button) {
         var k = kit();
         var stage = column.stage;
         var phone = window.matchMedia && window.matchMedia(PHONE).matches;
         var layer = k.el('div', phone ? 'ws-cb-sheet-layer' : 'ws-cb-menu-layer');
-        var menu = k.el('div', 'ws-cb-menu' + (phone ? ' ws-cb-sheet' : ''));
-        var open = { button: button, layer: layer, changed: false };
+        var menu = k.el('div', 'ws-cb-menu ws-cb-stage-menu' + (phone ? ' ws-cb-sheet' : ''));
+        var open = { button: button, layer: layer, changed: false, writes: [] };
+        var write = function (data) {
+            data.stage = stage.ref;
+            open.changed = true;
+            open.writes.push(stageWrite(self, 'ws_channel_stage_change', data));
+        };
 
         stageMenuClose(self, false);
         menu.setAttribute('role', 'menu');
         menu.setAttribute('aria-label', column.title);
 
         if (phone) {
-            var title = k.el('div', 'ws-cb-sheet-title');
-
             menu.appendChild(k.el('div', 'ws-cb-sheet-grab'));
-            title.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + stage.tone));
-            title.appendChild(k.el('span', '', column.title));
-            menu.appendChild(title);
         }
 
-        var row = function (iconName, label, onPress, extra) {
-            var item = k.el('button', 'ws-cb-mi' + (extra || ''));
+        // The name: a press puts the cursor in it; an empty name puts the
+        // old one back.
+        var nameBox = k.el('label', 'ws-cb-namefield');
+        var nameDot = k.el('span', 'ws-cb-dot ws-cb-tone-' + stage.tone);
+        var name = k.el('input', 'ws-cb-name');
 
-            item.type = 'button';
-            item.setAttribute('role', 'menuitem');
-            item.appendChild(k.icon(iconName, ''));
-            item.appendChild(k.el('span', '', label));
+        name.type = 'text';
+        name.maxLength = 60;
+        name.value = column.title;
+        name.setAttribute('aria-label', t('cb_stage_name'));
+        nameBox.appendChild(nameDot);
+        nameBox.appendChild(name);
+        nameBox.appendChild(k.icon('bi-pencil', 'ws-cb-namefield-icon'));
+        menu.appendChild(nameBox);
 
-            if (onPress) {
-                item.addEventListener('click', onPress);
-            } else {
-                item.disabled = true;
-                item.setAttribute('aria-disabled', 'true');
+        var saveName = function () {
+            var value = name.value.replace(/\s+/g, ' ').trim();
+
+            if (!value || (value === column.title)) {
+                name.value = column.title;
+                return;
             }
 
-            menu.appendChild(item);
+            column.title = value;
+            name.value = value;
+            menu.setAttribute('aria-label', value);
 
-            return item;
+            var title = node.querySelector('.ws-cb-col-title');
+
+            if (title) {
+                title.textContent = value;
+            }
+
+            write({ name: value });
         };
 
-        row('bi-pencil', t('cb_stage_rename'), function () {
-            stageMenuClose(self, false);
-            stageRename(self, column, node);
+        name.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                saveName();
+                stageMenuClose(self, true);
+            }
         });
+        name.addEventListener('blur', saveName);
 
-        // The eight tones on a second line; a press saves at once and the
-        // menu stays open.
-        var colour = k.el('div', 'ws-cb-mi ws-cb-mi-wrap');
-        var tones = k.el('div', 'ws-cb-tones');
+        // The eight tones under a small label, each a target of its own;
+        // the chosen one ringed with a tick in it.
+        var tones = k.el('div', 'ws-cb-tonegrid');
 
-        colour.appendChild(k.icon('bi-palette', ''));
-        colour.appendChild(k.el('span', '', t('cb_stage_colour')));
+        menu.appendChild(k.el('div', 'ws-cb-menu-label', t('cb_stage_colour')));
         tones.setAttribute('role', 'radiogroup');
         tones.setAttribute('aria-label', t('cb_stage_colour'));
         (self.data.stages.tones || []).forEach(function (tone) {
-            var dot = k.el('button', 'ws-cb-tone ws-cb-tone-' + tone + ((tone === stage.tone) ? ' ws-cb-tone-on' : ''));
+            var dot = k.el('button', 'ws-cb-tone ws-cb-tone-' + tone);
 
             dot.type = 'button';
             dot.setAttribute('role', 'radio');
-            dot.setAttribute('aria-checked', (tone === stage.tone) ? 'true' : 'false');
             dot.setAttribute('aria-label', t('cb_tone_' + tone));
             dot.title = t('cb_tone_' + tone);
+            dot.appendChild(k.icon('bi-check2', ''));
             dot.addEventListener('click', function () {
                 if (tone === stage.tone) {
                     return;
                 }
 
-                Array.prototype.forEach.call(tones.children, function (other) {
-                    other.classList.toggle('ws-cb-tone-on', other === dot);
-                    other.setAttribute('aria-checked', (other === dot) ? 'true' : 'false');
-                });
+                stage.tone = tone;
+                markTone();
+                nameDot.className = 'ws-cb-dot ws-cb-tone-' + tone;
 
                 var headDot = node.querySelector('.ws-cb-col-head .ws-cb-dot');
 
@@ -2219,87 +2249,148 @@
                     headDot.className = 'ws-cb-dot ws-cb-tone-' + tone;
                 }
 
-                stage.tone = tone;
-                open.changed = true;
-                stageWrite(self, 'ws_channel_stage_change', { stage: stage.ref, tone: tone });
+                write({ tone: tone });
             });
             tones.appendChild(dot);
         });
-        colour.appendChild(tones);
-        menu.appendChild(colour);
 
-        // A number field in the row: empty or 0 for none, 1 to 999; saved
-        // on Enter and on leaving the field, the head's pill following.
+        var markTone = function () {
+            Array.prototype.forEach.call(tones.children, function (dot, index) {
+                var on = (self.data.stages.tones[index] === stage.tone);
+
+                dot.classList.toggle('ws-cb-tone-on', on);
+                dot.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+        };
+
+        markTone();
+        menu.appendChild(tones);
+
+        // The work limit as a stepper: minus, the number or "No limit",
+        // plus. The head's pill follows each press.
+        var saveLimit = function () {};
+
         if (stage.takes_limit) {
-            var limitRow = k.el('label', 'ws-cb-mi');
-            var limit = k.el('input', 'pg-input pg-input-sm ws-cb-limit');
+            var limitRow = k.el('div', 'ws-cb-mi ws-cb-mi-limit');
+            var stepper = k.el('div', 'ws-cb-stepper');
+            var less = k.button('ws-cb-step', '', 'bi-dash-lg', t('cb_stage_limit_less'));
+            var shown = k.el('output', 'ws-cb-step-value');
+            var more = k.button('ws-cb-step', '', 'bi-plus-lg', t('cb_stage_limit_more'));
+            var saved = stage.work_limit || 0;
+            var timer = 0;
 
-            limit.type = 'number';
-            limit.min = '0';
-            limit.max = '999';
-            limit.inputMode = 'numeric';
-            limit.value = stage.work_limit ? String(stage.work_limit) : '';
+            stepper.setAttribute('role', 'group');
+            stepper.setAttribute('aria-label', t('cb_stage_limit'));
+            shown.setAttribute('aria-live', 'polite');
+            limitRow.setAttribute('role', 'none');
             limitRow.appendChild(k.icon('bi-speedometer2', ''));
             limitRow.appendChild(k.el('span', '', t('cb_stage_limit')));
-            limitRow.appendChild(limit);
+            stepper.appendChild(less);
+            stepper.appendChild(shown);
+            stepper.appendChild(more);
+            limitRow.appendChild(stepper);
 
-            var saveLimit = function () {
-                var value = parseInt(limit.value, 10);
+            var showLimit = function () {
+                var value = stage.work_limit || 0;
 
-                value = (isNaN(value) || (value < 0)) ? 0 : Math.min(value, 999);
-                limit.value = value ? String(value) : '';
+                shown.textContent = value ? String(value) : t('cb_stage_no_limit');
+                less.disabled = !value;
+                more.disabled = (value >= 999);
+            };
 
-                if (value === (stage.work_limit || 0)) {
+            saveLimit = function () {
+                clearTimeout(timer);
+
+                var value = stage.work_limit || 0;
+
+                if (value === saved) {
                     return;
                 }
 
-                stage.work_limit = value;
-                open.changed = true;
-
-                var pill = node.querySelector('.ws-cb-col-count');
-
-                if (pill) {
-                    pill.replaceWith(stageCount(self, column));
-                }
-
-                stageWrite(self, 'ws_channel_stage_change', { stage: stage.ref, work_limit: value });
+                saved = value;
+                write({ work_limit: value });
             };
 
-            limit.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter') {
-                    event.preventDefault();
-                    saveLimit();
-                }
-            });
-            limit.addEventListener('blur', saveLimit);
-            open.flush = saveLimit;
-            menu.appendChild(limitRow);
-        }
-
-        if (!stage.single) {
-            var moveTo = function (direction) {
+            var step = function (delta) {
                 return function () {
-                    stageMenuClose(self, false);
-                    stageWrite(self, 'ws_channel_stage_move', { stage: stage.ref, direction: direction }).then(function () {
-                        load(self);
-                    }).catch(function () {});
+                    stage.work_limit = stageLimitStep(stage.work_limit || 0, delta);
+                    showLimit();
+
+                    var pill = node.querySelector('.ws-cb-col-count');
+
+                    if (pill) {
+                        pill.replaceWith(stageCount(self, column));
+                    }
+
+                    clearTimeout(timer);
+                    timer = setTimeout(saveLimit, 600);
                 };
             };
 
-            row('bi-arrow-left', t('cb_stage_left'), stage.first ? null : moveTo(-1), stage.first ? ' ws-cb-mi-off' : '');
-            row('bi-arrow-right', t('cb_stage_right'), stage.last ? null : moveTo(1), stage.last ? ' ws-cb-mi-off' : '');
+            less.addEventListener('click', step(-1));
+            more.addEventListener('click', step(1));
+            showLimit();
+            menu.appendChild(limitRow);
+        }
 
+        // What is typed or stepped but not yet saved, saved as the menu
+        // goes: Firefox and Safari fire no blur on a field taken out of the
+        // page, so a press outside the menu or Esc would drop it.
+        open.flush = function () {
+            saveName();
+            saveLimit();
+        };
+
+        if (!stage.single) {
+            var moves = k.el('div', 'ws-cb-moves');
+            var moveButton = function (iconName, label, direction, off) {
+                var item = k.el('button', 'ws-cb-move' + ((direction > 0) ? ' ws-cb-move-right' : ''));
+
+                item.type = 'button';
+                item.setAttribute('role', 'menuitem');
+                item.appendChild(k.icon(iconName, ''));
+                item.appendChild(k.el('span', '', label));
+
+                if (off) {
+                    item.disabled = true;
+                    item.setAttribute('aria-disabled', 'true');
+                } else {
+                    item.addEventListener('click', function () {
+                        stageMenuClose(self, false);
+                        stageWrite(self, 'ws_channel_stage_move', { stage: stage.ref, direction: direction }).then(function () {
+                            load(self);
+                        }).catch(function () {});
+                    });
+                }
+
+                moves.appendChild(item);
+            };
+
+            moveButton('bi-arrow-left', t('cb_stage_left'), -1, stage.first);
+            moveButton('bi-arrow-right', t('cb_stage_right'), 1, stage.last);
+            menu.appendChild(moves);
             menu.appendChild(k.el('div', 'ws-cb-mi-rule'));
 
             var alone = stage.first && stage.last;
-            var remove = row('bi-trash3', t('cb_stage_delete'), alone ? null : function () {
-                stageMenuClose(self, false);
-                stageDelete(self, column, button);
-            }, ' ws-cb-mi-bad' + (alone ? ' ws-cb-mi-off' : ''));
+            var remove = k.el('button', 'ws-cb-mi ws-cb-mi-bad' + (alone ? ' ws-cb-mi-off' : ''));
+
+            remove.type = 'button';
+            remove.setAttribute('role', 'menuitem');
+            remove.appendChild(k.icon('bi-trash3', ''));
+            remove.appendChild(k.el('span', '', t('cb_stage_delete')));
 
             if (alone) {
+                remove.disabled = true;
+                remove.setAttribute('aria-disabled', 'true');
                 remove.title = t('cb_stage_last');
+            } else {
+                remove.addEventListener('click', function () {
+                    stageMenuClose(self, false);
+                    stageDelete(self, column, button);
+                });
             }
+
+            menu.appendChild(remove);
         }
 
         layer.appendChild(menu);
@@ -2318,10 +2409,16 @@
                 stageMenuClose(self, false);
             }
         };
+        // Esc in the name gives the typed name up, then closes the menu.
         open.keys = function (event) {
             if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
+
+                if (event.target === name) {
+                    name.value = column.title;
+                }
+
                 stageMenuClose(self, true);
             }
         };
@@ -2331,72 +2428,13 @@
         self.stageMenu = open;
         button.setAttribute('aria-expanded', 'true');
 
+        // The first tone takes the focus, not the name: a field in focus
+        // would raise a phone's keyboard over the sheet.
         var first = menu.querySelector('button:not([disabled])');
 
         if (first) {
             first.focus({ preventScroll: true });
         }
-    }
-
-    // "Rename": the name becomes a field in place. Enter and leaving the
-    // field save, Esc gives up; an empty name puts the old one back.
-    function stageRename(self, column, node) {
-        var k = kit();
-        var title = node.querySelector('.ws-cb-col-title');
-        var head = node.querySelector('.ws-cb-col-head');
-
-        if (!title || !head) {
-            return;
-        }
-
-        var field = k.el('input', 'pg-input pg-input-sm ws-cb-rename');
-        var hint = k.el('div', 'ws-cb-rename-hint', t('cb_stage_rename_hint'));
-        var done = false;
-
-        field.type = 'text';
-        field.maxLength = 60;
-        field.value = column.title;
-        field.setAttribute('aria-label', t('cb_stage_name'));
-        title.replaceWith(field);
-        head.after(hint);
-        self.renaming = true;
-
-        var finish = function (save) {
-            if (done) {
-                return;
-            }
-
-            done = true;
-            self.renaming = false;
-
-            var name = field.value.replace(/\s+/g, ' ').trim();
-
-            hint.remove();
-            field.replaceWith(title);
-
-            if (!save || !name || (name === column.title)) {
-                return;
-            }
-
-            title.textContent = name;
-            stageWrite(self, 'ws_channel_stage_change', { stage: column.stage.ref, name: name }).then(function () {
-                load(self);
-            }).catch(function () {});
-        };
-
-        field.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                finish(true);
-            } else if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                finish(false);
-            }
-        });
-        field.addEventListener('blur', function () { finish(true); });
-        field.focus();
-        field.select();
     }
 
     // "Delete the column" asks, naming the column its tasks go to.
@@ -2664,7 +2702,7 @@
     // The columns drawn again for their rule lines, unless a card is in
     // the reader's hand.
     function redrawBoard(self) {
-        if ((prefs.view === 'board') && self.data && !self.drag && !self.lifted && !self.stageMenu && !self.renaming && !self.adding) {
+        if ((prefs.view === 'board') && self.data && !self.drag && !self.lifted && !self.stageMenu && !self.adding) {
             draw(self);
         }
     }
@@ -3104,7 +3142,6 @@
             rules: null,
             rulesAsked: false,
             stageMenu: null,
-            renaming: false,
             adding: false,
             autoNode: null,
             drawer: null
@@ -3191,7 +3228,7 @@
     // read again when something on it changed, unless a card is in the
     // reader's hand.
     function stamp(value) {
-        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || Object.keys(board.dropping).length || board.stageMenu || board.renaming || board.adding || !document.body.contains(board.pane)) {
+        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || Object.keys(board.dropping).length || board.stageMenu || board.adding || !document.body.contains(board.pane)) {
             return;
         }
 
