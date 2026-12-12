@@ -46,6 +46,10 @@ function test_erp_accountant_access_invite_problem()
 	pg_assert_same('name_taken', erp_accountant_access_invite_problem('ayse', 'a@example.com', true, null, $holder));
 	pg_assert_same('', erp_accountant_access_invite_problem('', 'a@example.com', true, null, $holder), 'no name, no name holder asked');
 	pg_assert_same('name_long', erp_accountant_access_invite_problem(str_repeat('n', 101), 'a@example.com', true, null, null));
+	// The column holds 100 characters, not bytes: a name of 90 Turkish
+	// letters (180 bytes) fits, as the box's maxlength lets it be typed.
+	pg_assert_same('', erp_accountant_access_invite_problem(str_repeat('ş', 90), 'a@example.com', true, null, null), '90 characters of two bytes');
+	pg_assert_same('name_long', erp_accountant_access_invite_problem(str_repeat('ş', 101), 'a@example.com', true, null, null), '101 characters of two bytes');
 }
 
 // A user (role 3) with the ERP and its read-only right and nothing else;
