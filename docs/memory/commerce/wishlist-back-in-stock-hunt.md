@@ -14,7 +14,7 @@ module: stock_notify
 
 ## What read clean?
 - Request order and limits (`pg_stock_notify_request_status()`), number and provider, the "already" read by address or account, the endpoint's checks (size, method, token, id, rate), the JSON and form answers, and `send_to`.
-- Listener: the sources skipped (`checkout`, `local_sale`). A cancelled order's put-back announces as `cancel` (a marketplace's own cancel as `marketplace`), so it is heard. Every announcer sends `out_of_stock`. A failure is caught and the writer is never broken.
+- Listener: a sale (`checkout`, `local_sale`) only queues ([[back-in-stock-leftover-pass]]). A cancelled order's put-back announces as `cancel` (a marketplace's own cancel as `marketplace`), so it is heard. Every announcer sends `out_of_stock`. A failure is caught and the writer is never broken.
 - Sending: claim then mail, one notice per address or number, SMS only while `pg_sms_job_alive()`, WhatsApp next to the mail or text, device notification next to them, retry only for a failure that is not for good.
 - Withdraw (which rows, the same answer either way, the stop form once per page), trim, forget (account, product, event), privacy export, product insights count.
 - Item view: `can_notify` agrees with `pg_panel_get_product()`'s `out_of_stock` (backorder counted), and the variant script moves the request form's `product_id`. A product page carries the form token, so the page cache never keeps it.

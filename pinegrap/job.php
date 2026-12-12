@@ -163,6 +163,12 @@ pg_wishlist_trim_daily();
 
 pg_stock_notify_trim_daily();
 
+// Back-in-stock notices still waiting on a product that is in stock again
+// (past one announcement's limit, or put back when their mail failed): sent
+// to the mail queue, PG_STOCK_NOTIFY_SEND_QUEUED rows a run at most
+// (includes/fn/stock_notify.php).
+pg_stock_notify_send_waiting();
+
 // Stock holds that ran out a day ago (includes/fn/stock_holds.php): they
 // already count for nothing, the sweep keeps the table small.
 pg_stock_hold_sweep_daily();

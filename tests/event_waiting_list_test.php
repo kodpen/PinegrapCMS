@@ -95,7 +95,7 @@ function test_event_waiting_list_product_and_event_apart()
 	pg_assert_same('', pg_stock_notify_waiting_where('event', 0, 0), 'no event');
 	pg_assert_same('', pg_stock_notify_waiting_where('other', 5), 'anything else');
 
-	pg_assert_contains("pg_stock_notify_waiting_where('product', \$product_id)", pg_test_function_source('pg_stock_notify_send'), 'the product\'s sender');
+	pg_assert_contains("pg_stock_notify_waiting_where('product', \$product_id)", pg_test_function_source('pg_stock_notify_send_rows'), 'the product\'s sender');
 	pg_assert_contains("pg_stock_notify_waiting_where('product', \$product_id)", pg_test_function_source('pg_stock_notify_heard'), 'the product\'s listener');
 	pg_assert_contains("pg_stock_notify_waiting_where('event', \$event_id, \$date)", pg_test_function_source('pg_stock_notify_event_send'), 'the event\'s sender');
 }

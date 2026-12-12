@@ -446,10 +446,11 @@ function pg_stock_notify_throttled()
 }
 
 /**
- * The product an announcement may bring back: an inventory.changed that
- * leaves the product not out of stock. A sale (checkout, local sale) only
- * takes stock away, so it brings nothing back, and the visitor's checkout
- * never waits on somebody else's mail.
+ * The product an announcement may send notices for: an inventory.changed
+ * that leaves the product not out of stock. A sale (checkout, local sale)
+ * counts too: it brings nothing back, but the product may still have rows
+ * left waiting from its restock (pg_stock_notify_send_plan() keeps a sale's
+ * pass on the queue).
  *
  * @param string $event
  * @param mixed  $payload
@@ -461,19 +462,54 @@ function pg_stock_notify_heard_product($event, $payload)
         return 0;
     }
 
-    if (isset($payload['source']) && in_array($payload['source'], array('checkout', 'local_sale'), true)) {
-        return 0;
-    }
-
     $product_id = isset($payload['product_id']) && is_scalar($payload['product_id']) ? (int) $payload['product_id'] : 0;
 
     return max(0, $product_id);
 }
 
 /**
+ * Whether an inventory.changed comes from a sale (checkout, local sale).
+ * Pure.
+ *
+ * @param mixed $payload
+ * @return bool
+ */
+function pg_stock_notify_heard_sale($payload)
+{
+    return is_array($payload) && isset($payload['source'])
+        && in_array($payload['source'], array('checkout', 'local_sale'), true);
+}
+
+/**
+ * How one pass sends a product's notices. A stock change queues
+ * PG_STOCK_NOTIFY_SEND_QUEUED while the mail job runs, else sends
+ * PG_STOCK_NOTIFY_SEND_INLINE in the request. A sale only writes to the
+ * queue, never sends in the request: a checkout never waits on somebody
+ * else's mail, so without the job it sends nothing. The general job's pass
+ * (pg_stock_notify_send_waiting()) always queues. Pure.
+ *
+ * @param string $from      change, sale or job
+ * @param bool   $job_alive pg_mail_job_alive()
+ * @return array queue (bool), limit (rows, 0 for none)
+ */
+function pg_stock_notify_send_plan($from, $job_alive)
+{
+    if (($from === 'job') || $job_alive) {
+        return array('queue' => true, 'limit' => PG_STOCK_NOTIFY_SEND_QUEUED);
+    }
+
+    if ($from === 'sale') {
+        return array('queue' => true, 'limit' => 0);
+    }
+
+    return array('queue' => false, 'limit' => PG_STOCK_NOTIFY_SEND_INLINE);
+}
+
+/**
  * The listener every announcer of inventory.changed calls. One indexed read
- * when nobody waits for the product. A failure here is logged and swallowed:
- * nothing in it may break the write that announced.
+ * when nobody waits for the product; a sale on a site whose mail job does
+ * not run reads nothing. A failure here is logged and swallowed: nothing in
+ * it may break the write that announced.
  *
  * @param string $event
  * @param mixed  $payload
@@ -491,9 +527,11 @@ function pg_stock_notify_heard($event, $payload)
     pg_error_throws(true);
 
     try {
-        if (pg_stock_notify_ready()
+        $plan = pg_stock_notify_send_plan(pg_stock_notify_heard_sale($payload) ? 'sale' : 'change', function_exists('pg_mail_job_alive') && pg_mail_job_alive());
+
+        if (($plan['limit'] > 0) && pg_stock_notify_ready()
             && (db_value("SELECT id FROM stock_notify WHERE " . pg_stock_notify_waiting_where('product', $product_id) . " LIMIT 1") !== null)) {
-            pg_stock_notify_send($product_id);
+            pg_stock_notify_send($product_id, $plan);
         }
     } catch (Throwable $error) {
         error_log('Pinegrap back-in-stock notice for product ' . $product_id . ': ' . $error->getMessage());
@@ -639,19 +677,14 @@ function pg_stock_notify_sms_fields($name, $url)
 }
 
 /**
- * Sends the notices of a product that is back: each waiting row is claimed
- * first and told only by the request that claimed it. One address that
- * waits on two rows (asked as a guest and from its account) gets one notice.
- * A row with a mobile number gets one text message instead of the mail while
- * the SMS event is on and the general job sends the SMS queue
- * (pg_sms_job_alive()): without the job the text would only wait there and
- * expire, so the mail goes. A text that cannot be queued falls back to the
- * mail too.
+ * Sends the notices of a product that is back, by the plan the caller gives
+ * (pg_stock_notify_send_plan()); without one, as a stock change does.
  *
- * @param int $product_id
+ * @param int        $product_id
+ * @param array|null $plan queue, limit
  * @return int the notices handed on
  */
-function pg_stock_notify_send($product_id)
+function pg_stock_notify_send($product_id, $plan = null)
 {
     $product_id = (int) $product_id;
 
@@ -659,14 +692,56 @@ function pg_stock_notify_send($product_id)
         return 0;
     }
 
-    $product = db_item("SELECT name, short_description, address_name, enabled, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+    if (!is_array($plan)) {
+        $plan = pg_stock_notify_send_plan('change', function_exists('pg_mail_job_alive') && pg_mail_job_alive());
+    }
+
+    $product = pg_stock_notify_send_product($product_id);
 
     if (!pg_stock_notify_product_back($product)) {
         return 0;
     }
 
-    $queued = function_exists('pg_mail_job_alive') && pg_mail_job_alive();
-    $limit = $queued ? PG_STOCK_NOTIFY_SEND_QUEUED : PG_STOCK_NOTIFY_SEND_INLINE;
+    $result = pg_stock_notify_send_rows($product_id, $product, !empty($plan['queue']), (int) $plan['limit']);
+
+    return $result['sent'];
+}
+
+/**
+ * The product row a pass reads again before it sends.
+ *
+ * @param int $product_id
+ * @return array|null
+ */
+function pg_stock_notify_send_product($product_id)
+{
+    return db_item("SELECT name, short_description, address_name, enabled, inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+}
+
+/**
+ * Sends up to $limit waiting rows of a product that is back: each row is
+ * claimed first and told only by the request that claimed it. One address
+ * that waits on two rows (asked as a guest and from its account) gets one
+ * notice. A row with a mobile number gets one text message instead of the
+ * mail while the SMS event is on and the general job sends the SMS queue
+ * (pg_sms_job_alive()): without the job the text would only wait there and
+ * expire, so the mail goes. A text that cannot be queued falls back to the
+ * mail too.
+ *
+ * @param int   $product_id
+ * @param array $product    pg_stock_notify_send_product()
+ * @param bool  $queued     the mail goes to the queue
+ * @param int   $limit      rows at most
+ * @return array rows (read), sent (notices handed on)
+ */
+function pg_stock_notify_send_rows($product_id, array $product, $queued, $limit)
+{
+    $product_id = (int) $product_id;
+    $limit = (int) $limit;
+
+    if (($product_id <= 0) || ($limit <= 0)) {
+        return array('rows' => 0, 'sent' => 0);
+    }
 
     $rows = db_items(
         "SELECT stock_notify.id, stock_notify.email_address, stock_notify.phone, user.user_email
@@ -675,6 +750,10 @@ function pg_stock_notify_send($product_id)
         WHERE " . pg_stock_notify_waiting_where('product', $product_id) . "
         ORDER BY stock_notify.id
         LIMIT " . $limit);
+
+    if (!is_array($rows)) {
+        $rows = array();
+    }
 
     $name = ((string) $product['short_description'] !== '') ? (string) $product['short_description'] : (string) $product['name'];
     $detail_page = function_exists('pg_sw_catalog_detail_page_name') ? (string) pg_sw_catalog_detail_page_name(0) : '';
@@ -757,8 +836,8 @@ function pg_stock_notify_send($product_id)
             'queue'              => $queued,
         ));
 
-        // A mail that failed in the request told nobody: the row waits for
-        // the product's next announcement, unless a device or WhatsApp
+        // A mail that failed told nobody: the row waits for the general
+        // job's pass or the product's next announcement, unless a device or WhatsApp
         // message told the visitor already.
         if (!$told && ($pushed === 0) && pg_stock_notify_mail_unsent($went, function_exists('pg_mail_last_error_permanent') && pg_mail_last_error_permanent())) {
             pg_stock_notify_unclaim((int) $row['id']);
@@ -776,9 +855,102 @@ function pg_stock_notify_send($product_id)
         $sent++;
     }
 
-    return $sent;
+    return array('rows' => count($rows), 'sent' => $sent);
 }
 
+
+/**
+ * The products the general job's pass sends for: those with waiting rows
+ * that the catalog shows and that are in stock now, or untracked
+ * (pg_stock_notify_product_back()), the oldest request first. An event's
+ * waiting list (product_id 0) is never read. Pure.
+ *
+ * @param int $limit products at most
+ * @return string
+ */
+function pg_stock_notify_pass_products_sql($limit)
+{
+    return "SELECT stock_notify.product_id
+        FROM stock_notify
+        INNER JOIN products ON products.id = stock_notify.product_id
+        WHERE (stock_notify.product_id > 0) AND (stock_notify.sent_at = 0)
+            AND (products.enabled = '1')
+            AND ((products.inventory <> '1') OR (products.inventory_quantity > 0))
+        GROUP BY stock_notify.product_id
+        ORDER BY MIN(stock_notify.id)
+        LIMIT " . max(1, (int) $limit);
+}
+
+/**
+ * The pass over the products: each one is read again first and skipped when
+ * it sold out since the list was read; the rows of one run stop at $budget.
+ * Pure but for the two callbacks.
+ *
+ * @param array    $product_ids
+ * @param int      $budget rows at most
+ * @param callable $read   function ($product_id): array|null, the product row
+ * @param callable $send   function ($product_id, $product, $limit): array rows, sent
+ * @return array rows, sent
+ */
+function pg_stock_notify_pass_run(array $product_ids, $budget, callable $read, callable $send)
+{
+    $left = (int) $budget;
+    $total = array('rows' => 0, 'sent' => 0);
+
+    foreach ($product_ids as $product_id) {
+        if ($left <= 0) {
+            break;
+        }
+
+        $product = $read((int) $product_id);
+
+        if (!pg_stock_notify_product_back($product)) {
+            continue;
+        }
+
+        $result = $send((int) $product_id, $product, $left);
+        $rows = min($left, max(0, (int) $result['rows']));
+        $left -= $rows;
+        $total['rows'] += $rows;
+        $total['sent'] += max(0, (int) $result['sent']);
+    }
+
+    return $total;
+}
+
+/**
+ * The general job's pass: the rows still waiting on products that are back
+ * (past an announcement's limit, or put back when their mail failed) go to
+ * the mail queue, PG_STOCK_NOTIFY_SEND_QUEUED rows a run at most. Each row
+ * is claimed before it is sent, as in pg_stock_notify_send_rows(), so a sale
+ * announced meanwhile never mails it twice.
+ *
+ * @return int the notices handed on
+ */
+function pg_stock_notify_send_waiting()
+{
+    if (!pg_stock_notify_ready()) {
+        return 0;
+    }
+
+    $plan = pg_stock_notify_send_plan('job', true);
+    $product_ids = db_values(pg_stock_notify_pass_products_sql($plan['limit']));
+
+    if (!is_array($product_ids) || !$product_ids) {
+        return 0;
+    }
+
+    $result = pg_stock_notify_pass_run(
+        $product_ids,
+        $plan['limit'],
+        'pg_stock_notify_send_product',
+        function ($product_id, $product, $limit) use ($plan) {
+            return pg_stock_notify_send_rows($product_id, $product, $plan['queue'], $limit);
+        }
+    );
+
+    return $result['sent'];
+}
 /**
  * The statement that removes the requests of a deleted account, product or
  * calendar event. An event's are its waiting list rows (product_id 0).
