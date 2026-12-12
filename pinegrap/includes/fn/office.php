@@ -1588,11 +1588,19 @@ function pg_office_xlsx_read($path, $edit = false)
         }
 
         if ($edit) {
-            $last_row = empty($rows) ? 0 : (int) $rows[count($rows) - 1]['n'];
+            // An empty sheet that may change is drawn as the grid of a new
+            // workbook (pg_office_new_grid_rows()), to type into.
+            $blank = empty($rows) && !$cut && function_exists('pg_office_new_grid_rows');
+            $last_row = empty($rows) ? ($blank ? PG_OFFICE_NEW_ROWS : 0) : (int) $rows[count($rows) - 1]['n'];
+
             if ($signed || $reserved) {
                 $entry['edit'] = array('ok' => false, 'why' => $signed ? 'signed' : 'password');
             } else {
                 $entry['edit'] = pg_office_xlsx_sheet_edit_info($zip, $sheet, $last_row, $styles);
+            }
+
+            if ($blank && !empty($entry['edit']['ok'])) {
+                $entry['rows'] = pg_office_new_grid_rows();
             }
         }
 
@@ -2425,6 +2433,11 @@ function pg_office_docx_read($path, $edit = false)
 
     if ($edit && ($refusal === '')) {
         $state['edit'] = array('index' => array(), 'texts' => array(), 'marks' => array(), 'kinds' => array(), 'aligns' => array(), 'keeps' => array(), 'shut' => array());
+
+        // A body with no paragraph is offered one, as the save reads it.
+        if (function_exists('pg_office_docx_first_paragraph')) {
+            pg_office_docx_first_paragraph($document);
+        }
 
         foreach (pg_office_docx_paragraphs($document) as $position => $paragraph) {
             $state['edit']['index'][$paragraph->getNodePath()] = $position;

@@ -153,7 +153,7 @@ function test_office_sheets_add()
 	$book = pg_office_read($path, 'liste.xlsx', true);
 	pg_assert_true($book['ok'], 'read back: ' . $book['error']);
 	pg_assert_same(array('Liste', 'Diğer', 'Boş', 'Yeni Sayfa'), array_column($book['sheets'], 'name'), 'the new sheet comes last');
-	pg_assert_same(array(), $book['sheets'][3]['rows'], 'empty');
+	pg_assert_same(pg_office_new_grid_rows(), $book['sheets'][3]['rows'], 'empty, drawn as the grid of a new spreadsheet');
 	pg_assert_true($book['sheets'][3]['edit']['ok'], 'and its cells may be changed');
 	pg_assert_contains('<sheet name="Yeni Sayfa" sheetId="6" r:id="rId8"/></sheets>', office_sheets_test_part($path, 'xl/workbook.xml'), 'a new sheet id and relationship id');
 	pg_assert_contains('<Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>', office_sheets_test_part($path, '[Content_Types].xml'), 'its content type');
