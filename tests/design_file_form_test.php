@@ -53,6 +53,22 @@ function test_design_file_form_description_card()
 
 	$html = pg_design_file_form_description_card('A <b>"logo"</b>');
 	pg_assert_contains('name="description" style="min-height:85px;">A &lt;b&gt;&quot;logo&quot;&lt;/b&gt;</textarea>', $html, 'stored description escaped');
+	pg_assert_contains(lang('Description'), $html, 'a card of the description alone keeps its title');
+	pg_assert_false(strpos($html, 'name="name"') !== false, 'no name box without a name');
+}
+
+function test_design_file_form_description_card_with_the_name()
+{
+	$html = pg_design_file_form_description_card('Logo', false, 'logo "dark".png');
+
+	pg_assert_contains(lang('Name and description'), $html, 'the card is named by what it holds');
+	pg_assert_contains('<label for="name" class="form-label">' . lang('File Name') . '</label>', $html, 'name label');
+	pg_assert_contains('<input value="logo &quot;dark&quot;.png" type="text" name="name" id="name" class="form-control">', $html, 'name box first, escaped, no length limit by default');
+	pg_assert_true(strpos($html, 'name="name"') < strpos($html, 'name="description"'), 'the name comes before the description');
+	pg_assert_same(1, substr_count($html, 'class="card '), 'one card holds both');
+
+	$html = pg_design_file_form_description_card('', false, 'site.css', 100);
+	pg_assert_contains('name="name" id="name" class="form-control" maxlength="100">', $html, 'the length limit passed');
 }
 
 function test_design_file_form_screens_use_the_cards()
@@ -70,7 +86,8 @@ function test_design_file_form_screens_use_the_cards()
 	pg_assert_contains('class="dropzone"', $add, 'dropzone stays in the upload screen');
 
 	pg_assert_contains("pg_design_file_form_access_card(select_folder(\$file_folder), array('design' => true, 'theme' => \$theme_row))", $edit, 'edit folder card');
-	pg_assert_contains('pg_design_file_form_description_card($file_description)', $edit, 'edit description card');
+	pg_assert_contains('pg_design_file_form_description_card($file_description, false, $file_name, 100)', $edit, 'edit name and description card');
+	pg_assert_false(strpos($edit, 'id="name"') !== false, 'edit_design_file.php draws no name box itself');
 	pg_assert_contains('name="delete" value="Delete"', $edit, 'delete stays in the edit screen');
 }
 

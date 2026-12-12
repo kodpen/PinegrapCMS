@@ -14,7 +14,7 @@ description: The E-Invoice card (pgset-invoice, Site Settings › Accounting): e
 ## What does Save do with the provider choice?
 - `erp_edoc_pick_decide()` (pure, tested): Off is always taken, an unchanged choice stays, another provider is taken only while `erp_edoc_connected()`; else the warning "… is not connected, so it was not made the e-document provider. Connect it on its page of Connections, then pick it here." and the provider in use stays. A change calls `erp_edoc_activate` + `log_activity`.
 - `edoc_provider` missing or posted as an array leaves the provider as it is (PR #476; it used to switch it off).
-- "Enable Parasut Configuration" (the order screen's Create Invoice and E-Shipment) is switched on only while Paraşüt is connected or renewable; else a warning and it stays off. Switching it off is always taken. Its Invoice Settings (identity number field, Default Product/Service ID, Default Warehouse ID) stay on the card.
+- "Use Paraşüt" (`enable_parasut`; "Enable Parasut Configuration" until ES9, #15033; the order screen's Create Invoice and E-Shipment) is switched on only while Paraşüt is connected or renewable; else a warning and it stays off. Switching it off is always taken. Its Invoice Settings (identity number field, Default Product/Service ID, Default Warehouse ID) stay on the card.
 
 ## How does "Test the connection" work?
 - `get_erp_edoc_test.php` (POST, same form via `formaction`, new tab; `validate_erp_access(..., 'settings')` + token). The card posts no credential box, so it runs `erp_edoc_test()` with what is stored on the provider's page, and the "Last checked" line records the answer. A Paraşüt failure adds "The Paraşüt connection is set on its page of Connections."

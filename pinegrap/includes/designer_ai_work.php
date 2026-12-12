@@ -36,8 +36,26 @@ define('PG_DESIGN_AI_WORK_TALK', 40);
 /** The most characters of one transcript entry. */
 define('PG_DESIGN_AI_WORK_TALK_CUT', 600);
 
-/** How many earlier requests of a page a new request is told about. */
-define('PG_DESIGN_AI_WORK_EARLIER', 3);
+/** How many of the newest turns of a page's conversation are told in full. */
+define('PG_DESIGN_AI_TALK_FULL', 6);
+
+/** The most older turns told in one line each, before the full ones. */
+define('PG_DESIGN_AI_TALK_LINES', 20);
+
+/** The most characters of the conversation's data block. */
+define('PG_DESIGN_AI_TALK_MAX', 12000);
+
+/** The most characters of the person's words in a full turn. */
+define('PG_DESIGN_AI_TALK_WORDS', 1500);
+
+/** The most characters of the assistant's reply in a full turn. */
+define('PG_DESIGN_AI_TALK_REPLY', 2000);
+
+/** The most "New conversation" marks a page keeps. */
+define('PG_DESIGN_AI_TALK_MARKS', 20);
+
+/** The name of the conversation's data block; Context counts it apart. */
+define('PG_DESIGN_AI_TALK_BLOCK', 'conversation');
 
 /**
  * The folder of the work files.
@@ -473,9 +491,331 @@ function pg_design_ai_work_line_text($line)
 }
 
 /**
- * What a new request is told beside its own brief: the lists of the last
- * requests of its page, and for "Go on" the stopped request's list and
- * transcript. Each inside a data block: a page's names are data.
+ * The file of a page's "New conversation" marks, beside the work files.
+ *
+ * @param int $page_id
+ * @return string
+ */
+function pg_design_ai_talk_path($page_id)
+{
+    return pg_design_ai_work_dir() . '/page-' . (int) $page_id . '.json';
+}
+
+/**
+ * A page's "New conversation" marks, oldest first: after (the newest
+ * request id when it was pressed: that request and the ones before it are
+ * no longer told), at, by.
+ *
+ * @param int $page_id
+ * @return array[]
+ */
+function pg_design_ai_talk_marks($page_id)
+{
+    $path = pg_design_ai_talk_path($page_id);
+
+    if (((int) $page_id <= 0) || !is_file($path)) {
+        return array();
+    }
+
+    $data = json_decode((string) @file_get_contents($path), true);
+    $out = array();
+
+    foreach ((is_array($data) && isset($data['marks'])) ? (array) $data['marks'] : array() as $mark) {
+        if (is_array($mark) && ((int) ($mark['after'] ?? 0) > 0)) {
+            $out[] = array('after' => (int) $mark['after'], 'at' => (int) ($mark['at'] ?? 0), 'by' => (int) ($mark['by'] ?? 0));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The request id the conversation starts after: the newest mark's. Pure.
+ *
+ * @param array[] $marks pg_design_ai_talk_marks()
+ * @return int 0 when the page has no mark
+ */
+function pg_design_ai_talk_after($marks)
+{
+    $after = 0;
+
+    foreach ((array) $marks as $mark) {
+        $after = max($after, (int) ($mark['after'] ?? 0));
+    }
+
+    return $after;
+}
+
+/**
+ * Marks with one more; past the limit the oldest go. Pure.
+ *
+ * @param array[] $marks
+ * @param array   $mark after, at, by
+ * @return array[]
+ */
+function pg_design_ai_talk_add_mark($marks, $mark)
+{
+    $marks = array_values((array) $marks);
+
+    // Pressed twice with no request between: one mark.
+    if ($marks && ((int) $marks[count($marks) - 1]['after'] >= (int) $mark['after'])) {
+        return $marks;
+    }
+
+    $marks[] = array('after' => (int) $mark['after'], 'at' => (int) $mark['at'], 'by' => (int) $mark['by']);
+
+    return array_slice($marks, -PG_DESIGN_AI_TALK_MARKS);
+}
+
+/**
+ * "New conversation" on the Context row: the page's next request is told
+ * nothing from before now. Anyone who may ask on the page may press it.
+ *
+ * @param array $user
+ * @param int   $page_id
+ * @return array ok, error, marks
+ */
+function pg_design_ai_talk_mark($user, $page_id)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'marks' => array());
+    };
+
+    if (!pg_design_ai_user_may($user)) {
+        return $fail(lang('Only designers can ask an assistant to change a page.'));
+    }
+
+    if (((int) $page_id <= 0) || !pg_design_ai_page($page_id)) {
+        return $fail(lang('The page was not found.'));
+    }
+
+    $newest = db_item("SELECT MAX(id) AS id FROM ws_ai_requests");
+    $after = is_array($newest) ? (int) $newest['id'] : 0;
+    $marks = pg_design_ai_talk_marks($page_id);
+
+    if ($after <= 0) {
+        return array('ok' => true, 'error' => '', 'marks' => $marks);
+    }
+
+    $marks = pg_design_ai_talk_add_mark($marks, array('after' => $after, 'at' => time(), 'by' => (int) $user['id']));
+    $dir = pg_design_ai_work_dir();
+
+    if ((!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir))
+        || (@file_put_contents(pg_design_ai_talk_path($page_id), (string) json_encode(array('marks' => $marks)), LOCK_EX) === false)) {
+        return $fail(lang('The new conversation could not be started.'));
+    }
+
+    return array('ok' => true, 'error' => '', 'marks' => $marks);
+}
+
+/**
+ * Does an earlier request belong to a new request's conversation? The same
+ * set as the tab (pg_design_ai_requests_for_page()): asked from the editor
+ * on the page, or for the whole site by the same person; older than the new
+ * request and newer than the page's last mark. Pure.
+ *
+ * @param array $old   ws_ai_requests row
+ * @param array $row   the new request
+ * @param int   $after pg_design_ai_talk_after()
+ * @return bool
+ */
+function pg_design_ai_talk_belongs($old, $row, $after)
+{
+    if (!pg_design_ai_is_design_request($old)) {
+        return false;
+    }
+
+    $id = (int) $old['id'];
+
+    if (($id >= (int) $row['id']) || ($id <= (int) $after)) {
+        return false;
+    }
+
+    return ((int) $old['page_id'] === (int) $row['page_id'])
+        || (pg_design_ai_is_site_request($old) && ((int) $old['requested_by'] === (int) $row['requested_by']));
+}
+
+/**
+ * The SQL condition of a new request's conversation, the twin of
+ * pg_design_ai_talk_belongs(). Pure.
+ *
+ * @param array $row
+ * @param int   $after
+ * @return string
+ */
+function pg_design_ai_talk_where($row, $after)
+{
+    return "(page_id = '" . (int) $row['page_id'] . "' OR (node_id = '" . e(PG_DESIGN_AI_SITE) . "' AND requested_by = '" . (int) $row['requested_by'] . "'))"
+        . " AND message_id = 0 AND note_id = 0 AND id < '" . (int) $row['id'] . "' AND id > '" . (int) $after . "'";
+}
+
+/**
+ * The turns of a new request's conversation, oldest first: the newest
+ * PG_DESIGN_AI_TALK_FULL + PG_DESIGN_AI_TALK_LINES requests of it, whatever
+ * they did. The request a "Go on" takes up is told on its own.
+ *
+ * @param array $row
+ * @param int   $skip the request taken up (0: none)
+ * @return array[] pg_design_ai_talk_turn()
+ */
+function pg_design_ai_talk_turns($row, $skip = 0)
+{
+    $after = pg_design_ai_talk_after(pg_design_ai_talk_marks((int) $row['page_id']));
+    $turns = array();
+
+    foreach ((array) db_items("SELECT id, page_id, node_id, message_id, note_id, requested_by, status, note_text, note_reply, error, created_at
+        FROM ws_ai_requests WHERE " . pg_design_ai_talk_where($row, $after) . "
+        ORDER BY id DESC LIMIT " . (PG_DESIGN_AI_TALK_FULL + PG_DESIGN_AI_TALK_LINES + 1)) as $old) {
+        if (((int) $old['id'] === (int) $skip) || !pg_design_ai_talk_belongs($old, $row, $after)) {
+            continue;
+        }
+
+        $proposals = (array) db_items("SELECT summary, status, steps FROM design_proposals WHERE request_id = '" . (int) $old['id'] . "' AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
+        $turns[] = pg_design_ai_talk_turn($old, $proposals, pg_design_ai_work_read((int) $old['id'])['lines']);
+    }
+
+    return array_reverse(array_slice($turns, 0, PG_DESIGN_AI_TALK_FULL + PG_DESIGN_AI_TALK_LINES));
+}
+
+/**
+ * One turn of the conversation. Pure.
+ *
+ * @param array   $old       ws_ai_requests row
+ * @param array[] $proposals design_proposals rows (summary, status, steps)
+ * @param array[] $lines     the work's list
+ * @return array id, status, at, site, words, reply, proposals (summary,
+ *               status, lines), work (text lines)
+ */
+function pg_design_ai_talk_turn($old, $proposals, $lines)
+{
+    $out = array();
+
+    foreach ((array) $proposals as $proposal) {
+        $steps = json_decode((string) ($proposal['steps'] ?? ''), true);
+
+        $out[] = array(
+            'summary' => (string) ($proposal['summary'] ?? ''),
+            'status'  => (string) ($proposal['status'] ?? ''),
+            'lines'   => (is_array($steps) && isset($steps['lines'])) ? array_values(array_map('strval', (array) $steps['lines'])) : array(),
+        );
+    }
+
+    $reply = trim((string) ($old['note_reply'] ?? ''));
+
+    if (($reply === '') && ((string) ($old['error'] ?? '') !== '')) {
+        $reply = 'Not done: ' . (string) $old['error'];
+    }
+
+    return array(
+        'id'        => (int) $old['id'],
+        'status'    => (string) $old['status'],
+        'at'        => (int) $old['created_at'],
+        'site'      => pg_design_ai_is_site_request($old),
+        'words'     => trim((string) $old['note_text']),
+        'reply'     => $reply,
+        'proposals' => $out,
+        'work'      => array_map('pg_design_ai_work_line_text', array_slice((array) $lines, -8)),
+    );
+}
+
+/**
+ * A text cut to a length, an ellipsis where it was cut. Pure.
+ *
+ * @param string $text
+ * @param int    $max
+ * @return string
+ */
+function pg_design_ai_talk_cut($text, $max)
+{
+    $text = (string) $text;
+
+    return (mb_strlen($text) > $max) ? rtrim(mb_substr($text, 0, max(1, $max - 1))) . '…' : $text;
+}
+
+/**
+ * A turn told in full. Pure.
+ *
+ * @param array $turn pg_design_ai_talk_turn()
+ * @return string
+ */
+function pg_design_ai_talk_full($turn)
+{
+    $text = 'Turn (' . $turn['status'] . ', ' . date('Y-m-d H:i', (int) $turn['at']) . ($turn['site'] ? ', the whole site' : '') . ")\n"
+        . 'Person: ' . pg_design_ai_talk_cut($turn['words'], PG_DESIGN_AI_TALK_WORDS) . "\n"
+        . 'Assistant: ' . (($turn['reply'] !== '') ? pg_design_ai_talk_cut($turn['reply'], PG_DESIGN_AI_TALK_REPLY) : '(no reply)');
+
+    foreach (array_slice((array) $turn['proposals'], 0, 6) as $proposal) {
+        $text .= "\n" . 'Proposed (' . $proposal['status'] . '): ' . pg_design_ai_talk_cut($proposal['summary'], 200);
+
+        foreach (array_slice($proposal['lines'], 0, 6) as $line) {
+            $text .= "\n  - " . pg_design_ai_talk_cut($line, 160);
+        }
+    }
+
+    if (!$turn['proposals'] && $turn['work']) {
+        $text .= "\n" . 'Work:' . "\n" . implode("\n", $turn['work']);
+    }
+
+    return $text;
+}
+
+/**
+ * A turn told in one line: the words shortened and what was done. Pure.
+ *
+ * @param array $turn
+ * @return string
+ */
+function pg_design_ai_talk_line($turn)
+{
+    $done = array();
+
+    foreach ((array) $turn['proposals'] as $proposal) {
+        $done[] = 'proposed "' . pg_design_ai_talk_cut($proposal['summary'], 60) . '" (' . $proposal['status'] . ')';
+    }
+
+    if (!$done) {
+        $done[] = ($turn['reply'] !== '') ? 'answered "' . pg_design_ai_talk_cut(preg_replace('/\s+/u', ' ', $turn['reply']), 100) . '"' : 'no reply';
+    }
+
+    return '- ' . date('Y-m-d H:i', (int) $turn['at']) . ' (' . $turn['status'] . '): "' . pg_design_ai_talk_cut(preg_replace('/\s+/u', ' ', $turn['words']), 120) . '" -> '
+        . implode('; ', array_slice($done, 0, 3));
+}
+
+/**
+ * The conversation's text: older turns one line each (at most
+ * PG_DESIGN_AI_TALK_LINES), then the newest PG_DESIGN_AI_TALK_FULL in full.
+ * Over PG_DESIGN_AI_TALK_MAX characters the oldest full turn becomes a line,
+ * until it fits. Pure.
+ *
+ * @param array[] $turns oldest first
+ * @param int     $max
+ * @return string '' when there is no turn
+ */
+function pg_design_ai_talk_text($turns, $max = PG_DESIGN_AI_TALK_MAX)
+{
+    $turns = array_values((array) $turns);
+
+    if (!$turns) {
+        return '';
+    }
+
+    $split = max(0, count($turns) - PG_DESIGN_AI_TALK_FULL);
+
+    do {
+        $lines = array_slice(array_map('pg_design_ai_talk_line', array_slice($turns, 0, $split)), -PG_DESIGN_AI_TALK_LINES);
+        $full = array_map('pg_design_ai_talk_full', array_slice($turns, $split));
+        $text = ($lines ? "Older turns:\n" . implode("\n", $lines) . ($full ? "\n\n" : '') : '') . implode("\n\n", $full);
+        $split++;
+    } while ((mb_strlen($text) > $max) && ($split <= count($turns)));
+
+    return pg_design_ai_talk_cut($text, $max);
+}
+
+/**
+ * What a new request is told beside its own brief: the page's conversation
+ * since its last "New conversation" (pg_design_ai_talk_text()), and for
+ * "Go on" the stopped request's list and transcript. Each inside a data
+ * block: a page's names and a person's words are data.
  *
  * @param array $row the new request
  * @return string[] lines, none when there is nothing to tell
@@ -488,30 +828,11 @@ function pg_design_ai_work_brief($row)
 
     $parts = array();
     $work = pg_design_ai_work_read((int) $row['id']);
-    $earlier = array();
-    $skip = array((int) $row['id'], (int) $work['continues']);
+    $talk = pg_design_ai_talk_text(pg_design_ai_talk_turns($row, (int) $work['continues']));
 
-    foreach ((array) db_items("SELECT id, note_text, status, answered_at FROM ws_ai_requests
-        WHERE page_id = '" . (int) $row['page_id'] . "' AND message_id = 0 AND note_id = 0 AND id < '" . (int) $row['id'] . "'
-            AND status IN ('answered', 'cancelled', 'failed')
-        ORDER BY id DESC LIMIT " . (PG_DESIGN_AI_WORK_EARLIER + 1)) as $old) {
-        if (in_array((int) $old['id'], $skip, true) || (count($earlier) >= PG_DESIGN_AI_WORK_EARLIER)) {
-            continue;
-        }
-
-        $lines = pg_design_ai_work_read((int) $old['id'])['lines'];
-
-        if (!$lines) {
-            continue;
-        }
-
-        $earlier[] = 'Request (' . $old['status'] . ', ' . date('Y-m-d H:i', (int) $old['answered_at']) . '): ' . mb_substr((string) $old['note_text'], 0, 300)
-            . "\n" . implode("\n", array_map('pg_design_ai_work_line_text', array_slice($lines, -12)));
-    }
-
-    if ($earlier) {
-        $parts[] = 'What the assistant did on this page before, newest first:';
-        $parts[] = pg_ai_data_block('earlier work', implode("\n\n", $earlier));
+    if ($talk !== '') {
+        $parts[] = 'The conversation on this page so far, oldest first: the newest turns in full (the person\'s words, your reply, what was proposed), older ones in one line each. Read it as what was said before this request; it starts at the last "New conversation".';
+        $parts[] = pg_ai_data_block(PG_DESIGN_AI_TALK_BLOCK, $talk);
         $parts[] = '';
     }
 

@@ -2165,7 +2165,7 @@ function test_comments_widget_module_wiring()
 	$draw = strpos($renderer, 'pg_comments_widget_draw($tree');
 	$watcher_form = strpos($renderer, "(new liveform('add_or_remove_watcher', \$page_id))->remove_form();");
 	pg_assert_true(($draw !== false) && ($watcher_form !== false) && ($draw < $watcher_form), 'the watcher form state is cleared after the draw');
-	pg_assert_contains("pg_sw_pagination_html('comments_page', \$paged['page'], \$paged['pages'], 'software_comments')", $renderer, 'the page links land on the thread');
+	pg_assert_contains("pg_sw_pagination_html(\$list_names['page'], \$paged['page'], \$paged['pages'], \$list_names['anchor'])", $renderer, 'the page links land on the thread');
 	pg_assert_contains('pg_comment_reply_to(', $renderer, '?reply_to= is checked before it fills the form');
 
 	foreach (array('frontend.src.js', 'frontend.min.js') as $file) {

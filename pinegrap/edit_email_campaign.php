@@ -28,6 +28,10 @@ validate_email_access($user);
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile): a "not found" screen instead
 // of a half-empty form and PHP notices from the unchecked row below.
+// Every read and write below uses this one id, the one the creator check
+// was made on: $_REQUEST takes a cookie over the query and the form where
+// request_order is empty, so a check on the request and a save by the posted id
+// could name two campaigns.
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM email_campaigns WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
@@ -40,7 +44,7 @@ if ($user['role'] == 3) {
         "SELECT created_user_id
         FROM email_campaigns
         WHERE id = ?";
-    $result = db_q($query, array((string) $_REQUEST['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $created_user_id = $row['created_user_id'];
     
@@ -80,7 +84,7 @@ if (!$_POST) {
         LEFT JOIN orders ON email_campaigns.order_id = orders.id
         LEFT JOIN user ON user.user_id = email_campaigns.created_user_id
         WHERE email_campaigns.id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     
     $type = $row['type'];
@@ -113,7 +117,7 @@ if (!$_POST) {
     // if e-mail campaign job is off and e-mail campaign status is ready, then prepare to output button bar with send campaign button
     if ((email_campaign_job_enabled() == false) && ($status == 'ready')) {
         $output_button_bar = pg_screen_toolbar(array(
-            'secondary' => '<a class="btn btn-sm btn-text theme-secondary" href="send_email_campaign.php?id=' . h($_GET['id']) . get_token_query_string_field() . '" onclick="window.open(\'send_email_campaign.php?id=' . h($_GET['id']) . get_token_query_string_field() . '\', \'\', \'width=450, height=350, resizable=1, scrollbars=0\'); return false;"><i class="bi bi-send me-1" aria-hidden="true"></i>' . lang('Send Campaign') . '</a>',
+            'secondary' => '<a class="btn btn-sm btn-text theme-secondary" href="send_email_campaign.php?id=' . $id . get_token_query_string_field() . '" onclick="window.open(\'send_email_campaign.php?id=' . $id . get_token_query_string_field() . '\', \'\', \'width=450, height=350, resizable=1, scrollbars=0\'); return false;"><i class="bi bi-send me-1" aria-hidden="true"></i>' . lang('Send Campaign') . '</a>',
         ));
     }
     
@@ -133,7 +137,7 @@ if (!$_POST) {
                 ' . get_token_field() . '
                 <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
-                <input type="hidden" name="id" value="' . h($_GET['id']) . '">';
+                <input type="hidden" name="id" value="' . $id . '">';
         
         $ready_status = '';
         $paused_status = '';
@@ -221,13 +225,13 @@ if (!$_POST) {
     
     // get total number of recipients
     $query = "SELECT COUNT(*) FROM email_recipients WHERE email_campaign_id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_row($result);
     $number_of_email_recipients = $row[0];
     
     // get total number of complete recipients
     $query = "SELECT COUNT(*) FROM email_recipients WHERE (email_campaign_id = ?) AND (complete = '1')";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_row($result);
     $number_of_completed_email_recipients = $row[0];
     
@@ -247,7 +251,7 @@ if (!$_POST) {
             "SELECT COUNT(*)
             FROM email_recipients
             WHERE
-                (email_campaign_id = '" . e($_GET['id']) . "')
+                (email_campaign_id = '" . $id . "')
                 AND (failed = '1')");
 
         if ($number_of_failed_email_recipients > 0) {
@@ -256,7 +260,7 @@ if (!$_POST) {
 
         // The stored reason of the deliveries still waiting or given up, so
         // the sender learns what to fix (often the mail server settings).
-        $delivery_problem = pg_email_campaign_delivery_problem($_GET['id']);
+        $delivery_problem = pg_email_campaign_delivery_problem($id);
         $problem_line = pg_email_campaign_problem_line($delivery_problem['error'], $delivery_problem['count']);
 
         if ($problem_line !== '') {
@@ -277,7 +281,7 @@ if (!$_POST) {
         'mode'    => $readonly ? 'read' : 'edit',
         'kind'    => pg_campaign_content_kind($format, $page_id),
         'subject' => $subject,
-        'preview' => ($format == 'html') ? 'view_email_campaign.php?id=' . (int) $_GET['id'] : '',
+        'preview' => ($format == 'html') ? 'view_email_campaign.php?id=' . $id : '',
     );
 
     if ($content['kind'] === 'text') {
@@ -318,7 +322,7 @@ if (!$_POST) {
                 LEFT JOIN contact_groups ON contact_groups_email_campaigns_xref.contact_group_id = contact_groups.id
                 WHERE contact_groups_email_campaigns_xref.email_campaign_id = ?
                 ORDER BY contact_groups.name ASC";
-            $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+            $result = db_q($query, array((string) $id)) or output_error('Query failed.');
             
             $output_included_contact_groups = '';
             $output_excluded_contact_groups = '';
@@ -358,7 +362,7 @@ if (!$_POST) {
             
             // get entered e-mail address
             $query = "SELECT email_address FROM email_recipients WHERE (email_campaign_id = ?) AND (contact_id = '0')";
-            $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+            $result = db_q($query, array((string) $id)) or output_error('Query failed.');
             
             // if an entered e-mail address was found, then prepare to output it
             if (mysqli_num_rows($result) > 0) {
@@ -392,7 +396,7 @@ if (!$_POST) {
             break;
         
         case 'automatic':
-            $to_email_address = db_value("SELECT email_address FROM email_recipients WHERE email_campaign_id = '" . escape($_GET['id']) . "'");
+            $to_email_address = db_value("SELECT email_address FROM email_recipients WHERE email_campaign_id = '" . $id . "'");
 
             $output_to_rows = pg_email_campaign_card(
                 lang('E-Mail Message To'),
@@ -481,7 +485,7 @@ if (!$_POST) {
             page_id
         FROM email_campaigns
         WHERE id = ?";
-    $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     
     $type = $row['type'];
@@ -615,7 +619,7 @@ if (!$_POST) {
             purpose = '" . e($new_purpose) . "',
             last_modified_user_id = '" . $user['id'] . "',
             last_modified_timestamp = UNIX_TIMESTAMP()
-        WHERE id = '" . escape($_POST['id'] ?? '') . "'";
+        WHERE id = '" . $id . "'";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
     
     log_activity(lang(array('string'=>'campaign (subject: {var:1}) was modified','vars'=>$subject)), $_SESSION['sessionusername']);
@@ -634,7 +638,7 @@ if (!$_POST) {
         if (function_exists('waf_rate_exceeded') && waf_rate_exceeded('campaign_test|' . (int) $user['id'], 'campaign_test', pg_campaign_test_hourly_limit(), 3600)) {
             $edit_liveform->add_warning(lang(array('string' => 'The test was not sent: a user may send {var:1} tests an hour. The campaign was saved.', 'vars' => array(pg_campaign_test_hourly_limit()))));
         } else {
-            $test_campaign = db_item("SELECT subject, body, format, purpose, from_name, from_email_address, reply_email_address FROM email_campaigns WHERE id = '" . (int) $_POST['id'] . "'");
+            $test_campaign = db_item("SELECT subject, body, format, purpose, from_name, from_email_address, reply_email_address FROM email_campaigns WHERE id = '" . $id . "'");
             $test_result = is_array($test_campaign) ? pg_campaign_test_send($test_campaign, $test_addresses, (int) $user['id']) : array('sent' => 0, 'failed' => $test_addresses);
 
             if ($test_result['sent'] > 0) {
@@ -649,7 +653,7 @@ if (!$_POST) {
             }
         }
 
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . (int) $_POST['id']);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
 
@@ -657,7 +661,7 @@ if (!$_POST) {
     if ($took_design) {
         $edit_liveform = new liveform('edit_email_campaign');
         $edit_liveform->add_notice(lang('The design was taken again; the e-mail below is what will be sent.'));
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . (int) $_POST['id']);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
 

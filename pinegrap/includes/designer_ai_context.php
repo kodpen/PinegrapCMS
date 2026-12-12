@@ -80,8 +80,31 @@ function pg_design_ai_context_tool_kind($name)
 }
 
 /**
+ * The tokens of the page's conversation inside a brief: its data block
+ * (pg_design_ai_work_brief()), counted as Conversation, not as a page read.
+ * Pure.
+ *
+ * @param string $text
+ * @return int
+ */
+function pg_design_ai_context_talk_tokens($text)
+{
+    $name = defined('PG_DESIGN_AI_TALK_BLOCK') ? PG_DESIGN_AI_TALK_BLOCK : 'conversation';
+    $text = is_string($text) ? $text : '';
+    $start = strpos($text, '<<<' . $name . '>>>');
+    $end = ($start === false) ? false : strpos($text, '<<<end ' . $name . '>>>', $start);
+
+    if ($end === false) {
+        return 0;
+    }
+
+    return pg_design_ai_context_tokens(substr($text, $start, $end - $start + strlen('<<<end ' . $name . '>>>')));
+}
+
+/**
  * A conversation's tokens by kind. The first person message is the brief
- * that carries the page, so it counts as a page read; the tools' own
+ * that carries the page, so it counts as a page read, but for the page's
+ * conversation it carries, which counts as Conversation; the tools' own
  * definitions and the calls' arguments count as tools. Pure.
  *
  * @param array[] $messages chat messages (role, content, tool_calls, tool_call_id)
@@ -113,7 +136,9 @@ function pg_design_ai_context_measure($messages, $tools = 0)
             $out[pg_design_ai_context_tool_kind($names[(string) ($message['tool_call_id'] ?? '')] ?? '')] += $tokens;
         } elseif (($role === 'user') && !$brief) {
             $brief = true;
-            $out['pages'] += $tokens;
+            $talk = min($tokens, pg_design_ai_context_talk_tokens($message['content'] ?? ''));
+            $out['conversation'] += $talk;
+            $out['pages'] += $tokens - $talk;
         } else {
             $out['conversation'] += $tokens;
         }
@@ -249,7 +274,8 @@ function pg_design_ai_context_step($row, $state)
 
 /**
  * Context of a Claude request: the brief it reads and the person's words,
- * written when Claude takes the brief.
+ * written when Claude takes the brief. The page's conversation in the brief
+ * counts as Conversation, as for Pinegrap AI.
  *
  * @param array  $row
  * @param string $brief
@@ -260,9 +286,10 @@ function pg_design_ai_context_brief($row, $brief)
         return;
     }
 
+    $talk = min(pg_design_ai_context_tokens($brief), pg_design_ai_context_talk_tokens((string) $brief));
     $kinds = array(
-        'conversation' => pg_design_ai_context_tokens((string) $row['note_text']),
-        'pages'        => pg_design_ai_context_tokens($brief),
+        'conversation' => pg_design_ai_context_tokens((string) $row['note_text']) + $talk,
+        'pages'        => pg_design_ai_context_tokens($brief) - $talk,
         'recipes'      => 0,
         'tools'        => 0,
     );

@@ -96,3 +96,34 @@ function test_products_mass_assign_barcodes_says_when_none_was_assigned()
 	pg_assert_contains("lang('No barcode was assigned: a product that already has a barcode keeps it.')", $case, 'the message');
 	pg_assert_contains('} elseif ($product_ids) {', $case, 'when nothing was assigned');
 }
+
+// A bundle's stock and a summed price are worked out from its contents, so
+// Change Selected does not write or count either: the bundle refresh put the
+// written value back while the notice said the stock or price had changed.
+function test_products_mass_bundle_skips()
+{
+	$summed = array('bundle' => '1', 'bundle_pricing' => 'sum');
+	$fixed = array('bundle' => '1', 'bundle_pricing' => 'fixed');
+	$plain = array('bundle' => '0', 'bundle_pricing' => 'sum');
+
+	pg_assert_same(array('price' => true, 'quantity' => true), pg_products_mass_bundle_skips($summed, true, true), 'summed bundle: neither');
+	pg_assert_same(array('price' => false, 'quantity' => true), pg_products_mass_bundle_skips($fixed, true, true), 'fixed-price bundle takes a price');
+	pg_assert_same(array('price' => false, 'quantity' => false), pg_products_mass_bundle_skips($plain, true, true), 'not a bundle');
+	pg_assert_same(array('price' => false, 'quantity' => false), pg_products_mass_bundle_skips($summed, false, false), 'nothing asked');
+	pg_assert_same(array('price' => false, 'quantity' => false), pg_products_mass_bundle_skips(null, true, true), 'no row (before the upgrade)');
+}
+
+// Change Selected reads the bundle row once, skips what the refresh would put
+// back and says why, and a stock change refused at a location is not counted
+// as an update when nothing else was asked.
+function test_products_mass_change_bundle_and_location_refusals()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+
+	pg_assert_contains('pg_products_mass_bundle_skips(', $screen, 'the bundle rule');
+	pg_assert_contains("lang('A bundle priced as the sum of its products takes no price of its own.')", $screen, 'says why the price stayed');
+	pg_assert_contains("lang('This product is a bundle: its stock follows the products in it. Change their stock instead.')", $screen, 'says why the stock stayed');
+	pg_assert_contains("\$location_result['error'] === 'too_many'", $screen, 'the location refusal');
+	pg_assert_contains('$location_refused_only', $screen, 'not counted when it was the only change');
+	pg_assert_contains('$number_of_quantity_changed_products > 0', $screen, 'stock quantity changed only when a count was written');
+}

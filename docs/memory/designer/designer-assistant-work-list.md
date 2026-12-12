@@ -24,7 +24,7 @@ description: The work's list of a request in the Studio's Assistant tab (SA2): a
 - Files are not swept yet; one is a few kilobytes.
 
 ## What is a new request told?
-- `pg_design_ai_work_brief()` goes before the brief, for Pinegrap AI (`pg_design_ai_start()`) and Claude (`ws_ai_briefing()`): the lists of the page's last 3 closed requests, and for "Go on" the list and transcript before the stop, each in a data block. Changes made with page tools before a stop were never kept as proposals, so it is told to make those again.
+- `pg_design_ai_work_brief()` goes before the brief, for Pinegrap AI (`pg_design_ai_start()`) and Claude (`ws_ai_briefing()`): the page's conversation (`assistant-page-conversation.md`), and for "Go on" the list and transcript before the stop, each in a data block. Changes made with page tools before a stop were never kept as proposals, so it is told to make those again.
 - The system prompt did not change; its hash test stays.
 
 ## Where are the tests?

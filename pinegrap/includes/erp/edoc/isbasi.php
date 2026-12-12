@@ -58,6 +58,7 @@ function erp_edoc_isbasi_info()
 {
     return array(
         'label' => 'Logo İşbaşı',
+        'line' => lang('Cloud pre-accounting by Logo; needs an İşbaşı subscription and an API key from Logo support.'),
         'description' => lang('Cloud pre-accounting by Logo. e-Invoice and e-Archive through the İşbaşı API; the store needs an İşbaşı subscription and an API key issued by Logo support.'),
         'docs_url' => 'https://developers.isbasi.com/',
         'capabilities' => array('einvoice', 'earchive', 'inbox', 'accounts', 'ubl'),

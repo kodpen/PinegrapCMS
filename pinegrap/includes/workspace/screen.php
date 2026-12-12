@@ -313,7 +313,6 @@ function ws_js_strings()
         'tr_files'               => lang('Files'),
         'tr_cover'               => lang('Cover'),
         'tr_use_cover'           => lang('Use as cover'),
-        'tr_add_file'            => lang('Add a file'),
         // The task menu's cover and labels rows, the cover box and its toast
         // (workspace_task_cover.js), the Board card's "⋯".
         'cv_add'                 => lang('Add a cover…'),
@@ -329,11 +328,17 @@ function ws_js_strings()
         'cv_hidden'              => lang('Covers are hidden: Filter › Show covers'),
         'cv_not_picture'         => lang('Choose a picture: jpg, png, gif, webp or avif.'),
         'cv_more'                => ws_js_template('More actions for {var:1}', 1),
+        'cv_drop_cover'          => lang('Drop to make it the cover'),
+        'cv_drop_file'           => lang('Drop to add the file'),
+        'cv_file_added'          => ws_js_template('File added to {var:1}', 1),
+        'cv_files_added'         => ws_js_template('Files added to {var:1}', 1),
+        'cv_undo'                => lang('Undo'),
         // The menu's verb; the shared lang('Open') is the state word.
         'tr_file_open'           => lang('Open it'),
         'tr_file_menu'           => ws_js_template('What to do with {var:1}', 1),
-        'tr_no_assistant'        => lang('Not handed to an assistant'),
-        'tr_no_description'      => lang('No description'),
+        'tr_add_description'     => lang('Add a description…'),
+        'tr_write_note'          => lang('Write a note…'),
+        'tr_show_all'            => ws_js_template('Show all {var:1}', 1),
         'tr_part_of'             => ws_js_template('Part of {var:1}', 1),
         'tr_prev_month'          => lang('Previous month'),
         'tr_remind'              => lang('Remind'),
@@ -342,7 +347,6 @@ function ws_js_strings()
         'tr_search_people'       => lang('Search people'),
         'tr_status'              => lang('Status'),
         'tr_title_hint'          => lang('Enter saves · Esc gives up'),
-        'tr_waiting_for'         => ws_js_template('Waiting for {var:1}', 1),
         'mt_later'               => lang('Later'),
         'mt_no_date'             => lang('No date'),
         // My Tasks' group of the tasks that hold a notification, and the

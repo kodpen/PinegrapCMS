@@ -1,12 +1,12 @@
 ---
 name: workspace-task-files-card
-description: The task drawer's "Files" cards (BD7): the binned file left out, the name as sent, the size line with "Cover", the "⋯" menu with its tick at the right, "Add a file", a message deleted for everyone
+description: The task page's "Files" tiles (BD7, TL2): the binned file left out, the name as sent, "Cover" on the cover's tile, the "⋯" menu with its tick at the right, "Add", a message deleted for everyone
 module: ws_task_files
 ---
 
-## What does the fold row "Files" show?
-- Before "Tagged records", with the count: file cards two a row (one at 575.98 px and under), a 44 px picture or the extension tile with a 10 px corner, the name (a link, ellipsis and `title`), the size line (`filesPart()` in `workspace_task_read.js`).
-- The cover shown is named quietly in the size line: an image icon and "Cover · 1.2 MB"; no pill, no coloured border. Before #13208 a blue pill beside the name and a blue card border took the name's room at 1440 px.
+## What does "Files" show?
+- A part of the task page, drawn only when the task holds a file (`workspace-task-page-under-chips.md`): a line of tiles 104 by 78 px that scrolls sideways (`fileTiles()`, `fileCard()` in `workspace_task_read.js`). A picture fills its tile; another file shows its icon and its name with an ellipsis and `title`. The cover's tile comes first and carries a dark "Cover" pill.
+- Before TL2 (plan `workspace-task-window-look`) the files were cards two a row in a fold row, the cover named in a size line; the tiles carry no size.
 
 ## Which files are listed, and by what name?
 - A file in the Recycle Bin (its folder is the bin or inside it, `pg_recycle_bin_folder_ids()`) is left out of "Files", the paper clip and the cover choice, and is back on restore (`ws_task_files_alive()`, pure). Before #13208 a binned file stayed listed under its "pgbin_" name and stayed the cover.
@@ -16,10 +16,10 @@ module: ws_task_files
 - "Use as cover" (pictures only, for who may change the task; a second press takes it off), "Open", "Download"; no separator.
 - "Use as cover" keeps its image icon at the left and wears the tick at the right when chosen (`tickEnd` of `ctxMenu()` in `workspace.js`, role `menuitemcheckbox`); without `tickEnd` the tick takes the icon's place, as in a set of choices.
 - "Open" reads "Open it" in English, `lang('Open it')` (Turkish "Aç"): the shared `lang('Open')` is the state word ("Açık"). Before #13208 it read "Dosyayı aç".
-- The "⋯" is 40 by 40 px at 575.98 px and under, a finger's target (28 px before #13208).
+- The "⋯" stands in the tile's top right corner, shown on hover and focus (always where nothing hovers), 36 by 36 px at 575.98 px and under.
 
 ## How is a file added?
-- "Add a file" (dashed, as high as a card) sends the file as the channel's writing box does (`ws_attach`, words `<#task:N>`, so the channel shows it), takes the `file_id` that `ws_attach` now answers and saves the task with `<#file:N>` added at the description's end. A task whose channel the reader cannot read offers no "Add a file".
+- "Add" at the heading's right (and the File tile of "Add to the task") sends the file as the channel's writing box does (`ws_attach`, words `<#task:N>`, so the channel shows it), takes the `file_id` that `ws_attach` now answers and saves the task with `<#file:N>` added at the description's end. A task whose channel the reader cannot read offers no "Add".
 
 ## What does deleting the file's message for everyone do to the task?
 - It takes only the message (`ws_message_delete()`): the task keeps the file, its `<#file:N>` tag and its cover; no task text is rewritten. Owner (2026-12-05): the task keeps the file (decisions part 58, PR 13459).

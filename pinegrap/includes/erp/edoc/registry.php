@@ -17,7 +17,7 @@
  * the API's module seam works (includes/api/modules.php): what is not defined
  * is not supported, and erp_edoc_supports() says so before anyone tries.
  *
- *   erp_edoc_<code>_info()                    label, description, docs, capabilities
+ *   erp_edoc_<code>_info()                    label, line, description, docs, capabilities
  *   erp_edoc_<code>_fields()                  the credentials the settings card asks for
  *   erp_edoc_<code>_ping($credentials)        can we reach the provider with these
  *   erp_edoc_<code>_check_taxpayer($vkn)      is this tax number an e-invoice user
@@ -234,6 +234,7 @@ function erp_edoc_info($code)
     return $info + array(
         'label' => ucfirst($code),
         'description' => '',
+        'line' => '',
         'docs_url' => '',
         'capabilities' => array(),
         'settings_note' => '',

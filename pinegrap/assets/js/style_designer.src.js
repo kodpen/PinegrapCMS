@@ -15224,19 +15224,59 @@ const StyleDesigner = (function () {
         return wrapper;
     }
 
-    // Twin of pg_sw_feature_off() (includes/fn/widgets_catalog.php): the
-    // badge text when the widget kind needs a site feature that is switched
-    // off (Site Settings › Features), '' when it draws.
-    var _SD_WIDGET_FEATURE = { calendar_view: 'calendars', calendar_event_view: 'calendars',
-                               catalog_listing: 'ecommerce', wishlist: 'ecommerce' };
-    function _sdWidgetFeatureOff(cfg) {
-        var feature = cfg ? _SD_WIDGET_FEATURE[cfg.regionType] : '';
+    // Twin of pg_sw_widget_features() (includes/fn/widgets_catalog.php): the
+    // system widget kinds that belong to a site feature, with that feature.
+    var _SD_WIDGET_FEATURE = {
+        calendar_view: 'calendars', calendar_event_view: 'calendars',
+        catalog_listing: 'ecommerce', wishlist: 'ecommerce',
+        shopping_cart: 'ecommerce', express_order: 'ecommerce',
+        cart_link: 'ecommerce', order_view: 'ecommerce',
+        billing_information: 'ecommerce', order_form: 'ecommerce',
+        order_preview: 'ecommerce', shipping_address_and_arrival: 'ecommerce',
+        shipping_method: 'ecommerce',
+        ad_region: 'ads',
+        account_invoices: 'erp',
+        affiliate_sign_up_form: 'affiliate_program'
+    };
+    // Twin of pg_sw_widget_feature_off(): the feature a widget kind belongs
+    // to while it is switched off (sdDesign.siteFlags), '' when it is on.
+    function _sdWidgetFeatureKeyOff(regionType) {
+        var feature = regionType ? (_SD_WIDGET_FEATURE[regionType] || '') : '';
         if (!feature) return '';
         var flags = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteFlags) ? sdDesign.siteFlags : null;
-        if (!flags || flags[feature] !== false) return '';
-        return feature === 'calendars'
-            ? _sdT('Off — turn Calendars on in Features')
-            : _sdT('Off — turn the shop on in Features');
+        return (flags && flags[feature] === false) ? feature : '';
+    }
+    // The canvas badge of a widget whose site feature is off, '' when it is on.
+    function _sdWidgetFeatureOff(cfg) {
+        var feature = cfg ? _sdWidgetFeatureKeyOff(cfg.regionType) : '';
+        if (feature === 'calendars') return _sdT('Off — turn Calendars on in Features');
+        if (feature === 'ecommerce') return _sdT('Off — turn the shop on in Features');
+        if (feature === 'ads')       return _sdT('Off — turn Ads on in Features');
+        if (feature === 'erp')       return _sdT('Off — turn the ERP on in Accounting');
+        if (feature === 'affiliate_program') return _sdT('Off — turn the affiliate program on in Ecommerce');
+        return '';
+    }
+    // The widget panel's amber line while the widget's site feature is off,
+    // with a link to the switch for a person who may open its settings
+    // (sdDesign.siteFlags.feature_links); '' while the feature is on.
+    function _sdWidgetFeatureOffLine(regionType) {
+        var feature = _sdWidgetFeatureKeyOff(regionType);
+        if (!feature) return '';
+        var text = {
+            calendars: _sdT('Calendars is off in Site Settings: this widget draws nothing until it is on.'),
+            ecommerce: _sdT('The shop is off in Site Settings: this widget draws nothing until it is on.'),
+            ads: _sdT('Ads is off in Site Settings: this widget draws nothing until it is on.'),
+            erp: _sdT('The ERP is off in Site Settings: this widget draws nothing until it is on.'),
+            affiliate_program: _sdT('The affiliate program is off in Site Settings: the form is drawn, but sending it ends on "The affiliate program is switched off."')
+        }[feature];
+        var links = (sdDesign.siteFlags && sdDesign.siteFlags.feature_links) || {};
+        var href = (typeof links[feature] === 'string') ? links[feature] : '';
+        return '<div class="sd-prop-row" style="margin-top:4px">' +
+                '<div class="sd-sw-feature-off" style="font-size:.72rem;color:#b45309;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);padding:5px 8px;border-radius:3px;line-height:1.4">' +
+                    '<span class="bi bi-exclamation-triangle-fill me-1"></span>' + esc(text) +
+                    (href ? ' <a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(_sdT('Open the setting')) + '</a>' : '') +
+                '</div>' +
+            '</div>';
     }
 
     // Mirror of functions.php `_pg_catalog_binding_disabled()`. Keep the two in
@@ -43454,6 +43494,7 @@ const StyleDesigner = (function () {
                 sect('bi-cpu', _sdT('System Widget'),
                     row(_sdT('Content type'), _regionTypeSel) +
                     _sourceRowsHtml +
+                    (_typeUnset ? '' : _sdWidgetFeatureOffLine(_regionType)) +
                     _sourceWarningHtml +
                     '<div class="sd-prop-row" style="margin-top:4px">' +
                         '<div style="font-size:.72rem;color:#888;line-height:1.4;padding:4px 0">' +

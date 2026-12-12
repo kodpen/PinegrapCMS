@@ -270,6 +270,18 @@ function pg_designer_screen_render($ctx)
     // links: administrators and designers.
     $sd_phone = ((int) $user['role'] <= 1) && $sd_proto_share;
 
+    // Where the switch of a system widget's site feature sits in Site
+    // Settings, for the categories this person may open: the widget's panel
+    // links its "is off" line there (pg_sw_feature_setting_links()).
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+    $sd_feature_links = array();
+    foreach (pg_sw_feature_setting_links(array_keys(pg_settings_categories_for($user))) as $sd_feature => $sd_feature_href) {
+        $sd_feature_links[$sd_feature] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $sd_feature_href;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
@@ -391,11 +403,16 @@ function pg_designer_screen_render($ctx)
             'payment_methods'      => function_exists('pg_civ_payment_method_rows') && pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) !== array(),
             // The most installments the checkout offers (the iyzico
             // gateway's setting, _eo_render_installment_box()), 0 when off.
-            // Features the calendar, catalog listing and Favourites widgets
-            // need: the site draws none of them while theirs is off
-            // (pg_sw_feature_off()), the canvas fades them.
+            // Features system widgets belong to (pg_sw_widget_features()):
+            // while one is off the site draws its widgets as nothing, and the
+            // canvas badges them and their panel says so.
             'calendars'            => (bool)(defined('CALENDARS') && CALENDARS),
             'ecommerce'            => (bool)(defined('ECOMMERCE') && ECOMMERCE),
+            'ads'                  => (bool)(defined('ADS') && ADS === true),
+            'erp'                  => (bool)(defined('ERP_ENABLED') && ERP_ENABLED),
+            'affiliate_program'    => (bool)(defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM),
+            // Where each of those features is switched on, for this person.
+            'feature_links'        => (object)$sd_feature_links,
             'installments'         => (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY === 'Iyzipay'
                 && defined('ECOMMERCE_IYZIPAY_INSTALLMENT') && (int)ECOMMERCE_IYZIPAY_INSTALLMENT >= 2) ? (int)ECOMMERCE_IYZIPAY_INSTALLMENT : 0,
         ),

@@ -7,7 +7,7 @@ description: Where ERP work lives, part 2: stock, accountant pack, period lock, 
 | Work | Files |
 |---|---|
 | Stock moves, cost | `stock.php`, `erp_stock.php` |
-| Accountant pack, link, monthly job | `accountant.php`, `erp_accountant*.php` |
+| Accountant screen (Accounting › Accountant), pack, link, monthly job | `erp_accountant.php`, `accountant.php`, `erp_accountant*.php`, `includes/fn/erp_accountant_access.php` |
 | Period lock | `lock.php` |
 | Expenses | `expenses.php`, `erp_expenses.php`, `add_erp_expense.php`, `edit_erp_expense.php`, `erp_expense_categories.php` |
 | Recurring expenses | `expense_recurring.php`, `erp_expense_recurring_job.php` |

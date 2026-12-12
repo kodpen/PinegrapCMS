@@ -89,6 +89,7 @@ function erp_edoc_parasut_info()
 {
     return array(
         'label' => 'Paraşüt',
+        'line' => lang('Cloud pre-accounting by Mikrogrup; needs a Paraşüt subscription with API access.'),
         'description' => lang('Cloud pre-accounting by Mikrogrup. e-Invoice and e-Archive through the Paraşüt API; the store needs a Paraşüt subscription with API access.'),
         'docs_url' => 'https://apidocs.parasut.com/',
         'capabilities' => array('einvoice', 'earchive', 'accounts'),
@@ -1076,7 +1077,7 @@ function erp_edoc_parasut_product_refusal($lines, $default = null)
 function erp_edoc_parasut_no_product_text($line)
 {
     return lang(array(
-        'string' => 'Line "{var:1}" has no Paraşüt product to go on. Enter the id of a generic service opened in Paraşüt as the default product/service on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration).',
+        'string' => 'Line "{var:1}" has no Paraşüt product to go on. Enter the id of a generic service opened in Paraşüt as the default product/service on the E-Invoice card of the accounting settings (Use Paraşüt).',
         'vars' => (string) ($line['description'] ?? ''),
     ));
 }

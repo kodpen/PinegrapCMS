@@ -5617,7 +5617,10 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('task' => ws_task_detail($viewer, $task), 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
 
         // "Use as cover" in the task drawer's "Files" (ws_task_files.php):
-        // the pressed picture, or none when it was the cover shown.
+        // the pressed picture, or none when it was the cover shown. With
+        // restore, the value given is stored as it is (a tagged picture, 0
+        // or -1), as POST /workspace/tasks/{id}/cover stores it: the Board's
+        // "Undo" after a file dropped on a card puts back the choice held.
         case 'ws_task_cover':
             $task = ws_task((int) ($request['task_id'] ?? 0));
 
@@ -5625,7 +5628,9 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_task_cover_set($viewer, $task, (int) ($request['file_id'] ?? 0));
+            $result = !empty($request['restore'])
+                ? ws_task_cover_restore($viewer, $task, (int) ($request['file_id'] ?? 0))
+                : ws_task_cover_set($viewer, $task, (int) ($request['file_id'] ?? 0));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);

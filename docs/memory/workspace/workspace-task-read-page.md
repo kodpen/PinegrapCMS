@@ -6,7 +6,7 @@ description: The task drawer's read page (TM3, TL1): value chips that save at on
 ## What does an opened task show?
 - The task drawer (`taskDrawer` in workspace.js, shared by every screen) draws an existing task as a page: `PGWsTaskRead.page()` in `workspace_task_read.js`, drawn in `workspace-task-read-drawing.md`.
 - Head: the number, the status control (a pill with a caret; its menu the five statuses, the channel's columns under each, the pill reading the column; "Open it again" first on a finished task), "Saved" after a save, the ⋯ menu (`taskMenu()`, "Duplicate" among it), Close. On a phone a Back arrow takes Close's place.
-- Then the top (`workspace-task-page-top.md`): the cover, the channel link with "Part of T-n" on a sub-task (`workspace-subtasks.md`), the label chips, the title changed in place (Enter saves, Esc gives up), the value chips and "Add"; then the description with its checklist, the parts folded (Files, Tagged records, Assistant, Time spent, Dependencies, Customer approval, the survey answer, Notes) and "Created by …".
+- Then the top (`workspace-task-page-top.md`): the cover, the channel link with "Part of T-n" on a sub-task (`workspace-subtasks.md`), the label chips, the title changed in place (Enter saves, Esc gives up), the value chips and "Add"; then the description, the parts that hold something, "Created by …" and the foot (`workspace-task-page-under-chips.md`).
 - Labels and field values save on their own, not through the form (`workspace-task-labels-screens.md`, `workspace-task-fields-screens.md`); "Files" and the cover: `workspace-task-files-cover.md`.
 - A task's channel is not changed. A reader who may not change the task gets no picker, "Add" or "Edit".
 
@@ -26,7 +26,7 @@ description: The task drawer's read page (TM3, TL1): value chips that save at on
 - `PGWsTaskRead.newForm()` rearranges the same form: Title, Description, Responsible people, Due beside Task priority, then "More" (Starts, due time, reminder, repeat, estimate, department, Post the card in, Tagged records). "More" starts open when the place it was opened from set one of those (`defaults`).
 
 ## Keys and phone?
-- Esc closes an open picker first, then the drawer; arrows move in a menu and by a day and a week in the month. Folds keep open while the same task is drawn again.
+- Esc closes an open picker first, then the drawer; arrows move in a menu and by a day and a week in the month. A part shown from "Add to the task" stays shown while the same task is drawn again.
 - At 575.98 px and under, pickers and "Add to the task" are bottom sheets with 44 px days and rows; chips are 36 px.
 
 ## Where are the styles and texts?

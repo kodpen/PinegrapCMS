@@ -85,22 +85,37 @@ function pg_design_file_form_access_card($folder_options, $options = array())
 
 /**
  * The Description card. A new upload has an empty one-row box; a stored
- * file shows its description in a taller box.
+ * file shows its description in a taller box. An edit screen passes the
+ * file's name: the card is then "Name and description", the File Name box
+ * first, so the two fields a person renames and describes sit together.
  *
- * @param string $description  The stored description ('' for a new upload)
- * @param bool   $compact      true for the one-row box of a new upload
+ * @param string      $description     The stored description ('' for a new upload)
+ * @param bool        $compact         true for the one-row box of a new upload
+ * @param string|null $name            The file's name for the File Name box; null draws none
+ * @param int         $name_maxlength  The name box's maxlength; 0 sets none
  * @return string
  */
-function pg_design_file_form_description_card($description = '', $compact = false)
+function pg_design_file_form_description_card($description = '', $compact = false, $name = null, $name_maxlength = 0)
 {
     $size = $compact ? ' rows="1"' : ' style="min-height:85px;"';
+    $title = lang('Description');
+    $name_row = '';
+
+    if ($name !== null) {
+        $title = lang('Name and description');
+        $name_row = '
+                                    <div class="col-12 my-3">
+                                        <label for="name" class="form-label">' . lang('File Name') . '</label>
+                                        <input value="' . h((string) $name) . '" type="text" name="name" id="name" class="form-control"' . (((int) $name_maxlength > 0) ? ' maxlength="' . (int) $name_maxlength . '"' : '') . '>
+                                    </div>';
+    }
 
     return '
-                            <div class="card my-7 ">
+                            <div class="card my-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Description') . '
+                                    ' . $title . '
                                 </h2>
-                                <div class="card-body">
+                                <div class="card-body">' . $name_row . '
                                     <div class="col-12 my-3">
                                         <label for="description" class="form-label">' . lang('File Description / Photo Gallery Caption') . '</label>
                                         <textarea class="form-control" id="description" name="description"' . $size . '>' . h($description) . '</textarea>

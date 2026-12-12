@@ -81,3 +81,18 @@ function test_membership_group_removal_reads_the_link_row()
 	pg_assert_true(strpos($source, 'SELECT contacts_contact_groups_xref.contact_id AS id') !== false, 'the removal reads the link row\'s contact id');
 	pg_assert_false(strpos($source, "\"SELECT contacts.id\n        FROM contacts_contact_groups_xref") !== false, 'not the joined contact\'s id');
 }
+
+function test_membership_warning_page_renders_without_a_request()
+{
+	$source = _membership_job_source();
+
+	// Run by cron the job has no request, so init.php defines no
+	// REQUEST_URL; a warning page holding a custom form (the starter
+	// footer's newsletter form) read it and stopped the job with a fatal
+	// error before any member was warned or removed from the group.
+	$guard = strpos($source, "if (!defined('REQUEST_URL')) {");
+	$render = strpos($source, 'get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID');
+
+	pg_assert_true($guard !== false, 'the job defines REQUEST_URL when no request did');
+	pg_assert_true(($guard !== false) && ($render !== false) && ($guard < $render), 'before the warning page is rendered');
+}
