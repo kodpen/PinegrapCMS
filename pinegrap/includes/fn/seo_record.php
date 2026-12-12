@@ -665,6 +665,101 @@ function pg_seo_record_analysis(array $row)
 }
 
 /**
+ * Which of the given forms show their records' SEO audit on the panel's
+ * screens (the Edit Submitted Form card, the Submitted Forms column): a
+ * content form (blog form, collection) and every form whose records the site
+ * map lists, as the pass audits exactly those. Pure.
+ *
+ * @param array $forms   form page ids
+ * @param array $content the content forms among them (pg_form_content_page_ids())
+ * @param array $listed  the forms with a record in the site map (pg_seo_record_listed_forms())
+ * @return int[] the forms that show it, in the given order
+ */
+function pg_seo_record_screen_forms(array $forms, array $content, array $listed)
+{
+    $show = array_flip(array_map('intval', array_merge($content, $listed)));
+    $out = array();
+
+    foreach ($forms as $form) {
+        $form = (int) $form;
+
+        if (($form > 0) && isset($show[$form]) && !in_array($form, $out, true)) {
+            $out[] = $form;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Does every one of the given forms show the SEO audit (the Submitted Forms
+ * column while the list is narrowed to them)? False for none. Pure.
+ *
+ * @param array $forms   form page ids
+ * @param array $content pg_form_content_page_ids()
+ * @param array $listed  pg_seo_record_listed_forms()
+ * @return bool
+ */
+function pg_seo_record_screen_every(array $forms, array $content, array $listed)
+{
+    $ids = array_unique(array_filter(array_map('intval', $forms), function ($id) {
+        return $id > 0;
+    }));
+
+    return $ids && (count(pg_seo_record_screen_forms($ids, $content, $listed)) === count($ids));
+}
+
+/**
+ * Which of the given forms have a record in the site map, read in one query.
+ * The pass keeps a seo_record row for exactly the records sitemap.xml lists
+ * (pg_seo_record_clean()), so a form is listed once the pass found one of
+ * its records there; building the site map itself is too slow for a screen.
+ *
+ * @param array $page_ids form page ids
+ * @return int[]
+ */
+function pg_seo_record_listed_forms(array $page_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $page_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!$ids || !pg_schema_has('seo_record')) {
+        return array();
+    }
+
+    $listed = array();
+
+    foreach ((array) db_items(
+        "SELECT DISTINCT forms.page_id
+        FROM seo_record
+        INNER JOIN forms ON forms.id = seo_record.submitted_form_id
+        WHERE forms.page_id IN (" . implode(',', $ids) . ")") as $row) {
+        $listed[] = (int) $row['page_id'];
+    }
+
+    return $listed;
+}
+
+/**
+ * Do the given forms all show their records' SEO audit on the panel's
+ * screens? Reads which are content forms and which the site map lists.
+ *
+ * @param array $page_ids form page ids
+ * @return bool
+ */
+function pg_seo_record_screen_shows(array $page_ids)
+{
+    if (!$page_ids || !pg_schema_has('seo_record')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    return pg_seo_record_screen_every($page_ids, pg_form_content_page_ids($page_ids), pg_seo_record_listed_forms($page_ids));
+}
+
+/**
  * The Submitted Forms list narrowed to the given forms (the dashboard's
  * Records row): their page ids, joined with commas, as the form picklist
  * keeps a pick of several pages. Pure.

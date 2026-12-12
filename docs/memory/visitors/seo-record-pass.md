@@ -4,7 +4,7 @@ description: SEO pass over public records (blog posts, collections): which recor
 ---
 
 ## Which records are audited?
-- Exactly those sitemap.xml lists under their own address (`sitemap-listed-pages.md`): `get_sitemap_info($records)` hands them back by id with the record page that shows them, so the rule is one. A record behind a sign-in, on a noindex page or in a viewer-filtered list is never audited.
+- Exactly those sitemap.xml lists under their own address, of any form (the screens follow, `seo-record-screen-forms.md`) (`sitemap-listed-pages.md`): `get_sitemap_info($records)` hands them back by id with the record page that shows them, so the rule is one. A record behind a sign-in, on a noindex page or in a viewer-filtered list is never audited.
 - Each is rendered at its own address on its record page as a signed-out visitor: a designed page through `?r=<reference code>`, a legacy form item view with the record as its `form_id` property. A legacy record page with submitter security on is not rendered.
 
 ## Who runs it, and in what order?

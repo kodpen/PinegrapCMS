@@ -1447,10 +1447,12 @@ function pg_submitted_form_list_source($user, $params)
         $columns = pg_submitted_form_list_vote_columns($columns);
     }
 
-    // Narrowed to content forms, each record's own SEO score
+    // Narrowed to forms whose records are audited (content forms and forms
+    // the site map lists), each record's own SEO score
     // (includes/fn/seo_record.php) beside the form's name, as the Pages
     // list has it; a click opens its analysis in the Details panel.
-    $seo = (pg_schema_has('seo_record') && pg_submitted_form_list_content_only($state));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+    $seo = pg_seo_record_screen_shows((array) pg_submitted_form_list_reply_forms($state));
     $tables = $filter['tables'];
 
     if ($seo) {

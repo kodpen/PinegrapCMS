@@ -5,7 +5,8 @@ module: seo_record
 ---
 
 ## Which screens show a record's SEO audit?
-- Only records of a content form (blog form, collection: `pg_form_content_page_ids()`); a form visitors only submit shows none. Scores come from `seo_record` (`seo-record-audit-rows.md`), written by the pass (`seo-record-pass.md`). Plan `record-pages-measured`, step RP6.
+- Records of a content form and of every form whose records the site map lists (`seo-record-screen-forms.md`); any other form shows none.
+- Scores: `seo_record` (`seo-record-audit-rows.md`), written by the pass. Plan `record-pages-measured`, step RP6.
 
 ## What does Edit Submitted Form show?
 - A "Search Engine Optimization" card in the status column after Summary: `pg_seo_record_panel()` (`includes/fn/seo_record.php`), the shared `pg_seo_render_checklist()` with the score bar, the four group rows, the Content & Meta lines, the HTML Structure issue list and the run button.
@@ -20,7 +21,7 @@ module: seo_record
 - `get_seo_analysis.php` for a record answers the checklist only, behind the edit screen's gate (manager or above, or `manage_forms` with edit access to the form's folder), with the badge and bar templates (`pg_seo_render_fresh_indicators()` takes `record`).
 
 ## What does the Submitted Forms list show?
-- Narrowed to content forms only (`pg_submitted_form_list_content_only()`), an SEO column after Custom Form: `pg_list_table_seo_column('seo_record.seo_score')` and `pg_list_table_seo_cell('record', …)`, a LEFT JOIN of `seo_record`; a click loads the analysis into the Details panel (`ui/list-seo-details.md`); the screen prints `pg_seo_render_run_script()` then. Sorts in the driver; the kept sort of the screen does not name it.
+- Narrowed (the form pick or a page pick) to forms that all show it (`pg_seo_record_screen_shows()`), an SEO column after Custom Form: `pg_list_table_seo_column('seo_record.seo_score')` and `pg_list_table_seo_cell('record', …)`, a LEFT JOIN of `seo_record`; a click loads the analysis into the Details panel (`ui/list-seo-details.md`); the screen prints `pg_seo_render_run_script()` then. Sorts in the driver; the kept sort of the screen does not name it.
 
 ## What does the dashboard SEO health card count?
 - The average is over the scored pages and the scored records (`pg_seo_record_summary()`); the line under it reads "average score of N pages and records" while a record is scored.
