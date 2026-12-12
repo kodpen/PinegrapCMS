@@ -499,7 +499,8 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         $text = $field($record, 'buy_price');
         $buy = (($pricing === null) || ($text === '')) ? null : pg_supplier_feed_parse_amount($text, 2);
 
-        if ($buy === null) {
+        // 0 is a supplier's placeholder, no buy price, as the pull reads it.
+        if (($buy === null) || ($buy === 0)) {
             return $unpriced;
         }
 
