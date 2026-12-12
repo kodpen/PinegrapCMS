@@ -1,0 +1,616 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Page Design Studio - the Assistant's draw_picture: a picture for a
+ * picture place of the page, made as an Artifact Canvas document.
+ *
+ * The tool builds a canvas of the place's size: a chosen or attached file
+ * as its picture, covering the board, or a plain background, then the text
+ * and shape layers the model gives, each made as an agent's canvas write
+ * makes it (ws_canvas_write_layer()). The server draws it where its Imagick
+ * draws every part (includes/fn/image_draw.php); otherwise the file keeps a
+ * blank picture and the document is marked pending, and the person's own
+ * browser draws it with the editor's renderer when the card shows it
+ * (pg_design_ai_picture_take()). The PNG is a new file in the design's
+ * folder, its document kept as the file's newest version (source agent),
+ * so it opens in the Artifact Canvas with its layers and its texts enter
+ * the site's translation as any canvas picture's do.
+ *
+ * Nothing on the page changes: the tool's proposal sets the place's src to
+ * the file (an update operation), and "Place" on the card applies it.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Erdal Güral. All rights reserved.
+ * @license     Proprietary, see license-editors.txt
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most text and shape layers one picture takes. */
+define('PG_DESIGN_AI_PICTURE_LAYERS', 12);
+
+/** The shortest and longest side of a picture, in pixels. */
+define('PG_DESIGN_AI_PICTURE_SIDE_MIN', 16);
+define('PG_DESIGN_AI_PICTURE_SIDE_MAX', 4000);
+
+/** The size of a place that names none. */
+define('PG_DESIGN_AI_PICTURE_WIDTH', 1200);
+define('PG_DESIGN_AI_PICTURE_HEIGHT', 600);
+
+/**
+ * The tool, in the chat API's function format.
+ *
+ * @return array
+ */
+function pg_design_ai_picture_tool()
+{
+    $layer = array('type' => 'object', 'properties' => (object) array(
+        'type'   => array('type' => 'string', 'enum' => array('text', 'shape')),
+        'text'   => array('type' => 'string'),
+        'preset' => array('type' => 'string', 'enum' => array('heading', 'subheading', 'body')),
+        'shape'  => array('type' => 'string', 'enum' => array('rectangle', 'ellipse', 'line')),
+        'x'      => array('type' => 'number'),
+        'y'      => array('type' => 'number'),
+        'w'      => array('type' => 'number'),
+        'h'      => array('type' => 'number'),
+        'size'   => array('type' => 'number', 'description' => 'A text\'s size in pixels.'),
+        'weight' => array('type' => 'number'),
+        'align'  => array('type' => 'string', 'enum' => array('left', 'center', 'right')),
+        'font'   => array('type' => 'string', 'description' => 'sans, serif, display, hand, mono or a font family.'),
+        'color'  => array('type' => 'string', 'description' => '#rrggbb'),
+        'fill'   => array('type' => 'string', 'enum' => array('solid', 'none')),
+        'opacity' => array('type' => 'number'),
+    ), 'required' => array('type'));
+
+    return array('type' => 'function', 'function' => array(
+        'name'        => 'draw_picture',
+        'description' => 'Draw a picture for a picture element of the page in the Artifact Canvas: a file (attached or chosen) or a background colour, with text and shapes over it. It is saved in the design\'s folder; the proposal puts it in the element.',
+        'parameters'  => array('type' => 'object', 'properties' => (object) array(
+            'page_id'    => array('type' => 'integer', 'description' => 'The page id.'),
+            'node'       => array('type' => 'string', 'description' => 'The data-pg id of the picture element.'),
+            'file'       => array('type' => 'string', 'description' => 'The picture under the layers: a file id or its address; empty for a background colour alone.'),
+            'background' => array('type' => 'string', 'description' => '#rrggbb, when there is no file.'),
+            'width'      => array('type' => 'integer', 'description' => 'Pixels; the element\'s own width when left out.'),
+            'height'     => array('type' => 'integer'),
+            'layers'     => array('type' => 'array', 'items' => $layer, 'description' => 'From back to front; x and y are the top left corner, a layer without them is centred.'),
+            'alt'        => array('type' => 'string', 'description' => 'What the picture shows, for people who cannot see it.'),
+            'name'       => array('type' => 'string', 'description' => 'The file\'s name.'),
+        ), 'required' => array('page_id', 'node')),
+    ));
+}
+
+/**
+ * A side of the picture: the asked number, else the place's own (a
+ * number of pixels such as 1200 or "1200px"), else the default. Pure.
+ *
+ * @param mixed $asked
+ * @param mixed $own
+ * @param int   $default
+ * @return int|null null when the asked side is out of range
+ */
+function pg_design_ai_picture_side($asked, $own, $default)
+{
+    if (($asked !== null) && ($asked !== '')) {
+        if (!is_numeric($asked) || ((int) $asked < PG_DESIGN_AI_PICTURE_SIDE_MIN) || ((int) $asked > PG_DESIGN_AI_PICTURE_SIDE_MAX)) {
+            return null;
+        }
+
+        return (int) $asked;
+    }
+
+    if (is_scalar($own) && preg_match('/^\s*(\d{2,4})\s*(px)?\s*$/i', (string) $own, $m)) {
+        $side = (int) $m[1];
+
+        if (($side >= PG_DESIGN_AI_PICTURE_SIDE_MIN) && ($side <= PG_DESIGN_AI_PICTURE_SIDE_MAX)) {
+            return $side;
+        }
+    }
+
+    return (int) $default;
+}
+
+/**
+ * The picture layer that covers the board with a file, centred and cut as
+ * a cover picture is. Pure.
+ *
+ * @param array $base id, url, width, height, name
+ * @param int   $bw
+ * @param int   $bh
+ * @return array
+ */
+function pg_design_ai_picture_cover($base, $bw, $bh)
+{
+    $fw = max(1, (int) $base['width']);
+    $fh = max(1, (int) $base['height']);
+    $k = max($bw / $fw, $bh / $fh);
+    $round = function ($n) {
+        return floor($n * 100 + 0.5) / 100;
+    };
+    $w = $round($fw * $k);
+    $h = $round($fh * $k);
+
+    return array('type' => 'image', 'src' => (string) $base['url'], 'fileId' => (int) $base['id'], 'fileName' => (string) $base['name'],
+        'x' => $round(($bw - $w) / 2), 'y' => $round(($bh - $h) / 2), 'w' => $w, 'h' => $h, 'rot' => 0, 'opacity' => 1);
+}
+
+/**
+ * Why a layer of the tool was refused, in words a model reads, from the
+ * code ws_canvas_write_layer() answers. Pure.
+ *
+ * @param int    $index
+ * @param string $code
+ * @return string
+ */
+function pg_design_ai_picture_layer_error($index, $code)
+{
+    $why = array(
+        'type'   => 'type is text or shape',
+        'text'   => 'a text layer takes text, 1-2000 letters',
+        'box'    => 'x and y are numbers',
+        'shape'  => 'shape is rectangle, ellipse or line',
+        'line'   => 'a line takes x1, y1, x2 and y2',
+        'color'  => 'a colour is #rrggbb',
+        'preset' => 'preset is heading, subheading or body',
+        'font'   => 'that font is not offered; use sans, serif, display, hand or mono',
+    );
+
+    return 'layers[' . (int) $index . ']: ' . (isset($why[$code]) ? $why[$code] : 'a field is not one of the layer\'s, or its value is out of range') . '. Nothing was drawn.';
+}
+
+/**
+ * A rectangle's or an ellipse's own w and h, which the layer writer leaves
+ * at a third of the board; a layer given no x or y is centred again on
+ * them. Any other layer as it is. Pure.
+ *
+ * @param array $layer ws_canvas_write_layer()
+ * @param array $op
+ * @param int   $bw
+ * @param int   $bh
+ * @return array|null null when a side is no number above 0
+ */
+function pg_design_ai_picture_box($layer, $op, $bw, $bh)
+{
+    if (!in_array($layer['type'] ?? '', array('rect', 'ellipse'), true)) {
+        return $layer;
+    }
+
+    foreach (array('w', 'h') as $key) {
+        if (!array_key_exists($key, $op)) {
+            continue;
+        }
+
+        if ((!is_int($op[$key]) && !is_float($op[$key])) || ($op[$key] <= 0) || ($op[$key] > 100000)) {
+            return null;
+        }
+
+        $layer[$key] = $op[$key] + 0;
+    }
+
+    if (!array_key_exists('x', $op)) {
+        $layer['x'] = floor(($bw - $layer['w']) / 2 * 100 + 0.5) / 100;
+    }
+
+    if (!array_key_exists('y', $op)) {
+        $layer['y'] = floor(($bh - $layer['h']) / 2 * 100 + 0.5) / 100;
+    }
+
+    return $layer;
+}
+
+/**
+ * The canvas document of a picture: the board, the file under it or the
+ * background, then each layer as an agent's canvas write makes it. Pure
+ * but for the layer writer's font catalogue, which is passed in.
+ *
+ * @param int        $bw
+ * @param int        $bh
+ * @param string     $background #rrggbb
+ * @param array|null $base       id, url, width, height, name
+ * @param mixed      $layers     the tool's layers
+ * @param array      $catalog    lower case family => family (the Google
+ *                               catalogue and the site's fonts)
+ * @return array error ('' or why not), doc (arrays), texts (how many)
+ */
+function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalog)
+{
+    $fail = function ($error) {
+        return array('error' => $error, 'doc' => null, 'texts' => 0);
+    };
+
+    if (!preg_match('/^#[0-9a-f]{6}$/i', (string) $background)) {
+        return $fail('background is a colour such as #ffffff. Nothing was drawn.');
+    }
+
+    if (($layers !== null) && !is_array($layers)) {
+        return $fail('layers is a list. Nothing was drawn.');
+    }
+
+    $layers = array_values((array) $layers);
+
+    if (count($layers) > PG_DESIGN_AI_PICTURE_LAYERS) {
+        return $fail('A picture takes at most ' . PG_DESIGN_AI_PICTURE_LAYERS . ' layers. Nothing was drawn.');
+    }
+
+    $doc = array(
+        'v'        => 1,
+        'source'   => null,
+        'artboard' => array('width' => (int) $bw, 'height' => (int) $bh, 'background' => strtolower((string) $background)),
+        'geometry' => array('rot' => 0, 'flipX' => false, 'flipY' => false, 'straighten' => 0, 'crop' => null, 'cropShape' => 'rect', 'output' => null),
+        'adjust'   => new stdClass(),
+        'filter'   => 'none',
+        'frame'    => null,
+        'layers'   => array(),
+    );
+
+    if ($base) {
+        $doc['layers'][] = array('id' => 'l0', 'name' => 'Picture') + pg_design_ai_picture_cover($base, $bw, $bh);
+    }
+
+    $texts = 0;
+
+    foreach ($layers as $i => $op) {
+        if (!is_array($op)) {
+            return $fail(pg_design_ai_picture_layer_error($i, 'type'));
+        }
+
+        $type = (string) ($op['type'] ?? '');
+
+        if (!in_array($type, array('text', 'shape'), true)) {
+            return $fail(pg_design_ai_picture_layer_error($i, 'type'));
+        }
+
+        // A text in no named font is set in Roboto, which the server has a
+        // file of: a font list (sans) differs per reader and leaves the
+        // drawing to a browser.
+        if (($type === 'text') && !array_key_exists('font', $op) && !array_key_exists('preset', $op) && isset($catalog['roboto'])) {
+            $op['font'] = 'Roboto';
+        }
+
+        $layer = ws_canvas_write_layer($doc, $op, null, $catalog);
+
+        if (!is_array($layer)) {
+            return $fail(pg_design_ai_picture_layer_error($i, (string) $layer));
+        }
+
+        $layer = pg_design_ai_picture_box($layer, $op, $bw, $bh);
+
+        if ($layer === null) {
+            return $fail(pg_design_ai_picture_layer_error($i, 'box'));
+        }
+
+        if ($type === 'text') {
+            $texts++;
+        }
+
+        $doc['layers'][] = array('id' => 'l' . ($i + 1)) + $layer;
+    }
+
+    return array('error' => '', 'doc' => $doc, 'texts' => $texts);
+}
+
+/**
+ * The file under the layers: a file id, or an address or name of a file
+ * of the site, that the person may attach (the picker's own check). Null
+ * when it is not one, or no picture.
+ *
+ * @param array $user
+ * @param mixed $value
+ * @return array|null id, url, width, height, name
+ */
+function pg_design_ai_picture_base($user, $value)
+{
+    $value = trim((string) $value);
+    $id = ctype_digit($value) ? (int) $value : 0;
+
+    if ($id <= 0) {
+        $name = rawurldecode(basename((string) parse_url($value, PHP_URL_PATH)));
+        $id = ($name !== '') ? (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "' LIMIT 1") : 0;
+    }
+
+    if ($id <= 0) {
+        return null;
+    }
+
+    $attached = pg_design_ai_attach_resolve($user, array(array('kind' => 'file', 'id' => $id)));
+    $entry = ($attached['ok'] && $attached['attachments']) ? $attached['attachments'][0] : null;
+
+    if (!$entry || empty($entry['picture'])) {
+        return null;
+    }
+
+    $size = @getimagesize(pg_file_local_copy($id));
+
+    if (!$size || ((int) $size[0] <= 0) || ((int) $size[1] <= 0)) {
+        return null;
+    }
+
+    return array('id' => $id, 'url' => (string) $entry['url'], 'width' => (int) $size[0], 'height' => (int) $size[1], 'name' => (string) $entry['name']);
+}
+
+/**
+ * Draws a picture for a place of a page and saves it in the design's
+ * folder (draw_picture). The page is not changed.
+ *
+ * @param array $user the person who asked
+ * @param array $page pg_design_ai_page()
+ * @param array $tree the tree the request is answered on
+ * @param array $args the tool's arguments
+ * @return array error, or ok: file_id, url, name, width, height, alt,
+ *               node, pending (the browser draws it)
+ */
+function pg_design_ai_picture_draw($user, $page, $tree, $args)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+
+    $node_id = trim((string) ($args['node'] ?? ''));
+    $nodes = array();
+    _pg_dai_collect($tree, $nodes);
+
+    if (($node_id === '') || !isset($nodes[$node_id])) {
+        return array('error' => 'There is no element ' . $node_id . ' on the page. Nothing was drawn.');
+    }
+
+    $node = $nodes[$node_id];
+
+    if (!_pg_dai_owns_attr($node, 'src')) {
+        return array('error' => $node_id . ' is not a picture; give the data-pg id of an image. Nothing was drawn.');
+    }
+
+    if (!empty($node['props']['_bindings']['src'])) {
+        return array('error' => 'The picture of ' . $node_id . ' comes from the data (bound). Nothing was drawn.');
+    }
+
+    $props = (array) $node['props'];
+    $bw = pg_design_ai_picture_side($args['width'] ?? null, $props['width'] ?? null, PG_DESIGN_AI_PICTURE_WIDTH);
+    $bh = pg_design_ai_picture_side($args['height'] ?? null, $props['height'] ?? null, PG_DESIGN_AI_PICTURE_HEIGHT);
+
+    if (($bw === null) || ($bh === null)) {
+        return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
+    }
+
+    $base = null;
+
+    if (trim((string) ($args['file'] ?? '')) !== '') {
+        $base = pg_design_ai_picture_base($user, $args['file']);
+
+        if (!$base) {
+            return array('error' => 'file is not a picture of the site that can be used here; give the id or address of an attached or chosen picture. Nothing was drawn.');
+        }
+    }
+
+    $background = trim((string) ($args['background'] ?? ''));
+    $made = pg_design_ai_picture_doc($bw, $bh, ($background !== '') ? $background : '#ffffff', $base, $args['layers'] ?? null, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
+
+    if ($made['error'] !== '') {
+        return array('error' => $made['error']);
+    }
+
+    $folder = pg_design_ai_attach_folder($user, (int) $page['page_id']);
+
+    if (!$folder['ok']) {
+        return array('error' => $folder['error']);
+    }
+
+    $doc = $made['doc'];
+    $png = '';
+
+    // Drawn here where this server draws every part; the base file is the
+    // one picture it reads, from its own copy.
+    if (!empty(pg_image_draw_can()['shapes'])) {
+        $png = pg_image_draw_document($doc, function ($src) use ($base) {
+            return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
+        });
+    }
+
+    $pending = ($png === '');
+
+    if ($pending) {
+        $png = ws_canvas_blank_png($bw, $bh, $doc['artboard']['background']);
+        $doc['picture'] = 'pending';
+    }
+
+    $name = get_unique_name(array('name' => prepare_file_name(pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'))), 'type' => 'file'));
+
+    if (pg_upload_name_blocked($name) || !pg_image_editor_put(FILE_DIRECTORY_PATH . '/' . $name, $png)) {
+        return array('error' => 'The picture could not be saved.');
+    }
+
+    if (!$pending) {
+        pg_process_image_file(FILE_DIRECTORY_PATH . '/' . $name);
+    }
+
+    $record = pg_image_editor_record('new', $name, (int) $folder['folder'], 'png', null, $user);
+
+    if (($record[0]['status'] ?? '') !== 'success') {
+        @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+
+        return array('error' => 'The picture could not be saved.');
+    }
+
+    $file_id = (int) $record[0]['id'];
+
+    // Kept as an agent's version: the Artifact Canvas opens it with its
+    // layers, and its texts enter the site's translation.
+    pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $user['id'], 'agent', true);
+
+    return array(
+        'ok'      => true,
+        'file_id' => $file_id,
+        'url'     => PATH . encode_url_path($name),
+        'name'    => $name,
+        'width'   => $bw,
+        'height'  => $bh,
+        'texts'   => $made['texts'],
+        'folder'  => $folder['name'],
+        'alt'     => mb_substr(trim((string) ($args['alt'] ?? '')), 0, 250),
+        'node'    => $node_id,
+        'pending' => $pending,
+    );
+}
+
+/**
+ * The file of an address the page shows, by its name. Pure.
+ *
+ * @param string $url
+ * @return string the stored name, '' for none
+ */
+function pg_design_ai_picture_file_name($url)
+{
+    $path = (string) parse_url(trim((string) $url), PHP_URL_PATH);
+    $base = defined('PATH') ? (string) PATH : '/';
+
+    if (($path === '') || (strpos($path, $base) !== 0)) {
+        return '';
+    }
+
+    $name = rawurldecode(substr($path, strlen($base)));
+
+    return (($name !== '') && (strpos($name, '/') === false)) ? $name : '';
+}
+
+/**
+ * The picture a proposal places, for its card: the first update that sets
+ * a src to a file whose newest version is an assistant's canvas. Null for
+ * any other proposal.
+ *
+ * @param array $ops
+ * @return array|null file_id, url, name, node, width, height, layers,
+ *                    texts, base (the file under it), folder, pending,
+ *                    version
+ */
+function pg_design_ai_picture_present($ops)
+{
+    foreach ((array) $ops as $op) {
+        $src = (is_array($op) && (($op['op'] ?? '') === 'update') && is_array($op['attrs'] ?? null)) ? (string) ($op['attrs']['src'] ?? '') : '';
+        $name = ($src !== '') ? pg_design_ai_picture_file_name($src) : '';
+        $file = ($name !== '') ? db_item("SELECT files.id, files.timestamp, folder.folder_name FROM files LEFT JOIN folder ON folder.folder_id = files.folder WHERE files.name = '" . e($name) . "' LIMIT 1") : null;
+        $newest = ($file && pg_file_versions_ready()) ? pg_file_versions_newest((int) $file['id']) : null;
+        $doc = $newest ? json_decode((string) $newest['doc_json'], true) : null;
+
+        if (!$newest || ((string) $newest['source'] !== 'agent') || !is_array($doc) || !isset($doc['artboard'])) {
+            continue;
+        }
+
+        $out = pg_design_ai_picture_summary($doc);
+
+        return $out + array(
+            'file_id' => (int) $file['id'],
+            'url'     => $src . '?v=' . (int) $file['timestamp'],
+            'name'    => $name,
+            'node'    => (string) ($op['node'] ?? ''),
+            'folder'  => (string) $file['folder_name'],
+            'version' => (int) $newest['version_no'],
+        );
+    }
+
+    return null;
+}
+
+/**
+ * What a picture's document holds, for its card's lines. Pure.
+ *
+ * @param array $doc decoded as arrays
+ * @return array width, height, layers, texts, base, pending
+ */
+function pg_design_ai_picture_summary($doc)
+{
+    $layers = (array) ($doc['layers'] ?? array());
+    $texts = 0;
+    $base = '';
+
+    foreach ($layers as $layer) {
+        $type = (string) ($layer['type'] ?? '');
+
+        if ($type === 'text') {
+            $texts++;
+        } elseif (($type === 'image') && ($base === '')) {
+            $base = (string) ($layer['fileName'] ?? basename((string) ($layer['src'] ?? '')));
+        }
+    }
+
+    return array(
+        'width'   => (int) ($doc['artboard']['width'] ?? 0),
+        'height'  => (int) ($doc['artboard']['height'] ?? 0),
+        'layers'  => count($layers),
+        'texts'   => $texts,
+        'base'    => $base,
+        'pending' => (($doc['picture'] ?? '') === 'pending'),
+    );
+}
+
+/**
+ * The picture of a pending canvas, drawn by the person's browser in the
+ * Studio and posted once (ai_picture_take). Taken only while the newest
+ * version is the assistant's, still pending and still the file's pixels,
+ * from a person who may edit the file's folder, claimed by a conditional
+ * UPDATE as a Workspace canvas's is (ws_canvas_picture_take()).
+ *
+ * @param array $user
+ * @param int   $file_id
+ * @param int   $version
+ * @param mixed $picture the PNG as a data: address
+ * @return array ok, error
+ */
+function pg_design_ai_picture_take($user, $file_id, $version, $picture)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
+
+    $refuse = array('ok' => false, 'error' => lang('Invalid request.'));
+    $file = db_item("SELECT name, folder FROM files WHERE id = '" . (int) $file_id . "'");
+
+    if (!$file || !pg_file_versions_ready() || !check_edit_access((int) $file['folder'])) {
+        return $refuse;
+    }
+
+    $newest = pg_file_versions_newest((int) $file_id);
+    $doc = $newest ? json_decode((string) $newest['doc_json'], true) : null;
+
+    if (!$newest || ((int) $newest['version_no'] !== (int) $version) || !ws_canvas_doc_pending($doc, $newest['source'])
+        || !pg_file_versions_matches_file($newest, pg_file_local_copy((int) $file_id))) {
+        return $refuse;
+    }
+
+    $png = ws_canvas_picture(array('doc' => $doc, 'picture' => $picture));
+
+    if ($png['error'] !== '') {
+        return array('ok' => false, 'error' => $png['error']);
+    }
+
+    $object = json_decode((string) $newest['doc_json']);
+    unset($object->picture);
+    $json = ws_canvas_doc_json($object);
+
+    if ($json === '') {
+        return $refuse;
+    }
+
+    $claimed = db_q("UPDATE file_versions SET doc_json = ?, doc_hash = ?, size = ? WHERE version_id = ? AND doc_hash = ?", array(
+        $json, sha1($json), strlen($png['data']), (int) $newest['version_id'], (string) $newest['doc_hash']));
+
+    if (!$claimed || (mysqli_affected_rows(db::$con) !== 1)) {
+        return $refuse;
+    }
+
+    $path = FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']);
+
+    if (!pg_image_editor_put(pg_file_versions_path($newest), $png['data']) || !pg_image_editor_put($path, $png['data'])) {
+        db_q("UPDATE file_versions SET doc_json = ?, doc_hash = ?, size = ? WHERE version_id = ?", array(
+            (string) $newest['doc_json'], (string) $newest['doc_hash'], (int) $newest['size'], (int) $newest['version_id']));
+
+        return array('ok' => false, 'error' => lang('The file could not be saved.'));
+    }
+
+    db_q("UPDATE files SET size = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array(strlen($png['data']), (int) $file_id));
+
+    if (function_exists('pg_file_cache_forget')) {
+        pg_file_cache_forget((int) $file_id);
+    }
+
+    return array('ok' => true, 'error' => '');
+}
