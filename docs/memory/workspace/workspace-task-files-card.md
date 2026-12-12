@@ -6,7 +6,7 @@ module: ws_task_files
 
 ## What does "Files" show?
 - A part of the task page, drawn only when the task holds a file (`workspace-task-page-under-chips.md`): a line of tiles 104 by 78 px that scrolls sideways (`fileTiles()`, `fileCard()` in `workspace_task_read.js`). A picture fills its tile; another file shows its icon and its name with an ellipsis and `title`. The cover's tile comes first and carries a dark "Cover" pill.
-- Before TL2 (plan `workspace-task-window-look`) the files were cards two a row in a fold row, the cover named in a size line; the tiles carry no size.
+- Before TL2 (#15195) the files were cards two a row in a fold row, the cover named in a size line; the tiles carry no size.
 
 ## Which files are listed, and by what name?
 - A file in the Recycle Bin (its folder is the bin or inside it, `pg_recycle_bin_folder_ids()`) is left out of "Files", the paper clip and the cover choice, and is back on restore (`ws_task_files_alive()`, pure). Before #13208 a binned file stayed listed under its "pgbin_" name and stayed the cover.

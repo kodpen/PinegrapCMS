@@ -6,7 +6,8 @@ description: The drawing of a task opened to read in My Tasks (TM3): one sheet o
 ## Where is the drawing?
 - `workspace/workspace-task-read-drawing/` (removed once built; in git at `592ad1f18a`): `task.html`, a light and a dark picture. The sheet draws itself with a script; `?theme=dark` gives the dark look, `?f=A` (B to H) one board.
 - Look A's tokens stand in its own style block; the fonts come from `pinegrap/assets/fonts/`.
-- Where words and the sheet differ the sheet wins (`workflow/architect-draws-new-part.md`). Sample tasks, names, dates and counts are examples.
+- Sample tasks, names, dates and counts are examples.
+- Boards B, F and G are past: rows and folds became chips and "Add" (`workspace-task-look-drawing.md`).
 
 ## Which board says what?
 - A, today: the form `taskDrawer.render()` builds (`assets/js/workspace.js`), fields and parts in their order.
@@ -28,7 +29,6 @@ description: The drawing of a task opened to read in My Tasks (TM3): one sheet o
 - Saving: the new value quiet beside a small spinner; saved, the head says "Saved"; refused, the old value is back with the store's sentence under the row in rose.
 - The title saves on Enter, Esc restores it; the hint reads "Enter saves · Esc gives up". Only the description is saved by a button: "Save" and "Cancel" end the writing box's tool row.
 - A finished task: green control, title not struck through, rows still open their pickers. "Open it again" is the status menu's first row.
-- New task: Title, Description, Responsible people, Due beside Task priority; "More" holds Starts, Due time, Remind, Repeat, Estimate (hours), Department, Post the card in, Tagged records. Foot: "Cancel" quiet, "Create the task" filled.
 - Phone: a Back arrow for Close, pickers as bottom sheets with 44 px days; rows and checklist items 44 px.
 
 ## Which states have no board?

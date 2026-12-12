@@ -15,6 +15,7 @@ description: Decisions made, workspace part 69 (2026-12-12): the task window, Ne
 - No new data: no table, column or API route; every value is written the way it is written today.
 - Not chosen: "Yalnız telefonda" (the desktop drawer keeping its rows), "Şimdilik kalsın".
 - For running sites: nothing a site holds changes; the same tasks open in the new arrangement after the update.
-- The architect's part: the plan `plans/workspace-task-window-look.md` (TL1 to TL6) and the sheet's measures. The drawer stays 544 px wide.
+- The architect's part: the sheet's measures and plan workspace-task-window-look, built by TL1 to TL5 (#15162, #15195, #15208, #15236, #15232) and closed. The drawer stays 544 px wide; the status control and its menu, a workflow table's board and what a reader may do were not changed.
+- Where it was built: `workspace/workspace-task-look-drawing.md` names the file of each board.
 
-Related: docs/memory/plans/workspace-task-window-look.md, docs/memory/workspace/workspace-task-look-drawing.md, docs/memory/workspace/workspace-task-read-page.md
+Related: docs/memory/workspace/workspace-task-look-drawing.md, docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-task-page-top.md

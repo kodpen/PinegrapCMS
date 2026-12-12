@@ -13,7 +13,7 @@ description: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By
 - "Add a column" stands after the last column of "Waiting", not at 12 columns. Its form offers "To do", "In progress", "Waiting", "Done"; the new column takes the first tone no column wears.
 
 ## What does the column menu hold?
-- Drawn as Board F of `workspace-task-look-drawing.md` (TL5). At the top the name as a field with the column's dot: a press puts the cursor in it; Enter saves and closes, Esc gives the typed name up, an empty name puts the old one back.
+- Built from Board F of `workspace-task-look-drawing.md` (TL5, #15232). At the top the name as a field with the column's dot: a press puts the cursor in it; Enter saves and closes, Esc gives the typed name up, an empty name puts the old one back.
 - "Colour": a small label over eight dots across the menu's width, the chosen one ringed with a tick; a press saves at once and the menu stays open.
 - "Work limit": a stepper (minus, the number or "No limit", plus; 0 to 999, minus at 1 gives "No limit"; `stageLimitStep()`, `tests/workspace_column_menu_test.php`), saved 600 ms after the last press.
 - "Move left" / "Move right": two buttons side by side, the one that cannot move dimmed. "Delete the column" under a hairline: asks, naming the heir; dimmed on a status's only column.
@@ -21,6 +21,9 @@ description: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By
 - 284 px wide on the desktop (dots 24 px, stepper 30 px, buttons 36 px). At phone width a bottom sheet (dots 36 px, stepper 42 px, buttons 46 px); the first tone takes the focus, not the name, so no keyboard rises.
 - A name or limit not yet saved is saved as the menu goes (`open.flush`). What was written while it was open reads the board again once those writes are in.
 - A sync reading (`stamp()`) waits while a menu or the add form is open.
+
+## What was left unchecked?
+- "Move left" / "Move right" enabled (the sandbox had one column a status, so both were dimmed; the path is the same `ws_channel_stage_move`), and Safari and Firefox (Chromium only) (#15232).
 
 ## How does a move write?
 - A drop on a column the channel made: `ws_task_stage` (`ws_task_set_stage()`); on a default column: `ws_task_status` as before. The drop place reads "Drop here: goes to “name”" on own columns.
