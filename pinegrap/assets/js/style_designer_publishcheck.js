@@ -9,8 +9,8 @@
  * (PgPublishFindings, PgPublishContent), kept per page until its tree or
  * settings change. The sheet (pg_designer_publish.js) shows each page's
  * result; an open row lists the findings in five groups, and a press on a
- * finding's path closes the sheet and selects the element, with one line
- * over the canvas that leads back. A finding has one button: "Fix" (one
+ * finding's path closes the sheet and selects the element, with a card
+ * over the canvas that walks through the page's findings and leads back. A finding has one button: "Fix" (one
  * undo step of the page, with "Undo" in its place) or "Show me"; one to
  * look at may be ignored on its page with a reason, kept on the page tree's
  * root so the page's draft carries it. The Weight group reads the measure
@@ -43,7 +43,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
     var kept = {};
     var asking = null;   // { key, id, text } while an Ignore reason is typed
     var samples = null;  // the starters' sample values, built once
-    var line = null;     // the line over the canvas after a press on a path
+    var line = null;     // the card over the canvas after a press on a path
     var seg = {};        // key => the group chosen in the suggestions view ('' for All)
     var chosen = {};     // key => the heading a missing H1 makes the H1
 
@@ -443,7 +443,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
     }
 
     // The element's path from the page's top as a link, or "Page settings".
-    function _pcPathEl(key, f, sentence) {
+    function _pcPathEl(key, f) {
         var names = _pcPath({ page: key, node: f.node, shared: f.shared });
         var path = _pcEl('p', 'sd-pc-path');
         if (names.length) {
@@ -451,7 +451,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
             go.type = 'button';
             go.addEventListener('click', function (e) {
                 e.preventDefault();
-                _pcSelect(key, f, sentence, false);
+                _pcSelect(key, f, false);
             });
             path.appendChild(go);
         } else {
@@ -511,19 +511,19 @@ StyleDesigner.definePart('publishcheck', function (K) {
         tile.appendChild(_pcIcon(_pcTileIcon(f)));
         card.appendChild(tile);
         var body = _pcEl('div', 'sd-pc-body');
-        var sentence = f.text + ((f.count > 1) ? ' (' + f.count + ')' : '');
+        var sentence = _pcSentence(f);
         body.appendChild(_pcEl('p', 'sd-pc-text', sentence));
         var how = _pcHow(f.code);
         if (how) body.appendChild(_pcEl('p', 'sd-pc-how', how));
         if (f.detail && f.source !== 'audit') body.appendChild(_pcEl('p', 'sd-pc-detail', f.detail));
-        if (f.node) body.appendChild(_pcPathEl(key, f, sentence));
+        if (f.node) body.appendChild(_pcPathEl(key, f));
         if (choose) body.appendChild(_pcPick(key, fx.choose, fx.pick));
         var mine = asking && asking.key === key && asking.id === f.id;
         if (mine) body.appendChild(_pcAsk(key, f, redraw));
         var acts = _pcEl('div', 'sd-pc-acts');
         var act = choose ? _pcLineButton(_sdT('Make it the H1'), 'data-pc-act', f.id, function () { fix(key, f.id); }, 'sd-pc-pri')
             : (fx ? _pcLineButton(_sdT('Fix'), 'data-pc-act', f.id, function () { fix(key, f.id); })
-                : _pcLineButton(_sdT('Show me'), 'data-pc-act', f.id, function () { _pcSelect(key, f, sentence, true); }));
+                : _pcLineButton(_sdT('Show me'), 'data-pc-act', f.id, function () { _pcSelect(key, f, true); }));
         act.classList.add('sd-pc-act');
         acts.appendChild(act);
         if (F.canIgnore(f) && !mine) {
@@ -776,71 +776,159 @@ StyleDesigner.definePart('publishcheck', function (K) {
         return box;
     }
 
-    // A press on a path: the sheet closes, the element is selected, and one
-    // line over the canvas repeats the sentence with "Back to Publish". The
-    // line goes with Escape or the next selection.
-    // "Show me" also opens the place where the change is made: the
-    // element's options come with its selection; a finding of the page
-    // opens the page's settings.
-    function _pcSelect(key, f, sentence, show) {
+    // A finding's sentence as its card shows it, with its count.
+    function _pcSentence(f) {
+        return f.text + ((f.count > 1) ? ' (' + f.count + ')' : '');
+    }
+
+    // A press on a path or "Show me": the sheet closes, the element is
+    // selected with its options (a finding of the page opens the page's
+    // settings), and a card over the canvas walks through the page's
+    // findings that name an element, with "Back to Publish".
+    function _pcSelect(key, f, show) {
         window.PgDesignerPublish.close().then(function () {
-            if (show && !f.node) {
-                if (key !== K.activeKey) K._pgTabsSwitch(key);
-                K._pgTabsOpenPageSettings();
-                _pcLine(key, sentence);
-                return;
-            }
-            if (!K._sdSelectFound(key, f.node, f.shared)) {
-                K.sdToast(K.esc(_sdT('The element is no longer on the page.')), 'warning', 3000);
-                return;
-            }
-            _pcLine(key, sentence);
+            var list = F.walkList(state(key).shown, f.node ? undefined : f.id);
+            if (!list.some(function (x) { return x.id === f.id; })) list = [f];
+            var at = F.walkAt(list, f.id, 0, 0);
+            _pcGo(key, at.finding, show);
+            _pcWalk(key, list, at);
         });
     }
 
-    function _pcLineOff() {
+    // The element of a finding selected, or the page's settings opened for
+    // one of the page; a toast when the element is gone.
+    function _pcGo(key, f, show) {
+        if (!f.node) {
+            if (show) {
+                if (key !== K.activeKey) K._pgTabsSwitch(key);
+                K._pgTabsOpenPageSettings();
+            }
+            return;
+        }
+        if (!K._sdSelectFound(key, f.node, f.shared)) {
+            K.sdToast(K.esc(_sdT('The element is no longer on the page.')), 'warning', 3000);
+        }
+    }
+
+    // The card goes: its markup and its listeners.
+    function _pcWalkOff() {
         if (!line) return;
         var l = line;
         line = null;
         if (l.el.parentNode) l.el.parentNode.removeChild(l.el);
-        l.docs.forEach(function (d) {
-            d.removeEventListener('pointerdown', l.away, true);
-            d.removeEventListener('keydown', l.key, true);
-        });
+        l.docs.forEach(function (d) { d.removeEventListener('keydown', l.key, true); });
+        if (l.ro) l.ro.disconnect();
     }
 
-    function _pcLine(key, sentence) {
-        _pcLineOff();
-        var el = _pcEl('div', 'sd-pc-line');
-        el.setAttribute('role', 'status');
-        el.appendChild(_pcIcon('bi-exclamation-triangle-fill'));
-        el.appendChild(_pcEl('span', 'sd-pc-line-text', sentence));
-        var back = _pcEl('button', 'pg-button pg-button-quiet pg-button-sm', _sdT('Back to Publish'));
+    function _pcIconButton(icon, label, cls) {
+        var b = _pcEl('button', 'sd-publish-x ' + cls);
+        b.type = 'button';
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.appendChild(_pcIcon(icon));
+        return b;
+    }
+
+    // The card at the canvas's bottom right: "Publish check", its place in
+    // the list, a close button, the finding's sentence and how-to line,
+    // previous and next, "Back to Publish". It goes with Escape, its close
+    // button or "Back to Publish".
+    function _pcWalk(key, list, at) {
+        _pcWalkOff();
+        var host = document.querySelector('.sd-canvas-wrapper') || document.body;
+        var el = _pcEl('div', 'sd-pc-walk' + (host === document.body ? ' is-loose' : ''));
+        el.setAttribute('role', 'region');
+        el.setAttribute('aria-label', _sdT('Publish check'));
+        var hd = _pcEl('div', 'sd-pc-walk-hd');
+        hd.appendChild(_pcIcon('bi-rocket-takeoff'));
+        hd.appendChild(_pcEl('span', 'sd-pc-walk-title', _sdT('Publish check')));
+        var place = _pcEl('em', 'sd-pc-walk-at');
+        place.setAttribute('aria-live', 'polite');
+        hd.appendChild(place);
+        var x = _pcIconButton('bi-x-lg', _sdT('Close'), 'sd-pc-walk-x');
+        hd.appendChild(x);
+        el.appendChild(hd);
+        var text = _pcEl('p', 'sd-pc-walk-text');
+        var how = _pcEl('p', 'sd-pc-walk-how');
+        el.appendChild(text);
+        el.appendChild(how);
+        var ft = _pcEl('div', 'sd-pc-walk-ft');
+        var prev = _pcIconButton('bi-chevron-left', _sdT('Previous'), 'sd-pc-walk-step');
+        var next = _pcIconButton('bi-chevron-right', _sdT('Next'), 'sd-pc-walk-step');
+        var back = _pcEl('button', 'sd-publish-btn-line sd-pc-walk-back');
         back.type = 'button';
+        back.appendChild(_pcIcon('bi-arrow-left'));
+        back.appendChild(document.createTextNode(_sdT('Back to Publish')));
+        ft.appendChild(prev);
+        ft.appendChild(next);
+        ft.appendChild(back);
+        el.appendChild(ft);
+
+        var l = { el: el, docs: [document], list: list, at: at, busy: false };
+        if (K.canvasDoc && K.canvasDoc !== document) l.docs.push(K.canvasDoc);
+        var draw = function () {
+            var f = l.at.finding;
+            place.textContent = (l.at.index + 1) + ' / ' + l.at.total;
+            text.textContent = _pcSentence(f);
+            how.textContent = _pcHow(f.code);
+            how.hidden = !how.textContent;
+            prev.disabled = l.busy || l.at.index <= 0;
+            next.disabled = l.busy || l.at.index >= l.at.total - 1;
+        };
+        // A step reads the page's findings again (a change made in Options
+        // since is checked once), so one put right leaves the list.
+        var step = function (dir) {
+            if (l.busy) return;
+            l.busy = true;
+            draw();
+            var was = l.at;
+            check([key], function () {
+                if (line !== l) return;
+                var pressed = was.finding.node ? undefined : was.finding.id;
+                var fresh = F.walkList(state(key).shown, pressed);
+                var to = F.walkAt(fresh, was.finding.id, dir, was.index);
+                l.busy = false;
+                if (!to) { _pcWalkOff(); return; }
+                l.list = fresh;
+                l.at = to;
+                draw();
+                _pcGo(key, to.finding, false);
+                var keep = dir < 0 ? (prev.disabled ? next : prev) : (next.disabled ? prev : next);
+                (keep.disabled ? back : keep).focus();
+            });
+        };
+        prev.addEventListener('click', function (e) { e.preventDefault(); step(-1); });
+        next.addEventListener('click', function (e) { e.preventDefault(); step(1); });
+        x.addEventListener('click', function (e) { e.preventDefault(); _pcWalkOff(); });
         back.addEventListener('click', function (e) {
             e.preventDefault();
-            _pcLineOff();
+            _pcWalkOff();
             K._pgPublishSheet({ reopen: key });
         });
-        el.appendChild(back);
-        document.body.appendChild(el);
-        var docs = [document];
-        if (K.canvasDoc && K.canvasDoc !== document) docs.push(K.canvasDoc);
-        var l = {
-            el: el,
-            docs: docs,
-            away: function (e) { if (!el.contains(e.target)) _pcLineOff(); },
-            key: function (e) { if (e.key === 'Escape') _pcLineOff(); }
-        };
+        l.key = function (e) { if (e.key === 'Escape') _pcWalkOff(); };
         line = l;
-        // Listened for from the next turn: the press that drew the line is
-        // not the next selection.
+        draw();
+        host.appendChild(el);
+        // The bottom panel docks inside the canvas's wrapper: the card keeps
+        // above it, following its height while the card is up.
+        var canvas = document.getElementById('sd-canvas');
+        if (canvas && host !== document.body) {
+            var fit = function () {
+                var under = host.getBoundingClientRect().bottom - canvas.getBoundingClientRect().bottom;
+                el.style.setProperty('--sd-pc-under', Math.max(0, Math.round(under)) + 'px');
+            };
+            fit();
+            if (typeof ResizeObserver === 'function') {
+                l.ro = new ResizeObserver(fit);
+                l.ro.observe(canvas);
+                l.ro.observe(host);
+            }
+        }
+        // Listened for from the next turn: the key that pressed "Show me"
+        // is not the card's Escape.
         setTimeout(function () {
             if (line !== l) return;
-            docs.forEach(function (d) {
-                d.addEventListener('pointerdown', l.away, true);
-                d.addEventListener('keydown', l.key, true);
-            });
+            l.docs.forEach(function (d) { d.addEventListener('keydown', l.key, true); });
         }, 0);
     }
 
@@ -850,5 +938,5 @@ StyleDesigner.definePart('publishcheck', function (K) {
         chosen[key] = String(nodeId);
     }
 
-    return { check: check, findings: findings, state: state, fix: fix, undo: undo, ignore: ignore, unignore: unignore, choose: choose };
+    return { check: check, findings: findings, state: state, fix: fix, undo: undo, ignore: ignore, unignore: unignore, choose: choose, away: _pcWalkOff };
 });

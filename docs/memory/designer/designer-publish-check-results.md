@@ -22,7 +22,7 @@ description: The Publish check in the Publish sheet (PC4): pages checked, a row'
 - A card (`designer-publish-sheet-suggestions.md`) names the element by its path from the page's top ("Main › Hero › Button", a shared component's name first). Its buttons: `designer-publish-check-fix-ignore.md`.
 
 ## What does a press on a path do?
-- The sheet closes (`PgDesignerPublish.close()`), `_sdSelectFound(key, node, shared)` opens the page's tab and selects the element; one line at the bottom over the canvas repeats the sentence with "Back to Publish", which reopens the sheet with that row open (`bridge.reopen`). It goes with Escape or the next press elsewhere.
+- The sheet closes (`PgDesignerPublish.close()`), `_sdSelectFound(key, node, shared)` opens the page's tab and selects the element; a card at the canvas's bottom right walks through the page's findings, with "Back to Publish", which reopens the sheet with that row open (`bridge.reopen`): `designer-publish-show-me-card.md`.
 
 ## How is a blocking page published?
 - Its box is off and empty, the name dimmed; "Publish anyway" ticks it and asks "Why is it published with a blocking finding? The reason goes to the Site Log." (500 characters). Left out, a changed live page is held out of the save, a draft stays a draft.

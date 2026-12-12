@@ -479,6 +479,41 @@ var PgPublishFindings = (function () {
         return out;
     }
 
+    // The findings "Show me" walks through over the canvas: the counted
+    // ones that name an element, in their order. The pressed finding stays
+    // in its place when it names none (a finding of the page itself).
+    function walkList(shown, pressedId) {
+        return list(shown).filter(function (f) {
+            return isObject(f) && f.level !== 'failed' && (str(f.node) !== '' || (pressedId !== undefined && f.id === pressedId));
+        });
+    }
+
+    // One step of the walk: { index, total, finding } after moving `dir`
+    // (-1, 0 or 1) from the finding `id`, kept at the ends; null for an
+    // empty list. A finding no longer listed (put right since) leaves its
+    // place to the next one: forward lands on `was`, its old index, back
+    // on the one before it.
+    function walkAt(walk, id, dir, was) {
+        var all = list(walk);
+        if (!all.length) {
+            return null;
+        }
+
+        var d = dir > 0 ? 1 : (dir < 0 ? -1 : 0);
+        var at = -1;
+        all.forEach(function (f, i) { if (at < 0 && isObject(f) && f.id === id) at = i; });
+        var i;
+        if (at >= 0) {
+            i = at + d;
+        } else {
+            var old = Math.max(0, parseInt(was, 10) || 0);
+            i = d < 0 ? old - 1 : old;
+        }
+        i = Math.max(0, Math.min(all.length - 1, i));
+
+        return { index: i, total: all.length, finding: all[i] };
+    }
+
     var HEADING_CUT = 60;
 
     // A heading's words as a reader sees them: tags dropped, the common
@@ -564,6 +599,8 @@ var PgPublishFindings = (function () {
         ignored: ignored,
         ignore: ignore,
         split: split,
+        walkList: walkList,
+        walkAt: walkAt,
         blocking: function () { return BLOCKING.slice(); },
         isBlocking: function (f) { return !!f && blocks(str(f.source), str(f.code)); },
         fromAudit: fromAudit,
