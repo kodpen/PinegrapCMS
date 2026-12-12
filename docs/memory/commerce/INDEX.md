@@ -296,6 +296,7 @@
 - markets-price-lists-hunt.md: Bug hunt of markets and price lists (#15001): offers at the fixed market price, order sums read in base, Mailchimp in the order currency; what read clean, what was left
 - markets.md: Markets (11.0.286): the markets and market_countries tables, orders.market_id, the rounding codes, the Markets screen and its drawer, what a save and a delete refuse
 - measure-units-helpers.md: includes/fn/measure_units.php, the shared weight and size helpers: the site's Units reader, the typed decimal reader, the lb/in to kg/cm conversion and the unit label; who calls them
+- memberships-hunt.md: Bug hunt of Memberships (#15167): the job's fatal on cron, the confirmation for a signed-out visitor, the contact's Ended pill, the staff notice subject; what read clean and what was left
 - merchant-center-issues.md: Google Merchant Center product issues: when they are read, how the summary merges contexts, the System Status row
 - merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source [decision: here]
 - merchant-center.md: Google Merchant Center via the Merchant API (PR #3213): feed.php as a fetched data source, cached product issues on System Status, state in config.product_feeds
