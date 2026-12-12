@@ -42166,7 +42166,9 @@ const StyleDesigner = (function () {
             var sec = el.closest('.sd-app-sect, .sd-props-section');
             if (sec) sec.setAttribute('data-sd-bs-touched', '1');
         };
-        panel.querySelectorAll('.sd-bm-wrap').forEach(function (el) { touch(el); el.remove(); });
+        // The Spacing box stays: there it writes CSS (_sdSpCssHost()). The
+        // corners' box writes Bootstrap's radius classes and goes.
+        panel.querySelectorAll('.sd-bm-wrap:not([data-sd-spbox])').forEach(function (el) { touch(el); el.remove(); });
         panel.querySelectorAll(_SD_BS_ONLY_CONTROLS).forEach(function (ctrl) {
             if (!panel.contains(ctrl)) return;      // went with a row removed before it
             touch(ctrl);
@@ -42198,7 +42200,7 @@ const StyleDesigner = (function () {
         });
         panel.querySelectorAll('[data-sd-bs-touched]').forEach(function (sec) {
             var body = sec.querySelector('.sd-sect-body') || sec;
-            if (!body.querySelector('input, select, textarea, button:not(.sd-sp-toggle)')) sec.remove();
+            if (!body.querySelector('input, select, textarea, button:not(.sd-sp-toggle), [data-sd-spbox]')) sec.remove();
         });
     }
 
@@ -62949,11 +62951,14 @@ const StyleDesigner = (function () {
     // corners also take a design variable (an inline style, the chip of
     // _sdVarChipHtml() under the box); `style(prop)` reads it, and the
     // commit's `drop` lists inline properties removed in the same step.
+    // A design without Bootstrap: `css` is the CSS host the part writes
+    // through instead of the classes (_sdSpCssHost()).
     function _sdSpBoxHost(el, nodes) {
         var one = nodes.length === 1 ? nodes[0] : null;
         return {
             el: el,
             size: _sdSpSize,
+            css: _sdUsesBootstrap() ? null : _sdSpCssHost(nodes),
             classes: nodes.map(function (n) { return (n.props && n.props.cssClass) || ''; }),
             locked: !!_sdPanelLockReason(nodes),
             setSize: _sdSpSizeSet,
@@ -62982,6 +62987,67 @@ const StyleDesigner = (function () {
                 saveState();
                 todo[0].props.cssClass = fn(todo[0].props.cssClass || '');
                 _sdRenderNode(todo[0], render);
+            }
+        };
+    }
+
+    // The Spacing box in a design without Bootstrap: margin and padding as
+    // CSS on the element's custom style class (pg_spacing_css.js), a rule
+    // per screen size; where a custom style is off (_sdCustomStyleOff()),
+    // the style attribute, one value for every size. What the part reads:
+    // the User Styles text, each element's style attribute, a new class,
+    // the drawn value of a side on the canvas (one element) and the size
+    // the canvas width stands for. The commit writes the text and each
+    // element's change ({ cssClass, style } or null) as one undo step.
+    function _sdSpCssHost(nodes) {
+        var off = '';
+        nodes.forEach(function (n) { off = off || _sdCustomStyleOff(n); });
+        if (typeof PgCustomStyle === 'undefined' || !window.PgUserStyles) off = off || 'none';
+        var one = nodes.length === 1 ? nodes[0] : null;
+        var styleAttr = function (n) {
+            var attrs = (n && n.props && n.props._attrs) || [];
+            for (var i = 0; i < attrs.length; i++) if (attrs[i].name === 'style') return attrs[i];
+            return null;
+        };
+        return {
+            off: off,
+            nodes: nodes,
+            text: _userStylesGet,
+            newClass: _sdNewCustomStyleClass,
+            classOf: function (n) { return off ? '' : PgCustomStyle.classOf((n && n.props && n.props.cssClass) || ''); },
+            style: function (n) { var a = styleAttr(n); return a ? String(a.value || '') : ''; },
+            // The side's computed length on the canvas, and the root's font
+            // size its rem values stand on; '' without one element drawn.
+            drawn: function (prop) {
+                var el = one && canvasDoc ? _sdCanvasInnerOf(one) : null;
+                return el ? canvasDoc.defaultView.getComputedStyle(el).getPropertyValue(prop) : '';
+            },
+            rootPx: function () {
+                return canvasDoc ? parseFloat(canvasDoc.defaultView.getComputedStyle(canvasDoc.documentElement).fontSize) || 16 : 16;
+            },
+            canvasSize: function () {
+                var wrap = document.getElementById('sd-iframe-wrap');
+                return wrap ? (_sdBpLabelText(wrap.offsetWidth, false).split('· ')[1] || '').toLowerCase() : '';
+            },
+            commit: function (next, changes) {
+                if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+                if (_sdPanelLockReason(nodes)) return;
+                var text = _userStylesGet();
+                if (next !== text && _sdPanelLockReason(null, 'design')) { _sdContentNudge('design'); return; }
+                if (next === text && !changes.some(Boolean)) { renderProperties(); return; }
+                saveState();
+                nodes.forEach(function (n, i) {
+                    var c = changes[i];
+                    if (!c || !n.props) return;
+                    if (c.cssClass != null) n.props.cssClass = c.cssClass;
+                    if (c.style == null) return;
+                    var a = styleAttr(n), attrs = n.props._attrs = n.props._attrs || [];
+                    if (a && c.style) a.value = c.style;
+                    else if (a) attrs.splice(attrs.indexOf(a), 1);
+                    else if (c.style) attrs.push({ name: 'style', value: c.style });
+                });
+                if (next !== text) _userStylesSet(next);
+                render();
             }
         };
     }
