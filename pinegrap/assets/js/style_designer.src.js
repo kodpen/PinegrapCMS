@@ -98239,6 +98239,10 @@ const StyleDesigner = (function () {
             return;
         }
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        // The Publish check's card over the canvas goes when the sheet opens.
+        if (_sdPartLoaded('publishcheck') && _sdPartApis.publishcheck && typeof _sdPartApis.publishcheck.away === 'function') {
+            _sdPartApis.publishcheck.away();
+        }
         var bridge = {
             rows: _pgPublishRows,
             reopen: opts.reopen || '',
