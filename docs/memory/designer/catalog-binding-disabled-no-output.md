@@ -22,4 +22,6 @@ description: A switched-off feature emits no output: catalog bindings, whole cal
 ## What must filter switches in the designer do?
 - Filter switches must call both `render()` AND `renderProperties()`, otherwise the canvas does not show the fading.
 
-Related: docs/memory/designer/catalog-listing-system-widget.md, docs/memory/designer/frontend-conventions-layers.md
+- The wider designer list (checkout widgets, Ad Region, My Invoices, affiliate form) and the panel's amber line: `feature-off-widget-badge.md`.
+
+Related: docs/memory/designer/catalog-listing-system-widget.md, docs/memory/designer/frontend-conventions-layers.md, docs/memory/designer/feature-off-widget-badge.md

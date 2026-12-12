@@ -190,6 +190,7 @@
     "Calendars": "Takvimler",
     "Calendars and notes": "Takvimler ve notlar",
     "Calendars are switched off on this site.": "Bu sitede takvimler kapalı.",
+    "Calendars is off in Site Settings: this widget draws nothing until it is on.": "Site Ayarları'nda Takvimler kapalı: bu bileşen, açılana kadar hiçbir şey göstermez.",
     "Calendars read the address at their own pace: Apple and Outlook every hour or so, Google a few times a day. A change made here appears there after the next read.": "Takvimler adresi kendi sıklıklarında okur: Apple ve Outlook yaklaşık saatte bir, Google günde birkaç kez. Burada yapılan değişiklik bir sonraki okumadan sonra orada görünür.",
     "Call": "Çağrı",
     "Call %s": "%s'yi arayın",

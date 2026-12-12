@@ -324,6 +324,82 @@ function pg_sw_feature_off($region_type, $features = null)
     return empty($features[$feature]) ? $feature : '';
 }
 
+// Every system widget kind that belongs to a site feature, with that feature:
+// the designer's list, wider than pg_sw_feature_off()'s. Each of these draws
+// nothing on the site while its feature is off, through its own renderer's
+// guard (ADS, ERP_ENABLED, ECOMMERCE), except the affiliate sign up form,
+// which is drawn but refuses the application. The canvas badges them and the
+// widget's panel says so (_SD_WIDGET_FEATURE in style_designer.src.js, the
+// twin to keep in step).
+function pg_sw_widget_features()
+{
+    return array(
+        'calendar_view'                => 'calendars',
+        'calendar_event_view'          => 'calendars',
+        'catalog_listing'              => 'ecommerce',
+        'wishlist'                     => 'ecommerce',
+        'shopping_cart'                => 'ecommerce',
+        'express_order'                => 'ecommerce',
+        'cart_link'                    => 'ecommerce',
+        'order_view'                   => 'ecommerce',
+        'billing_information'          => 'ecommerce',
+        'order_form'                   => 'ecommerce',
+        'order_preview'                => 'ecommerce',
+        'shipping_address_and_arrival' => 'ecommerce',
+        'shipping_method'              => 'ecommerce',
+        'ad_region'                    => 'ads',
+        'account_invoices'             => 'erp',
+        'affiliate_sign_up_form'       => 'affiliate_program',
+    );
+}
+
+// The site's switches of the features pg_sw_widget_features() names, as the
+// renderers read them; the designer's siteFlags carry the same keys.
+function pg_sw_site_features()
+{
+    return array(
+        'calendars'         => defined('CALENDARS') && CALENDARS,
+        'ecommerce'         => defined('ECOMMERCE') && ECOMMERCE,
+        'ads'               => defined('ADS') && ADS === true,
+        'erp'               => defined('ERP_ENABLED') && ERP_ENABLED,
+        'affiliate_program' => defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM,
+    );
+}
+
+// The feature a widget kind belongs to when it is switched off now, '' when
+// it is on or the kind needs none. $features overrides the site's switches
+// (pg_sw_site_features() keys). The designer's twin: _sdWidgetFeatureKeyOff().
+function pg_sw_widget_feature_off($region_type, $features = null)
+{
+    $needs = pg_sw_widget_features();
+    if (!is_string($region_type) || !isset($needs[$region_type])) return '';
+    if (!is_array($features)) $features = pg_sw_site_features();
+    $feature = $needs[$region_type];
+    return empty($features[$feature]) ? $feature : '';
+}
+
+// Where each feature is switched on in Site Settings, for the settings
+// categories in $may_open (the category keys the reader may open): feature =>
+// 'welcome.php#settings/<category>[/<card>]'. A feature whose category the
+// reader may not open is left out, so its panel line carries no link.
+function pg_sw_feature_setting_links($may_open)
+{
+    $places = array(
+        'calendars'         => array('features', 'pgset-features'),
+        'ads'               => array('features', 'pgset-features'),
+        'ecommerce'         => array('commerce', ''),
+        'affiliate_program' => array('commerce', 'pgset-affiliate'),
+        'erp'               => array('accounting', 'pgset-erp'),
+    );
+    $may_open = is_array($may_open) ? $may_open : array();
+    $links = array();
+    foreach ($places as $feature => $place) {
+        if (!in_array($place[0], $may_open, true)) continue;
+        $links[$feature] = 'welcome.php#settings/' . $place[0] . ($place[1] !== '' ? '/' . $place[1] : '');
+    }
+    return $links;
+}
+
 // ============================================================================
 // Walk a catalog_listing widget tree and convert section / action / value
 // bindings on the designer's nodes into the concrete render-time HTML.
