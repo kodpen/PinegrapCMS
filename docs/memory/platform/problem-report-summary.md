@@ -6,7 +6,7 @@ module: problem_report
 
 ## What does it build?
 - `pg_problem_report_build($now)` (`includes/fn/problem_report.php`): a JSON of the last 24 hours (`pg_problem_report_hours()`): `format`, `generated`, `period`, then one section a source. Nothing in the module sends it; consent and the daily send are SR3.
-- Sources: `pg_problem_report_sources()`, key => function taking `($since, $now)`: environment, php_errors, slow_screens, stopped_jobs, upgrade, alerts, integrity. A new record is one line there. A source that throws leaves `{"unreadable": true}` and the rest run.
+- Sources: `pg_problem_report_sources()`, key => function taking `($since, $now)`: environment, php_errors, js_errors (`problem-report-js-errors.md`), slow_screens, stopped_jobs, upgrade, alerts, integrity. A new record is one line there. A source that throws leaves `{"unreadable": true}` and the rest run.
 
 ## What does each source read?
 - php_errors: the last MB of each `php_errors.log` file written in the period (`pg_ops_read_tail()`, as `error_spike`), into `pg_problem_report_php_signatures()`: at most 50, most frequent first, `more` counts the rest.
@@ -31,6 +31,6 @@ module: problem_report
 - Built on each opening of the pane: two tail reads, three small queries.
 
 ## What is left for later steps?
-- SR3: the `config.problem_report` column, the identity choice (anonymous id or Hostname), the daily send, Last sent and Send now, the Privacy centre row. SR4: panel JavaScript errors as one more source line.
+- SR3: the `config.problem_report` column, the identity choice (anonymous id or Hostname), the daily send, Last sent and Send now, the Privacy centre row.
 
 Related: docs/memory/plans/site-problem-report.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md
