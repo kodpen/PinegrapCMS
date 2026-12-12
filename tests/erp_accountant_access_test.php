@@ -1,0 +1,88 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The Accountant screen's "The accountant" row (includes/fn/erp_accountant_access.php):
+ * who may invite, what an invitation is refused for, the account it creates,
+ * which accounts the row may touch, and the states it shows.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_accountant_access.php');
+
+// An administrator and a manager with the ERP settings right may invite; a
+// user (role 3) cannot add users, and nobody may while the read-only column
+// is missing, or the account would get the whole ERP.
+function test_erp_accountant_access_may_invite()
+{
+	pg_assert_true(erp_accountant_access_may_invite(0, true, true), 'administrator');
+	pg_assert_true(erp_accountant_access_may_invite('2', true, true), 'manager');
+	pg_assert_false(erp_accountant_access_may_invite(3, true, true), 'user with the settings right');
+	pg_assert_false(erp_accountant_access_may_invite(2, false, true), 'no settings right');
+	pg_assert_false(erp_accountant_access_may_invite(1, true, false), 'no read-only column');
+	pg_assert_false(erp_accountant_access_may_invite('abc', true, true), 'not a role');
+}
+
+// An address a user already has is refused before the name; a blank name
+// is no problem, a name another user holds is.
+function test_erp_accountant_access_invite_problem()
+{
+	$holder = array('id' => 7, 'username' => 'ayse');
+
+	pg_assert_same('', erp_accountant_access_invite_problem('Ayşe', 'a@example.com', true, null, null));
+	pg_assert_same('', erp_accountant_access_invite_problem('', 'a@example.com', true, null, null));
+	pg_assert_same('email_invalid', erp_accountant_access_invite_problem('Ayşe', '', true, null, null));
+	pg_assert_same('email_invalid', erp_accountant_access_invite_problem('Ayşe', 'nope', false, null, null));
+	pg_assert_same('email_invalid', erp_accountant_access_invite_problem('', str_repeat('a', 95) . '@b.com', true, null, null));
+	pg_assert_same('email_taken', erp_accountant_access_invite_problem('Ayşe', 'a@example.com', true, $holder, $holder));
+	pg_assert_same('name_taken', erp_accountant_access_invite_problem('ayse', 'a@example.com', true, null, $holder));
+	pg_assert_same('', erp_accountant_access_invite_problem('', 'a@example.com', true, null, $holder), 'no name, no name holder asked');
+	pg_assert_same('name_long', erp_accountant_access_invite_problem(str_repeat('n', 101), 'a@example.com', true, null, null));
+}
+
+// A user (role 3) with the ERP and its read-only right and nothing else;
+// the address names it when no name is given.
+function test_erp_accountant_access_invite_fields()
+{
+	$fields = erp_accountant_access_invite_fields('Ayşe Kaya', 'a@example.com');
+
+	pg_assert_same('Ayşe Kaya', $fields['username']);
+	pg_assert_same('a@example.com', $fields['email']);
+	pg_assert_same('3', $fields['role']);
+	pg_assert_same('1', $fields['manage_erp']);
+	pg_assert_same('1', $fields['manage_erp_readonly']);
+	pg_assert_false(isset($fields['manage_erp_cash']) || isset($fields['manage_erp_settings']), 'no other ERP right');
+	pg_assert_same('a@example.com', erp_accountant_access_invite_fields('', 'a@example.com')['username']);
+}
+
+// Only a role 3 account with both rights is the row's to touch.
+function test_erp_accountant_access_is_accountant()
+{
+	pg_assert_true(erp_accountant_access_is_accountant(array('user_role' => '3', 'manage_erp' => '1', 'manage_erp_readonly' => '1')));
+	pg_assert_false(erp_accountant_access_is_accountant(array('user_role' => '2', 'manage_erp' => '1', 'manage_erp_readonly' => '1')), 'manager');
+	pg_assert_false(erp_accountant_access_is_accountant(array('user_role' => '3', 'manage_erp' => '1', 'manage_erp_readonly' => '0')), 'full ERP user');
+	pg_assert_false(erp_accountant_access_is_accountant(array('user_role' => '3', 'manage_erp' => '0', 'manage_erp_readonly' => '1')), 'access removed');
+	pg_assert_false(erp_accountant_access_is_accountant(null), 'no such user');
+}
+
+// A pending panel link is "Invited"; the row is "Has access" once anyone
+// has it, "Not invited" with nobody.
+function test_erp_accountant_access_states()
+{
+	pg_assert_same('invited', erp_accountant_access_state(1765400000));
+	pg_assert_same('access', erp_accountant_access_state(0));
+	pg_assert_same('none', erp_accountant_access_row_state(array()));
+	pg_assert_same('invited', erp_accountant_access_row_state(array('invited')));
+	pg_assert_same('access', erp_accountant_access_row_state(array('invited', 'access')));
+	pg_assert_same('pg-tone-amber', erp_accountant_access_pill('invited')[1]);
+	pg_assert_same('pg-tone-teal', erp_accountant_access_pill('access')[1]);
+	pg_assert_same('pg-tone-gray', erp_accountant_access_pill('none')[1]);
+}

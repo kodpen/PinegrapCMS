@@ -1,0 +1,157 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The checks of the Accountant screen's "The accountant" row: who may invite
+ * an accountant, what an invitation is refused for, the account it creates,
+ * whose access may be renewed or removed, and the state each person and the
+ * row show. Pure: the reads and writes are in includes/erp/accountant.php,
+ * the screen is erp_accountant.php.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether an account may invite an accountant, send the invitation again or
+ * remove the access: it must be able to add users (role 2 or above: a manager
+ * creates role 3 users) and change ERP settings, and the site's schema must
+ * carry the read-only right, or the invited account would get the whole ERP.
+ *
+ * @param int|string $role          the editor's role
+ * @param bool       $can_settings  may change ERP settings (and is not read-only)
+ * @param bool       $has_column    user.manage_erp_readonly exists
+ * @return bool
+ */
+function erp_accountant_access_may_invite($role, $can_settings, $has_column)
+{
+    return is_numeric($role) && ((int) $role <= 2) && (bool) $can_settings && (bool) $has_column;
+}
+
+/**
+ * What stops an invitation, or '': email_invalid, email_taken (a user already
+ * has the address, as e-mail or username), name_long (over the column's 100
+ * characters), name_taken (the name is another user's username or address).
+ * The name is the account's username; left
+ * blank, the address is.
+ *
+ * @param string     $name           trimmed
+ * @param string     $email          trimmed
+ * @param bool       $email_valid    validate_email_address() of $email
+ * @param array|null $email_holder   the user holding the address (id, username), null for none
+ * @param array|null $name_holder    the user holding the name, null for none
+ * @return string
+ */
+function erp_accountant_access_invite_problem($name, $email, $email_valid, $email_holder, $name_holder)
+{
+    if (((string) $email === '') || !$email_valid || (strlen((string) $email) > 100)) {
+        return 'email_invalid';
+    }
+
+    if (is_array($email_holder)) {
+        return 'email_taken';
+    }
+
+    if (strlen((string) $name) > 100) {
+        return 'name_long';
+    }
+
+    if (((string) $name !== '') && is_array($name_holder)) {
+        return 'name_taken';
+    }
+
+    return '';
+}
+
+/**
+ * The fields pg_user_create() writes for an invited accountant: a user
+ * (role 3) with the ERP and its read-only right and nothing else, named by
+ * the name given or else by the address.
+ *
+ * @param string $name   trimmed
+ * @param string $email  trimmed
+ * @return array
+ */
+function erp_accountant_access_invite_fields($name, $email)
+{
+    return array(
+        'username' => ((string) $name !== '') ? (string) $name : (string) $email,
+        'email' => (string) $email,
+        'role' => '3',
+        'manage_erp' => '1',
+        'manage_erp_readonly' => '1',
+    );
+}
+
+/**
+ * Whether a user row is one of the row's accountants: a user (role 3) with
+ * the ERP and its read-only right. Only such an account is sent the
+ * invitation again or loses the access, so the row never touches another.
+ *
+ * @param array|null $row  user_role, manage_erp, manage_erp_readonly
+ * @return bool
+ */
+function erp_accountant_access_is_accountant($row)
+{
+    return is_array($row)
+        && ((int) ($row['user_role'] ?? 0) === 3)
+        && !empty($row['manage_erp'])
+        && !empty($row['manage_erp_readonly']);
+}
+
+/**
+ * A listed accountant's state: 'invited' while the set password link the
+ * panel issued is not used yet, else 'access'.
+ *
+ * @param int $link_issued_at  pg_set_password_link_issued_at() of the account
+ * @return string
+ */
+function erp_accountant_access_state($link_issued_at)
+{
+    return ((int) $link_issued_at > 0) ? 'invited' : 'access';
+}
+
+/**
+ * The pill of a state: words and tone class. 'none' is the row with nobody.
+ *
+ * @param string $state  none, invited, access
+ * @return array  array(words, tone)
+ */
+function erp_accountant_access_pill($state)
+{
+    if ($state === 'invited') {
+        return array(lang('Invited'), 'pg-tone-amber');
+    }
+
+    if ($state === 'access') {
+        return array(lang('Has access'), 'pg-tone-teal');
+    }
+
+    return array(lang('Not invited'), 'pg-tone-gray');
+}
+
+/**
+ * The row's own state from its people's: nobody, 'none'; someone with access,
+ * 'access'; else 'invited'.
+ *
+ * @param string[] $states
+ * @return string
+ */
+function erp_accountant_access_row_state($states)
+{
+    $states = (array) $states;
+
+    if (!$states) {
+        return 'none';
+    }
+
+    return in_array('access', $states, true) ? 'access' : 'invited';
+}
