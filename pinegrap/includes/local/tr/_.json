@@ -2802,6 +2802,8 @@
     "{var:1} · {var:2}%": "{var:1} · %{var:2}",
     "{var:1} × {var:2}": "{var:1} öğe {var:2}",
     "{var:1} × {var:2} ({var:3})": "{var:1} × {var:2} ({var:3})",
+    "{var:1} × {var:2} ({var:3}), after it was invoiced": "{var:1} × {var:2} ({var:3}), faturalandıktan sonra",
+    "{var:1} × {var:2} ({var:3}), after it was shipped": "{var:1} × {var:2} ({var:3}), kargolandıktan sonra",
     "{var:1} × {var:2} added as a gift": "{var:1} × {var:2} hediye olarak eklenir",
     "{var:1} × {var:2} added to the cart": "{var:1} × {var:2} sepete eklenir",
     "{var:1} × {var:2} added with {var:3} off": "{var:1} × {var:2} {var:3} indirimle eklenir",

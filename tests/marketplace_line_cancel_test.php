@@ -21,6 +21,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 
 function _mp_line_cancel_line($code, $quantity, $price = 1000, $discount = 0)
 {
@@ -153,4 +154,73 @@ function test_mp_line_cancel_dropped_reads_a_stored_text()
 	$dropped = mp_line_cancel_dropped_json(json_encode($held));
 	pg_assert_same(1, count($dropped));
 	pg_assert_same(2, $dropped[0]['dropped']);
+}
+
+function test_mp_line_cancel_a_warning_is_recorded_once_on_the_line()
+{
+	$held = array(_mp_line_cancel_line('A', 1), _mp_line_cancel_line('B', 2));
+	$live = array(_mp_line_cancel_line('A', 1), _mp_line_cancel_line('B', 1));
+	$cancelled = array(_mp_line_cancel_line('B', 1));
+
+	$result = mp_line_cancel_compare($held, $live, $cancelled);
+	$warned = mp_line_cancel_warn_lines($held, $result['drops'], 'invoiced');
+
+	pg_assert_same(1, count($warned['added']));
+	pg_assert_same(2, $warned['lines'][1]['quantity'], 'a warned line stays on the order');
+	pg_assert_same(1, $warned['lines'][1]['warned']);
+	pg_assert_same('invoiced', $warned['lines'][1]['warned_as']);
+	pg_assert_false(isset($warned['lines'][1]['dropped']));
+	pg_assert_same(array('B'), array_column(mp_line_cancel_warned($warned['lines']), 'code'));
+
+	// The next pass compares with what the first wrote: the same drop, but
+	// already warned about, so nothing is written or logged again.
+	$again = mp_line_cancel_compare($warned['lines'], $live, $cancelled);
+	pg_assert_same(1, count($again['drops']));
+	pg_assert_same(array(), mp_line_cancel_warn_lines($warned['lines'], $again['drops'], 'invoiced')['added']);
+
+	// A second unit cancelled later is warned about on its own.
+	$more = mp_line_cancel_compare($warned['lines'], array(_mp_line_cancel_line('A', 1)), array(_mp_line_cancel_line('B', 2)));
+	$more_warned = mp_line_cancel_warn_lines($warned['lines'], $more['drops'], 'invoiced');
+	pg_assert_same(1, $more_warned['added'][0]['quantity']);
+	pg_assert_same(2, $more_warned['lines'][1]['warned']);
+}
+
+// The record is written with lines_json alone. last_error is what takes a
+// package out of auto-accept and the shipment report (mp_sync_ship_pending()
+// selects last_error = ''), so a warned package whose number is recorded
+// later is still reported shipped.
+function test_mp_line_cancel_the_record_never_writes_the_package_note()
+{
+	$sql = mp_line_cancel_record_sql(7, '[{"code":"B","warned":1}]', '[{"code":"B"}]');
+
+	pg_assert_false(stripos($sql, 'last_error') !== false, 'no note written');
+	pg_assert_true(strpos($sql, "lines_json = '[{") !== false);
+	pg_assert_true(strpos($sql, "(id = '7')") !== false);
+	pg_assert_true(strpos($sql, "AND (lines_json = '[{") !== false, 'guarded by the text the pass compared with');
+}
+
+// The other readers of lines_json read the package through
+// mp_sync_package_from_row() (auto-accept, the shipment report, the invoice
+// push, labels, the pack screen): the extra members pass through, and a
+// line the order no longer holds is not named to the marketplace.
+function test_mp_line_cancel_other_readers_take_the_record()
+{
+	$warned = _mp_line_cancel_line('A', 2) + array('warned' => 1, 'warned_as' => 'shipped');
+	$dropped = _mp_line_cancel_line('B', 0) + array('dropped' => 1);
+	$partly = _mp_line_cancel_line('C', 1) + array('dropped' => 1);
+
+	$package = mp_sync_package_from_row(array(
+		'remote_order_id' => 'O1', 'remote_package_id' => 'P1', 'remote_status' => 'AWAITING_SHIPMENT',
+		'lines_json' => json_encode(array($warned, $dropped, $partly))
+	));
+
+	pg_assert_same(array('A', 'C'), array_column($package['lines'], 'code'));
+	pg_assert_same(2, $package['lines'][0]['quantity']);
+	pg_assert_same(1, $package['lines'][0]['warned']);
+	pg_assert_same('r-A', $package['lines'][0]['remote_line_id']);
+
+	// A record from before, with no members, reads as it did.
+	$plain = mp_sync_package_from_row(array('lines_json' => json_encode(array(array('remote_line_id' => 'x', 'code' => 'Z')))));
+	pg_assert_same(array(array('remote_line_id' => 'x', 'code' => 'Z')), $plain['lines']);
+	pg_assert_same(array(), mp_sync_package_from_row(array('lines_json' => ''))['lines']);
 }

@@ -8,7 +8,8 @@
  *
  * The map row's lines_json is the record. It holds the lines the order holds
  * (their quantity lowered as units drop) and, on a line that lost units,
- * 'dropped': the units cancelled after the import. A pass compares the
+ * 'dropped': the units cancelled after the import; on a line cancelled
+ * after the order shipped or was invoiced, 'warned' and 'warned_as'. A pass compares the
  * package with that record, never with the order rows, so a second pass over
  * the same package (the webhook and the scheduled pull) finds nothing left
  * to drop and the stock comes back once.
@@ -197,6 +198,82 @@ function mp_line_cancel_block($ship_dated, $tracked, $invoiced)
 }
 
 /**
+ * Record on the held lines a cancel the order cannot follow (shipped or
+ * invoiced): each dropped line's 'warned' becomes the units cancelled and
+ * 'warned_as' the reason ($block). Its quantity stays. Answers the lines and
+ * 'added', the drops not warned about before (a second pass adds none). Pure.
+ *
+ * @param array  $held
+ * @param array  $drops mp_line_cancel_compare()'s drops
+ * @param string $block 'shipped' or 'invoiced'
+ * @return array array(lines, added)
+ */
+function mp_line_cancel_warn_lines($held, $drops, $block)
+{
+    $lines = array_values(array_filter((array) $held, 'is_array'));
+    $added = array();
+
+    foreach ((array) $drops as $drop) {
+        $index = (int) $drop['index'];
+
+        if (!isset($lines[$index])) {
+            continue;
+        }
+
+        $was = isset($lines[$index]['warned']) ? (int) $lines[$index]['warned'] : 0;
+
+        if ((int) $drop['quantity'] <= $was) {
+            continue;
+        }
+
+        $lines[$index]['warned'] = (int) $drop['quantity'];
+        $lines[$index]['warned_as'] = (string) $block;
+        $added[] = array('index' => $index, 'quantity' => (int) $drop['quantity'] - $was, 'line' => $drop['line']);
+    }
+
+    return array('lines' => $lines, 'added' => $added);
+}
+
+/**
+ * The guarded write of a map row's lines_json: only while it still holds
+ * the text the pass compared with, so of two passes reading it at once only
+ * one writes. It writes lines_json and the time, nothing else: never
+ * last_error, which takes a package out of auto-accept and the shipment
+ * report. Pure.
+ *
+ * @param int    $map_id
+ * @param string $new_json
+ * @param string $old_json
+ * @return string
+ */
+function mp_line_cancel_record_sql($map_id, $new_json, $old_json)
+{
+    return "UPDATE marketplace_order_map
+        SET lines_json = '" . e((string) $new_json) . "',
+            updated_timestamp = UNIX_TIMESTAMP()
+        WHERE (id = '" . e((int) $map_id) . "') AND (lines_json = '" . e((string) $old_json) . "')";
+}
+
+/**
+ * The held lines a cancel was only warned about ('warned' above 0). Pure.
+ *
+ * @param array $held
+ * @return array
+ */
+function mp_line_cancel_warned($held)
+{
+    $warned = array();
+
+    foreach ((array) $held as $line) {
+        if (is_array($line) && ((int) (isset($line['warned']) ? $line['warned'] : 0) > 0)) {
+            $warned[] = $line;
+        }
+    }
+
+    return $warned;
+}
+
+/**
  * The held lines that still hold a unit, for the order's totals. Pure.
  *
  * @param array $held
@@ -249,12 +326,12 @@ function mp_line_cancel_dropped_json($json)
 
 /**
  * What the order screen shows of an imported marketplace order: the map
- * row's note (a refusal, a notice, a line cancelled on a shipped or invoiced
- * order) and the lines dropped after the import. Nothing for an order no
- * marketplace package wrote.
+ * row's note (a refusal, a notice), the lines dropped after the import and
+ * the lines cancelled after it shipped or was invoiced, which stay. Nothing
+ * for an order no marketplace package wrote.
  *
  * @param int $order_id
- * @return array list of array(note, dropped)
+ * @return array list of array(note, dropped, warned)
  */
 function mp_line_cancel_order_notes($order_id)
 {
@@ -269,10 +346,13 @@ function mp_line_cancel_order_notes($order_id)
     foreach ((array) db_items("SELECT last_error, lines_json FROM marketplace_order_map
         WHERE order_id = '" . $order_id . "' ORDER BY id ASC") as $row) {
         $note = trim((string) $row['last_error']);
-        $dropped = mp_line_cancel_dropped_json($row['lines_json']);
+        $lines = json_decode((string) $row['lines_json'], true);
+        $lines = is_array($lines) ? $lines : array();
+        $dropped = mp_line_cancel_dropped($lines);
+        $warned = mp_line_cancel_warned($lines);
 
-        if (($note !== '') || $dropped) {
-            $notes[] = array('note' => $note, 'dropped' => $dropped);
+        if (($note !== '') || $dropped || $warned) {
+            $notes[] = array('note' => $note, 'dropped' => $dropped, 'warned' => $warned);
         }
     }
 

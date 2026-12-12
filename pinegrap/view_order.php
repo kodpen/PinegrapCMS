@@ -225,9 +225,10 @@ if (!$_POST) {
             </div>'
         : '';
 
-    // An imported marketplace order shows its package's note (a line the
-    // marketplace cancelled after it shipped or was invoiced, a refusal) and
-    // the lines that left it when the marketplace cancelled them later.
+    // An imported marketplace order shows its package's note (a refusal, a
+    // notice), the lines the marketplace cancelled after it shipped or was
+    // invoiced (still on the order) and the lines that left it when the
+    // marketplace cancelled them earlier.
     $output_marketplace_banner = '';
     if ((string) $row['type'] === 'marketplace') {
         foreach (mp_line_cancel_order_notes((int) $_GET['id']) as $marketplace_note) {
@@ -237,6 +238,26 @@ if (!$_POST) {
                     <div class="flex-grow-1">
                         <strong>' . h(lang('Marketplace note')) . '</strong>
                         <div class="small">' . h($marketplace_note['note']) . '</div>
+                    </div>
+                </div>';
+            }
+
+            if ($marketplace_note['warned']) {
+                $marketplace_warned = '';
+                foreach ($marketplace_note['warned'] as $marketplace_line) {
+                    $marketplace_warned .= '<li>' . h(lang(array(
+                        'string' => ((string) ($marketplace_line['warned_as'] ?? '') === 'invoiced') ? '{var:1} × {var:2} ({var:3}), after it was invoiced' : '{var:1} × {var:2} ({var:3}), after it was shipped',
+                        'vars'   => array((int) $marketplace_line['warned'], (string) $marketplace_line['name'],
+                            mp_line_cancel_money(mp_line_cancel_amount($marketplace_line, (int) $marketplace_line['warned']), (string) $row['currency_code']))
+                    ))) . '</li>';
+                }
+
+                $output_marketplace_banner .= '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                    <div class="flex-grow-1">
+                        <strong>' . h(lang('Cancelled on the marketplace, still on this order')) . '</strong>
+                        <div class="small">' . h(lang('The order had shipped or was invoiced, so these lines were not taken off it. Settle them on the marketplace: a return, or a credit note for the invoice.')) . '</div>
+                        <ul class="small mb-0 mt-1">' . $marketplace_warned . '</ul>
                     </div>
                 </div>';
             }

@@ -6501,6 +6501,7 @@
     "The order could not be marked shipped.": "Sipariş kargolandı olarak işaretlenemedi.",
     "The order could not be written.": "Sipariş yazılamadı.",
     "The order counts these lines as received once the draft is issued.": "Sipariş bu satırları taslak kesilince teslim alınmış sayar.",
+    "The order had shipped or was invoiced, so these lines were not taken off it. Settle them on the marketplace: a return, or a credit note for the invoice.": "Sipariş kargolanmış ya da faturalanmış olduğu için bu kalemler siparişten düşürülmedi. Pazaryerinde kapatın: iade ya da fatura için iade faturası.",
     "The order has a custom billing form": "Siparişin özel bir fatura formu var",
     "The order has a history": "Siparişin geçmişi var",
     "The order has been cancelled.": "Sipariş iptal edildi.",

@@ -743,7 +743,7 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	if ($block !== '') {
 
-		mp_order_line_cancel_warn($map, $provider, $result['drops'], (string)$order['currency_code'], $block);
+		mp_order_line_cancel_warn($map, $held_json, $provider, $held, $result['drops'], (string)$order['currency_code'], $block);
 
 		return 'warned';
 
@@ -753,10 +753,7 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 	// drops them. A webhook and the scheduled pull reading the same package
 	// at once both compare with the old text; the second finds it changed,
 	// writes nothing and gives no stock back.
-	db("UPDATE marketplace_order_map
-		SET lines_json = '" . e(json_encode($result['lines'])) . "',
-			updated_timestamp = UNIX_TIMESTAMP()
-		WHERE (id = '" . e((int)$map['id']) . "') AND (lines_json = '" . e($held_json) . "')");
+	db(mp_line_cancel_record_sql((int)$map['id'], json_encode($result['lines']), $held_json));
 
 	if (mysqli_affected_rows(db::$con) !== 1) {
 
@@ -937,48 +934,39 @@ function mp_order_line_returned_restore($rows) {
 }
 
 // A line cancelled on a shipped or invoiced order: nothing on the order
-// changes. The map row's note says so, which the Imported orders card and
-// the order screen show; each line is named once, however many passes see it.
-function mp_order_line_cancel_warn($map, $provider, $drops, $currency, $block) {
+// changes. The held line records the units warned about ('warned', and
+// 'warned_as' shipped or invoiced) in lines_json, which the order screen
+// shows; each is recorded and logged once, however many passes see it.
+// Never in last_error: a note there takes the package out of auto-accept
+// and the shipment report, and a shipped order's number would then never
+// reach the marketplace.
+function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $currency, $block) {
 
-	$note = isset($map['last_error']) ? (string)$map['last_error'] : '';
+	$warned = mp_line_cancel_warn_lines($held, $drops, $block);
 
-	$added = array();
-
-	foreach ($drops as $drop) {
-
-		$text = lang(array(
-			'string' => ($block === 'invoiced')
-				? '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was invoiced. The order was not changed.'
-				: '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was shipped. The order was not changed.',
-			'vars'   => array($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
-				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), $currency))
-		));
-
-		if (mb_strpos($note, $text) === false) {
-
-			$note = trim($note . ' ' . $text);
-
-			$added[] = $text;
-
-		}
-
-	}
-
-	if (!$added) {
+	if (!$warned['added']) {
 
 		return;
 
 	}
 
-	db("UPDATE marketplace_order_map
-		SET last_error = '" . e(mb_substr($note, 0, 500)) . "',
-			updated_timestamp = UNIX_TIMESTAMP()
-		WHERE id = '" . e((int)$map['id']) . "'");
+	db(mp_line_cancel_record_sql((int)$map['id'], json_encode($warned['lines']), $held_json));
 
-	foreach ($added as $text) {
+	if (mysqli_affected_rows(db::$con) !== 1) {
 
-		log_activity($text, 'system');
+		return;
+
+	}
+
+	foreach ($warned['added'] as $drop) {
+
+		log_activity(lang(array(
+			'string' => ($block === 'invoiced')
+				? '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was invoiced. The order was not changed.'
+				: '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was shipped. The order was not changed.',
+			'vars'   => array($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
+				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), $currency))
+		)), 'system');
 
 	}
 

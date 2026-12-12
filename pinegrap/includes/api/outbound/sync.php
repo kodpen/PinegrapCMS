@@ -1606,9 +1606,18 @@ function mp_sync_approve_pending($account) {
 
 // The package a map row was imported from, as far as accepting it needs: its
 // ids, the status it was last seen in, and its lines as they were stored.
+// A line a marketplace cancel took off the order after the import keeps
+// quantity 0 in the record (mp_line_cancel_compare()) and is left out here:
+// the order holds none of it, so no marketplace call names it.
 function mp_sync_package_from_row($row) {
 
 	$lines = json_decode(isset($row['lines_json']) ? (string)$row['lines_json'] : '', true);
+
+	$lines = is_array($lines) ? array_values(array_filter($lines, function ($line) {
+
+		return is_array($line) && (!isset($line['quantity']) || ((int)$line['quantity'] > 0));
+
+	})) : array();
 
 	return array(
 		'remote_order_id'   => isset($row['remote_order_id']) ? (string)$row['remote_order_id'] : '',
