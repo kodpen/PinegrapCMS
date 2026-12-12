@@ -120,7 +120,7 @@ return array(
         array('country' => 'US', 'code' => 'AS', 'name' => 'American Samoa'),
         array('country' => 'US', 'code' => 'FM', 'name' => 'Fed. ST Micronesia'),
         array('country' => 'US', 'code' => 'MH', 'name' => 'Marshall Islands'),
-        array('country' => 'US', 'code' => 'MP', 'name' => 'Northern Ariana Is'),
+        array('country' => 'US', 'code' => 'MP', 'name' => 'Northern Mariana Islands'),
         array('country' => 'US', 'code' => 'PW', 'name' => 'Palau'),
         array('country' => 'US', 'code' => 'PR', 'name' => 'Puerto Rico'),
         array('country' => 'US', 'code' => 'VI', 'name' => 'Virgin Islands (US)'),
