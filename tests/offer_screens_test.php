@@ -88,3 +88,11 @@ function test_offer_tier_button_shows_one_plus()
 	pg_assert_contains("icon('bi-plus-lg') + ' ' + esc(L.addTier)", _offer_screens_editor_js(), 'the button keeps its icon');
 	pg_assert_true((bool) preg_match("/'addTier'\s*=> lang\('Add tier'\)/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php')), 'the label has no plus of its own');
 }
+
+// Array.map() hands the index as a second argument, which groupLabel() reads
+// as "full": the summary named the first group short and every later one by
+// its whole path ("Donations / All Product Groups › Downloads").
+function test_offer_summary_names_every_group_short()
+{
+	pg_assert_true(strpos(_offer_screens_editor_js(), '.map(groupLabel)') === false, 'groupLabel is not handed to map() as it is');
+}
