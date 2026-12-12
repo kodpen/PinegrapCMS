@@ -33,7 +33,9 @@ $woken = pg_push_queue_run(20);
 
 // Visitor notifications ride on the same entry point: an operator who points
 // a cron line here gets them within a minute too (includes/fn/site_push.php).
-if (pg_site_push_ready() && pg_site_push_switch_on()) {
+// While maintenance mode holds they wait in their queue (pg_cron_waits());
+// the staff's device notifications above still go.
+if (pg_site_push_ready() && pg_site_push_switch_on() && !pg_cron_waits('site_push')) {
 
     $woken += pg_site_push_queue_run(20);
 

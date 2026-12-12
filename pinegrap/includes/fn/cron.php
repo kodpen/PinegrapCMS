@@ -1301,6 +1301,12 @@ function pg_cron_dispatch_next()
             continue;
         }
 
+        // Passed over without a stamp while maintenance holds: still due, it
+        // runs first once maintenance ends.
+        if (pg_cron_waits($name)) {
+            continue;
+        }
+
         $candidates[] = $name;
     }
 
@@ -1555,6 +1561,12 @@ function pg_cron_dispatch_next_legacy()
             continue;
         }
 
+        // Passed over without a stamp while maintenance holds: still due, it
+        // runs first once maintenance ends.
+        if (pg_cron_waits($name)) {
+            continue;
+        }
+
         $last_run = isset($runs[$name]) ? (int) $runs[$name] : 0;
 
         // A job that also has its own crontab entry writes this timestamp
@@ -1802,8 +1814,9 @@ function pg_cron_job_active($name)
 
 /**
  * The dispatchable jobs whose own config gate keeps them from working
- * (pg_cron_job_active()): the dispatcher passes them over and their script
- * ends at once, so they record no run. The stopped-job checks leave them out.
+ * (pg_cron_job_active()), and those waiting for maintenance to end
+ * (pg_cron_waits()): the dispatcher passes them over and their script ends at
+ * once, so they record no run. The stopped-job checks leave them out.
  *
  * @return array<int,string>
  */
@@ -1812,10 +1825,81 @@ function pg_cron_inactive_jobs()
     $inactive = array();
 
     foreach (pg_cron_jobs() as $name => $job) {
-        if (!empty($job['dispatch']) && !pg_cron_job_active($name)) {
+        if (!empty($job['dispatch']) && (!pg_cron_job_active($name) || pg_cron_waits($name))) {
             $inactive[] = $name;
         }
     }
 
     return $inactive;
+}
+
+/**
+ * The scheduled sends that wait while maintenance mode holds: each goes to a
+ * customer or visitor and calls them to the site, which answers 503 until
+ * maintenance ends. Catalogue job names, plus the passes job.php runs
+ * itself: 'sms_marketing' (SMS campaigns put in the queue and the queue's
+ * marketing lane) and 'site_push' (visitor notifications).
+ *
+ * The abandoned-cart e-mails are e-mail campaigns, sent by
+ * email_campaign_job. Housekeeping, backups, syncs, order import, İYS,
+ * payments, staff notices and the messages that answer a person's own action
+ * (the mail queue, the service SMS lane) keep running.
+ *
+ * @return array<int,string>
+ */
+function pg_cron_maintenance_waiting()
+{
+    return array(
+        'email_campaign_job',
+        'membership_job',
+        'erp_overdue_job',
+        'sms_marketing',
+        'site_push',
+    );
+}
+
+/**
+ * Whether a job or pass waits in this run. A waiting job is passed over, not
+ * marked: its run record, cursors and queue rows stay as they were, so the
+ * first run after maintenance sends from where it stopped. Pure.
+ *
+ * @param string $name        catalogue job name or pass name
+ * @param bool   $maintenance whether maintenance mode holds now
+ * @return bool
+ */
+function pg_cron_waits_in_maintenance($name, $maintenance)
+{
+    return (bool) $maintenance && in_array((string) $name, pg_cron_maintenance_waiting(), true);
+}
+
+/**
+ * pg_cron_waits_in_maintenance() for now.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_cron_waits($name)
+{
+    return pg_cron_waits_in_maintenance($name, function_exists('pg_maintenance_active') && pg_maintenance_active());
+}
+
+/**
+ * Ends a job script that waits for maintenance to end (pg_cron_waits())
+ * before it does any work or records a run. A person who started it by hand
+ * is told why; a dispatched run prints nothing.
+ *
+ * @param string $name catalogue job name
+ * @return void
+ */
+function pg_cron_wait_for_maintenance($name)
+{
+    if (!pg_cron_waits($name)) {
+        return;
+    }
+
+    if (!defined('PG_CRON_DISPATCH')) {
+        print lang('Maintenance mode is on: this job waits until maintenance ends.') . "\n";
+    }
+
+    exit();
 }

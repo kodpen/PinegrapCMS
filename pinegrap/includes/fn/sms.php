@@ -1448,15 +1448,16 @@ function pg_sms_queue_marketing_per_pass()
 /**
  * The lanes (pg_sms_queue_lanes()) one queue pass may still take from, in
  * order: none once its time budget is spent, only the service lane once it
- * sent its marketing messages (pg_sms_queue_marketing_per_pass()), else both,
- * service first. No database.
+ * sent its marketing messages (pg_sms_queue_marketing_per_pass()) or while
+ * marketing waits, else both, service first. No database.
  *
  * @param int   $marketing_taken marketing messages handed to the provider in this pass
  * @param float $elapsed         seconds since the pass started
  * @param int   $seconds         the pass's time budget
+ * @param bool  $marketing       false while marketing waits (maintenance mode, pg_cron_waits())
  * @return array SQL conditions
  */
-function pg_sms_queue_pass_lanes($marketing_taken, $elapsed, $seconds)
+function pg_sms_queue_pass_lanes($marketing_taken, $elapsed, $seconds, $marketing = true)
 {
     if ((float) $elapsed >= (float) $seconds) {
         return array();
@@ -1464,7 +1465,7 @@ function pg_sms_queue_pass_lanes($marketing_taken, $elapsed, $seconds)
 
     $lanes = pg_sms_queue_lanes();
 
-    if ((int) $marketing_taken >= pg_sms_queue_marketing_per_pass()) {
+    if (!$marketing || ((int) $marketing_taken >= pg_sms_queue_marketing_per_pass())) {
         return array($lanes[0]);
     }
 
@@ -1506,11 +1507,13 @@ function pg_sms_queue_next_id($lanes = null)
  * not hold the general job past its next tick; marketing messages also by
  * a count a pass (pg_sms_queue_pass_lanes()), service messages first.
  *
- * @param int $seconds
+ * @param int  $seconds
+ * @param bool $marketing false leaves the marketing lane alone (maintenance
+ *                        mode, pg_cron_waits()); its rows stay queued
  * @return array sent, failed (sends that did not get through in this run,
  *               tried again later or not)
  */
-function pg_sms_queue_run($seconds = 15)
+function pg_sms_queue_run($seconds = 15, $marketing = true)
 {
     $result = array('sent' => 0, 'failed' => 0);
 
@@ -1566,7 +1569,7 @@ function pg_sms_queue_run($seconds = 15)
 
     while (true) {
 
-        $lanes = pg_sms_queue_pass_lanes($marketing_taken, microtime(true) - $started, (int) $seconds);
+        $lanes = pg_sms_queue_pass_lanes($marketing_taken, microtime(true) - $started, (int) $seconds, $marketing);
 
         if (!$lanes) {
             break;

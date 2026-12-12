@@ -1,0 +1,154 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the scheduled sends that wait while maintenance mode holds
+ * (pg_cron_maintenance_waiting() in includes/fn/cron.php): which jobs and
+ * passes wait, and that a waiting job is passed over without being marked,
+ * so the first run after maintenance sends from where it stopped.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The sends that call a customer or visitor to the site wait.
+function test_cron_maintenance_waiting_list()
+{
+	pg_assert_same(
+		array('email_campaign_job', 'membership_job', 'erp_overdue_job', 'sms_marketing', 'site_push'),
+		pg_cron_maintenance_waiting());
+
+	foreach (pg_cron_maintenance_waiting() as $name) {
+		pg_assert_true(pg_cron_waits_in_maintenance($name, true), $name . ' waits in maintenance');
+		pg_assert_false(pg_cron_waits_in_maintenance($name, false), $name . ' runs outside maintenance');
+	}
+}
+
+// Housekeeping, backups, syncs, order import, İYS, payments, staff notices
+// and the queues of messages that answer a person's own action keep running.
+function test_cron_maintenance_keeps_running()
+{
+	foreach (array('job', 'auto_backup', 'iys_job', 'api_sync_job', 'recurring_payment_job', 'push_job', 'mail_job', 'erp_accountant_job', 'erp_stock_alert_job', 'return_reminder_job', 'shipment_tracking_job', 'update_search_index', 'workspace_mail_job') as $name) {
+		pg_assert_false(pg_cron_waits_in_maintenance($name, true), $name . ' keeps running');
+	}
+
+	// Every waiting catalogue job exists in the catalogue.
+	$jobs = pg_cron_jobs();
+
+	foreach (array('email_campaign_job', 'membership_job', 'erp_overdue_job') as $name) {
+		pg_assert_true(isset($jobs[$name]) && !empty($jobs[$name]['dispatch']), $name . ' is a dispatched job');
+	}
+}
+
+// Passed over, not marked: with the waiting job left out of the candidates
+// its run record stays as it was, so once maintenance ends it is the job due
+// longest and goes first.
+function test_cron_maintenance_waiting_job_not_marked()
+{
+	$jobs = array(
+		'email_campaign_job' => array('dispatch' => true, 'interval' => 300, 'lane' => 'light'),
+		'iys_job'            => array('dispatch' => true, 'interval' => 86400, 'lane' => 'light'),
+	);
+	$runs = array(
+		'email_campaign_job' => array('last_run_at' => 1000, 'locked_until' => 0),
+		'iys_job'            => array('last_run_at' => 1000, 'locked_until' => 0),
+	);
+	$now = 200000;
+
+	$during = array();
+
+	foreach (array_keys($jobs) as $name) {
+		if (!pg_cron_waits_in_maintenance($name, true)) {
+			$during[] = $name;
+		}
+	}
+
+	$pick = pg_cron_pick($jobs, $runs, $now, $during);
+	pg_assert_same('iys_job', $pick['light'], 'the waiting job is not handed out');
+
+	// The İYS run stamped its own row; the campaign job's row is untouched.
+	$runs['iys_job']['last_run_at'] = $now;
+	pg_assert_same(1000, $runs['email_campaign_job']['last_run_at']);
+
+	$pick = pg_cron_pick($jobs, $runs, $now + 60, array_keys($jobs));
+	pg_assert_same('email_campaign_job', $pick['light'], 'after maintenance it goes first');
+}
+
+// Both dispatchers pass a waiting job over before choosing, and the stopped-
+// job checks leave it out.
+function test_cron_maintenance_dispatchers_ask()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+
+	foreach (array('pg_cron_dispatch_next', 'pg_cron_dispatch_next_legacy') as $function) {
+		$start = strpos($source, 'function ' . $function . '()');
+		$end = strpos($source, "\n}\n", $start);
+		$body = substr($source, $start, $end - $start);
+
+		$ask = strpos($body, 'if (pg_cron_waits($name)) {');
+		pg_assert_true($ask !== false, $function . ' asks pg_cron_waits()');
+		pg_assert_true($ask < strpos($body, 'pg_cron_claim(') || (strpos($body, 'pg_cron_claim(') === false), $function . ': asked before any lock is taken');
+	}
+
+	$start = strpos($source, 'function pg_cron_inactive_jobs()');
+	pg_assert_true(strpos(substr($source, $start, 400), 'pg_cron_waits($name)') !== false, 'stopped-job checks leave waiting jobs out');
+
+	// The script's end records nothing.
+	$start = strpos($source, 'function pg_cron_wait_for_maintenance(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	pg_assert_false(strpos($body, 'pg_cron_ran(') !== false || strpos($body, 'pg_cron_stamp(') !== false, 'a waiting script records no run');
+}
+
+// Each waiting script ends before its lock, its work and its run record.
+function test_cron_maintenance_scripts_ask_first()
+{
+	$scripts = array(
+		'email_campaign_job' => 'UPDATE email_campaigns',
+		'membership_job'     => '$current_date = date(',
+		'erp_overdue_job'    => 'erp_overdue_check(',
+	);
+
+	foreach ($scripts as $name => $work) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $name . '.php');
+		$wait = strpos($source, "pg_cron_wait_for_maintenance('" . $name . "');");
+
+		pg_assert_true($wait !== false, $name . ' asks');
+
+		foreach (array("pg_cron_claim('" . $name . "')", $work, "pg_cron_ran('" . $name . "')") as $later) {
+			$at = strpos($source, $later);
+			pg_assert_true(($at === false) || ($wait < $at), $name . ': asks before ' . $later);
+		}
+	}
+
+	// The dashboard's attempt at the overdue reminders waits too.
+	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
+	$check = strpos($notify, 'function erp_overdue_check(');
+	$wait = strpos($notify, "pg_cron_waits('erp_overdue_job')", $check);
+	pg_assert_true(($wait !== false) && ($wait < strpos($notify, 'erp_overdue_send($result', $check)), 'erp_overdue_check() waits before sending');
+}
+
+// The SMS pass keeps the service lane and leaves marketing queued; the visitor
+// notifications pass is not run.
+function test_cron_maintenance_sms_and_site_push()
+{
+	$lanes = pg_sms_queue_lanes();
+
+	pg_assert_same(array($lanes[0]), pg_sms_queue_pass_lanes(0, 0.0, 15, false), 'marketing waits, service goes');
+	pg_assert_same($lanes, pg_sms_queue_pass_lanes(0, 0.0, 15, true), 'both lanes outside maintenance');
+	pg_assert_same($lanes, pg_sms_queue_pass_lanes(0, 0.0, 15), 'default unchanged');
+
+	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+
+	pg_assert_same(1, preg_match("/\\\$sms_marketing = !pg_cron_waits\('sms_marketing'\);\s*if \(\\\$sms_marketing\) \{\s*require_once\([^;]+sms_campaigns\.php'\);\s*pg_sms_campaigns_run_due\(\);\s*\}\s*pg_sms_queue_run\(15, \\\$sms_marketing\);/", $job), 'job.php: a due SMS campaign stays ready, the queue leaves marketing');
+
+	foreach (array('job.php', 'push_job.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same(1, preg_match("/if \(pg_site_push_ready\(\) && pg_site_push_switch_on\(\) && !pg_cron_waits\('site_push'\)\) \{\s*(\\\$woken \+= )?pg_site_push_queue_run\(/", $source), $file . ': visitor notifications wait');
+	}
+}

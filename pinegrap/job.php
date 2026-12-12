@@ -1273,7 +1273,8 @@ if (pg_cron_job_is_enabled('push_job')) {
 // Visitor notifications (includes/fn/site_push.php): with their own switch,
 // not the device notifications job's, since a site may offer one and not the
 // other. push_job.php runs the same pass; its lock lets one run at a time.
-if (pg_site_push_ready() && pg_site_push_switch_on()) {
+// While maintenance mode holds they wait in their queue (pg_cron_waits()).
+if (pg_site_push_ready() && pg_site_push_switch_on() && !pg_cron_waits('site_push')) {
 
     pg_site_push_queue_run(10);
 
@@ -1388,11 +1389,18 @@ if (pg_config_text('ap_settings') !== '') {
 if (pg_sms_queue_ready()) {
 
     // A due SMS campaign is queued first, so one that starts now goes out
-    // in this run (includes/fn/sms_campaigns.php).
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
-    pg_sms_campaigns_run_due();
+    // in this run (includes/fn/sms_campaigns.php). While maintenance mode
+    // holds, marketing waits (pg_cron_waits()): a due campaign stays ready
+    // and queued marketing messages stay queued, the service lane still
+    // sends. A queued message past its expiry is still not sent afterwards.
+    $sms_marketing = !pg_cron_waits('sms_marketing');
 
-    pg_sms_queue_run(15);
+    if ($sms_marketing) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
+        pg_sms_campaigns_run_due();
+    }
+
+    pg_sms_queue_run(15, $sms_marketing);
 
 }
 

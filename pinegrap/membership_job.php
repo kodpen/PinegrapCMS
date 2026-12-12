@@ -26,6 +26,10 @@ if (!pg_cron_is_background_run()) {
     validate_area_access($user, 'manager');
 }
 
+// While maintenance mode holds, the expiry warnings wait (pg_cron_waits()):
+// nothing is marked or recorded, and the first run after it warns the members.
+pg_cron_wait_for_maintenance('membership_job');
+
 // One run at a time, whoever starts it: a crontab line and a manager's
 // request take the job's lock in cron_runs as the general job's dispatcher
 // does (it has taken it already for a dispatched run, and releases it

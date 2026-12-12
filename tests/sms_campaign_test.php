@@ -206,7 +206,7 @@ function test_sms_campaign_job_runs_before_the_queue()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
 	$campaigns = strpos($source, 'pg_sms_campaigns_run_due(');
-	$queue = strpos($source, 'pg_sms_queue_run(15)');
+	$queue = strpos($source, 'pg_sms_queue_run(15, $sms_marketing)');
 
 	pg_assert_true($campaigns !== false, 'job.php runs the campaigns');
 	pg_assert_true($campaigns < $queue, 'before the queue');

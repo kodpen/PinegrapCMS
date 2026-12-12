@@ -43,6 +43,11 @@ if (email_campaign_job_enabled() == false) {
     exit();
 }
 
+// While maintenance mode holds, campaigns wait (pg_cron_waits()): no
+// recipient is claimed and no run recorded, and a campaign that fell due
+// meanwhile goes out on the first run after it.
+pg_cron_wait_for_maintenance('email_campaign_job');
+
 // if the number of e-mails to be sent is defined, then use that value
 if ((defined('EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS') == true) && (EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS != '')) {
     $number_of_emails = EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS;
