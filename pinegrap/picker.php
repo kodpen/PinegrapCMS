@@ -73,7 +73,7 @@ if ($request['error'] !== '') {
     pg_picker_respond(array('error' => lang('Invalid request.')), 400);
 }
 
-$verdict = pg_picker_access_verdict($request['kind'], $user['role'], ((int) $user['role'] >= 3) && no_acl_check($user['id']));
+$verdict = pg_picker_access_verdict($request['kind'], $user['role'], pg_picker_role_rights($request['kind'], $user));
 
 if ($verdict !== 'ok') {
     log_activity(lang('access denied because user attempted to access area for higher role'), $_SESSION['sessionusername'] ?? '');

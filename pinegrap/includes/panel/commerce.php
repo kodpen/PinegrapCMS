@@ -1056,11 +1056,12 @@ function pg_panel_get_unselected_products($request, $action)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
-    // A search (q) brings the first 50 matches, not a page of the list.
-    $search_sql = pg_product_group_form_search_sql($request['q'] ?? '');
-    if ($search_sql !== '') {
+    // A search names the products the picker's product kind found (ids):
+    // their rows, not a page of the list.
+    $ids_sql = pg_product_group_form_ids_sql($request['ids'] ?? array());
+    if ($ids_sql !== '') {
         $offset = 0;
-        $limit = 50;
+        $limit = 100;
     }
 
     // Get IDs of products already in this group.
@@ -1075,7 +1076,7 @@ function pg_panel_get_unselected_products($request, $action)
 
     // Products in the Recycle Bin are not offered (edit_product_group.php).
     $exclude_sql .= pg_catalog_bin_live_sql('products');
-    $exclude_sql .= $search_sql;
+    $exclude_sql .= $ids_sql;
 
     $show_image = (bool) ECOMMERCE_SHOW_PRODUCT_IMAGES;
 

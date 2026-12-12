@@ -34,6 +34,12 @@ if (!$_POST) {
     // than max_input_vars takes (the save changes only the rows posted).
     $view = pg_featured_new_view_params($_GET);
     $visible_rows = pg_featured_new_visible_rows($items, $view['show'], $view['query']);
+    // A product chosen in the product field (the picker's product kind) is
+    // shown alone: its row in each of its groups, with the groups above.
+    $product_id = pg_featured_new_product_id($_GET);
+    if ($product_id > 0) {
+        $visible_rows = pg_featured_new_product_rows($items, $product_id);
+    }
     $view_page = pg_featured_new_page($items, $visible_rows, $view['page'], 100);
     $view['page'] = $view_page['page'];
     $view_url = 'edit_featured_and_new_items.php';
@@ -151,7 +157,8 @@ if (!$_POST) {
         'featured' => array(lang('Featured'), pg_format_number($counts['featured'], 0)),
         'new' => array(lang('New'), pg_format_number($counts['new'], 0)),
     ) as $segment_show => $segment) {
-        $segment_on = ($segment_show === $view['show']);
+        // A segment leaves the product view.
+        $segment_on = ($segment_show === $view['show']) && ($product_id === 0);
         $output_segments .= '<a class="pg-seg-item' . ($segment_on ? ' is-active' : '') . '" href="' . h($view_url . pg_featured_new_view_query(array('show' => $segment_show, 'query' => $view['query']), 1)) . '"' . ($segment_on ? ' aria-current="page"' : '') . ' data-pg-fn-leave>'
             . h($segment[0]) . (($segment[1] !== '') ? ' <span class="pg-seg-count">' . $segment[1] . '</span>' : '') . '</a>';
     }
@@ -162,7 +169,9 @@ if (!$_POST) {
     if ($counts['product_groups'] + $counts['products'] === 0) {
         $output_empty = lang('No product or group yet. Add products in Products, then feature them here.');
     } elseif (!$view_page['rows']) {
-        if ($view['query'] !== '') {
+        if ($product_id > 0) {
+            $output_empty = lang('This product is in no product group yet. Add it to a group to feature it.');
+        } elseif ($view['query'] !== '') {
             $output_empty = lang('No items match your search.');
         } elseif ($view['show'] === 'featured') {
             $output_empty = lang('No item is featured yet. Choose All and type a number in Featured Order.');
@@ -174,11 +183,11 @@ if (!$_POST) {
     // Rows "1–100 of 5,000" and Previous / Next, when there is more than a page.
     $output_pager = '';
     if ($view_page['pages'] > 1) {
-        $pager_link = function ($page, $label, $icon, $enabled) use ($view, $view_url) {
+        $pager_link = function ($page, $label, $icon, $enabled) use ($view, $view_url, $product_id) {
             if (!$enabled) {
                 return '<span class="pg-icon-button pg-icon-button-sm disabled" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>';
             }
-            return '<a class="pg-icon-button pg-icon-button-sm" href="' . h($view_url . pg_featured_new_view_query($view, $page)) . '" aria-label="' . h($label) . '" title="' . h($label) . '" data-pg-fn-leave><i class="bi ' . $icon . '" aria-hidden="true"></i></a>';
+            return '<a class="pg-icon-button pg-icon-button-sm" href="' . h($view_url . pg_featured_new_product_query(pg_featured_new_view_query($view, $page), $product_id)) . '" aria-label="' . h($label) . '" title="' . h($label) . '" data-pg-fn-leave><i class="bi ' . $icon . '" aria-hidden="true"></i></a>';
         };
         $output_pager = '
                                 <nav class="card-body d-flex align-items-center justify-content-end gap-2 py-3" aria-label="' . h(lang('Pages')) . '">
@@ -232,7 +241,8 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 <form id="pg_fn_filter" action="edit_featured_and_new_items.php" method="get" role="search" data-pg-fn-leave><input type="hidden" form="pg_fn_filter" name="show" value="' . h($view['show']) . '"></form>
-                <form name="form"  action="' . h($view_url . pg_featured_new_view_query($view)) . '" method="post" id="pg_fn_form" data-pg-fn-confirm="' . h(lang('Leave without saving the boxes you changed?')) . '">
+                <form id="pg_fn_product_form" action="edit_featured_and_new_items.php" method="get" data-pg-fn-leave></form>
+                <form name="form"  action="' . h($view_url . pg_featured_new_product_query(pg_featured_new_view_query($view), $product_id)) . '" method="post" id="pg_fn_form" data-pg-fn-confirm="' . h(lang('Leave without saving the boxes you changed?')) . '">
                     ' . get_token_field() . '
                     <div class="row">
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -242,6 +252,20 @@ if (!$_POST) {
                                 </h2>
                                 <div class="card-body pt-0 pb-4">
                                     <p class="form-text mt-0 mb-4" id="pg_fn_help">' . h(lang('To feature an item, type its place in Featured Order: 1 comes first. Clear the box to take it off the list.')) . '</p>
+                                    <div class="pg-fn-product mb-4">
+                                        <label for="pg_fn_product" class="form-label">' . h(lang('Feature a product')) . '</label>
+                                        ' . pg_picker_field('product', 'product', $product_id ?: '', array(
+                                            'id' => 'pg_fn_product',
+                                            'title' => lang('Choose a product'),
+                                            'placeholder' => lang('Type a product name…'),
+                                            'describedby' => 'pg_fn_product_help',
+                                            'browse' => false,
+                                            // The pick opens the product's own view: its value
+                                            // belongs to a GET form, never to the save.
+                                            'value_attributes' => array('form' => 'pg_fn_product_form'),
+                                        )) . pg_picker_script() . '
+                                        <div class="form-text" id="pg_fn_product_help">' . h(lang('Shows the product in each of its groups, ready for a place or a New on Date.')) . '</div>
+                                    </div>
                                     <div class="d-flex flex-wrap align-items-center gap-3">
                                         <label class="pg-input pg-input-sm pg-fn-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" form="pg_fn_filter" name="query" id="pg_fn_search" value="' . h($view['query']) . '" placeholder="' . h(lang('Find a product or group')) . '" aria-label="' . h(lang('Find a product or group')) . '" autocomplete="off"></label>
                                         <span class="pg-seg" role="group" aria-label="' . h(lang('Show')) . '">' . $output_segments . '</span>
@@ -288,8 +312,8 @@ if (!$_POST) {
     
     $liveform->add_fields_to_session();
 
-    // The view, search and page the form was posted from, to go back to.
-    $view_query = pg_featured_new_view_query(pg_featured_new_view_params($_GET));
+    // The view, search, page and product the form was posted from, to go back to.
+    $view_query = pg_featured_new_product_query(pg_featured_new_view_query(pg_featured_new_view_params($_GET)), pg_featured_new_product_id($_GET));
     
     // get all items that can be featured and new
     $items = get_items_that_can_be_featured_and_new();

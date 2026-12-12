@@ -49,4 +49,21 @@
             stay(event);
         }
     });
+
+    // A product chosen (or cleared) in the product field opens its own view:
+    // the field's value belongs to the GET form pg_fn_product_form, which is
+    // sent as a search is, asking first about changed boxes.
+    var productForm = document.getElementById('pg_fn_product_form');
+
+    document.addEventListener('change', function (event) {
+        var value = event.target;
+        if (!productForm || !value.matches || !value.matches('[data-pg-picker-value][form="pg_fn_product_form"]')) {
+            return;
+        }
+        if (typeof productForm.requestSubmit === 'function') {
+            productForm.requestSubmit();
+        } else {
+            productForm.submit();
+        }
+    });
 }());

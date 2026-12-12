@@ -21,7 +21,7 @@ description: Second ease round (ES8) of Create and Edit Product Group: the name,
 - `tests/product_group_cards_names_test.php`: the eleven names the form column posts (read from the source; the cards need a database to draw), the card names, no popover, the folds' open rule.
 
 ## What is left?
-- The product kind in the picker (ES11) and the drag order of Sorting (ES12).
+- The drag order of Sorting (ES12). The search goes through the picker's product kind (ES11, `picker-product-kind.md`).
 - The image code dialog's tag list is still an alert line.
 - For the architect: none of the cards' fields looked dead or doubled.
 

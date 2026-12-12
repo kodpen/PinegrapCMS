@@ -270,7 +270,9 @@ function test_picker_js_field_helpers()
 			root: P.fieldMeta({path: [{name: "Files"}], size_label: "1 MB"}),
 			page: P.fieldMeta({address: "/about", path: [{name: "Pages"}, {name: "Company"}]}),
 			none: P.fieldMeta(null),
-			keys: [P.resultsKey(1, false), P.resultsKey(5, false), P.resultsKey(8, true)]
+			keys: [P.resultsKey(1, false), P.resultsKey(5, false), P.resultsKey(8, true)],
+			product: P.fieldMeta({detail: "Brass desk lamp"}),
+			record: [P.resultsKey(1, false, true), P.resultsKey(5, false, true), P.resultsKey(8, true, true)]
 		};');
 
 	if ($out === null) {
@@ -282,6 +284,8 @@ function test_picker_js_field_helpers()
 	pg_assert_same('/about · Company', $out['page']);
 	pg_assert_same('', $out['none']);
 	pg_assert_same(array('1 result · in every folder', '{n} results · in every folder', '{n}+ results · in every folder'), $out['keys']);
+	pg_assert_same('Brass desk lamp', $out['product'], 'a product\'s line is its short description');
+	pg_assert_same(array('1 result', '{n} results', '{n}+ results'), $out['record'], 'a product has no folders');
 }
 
 // The dialog opens on the list of everything: a typed text on its results,

@@ -10,6 +10,7 @@ module: ecommerce
 
 ## How is the screen laid out?
 - The "Products and groups" card starts with one line of help, a search box "Find a product or group" and a segmented control All / Featured / New with counts. How the view, the search and the page are drawn and what a save posts: `ui/featured-new-items-paged.md` (#15128 replaced ER10's in-browser search).
+- Above the search, "Feature a product" (the picker's product kind, ES11): a pick lists that product's rows in each of its groups, ready for a place or a date (`picker-product-kind.md`).
 - A found row is shown with the groups above it (`pg_featured_new_row_groups()`), so a product in two groups can be told apart.
 - An empty Featured or New view says what to do ("No item is featured yet. Choose All and type a number in Featured Order.").
 - The boxes are `pg-input pg-input-sm` with widths from `.pg-fn-order` / `.pg-fn-date`; the save bar is `pg-button pg-button-fill`. The wide layout and Summary stay.
@@ -19,7 +20,6 @@ module: ecommerce
 - The box names from `pg_featured_new_field_names()`, the token, `submit_save`, `max_input_vars_test` as the last field. The script never takes a box out of the post. Pinned by `test_featured_new_items_posted_fields_unchanged`.
 
 ## What was left for a second round?
-- A product chooser (a picker kind for products) to add an item to the featured list without finding its row; the picker has no product kind yet (`picker-overview.md`).
 - Drag to reorder the featured items instead of typing places.
 - Drawing every row and the empty All view were done in #15128 (`featured-new-items-paged.md`).
 
