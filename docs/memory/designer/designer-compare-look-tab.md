@@ -28,6 +28,6 @@ module: seo_draft
 
 ## What does the foot say, and what is the Code tab?
 - The count of the reader's rows: "7 changes between the page on the site and the draft." (live against now), else "… between the two versions."; "Nothing has changed.", "The whole page is new.", or the unreadable sentence. The list beside the pictures: `designer-compare-what-changed.md`.
-- "Code": the line diff of the two sides' `generateHTML()` markup, drawn when the tab is first shown.
+- "Code": the line diff of the two sides' markup, drawn when first shown (`designer-compare-code-tab.md`).
 
 Tests: `tests/designer_compare_look_test.php` (Node).
