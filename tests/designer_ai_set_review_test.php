@@ -78,7 +78,7 @@ function test_designer_ai_review_panel_door()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 
 	pg_assert_contains("case 'ai_apply_page':", $src);
-	pg_assert_contains('pg_design_ai_requests_for_page($page_id, 10, (int) $user[\'id\'])', $src);
+	pg_assert_contains('pg_design_ai_requests_page($page_id, 10, (int) $user[\'id\'])', $src);
 	pg_assert_contains("'words'       => isset(\$steps['words'])", $src, 'a proposal presents its words');
 }
 

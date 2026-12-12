@@ -30,6 +30,62 @@
 (function () {
     'use strict';
 
+    /* The list's pure rules, outside the editor's guard so a test can run
+       them without an editor. */
+
+    // The separator rows among the cards (oldest first), keyed by the id of
+    // the card each is drawn above, 0 for after the last: a mark goes above
+    // the first card asked after it; several in one gap are one row. A mark
+    // older than every card shown is left out: its place is among requests
+    // not loaded yet ("Show earlier" draws it once they are).
+    function listSeparators(reqs, marks) {
+        var out = {};
+        var oldest = reqs.length ? reqs[0].id : 0;
+
+        (marks || []).forEach(function (m) {
+            var after = Number(m.after) || 0;
+            var next = null;
+
+            if (!oldest || after < oldest) {
+                return;
+            }
+
+            reqs.forEach(function (r) {
+                if (!next && r.id > after) {
+                    next = r;
+                }
+            });
+
+            out[next ? next.id : 0] = m;
+        });
+
+        return out;
+    }
+
+    // The list after "Show earlier" (both newest first): the earlier
+    // requests go after the shown ones; one already shown is not added again.
+    function listWithEarlier(shown, earlier) {
+        var ids = {};
+        var out = (shown || []).slice();
+
+        out.forEach(function (r) { ids[r.id] = true; });
+        (earlier || []).forEach(function (r) {
+            if (r && !ids[r.id]) {
+                ids[r.id] = true;
+                out.push(r);
+            }
+        });
+
+        return out;
+    }
+
+    // The request "Show earlier" asks before: the oldest shown, 0 for none.
+    function listOldest(shown) {
+        return (shown || []).reduce(function (n, r) { return (!n || r.id < n) ? r.id : n; }, 0);
+    }
+
+    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest };
+
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
     // StyleDesigner is a top-level const: a global binding, not a property
@@ -79,7 +135,11 @@
         // The browser checks running now: proposal id => { done, total }.
         checking: {},
         // The page's "New conversation" marks, oldest first: { after, at }.
-        marks: []
+        marks: [],
+        // Older requests than the list's oldest are left ("Show earlier").
+        more: false,
+        // "Show earlier" is being asked.
+        earlier: false
     };
 
     var el = {};
@@ -838,6 +898,7 @@
             state.requests = resp.requests || [];
             state.usage = resp.usage || null;
             state.marks = resp.marks || [];
+            state.more = !!resp.more;
 
             if (retireIfUnset()) {
                 return;
@@ -1599,31 +1660,36 @@
         });
     }
 
-    // The separator rows among the cards, oldest first: a mark is drawn
-    // above the first card asked after it; several in one gap are one row.
-    // A mark older than every card shown is left out.
-    function separators(reqs) {
-        var out = {};
-        var oldest = reqs.length ? reqs[0].id : 0;
+    // "Show earlier": the 10 requests before the list's oldest card; the
+    // reader stays where they were, the new cards come in above.
+    function showEarlier(btn) {
+        var before = listOldest(state.requests);
 
-        (state.marks || []).forEach(function (m) {
-            var after = Number(m.after) || 0;
-            var next = null;
+        if (state.earlier || !before) {
+            return;
+        }
 
-            if (!oldest || after < oldest) {
-                return;
-            }
+        state.earlier = true;
+        btn.disabled = true;
 
-            reqs.forEach(function (r) {
-                if (!next && r.id > after) {
-                    next = r;
-                }
-            });
+        post('ai_earlier', { page_id: state.pageId, before: before }).then(function (resp) {
+            var from = el.list.scrollHeight - el.list.scrollTop;
 
-            out[next ? next.id : 0] = m;
+            state.earlier = false;
+            state.requests = listWithEarlier(state.requests, resp.requests || []);
+            state.more = !!resp.more;
+            drawList();
+            el.list.scrollTop = Math.max(0, el.list.scrollHeight - from);
+        }).catch(function (err) {
+            state.earlier = false;
+            btn.disabled = false;
+            toast(esc(problem(err)), 'danger');
         });
+    }
 
-        return out;
+    function earlierRow() {
+        return '<div class="sd-ai-sum sd-ai-earlier"><button type="button" class="sd-ai-link" data-act="show-earlier">' +
+            '<span class="bi bi-chevron-up" aria-hidden="true"></span>' + esc(t('show_earlier')) + '</button></div>';
     }
 
     function separatorRow(m) {
@@ -1783,7 +1849,11 @@
             }
 
             var reqs = state.requests.slice().reverse();
-            var seps = separators(reqs);
+            var seps = listSeparators(reqs, state.marks);
+
+            if (reqs.length && state.more) {
+                html += earlierRow();
+            }
 
             reqs.forEach(function (req) {
                 html += (seps[req.id] ? separatorRow(seps[req.id]) : '') + drawRequest(req);
@@ -2262,6 +2332,11 @@
             return;
         }
 
+        if (act === 'show-earlier') {
+            showEarlier(btn);
+            return;
+        }
+
         if (act === 'retry') {
             state.refusal = null;
             send();
@@ -2551,6 +2626,7 @@
                 state.requests = resp.requests || state.requests;
                 state.usage = resp.usage || state.usage;
                 state.marks = resp.marks || state.marks;
+                state.more = resp.requests ? !!resp.more : state.more;
                 var found = null;
 
                 (resp.requests || []).forEach(function (r) {
@@ -2595,6 +2671,7 @@
                         state.problem = resp.page_ok ? '' : (resp.problem || '');
                         state.usage = resp.usage || null;
                         state.marks = resp.marks || [];
+                        state.more = !!resp.more;
 
                         if (retireIfUnset()) {
                             return;
