@@ -2056,7 +2056,7 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
         'payment_method_types' => pg_payment_stripe_method_types($settings['currency'], $settings, true),
         'success_url'          => $return_url,
         'cancel_url'           => $return_url,
-        'locale'               => $settings['locale'],
+        'locale'               => pg_payment_stripe_checkout_locale($settings['locale']),
         'metadata'             => array('subscription_id' => $id),
         'setup_intent_data'    => array('metadata' => array('subscription_id' => $id)),
     ), 'pg-setup-' . sha1($id . '|' . $card[0] . '|' . $return_url . '|' . gmdate('Y-m-d', (int) $now)));
@@ -2069,6 +2069,30 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
     }
 
     return array('success' => true, 'status' => 'redirect', 'redirect_url' => $url);
+}
+
+/**
+ * The site's language as a locale Stripe Checkout takes. Checkout refuses the
+ * whole session for a value outside its list, and the list writes a region
+ * in capitals (pt-BR): a region it does not have falls back to the language,
+ * a language it does not have to the visitor's browser ('auto'). Pure.
+ *
+ * @param string $locale pg_payment_stripe_settings()['locale'], any case
+ * @return string
+ */
+function pg_payment_stripe_checkout_locale($locale)
+{
+    $supported = array('bg', 'cs', 'da', 'de', 'el', 'en', 'en-GB', 'es', 'es-419', 'et', 'fi', 'fil', 'fr', 'fr-CA', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'ms', 'mt', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sv', 'th', 'tr', 'vi', 'zh', 'zh-HK', 'zh-TW');
+    $by_lower = array_combine(array_map('strtolower', $supported), $supported);
+    $locale = strtolower(trim((string) $locale));
+
+    if (isset($by_lower[$locale])) {
+        return $by_lower[$locale];
+    }
+
+    $language = strstr($locale, '-', true);
+
+    return (($language !== false) && isset($by_lower[$language])) ? $by_lower[$language] : 'auto';
 }
 
 /**
