@@ -611,7 +611,7 @@ description: Generated from the module field of the memory files: each includes/
 - `var_chips`: [[variable-chips]]
 - `variant_set_copy`: [[product-group-copy]]
 - `variant_set_list`: [[list-table-variant-sets]]
-- `variant_set_members`: [[variant-set-member-api-hold]]
+- `variant_set_members`: [[variant-set-group-switch]], [[variant-set-member-api-hold]]
 - `vat_check`: [[eu-vat-check]]
 - `vat_checkout`: [[eu-vat-checkout]], [[eu-vat-customer-views]]
 - `vendor_api`: [[vendor-api-client]]
