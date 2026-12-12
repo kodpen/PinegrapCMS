@@ -49,6 +49,24 @@ function pg_office_new_name($kind)
 }
 
 /**
+ * The rows the file window draws an empty sheet with, read for editing:
+ * the grid of a new workbook, every cell there and empty. The save makes a
+ * row when a cell of it is typed into.
+ *
+ * @return array list of [n, cells], as pg_office_xlsx_read() gives rows
+ */
+function pg_office_new_grid_rows()
+{
+    $rows = array();
+
+    for ($number = 1; $number <= PG_OFFICE_NEW_ROWS; $number++) {
+        $rows[] = array('n' => $number, 'cells' => array_fill(0, PG_OFFICE_NEW_COLUMNS, ''));
+    }
+
+    return $rows;
+}
+
+/**
  * Writes a new empty workbook or document.
  *
  * @param string $kind xlsx or docx

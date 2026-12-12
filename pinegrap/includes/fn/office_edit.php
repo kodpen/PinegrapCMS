@@ -4508,6 +4508,10 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
         return $fail('unusual');
     }
 
+    // A body with no paragraph has the one the preview offered
+    // (pg_office_docx_first_paragraph()), written only with the change.
+    pg_office_docx_first_paragraph($document);
+
     $paragraphs = pg_office_docx_paragraphs($document);
     $changed = array();
 

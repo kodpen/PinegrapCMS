@@ -197,6 +197,41 @@ function pg_office_docx_paragraph_add($anchor, $after)
 }
 
 /**
+ * Puts one empty paragraph into a body that holds none, before its last
+ * section properties (w:sectPr closes the body), so that a document with no
+ * paragraph has one to type into and to add the next after. The file
+ * window reads and saves the document with it; it reaches the file only
+ * with a save.
+ *
+ * @param DOMDocument $document the main part
+ * @return bool whether one was put in
+ */
+function pg_office_docx_first_paragraph($document)
+{
+    $body = null;
+
+    foreach ($document->getElementsByTagNameNS('*', 'body') as $found) {
+        $body = $found;
+        break;
+    }
+
+    if (($body === null) || ($body->getElementsByTagNameNS((string) $body->namespaceURI, 'p')->length > 0)) {
+        return false;
+    }
+
+    $last = $body->lastChild;
+
+    while (($last !== null) && ($last->nodeType !== XML_ELEMENT_NODE)) {
+        $last = $last->previousSibling;
+    }
+
+    $before = (($last !== null) && ($last->localName === 'sectPr')) ? $last : null;
+    $body->insertBefore(pg_office_docx_table_element($body, 'p'), $before);
+
+    return true;
+}
+
+/**
  * Moves the section break of a paragraph that ends a section to the last
  * node added after it, so that what was added stays in the section: onto
  * that paragraph, or onto a new empty paragraph after a table. The

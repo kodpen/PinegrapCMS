@@ -17,5 +17,5 @@ module: office
 - The long name in the head (cut with an ellipsis at 390 px), the long document and workbook scrolling, the .pptx Slides tab at both widths, an empty .csv (the text editor, empty), the dark theme (the page stays light).
 
 ## What was left?
-- Issue #15036: a blank Excel sheet (`<sheetData/>`) or a Word body with no paragraph shows "The sheet is empty." and cannot be typed into: new behaviour, waiting for the architect.
+- Issue #15036: a blank Excel sheet (`<sheetData/>`) or a Word body with no paragraph showed "The sheet is empty." and could not be typed into; fixed as a bug (`office-empty-sheet-document.md`).
 - At 390 px the file window's help line under a workbook takes about a hundred pixels, leaving about eight rows of the grid in sight.

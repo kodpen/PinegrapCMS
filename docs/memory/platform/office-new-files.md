@@ -19,7 +19,7 @@ module: office_new
 ## What is written?
 - `includes/fn/office_new.php`: `pg_office_new_name()`, `pg_office_new_write()`, `pg_office_new_bytes()`, `pg_docx_write_blank()`. No library.
 - Workbook: the shared writer `pg_xlsx_write_book()`, one sheet "Sheet1" (Turkish "Sayfa1"), a grid A1:J30 (`PG_OFFICE_NEW_ROWS`, `PG_OFFICE_NEW_COLUMNS`) of cells that are there and hold nothing (`pg_xlsx_typed_cell()` with `t` blank gives `<c r="A1"/>`).
-- Why the grid: the file window types only into rows a sheet holds (`pg_office_xlsx_patch_sheet()` refuses a missing row) and draws an empty sheet as a note; the head menus add rows and columns past it.
+- Why the grid: Excel and LibreOffice open the file with the same 30 rows typed into; the head menus add rows and columns past it. Any empty sheet read for editing is now drawn with this grid too (`pg_office_new_grid_rows()`, `office-empty-sheet-document.md`).
 - Document: [Content_Types], `_rels`, `word/document.xml` with one empty paragraph and an A4 page (2.5 cm margins), `styles.xml` (Normal, Calibri 11) and `settings.xml` (compatibility mode 15, no protection). Its paragraph is typed into at once; more paragraphs wait for OD3.
 
 ## Why does pg_office_new_bytes() write beside its tempnam() file?
