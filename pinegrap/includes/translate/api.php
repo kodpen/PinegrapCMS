@@ -253,6 +253,7 @@ function translate_api_routes()
             'returns'     => 'TranslationGlossaryTerm',
             'summary'     => 'Add or change a glossary term',
             'description' => 'With id, changes that term. Without it, the term with the same wording in the same language is changed when there is one and a new term is added otherwise, so a repeated call does not leave two behind. A kept term (keep true) stays as written in every translation and may hold for every language; a translated term needs translation and belongs to one language. It applies to the texts sent to an engine from then on. A dry run makes every check and says whether a term would be added or changed.',
+            'details'     => '409 duplicate_term: the term is already in the glossary in another capitalisation, or for every language beside one language; the message names its id.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The term to change.'),
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'A target language code. Not needed with all_languages.'),
@@ -1207,6 +1208,17 @@ function translate_api_glossary_save($params)
     // Compared byte for byte: a case-sensitive "Apple" is not "apple".
     if (!is_array($existing)) {
         $existing = db_item("SELECT * FROM translation_glossary WHERE language = '" . e($language) . "' AND BINARY term = '" . e($term) . "' ORDER BY id LIMIT 1");
+    }
+
+    // One row per term and language, as on the Glossary tab: another row
+    // with the term in another capitalisation, or the same term for every
+    // language beside one for this language, would send the engines two
+    // instructions for it (pg_tr_glossary_duplicate()).
+    $scope_where = $for_all ? '' : " WHERE language IN ('', '" . e($language) . "')";
+    $same = pg_tr_glossary_duplicate(db_items("SELECT id, term, case_sensitive FROM translation_glossary$scope_where"), is_array($existing) ? (int) $existing['id'] : 0, $term, (bool) $case_sensitive);
+
+    if ($same !== null) {
+        api_fail(409, 'duplicate_term', lang(array('string' => 'The term "{var:1}" is already in the glossary. Edit that term instead.', 'vars' => array($same['term']))) . ' (id ' . (int) $same['id'] . ')');
     }
 
     $values = "language = '" . e($language) . "', term = '" . e($term) . "', translation = '" . e($translation) . "',

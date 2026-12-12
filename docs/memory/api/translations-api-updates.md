@@ -14,6 +14,9 @@ description: Translation updates over the API (TS7): start, list, read with fail
 - 409 `update_running` when an update of the same language and scope is still open (queued, sent, running); the message names its id. The screen does not refuse this; the API does so a retrying client does not send the same texts twice.
 - A dry run stops after these checks, reads nothing off the pages and answers `pending` as of the last scan.
 
+## Does the glossary save refuse a repeat?
+- Yes, as the Glossary tab does (`pg_tr_glossary_duplicate()`): without an id the same wording byte for byte in the same language is changed (upsert); another row with the term in another capitalisation, or the term for every language beside one for this language, answers 409 `duplicate_term` naming that row's id. A rehearsal makes the check. Before PR #15135 the API saved such a second row and the engines got two instructions.
+
 ## How is the end of an update announced?
 - `translation.update_finished` (scope `translations:read`), from `pg_tr_job_announce_finished()` in `includes/translate/jobs.php`, called by `pg_tr_job_close_if_complete()`, `pg_tr_job_fail()` and `pg_tr_job_cancel()` only when their UPDATE changed the row, so once per update.
 - Data: id, language, scope, engine, status (done/failed/cancelled), total, translated, failed, error, `fallback_update_id` (the update opened on the fallback engine for the failed texts, null for none). No stored value was added.
