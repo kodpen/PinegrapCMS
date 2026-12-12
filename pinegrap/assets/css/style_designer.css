@@ -8775,7 +8775,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-send.sd-ai-stop:hover { background: var(--sd-border-strong); }
 .sd-ai-prop { margin-top: .45rem; padding: .5rem .55rem; border-radius: 6px; background: rgba(var(--sd-accent-rgb), .08); border: 1px solid rgba(var(--sd-accent-rgb), .25); }
 .sd-ai-prop-sum { margin-bottom: .25rem; line-height: 1.5; }
-.sd-ai-prop-btns { display: flex; gap: .4rem; margin-top: .45rem; }
+.sd-ai-prop-btns { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
 /* The Console's question in the conversation (board C2): a framed card,
    the line in the code face, "For this session" filled, "No" at the right. */
 .sd-ai-ask { margin-top: .55rem; padding: 10px 12px; border: 1px solid var(--sd-border-strong); border-radius: 14px; background: var(--sd-raised-bg); font-size: 12px; color: var(--sd-label); }

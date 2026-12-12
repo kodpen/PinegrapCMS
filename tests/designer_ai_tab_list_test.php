@@ -163,3 +163,12 @@ function test_designer_ai_tab_list_apply_all_here()
 	pg_assert_same(array(), $res[1], 'none for another page');
 	pg_assert_same(array(), $res[2], 'no answer');
 }
+
+// A card's buttons (Open the page, Apply, Dismiss; the set's head) wrap to
+// a second line in a narrow column instead of running past the card.
+function test_designer_ai_tab_list_card_buttons_wrap()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+
+	pg_assert_true((bool) preg_match('/^\.sd-ai-prop-btns\s*\{[^}]*flex-wrap:\s*wrap/m', $css), '.sd-ai-prop-btns wraps');
+}
