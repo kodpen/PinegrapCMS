@@ -6888,7 +6888,7 @@ function pg_design_ai_site_list_present($pages, $open, $components, $counts, $ba
         $out['limit'] = 'Only the first ' . (int) $limit . ' pages by name are listed; the site has more. Find the others with find_text.';
     }
 
-    $out['note'] = 'A page that is open may still be proposed a change; it is applied when the page is free. A shared component is written once and shown on every page that places it.';
+    $out['note'] = 'A page that is open may still be proposed a change; it can be applied once the page is free. A shared component is written once and shown on every page that places it.';
 
     return $out;
 }
@@ -7964,7 +7964,7 @@ function pg_design_ai_editor_config($user)
             'open_component' => lang('Open the component'),
             'show_all'       => lang('Show all'),
             'set_applied'    => lang('Applied'),
-            'held'           => lang('Open in another editor: applies when it is free'),
+            'held'           => lang('Open in another editor: apply it once it is free'),
             'words_added'    => lang('New text'),
             'words_removed'  => lang('Taken away'),
             'whole'          => lang('Rewrites the whole page'),

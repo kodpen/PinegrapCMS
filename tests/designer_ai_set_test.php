@@ -181,6 +181,19 @@ function test_designer_ai_set_takes_back_the_newest_first()
 	pg_assert_same(array(11, 12, 16), array_column(pg_design_ai_set_order($rows, 'apply'), 'id'), 'Apply all keeps the order they were made in');
 }
 
+// Nothing applies a held proposal by itself once the page is free: the
+// card and the model's list_pages say it waits for the person to apply it.
+function test_designer_ai_set_held_words_do_not_promise_an_apply()
+{
+	$note = pg_design_ai_site_list_present(array(), array(), array(), array(), '/')['note'];
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+	pg_assert_false(strpos($note, 'it is applied when') !== false, 'list_pages does not say the change applies itself');
+	pg_assert_contains('can be applied once the page is free', $note);
+	pg_assert_false(strpos($src, "lang('Open in another editor: applies when it is free')") !== false, 'the card does not say it applies itself');
+	pg_assert_contains("'held'           => lang('Open in another editor: apply it once it is free')", $src, 'the card says it waits for Apply');
+}
+
 function test_designer_ai_set_item_says_held_and_changes()
 {
 	$item = pg_design_ai_set_item(array('id' => 11, 'page_id' => 4, 'page_name' => 'about', 'status' => 'pending', 'ops_count' => 3), array(4 => true));
