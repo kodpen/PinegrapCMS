@@ -118,7 +118,19 @@
         return best ? { req: best.req, delay: soon ? 400 : Math.max(0, best.due - now) } : null;
     }
 
-    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext };
+    // The assistant the writing box asks: the one chosen now if it is
+    // ready, else the one this browser saved last, else the first ready,
+    // '' for none.
+    function listAgent(agents, current, saved) {
+        var ready = function (agent) {
+            return !!agent && (agents || []).some(function (a) { return a.agent === agent && a.ready; });
+        };
+        var first = (agents || []).filter(function (a) { return a.ready; })[0];
+
+        return ready(current) ? current : (ready(saved) ? saved : (first ? first.agent : ''));
+    }
+
+    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -975,20 +987,7 @@
                 return;
             }
 
-            var saved = storeGet(AGENT_KEY);
-
-            if (!agentReady(state.agent)) {
-                state.agent = agentReady(saved) ? saved : '';
-            }
-
-            if (!state.agent) {
-                state.agents.forEach(function (a) {
-                    if (!state.agent && a.ready) {
-                        state.agent = a.agent;
-                    }
-                });
-            }
-
+            state.agent = listAgent(state.agents, state.agent, storeGet(AGENT_KEY));
             draw();
             poll();
         }).catch(function (err) {
@@ -3123,7 +3122,9 @@
                             return;
                         }
 
-                        state.agents.forEach(function (a) { if (!state.agent && a.ready) { state.agent = a.agent; } });
+                        // The assistant this browser saved, as load() picks it:
+                        // the tab opened later is not read again.
+                        state.agent = listAgent(state.agents, state.agent, storeGet(AGENT_KEY));
                         poll();
                         setBusyDot();
                     }).catch(function () { /* the panel asks again when opened */ });

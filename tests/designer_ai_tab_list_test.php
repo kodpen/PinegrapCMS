@@ -108,3 +108,22 @@ function test_designer_ai_tab_list_polls_every_waiting_request()
 	pg_assert_same(array(18, 11000), $res[4], 'Claude alone at its own pace');
 	pg_assert_same(null, $res[5], 'nothing waits');
 }
+
+// The writing box's assistant: the one chosen now if it is ready, else the
+// one this browser saved, else the first ready, else none.
+function test_designer_ai_tab_list_agent_kept()
+{
+	$res = designer_ai_tab_list_test_node('var both = [{ agent: "claude", ready: true }, { agent: "ai", ready: true }];'
+		. ' out = ['
+		. '  L.agent(both, "", "ai"),'
+		. '  L.agent(both, "claude", "ai"),'
+		. '  L.agent([{ agent: "claude", ready: true }, { agent: "ai", ready: false }], "", "ai"),'
+		. '  L.agent([{ agent: "claude", ready: false }, { agent: "ai", ready: true }], "", ""),'
+		. '  L.agent([{ agent: "claude", ready: false }], "", "claude")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('ai', 'claude', 'claude', 'ai', ''), $res);
+}
