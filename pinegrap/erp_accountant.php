@@ -824,12 +824,14 @@ if ($tab === 'packs') {
             </script>';
     }
 
-    // No pack yet: the list's empty state, not a table of one row.
+    // No pack yet: the list's empty state, not a table of one row. The frame
+    // body is the positioned box of the table, so the visually hidden
+    // "Actions" heading scrolls with it instead of widening the page.
     $output_panel = ($output_rows === '')
         ? '<div class="pg-card-inner"><div class="ws-empty py-7"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>' . h(lang('No pack has been built yet.')) . '</div></div>'
         : '
             <section class="pg-card pg-report-frame">
-                <div class="pg-report-frame-body">
+                <div class="pg-report-frame-body position-relative">
                     <table class="pg-report-table" data-pg-sort id="erp_accountant_packs">
                         <thead>
                             <tr>

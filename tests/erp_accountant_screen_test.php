@@ -98,3 +98,14 @@ function test_erp_accountant_screen_summary_empty()
 	pg_assert_true(erp_accountant_screen_summary(null)['empty'], 'no summary');
 	pg_assert_same(0, erp_accountant_screen_summary(null)['result']['difference']);
 }
+
+// The Packs table scrolls inside its frame: the frame body holds the table's
+// absolutely placed "Actions" heading, or at phone width that heading sits
+// past the frame and the whole page scrolls sideways.
+function test_erp_accountant_screen_packs_frame_holds_its_table()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_accountant.php');
+
+	pg_assert_true((bool) preg_match('/<div class="pg-report-frame-body[^"]*\bposition-relative\b[^"]*">\s*<table class="pg-report-table" data-pg-sort id="erp_accountant_packs">/', $src),
+		'the packs frame body is the positioned box of its table');
+}
