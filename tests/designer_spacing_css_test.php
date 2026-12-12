@@ -298,6 +298,28 @@ function test_spacing_css_step_without_travel_keeps_the_value()
 	pg_assert_same(array('', '10px', '50%', 'var(--gap)', '2rem', 'auto', '1rem'), $r);
 }
 
+// Past the scale's end there is no step that way: the value stays. Before,
+// ArrowUp on a 64px padding wrote 3rem (48 px, smaller) and ArrowDown on a
+// -1rem margin wrote 0 (larger).
+function test_spacing_css_step_past_the_scale_stays()
+{
+	$r = spacing_css_test_run(
+		'console.log(JSON.stringify({'
+		. ' up: [S.step("64px", 1, "p"), S.step("5rem", 2, "p"), S.step("3rem", 1, "p")],'
+		. ' down: [S.step("-1rem", -1, "m"), S.step("-4px", -2, "m"), S.step("0", -1, "p")],'
+		. ' back: [S.step("64px", -1, "p"), S.step("-1rem", 1, "m"), S.step("64px", 1, "m")]'
+		. '}));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('64px', '5rem', '3rem'), $r['up'], 'up from above 3rem on padding');
+	pg_assert_same(array('-1rem', '-4px', '0'), $r['down'], 'down from below 0');
+	pg_assert_same(array('3rem', '0', 'auto'), $r['back'], 'the other way still reaches the scale; auto above it on margins');
+}
+
 // One change over the selected elements, as the box and the canvas bands
 // write it: a class made at the first value, a side the style attribute
 // holds moved into the base rule first, the style attribute where a custom
