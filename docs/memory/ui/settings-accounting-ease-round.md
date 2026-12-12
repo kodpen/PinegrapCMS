@@ -18,8 +18,8 @@ module: accounting_settings_fold
 - The page filter (`backend.src.js`, the `#pg_settings_sections > div` cards) leaves out a card drawn hidden, so it stays hidden on every settings screen.
 - Nothing posted changed: `tests/settings_accounting_ease_test.php` pins the 41 field names; the save is untouched.
 
-## What was left for a second round?
-- The ERP module's own cards (`includes/erp/settings_cards.php`, also drawn on ERP Settings): Late payment fee's intro (236 characters), e-Fatura threshold's (347), Stock planning's (150), Accounting rules' expense line; the e-document providers' lines from `prep.php` (Paraşüt 146, İşbaşı 171). They need a drawer on ERP Settings too.
-- The Paraşüt label "Enable Parasut Configuration" and "Select field to used as Republic of Turkey identification number" read poorly; renaming them is the architect's call (shared keys).
+## What did the second round (ES9) add?
+- The ERP cards' long texts and the providers' lines went behind "How does this work?" too, on this pane and on ERP Settings: `ui/erp-settings-intros-ease-round.md`.
+- The Paraşüt switch reads "Use Paraşüt", its identity field "Field that holds the VKN/TCKN" (architect 2026-12-12, `plans/panel-ease-second-round.md`).
 
 Related: docs/memory/ui/settings-accounting.md, docs/memory/ui/settings-accounting-open-rows.md, docs/memory/ui/panel-ease-round-rules.md

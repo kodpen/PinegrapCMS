@@ -591,7 +591,7 @@ function _parasut_shipment_identity_refusal($field, $order, $contact_tax_number)
         }
 
         return lang(array(
-            'string' => 'The buyer\'s VKN/TCKN is read from the order\'s "{var:1}" field, chosen on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration), and that field is empty on this order.',
+            'string' => 'The buyer\'s VKN/TCKN is read from the order\'s "{var:1}" field, chosen on the E-Invoice card of the accounting settings (Use Paraşüt), and that field is empty on this order.',
             'vars' => array(lang('Custom Field') . ' #' . (($field === 'custom_field_1') ? '1' : '2')),
         ));
     }
@@ -4296,7 +4296,7 @@ function parasut_stale_kept_notice($type, $id, $tried = true)
 function parasut_default_product_gone_refusal($id)
 {
     return lang(array(
-        'string' => 'Paraşüt no longer holds the default product/service {var:1} entered on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration), which invoice lines without a product card of their own go on. Enter there the id of a product or service Paraşüt holds; the document was not written.',
+        'string' => 'Paraşüt no longer holds the default product/service {var:1} entered on the E-Invoice card of the accounting settings (Use Paraşüt), which invoice lines without a product card of their own go on. Enter there the id of a product or service Paraşüt holds; the document was not written.',
         'vars' => array((string) $id),
     ));
 }

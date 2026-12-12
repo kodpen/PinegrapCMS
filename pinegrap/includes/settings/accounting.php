@@ -336,12 +336,12 @@ $accounting_invoice_card = '
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm pg-edoc-test" data-pg-action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '/get_erp_edoc_test.php"><i class="bi bi-plug" aria-hidden="true"></i>' . lang('Test the connection') . '</button>
                         <div class="form-text">' . lang('Tries the provider picked above with the connection kept on its page of Connections.') . '</div>
                         <div class="pg-edoc-test-result mt-3" role="status" aria-live="polite"></div>
-                    </div>' . pg_accounting_settings_switch('erp_edoc_autosend', $erp_edoc_autosend_checked !== '', lang('Hand the document to GİB in the same step'), pg_accounting_help($accounting_guide, 'invoice', lang('Hand the document to GİB in the same step'), lang('On, one click creates the document and hands it to GİB; off adds a second button for the hand-over.'), lang('A document created through a provider\'s API is only a draft there; it becomes a legal document when it is handed to the tax authority. Left on, one click does both. Turned off, the invoice screen gets a second button for the hand-over, so the draft can be looked over at the provider first.'))) : '') . pg_accounting_settings_switch('enable_parasut', $enable_parasut_checked !== '', lang('Enable Parasut Configuration')) . '
+                    </div>' . pg_accounting_settings_switch('erp_edoc_autosend', $erp_edoc_autosend_checked !== '', lang('Hand the document to GİB in the same step'), pg_accounting_help($accounting_guide, 'invoice', lang('Hand the document to GİB in the same step'), lang('On, one click creates the document and hands it to GİB; off adds a second button for the hand-over.'), lang('A document created through a provider\'s API is only a draft there; it becomes a legal document when it is handed to the tax authority. Left on, one click does both. Turned off, the invoice screen gets a second button for the hand-over, so the draft can be looked over at the provider first.'))) : '') . pg_accounting_settings_switch('enable_parasut', $enable_parasut_checked !== '', lang('Use Paraşüt'), lang('Adds Create Invoice and E-Shipment to the order screen; Paraşüt has to be connected.')) . '
                     <div class="col-12">' . $parasut_card_connection . '
                     </div>
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Invoice Settings') . '</h3></div>
                     <div class="pg-f-md">
-                        <label class="form-label" for="parasut_tc_in_field">' . lang('Select field to used as Republic of Turkey identification number') . '</label>
+                        <label class="form-label" for="parasut_tc_in_field">' . lang('Field that holds the VKN/TCKN') . '</label>
                         <select class="form-control" id="parasut_tc_in_field" name="parasut_tc_in_field">' . $parasut_tc_in_field_options . '</select>
                     </div>
                     <div class="pg-f-md">
@@ -358,6 +358,12 @@ $accounting_invoice_card = '
             </div>
         </div>
     </div>';
+
+// Each provider's whole description follows the provider choice's text in
+// E-Invoice's drawer; its radio keeps one line (includes/settings/prep.php).
+if (!empty($erp_edoc_guide) && !empty($accounting_guide['invoice'])) {
+    array_splice($accounting_guide['invoice'], 1, 0, $erp_edoc_guide);
+}
 
 if (pg_edoc_settings_shown()) {
     $accounting_parts['invoice'] = array('html' => $accounting_invoice_card) + pg_accounting_fold_edoc($accounting_edoc_label, $accounting_edoc_connected);
@@ -482,7 +488,10 @@ $pg_settings_cards[] = $accounting_head . pg_settings_fold($accounting_rows) . $
 
 // ── How does this work? ──
 // One drawer a row holding longer explanations; Web orders opens with the
-// steps that set a shop up to issue its invoices on its own.
+// steps that set a shop up to issue its invoices on its own. The ERP's own
+// cards bring theirs (includes/erp/settings_cards.php).
+$accounting_guide += erp_settings_cards_guide();
+
 foreach ($accounting_guide as $accounting_key => $accounting_entries) {
     $accounting_steps = (($accounting_key === 'erp-orders') && $erp_auto_invoice_ready) ? pg_accounting_auto_invoice_steps() : array();
     $accounting_face = pg_accounting_fold_face($accounting_key);

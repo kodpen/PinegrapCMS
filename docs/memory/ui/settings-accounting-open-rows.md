@@ -19,7 +19,7 @@ module: accounting_settings_fold
 - Foreign currency (`pgset-erp-currency`): the switch, then the currencies allowed (ticks under one legend, `pg_accounting_settings_ticks('erp_fx_currencies', …)`) and the exchange difference switch under it, shown whatever its state. A `div role=group` drew them as setting lines until #12454.
 - Reminders and notices (`pgset-erp-notices`): two group labels. Overdue receivable reminders: threshold days, Frequency and Hour side by side (`col-6`, each in an inner `div` against the one-setting-a-line rule, #12454; stacked under 34rem), Send through as ticks, the customer reminder switch, Recipients.
 - Notices as they happen: collection switch with its amount under it, low stock, quotes about to expire with days, the Workspace follow-up.
-- E-Invoice (`pgset-invoice`): the provider radios and Test the connection as before, Hand the document to GİB a switch, Enable Parasut Configuration a switch with the Paraşüt connection and its three fields under it (the popover `#ecommerce_parasut_configration_row` is gone).
+- E-Invoice (`pgset-invoice`): the provider radios and Test the connection as before, Hand the document to GİB a switch, Use Paraşüt a switch with the Paraşüt connection and its three fields under it (the popover `#ecommerce_parasut_configration_row` is gone).
 - Accounting rules: its legend is `pg-field-label`, the Expense categories link a `pg-button-ghost pg-button-sm` (also on ERP Settings). Late payment fee, e-Fatura threshold, Stock planning, Document templates draw what their functions drew.
 
 ## Which ids changed?

@@ -402,6 +402,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // there; the radio group uses the pane's collapse switcher, so picking a
     // provider shows its block and hides the others without a script.
     $output_erp_edoc_options = '';
+    // Each provider's whole description, for E-Invoice's "How does this
+    // work?" drawer (includes/settings/accounting.php); its radio keeps one line.
+    $erp_edoc_guide = array();
     $erp_edoc_installed = waf_table_has_column('erp_edoc_providers', 'provider');
 
     if ($erp_edoc_installed) {
@@ -426,6 +429,12 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             }
 
             $erp_edoc_row = erp_edoc_provider_row($erp_edoc_code);
+            $erp_edoc_line = ($erp_edoc_info['line'] !== '') ? $erp_edoc_info['line'] : $erp_edoc_info['description'];
+
+            if (($erp_edoc_info['description'] !== '') && ($erp_edoc_info['description'] !== $erp_edoc_line)) {
+                $erp_edoc_guide[] = array('title' => $erp_edoc_info['label'], 'text' => $erp_edoc_info['description']);
+            }
+
             $erp_edoc_badges = '';
 
             foreach ($erp_edoc_info['capabilities'] as $erp_edoc_capability) {
@@ -458,7 +467,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                             <div class="form-field">
                                                                 <input class="radio collapse-switcher" type="radio" name="edoc_provider" id="edoc_provider_' . h($erp_edoc_code) . '" value="' . h($erp_edoc_code) . '" aria-describedby="edoc_provider_' . h($erp_edoc_code) . '_help" data-bs-target="#edoc_fields_' . h($erp_edoc_code) . '"' . (($erp_edoc_active === $erp_edoc_code) ? ' checked="checked"' : '') . ' />
                                                                 <label class="" for="edoc_provider_' . h($erp_edoc_code) . '"><b>' . h($erp_edoc_info['label']) . '</b>' . $erp_edoc_badges . '</label>
-                                                                <div class="form-text mt-0" id="edoc_provider_' . h($erp_edoc_code) . '_help">' . h($erp_edoc_info['description'])
+                                                                <div class="form-text mt-0" id="edoc_provider_' . h($erp_edoc_code) . '_help">' . h($erp_edoc_line)
                                                                     . (($erp_edoc_info['docs_url'] !== '') ? ' <a href="' . h($erp_edoc_info['docs_url']) . '" target="_blank" rel="noopener">' . lang('API documentation') . '</a>' : '')
                                                                     . $erp_edoc_status . '</div>
                                                             </div>

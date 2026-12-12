@@ -20,6 +20,9 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+// The cards' one-line help and their "How does this work?" drawers.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_settings_fold.php');
+
 /**
  * The printed documents and where each one's template lives. The invoice has
  * had a saved template since 4.43; the delivery note and the reconciliation
@@ -155,6 +158,58 @@ function erp_settings_efatura_threshold_shown()
 }
 
 /**
+ * A card's button "How does this work?" and its one line, which stand above
+ * its fields; the whole text is in the drawer erp_settings_cards_guide()
+ * fills.
+ *
+ * @param string $card the card's row key (pg_accounting_cards_help())
+ * @return string HTML
+ */
+function erp_settings_card_intro($card)
+{
+    $help = pg_accounting_cards_help($card);
+
+    return '
+                        <div class="row gy-5 mb-5">' . pg_accounting_guide_button($card) . '
+                            <div class="col-12"><p class="fg-secondary mb-0">' . h($help['intro']['line']) . '</p></div>
+                        </div>';
+}
+
+/**
+ * The entries of the cards' "How does this work?" drawers, by row key, for
+ * the cards that are drawn: the rules only while their fields are, the late
+ * fee, the threshold and stock planning once the upgrade added them. The
+ * Accounting pane adds them to its own drawers; ERP Settings draws them.
+ *
+ * @return array row key => title, text
+ */
+function erp_settings_cards_guide()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
+
+    $ready = array(
+        'erp-rules' => erp_settings_rules_editable(),
+        'late-fee' => erp_late_fee_ready(),
+        'efatura-threshold' => erp_efatura_threshold_ready() && erp_settings_efatura_threshold_shown(),
+        'stock-plan' => erp_stock_plan_cache_ready(),
+    );
+    $guide = array();
+
+    foreach ($ready as $card => $drawn) {
+        if (!$drawn) {
+            continue;
+        }
+
+        // An intro's title is the card's name, which heads the drawer already.
+        foreach (pg_accounting_cards_help($card) as $key => $item) {
+            $guide[$card][] = array('title' => ($key === 'intro') ? '' : $item['title'], 'text' => $item['more']);
+        }
+    }
+
+    return $guide;
+}
+
+/**
  * The accounting rules card's fields.
  *
  * @return string
@@ -165,8 +220,11 @@ function erp_settings_rules_fields()
 
     if (erp_settings_rules_editable()) {
         $rules = erp_rules();
+        $help = pg_accounting_cards_help('erp-rules');
 
         $output .= '
+                        <div class="row gy-5 mb-5">' . pg_accounting_guide_button('erp-rules') . '
+                        </div>
                         <fieldset class="mb-7">
                             <legend class="form-label pg-field-label">' . lang('VAT withheld on sales, in the VAT report and the accountant\'s pack') . '</legend>
                             <div class="form-field">
@@ -177,12 +235,12 @@ function erp_settings_rules_fields()
                                 <input class="radio" type="radio" name="vat_net_withholding" id="vat_net_withholding_1" value="1"' . ($rules['vat_net_withholding'] ? ' checked' : '') . ' />
                                 <label class="" for="vat_net_withholding_1">' . lang('Taken off the calculated VAT, since the buyer declares that part') . '</label>
                             </div>
-                            <div class="form-text">' . lang('The invoices do not change: they carry the whole VAT and the withheld part either way. Only the difference the report works out does.') . '</div>
+                            <div class="form-text">' . h($help['withholding']['line']) . '</div>
                         </fieldset>
                         <div class="mb-7">
                             <label class="form-label" for="vat_exemption_code">' . lang('Exemption code for zero-rated lines') . '</label>
-                            <input type="text" class="form-control font-monospace" style="max-width:8rem" id="vat_exemption_code" name="vat_exemption_code" value="' . h($rules['vat_exemption_code']) . '" maxlength="3" inputmode="numeric" pattern="[0-9]{3}" placeholder="351" autocomplete="off" />
-                            <div class="form-text">' . lang('A 0% line on an e-document has to say why it carries no VAT. A line takes its product\'s code when the product has one, otherwise this one; empty leaves the line without a code. Which code fits your sales is for your accountant to say.') . '</div>
+                            <input type="text" class="form-control font-monospace" style="max-width:8rem" id="vat_exemption_code" name="vat_exemption_code" value="' . h($rules['vat_exemption_code']) . '" maxlength="3" inputmode="numeric" pattern="[0-9]{3}" placeholder="351" autocomplete="off" aria-describedby="vat_exemption_code_help" />
+                            <div class="form-text" id="vat_exemption_code_help">' . h($help['exemption']['line']) . '</div>
                         </div>';
     }
 
@@ -212,8 +270,7 @@ function erp_settings_late_fee_fields()
         return rtrim(rtrim(number_format((float) $rate, 3, $rate_mark, ''), '0'), $rate_mark);
     };
 
-    return '
-                        <p class="fg-secondary">' . lang('A monthly rate on what a customer owes past the due date, counted day by day until it is paid. The account screen and the reconciliation letter screen show what an account has run up and write it on a sales invoice draft for you to check and issue; nothing is charged by itself.') . '</p>
+    return erp_settings_card_intro('late-fee') . '
                         <div class="row g-5">
                             <div class="col-12 sm:col-6">
                                 <label class="form-label" for="late_fee_rate">' . lang('Monthly rate (%)') . '</label>
@@ -243,8 +300,7 @@ function erp_settings_efatura_threshold_fields()
     $limits = erp_efatura_threshold_limits();
     $currency = html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-    return '
-                        <p class="fg-secondary">' . lang('A seller outside e-Fatura must join it from the seventh month of the year after its gross sales reached one of these amounts. System Status weighs this year\'s completed orders against them and warns from four fifths on. The tax authority changes the amounts; enter the ones in force. 0 switches a warning off.') . '</p>
+    return erp_settings_card_intro('efatura-threshold') . '
                         <div class="row g-5">
                             <div class="col-12 sm:col-6">
                                 <label class="form-label" for="erp_efatura_web_threshold">' . h(lang(array('string' => 'Sales over the internet ({var:1})', 'vars' => $currency))) . '</label>
@@ -291,8 +347,7 @@ function erp_settings_stock_plan_fields()
                             </div>';
     }
 
-    return '
-                        <p class="fg-secondary">' . h(lang('Stock Planning works out every night, per product, when it runs out and how many to order. These days shape it from the next night on.')) . '</p>
+    return erp_settings_card_intro('stock-plan') . '
                         <div class="row g-5">' . $fields . '
                         </div>';
 }

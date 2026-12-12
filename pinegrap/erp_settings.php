@@ -349,7 +349,7 @@ if (!$can_site_settings && erp_late_fee_ready()) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Late payment fee') . '</h2>
                 <div class="card-body">
                     ' . erp_settings_late_fee_fields() . '
-                    <div class="mt-5"><button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-check2 me-3" aria-hidden="true"></i>' . lang('Save') . '</button></div>
+                    <div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>
                 </div>
             </form>';
 }
@@ -362,7 +362,7 @@ if (!$can_site_settings && erp_settings_efatura_threshold_shown()) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('e-Fatura threshold') . '</h2>
                 <div class="card-body">
                     ' . erp_settings_efatura_threshold_fields() . '
-                    <div class="mt-5"><button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-check2 me-3" aria-hidden="true"></i>' . lang('Save') . '</button></div>
+                    <div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>
                 </div>
             </form>';
 }
@@ -395,9 +395,21 @@ if ($can_site_settings) {
                 <div class="card-body">
                     <p class="fg-secondary">' . lang('Choices your accountant settles for the store; until then the ERP works as it always has.') . '</p>
                     ' . erp_settings_rules_fields() . '
-                    ' . (erp_settings_rules_editable() ? '<div class="mt-5"><button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-check2 me-3" aria-hidden="true"></i>' . lang('Save') . '</button></div>' : '') . '
+                    ' . (erp_settings_rules_editable() ? '<div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>' : '') . '
                 </div>
             </form>';
+}
+
+// The cards' "How does this work?" drawers: each card keeps one line, the
+// whole text stands here (includes/erp/settings_cards.php). Only a role-3
+// user sees the cards; the others edit them in the Accounting pane.
+$output_guides = '';
+
+if (!$can_site_settings) {
+    foreach (erp_settings_cards_guide() as $guide_card => $guide_entries) {
+        $guide_face = pg_accounting_fold_face($guide_card);
+        $output_guides .= pg_accounting_guide_drawer($guide_card, (string) ($guide_face['name'] ?? ''), pg_accounting_guide_body($guide_entries));
+    }
 }
 
 // Read in the status column: each document, whether it prints a saved
@@ -408,7 +420,7 @@ foreach ($documents as $key => $item) {
     $output_document_states .= '
                             <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-3' . (($key === $doc) ? ' fw-bold" aria-current="page' : '') . '">
                                 <a href="' . h($self_url . (($key === 'invoice') ? '' : '?doc=' . $key)) . '">' . h($item['label']) . '</a>
-                                <span class="badge ' . ($saved ? 'theme-primary' : 'theme-secondary') . '">' . ($saved ? lang('Saved template') : lang('Built-in template')) . '</span>
+                                <span class="pg-pill' . ($saved ? ' pg-tone-blue' : '') . '">' . ($saved ? lang('Saved template') : lang('Built-in template')) . '</span>
                             </li>';
 }
 
@@ -423,13 +435,13 @@ foreach ($documents as $key => $item) {
 // form through form="erp_template". On ERP Settings the template card is one
 // of several cards, each with its own Save, so they stay inside that card.
 $template_toolbar = $can_site_settings;
-$template_secondary = $template_toolbar ? 'btn btn-sm btn-text theme-secondary' : 'btn btn-sm btn-outline theme-secondary';
+$template_secondary = $template_toolbar ? 'pg-button pg-button-ghost' : 'pg-button pg-button-quiet';
 $template_buttons = array(
-    'primary' => '<button type="submit" form="erp_template" name="submit" value="Save" class="btn btn-sm btn-solid theme-primary' . ($template_toolbar ? ' rounded-pill px-5' : '') . '"><i class="bi bi-check2 me-2" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save') . '</span></button>',
+    'primary' => '<button type="submit" form="erp_template" name="submit" value="Save" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save') . '</span></button>',
     'secondary' => array(
-        '<button type="submit" form="erp_template" class="' . $template_secondary . '" formaction="' . h($document['preview']) . '" formmethod="post" formtarget="_blank"><i class="bi bi-eye me-2" aria-hidden="true"></i>' . lang('Preview') . '</button>',
-        '<button type="button" class="' . $template_secondary . '" data-bs-toggle="collapse" data-bs-target="#placeholder_reference" aria-expanded="false" aria-controls="placeholder_reference"><i class="bi bi-braces me-2" aria-hidden="true"></i>' . lang('Placeholder Reference') . '</button>',
-        '<button type="submit" form="erp_template" name="reset" value="1" class="' . ($template_toolbar ? $template_secondary : 'btn btn-sm btn-outline theme-warning') . '" onclick="return confirm(' . h(json_encode(lang('The saved template will be replaced by the built-in one. Continue?'))) . ');"><i class="bi bi-arrow-counterclockwise me-2" aria-hidden="true"></i>' . lang('Reset to Default') . '</button>',
+        '<button type="submit" form="erp_template" class="' . $template_secondary . '" formaction="' . h($document['preview']) . '" formmethod="post" formtarget="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . lang('Preview') . '</button>',
+        '<button type="button" class="' . $template_secondary . '" data-bs-toggle="collapse" data-bs-target="#placeholder_reference" aria-expanded="false" aria-controls="placeholder_reference"><i class="bi bi-braces" aria-hidden="true"></i>' . lang('Placeholder Reference') . '</button>',
+        '<button type="submit" form="erp_template" name="reset" value="1" class="' . $template_secondary . '" onclick="return confirm(' . h(json_encode(lang('The saved template will be replaced by the built-in one. Continue?'))) . ');"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . lang('Reset to Default') . '</button>',
     ),
 );
 
@@ -502,6 +514,6 @@ echo pg_page_shell(array(
             </div>
         </div>
     </div>
-</main>' . output_footer();
+</main>' . $output_guides . output_footer();
 
 $liveform->remove_form();
