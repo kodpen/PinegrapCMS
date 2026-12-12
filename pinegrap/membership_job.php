@@ -56,9 +56,22 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
     // check if page exists
     $query = "SELECT page_id FROM page WHERE page_id = ?";
     $result = db_q($query, array((string) MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID)) or exit(mysqli_error(db::$con));
-    
+    $warning_page_exists = (mysqli_num_rows($result) > 0);
+
+    // A page in the Recycle Bin counts as no page: deleting a page in the
+    // panel keeps its row in the bin folder. No member is mailed or marked
+    // as warned, so those still in the window are warned once it is restored.
+    $warning_page_state = pg_membership_warning_page_state(
+        MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID,
+        $warning_page_exists,
+        $warning_page_exists && pg_recycle_page_binned(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID));
+
+    if ($warning_page_state === 'binned') {
+        log_activity(lang('The membership expiration warning e-mail page is in the Recycle Bin, so no warning was sent.'), 'UNKNOWN');
+    }
+
     // if page was found, then continue to send e-mail to members
-    if (mysqli_num_rows($result) > 0) {
+    if ($warning_page_state === 'ok') {
         // get current year, month, and day
         $current_year = date('Y');
         $current_month = date('m');

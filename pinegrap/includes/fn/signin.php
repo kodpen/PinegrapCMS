@@ -1375,6 +1375,26 @@ function pg_membership_confirmation_entrance_path($base, $send_to)
 }
 
 /**
+ * Whether the membership expiration warning page can be mailed: 'ok', or
+ * 'missing' when none is chosen or it was deleted, or 'binned' when it is in
+ * the Recycle Bin. A binned page counts as no page, the rule of a custom
+ * form's next page; the job tells the site of a binned one. Pure.
+ *
+ * @param int  $page_id the chosen page
+ * @param bool $exists  its page row exists
+ * @param bool $binned  it is in the Recycle Bin
+ * @return string
+ */
+function pg_membership_warning_page_state($page_id, $exists, $binned)
+{
+    if (((int) $page_id <= 0) || !$exists) {
+        return 'missing';
+    }
+
+    return $binned ? 'binned' : 'ok';
+}
+
+/**
  * The notice of the membership form after a sign-in that matched no account:
  * the identity is verified, the membership number is what is left.
  *

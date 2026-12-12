@@ -1,6 +1,6 @@
 ---
 name: memberships-hunt
-description: Bug hunt of Memberships (#15167): the job's fatal on cron, the confirmation for a signed-out visitor, the contact's Ended pill, the staff notice subject; what read clean and what was left
+description: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left
 module: signin
 ---
 
@@ -13,6 +13,8 @@ module: signin
 - Contact edit, Membership Access row: past the expiration date the line reads "M100, ended on <date>" with an amber "Ended" pill; the last day still counts (`pg_contact_form_membership_state()`).
 - The staff notice to the Membership e-mail address is titled "Membership Confirmation", no longer "Registration Confirmation".
 - An expired membership is still activated, but the confirmation screen and the staff notice now say the membership ended on its date and member pages stay closed until renewal: `membership-expired-activation.md` (#15178).
+- The warning job mailed its page while it sat in the Recycle Bin. Architect (2026-12-12, #15179): a binned page counts as no page (`pg_membership_warning_page_state()` with `pg_recycle_page_binned()`), as a deleted one does.
+- With a binned page no warning goes out and no member is marked as warned, so those still in the window are warned once the page is restored. Each run writes one Site Log line saying the page is in the Recycle Bin. Group removal runs as before. The settings card's Page picker already shows a binned page with a red "This page is in the Recycle Bin" note.
 
 ## What read clean?
 - The warning's once-per-date mark, the duplicate-address skip, the permanent-failure mark (a PHP mail() transport failure counts as permanent: `core/mail-queue-permanent-errors.md`).
@@ -21,4 +23,3 @@ module: signin
 
 ## What was left, and why?
 - A recurring profile's disabled-mail job has the same `REQUEST_URL` fatal: issue #15168 (outside this area).
-- The warning job mails its page even when that page is in the Recycle Bin; whether a trashed page should stop the warning is a behaviour call.
