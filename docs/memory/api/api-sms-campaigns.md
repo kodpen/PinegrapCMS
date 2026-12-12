@@ -13,5 +13,6 @@ description: GET /campaigns/sms (campaigns:read) as My SMS Campaigns lists them,
 - The payload is built by `pg_campaign_sent_event()` (`includes/fn/events.php`): {id, channel email|sms, type manual|automatic}, identifiers only.
 - An e-mail campaign announces it when its status moves to complete. Two places do that: `email_campaign_job.php` and `send_email_campaign.php` (Send now). Each checks that its UPDATE changed one row, so the campaign is announced once, by the run that finished it. Automatic campaigns announce it too.
 - An SMS campaign announces it in `pg_sms_campaigns_run_due()` after the job queued it.
+- The two tables are numbered apart: the payload's `id` is an e-mail campaign (GET /campaigns/{id}) for channel email and an SMS campaign (GET /campaigns/sms) for channel sms. The webhook catalogue's field text said GET /campaigns/{id} for both until the SMS campaigns bug hunt.
 
 Tests: `tests/api_sms_campaigns_test.php`.

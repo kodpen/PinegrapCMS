@@ -15,15 +15,16 @@ module: sms_campaigns
 - `pg_sms_campaign_queue()` calls only `pg_sms_enqueue(pg_sms_dial($number), $body, 'marketing', reference, expires_at)` (plus kept: bare digits misread foreign numbers, #7154): consent, İYS refusal, an empty sender identity and SMS not set up are refused there (`sms-marketing-kind.md`), counted as refused, never sent another way. The identity and label are appended by the layer. `expires_at` is the queueing time + 6 h (`pg_sms_campaign_expiry()`): a promotion is not sent the next morning after a stalled queue.
 
 ## What do the screens do?
-- `view_sms_campaigns.php` (My SMS Campaigns): all campaigns (role 3: their own), status, send time, result counts, Delete Selected (posts back; queued messages stay in the queue). A warning while SMS is not set up or the identity is empty. Linked from My Campaigns' toolbar only while SMS is set up (`pg_sms_ready()`) and the table exists, so running sites see nothing new.
+- SMS campaigns are listed in Communication › Campaigns with the SMS channel (`view_email_campaigns.php?channel=sms`, rows from `pg_messages_campaign_sms_rows()` in `includes/fn/messages_campaigns.php`): role 3 sees their own, status, send time, result counts; Delete Selected goes through `pg_sms_campaigns_delete()` (queued messages stay in the queue). A warning while SMS is not set up. `view_sms_campaigns.php` only redirects there.
 - `edit_sms_campaign.php` creates and edits: name, text, the e-mail screen's Ignore/Include/Exclude group table, When (keep as draft, send now, at a date and time). Cards from `pg_email_campaign_card()` (`ui/email-campaign-shared-form.md`). `pg_sms_campaign_decide()` (pure) refuses a sent campaign without text or group and a past or unreadable time; a draft may lack both. Queued and cancelled campaigns are read-only; a scheduled one has Cancel Campaign.
 - Text limit, labels, group delete: `sms-campaign-limit-and-labels.md`.
 
 ## What is not done?
 - API: `api/api-sms-campaigns.md`. Not run through a live provider.
+- A campaign past a few thousand numbers loses its tail to expiry (ten a job run): issue #15138.
 - `pg_sms_marketing_permission()` scans contacts and orders per number, so a campaign of many thousand numbers queues slowly; the contact id could be passed in.
 
 ## Tests?
-- `tests/sms_campaign_test.php`: the decision, the text limit against `pg_sms_check()`, the status labels, the group delete pins, the audience pick, due, queueing only `marketing` through the layer with refusals counted, no direct insert or send, the job's order.
+- `tests/sms_campaign_test.php`: decision, text limit, labels, group delete, audience, due, queueing through the layer, the job's order.
 
 Related: docs/memory/platform/sms-campaign-limit-and-labels.md, docs/memory/platform/sms-marketing-kind.md, docs/memory/platform/sms-outbox-queue.md, docs/memory/platform/sms-and-iys-rules.md
