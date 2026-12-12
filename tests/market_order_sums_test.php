@@ -34,12 +34,26 @@ function test_market_sums_vat_uninvoiced_orders()
 // The API's sales report adds every amount up in the base currency.
 function test_market_sums_api_sales_report()
 {
+	if (!defined('PG_API_PANEL')) {
+		define('PG_API_PANEL', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/reports.php');
+
 	$source = pg_test_market_sums_source('includes/api/resources/reports.php');
 
-	foreach (array('subtotal', 'discount', 'tax', 'shipping', 'surcharge', 'total') as $column) {
-		pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders." . $column . "') . \") AS " . $column) !== false, $column . ' is read in base');
+	// Every figure, of a placed order or a cart, is summed through
+	// pg_order_base_sql() (api_reports_sales_figures()).
+	pg_assert_true(strpos($source, 'SUM(" . pg_order_base_sql($expr) . ") AS " . $name') !== false, 'every figure is read in base');
+
+	$figures = api_reports_sales_figures(false);
+
+	foreach (array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'total') as $column) {
+		pg_assert_same('orders.' . $column, $figures[$column] ?? null, $column . ' is summed');
 		pg_assert_same(false, strpos($source, 'SUM(' . $column . ') AS ' . $column), $column . ': no plain sum');
 	}
+
+	pg_assert_same(array_keys($figures), array_keys(api_reports_sales_figures(true)), 'a cart has the same figures');
 }
 
 // The dashboard's revenue goal counts a market's orders in base.
