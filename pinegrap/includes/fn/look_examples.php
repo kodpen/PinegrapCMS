@@ -273,7 +273,7 @@ function pg_look_examples_drawer_section($p)
         'id'      => 'drawer',
         'title'   => lang('Drawer'),
         'phone'   => true,
-        'classes' => array('dialog.drawer', '.drawer-end', '.drawer-bottom', 'data-bs-toggle="drawer"', 'data-bs-dismiss="drawer"', '.drawer-header', '.drawer-title', '.pg-title-section', '.pg-icon-button', '.drawer-body', '.drawer-footer', '.pg-button-ghost', '.pg-button-fill', '--pg-drawer-width', '--pg-drawer-height'),
+        'classes' => array('<dialog class="drawer', 'drawer-end', 'drawer-bottom', 'data-bs-toggle="drawer"', 'data-bs-dismiss="drawer"', 'drawer-header', 'drawer-title', '.pg-title-section', '.pg-icon-button', 'drawer-body', 'drawer-footer', '.pg-button-ghost', '.pg-button-fill', '.pg-list-row', '.pg-switch'),
         'html'    => '<div class="pg-look-line">'
             . '<button type="button" class="pg-button pg-button-quiet" data-bs-toggle="drawer" data-bs-target="#' . $p . '_look_drawer_end" aria-controls="' . $p . '_look_drawer_end">' . h(lang('Open a drawer')) . '</button>'
             . '<button type="button" class="pg-button pg-button-quiet" data-bs-toggle="drawer" data-bs-target="#' . $p . '_look_drawer_bottom" aria-controls="' . $p . '_look_drawer_bottom">' . h(lang('Open a sheet from the bottom')) . '</button>'

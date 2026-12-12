@@ -65,6 +65,22 @@ function test_bs6_switch_drawer_variables()
 	pg_assert_contains('  --bs-drawer-width: var(--pg-drawer-width, 400px);', bs6_switch_drawer_variables($sheet)['source'], 'the bridge is left alone');
 }
 
+function test_bs6_switch_drawer_default_floats()
+{
+	$block = bs6_switch_token_bridge_block();
+	$drawer = substr($block, strpos($block, "/* v6 declares the drawer's variables"));
+	$sheet = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+
+	pg_assert_contains('  --bs-drawer-inset: var(--pg-drawer-inset, 12px);', $drawer, 'a drawer stands 12 px off the edge');
+	pg_assert_contains('    --bs-drawer-inset: var(--pg-drawer-inset, 8px);', $drawer, '8 px on a phone');
+	pg_assert_contains('@media (max-width: 575.98px)', $drawer, 'under 576 px');
+	pg_assert_contains('  --bs-drawer-border-radius: var(--pg-drawer-border-radius, var(--pg-radius-sheet));', $drawer, 'with the dialog\'s corner');
+	pg_assert_contains($drawer, $sheet, 'backend.src.css holds the bridge as the switch writes it');
+	pg_assert_true(preg_match('/^:where\(\.drawer\) \{\n  background: linear-gradient\(180deg, var\(--pg-surface-1\), var\(--pg-surface-2\)\);\n  border-color: var\(--pg-border-color-translucent\);\n  box-shadow: var\(--pg-shadow-sheet\);\n\}$/m', $sheet) === 1, 'every drawer has the card\'s surface');
+	pg_assert_contains("bottom: calc(var(--bs-drawer-inset) + env(safe-area-inset-bottom, 0px));", $sheet, 'a bottom sheet clears the home bar');
+	pg_assert_true(strpos($sheet, '--pg-drawer-inset: 12px;') === false, 'no screen sets the default gap again');
+}
+
 function test_bs6_switch_token_bridge()
 {
 	$sheet = BS6_SWITCH_LAYER_NOTE . "\n@layer custom {\n\n.x {}\n\n}\n";
