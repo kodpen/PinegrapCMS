@@ -25502,8 +25502,15 @@
             var depth = 0;
             var overlay = null;
 
+            // Files over the Board's columns are its own: a card takes them
+            // (PGWsChannelBoard.takesFiles(), workspace-board-file-drop.md).
             function hasFiles(event) {
                 var types = event.dataTransfer ? Array.prototype.slice.call(event.dataTransfer.types || []) : [];
+
+                if (window.PGWsChannelBoard && window.PGWsChannelBoard.takesFiles && window.PGWsChannelBoard.takesFiles(event.target)) {
+                    return false;
+                }
+
                 return types.indexOf('Files') !== -1;
             }
 
@@ -37902,6 +37909,9 @@
             // box opened from its rows stands by (taskMenu()).
             menuSource: function (node) { ctxSource = node; },
             taskMenu: taskMenu,
+            // The helpers PGWsTaskCover works with (a file dropped on a
+            // Board card).
+            readHelpers: readHelpers,
             moveTask: moveTask,
             askSeries: askSeries,
             scheduledList: scheduledList,

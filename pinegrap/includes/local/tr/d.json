@@ -1784,6 +1784,8 @@
     "Drop the files to add them to the message in #{var:1}": "Dosyaları #{var:1} kanalındaki mesaja eklemek için bırakın",
     "Drop the files to attach them to the note": "Dosyaları nota eklemek için bırakın",
     "Drop the files to post them in #{var:1}": "Dosyaları #{var:1} kanalına göndermek için bırakın",
+    "Drop to add the file": "Dosyayı eklemek için bırakın",
+    "Drop to make it the cover": "Kapak yapmak için bırakın",
     "Drop to upload": "Yüklemek için bırakın",
     "Drop to upload into “{folder}”": "Bırakın: “{folder}” klasörüne yüklenir",
     "Drop-Down Selection": "Açılır Liste",

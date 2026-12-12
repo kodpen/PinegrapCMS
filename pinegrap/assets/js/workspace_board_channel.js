@@ -1052,6 +1052,10 @@
         card.addEventListener('click', function () { openCard(self, item); });
         card.addEventListener('keydown', function (event) { cardKey(self, event, card, item, columnIndex, movable); });
 
+        if ((item.kind === 'task') && !self.source) {
+            fileDropCard(self, card, item, key);
+        }
+
         // A card picked up with Space and left with the mouse goes back, as
         // Esc puts it: held, it kept the board from taking live changes.
         card.addEventListener('blur', function () {
@@ -1120,6 +1124,206 @@
             event.stopPropagation();
         });
         end.appendChild(more);
+    }
+
+    // ── A file dropped on a card (board D) ──
+    // Files dragged from the computer over the channel's Board: the card
+    // under the pointer takes a ring and shows what a drop does (the cover
+    // place for a picture, a line at its foot for another file); the drop
+    // is sent as the drawer's "Add a file" by PGWsTaskCover.drop(). A card
+    // being moved never shows these, and the columns' drop places never
+    // show for files.
+
+    // Only the channel Board's own columns ("Board", not "List" or
+    // "Timeline", where the channel's drop into the message box stays).
+    function fileDragged(self, event) {
+        return !self.source && (prefs.view === 'board') && !!window.PGWsTaskCover && !!event.dataTransfer && window.PGWsTaskCover.dropTakes(event.dataTransfer.types, !!self.drag);
+    }
+
+    // Whether files dragged over this node are the Board's: the channel
+    // screen then leaves its "drop to add to a message" overlay out.
+    function takesFiles(target) {
+        return !!(board && !board.source && (prefs.view === 'board') && target && board.pane.contains(target) && document.body.contains(board.pane));
+    }
+
+    function fileDropTaken(self, item, key) {
+        return window.PGWsTaskCover.dropCard(item, {
+            can_post: !!(self.data && self.data.can_post),
+            source: !!self.source,
+            phone: !!(window.matchMedia && window.matchMedia(PHONE).matches),
+            busy: !!self.dropping[key]
+        });
+    }
+
+    // Takes the ring and the drop's part off the card that had them.
+    function fileOverEnd(self) {
+        var over = self.fileOver;
+
+        self.fileOver = null;
+
+        if (over) {
+            over.card.classList.remove('ws-cb-file-over', 'ws-cb-file-cover');
+
+            if (over.part) {
+                over.part.remove();
+            }
+        }
+    }
+
+    function fileOverStart(self, card, picture) {
+        if (self.fileOver && (self.fileOver.card === card) && (self.fileOver.picture === picture)) {
+            return;
+        }
+
+        fileOverEnd(self);
+
+        var k = kit();
+        var cover = card.querySelector('.ws-cb-cover');
+        var part;
+
+        if (picture) {
+            // Over a cover shown: its picture dimmed under the same words.
+            part = k.el('div', 'ws-cb-drop-place' + (cover ? ' ws-cb-drop-over' : ' ws-cb-cover'));
+            part.appendChild(k.icon('bi-image', ''));
+            part.appendChild(k.el('span', '', t('cv_drop_cover')));
+            card.insertBefore(part, card.firstChild);
+            card.classList.toggle('ws-cb-file-cover', !!cover);
+        } else {
+            part = k.el('div', 'ws-cb-drop-foot');
+            part.appendChild(k.icon('bi-paperclip', ''));
+            part.appendChild(k.el('span', '', t('cv_drop_file')));
+            card.appendChild(part);
+        }
+
+        part.setAttribute('aria-hidden', 'true');
+        card.classList.add('ws-cb-file-over');
+        self.fileOver = { card: card, picture: picture, part: part };
+    }
+
+    // What the card shows while its files are on their way: the picture
+    // at once in the cover's place with a bar along its foot, or the foot
+    // line with the bar for another file.
+    function fileDropView(self, card, key) {
+        var k = kit();
+        var part = null;
+        var bar = null;
+        var url = '';
+        var replaced = null;
+
+        return {
+            start: function (picture) {
+                self.dropping[key] = true;
+                bar = k.el('span', 'ws-cb-drop-bar');
+                bar.appendChild(k.el('b'));
+
+                if (picture && window.URL && URL.createObjectURL) {
+                    var cover = card.querySelector('.ws-cb-cover');
+                    var img = k.el('img');
+
+                    url = URL.createObjectURL(picture);
+                    img.src = url;
+                    img.alt = '';
+                    part = k.el('div', 'ws-cb-cover ws-cb-drop-up');
+                    part.appendChild(img);
+                    part.appendChild(bar);
+
+                    if (cover) {
+                        replaced = cover;
+                        cover.replaceWith(part);
+                    } else {
+                        card.insertBefore(part, card.firstChild);
+                    }
+                } else {
+                    part = k.el('div', 'ws-cb-drop-foot ws-cb-drop-up');
+                    part.appendChild(k.icon('bi-paperclip', ''));
+                    part.appendChild(k.el('span', '', t('uploading')));
+                    part.appendChild(bar);
+                    card.appendChild(part);
+                }
+
+                card.setAttribute('aria-busy', 'true');
+            },
+            progress: function (loaded, total) {
+                if (bar && total) {
+                    bar.firstChild.style.width = Math.min(100, Math.round(loaded * 100 / total)) + '%';
+                }
+            },
+            end: function () {
+                delete self.dropping[key];
+                card.removeAttribute('aria-busy');
+
+                // A refusal gives the card back the cover it showed.
+                if (part && replaced && part.parentNode) {
+                    part.replaceWith(replaced);
+                } else if (part) {
+                    part.remove();
+                }
+
+                if (url) {
+                    URL.revokeObjectURL(url);
+                }
+            }
+        };
+    }
+
+    function fileDropCard(self, card, item, key) {
+        card.addEventListener('dragover', function (event) {
+            if (!fileDragged(self, event) || !fileDropTaken(self, item, key)) {
+                return;
+            }
+
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            fileOverStart(self, card, window.PGWsTaskCover.dragPicture(event.dataTransfer.items));
+        });
+        card.addEventListener('dragleave', function (event) {
+            if (self.fileOver && (self.fileOver.card === card) && !card.contains(event.relatedTarget)) {
+                fileOverEnd(self);
+            }
+        });
+        card.addEventListener('drop', function (event) {
+            if (!fileDragged(self, event)) {
+                return;
+            }
+
+            event.preventDefault();
+            fileOverEnd(self);
+
+            var files = event.dataTransfer.files;
+            var k = kit();
+
+            if (!files || !files.length || !fileDropTaken(self, item, key) || !k.readHelpers) {
+                return;
+            }
+
+            window.PGWsTaskCover.drop(k.readHelpers(), item, files, fileDropView(self, card, key), reload);
+        });
+    }
+
+    // Over the rest of the Board tab files are refused ("not allowed"), so the
+    // browser does not open a file dropped beside a card.
+    function fileDropBoard(self, node) {
+        node.addEventListener('dragover', function (event) {
+            if (!event.defaultPrevented && fileDragged(self, event)) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'none';
+
+                if (self.fileOver && !self.fileOver.card.contains(event.target)) {
+                    fileOverEnd(self);
+                }
+            }
+        });
+        node.addEventListener('dragleave', function (event) {
+            if (!event.relatedTarget || !node.contains(event.relatedTarget)) {
+                fileOverEnd(self);
+            }
+        });
+        node.addEventListener('drop', function (event) {
+            if (fileDragged(self, event)) {
+                event.preventDefault();
+                fileOverEnd(self);
+            }
+        });
     }
 
     function taskCard(card, item) {
@@ -2886,6 +3090,10 @@
             body: pane,
             drag: null,
             lifted: null,
+            // Files dragged over a card (fileOver) and the cards whose
+            // dropped files are on their way, by card key.
+            fileOver: null,
+            dropping: {},
             columnNodes: [],
             rules: null,
             rulesAsked: false,
@@ -2919,6 +3127,7 @@
         pane.appendChild(board.filter.tags);
         board.body = kit().el('div', 'ws-cb-body');
         pane.appendChild(board.body);
+        fileDropBoard(board, pane);
         showView(board);
         draw(board);
         load(board);
@@ -2976,7 +3185,7 @@
     // read again when something on it changed, unless a card is in the
     // reader's hand.
     function stamp(value) {
-        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || board.stageMenu || board.renaming || board.adding || !document.body.contains(board.pane)) {
+        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || Object.keys(board.dropping).length || board.stageMenu || board.renaming || board.adding || !document.body.contains(board.pane)) {
             return;
         }
 
@@ -2988,6 +3197,7 @@
         mount: mount,
         mountSource: mountSource,
         stamp: stamp,
+        takesFiles: takesFiles,
         // The view the tab shows, for the screen's address.
         view: function () { return prefs.view; },
         isOpen: function () { return !!(board && document.body.contains(board.pane)); }
