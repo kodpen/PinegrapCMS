@@ -1115,6 +1115,14 @@ function erp_overdue_check($force = false, $from_job = false)
         return $result;
     }
 
+    // While maintenance mode holds the reminders wait, the dashboard's
+    // attempt too (pg_cron_waits()): nothing is stamped, so the first run
+    // after it sends them.
+    if (!$force && pg_cron_waits('erp_overdue_job')) {
+        $result['reason'] = 'maintenance';
+        return $result;
+    }
+
     $now = time();
 
     if (!$force) {

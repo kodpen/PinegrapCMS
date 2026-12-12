@@ -5,8 +5,8 @@ module: sms_campaigns
 ---
 
 ## How many messages does one queue pass send?
-- `pg_sms_queue_run($seconds)` (`includes/fn/sms.php`) is bounded by its time budget, not by a row count: `job.php` runs `(15)` every tick, Run now in Communication › Sends `(20)`.
-- `pg_sms_queue_pass_lanes()` (pure) gives both lanes, service first, until 60 marketing messages (`pg_sms_queue_marketing_per_pass()`) reached the provider, then only the service lane, and none once the seconds are spent. An expired row costs no provider call and does not count.
+- `pg_sms_queue_run($seconds)` (`includes/fn/sms.php`) is bounded by its time budget, not by a row count: `job.php` runs `(15, $sms_marketing)` every tick (marketing lane off while maintenance mode holds, `maintenance-mode-jobs-wait.md`), Run now in Communication › Sends `(20)`.
+- `pg_sms_queue_pass_lanes()` (pure) gives both lanes, service first (only the service lane when its `$marketing` is false), until 60 marketing messages (`pg_sms_queue_marketing_per_pass()`) reached the provider, then only the service lane, and none once the seconds are spent. An expired row costs no provider call and does not count.
 - With the general job every minute (`pg_cron_jobs()` interval 60) that is 21,600 campaign numbers inside the 6-hour expiry.
 - A message the provider's rate limit stops keeps the usual retry rule (`sms-outbox-queue.md`).
 - Before #15138 a pass took ten rows: 3,600 numbers in six hours, the rest of a campaign expired unsent.

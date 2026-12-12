@@ -176,6 +176,7 @@
     "Maintenance mode": "Bakım modu",
     "Maintenance mode is off": "Bakım modu kapalı",
     "Maintenance mode is on": "Bakım modu açık",
+    "Maintenance mode is on: this job waits until maintenance ends.": "Bakım modu açık: bu görev bakım bitene kadar bekler.",
     "Maintenance mode is on: visitors see the maintenance screen.": "Bakım modu açık: ziyaretçiler bakım ekranını görüyor.",
     "Maintenance mode turns off": "Bakım modu kapanır",
     "Maintenance mode was switched off.": "Bakım modu kapatıldı.",

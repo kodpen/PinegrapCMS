@@ -808,7 +808,7 @@ if ($maintenance_ready) {
 
     $maintenance_health = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/health.php';
 
-    $output_maintenance_settings = pg_maintenance_settings_switch('maintenance_mode', (bool) $maintenance_mode, lang('Maintenance Mode'), lang('Visitors see the maintenance screen with a 503; managers, administrators and the addresses below see the site. Files, the panel and payment callbacks keep working.')) . $maintenance_state . '
+    $output_maintenance_settings = pg_maintenance_settings_switch('maintenance_mode', (bool) $maintenance_mode, lang('Maintenance Mode'), lang('Visitors see the maintenance screen with a 503; managers, administrators and the addresses below see the site. Files, the panel and payment callbacks keep working.') . ' ' . lang('Campaigns, reminders and visitor notifications wait until maintenance ends.')) . $maintenance_state . '
                     <div class="pg-f-sm">
                         <label for="maintenance_until" class="form-label">' . lang('Ends at') . '</label>
                         <input type="datetime-local" data-pg-datetime name="maintenance_until" id="maintenance_until" class="form-control" value="' . h($maintenance_until_value) . '" aria-describedby="maintenance_until_help" />' . get_date_picker_format() . pg_fields_script() . '

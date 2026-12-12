@@ -85,6 +85,6 @@ function test_sms_campaign_result_counts_without_expired()
 // The job and Run now call the pass by its time budget alone.
 function test_sms_queue_run_called_by_time_budget()
 {
-	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'pg_sms_queue_run(15)') !== false, 'job.php');
+	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'pg_sms_queue_run(15, $sms_marketing)') !== false, 'job.php');
 	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/messages_sends.php'), 'pg_sms_queue_run(20)') !== false, 'Run now');
 }
