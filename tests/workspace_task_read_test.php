@@ -318,7 +318,7 @@ function test_workspace_task_read_refused_record_says_why()
 {
 	$parts = '';
 
-	foreach (array('why', 'section', 'tileHeld', 'partKeys', 'folds') as $name) {
+	foreach (array('why', 'section', 'tileHeld', 'partKeys', 'recordCount', 'folds') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;

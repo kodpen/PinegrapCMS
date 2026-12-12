@@ -22986,7 +22986,7 @@ button.ws-tr-chip:focus-visible,
   box-shadow: 0 0 0 2px var(--pg-accent);
 }
 .ws-tr-desc {
-  margin: 20px 20px 0;
+  margin: 6px 20px 0;
   font-size: 14.5px;
 }
 .ws-tr-desc-text {
@@ -23080,7 +23080,13 @@ button.ws-tr-chip:focus-visible,
   margin-top: 22px;
 }
 .ws-tr-part-body {
+  margin: 0;
+  padding: 0;
+  border: 0;
   font-size: var(--pg-text-2);
+}
+.ws-tr-part-body > .pg-field-label {
+  display: none;
 }
 .ws-tr-part-body > * {
   margin: 0;

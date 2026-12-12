@@ -1418,7 +1418,7 @@
         var h = ctx.h;
         var t = h.t;
         var add = picker.opener;
-        var tiles = addTiles(ctx.task, { offer: offers(ctx), repeat: !!repeatText(ctx), refs: (ctx.drawer.refs || []).length });
+        var tiles = addTiles(ctx.task, { offer: offers(ctx), repeat: !!repeatText(ctx), refs: recordCount(ctx.drawer) });
         var own = (window.PGWsTaskFields && ctx.task.field_drawer) ? fieldTiles(ctx.task, window.PGWsTaskFields.icons) : [];
         var grid = function () { return box.appendChild(h.el('div', 'ws-tr-tiles')); };
 
@@ -2007,6 +2007,12 @@
         });
     }
 
+    // The records the task tags, files left out: a file tagged in the
+    // description is shown under "Files".
+    function recordCount(drawer) {
+        return (drawer.refs || []).filter(function (ref) { return ref.type !== 'file'; }).length;
+    }
+
     // ── Notes ────────────────────────────────────────────────────────────
 
     // The two newest notes, each with its face, name, time and text, and
@@ -2105,7 +2111,7 @@
         var refused = ctx.state.why ? ctx.state.why.key : '';
 
         ctx.held = {};
-        partKeys(task, { refs: (drawer.refs || []).length }).forEach(function (key) { ctx.held[key] = true; });
+        partKeys(task, { refs: recordCount(drawer) }).forEach(function (key) { ctx.held[key] = true; });
 
         // A refused cover, file or record says why with its part shown.
         if ((refused === 'files') || (refused === 'refs')) {
@@ -2135,7 +2141,7 @@
             }
 
             why(ctx, refs, 'refs', refSearch);
-            box.appendChild(section(ctx, 'refs', t('about_records'), drawer.refs.length || '', refs));
+            box.appendChild(section(ctx, 'refs', t('about_records'), recordCount(drawer) || '', refs));
 
             // A record tagged or taken off is saved at once.
             if (ctx.editable) {
