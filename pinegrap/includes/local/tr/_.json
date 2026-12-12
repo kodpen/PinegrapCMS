@@ -1818,6 +1818,7 @@
     "{var:1} more copies of repeating tasks are coming this month.": "Bu ay tekrarlayan görevlerin {var:1} kopyası daha gelecek.",
     "{var:1} more files": "{var:1} dosya daha",
     "{var:1} more in the Workspace": "Çalışma Alanı'nda {var:1} tane daha",
+    "{var:1} more in the task": "Görevde {var:1} tane daha",
     "{var:1} more lines": "{var:1} satır daha",
     "{var:1} more names": "{var:1} ad daha",
     "{var:1} more note file(s) were not read: one import reads at most {var:2}.": "{var:1} not dosyası daha okunmadı: bir içe aktarma en fazla {var:2} dosya okur.",

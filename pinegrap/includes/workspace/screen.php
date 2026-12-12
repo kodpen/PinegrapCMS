@@ -301,6 +301,21 @@ function ws_js_strings()
         'tr_cover'               => lang('Cover'),
         'tr_use_cover'           => lang('Use as cover'),
         'tr_add_file'            => lang('Add a file'),
+        // The task menu's cover and labels rows, the cover box and its toast
+        // (workspace_task_cover.js), the Board card's "⋯".
+        'cv_add'                 => lang('Add a cover…'),
+        'cv_change'              => lang('Change the cover…'),
+        'cv_labels'              => lang('Labels…'),
+        'cv_title'               => lang('Cover'),
+        'cv_upload'              => lang('Upload a picture'),
+        'cv_none'                => lang('No cover'),
+        'cv_rest'                => ws_js_template('{var:1} more in the task', 1),
+        'cv_added'               => ws_js_template('Cover added to {var:1}', 1),
+        'cv_changed'             => lang('Cover changed'),
+        'cv_removed'             => lang('Cover removed'),
+        'cv_hidden'              => lang('Covers are hidden: Filter › Show covers'),
+        'cv_not_picture'         => lang('Choose a picture: jpg, png, gif, webp or avif.'),
+        'cv_more'                => ws_js_template('More actions for {var:1}', 1),
         // The menu's verb; the shared lang('Open') is the state word.
         'tr_file_open'           => lang('Open it'),
         'tr_file_menu'           => ws_js_template('What to do with {var:1}', 1),

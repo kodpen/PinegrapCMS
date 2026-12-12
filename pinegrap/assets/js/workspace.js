@@ -2635,6 +2635,9 @@
     var ctxOpenedAt = 0;
     var ctxOpener = null;
     var ctxKeyAt = 0;
+    // The node whose menu onContext() opened last: a box a menu row opens
+    // (the task's cover, its labels) stands by it.
+    var ctxSource = null;
     var messageMetaSeq = 0;
     // A menu of the writing box stands by its button (ctxFollow()): where it
     // was asked for, the button's place then and the window's width.
@@ -4249,6 +4252,7 @@
                 y = rect.bottom;
             }
 
+            ctxSource = node;
             ctxMenu(x, y, build(event));
         });
 
@@ -4278,6 +4282,7 @@
                     ctxFollow(node, true);
                 }
 
+                ctxSource = node;
                 ctxMenu(startX, startY, build(event));
             }, 550);
         }, { passive: true });
@@ -4699,8 +4704,15 @@
 
     // What can be done with a task wherever it is drawn: a list row, a card
     // in a channel, a bar on the board, a line in the calendar.
-    function taskMenu(task, onChange, extra) {
+    // For who may change the task (task.can_edit), "Add a cover…" ("Change
+    // the cover…" while the card shows one, task.cover) and "Labels…" follow
+    // "Open the task" (workspace_task_cover.js); task.files_count 0 opens the
+    // file chooser at once. opts.noEase leaves them out (the drawer has its
+    // own). The floating boxes stand by task.anchor, else the node the menu
+    // was opened on.
+    function taskMenu(task, onChange, extra, opts) {
         var items = [];
+        var anchor = task.anchor || ctxSource;
         var changed = function () {
             if (onChange) {
                 onChange(task.id);
@@ -4716,6 +4728,28 @@
 
         items.push({ header: (task.number ? task.number + ' · ' : '') + task.title });
         items.push({ icon: 'bi-box-arrow-up-right', label: t('open_task'), action: function () { taskDrawer.open(task.id, null, onChange); } });
+
+        if (window.PGWsTaskCover && !(opts && opts.noEase)) {
+            var ease = window.PGWsTaskCover.rows(task);
+
+            if (ease.length) {
+                items.push('-');
+            }
+
+            ease.forEach(function (row) {
+                items.push({ icon: row.icon, label: t(row.label), action: function () {
+                    if (row.key === 'cover') {
+                        window.PGWsTaskCover.open(readHelpers(), task, anchor, changed);
+                    } else if (window.PGWsTaskLabels && window.PGWsTaskLabels.float) {
+                        window.PGWsTaskLabels.float(readHelpers(), task, anchor, changed);
+                    }
+                } });
+            });
+
+            if (ease.length && !(task.open !== false && task.status !== 'done' && task.status !== 'cancelled')) {
+                items.push('-');
+            }
+        }
 
         if (task.open !== false && task.status !== 'done' && task.status !== 'cancelled') {
             items.push('-');
@@ -30322,7 +30356,7 @@
                     }
                 },
                 menu: function (item, extra) {
-                    return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '' }, load, extra);
+                    return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, cover: item.cover || '', files_count: item.files_count }, load, extra);
                 }
             });
         }
@@ -37862,6 +37896,11 @@
             clear: clear,
             debounce: debounce,
             onContext: onContext,
+            ctxMenu: ctxMenu,
+            menuButton: menuButton,
+            // A menu opened by a button rather than onContext(): the node a
+            // box opened from its rows stands by (taskMenu()).
+            menuSource: function (node) { ctxSource = node; },
             taskMenu: taskMenu,
             moveTask: moveTask,
             askSeries: askSeries,
