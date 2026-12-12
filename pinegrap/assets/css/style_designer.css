@@ -8728,6 +8728,18 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-prop { margin-top: .45rem; padding: .5rem .55rem; border-radius: 6px; background: rgba(var(--sd-accent-rgb), .08); border: 1px solid rgba(var(--sd-accent-rgb), .25); }
 .sd-ai-prop-sum { margin-bottom: .25rem; line-height: 1.5; }
 .sd-ai-prop-btns { display: flex; gap: .4rem; margin-top: .45rem; }
+/* The Console's question in the conversation (board C2): a framed card,
+   the line in the code face, "For this session" filled, "No" at the right. */
+.sd-ai-ask { margin-top: .55rem; padding: 10px 12px; border: 1px solid var(--sd-border-strong); border-radius: 14px; background: var(--sd-raised-bg); font-size: 12px; color: var(--sd-label); }
+.sd-ai-ask b { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 650; color: var(--sd-text); }
+.sd-ai-ask b .bi { color: #b9a2ff; }
+.sd-ai-ask p { margin: .4rem 0 0; line-height: 1.45; }
+.sd-ai-ask-line { display: block; margin-top: .45rem; padding: 6px 8px; border-radius: 8px; background: var(--sd-input-bg); color: var(--sd-text); font: 400 11.5px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; }
+.sd-ai-ask .sd-ai-prop-btns { flex-wrap: wrap; align-items: center; margin-top: .6rem; }
+.sd-ai-ask .sd-ai-ask-no { margin-left: auto; }
+.sd-ai-ask small { display: block; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
+.sd-ai-grant { margin: 0 0 .45rem; flex-wrap: wrap; }
+.sd-ai-grant .bi { color: #b9a2ff; }
 /* A proposal of one page (board B3): a head with the count and the page,
    one line a change, then a foot with Apply filled and Dismiss quiet at
    the right. */

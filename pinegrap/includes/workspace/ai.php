@@ -1228,7 +1228,10 @@ function ws_ai_watchdog()
     $now = time();
 
     foreach ((array) db_items("SELECT * FROM ws_ai_requests
-        WHERE agent = 'ai' AND status IN ('sent', 'running') AND GREATEST(sent_at, claimed_at) < '" . ($now - WS_AI_STALE) . "'
+        WHERE agent = 'ai' AND status IN ('sent', 'running') AND GREATEST(sent_at, claimed_at) < '" . ($now - WS_AI_STALE) . "'"
+        // A held request (an edit, files arriving, a browser's answer) is
+        // waiting, not stale.
+        . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . "
         LIMIT 50") as $row) {
         ws_ai_finish_fail($row, lang('Pinegrap AI did not answer in time.'));
     }
@@ -1569,6 +1572,13 @@ function ws_ai_step($row)
         $state = $start['state'];
     }
 
+    // A call waiting for the person's browser (a Studio's Console line,
+    // designer_ai_console.php): the request is held again and the loop
+    // goes on to the next one; never 'held', which stops the whole queue.
+    if (function_exists('pg_design_ai_wait_step') && (pg_design_ai_wait_step($row, $state) === 'held')) {
+        return 'step';
+    }
+
     $model = ws_ai_model();
 
     // Counted before the call: a web server that cuts the request off in the
@@ -1740,6 +1750,12 @@ function ws_ai_step($row)
         }
 
         if ($name === 'answer') {
+            // A Console line waits for the person: its result comes first.
+            if (function_exists('pg_design_ai_wait_of') && pg_design_ai_wait_of($state)) {
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A line waits for the person\'s answer in the Studio. Call answer once its result has come.');
+                continue;
+            }
+
             $said = ws_ai_clean((string) ($call['args']['text'] ?? ''));
 
             // A model assistant's emoji for the asking message; with no words
@@ -1835,10 +1851,22 @@ function ws_ai_step($row)
         $result = ws_ai_tool_run($row, $state, $name, $call['args']);
         $held = $held || ws_ai_holds_answer($name, $result);
 
+        // A call that waits for the person's browser gets its result when
+        // the Studio answers (pg_design_ai_console_answer()).
+        if (is_array($result) && isset($result['wait']) && function_exists('pg_design_ai_wait_start')) {
+            $state = pg_design_ai_wait_start($state, $call['id'], $result['wait'], time());
+            continue;
+        }
+
         $state['messages'][] = ws_ai_tool_message($call['id'], $result);
     }
 
     ws_ai_save($row, $state, $steps + 1);
+
+    // Held while it waits: the other requests go on meanwhile.
+    if (function_exists('pg_design_ai_wait_hold')) {
+        pg_design_ai_wait_hold($row, $state);
+    }
 
     return 'step';
 }
@@ -4702,8 +4730,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
     }
 
+    // Every page tool, the site's and the Console's: names such as
+    // design_details or find_components carry no page_ in front.
     if (($name === 'read_page') || (strpos($name, 'page_') === 0)
-        || (ws_design_ai() && in_array($name, pg_design_ai_site_tool_names(), true))) {
+        || (ws_design_ai() && in_array($name, array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names()), true))) {
         if (!ws_design_ai()) {
             return array('error' => 'Pages cannot be changed on this site.');
         }

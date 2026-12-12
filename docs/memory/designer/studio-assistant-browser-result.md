@@ -16,7 +16,7 @@ module: designer_ai_browser
 
 ## What is left for a later step?
 - The assistant giving its own steps: the runner takes them, but no tool or API field passes them yet.
-- Pinegrap AI reading the result inside the same request: its loop runs on the server, one request at a time site-wide (`ws_ai_run()`), so a request waiting for a browser would hold every other one; how it should wait is the architect's to decide.
+- Pinegrap AI reading the result inside the same request: it waits the way SA9's Console line does, held on `held_until` while the loop goes on (`workspace/agent-browser-wait.md`), not built yet.
 - Board C1's "Check this page" with its two lists, board B4's set head "2 pages not tried in a browser", other pages of a set (only the canvas's page is checked).
 
 ## Where are the tests?

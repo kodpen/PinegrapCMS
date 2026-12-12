@@ -6,6 +6,7 @@ description: An agent waits while its message is edited: the edit box's beat, he
 ## When is a request held?
 - While the writer has the edit box of their own message open and the message has an open request (queued, sent or running), of any agent kind, in any channel kind (owner, 2026-11-11, #8723: `workflow/decisions-made-workspace-14.md`).
 - Files sent together hold their head's requests the same way, by the same column, until the last file arrives (`workspace-file-groups-agents.md`).
+- A Pinegrap AI request waiting for a Studio's answer is held by the same column too (`agent-browser-wait.md`).
 - The browser calls the panel action `ws_edit_hold` (`message_id`) when the box opens and at most every 20 seconds while they type (`editHoldStart()`/`editHoldBeat()` in `workspace.js`). A message whose line shows no open request makes no call.
 - Each beat sets `ws_ai_requests.held_until` to now + `WS_EDIT_HOLD_SECONDS` (120) for the message's open requests (`ws_edit_hold_beat()`); only the writer, a person who may still read the channel, holds it. The column: `workflow/decisions-made-schema-16.md`, step 11.0.192.
 

@@ -183,6 +183,17 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
 
             break;
 
+        // A line's own line is written when the person answers
+        // (pg_design_ai_work_console()).
+        case 'console_run':
+            return null;
+
+        case 'console_read':
+            $line['kind'] = 'console';
+            $line['where'] = '';
+            $line['n'] = (int) ($result['errors'] ?? 0);
+            break;
+
         default:
             if (!in_array($name, pg_design_ai_tool_names(), true)) {
                 return null;
@@ -448,6 +459,8 @@ function pg_design_ai_work_line_text($line)
         'list'     => 'listed the pages',
         'find'     => 'searched for "' . (string) ($line['q'] ?? '') . '"',
         'proposed' => 'proposed ' . (int) ($line['n'] ?? 0) . ' changes',
+        'console'  => 'read the Console (' . (int) ($line['n'] ?? 0) . ' errors)',
+        'console_run' => 'ran "' . (string) ($line['q'] ?? '') . '" in the Console (' . (int) ($line['n'] ?? 0) . ' errors)',
     );
     $kind = (string) ($line['kind'] ?? '');
     $text = isset($what[$kind]) ? $what[$kind] : 'called ' . (string) ($line['tool'] ?? '');
@@ -551,6 +564,7 @@ function pg_design_ai_work_present($lines)
         $kind = (string) ($line['kind'] ?? '');
         $n = (int) ($line['n'] ?? 0);
         $result = '';
+        $refused = lang('Not done');
 
         switch ($kind) {
             case 'read':
@@ -576,6 +590,23 @@ function pg_design_ai_work_present($lines)
                 $result = lang(array('string' => '{var:1} found', 'vars' => $n));
                 break;
 
+            case 'console':
+                $what = lang('Read the Console');
+                $result = ($n === 0) ? lang('No errors') : (($n === 1) ? lang('1 error') : lang(array('string' => '{var:1} errors', 'vars' => $n)));
+                break;
+
+            case 'console_run':
+                $how = (string) ($line['how'] ?? '');
+                $what = lang(array('string' => 'Ran a line in the Console: {var:1}', 'vars' => (string) ($line['q'] ?? '')));
+                $result = ($n === 0) ? lang('No errors') : (($n === 1) ? lang('1 error') : lang(array('string' => '{var:1} errors', 'vars' => $n)));
+
+                if ($how !== 'ran') {
+                    $what = lang(array('string' => 'Asked to run a line in the Console: {var:1}', 'vars' => (string) ($line['q'] ?? '')));
+                    $refused = ($how === 'no') ? lang('Not allowed') : (($how === 'timeout') ? lang('No answer') : $refused);
+                }
+
+                break;
+
             case 'proposed':
                 $what = ($n === 1) ? lang('Proposed 1 change') : lang(array('string' => 'Proposed {var:1} changes', 'vars' => $n));
                 break;
@@ -591,7 +622,7 @@ function pg_design_ai_work_present($lines)
             'state'  => $ok ? (($kind === 'proposed') ? 'proposed' : 'done') : 'refused',
             'what'   => $what,
             'where'  => (string) ($line['where'] ?? ''),
-            'result' => $ok ? $result : lang('Not done'),
+            'result' => $ok ? $result : $refused,
             'at'     => (int) ($line['at'] ?? 0),
         );
     }

@@ -31716,6 +31716,11 @@ const StyleDesigner = (function () {
                             '<button type="button" data-console-filter="warn" aria-pressed="false">' + esc(_sdT('Warnings')) + ' <em>0</em></button>' +
                         '</div>' +
                         '<span class="sd-bp-quad-spacer"></span>' +
+                        // "Stop" while the assistant's request runs lines
+                        // here (_sdAiBridge().consoleStop()).
+                        '<button type="button" class="sd-console-ai-stop" id="sd-console-ai-stop" hidden>' +
+                            '<span class="bi bi-stop-fill" aria-hidden="true"></span>' + esc(_sdT('Stop')) +
+                        '</button>' +
                         '<button type="button" class="sd-styles-tool sd-console-clear" id="sd-console-clear" title="' + esc(_sdT('Clear')) + '" aria-label="' + esc(_sdT('Clear')) + '">' +
                             '<span class="bi bi-ban" aria-hidden="true"></span>' +
                         '</button>' +
@@ -32379,8 +32384,10 @@ const StyleDesigner = (function () {
                 return;
             }
             var place = _sdConsolePlace(r.url, r.line);
-            html += '<div class="sd-console-row sd-console-' + r.level + '">' +
-                '<span class="bi ' + icons[r.level] + '" aria-hidden="true"></span>' +
+            // A line the assistant ran carries its mark.
+            var mine = r.ai && r.level === 'input';
+            html += '<div class="sd-console-row sd-console-' + r.level + (r.ai ? ' sd-console-ai' : '') + '"' + (mine ? ' title="' + esc(_sdT('Run by the assistant')) + '"' : '') + '>' +
+                '<span class="bi ' + (mine ? 'bi-stars' : icons[r.level]) + '" aria-hidden="true"></span>' +
                 '<span class="sd-console-msg">' + esc(r.text) + '</span>' +
                 (r.n > 1 ? '<span class="sd-console-rep" title="' + esc(_sdT('Repeated {var:1} times', r.n)) + '">' + esc(String(r.n)) + '</span>' : '') +
                 (place ? '<span class="sd-console-src" title="' + esc(r.url + (r.line ? ':' + r.line : '')) + '">' + esc(place) + '</span>' : '') +
@@ -32487,10 +32494,12 @@ const StyleDesigner = (function () {
 
     // One row of the line's own: the line typed ('input'), its value
     // ('result') or its error ('error'). The list goes to its end.
-    function _sdConsoleLine(level, text) {
+    function _sdConsoleLine(level, text, ai) {
         text = String(text == null ? '' : text);
         if (text.length > 4000) text = text.slice(0, 4000) + '…';
-        _sdConsoleAdd(_sdConsoleRows, { level: level, text: text, url: '', line: 0 }, _SD_CONSOLE_MAX);
+        var row = { level: level, text: text, url: '', line: 0 };
+        if (ai) row.ai = true;
+        _sdConsoleAdd(_sdConsoleRows, row, _SD_CONSOLE_MAX);
         var list = document.getElementById('sd-bp-console');
         if (list) list._sdAtEnd = true;
         _sdConsoleSoon();
@@ -32498,36 +32507,49 @@ const StyleDesigner = (function () {
 
     // A line's value written; a promise is awaited and its value or its
     // refusal written when it settles.
-    function _sdConsoleSettle(value) {
+    // `ai` marks the rows as the assistant's; `done` is called once the
+    // value or the refusal is written.
+    function _sdConsoleSettle(value, ai, done) {
+        done = done || function () {};
         if (value && (typeof value === 'object' || typeof value === 'function')) {
             var then;
             try { then = value.then; } catch (e) { then = null; }
             if (typeof then === 'function') {
                 try {
                     then.call(value, function (v) {
-                        _sdConsoleLine('result', _sdConsoleValueText(v));
+                        _sdConsoleLine('result', _sdConsoleValueText(v), ai);
+                        done();
                     }, function (e) {
-                        _sdConsoleLine('error', _sdT('Uncaught (in promise): {var:1}', _sdConsoleValueText(e)));
+                        _sdConsoleLine('error', _sdT('Uncaught (in promise): {var:1}', _sdConsoleValueText(e)), ai);
+                        done();
                     });
                     return;
                 } catch (e) {}
             }
         }
-        _sdConsoleLine('result', _sdConsoleValueText(value));
+        _sdConsoleLine('result', _sdConsoleValueText(value), ai);
+        done();
     }
 
     // Runs a line on the canvas page with that window's own eval: `this`
     // and `document` are the page's, a variable stays for the next line
     // (_sdConsoleTopDecl()). Under a policy without 'unsafe-eval' it runs
     // as a script element instead (_sdConsoleRunScript()).
-    function _sdConsoleRun(code) {
-        _sdConsoleHistoryPush(_sdConsoleHistory, code, _SD_CONSOLE_HISTORY_MAX);
-        _sdConsoleHistPos = _sdConsoleHistory.length;
-        _sdConsoleDraft = '';
-        _sdConsoleLine('input', code);
+    // A line of the assistant's (`ai`) is not kept for Up and Down and its
+    // rows carry the assistant's mark; `done` is called once its value or
+    // error is written.
+    function _sdConsoleRun(code, ai, done) {
+        done = done || function () {};
+        if (!ai) {
+            _sdConsoleHistoryPush(_sdConsoleHistory, code, _SD_CONSOLE_HISTORY_MAX);
+            _sdConsoleHistPos = _sdConsoleHistory.length;
+            _sdConsoleDraft = '';
+        }
+        _sdConsoleLine('input', code, ai);
         var win = canvasDoc && canvasDoc.defaultView;
         if (!win || typeof win.eval !== 'function') {
-            _sdConsoleLine('error', _sdT('The page is not loaded yet.'));
+            _sdConsoleLine('error', _sdT('The page is not loaded yet.'), ai);
+            done();
             return;
         }
         var value;
@@ -32535,13 +32557,15 @@ const StyleDesigner = (function () {
             value = win.eval(_sdConsoleTopDecl(code));
         } catch (e) {
             if (e && e.name === 'EvalError' && /unsafe-eval|Content Security Policy|content security/i.test(String(e.message || ''))) {
-                _sdConsoleRunScript(win, code);
+                _sdConsoleRunScript(win, code, ai);
+                done();
                 return;
             }
-            _sdConsoleLine('error', _sdT('Uncaught {var:1}', _sdConsoleValueText(e)));
+            _sdConsoleLine('error', _sdT('Uncaught {var:1}', _sdConsoleValueText(e)), ai);
+            done();
             return;
         }
-        _sdConsoleSettle(value);
+        _sdConsoleSettle(value, ai, done);
     }
 
     // A line as a script element of the canvas page, for a policy that
@@ -32549,7 +32573,7 @@ const StyleDesigner = (function () {
     // a holder on the window (a text that is no expression fails to parse,
     // muted in the hook), else as statements that run without a value,
     // their errors arriving through the hook as the page's.
-    function _sdConsoleRunScript(win, code) {
+    function _sdConsoleRunScript(win, code, ai) {
         var doc = win.document, none = {};
         function put(text) {
             var s = doc.createElement('script');
@@ -32568,8 +32592,8 @@ const StyleDesigner = (function () {
         var r = win.__pgConsoleRet;
         try { delete win.__pgConsoleRet; } catch (e) { win.__pgConsoleRet = undefined; }
         if (r !== none && r && typeof r === 'object') {
-            if ('e' in r) _sdConsoleLine('error', _sdT('Uncaught {var:1}', _sdConsoleValueText(r.e)));
-            else _sdConsoleSettle(r.v);
+            if ('e' in r) _sdConsoleLine('error', _sdT('Uncaught {var:1}', _sdConsoleValueText(r.e)), ai);
+            else _sdConsoleSettle(r.v, ai);
             return;
         }
         try { put(code); } catch (e) {}
@@ -105937,6 +105961,46 @@ const StyleDesigner = (function () {
                     return _sdPreviewDocHtml((res && res.status === 'success' && res.html) ? res.html : {}, raw);
                 }, function () { return _sdPreviewDocHtml({}, raw); });
             },
+            // The Console list's newest rows (at most `max`), as the
+            // assistant's console_read gives them: level, message, place
+            // (file and line), repeat count.
+            consoleRows: function (max) {
+                return _sdConsoleRows.slice(-(parseInt(max, 10) || 60)).map(function (r) {
+                    return { level: r.level, text: r.text, place: _sdConsolePlace(r.url, r.line), n: r.n || 1 };
+                });
+            },
+            // Runs an assistant's line through the Console's own line
+            // (_sdConsoleRun()), its rows marked, and answers the rows it
+            // and the page wrote, once its value is written and the page
+            // had a moment to write more (a promise waits up to 10 s).
+            consoleRun: function (code) {
+                return new Promise(function (resolve) {
+                    var from = _sdConsoleRows.length, over = false;
+                    var finish = function () {
+                        if (over) return;
+                        over = true;
+                        setTimeout(function () {
+                            resolve(_sdConsoleRows.slice(from).map(function (r) {
+                                return { level: r.level, text: r.text, place: _sdConsolePlace(r.url, r.line), n: r.n || 1 };
+                            }));
+                        }, 300);
+                    };
+                    setTimeout(finish, 10000);
+                    _sdConsoleRun(String(code || ''), true, finish);
+                });
+            },
+            // Who may be asked for the Console: a user with its line.
+            consoleAllowed: function () { return _sdConsoleLineAllowed(_design && _design.access); },
+            // "Stop" on the Console's head while the assistant's request
+            // runs lines there; null takes it away.
+            consoleStop: function (onStop) {
+                var b = document.getElementById('sd-console-ai-stop');
+                if (!b) return;
+                b.hidden = !onStop;
+                b.onclick = onStop ? function () { onStop(); } : null;
+            },
+            // The Console tab of the bottom panel in sight.
+            consoleOpen: _sdBpOpenConsole,
             shown: _sdAiTabShown,
             showTab: _sdAiShowTab,
             hideTab: function () { if (_sdAiTabShown()) _sdRcolShow('options'); },

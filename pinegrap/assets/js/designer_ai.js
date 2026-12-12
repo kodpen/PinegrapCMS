@@ -937,7 +937,11 @@
         state.refusal = null;
         drawSending();
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON() }, fields)).then(function (resp) {
+        // The Console's newest rows go with the request: Pinegrap AI reads
+        // them with console_read, without asking (the list lives here only).
+        var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
+
+        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -1326,7 +1330,136 @@
         drawSending();
         drawList();
         setBusyDot();
+        consoleSync();
     }
+
+    /* ------------------------------------------------------------------
+       The Console by permission (boards C2, C3)
+       ------------------------------------------------------------------ */
+
+    // The grant lives in this page's memory and ends with it; "Take it
+    // back" ends it sooner. Each waiting call is answered once.
+    var consoleGrant = { session: false };
+    var consoleDone = {};
+    var consoleRan = {};
+
+    // The Console line a request of this person's waits for, or null.
+    function consoleWait(req) {
+        return (req && req.waiting && req.wait && req.wait.kind === 'console' && req.wait.id) ? req.wait : null;
+    }
+
+    // After every draw: a line asked while the session's grant holds runs
+    // at once, one asked of a user without the Console's line is answered
+    // no, and the Console's head carries "Stop" while a request of this
+    // person's runs lines there.
+    function consoleSync() {
+        var b = bridge();
+        var stopFor = null;
+
+        if (!b || typeof b.consoleRun !== 'function') {
+            return;
+        }
+
+        state.requests.forEach(function (req) {
+            var w = consoleWait(req);
+
+            if (req.waiting && (w || consoleRan[req.id])) {
+                stopFor = stopFor || req;
+            }
+
+            if (!w || consoleDone[w.id]) {
+                return;
+            }
+
+            if (!b.consoleAllowed()) {
+                consoleAnswer(req, w, 'no');
+            } else if (consoleGrant.session) {
+                consoleRun(req, w);
+            }
+        });
+
+        b.consoleStop(stopFor ? function () { cancel(stopFor); } : null);
+    }
+
+    function consoleRun(req, w) {
+        var b = bridge();
+
+        consoleDone[w.id] = true;
+        consoleRan[req.id] = true;
+        b.consoleOpen();
+        b.consoleRun(w.line).then(function (rows) {
+            consoleAnswer(req, w, 'ran', rows);
+        });
+        drawList();
+    }
+
+    function consoleAnswer(req, w, outcome, rows) {
+        consoleDone[w.id] = true;
+        post('ai_console_result', { request_id: req.id, call_id: w.id, outcome: outcome, rows_json: JSON.stringify(rows || []) }).then(function () {
+            poll(true);
+        }, function (err) {
+            toast(esc(problem(err)), 'warning', 6000);
+            poll(true);
+        });
+        drawList();
+    }
+
+    // The question, in the conversation under the work's list (board C2).
+    function drawConsoleAsk(req) {
+        var w = consoleWait(req);
+
+        if (!w || consoleDone[w.id] || consoleGrant.session) {
+            return '';
+        }
+
+        return '<div class="sd-ai-ask" role="group" aria-label="' + esc(t('console_ask')) + '">' +
+            '<b><span class="bi bi-terminal" aria-hidden="true"></span>' + esc(t('console_ask')) + '</b>' +
+            (w.why ? '<p>' + esc(w.why) + '</p>' : '') +
+            '<p>' + esc(t('console_as_you')) + '</p>' +
+            '<code class="sd-ai-ask-line">' + esc(w.line) + '</code>' +
+            '<div class="sd-ai-prop-btns">' +
+                '<button type="button" class="sd-ai-btn-primary" data-act="console-session">' + esc(t('console_session')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-ghost" data-act="console-once">' + esc(t('console_once')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-ghost sd-ai-ask-no" data-act="console-no">' + esc(t('console_no')) + '</button>' +
+            '</div>' +
+            '<small>' + esc(t('console_ends')) + '</small>' +
+            '</div>';
+    }
+
+    // An answer given on the question's buttons.
+    function consoleChoose(req, act) {
+        var w = consoleWait(req);
+
+        if (!w || consoleDone[w.id]) {
+            return;
+        }
+
+        if (act === 'console-no') {
+            consoleAnswer(req, w, 'no');
+            return;
+        }
+
+        if (act === 'console-session') {
+            consoleGrant.session = true;
+        }
+
+        consoleRun(req, w);
+    }
+
+    // Closing the Studio answers a line still asked: the assistant is told
+    // at once instead of waiting out its time.
+    if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', function () {
+        var b = bridge();
+
+        state.requests.forEach(function (req) {
+            var w = consoleWait(req);
+
+            if (w && !consoleDone[w.id] && b) {
+                consoleDone[w.id] = true;
+                b.post('ai_console_result', { request_id: req.id, call_id: w.id, outcome: 'closed', rows_json: '[]' }, { keepalive: true });
+            }
+        });
+    });
 
     // The request whose Context the row shows: the newest on the page.
     function current() {
@@ -1584,6 +1717,12 @@
                 html += drawStart();
             }
 
+            // The session's grant, with the way to end it (board C3).
+            if (consoleGrant.session) {
+                html += '<div class="sd-ai-sum sd-ai-grant"><span class="bi bi-terminal" aria-hidden="true"></span>' + esc(t('console_allowed')) +
+                    ' · <button type="button" class="sd-ai-link" data-act="console-take-back">' + esc(t('console_take_back')) + '</button></div>';
+            }
+
             state.requests.slice().reverse().forEach(function (req) {
                 html += drawRequest(req);
             });
@@ -1626,6 +1765,7 @@
         }
 
         html += drawWork(req);
+        html += drawConsoleAsk(req);
 
         if (req.waiting && req.agent === 'claude') {
             html += '<div class="sd-ai-muted sd-ai-wait">' + esc(t('wait_claude')) + '</div>';
@@ -1686,7 +1826,12 @@
                 ((line.where || line.result) ? '<small>' + esc([line.where, line.result].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>';
         });
 
-        if (req.waiting) {
+        var asked = consoleWait(req);
+
+        if (asked && !consoleDone[asked.id] && !consoleGrant.session) {
+            html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-hourglass-split" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
+                esc(t('console_waiting')) + '</span></div>';
+        } else if (req.waiting) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-arrow-repeat" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
                 esc(req.status === 'queued' ? t('queued') : t('working')) + '</span></div>';
         } else if (req.status === 'cancelled') {
@@ -2058,6 +2203,12 @@
             send();
             return;
         }
+
+        if (act === 'console-take-back') {
+            consoleGrant.session = false;
+            draw();
+            return;
+        }
         var reqEl = btn.closest('[data-request]');
 
         if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all' || act === 'check')) {
@@ -2090,6 +2241,18 @@
             state.requests.forEach(function (r) {
                 if (r.id === setId) {
                     setAction(r, act);
+                }
+            });
+
+            return;
+        }
+
+        if (reqEl && (act === 'console-session' || act === 'console-once' || act === 'console-no')) {
+            var asking = parseInt(reqEl.getAttribute('data-request'), 10);
+
+            state.requests.forEach(function (r) {
+                if (r.id === asking) {
+                    consoleChoose(r, act);
                 }
             });
 
