@@ -9,6 +9,8 @@ description: Measure on the designer canvas (CG2 #11570): Alt held with one elem
 - The element pointed at gets a dashed frame and its name on white. Measure changes no value.
 - Nothing selected, several selected, the Prototype view open, "Canvas guides" off in the View menu, or a spacing or column handle being changed (its Alt is "all four sides"): Alt does nothing. Letting Alt go, a press (Alt and a drag copies), a window blur or the pointer leaving the canvas ends it.
 
+- A design without Bootstrap: opened on a Custom design (CD3 #15206), it works unchanged; it reads no Bootstrap class.
+
 ## How is it built?
 - Core (`style_designer.src.js`, section `// ── Canvas guides: Measure`): `_sdGuidesSync()` at the end of `render()` and `renderSelectionOnly()` binds a capture `keydown` on the editor window and the canvas window only while one element is selected; the first Alt runs the part with `_sdPartCall('guides', 'measure', [host])`, host = `{ doc, selected(), rectOf: _sdBoxRect, nameOf }`.
 - Part `guides` (`assets/js/style_designer_guides.js`, after `pg_canvas_guides.js` in `style_designer_guides.min.js`): listens to the pointer, `keyup`, `blur` and scroll only while measuring; one draw per animation frame.

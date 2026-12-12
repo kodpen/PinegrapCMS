@@ -18,6 +18,7 @@ description: Canvas guides' pure geometry (CG1 #11517, PGCanvasGuides): box dist
 - `inner(child, parent, zoom, rtl)`: `{ t, e, b, s }`, each `{ value, line }`; a side sticking out reads negative.
 - `scale(root)`: Bootstrap 5.3's spacers 0, .25, .5, 1, 1.5, 3 rem in px (root 16). `nearestStep(px, root|scale)`: `{ step: '0'..'5', px }`, a tie takes the smaller. `dragStep(from, delta, root|scale)`: from a class value plus the pointer's page pixels; `auto` and none start at 0.
 - `columns(row, { count, gutter, root, zoom, rtl })`: twelve equal boxes with `content` half a gutter (1.5rem) in. `columnAt(x, row, opts)`: 1..12, outside the row the nearest end. `spanAt(startCol, x, row, opts)`: `{ span, of }` ("6 of 12"), nearest column line, at least 1, at most what is left.
+- A design without Bootstrap (CD3 #15206): `contentBoxCheck(item, page, zoom)` answers `box`, `into` or `skip` for one element (`{ left, right, maxWidth, display, position, tag }`); `gridTracks(text)` reads a computed `grid-template-columns` as page px, none for anything but lengths; `contentLayout(page, { box, grid, zoom, rtl })` gives edges, `centre`, tracks and gaps.
 - `gaps(boxes, axis, zoom)`: neighbour gaps sorted by place with `between` (indexes); overlapping boxes give none. `equalGaps(boxes, value, axis, zoom, tol)`: gaps within 0.5 page px of `value`. `snap(value, targets, threshold=4)`: where a handle holds.
 
 ## Where is it tested?
