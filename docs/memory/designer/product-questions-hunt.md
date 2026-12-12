@@ -12,9 +12,9 @@ module: product_questions
 - The questions widget's title read "4 Questions" for two answered questions: the count took answers in. It counts questions only (`pg_product_question_count()`).
 - The questions widget and the reviews widget beside it both paged at `?comments_page=` and aimed at `#software_comments`: paging the reviews moved the questions to their last page and back again. Questions now page at `?questions_page=` with `#software_questions` (`pg_product_question_list_names()`).
 - A question held for moderation and published after staff answered it, or a held answer published later, never mailed the asker. Each publish path asks `pg_product_question_published()` now ([[product-questions-output]]).
+- `job.php`'s scheduled publish asks it too, after the watchers' mail (#15170). Only a comment the job claimed from held to published (`pg_comment_schedule_claim_sql()`, one affected row) gets there, so a comment the screen published first is not mailed again; a question and answer published in the same run mail once, at the second.
 
 ## What is left?
-- `job.php`'s scheduled publish does not ask it: bug #15170 (the file was held by another PR).
 - `questions_page` is not in the reserved query names of `includes/fn/widgets.php` (held by another PR then); no list filter uses that name.
 - Watchers of a product's thread hear of questions and answers as of reviews: the two lists share one thread. A behaviour question, not changed.
 

@@ -426,6 +426,14 @@ function test_product_question_published_mail()
 	pg_assert_true(strpos($api, 'pg_product_question_published($id);') !== false, 'the API');
 	$assist = product_questions_test_source('includes/workspace/assist_upkeep.php');
 	pg_assert_true(strpos($assist, 'pg_product_question_published($id);') !== false, 'the Workspace flow');
+	// The general job's scheduled publish, after the watchers' mail; only a
+	// comment it claimed from held to published gets there, so a comment the
+	// screen published first is not mailed again.
+	$job = product_questions_test_source('job.php');
+	$watchers = strpos($job, 'send_comment_email_to_watchers($comment[\'id\']);');
+	$asker = strpos($job, 'pg_product_question_published($comment[\'id\']);');
+	pg_assert_true(($watchers !== false) && ($asker !== false) && ($asker > $watchers), 'the scheduled publish');
+	pg_assert_true(strpos($job, 'if (mysqli_affected_rows(db::$con) !== 1) {') < $asker, 'only a comment the job claimed');
 
 	// The Answer box mails a new answer only when the question was already
 	// published; one published in the same save is mailed as published.

@@ -129,6 +129,11 @@ foreach ($comments as $comment) {
     }
 
     send_comment_email_to_watchers($comment['id']);
+
+    // A question with a published answer, or the answer to a published
+    // question, mails the asker, as the comment screen does when it
+    // publishes a held one (includes/fn/product_questions.php).
+    pg_product_question_published($comment['id']);
 }
 
 // If at least one comment was published, then log activity, and the pages

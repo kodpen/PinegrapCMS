@@ -7,7 +7,7 @@ module: product_questions
 ## Who is mailed when a question is answered?
 - The asker, by `pg_product_question_answer_mail()`: from `edit_comment.php` when the Answer box adds an answer to a published question, from `add_comment.php` when staff answer published from the page, from `POST /comments/{id}/answer`. Due (`pg_product_question_answer_mail_due()`, pure): question and answer published, the asker signed in (a guest left no address) with an address, and not the one who answered. Plain text, queued; the link uses `HOSTNAME_SETTING`.
 - Also when a held question that has an answer, or a held answer, is published later: `pg_product_question_published()` from `pg_comment_form_after_save()` (the comment screen, the Comments list's quick edit), the API's `PATCH /comments/{id}` and a Workspace flow's publish (#15169; before it no mail went). A question published in the same save as its new answer is mailed once, by the publish.
-- Not yet from the general job's scheduled publish: `job.php` (#15170). Hidden and published again mails again: no column keeps that the asker was told.
+- And from the general job's scheduled publish in `job.php`, after the watchers' mail (#15170; before it a scheduled question or answer never mailed). Only a comment the job claimed from held to published gets there, so one the screen published first is not mailed twice. Hidden and published again mails again: no column keeps that the asker was told.
 
 ## What do the API and the structured data say?
 - API Comment: `kind` (comment/question/answer, `api_comment_kind()`), `answer_of` (null but on an answer), `GET /comments?kind=`; `GET /products/{id}/reviews` asks `kind=comment`, so questions are no reviews.
