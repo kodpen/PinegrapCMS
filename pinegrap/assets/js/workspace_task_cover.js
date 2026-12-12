@@ -5,14 +5,18 @@
  * (taskMenu() in workspace.js) and the Board card's "⋯":
  *   PGWsTaskCover.rows(task)
  *     The two rows the menu adds after "Open the task" for who may change
- *     the task: "Add a cover…" ("Change the cover…" while the card shows
+ *     the task: "Select a cover…" ("Change the cover…" while the card shows
  *     one) and "Labels…".
  *   PGWsTaskCover.open(h, task, anchor, changed)
- *     "Add a cover…": a task with no picture opens the file chooser at once;
- *     with pictures, a floating box of tiles three a row (nine at most),
- *     "Upload a picture" and "No cover". A chosen picture is written with
- *     ws_task_cover, an uploaded one is sent as the drawer's "Add a file"
- *     sends it (ws_attach, then tagged at the end of the description).
+ *     "Select a cover…": a small menu of "Add" (the device's file chooser)
+ *     and "Select" (an existing picture). Select shows a floating box of
+ *     the task's pictures, tiles three a row (nine at most), "From the file
+ *     manager" and "No cover"; a task with no picture opens the file
+ *     manager's picker at once. A chosen tile is written with ws_task_cover;
+ *     an uploaded picture is sent as the drawer's "Add a file" sends it
+ *     (ws_attach, then tagged at the end of the description), a picked one
+ *     as the paperclip's "From the file manager" sends it (ws_library_attach,
+ *     a copy posted into the task's channel), then tagged the same way.
  *   PGWsTaskCover.drop(h, task, files, view, changed)
  *     Files dropped on a Board card (workspace_board_channel.js): all sent
  *     as "Add a file" sends them, the first picture chosen as the cover; the
@@ -71,9 +75,33 @@
         }
 
         return [
-            { key: 'cover', icon: 'bi-image', label: task.cover ? 'cv_change' : 'cv_add' },
+            { key: 'cover', icon: 'bi-image', label: task.cover ? 'cv_change' : 'cv_select' },
             { key: 'labels', icon: 'bi-tag', label: 'cv_labels' }
         ];
+    }
+
+    // The cover row's own menu: "Add" from this device always; "Select"
+    // while there is something to select from, the task's files (a count
+    // not known counts as some) or the file manager.
+    function choices(task, library) {
+        var list = [{ key: 'add', icon: 'bi-upload', label: 'cv_choice_add' }];
+
+        if (library || !task || (task.files_count !== 0)) {
+            list.push({ key: 'select', icon: 'bi-images', label: 'cv_choice_select' });
+        }
+
+        return list;
+    }
+
+    // What "Select" opens once the task's files are read: the box of its
+    // pictures when it has any, else the file manager's picker, else
+    // nothing to choose from.
+    function selectPlan(files, library) {
+        if (tiles(files).tiles.length) {
+            return 'box';
+        }
+
+        return library ? 'picker' : 'none';
     }
 
     function isPicture(name) {
@@ -346,45 +374,26 @@
         });
     }
 
-    // Sent as the drawer's "Add a file" sends it: to the channel with the
-    // task's tag for words, then tagged at the end of the description; then
-    // chosen, unless the card shows it already (a press on the cover shown
-    // would take it off).
-    function upload(h, task, full, file, changed) {
-        var max = (h.boot().upload || {}).max || 0;
-
-        if (!isPicture(file.name)) {
-            h.toast(h.t('cv_not_picture'), 'danger');
-            return;
-        }
-
-        if (max && (file.size > max)) {
-            h.toast(file.name + ': ' + h.t('file_too_large', Math.floor(max / 1048576)), 'danger');
-            return;
-        }
-
-        var request = null;
+    // Adds one file to the task and makes it the cover: send(current, card)
+    // posts it into the task's channel and resolves to the new file's id;
+    // then it is tagged at the end of the description (a clash asks as the
+    // drawer asks) and chosen, unless the card shows it already (a press on
+    // the cover shown would take it off). card is the upload card, or null.
+    function addAndCover(h, task, full, card, send, changed) {
         var had = false;
-        var card = h.uploadCard(h.t('uploading'), file.name, function () {
-            if (request) {
-                request.xhr.abort();
-            }
-        });
         var detail = full ? Promise.resolve(full) : h.api('ws_task_get', { task_id: task.id }).then(function (got) { return got.task; });
 
         detail.then(function (current) {
-            if (!current.channel) {
+            if (!current || !current.channel) {
                 throw new Error(h.t('error_generic'));
             }
 
             had = !tiles(current.files).none || !!current.cover;
 
-            return attach(h, current, task.id, file, function (loaded, total) {
-                card.progress(loaded, total);
-            }, function (started) {
-                request = started;
-            }).then(function (fileId) {
-                card.remove();
+            return send(current).then(function (fileId) {
+                if (card) {
+                    card.remove();
+                }
 
                 if (!fileId) {
                     return null;
@@ -404,13 +413,80 @@
                 changed();
             });
         }).catch(function (error) {
-            card.remove();
+            if (card) {
+                card.remove();
+            }
 
             if (error && error.aborted) {
                 h.toast(h.t('upload_cancelled'), 'secondary');
             } else {
                 h.fail(error);
             }
+        });
+    }
+
+    // "Add": a picture of this device, sent as the drawer's "Add a file"
+    // sends it, to the channel with the task's tag for words.
+    function upload(h, task, full, file, changed) {
+        var max = (h.boot().upload || {}).max || 0;
+
+        if (!isPicture(file.name)) {
+            h.toast(h.t('cv_not_picture'), 'danger');
+            return;
+        }
+
+        if (max && (file.size > max)) {
+            h.toast(file.name + ': ' + h.t('file_too_large', Math.floor(max / 1048576)), 'danger');
+            return;
+        }
+
+        var request = null;
+        var card = h.uploadCard(h.t('uploading'), file.name, function () {
+            if (request) {
+                request.xhr.abort();
+            }
+        });
+
+        addAndCover(h, task, full, card, function (current) {
+            return attach(h, current, task.id, file, function (loaded, total) {
+                card.progress(loaded, total);
+            }, function (started) {
+                request = started;
+            });
+        }, changed);
+    }
+
+    // Whether the file manager can be picked from on this screen: the one
+    // picker is printed where the writing box offers it (screen.php).
+    function libraryHere() {
+        return !!(window.pgPicker && window.pgPicker.open);
+    }
+
+    // "From the file manager": the paperclip's picker (kind channel_file,
+    // the same closed folders and refused files); the picked picture is
+    // posted into the task's channel as a copy, as the paperclip posts it
+    // (ws_library_attach, which checks the file again), then tagged and
+    // chosen like an upload.
+    function fromLibrary(h, task, full, changed) {
+        if (!libraryHere()) {
+            return;
+        }
+
+        window.pgPicker.open({ kind: 'channel_file', title: h.t('lib_from_manager') }).then(function (file) {
+            if (!file || !file.id) {
+                return;
+            }
+
+            if (!isPicture(String(file.text || file.name || ''))) {
+                h.toast(h.t('cv_not_picture'), 'danger');
+                return;
+            }
+
+            addAndCover(h, task, full, null, function (current) {
+                return h.api('ws_library_attach', { channel_id: current.channel.id, file_id: file.id, body: '<#task:' + task.id + '>' }).then(function (data) {
+                    return (data && data.file_id) || 0;
+                });
+            }, changed);
         });
     }
 
@@ -559,21 +635,23 @@
             grid.appendChild(tile);
         });
 
-        var add = node('button', 'ws-cv-tile ws-cv-upload');
-
-        add.type = 'button';
-        add.title = t('cv_upload');
-        add.setAttribute('aria-label', t('cv_upload'));
-        add.appendChild(h.icon('bi-upload', ''));
-        add.addEventListener('click', function () {
-            shell.close();
-            choose(h, task, full, changed);
-        });
-        grid.appendChild(add);
         box.appendChild(grid);
 
         if (list.rest) {
             box.appendChild(node('div', 'ws-cv-rest', t('cv_rest', list.rest)));
+        }
+
+        if (libraryHere()) {
+            var library = node('button', 'ws-tr-opt ws-cv-library');
+
+            library.type = 'button';
+            library.appendChild(h.icon('bi-folder2-open', ''));
+            library.appendChild(node('span', '', t('lib_from_manager')));
+            library.addEventListener('click', function () {
+                shell.close();
+                fromLibrary(h, task, full, changed);
+            });
+            box.appendChild(library);
         }
 
         var none = node('button', 'ws-tr-opt ws-cv-none' + (list.none ? ' is-on' : ''));
@@ -601,26 +679,73 @@
         }
     }
 
-    // "Add a cover…": a task known to have no file opens the chooser at
-    // once, while the press still counts; otherwise its pictures are read.
-    function openCover(h, task, anchor, changed) {
-        if (task.files_count === 0) {
-            choose(h, task, null, changed);
+    // "Select": the task's pictures in the cover box; a task known to have
+    // no file, or whose files hold no picture, goes to the file manager at
+    // once.
+    function select(h, task, anchor, changed) {
+        var library = libraryHere();
+
+        if ((task.files_count === 0) && library) {
+            fromLibrary(h, task, null, changed);
             return;
         }
 
         h.api('ws_task_get', { task_id: task.id }).then(function (got) {
-            if (tiles(got.task.files).tiles.length) {
+            var plan = selectPlan(got.task.files, library);
+
+            if (plan === 'box') {
                 coverBox(h, task, got.task, anchor, changed);
+            } else if (plan === 'picker') {
+                fromLibrary(h, task, got.task, changed);
             } else {
-                choose(h, task, got.task, changed);
+                h.toast(h.t('cv_no_pictures'), 'secondary');
             }
         }).catch(h.fail);
+    }
+
+    // Where the cover row's menu opens: under the card's left edge, found
+    // again after a redraw; the middle of the window without one.
+    function menuPoint(anchor) {
+        var key = (anchor && anchor.getAttribute) ? anchor.getAttribute('data-ws-cb-card') : '';
+
+        if (anchor && !anchor.isConnected && key) {
+            anchor = document.querySelector('[data-ws-cb-card="' + key + '"]');
+        }
+
+        if (!anchor || !anchor.isConnected) {
+            return { x: window.innerWidth / 2, y: window.innerHeight / 3 };
+        }
+
+        var rect = anchor.getBoundingClientRect();
+
+        return { x: rect.left, y: rect.bottom + 6 };
+    }
+
+    // "Select a cover…": a small menu of "Add" and "Select", a sheet on a
+    // phone. Add opens the chooser from the press itself, so the browser
+    // lets it.
+    function openCover(h, task, anchor, changed) {
+        var at = menuPoint(anchor);
+        var items = [{ header: h.t(task.cover ? 'cv_change' : 'cv_select').replace(/…$/, ''), sheet: true }];
+
+        choices(task, libraryHere()).forEach(function (row) {
+            items.push({ icon: row.icon, label: h.t(row.label), action: function () {
+                if (row.key === 'add') {
+                    choose(h, task, null, changed);
+                } else {
+                    select(h, task, anchor, changed);
+                }
+            } });
+        });
+
+        h.ctxMenu(at.x, at.y, items);
     }
 
     window.PGWsTaskCover = {
         rows: rows,
         tiles: tiles,
+        choices: choices,
+        selectPlan: selectPlan,
         toastText: toastText,
         isPicture: isPicture,
         dropTakes: dropTakes,

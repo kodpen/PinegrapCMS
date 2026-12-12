@@ -11726,6 +11726,7 @@
     "This target no longer exists.": "Bu hedef artık yok.",
     "This target receives the notifications chosen for it in Site Settings.": "Bu hedef, Site Ayarları’nda kendisi için seçilen bildirimleri alır.",
     "This task does not repeat.": "Bu görev tekrarlanmıyor.",
+    "This task has no picture yet: Add one from this device.": "Bu görevde henüz resim yok: Bu cihazdan bir tane ekleyin.",
     "This task is waiting for {var:1}, which is not done yet. Start it anyway?": "Bu görev henüz bitmemiş görevleri bekliyor: {var:1}. Yine de başlatılsın mı?",
     "This task repeats. Move only this copy, or the copies after it as well?": "Bu görev tekrarlıyor. Yalnız bu kopya mı taşınsın, sonraki kopyalar da mı?",
     "This task runs {var:1} days, longer than the time between copies. No copy is handed out within the days of the one before, so the dates in between are passed over. To repeat for a period instead, put its last day in Repeat ends.": "Bu görev {var:1} gün sürüyor, kopyalar arasındaki süreden uzun. Bir kopyanın süresi içinde yeni kopya açılmaz, aradaki tarihler atlanır. Belli bir süre boyunca tekrarlamak istiyorsanız o sürenin son gününü Tekrarın sonu'na yazın.",

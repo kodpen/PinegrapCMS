@@ -65,13 +65,13 @@ function test_workspace_task_cover_menu_rows()
 	}
 
 	$add = array(
-		array('key' => 'cover', 'icon' => 'bi-image', 'label' => 'cv_add'),
+		array('key' => 'cover', 'icon' => 'bi-image', 'label' => 'cv_select'),
 		array('key' => 'labels', 'icon' => 'bi-tag', 'label' => 'cv_labels'),
 	);
 	$change = $add;
 	$change[0]['label'] = 'cv_change';
 
-	pg_assert_same($add, $out[0], 'a task the reader may change: "Add a cover…" then "Labels…"');
+	pg_assert_same($add, $out[0], 'a task the reader may change: "Select a cover…" then "Labels…"');
 	pg_assert_same($change, $out[1], 'a card that shows a cover: the row reads "Change the cover…"');
 	pg_assert_same(array(), $out[2], 'a task the reader may not change gets neither row');
 	pg_assert_same(array(), $out[3], 'a task that does not say it may be changed gets neither row');
@@ -128,6 +128,57 @@ function test_workspace_task_cover_toast_words()
 	), $out, 'added names the task; changed and removed do not; hidden covers add where to show them, but not to a removal');
 }
 
+// The cover row's own menu: "Add" always, "Select" while there is
+// something to select from (the task's files, a count not known, or the
+// file manager).
+function test_workspace_task_cover_menu_choices()
+{
+	$out = workspace_task_cover_node("out = [C.choices({ files_count: 2 }, false), C.choices({ files_count: 0 }, true), C.choices({ files_count: 0 }, false), C.choices({}, false)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	$add = array('key' => 'add', 'icon' => 'bi-upload', 'label' => 'cv_choice_add');
+	$select = array('key' => 'select', 'icon' => 'bi-images', 'label' => 'cv_choice_select');
+
+	pg_assert_same(array($add, $select), $out[0], 'a task with files: Add and Select');
+	pg_assert_same(array($add, $select), $out[1], 'no files but the file manager: Add and Select');
+	pg_assert_same(array($add), $out[2], 'no files and no file manager: only Add');
+	pg_assert_same(array($add, $select), $out[3], 'a count not known: Select stays');
+}
+
+// What Select opens: the task's pictures box, else the file manager's
+// picker, else nothing to choose from.
+function test_workspace_task_cover_select_plan()
+{
+	$code = "var pics = [{ id: 2, name: 'b.jpg', picture: true, thumb: '/t/2' }];\n"
+		. "var docs = [{ id: 1, name: 'a.pdf', picture: false, url: '/f/1' }];\n"
+		. "out = [C.selectPlan(pics, true), C.selectPlan(pics, false), C.selectPlan(docs, true), C.selectPlan(docs, false), C.selectPlan(null, true)];";
+	$out = workspace_task_cover_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('box', 'box', 'picker', 'none', 'picker'), $out, 'pictures open the box; none go to the file manager when it is here');
+}
+
+// "Select" reaches the file manager the way the paperclip does: the one
+// picker's channel_file kind and ws_library_attach, whose answer names the
+// copy so it can be tagged and chosen.
+function test_workspace_task_cover_from_file_manager()
+{
+	$cover = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js');
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$case = substr($actions, (int) strpos($actions, "case 'ws_library_attach':"), 3000);
+
+	pg_assert_true(strpos($cover, "kind: 'channel_file'") !== false, 'the picker opens with the paperclip\'s kind');
+	pg_assert_true(strpos($cover, "h.api('ws_library_attach'") !== false, 'the picked file is posted as the paperclip posts it');
+	pg_assert_true(strpos($cover, "'ws-cv-tile ws-cv-upload'") === false, 'the box no longer uploads: "Add" does');
+	pg_assert_true(strpos($case, "'file_id'    => (int) (\$result['file_id'] ?? 0)") !== false, 'ws_library_attach answers with the copy\'s id');
+}
+
 function test_workspace_task_cover_pictures_by_name()
 {
 	$out = workspace_task_cover_node("out = ['a.JPG', 'b.jpeg', 'c.png', 'd.gif', 'e.webp', 'f.avif', 'g.svg', 'h.pdf', 'jpg', ''].map(C.isPicture);");
@@ -144,9 +195,13 @@ function test_workspace_task_cover_menu_words_sent()
 {
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
-	foreach (array('cv_add', 'cv_change', 'cv_labels', 'cv_title', 'cv_upload', 'cv_none', 'cv_rest', 'cv_added', 'cv_changed', 'cv_removed', 'cv_hidden', 'cv_not_picture', 'cv_more') as $key) {
+	foreach (array('cv_select', 'cv_choice_add', 'cv_choice_select', 'cv_no_pictures', 'cv_change', 'cv_labels', 'cv_title', 'cv_none', 'cv_rest', 'cv_added', 'cv_changed', 'cv_removed', 'cv_hidden', 'cv_not_picture', 'cv_more') as $key) {
 		pg_assert_true(strpos($screen, "'" . $key . "'") !== false, $key . ' is among the screen\'s words');
 	}
+
+	$library = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/library.php');
+
+	pg_assert_true(strpos($screen, 'ws_library_js_strings()') !== false && strpos($library, "'lib_from_manager'") !== false, '"From the file manager" is the paperclip\'s own word, sent with every screen');
 }
 
 // The menu gets the rows from the module; the board card and My Tasks'
