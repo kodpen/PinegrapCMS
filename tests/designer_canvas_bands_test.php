@@ -574,3 +574,23 @@ function test_canvas_bands_in_a_design_without_bootstrap()
 	pg_assert_contains('host.css.commit(', $part, 'through the CSS host\'s commit');
 	pg_assert_contains('var name = S.host && S.host.css && step !== \'auto\' ? \'\' :', $part, 'no step number without Bootstrap');
 }
+
+// The screen size a handle writes is the one the canvas' media queries
+// match: the frame's window width, its scrollbar counted, as
+// `@media (min-width: …)` counts it. The <html> box's clientWidth leaves a
+// classic scrollbar out (753 at a 768 px canvas), so a band at MD wrote
+// SM, which the MD rule then beat.
+function test_canvas_bands_size_counts_the_scrollbar()
+{
+	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$start = strpos($core, "\n    function _sdBandsHost(");
+	$end = ($start === false) ? false : strpos($core, "\n    }\n", $start);
+
+	if (!pg_assert_true($end !== false, 'the core has _sdBandsHost()')) {
+		return;
+	}
+
+	$body = substr($core, $start, $end - $start);
+	pg_assert_contains('host.width = canvasDoc.defaultView.innerWidth', $body, 'the media-query width');
+	pg_assert_false(strpos($body, 'host.width = canvasDoc.documentElement.clientWidth') !== false, 'not the width without the scrollbar');
+}
