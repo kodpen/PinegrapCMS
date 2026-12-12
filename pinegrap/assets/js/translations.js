@@ -1117,6 +1117,8 @@
         running = { id: job.id, total: job.total, done: job.done_count !== undefined ? parseInt(job.done_count, 10) : (job.done || 0), failed: job.failed_count !== undefined ? parseInt(job.failed_count, 10) : (job.failed || 0), stop: false };
         showProgress(text('queue_waiting'), running.done, running.total);
 
+        var lost = 0;   // requests in a row that got no answer
+
         function step() {
             if (running.stop) {
                 return call({ action: 'cancel', job_id: running.id }).then(function () {
@@ -1135,9 +1137,22 @@
                     return;
                 }
 
+                lost = 0;
                 showProgress((current.status === 'running') ? text('progress', running.done, running.total) : text('queue_waiting'), running.done, running.total);
 
                 return new Promise(function (resolve) { window.setTimeout(resolve, 5000); }).then(step);
+            }, function (error) {
+                // A request that got no answer (the network, a proxy time
+                // limit) does not end the update, which the routine works
+                // outside: it is asked again, as runServerJob() waits one
+                // out, and given up on only when it keeps happening.
+                if (!error.transient || (++lost >= 8)) {
+                    throw error;
+                }
+
+                showProgress(text('retrying'), running.done, running.total);
+
+                return new Promise(function (resolve) { window.setTimeout(resolve, 20000); }).then(step);
             });
         }
 
