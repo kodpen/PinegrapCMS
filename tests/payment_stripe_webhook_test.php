@@ -254,6 +254,49 @@ function test_payment_stripe_webhook_refund_and_dispute_alert_without_changing_t
 	pg_assert_same($outcome['log'][0], $outcome['alert']);
 }
 
+// An order the classic Stripe code took keeps its charge (ch_...), which has
+// no PaymentIntent; the driver refunds it by its charge, and Stripe's word
+// that it was refunded or disputed on Stripe's screen finds it the same way.
+function test_payment_stripe_webhook_refund_and_dispute_of_a_classic_charge()
+{
+	$refund = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.refunded', array(
+		'id'              => 'ch_1Old',
+		'object'          => 'charge',
+		'payment_intent'  => null,
+		'amount'          => 4714,
+		'amount_refunded' => 1000,
+		'currency'        => 'try',
+		'metadata'        => array(),
+	)));
+
+	pg_assert_true($refund['success'], 'a classic charge\'s refund is read');
+	pg_assert_same('refunded', $refund['status']);
+	pg_assert_same('ch_1Old', $refund['transaction_id']);
+	pg_assert_same('ch_1Old', $refund['order_reference']);
+	pg_assert_same(1000, $refund['amount']);
+
+	$outcome = pg_payment_notify_outcome('stripe', $refund, array('id' => '17', 'status' => 'complete', 'transaction_id' => 'ch_1Old'));
+	pg_assert_contains('order #17', $outcome['log'][0]);
+	pg_assert_contains('ch_1Old', $outcome['log'][0]);
+
+	$dispute = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.dispute.created', array(
+		'id'             => 'dp_1',
+		'object'         => 'dispute',
+		'charge'         => 'ch_1Old',
+		'payment_intent' => null,
+		'amount'         => 4714,
+		'currency'       => 'try',
+		'reason'         => 'fraudulent',
+	)));
+
+	pg_assert_true($dispute['success'], 'a classic charge\'s dispute is read');
+	pg_assert_same('ch_1Old', $dispute['order_reference']);
+
+	// Neither a PaymentIntent nor a charge: not this store's payment.
+	$none = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.dispute.created', array('id' => 'dp_2', 'object' => 'dispute', 'amount' => 4714, 'currency' => 'try')));
+	pg_assert_true(!empty($none['raw']['ignored']));
+}
+
 function test_payment_stripe_webhook_other_events_are_acknowledged()
 {
 	foreach (array('customer.created', 'payment_intent.created', 'charge.succeeded') as $type) {

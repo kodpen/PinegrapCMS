@@ -2384,7 +2384,14 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
         case 'charge.dispute.created':
             $intent = $text('payment_intent');
 
-            if (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $intent) !== 1) {
+            // A payment the classic Stripe code took is a charge with no
+            // PaymentIntent: its order keeps the charge's id, by which the
+            // driver refunds it too.
+            if ($intent === '') {
+                $intent = ($type === 'charge.refunded') ? $text('id') : $text('charge');
+            }
+
+            if (preg_match('/^(pi|ch)_[A-Za-z0-9]{1,250}$/', $intent) !== 1) {
                 return $ignored;
             }
 
