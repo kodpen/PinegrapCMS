@@ -185,7 +185,7 @@ function test_acl_folder_tree_names_left_out_parents()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 
-	pg_assert_true((bool) preg_match('/function get_acl_folder_tree\(.*\$left_out_parents = array\(\)\)/', $source), 'the tree carries the parents it left out');
+	pg_assert_true((bool) preg_match('/function get_acl_folder_tree\(.*\$left_out_parents = array\(\)[,)]/', $source), 'the tree carries the parents it left out');
 	pg_assert_contains('pg_folder_option_label($folder[\'name\'], $left_out_parents)', $source);
 }
 

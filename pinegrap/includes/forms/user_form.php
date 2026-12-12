@@ -305,6 +305,92 @@ function pg_user_form_text_fits($value)
 }
 
 /**
+ * What Import Users draws as chosen: the screen's defaults when the form is
+ * fresh, or what was posted when a refused file sends the operator back.
+ * $fields are the posted fields kept by the liveform (name => value); the
+ * role field is always posted (a radio or, for a manager, a hidden field),
+ * so it tells a refused form from a fresh one. Pure.
+ *
+ * selected: posted ids per box prefix (edit_4 => edit, menu_5 => menu).
+ * page_types: '1' or '0' for each page type box, so an unticked box is not
+ * drawn with the ticked default an empty value gets. counts: the rows'
+ * first gate state (pg_user_permission_ui()).
+ *
+ * @param array $fields
+ * @return array
+ */
+function pg_user_import_choices($fields)
+{
+    $prefixes = array('edit', 'view', 'common_region', 'shared_component', 'menu', 'ad_region', 'calendar', 'contact_group_for_contact', 'contact_group');
+
+    $choices = array(
+        'refill'        => isset($fields['role']),
+        'role'          => '3',
+        'values'        => array('create_pages' => '1', 'delete_pages' => '1', 'publish_calendar_events' => 'yes'),
+        'page_types'    => array(),
+        'selected'      => array_fill_keys($prefixes, array()),
+        'expiry'        => array(),
+        'counts'        => array(),
+        'home_page'     => '',
+        'reward_points' => '',
+        'badge'         => false,
+        'badge_label'   => '',
+        'notify_user'   => false,
+    );
+
+    if (!$choices['refill']) {
+        return $choices;
+    }
+
+    $choices['role'] = (string) $fields['role'];
+    $choices['values'] = array();
+
+    foreach ($fields as $name => $value) {
+        if (!is_scalar($value)) {
+            continue;
+        }
+
+        $name = (string) $name;
+        $value = (string) $value;
+        $choices['values'][$name] = $value;
+
+        if (preg_match('/^view_(\d+)_expiration_date$/', $name, $match)) {
+            if (trim($value) !== '') {
+                $choices['expiry'][$match[1]] = trim($value);
+            }
+        } elseif (($value === '1') && preg_match('/^(' . implode('|', $prefixes) . ')_(\d+)$/', $name, $match)) {
+            $choices['selected'][$match[1]][] = $match[2];
+        }
+    }
+
+    foreach (array(
+        'billing_information', 'calendar_event_view', 'calendar_view', 'catalog', 'catalog_detail',
+        'custom_form', 'custom_form_confirmation', 'email_a_friend', 'express_order', 'folder_view',
+        'form_item_view', 'form_list_view', 'form_view_directory', 'order_form', 'order_preview',
+        'order_receipt', 'photo_gallery', 'shipping_address_and_arrival', 'shipping_method', 'shopping_cart') as $page_type) {
+        $field = 'set_page_type_' . $page_type;
+        $choices['page_types'][$field] = (($choices['values'][$field] ?? '') === '1') ? '1' : '0';
+    }
+
+    $choices['counts'] = array(
+        'edit_folders'      => count($choices['selected']['edit']),
+        'view_folders'      => count($choices['selected']['view']),
+        'common_regions'    => count($choices['selected']['common_region']),
+        'shared_components' => count($choices['selected']['shared_component']),
+        'menus'             => count($choices['selected']['menu']),
+        'ad_regions'        => count($choices['selected']['ad_region']),
+    );
+
+    $choices['home_page'] = $choices['values']['home_page'] ?? '';
+    $choices['reward_points'] = $choices['values']['reward_points'] ?? '';
+    $choices['badge'] = (($choices['values']['badge'] ?? '') === '1');
+    $choices['badge_label'] = $choices['values']['badge_label'] ?? '';
+    $choices['notify_user'] = (($choices['values']['notify_user'] ?? '') === '1');
+
+    return $choices;
+}
+
+/**
  * Why a row of Import Users cannot be stored as written: an e-mail address
  * or user name longer than its column. The e-mail pattern sets no length,
  * and on a strict server the user INSERT of such a row failed halfway

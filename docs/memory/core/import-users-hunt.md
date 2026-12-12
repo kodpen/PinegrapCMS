@@ -1,6 +1,6 @@
 ---
 name: import-users-hunt
-description: Bug hunt of Import Users (2026-12-11): long e-mail addresses, contact cells changed without a word, a file without rows; what read clean and what was left open
+description: Bug hunt of Import Users (2026-12-11): long e-mail addresses, contact cells changed without a word, a file without rows, what read clean; a refused file keeps the role, rights and groups
 module: user_write
 ---
 
@@ -16,5 +16,9 @@ module: user_write
 ## What read clean?
 - Role check (`pg_user_form_role()`, a manager's hidden role 3), private folder dates, trimmed address and user name in both loops, rows repeating an earlier row named, the separator and BOM, the workbook sheet question (re-posts every field), the "New Account" mail (set password link, `'secret'`, failed sends named), static contact groups only.
 
-## What was left open?
-- A refused file opens the screen again with the role, rights, contact groups and Notify User reset: the operator picks them all again. A bug issue, as refilling the permission panels is its own work.
+## Does a refused file keep what was chosen?
+- Yes (issue #15121). Every way back to the screen in the POST branch calls `$liveform->add_fields_to_session()` first; the GET branch reads the kept fields through `pg_user_import_choices()` (`includes/forms/user_form.php`, pure, tested in `tests/user_form_test.php`): the role card, the folder trees with their expiry dates, page types, item boxes, switches, the rows' gate state (`counts`), both contact group lists, start page, reward points, badge and "Notify User".
+- A page type left unticked is drawn unticked: the function gives '0', since `get_page_type_checkboxes_and_labels()` ticks an empty value.
+- `get_acl_folder_tree()` takes the typed dates as its last argument (`$expiration_dates`); a folder without one still reads the stored date.
+- Before, the role went back to User and every right, group and "Notify User" was reset; a missed one imported every user without it.
+- An invalid expiry date still stops on the error page with "Go back" (`pg_user_form_check_expiry_dates()`): the browser keeps the form there.
