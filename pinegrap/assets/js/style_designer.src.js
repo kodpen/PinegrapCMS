@@ -92586,11 +92586,6 @@ const StyleDesigner = (function () {
                                       : _sdT('Saved. This page is a draft, off the site.');
                     _okDur = _liveToo ? 4500 : 2500;
                 }
-                // opts.reportSaved: the Publish sheet lists the result
-                // itself while it is open, so no toast repeats it.
-                if (!(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data))) {
-                    sdToast(esc(_okMsg || _pgSavedMessage(res.data)) + ' <span class="bi bi-check2"></span>', 'success', _okDur);
-                }
                 // The canvas's classic system regions are drawn from the saved pages.
                 _sdLegacyRegionForget();
                 // Update last-modified statusbar label without a full page reload
@@ -92604,6 +92599,17 @@ const StyleDesigner = (function () {
                 // dirty dots clear.
                 _pgTabsAfterSave(res.data);
                 _pgSaveHold = {};
+                // opts.reportSaved: the Publish sheet lists the result
+                // itself while it is open, so no toast repeats it. Both come
+                // after the tabs took the reply in: a new page has its id
+                // and a renamed one its new address for "View page".
+                if (!(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data))) {
+                    var _okView = res.data.redirect_url ? '' : _pgSavedViewUrl(_pgActivePage(), res.data);
+                    sdToast(esc(_okMsg || _pgSavedMessage(res.data)) + ' <span class="bi bi-check2"></span>' +
+                            (_okView ? ' <a class="ms-2 fw-semibold" href="' + esc(_okView) + '" target="_blank" rel="noopener">' +
+                                       esc(_sdT('View page')) + ' <span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a>' : ''),
+                            'success', _okView ? Math.max(_okDur, 6000) : _okDur);
+                }
                 // A content editor's save may start, replace or withdraw a
                 // waiting change: the tabs' marks are read again.
                 if (_sdIsContentLevel()) _pgContentChangesLoad(false);
@@ -96911,6 +96917,27 @@ const StyleDesigner = (function () {
         return (window.OUTPUT_PATH || '/') + String(p.savedName).split('/').map(encodeURIComponent).join('/');
     }
 
+    // Whether page p shows one record (a product, a submitted form, a
+    // calendar event) picked by its address: on its own it has no page to
+    // show, so the Publish sheet and the save's toast offer no "View page".
+    var _PG_RECORD_PAGE_TYPES = ['catalog detail', 'form item view', 'calendar event view'];
+    function _pgShowsRecord(p) {
+        if (!p) return false;
+        if (p.page_type && _PG_RECORD_PAGE_TYPES.indexOf(String(p.page_type)) !== -1) return true;
+        return typeof _swTabHasWidget === 'function' && !!_swTabHasWidget(p, ['catalog_item_view', 'form_item_view', 'calendar_event_view']);
+    }
+
+    // The address of page p once a save put it on the site (_pgPageViewUrl()),
+    // or '': a draft, a page the save did not write (held back, another
+    // user's: no state in the reply) or one that shows a record.
+    function _pgSavedViewUrl(p, data) {
+        if (!p || p.page_draft || _pgShowsRecord(p)) return '';
+        var wrote = ((data && Array.isArray(data.pages)) ? data.pages : []).some(function (m) {
+            return m && typeof m.draft !== 'undefined' && !m.draft && (m.key === p.key || (m.page_id > 0 && m.page_id === p.page_id));
+        });
+        return wrote ? _pgPageViewUrl(p) : '';
+    }
+
     // The prototype viewer (prototype.php) opened on a draft tab, or '': a
     // tab never saved, a page on the site, drafts not available, or an
     // operator the viewer does not admit (_design.prototypeUrl is '' then).
@@ -98233,6 +98260,13 @@ const StyleDesigner = (function () {
                 else saveAjax({ hold: hold, reportSaved: report, onError: function () { report(null); } });
             },
             takeOff: function (keys) { _pgSetDraft(keys, true); },
+            // The address of a page now on the site, read after the tabs
+            // took the reply in: the key it had before the save, or the
+            // id the reply gave a new page.
+            view: function (key, id) {
+                var p = _pgPageByKey(key) || (id > 0 ? _pgPageByKey('p' + id) : null);
+                return (p && !p.page_draft && !_pgShowsRecord(p)) ? _pgPageViewUrl(p) : '';
+            },
             // "Save as a new version" at the sheet's foot: its label for a
             // page ('' where it is not offered), and the press.
             version: {

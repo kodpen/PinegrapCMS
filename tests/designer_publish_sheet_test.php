@@ -188,10 +188,14 @@ function test_designer_publish_sheet_outcome()
 		'live'  => array('Home', 'New'),
 		'draft' => array('Spring', 'Variant'),
 		'kept'  => array('About', 'Team'),
+		'views' => array(array('key' => 'a', 'id' => 0), array('key' => 'c', 'id' => 0)),
 	), $got, 'the pages grouped by where the save left them');
 
 	$none = designer_publish_sheet_test_eval('PgDesignerPublish.outcome(rows, null, null)');
-	pg_assert_same(array('live' => array(), 'draft' => array(), 'kept' => array()), $none, 'no reply: nothing to list');
+	pg_assert_same(array('live' => array(), 'draft' => array(), 'kept' => array(), 'views' => array()), $none, 'no reply: nothing to list');
+
+	$fresh = designer_publish_sheet_test_eval('PgDesignerPublish.outcome(rows, [{ key: "c", page_id: 41, draft: 0 }], [])');
+	pg_assert_same(array(array('key' => 'c', 'id' => 41)), $fresh['views'], 'a new page is found by the id the reply gave it');
 }
 
 // The sheet stays open during the save: its button shows progress, the
@@ -336,7 +340,9 @@ function test_designer_publish_sheet_version_outcome()
 		return;
 	}
 
-	pg_assert_same(array('live' => array('Team', 'New', 'About'), 'draft' => array('team-copy'), 'kept' => array()), $got, 'a replaced page is listed once, by its version');
+	pg_assert_same(array('live' => array('Team', 'New', 'About'), 'draft' => array('team-copy'), 'kept' => array(),
+		'views' => array(array('key' => 'p13', 'id' => 0), array('key' => 'c', 'id' => 0), array('key' => 'p12', 'id' => 0))),
+		$got, 'a replaced page is listed once, by its version, its address the live page\'s');
 }
 
 // A version whose draft the save did not write (held by another editor,
@@ -411,4 +417,30 @@ function test_designer_publish_sheet_pick_view()
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('fresh: !(p.page_id > 0),', $js, 'a never-saved page says New page');
+}
+
+// After publishing: one page put on the site gets its address with "Copy
+// link" and "View page" (a new tab, rel="noopener"); several pages a "View"
+// on each row now on the site. The address is the editor's
+// _pgPageViewUrl(), read after the tabs took the reply in; a page that
+// shows a record gets none, and the save's toast gets "View page".
+function test_designer_publish_sheet_view_page()
+{
+	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	pg_assert_contains("a.rel = 'noopener';", $sheet);
+	pg_assert_contains("a.target = '_blank';", $sheet);
+	pg_assert_contains("var one = out.live.length === 1 && !out.draft.length && !out.kept.length;", $sheet);
+	pg_assert_contains("timer = setTimeout(function () { words.textContent = text('copy'); }, 2000);", $sheet);
+
+	$ed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("return (p && !p.page_draft && !_pgShowsRecord(p)) ? _pgPageViewUrl(p) : '';", $ed);
+	pg_assert_contains("return wrote ? _pgPageViewUrl(p) : '';", $ed);
+	$after = strpos($ed, "_pgTabsAfterSave(res.data);\n                _pgSaveHold = {};");
+	$toast = strpos($ed, 'opts.reportSaved(res.data)');
+	pg_assert_true($after !== false && $toast !== false && $toast > $after, 'the sheet and the toast hear of the save after the tabs took the reply in');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	foreach (array("'one-live'", "'copy'", "'copied'", "'view-page'", "'view'", 'data-sdp-result-count') as $needle) {
+		pg_assert_contains($needle, $screen);
+	}
 }

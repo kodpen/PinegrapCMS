@@ -24,6 +24,9 @@
  *                          null when it did not run (it returns whether the
  *                          sheet showed the result, see outcome())
  *   takeOff(keys)          keep these pages off the site (asks first)
+ *   view(key, id)          optional, the address of a page now on the site
+ *                          (its key before the save, the id the reply gave
+ *                          it), or '' where it has none
  *   check(keys, done)      optional, the Publish check: checks these pages
  *                          and calls done(key, summary) for each, the
  *                          summary of PgPublishFindings.summary(), or
@@ -201,13 +204,15 @@ var PgDesignerPublish = (function () {
     // `versions`: key => 'live' for a new version its bundle published (the
     // page it replaced is listed once, as on the site, under its name),
     // 'draft' for one that stays a draft or 'kept' for one the save did not
-    // write (saved()).
+    // write (saved()). `views` goes with `live`, one entry a name: the key
+    // and the id of the page now on the site, for its address (a new page
+    // learns its id from the reply; a version is its live page's).
     function outcome(rows, pages, hold, versions) {
         var got = {};
         (Array.isArray(pages) ? pages : []).forEach(function (m) { if (m && m.key) got[m.key] = m; });
         var held = {};
         (hold || []).forEach(function (k) { held[k] = true; });
-        var out = { live: [], draft: [], kept: [] };
+        var out = { live: [], draft: [], kept: [], views: [] };
         var replaced = {};
         (rows || []).forEach(function (r) {
             if (has(versions, r.key) && versions[r.key] === 'live' && r.replacesKey) replaced[r.replacesKey] = true;
@@ -215,15 +220,20 @@ var PgDesignerPublish = (function () {
         (rows || []).forEach(function (r) {
             if (replaced[r.key]) return;
             if (has(versions, r.key)) {
-                if (versions[r.key] === 'live') out.live.push(r.replaces || r.name);
-                else if (versions[r.key] === 'kept') out.kept.push(r.name);
+                if (versions[r.key] === 'live') {
+                    out.live.push(r.replaces || r.name);
+                    out.views.push({ key: r.replacesKey || r.key, id: 0 });
+                } else if (versions[r.key] === 'kept') out.kept.push(r.name);
                 else out.draft.push(r.name);
                 return;
             }
             var m = got[r.key];
             if (!m) return;
             if (held[r.key] || typeof m.draft === 'undefined') out.kept.push(r.name);
-            else out[m.draft ? 'draft' : 'live'].push(r.name);
+            else {
+                out[m.draft ? 'draft' : 'live'].push(r.name);
+                if (!m.draft) out.views.push({ key: r.key, id: m.page_id > 0 ? m.page_id : 0 });
+            }
         });
         return out;
     }
@@ -969,6 +979,11 @@ var PgDesignerPublish = (function () {
         ['[data-sdp-pick]', '[data-sdp-list]'].forEach(function (sel) { var n = q(sel); if (n) n.classList.toggle('d-none', result); });
         var res = q('[data-sdp-result]');
         if (res) res.classList.toggle('d-none', !result);
+        if (!result) {
+            root.classList.remove('is-one');
+            var line = q('[data-sdp-result-count]');
+            if (line) line.classList.add('d-none');
+        }
         // The result view has Done only; the pick view's "More" is shown
         // by sync().
         var more = q('[data-sdp-more]');
@@ -1016,28 +1031,143 @@ var PgDesignerPublish = (function () {
         }
     }
 
+    // The address of a page now on the site, from the editor's helper ('' for
+    // none: a page that shows a record has no address of its own).
+    function viewUrl(v) {
+        if (!v || !bridge || typeof bridge.view !== 'function') return '';
+        return String(bridge.view(v.key, v.id) || '');
+    }
+
+    // An address as the result shows it: without its scheme, readable.
+    function shortUrl(url) {
+        try {
+            var u = new URL(url, window.location.href);
+            var path = u.pathname;
+            try { path = decodeURI(path); } catch (e) { /* keep it encoded */ }
+            return { href: u.href, shown: u.host + path };
+        } catch (e) {
+            return { href: url, shown: url };
+        }
+    }
+
+    // A link opening a page on the site in a new tab.
+    function viewLink(url, cls, words) {
+        var a = node('a', cls, words);
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.appendChild(icon('bi-box-arrow-up-right'));
+        return a;
+    }
+
+    // "Copy link": the address on the clipboard, the button reading
+    // "Copied" for two seconds. Without the clipboard the address is
+    // selected for the keyboard's copy.
+    function copyEl(href, shownEl) {
+        var b = node('button', 'sd-publish-btn-ghost', '');
+        b.type = 'button';
+        b.setAttribute('data-sdp-copy', '');
+        var words = node('span', '', text('copy'));
+        b.appendChild(icon('bi-copy'));
+        b.appendChild(words);
+        var timer = 0;
+        var said = function () {
+            words.textContent = text('copied');
+            clearTimeout(timer);
+            timer = setTimeout(function () { words.textContent = text('copy'); }, 2000);
+        };
+        var select = function () {
+            var range = document.createRange();
+            range.selectNodeContents(shownEl);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+        };
+        b.addEventListener('click', function () {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(href).then(said, select);
+            } else {
+                select();
+            }
+        });
+        return b;
+    }
+
+    // One page put on the site and nothing else to say: a green tile,
+    // "{page} is on the site", its address with "Copy link", "Done" and
+    // "View page" (the main button, focused, so Enter opens the page).
+    function drawOne(res, name, url) {
+        var one = node('div', 'sd-publish-one');
+        var tile = node('span', 'sd-publish-one-tile');
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(icon('bi-check-lg'));
+        one.appendChild(tile);
+        one.appendChild(node('h4', '', text('one-live').replace('{page}', name)));
+        one.appendChild(node('p', '', text('just-now')));
+        if (url) {
+            var a = shortUrl(url);
+            var row = node('div', 'sd-publish-adr');
+            var shown = node('span', 'sd-publish-url', a.shown);
+            shown.title = a.href;
+            row.appendChild(shown);
+            row.appendChild(copyEl(a.href, shown));
+            one.appendChild(row);
+        }
+        var acts = node('div', 'sd-publish-one-acts');
+        var done = node('button', url ? 'sd-publish-btn-line sd-publish-lg' : 'sd-publish-main', text('done'));
+        done.type = 'button';
+        done.setAttribute('data-sdp-act', 'done');
+        acts.appendChild(done);
+        var go = url ? viewLink(url, 'sd-publish-main', text('view-page')) : null;
+        if (go) {
+            go.setAttribute('data-sdp-view', '');
+            acts.appendChild(go);
+        }
+        one.appendChild(acts);
+        res.appendChild(one);
+        focusSoon(go || done);
+    }
+
     function drawResult(out) {
-        var res = el() ? el().querySelector('[data-sdp-result]') : null;
+        var root = el();
+        var res = root ? root.querySelector('[data-sdp-result]') : null;
         if (!res) return;
         res.textContent = '';
         var sb = setup ? setupEl(setup.done, 'done') : null;
         if (sb) res.appendChild(sb);
+        var views = out.views || [];
+        var one = out.live.length === 1 && !out.draft.length && !out.kept.length;
+        root.classList.toggle('is-one', one);
+        var line = root.querySelector('[data-sdp-result-count]');
+        if (line) {
+            line.textContent = (one || !out.live.length) ? '' : (out.live.length === 1 ? text('live-1') : text('live-n').replace('{n}', String(out.live.length)));
+            line.classList.toggle('d-none', !line.textContent);
+        }
+        if (one) { drawOne(res, out.live[0], viewUrl(views[0])); return; }
         ['live', 'draft', 'kept'].forEach(function (k) {
             if (!out[k].length) return;
-            var head = document.createElement('div');
-            head.className = 'small fw-semibold px-5 pt-4 pb-2 sd-publish-result-' + k;
-            head.textContent = text('result-' + k);
-            res.appendChild(head);
-            var list = document.createElement('ul');
-            list.className = 'list-group list-group-flush';
-            out[k].forEach(function (name) {
-                var li = document.createElement('li');
-                li.className = 'list-group-item bg-transparent text-truncate';
-                li.textContent = name;
+            res.appendChild(node('div', 'sd-publish-sec sd-publish-result-' + k, text('result-' + k)));
+            var list = node('ul', 'sd-publish-lst');
+            out[k].forEach(function (name, i) {
+                var li = node('li', 'sd-publish-lr');
+                li.appendChild(icon(k === 'live' ? 'bi-check-circle-fill is-ok' : (k === 'draft' ? 'bi-eye-slash' : 'bi-pencil')));
+                li.appendChild(node('span', 'sd-publish-lr-name', name));
+                var url = k === 'live' ? viewUrl(views[i]) : '';
+                if (url) {
+                    var v = viewLink(url, 'sd-publish-btn-ghost', text('view'));
+                    v.setAttribute('aria-label', text('view') + ': ' + name);
+                    li.appendChild(v);
+                }
                 list.appendChild(li);
             });
             res.appendChild(list);
         });
+        focusSoon(root.querySelector('.sd-publish-foot [data-sdp-act="done"]'));
+    }
+
+    // Focus once the result view is shown (drawResult() runs just before).
+    function focusSoon(n) {
+        if (n) setTimeout(function () { if (n.isConnected && n.offsetParent !== null) n.focus(); }, 0);
     }
 
     // Closes the sheet, then runs fn: a confirmation it opens must not sit

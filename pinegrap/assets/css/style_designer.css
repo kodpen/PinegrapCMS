@@ -9033,7 +9033,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-main:disabled { opacity: .45; box-shadow: none; }
 .sd-publish-link { margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--sdp-ac); font-weight: 600; font-size: 11.5px; }
 .sd-publish-link:hover { text-decoration: underline; }
-.sd-publish-sheet button:focus-visible { outline: 2px solid var(--sdp-ac); outline-offset: 1px; }
+.sd-publish-sheet button:focus-visible, .sd-publish-sheet a:focus-visible { outline: 2px solid var(--sdp-ac); outline-offset: 1px; }
 /* "Going on the site" and its cards. */
 .sd-publish-sec { display: flex; align-items: center; gap: 8px; margin: 6px 2px 7px; font-size: 11.5px; font-weight: 600; color: var(--sdp-mu); }
 .sd-publish-sec em { font-style: normal; font-weight: 700; font-size: 10.5px; color: var(--sdp-lb); background: var(--sdp-rz2); border-radius: 6px; padding: 0 6px; }
@@ -9075,6 +9075,29 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-plain .sd-publish-name { font-size: 12.5px; font-weight: 400; color: var(--sdp-lb); }
 .sd-publish-plain .sd-publish-r2 { margin-top: 0; padding-bottom: 6px; }
 .sd-publish-note { display: flex; gap: 8px; margin: 10px 2px 0; font-size: 11.5px; color: var(--sdp-warn); }
+/* After publishing: the groups as rows with "View" at their end; one page
+   put on the site as a green tile, its sentence, the address with "Copy
+   link", "Done" and "View page". The foot goes with the one page's view. */
+.sd-publish-sheet [data-sdp-result-count] { display: block; font-size: 12px; color: var(--sdp-mu); }
+.sd-publish-sheet [data-sdp-result-count].d-none { display: none; }
+.sd-publish-lst { margin: 0 0 12px; padding: 0; list-style: none; border: 1px solid var(--sdp-ln); border-radius: 10px; overflow: hidden; background: var(--sdp-in); }
+.sd-publish-lr { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 6px 0 12px; border-top: 1px solid var(--sdp-ln); font-size: 12.5px; color: var(--sdp-lb); }
+.sd-publish-lr:first-child { border-top: 0; }
+.sd-publish-lr > .bi { flex: none; font-size: 13px; color: var(--sdp-mu); }
+.sd-publish-lr > .bi.is-ok { color: var(--sdp-ok); }
+.sd-publish-result-live + .sd-publish-lst .sd-publish-lr-name { font-weight: 600; color: var(--sdp-tx); }
+.sd-publish-lr-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.sd-publish-btn-ghost, a.sd-publish-main { text-decoration: none; }
+a.sd-publish-main .bi { color: #fff; }
+.sd-publish-lg { height: 32px; padding: 0 14px; font-size: 12.5px; }
+.sd-publish-sheet.is-one .sd-publish-foot { display: none; }
+.sd-publish-one { padding: 8px 4px 6px; text-align: center; }
+.sd-publish-one-tile { width: 44px; height: 44px; margin: 0 auto 12px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; color: var(--sdp-ok); background: color-mix(in srgb, var(--sdp-ok) 14%, transparent); }
+.sd-publish-one h4 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: var(--sdp-tx); overflow-wrap: anywhere; }
+.sd-publish-one p { margin: 3px 0 14px; font-size: 12px; color: var(--sdp-mu); }
+.sd-publish-adr { display: flex; align-items: center; gap: 8px; height: 34px; max-width: 380px; margin: 0 auto 16px; padding: 0 4px 0 12px; border-radius: 9px; background: var(--sdp-in); border: 1px solid var(--sdp-ln); color: var(--sdp-lb); text-align: start; }
+.sd-publish-url { flex: 1; min-width: 0; font: 500 12px/1 ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-publish-one-acts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 /* The "More" menu, opened upwards: 330 px, 32 px rows, the last in the
    danger colour after a divider. */
 .sd-publish-more { width: 330px; max-width: calc(100vw - 32px); padding: 6px; background: #1b2027; border: 1px solid var(--sdp-ln2); border-radius: 12px; box-shadow: 0 18px 44px -12px rgba(0, 0, 0, .85); font-size: 12.5px; }
