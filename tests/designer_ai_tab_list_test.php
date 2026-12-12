@@ -145,3 +145,21 @@ function test_designer_ai_tab_list_replace_in_place()
 	pg_assert_same(array('30a', '20a'), $res[1], 'another page\'s request is not added');
 	pg_assert_same('a', $res[2], 'the list given is not changed');
 }
+
+// Apply all: every pending proposal of the set for the page on this canvas
+// goes on the canvas, in the order they were made; the others are left to
+// the site.
+function test_designer_ai_tab_list_apply_all_here()
+{
+	$res = designer_ai_tab_list_test_node('var pages = [{ id: 52, page_id: 7, status: "pending" }, { id: 50, page_id: 7, status: "pending" },'
+		. ' { id: 51, page_id: 8, status: "pending" }, { id: 53, page_id: 7, status: "applied" }];'
+		. ' out = [L.here(pages, 7).map(function (p) { return p.id; }), L.here(pages, 9), L.here(null, 7)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(50, 52), $res[0], 'both pending of the open page, oldest first');
+	pg_assert_same(array(), $res[1], 'none for another page');
+	pg_assert_same(array(), $res[2], 'no answer');
+}

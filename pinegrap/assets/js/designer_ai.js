@@ -137,7 +137,15 @@
         return (list || []).map(function (r) { return (req && r.id === req.id) ? req : r; });
     }
 
-    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace };
+    // Apply all's answer: the pending proposals for the page on this
+    // canvas, which go on the canvas, oldest first (a set may hold more
+    // than one for a page).
+    function listHere(pages, pageId) {
+        return (pages || []).filter(function (p) { return p && p.page_id === pageId && p.status === 'pending'; })
+            .sort(function (a, b) { return a.id - b.id; });
+    }
+
+    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -1456,7 +1464,7 @@
 
         post(act === 'apply-all' ? 'ai_set_apply' : 'ai_set_revert', { request_id: req.id }).then(function (resp) {
             var notes = [];
-            var here = null;
+            var here = (act === 'apply-all') ? listHere(resp.pages, state.pageId) : [];
 
             (resp.pages || []).forEach(function (item) {
                 merge(item);
@@ -1465,11 +1473,13 @@
                     redrawComponent(item);
                 }
 
-                // The page on this canvas is held by this editor: its change
-                // goes on the canvas, as its card's Apply does.
-                if (act === 'apply-all' && item.page_id === state.pageId && item.status === 'pending') {
-                    here = item;
-                } else if (item.outcome_error && item.outcome !== 'held' && notes.indexOf(item.outcome_error) < 0) {
+                // The page on this canvas is held by this editor: its
+                // changes go on the canvas (below), as each card's Apply does.
+                if (here.indexOf(item) >= 0) {
+                    return;
+                }
+
+                if (item.outcome_error && item.outcome !== 'held' && notes.indexOf(item.outcome_error) < 0) {
                     notes.push(item.outcome_error);
                 }
             });
@@ -1480,9 +1490,11 @@
                 toast(esc(notes.join(' ')), 'warning', 9000);
             }
 
-            if (here) {
-                apply(here, true);
-            }
+            // One after another: each is applied to the tree the one before
+            // left.
+            here.reduce(function (chain, item) {
+                return chain.then(function () { return apply(item, true); });
+            }, Promise.resolve());
         }).catch(function (err) {
             done();
             toast(esc(problem(err)), 'error', 8000);
