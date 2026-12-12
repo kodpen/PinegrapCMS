@@ -1384,9 +1384,11 @@ function pg_site_push_sent_query($message_id, $subscription_id, $time)
 }
 
 /**
- * The statement for a failed push: the row waits again or is given up. A
- * row the worker read while the push was on its way was shown, so it is
- * left as it is (no row changes). Pure.
+ * The statement for a failed push: the row waits again or is given up, and
+ * its flight stamp goes (no push of it is on its way, so a wake brought by
+ * another message must not read it as unread). A row the worker read while
+ * the push was on its way was shown, so it is left as it is (no row
+ * changes). Pure.
  *
  * @param int $message_id
  * @param int $subscription_id
@@ -1397,7 +1399,7 @@ function pg_site_push_sent_query($message_id, $subscription_id, $time)
 function pg_site_push_retry_query($message_id, $subscription_id, $status, $next_at)
 {
     return array(
-        "UPDATE site_push_queue SET status = ?, attempts = attempts + 1, next_at = ? WHERE message_id = ? AND subscription_id = ? AND status = ?",
+        "UPDATE site_push_queue SET status = ?, attempts = attempts + 1, next_at = ?, sent_at = 0 WHERE message_id = ? AND subscription_id = ? AND status = ?",
         array(
             (string) (int) $status,
             (string) (int) $next_at,
@@ -1405,6 +1407,23 @@ function pg_site_push_retry_query($message_id, $subscription_id, $status, $next_
             (string) (int) $subscription_id,
             (string) PG_SITE_PUSH_WAITING,
         ),
+    );
+}
+
+/**
+ * The statement for a push its service held back (429): the row keeps
+ * waiting and loses its flight stamp, since no push of it is on its way.
+ * Pure.
+ *
+ * @param int $message_id
+ * @param int $subscription_id
+ * @return array  array(sql, params)
+ */
+function pg_site_push_grounded_query($message_id, $subscription_id)
+{
+    return array(
+        "UPDATE site_push_queue SET sent_at = 0 WHERE message_id = ? AND subscription_id = ? AND status = ?",
+        array((string) (int) $message_id, (string) (int) $subscription_id, (string) PG_SITE_PUSH_WAITING),
     );
 }
 
@@ -1550,6 +1569,9 @@ function pg_site_push_queue_run($budget_seconds = 10)
                     // Rows of this service already on their way are judged by
                     // their own answers; the later groups leave it.
                     $held[(string) $row['service']] = true;
+
+                    list($sql, $params) = pg_site_push_grounded_query($message_id, $subscription_id);
+                    db_q($sql, $params);
 
                     db_q("UPDATE site_push_queue AS q
                         INNER JOIN site_push_subscription AS s ON s.id = q.subscription_id

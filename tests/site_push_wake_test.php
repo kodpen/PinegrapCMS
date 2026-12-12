@@ -228,3 +228,49 @@ function test_site_push_wake_pick_leaves_private_pages_out()
 	pg_assert_contains('search_items.folder_id', $pick, 'the picker reads each item\'s folder');
 	pg_assert_contains('get_access_control_type(', $pick, 'and its access');
 }
+
+function test_site_push_wake_failed_push_is_not_on_its_way()
+{
+	$now = 1794868200;
+	// News A (1) went out in a later group than Stock B (2) and its push
+	// service failed; Stock B's push was accepted a moment before.
+	$db = _site_push_wake_test_db(array(
+		array(1, PG_SITE_PUSH_WAITING, 0, 0),
+		array(2, PG_SITE_PUSH_PUSHED, $now - 2, 0),
+	));
+
+	list($sql, $params) = pg_site_push_retry_query(1, 7, PG_SITE_PUSH_WAITING, $now + 60);
+	pg_assert_contains('sent_at = 0', $sql, 'a failed push is no longer on its way');
+
+	list($sql, $params) = pg_site_push_grounded_query(1, 7);
+	pg_assert_contains('SET sent_at = 0', $sql, 'a push held by a 429 is not on its way either');
+	pg_assert_contains('status = ?', $sql, 'only a row still waiting');
+	pg_assert_same(array('1', '7', (string) PG_SITE_PUSH_WAITING), $params, 'bound');
+
+	$run = pg_test_function_source('pg_site_push_queue_run');
+	pg_assert_true(strpos($run, 'pg_site_push_grounded_query(') > strpos($run, "'hold'"), 'the held row loses its stamp');
+
+	if ($db === null) {
+		return;
+	}
+
+	$exec = function ($query) use ($db) {
+		$st = $db->prepare($query[0]);
+		$st->execute($query[1]);
+
+		return $st->rowCount();
+	};
+
+	foreach (array('retry' => pg_site_push_retry_query(1, 7, PG_SITE_PUSH_WAITING, $now + 60), 'hold' => pg_site_push_grounded_query(1, 7)) as $case => $query) {
+		$db->exec('UPDATE site_push_queue SET status = ' . PG_SITE_PUSH_WAITING . ', fetched_at = 0 WHERE message_id = 1');
+		$db->exec('UPDATE site_push_queue SET status = ' . PG_SITE_PUSH_PUSHED . ', fetched_at = 0 WHERE message_id = 2');
+		$exec(pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7)), $now));
+		$exec($query);
+
+		// Stock B's push wakes the worker.
+		list($select, $claim) = _site_push_wake_test_steps($db, $now + 1);
+		$row = pg_site_push_read_claim($select, $claim);
+		pg_assert_same('Stock B', $row ? $row['title'] : null, $case . ': the wake shows the message whose push arrived');
+		pg_assert_same((string) PG_SITE_PUSH_WAITING, (string) $db->query('SELECT status FROM site_push_queue WHERE message_id = 1')->fetchColumn(), $case . ': the failed one still waits for its own push');
+	}
+}
