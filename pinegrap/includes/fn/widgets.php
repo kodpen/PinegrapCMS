@@ -10338,6 +10338,9 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                      '<input type="hidden" name="page_id" value="' . $form_page_id . '">' .
                      '<input type="hidden" name="send_to" value="' . h($cf_send_to) . '">' .
                      pg_cf_issued_field() .
+                     // A form of another page: the page drawing it, for its
+                     // experiment's form goal (pg_experiment_form_event()).
+                     (($rendered_page_id > 0 && $rendered_page_id !== $form_page_id) ? '<input type="hidden" name="drawn_page_id" value="' . (int) $rendered_page_id . '">' : '') .
                      ($cf_contact_off ? '<input type="hidden" name="connect_to_contact" value="false">' : '') .
                      ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '');
 

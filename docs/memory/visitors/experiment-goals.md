@@ -17,7 +17,9 @@ module: experiments
 
 ## Which event is each kind's goal?
 - `pg_experiment_goal_matches()` (pure):
-  - form: `custom_form.php` after a submission, outside the tracking switch; the form's page is `goal_target`, or without one the experiment's page or one of its variant drafts.
+  - form: `custom_form.php` after a submission, outside the tracking switch; the form's page is `goal_target`, or without one the experiment's page or one of its variant drafts. Either the form's own page (`page_id`) or the page that drew it counts.
+  - The drawing page: a Custom Form widget showing another page's form (`form_source` `existing`, `form_id`) adds a hidden `drawn_page_id` with the page it renders on; `pg_experiment_form_event()` (pure) reads it, a value that is not a whole number is 0. Before #15113 such a form never counted.
+  - `drawn_page_id` is unsigned: a forged one only counts for a visitor holding a variant of that page's running experiment, once a day and under the goal rate limit. The Experiments sheet offers no form target (architect, 2026-12-12).
   - order: `pg_order_complete()` after the visit step; the buyer's request carries the cookie, a payment service's message has none and counts nothing.
   - click: an element (or one inside it) marked `data-pg-goal="<name>"`, set in the designer's Attributes panel; `goal_target` is the name, empty for any marked element. `get_page.php` puts `pg_experiment_click_inject()`'s script into the served experiment page before the page cache, so the copy has it; it posts `xg` (experiment id) and `xn` (name) to `page_view.php`, once per name and page load. The variant comes from the cookie, so the post carries nothing to sign.
   - page: the page `goal_target` names, viewed with a bucket: `get_page.php` on a GET (not edit, Preview or an e-mail body), and `page_view.php` for a cached copy with a beacon.
