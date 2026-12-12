@@ -1037,6 +1037,9 @@ function pg_ops_backup_stale($newest, $now)
  *   must have a schedule of its own.
  * - A job silent for more than a week past its limit has been retired, not
  *   broken; the tile keeps saying so, the alert stops after that week.
+ * - A job whose own setting stops it (pg_cron_job_active()) is never
+ *   started by the dispatcher and ends at once from its own crontab line, so
+ *   it never records a run: switched off, not stopped.
  *
  * A job that has never recorded a run is not a failure, as on the tile.
  *
@@ -1045,9 +1048,10 @@ function pg_ops_backup_stale($newest, $now)
  * @param int   $now
  * @param array $dispatched       pg_cron_dispatch_list()
  * @param bool  $dispatch_enabled JOB_DISPATCH_ENABLED
+ * @param array $inactive         pg_cron_inactive_jobs()
  * @return array keys of the stopped jobs, in catalogue order
  */
-function pg_ops_cron_stalled(array $jobs, array $runs, $now, array $dispatched, $dispatch_enabled)
+function pg_ops_cron_stalled(array $jobs, array $runs, $now, array $dispatched, $dispatch_enabled, array $inactive = array())
 {
     $retired_after = 604800;
 
@@ -1073,7 +1077,7 @@ function pg_ops_cron_stalled(array $jobs, array $runs, $now, array $dispatched, 
 
     foreach ($jobs as $key => $job) {
 
-        if (($key === 'job') || !$silent($key)) {
+        if (($key === 'job') || !$silent($key) || in_array($key, $inactive, true)) {
             continue;
         }
 
@@ -1155,7 +1159,8 @@ function pg_ops_alerts_check_cron($now)
         $runs,
         $now,
         pg_cron_dispatch_list(),
-        (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED)
+        (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED),
+        pg_cron_inactive_jobs()
     );
 
     if (!$stalled) {
