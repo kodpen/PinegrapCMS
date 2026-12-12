@@ -4664,6 +4664,7 @@
     "The file has no lines to import. Each line needs the old address and the new one, separated by a comma.": "Dosyada içe aktarılacak satır yok. Her satırda eski adres ve yeni adres virgülle ayrılmış olmalı.",
     "The file has no lines.": "Dosyada satır yok.",
     "The file has no name column. Add a column with the heading name for the product ID (SKU).": "Dosyada name sütunu yok. Ürün kodu (SKU) için başlığı name olan bir sütun ekleyin.",
+    "The file has no rows under its headings, so no user was imported.": "Dosyada başlıkların altında satır yok, bu yüzden hiçbir kullanıcı içe aktarılmadı.",
     "The file has no rows.": "Dosyada satır yok.",
     "The file has no sheet of that name.": "Dosyada bu adda bir sayfa yok.",
     "The file holds 1 token.": "Dosyada 1 token var.",

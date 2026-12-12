@@ -4319,6 +4319,53 @@ function pg_import_affiliate_code_taken($code)
 }
 
 /**
+ * The contact of one Import Users row, read as Import Contacts reads its
+ * cells: each column through pg_import_contact_value() with its length and
+ * heading, the affiliate code through pg_import_affiliate_code(). The
+ * username column belongs to the account and is left out. Before, the
+ * importer kept only the values, so a cut cell, an unknown yes/no, an
+ * unreadable date or a taken affiliate code was changed without a word.
+ *
+ * @param array    $row           the file row
+ * @param array    $column_names  file column index => contacts column
+ * @param array    $columns       file column index => heading as written
+ * @param array    $column_lengths contacts column => length (pg_import_column_lengths())
+ * @param callable $taken         whether a stored contact holds an affiliate code
+ * @return array array('values' => column => value, 'problems' => list of sentences)
+ */
+function pg_user_import_contact_row($row, $column_names, $columns, $column_lengths, $taken = 'pg_import_affiliate_code_taken')
+{
+    $values = array();
+    $problems = array();
+
+    foreach ($column_names as $key => $column) {
+        if ($column === 'username') {
+            continue;
+        }
+
+        $heading = trim((string) ($columns[$key] ?? $column));
+        $read = pg_import_contact_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, $heading);
+
+        if ($read['problem'] !== '') {
+            $problems[] = $read['problem'];
+        }
+
+        // One contact per affiliate code, as the contact form keeps it.
+        if ($column === 'affiliate_code') {
+            $read = pg_import_affiliate_code($read['value'], $heading, $taken);
+
+            if ($read['problem'] !== '') {
+                $problems[] = $read['problem'];
+            }
+        }
+
+        $values[$column] = $read['value'];
+    }
+
+    return array('values' => $values, 'problems' => $problems);
+}
+
+/**
  * The character lengths of a table's text columns from SHOW COLUMNS rows:
  * varchar(n) and char(n) give n; other types are left out.
  *

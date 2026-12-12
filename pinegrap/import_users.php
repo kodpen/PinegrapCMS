@@ -451,6 +451,15 @@ if (!$_POST) {
 
         // If there is an email address in this row, then continue.
         if ($row_email_address != '') {
+            // An address or user name longer than its column is named by
+            // line: a strict server refused the INSERT halfway through the
+            // file, a lenient one cut it past the in-use checks below.
+            foreach (pg_user_import_row_problems($row_email_address, $row_username) as $length_problem) {
+                $missing_email_lines[] = array($line, $length_problem);
+                $current_import_user_error = true;
+                $import_user_error = true;
+            }
+
             // Validate email
             if (validate_email_address($row_email_address) == FALSE) {
                 $invalid_emails_count ++;
@@ -465,14 +474,6 @@ if (!$_POST) {
             // If there is a username in this row, then check if the username
             // is already in use.
             if ($row_username != '') {
-                // A username longer than its column would be cut on a
-                // lenient server, past the uniqueness check below.
-                if (!pg_user_form_text_fits($row_username)) {
-                    $missing_email_lines[] = array($line, lang(array('string' => '{var:1} is too long.', 'vars' => lang('Username'))));
-                    $current_import_user_error = true;
-                    $import_user_error = true;
-                }
-
                 // Check if the username is already in use
                 $result = db_q("SELECT user_id FROM user WHERE (user_username = ?) OR (user_email = ?)", array($row_username, $row_username)) or output_error('Query failed');
                 if (mysqli_num_rows($result) > 0)
@@ -550,7 +551,17 @@ if (!$_POST) {
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
         exit();
     }
-    
+
+    // A file with only its headings (or blank rows) has nothing to import:
+    // it is refused with that reason instead of "0 users were imported" as
+    // a success.
+    if (!$users_to_be_imported) {
+        $liveform->mark_error('file', h(lang('The file has no rows under its headings, so no user was imported.')));
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
+        exit();
+    }
+
     $contact_column_list = '';
 
     // Build list of contact column names for database query.
@@ -575,6 +586,12 @@ if (!$_POST) {
     }
 
     $imported_users = 0;
+
+    // The text columns' lengths, so a longer cell is cut with a word in the
+    // result, and the contact cells changed on the way in, as array(line,
+    // reason).
+    $contact_column_lengths = pg_import_column_lengths(db_items("SHOW COLUMNS FROM contacts"));
+    $contact_problems = array();
 
     // The users whose "New Account" e-mail could not be sent.
     $unsent_users = array();
@@ -919,22 +936,16 @@ if (!$_POST) {
             }
         }
 
+        // The contact's cells, each problem named with the row's line.
+        $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
         $contact_data_list = '';
-        
-        // Loop through columns in order to prepare contact data list.
-        foreach ($column_names as $key => $value) {
-            // If this is not the username column, then add data for it.
-            if ($value != 'username') {
-                $cell = pg_import_contact_cell($value, $import_cell($user_to_be_imported, $key));
 
-                // One contact per affiliate code, as the contact form keeps it.
-                if ($value === 'affiliate_code') {
-                    $cell = pg_import_affiliate_code($cell, $value)['value'];
-                }
+        foreach ($contact_row['values'] as $value) {
+            $contact_data_list .= "'" . escape($value) . "', ";
+        }
 
-                $value = escape($cell);
-                $contact_data_list .= "'$value', ";
-            }
+        foreach ($contact_row['problems'] as $problem) {
+            $contact_problems[] = array($line, $problem);
         }
 
         $contact_data_list .= "'$user[id]', UNIX_TIMESTAMP()";
@@ -1050,6 +1061,11 @@ if (!$_POST) {
     // The first rows skipped, each with its line and reason.
     if ($skipped_lines) {
         $liveform_view_users->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($skipped_lines))));
+    }
+
+    // The contact cells that were cut, read as no or left empty.
+    if ($contact_problems) {
+        $liveform_view_users->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($contact_problems))));
     }
     
     // If there is a send to value then send user back to that screen

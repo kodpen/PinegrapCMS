@@ -160,7 +160,7 @@ function test_contact_import_affiliate_code_taken()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
 	pg_assert_contains('pg_import_affiliate_code(', $source, 'the contact importer checks the code');
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
-	pg_assert_contains('pg_import_affiliate_code(', $source, 'the user importer checks the code');
+	pg_assert_contains('pg_user_import_contact_row(', $source, 'the user importer checks the code (pg_user_import_contact_row() calls pg_import_affiliate_code())');
 }
 
 // An imported row whose address left a mailing list keeps that refusal in
