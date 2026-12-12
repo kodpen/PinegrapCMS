@@ -695,9 +695,11 @@ function pg_report_view_chart_by($kind, $groups, $names, $title, $measure, $code
 }
 
 /**
- * A country level's group as the screen names it: the site's own name for a
- * stored country code, else the stored text (a name, an unknown code). The
- * export and the map keep the stored value. Pure.
+ * A country level's group as the screen names it: the site's row for a
+ * stored country code through pg_geo_country_label() (a name the site edited
+ * as typed, an unedited one in the panel's language), else the stored text
+ * (a name, an unknown code). The export and the map keep the stored value.
+ * Pure.
  *
  * @param string $level a summarize-by value
  * @param string $value the group's stored text
@@ -712,7 +714,7 @@ function pg_report_view_country_name($level, $value, $names)
 
     $code = strtoupper(trim((string) $value));
 
-    return (($code !== '') && isset($names[$code])) ? (string) $names[$code] : (string) $value;
+    return (($code !== '') && isset($names[$code])) ? pg_geo_country_label((string) $names[$code], $code) : (string) $value;
 }
 
 /**

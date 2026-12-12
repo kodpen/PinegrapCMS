@@ -9,6 +9,7 @@ module: report_view
 
 ## How?
 - `pg_report_view_country_name($level, $value, $names)` (pure): only for `billing_country`, `shipping_country`, `country`; the code is matched trimmed and in upper case; a stored name (Turkey) or an unknown code stays as stored.
+- A known code is named with `pg_geo_country_label($names[$code], $code)`: a name the site edited stays as typed, an unedited one follows the panel language (Germany reads Almanya on a Turkish panel). Before #15057 the stored English name was shown as it was. The One-Stop Shop Report names its rows the same way (#15053).
 - `pg_report_view_country_names()`: `countries.code => countries.name`, read once a request. The screens wrap their `update_summarize_by_name()` calls for the table and the chart with it.
 
 ## What keeps the stored value?
