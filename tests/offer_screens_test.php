@@ -63,3 +63,20 @@ function test_offer_ladder_without_a_percent_order_discount_is_not_given()
 	pg_assert_same($actions, _pg_offer_actions_with_tiers($actions, array(array('min' => 0, 'percent' => 5))));
 	pg_assert_same($actions, _pg_offer_actions_with_tiers($actions, array()));
 }
+
+// The editor's script as text: its rows are drawn in the browser, so a test
+// reads the source the way the other screen tests do.
+function _offer_screens_editor_js()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
+}
+
+// "The customer is new" counts days back from today (registered in the last
+// N days, pg_offer_customer_conditions_met()); the row said "at least N
+// days", which reads as registered N days ago or longer.
+function test_offer_new_customer_days_read_as_the_last_days()
+{
+	$js = _offer_screens_editor_js();
+	pg_assert_true((bool) preg_match('/data-days-label>\' \+ esc\(L\.inTheLast\)/', $js), 'the days box is labelled "in the last"');
+	pg_assert_contains("'inTheLast'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php'), 'the label is handed to the script');
+}
