@@ -291,7 +291,7 @@
             return fmt(L.subtotalText, ['<b>' + esc(money(c.amount)) + '</b>']);
         }
         if (c.type === 'product group') {
-            var groups = c.group_ids.map(groupLabel).filter(Boolean);
+            var groups = c.group_ids.map(function (id) { return groupLabel(id); }).filter(Boolean);
             return fmt(L.groupsText, ['<b>' + esc(c.quantity || '?') + '</b>', '<b>' + esc(groups.length ? groups.join(' / ') : '?') + '</b>']);
         }
         if (c.type === 'cart quantity') {
