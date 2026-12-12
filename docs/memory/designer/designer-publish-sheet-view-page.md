@@ -10,6 +10,12 @@ description: The Publish sheet after publishing: one page's green tile with its 
 ## What does it show for several pages?
 - The three groups keep their names ("On the site now", "Stayed drafts, off the site", "Not saved: the changes stay in the editor"), as rows; each page now on the site gets "View" at its row's end. The head says "{n} pages are on the site" (`data-sdp-result-count`). "Done" stays the main button in the foot.
 
+## Which pages does the result leave out?
+- A page on the site that did not change: the reply names every page, the unchanged ones (sent as `unchanged`, written nowhere) with `draft: 0` too, and `outcome()` skips a row that is not `going()`. Before #15299 one changed page of forty listed all forty and never got the one-page view.
+
+## What about the first publish of a new design?
+- Its save answers `redirect_url` and the editor moves to `edit_system_style.php` 400 ms later: the sheet is not reported to (it keeps "Publishing…"); the success line with "View page" is carried in `sessionStorage` (`_sdCarrySaveMessages(warnings, notes, ok)`) and shown by the editor it opens (#15299).
+
 ## Where does the address come from?
 - `_pgPageViewUrl(p)` in `style_designer.src.js`, the helper the page settings' address and the Preview menu's "Open on the site" use: `OUTPUT_PATH` + the saved name, each part encoded. The sheet asks it through `bridge.view(key, id)`; `PgDesignerPublish.outcome()` returns `views` beside `live` (the row's key before the save, the id the reply gave a new page; a version's is its live page's key).
 - A link opens in a new tab with `rel="noopener"`.
@@ -18,7 +24,7 @@ description: The Publish sheet after publishing: one page's green tile with its 
 - A draft, and a page that shows one record (`_pgShowsRecord()`: page type catalog detail, form item view or calendar event view, or a tree with a `catalog_item_view`, `form_item_view` or `calendar_event_view` widget): its address alone shows nothing.
 
 ## What does the toast get?
-- The success toast of a save made without the sheet open (Ctrl+S on a page on the site) gets a "View page" link for the active page when the reply shows it written on the site (`_pgSavedViewUrl()`); the toast then stays 6 seconds.
+- The success toast of a save made without the sheet open (Ctrl+S on a page on the site) gets a "View page" link for the active page when the reply shows it written on the site (`_pgSavedViewUrl()`); the toast then stays 6 seconds. One function draws it: `_sdSavedToast(text, view, ms)`.
 
 ## Why does the editor report the save after the tabs took the reply in?
 - `saveAjax()` calls `opts.reportSaved` and the toast after `_pgTabsAfterSave()`: before it a new page has no id and a renamed page's `savedName` is still the old name, so the address would be missing or wrong.
