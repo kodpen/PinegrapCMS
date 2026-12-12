@@ -221,3 +221,20 @@ function test_sales_watch_ops_alert_subject_key()
 	pg_assert_same('sales', $codes['orders_stopped']['group']);
 	pg_assert_same('sales', $codes['payment_broken']['group']);
 }
+
+// One order in one hour reads in the singular; the window of one hour is
+// the first a pass looks at, so "1 hours" was the common case.
+function test_sales_watch_sentences_singular()
+{
+	$one = pg_sales_watch_orders_sentence('Site', array('orders' => 1, 'hours' => 1, 'expected' => 9.2));
+	pg_assert_same('Site: 1 order in 1 hour, about 9 expected', $one);
+
+	$many = pg_sales_watch_orders_sentence('Trendyol', array('orders' => 0, 'hours' => 6, 'expected' => 9.2));
+	pg_assert_same('Trendyol: 0 orders in 6 hours, about 9 expected', $many);
+
+	$payment = pg_sales_watch_payment_sentence(array('completed' => 0, 'carts' => 6, 'hours' => 1, 'expected' => 3.1), 'Credit/Debit Card (6)');
+	pg_assert_same('Site: 0 of 6 carts that reached payment were completed in 1 hour, about 3 expected. Payment methods chosen: Credit/Debit Card (6).', $payment);
+
+	$payment = pg_sales_watch_payment_sentence(array('completed' => 1, 'carts' => 9, 'hours' => 3, 'expected' => 4.5), 'not chosen (8)');
+	pg_assert_contains('were completed in 3 hours, about 5 expected', $payment);
+}

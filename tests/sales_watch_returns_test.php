@@ -178,3 +178,11 @@ function test_sales_watch_returns_sql_leaves_out_counter_sales()
 	pg_assert_true(strpos($sql, "(order_returns.requested_at <= '3000')") !== false);
 	pg_assert_true(strpos($sql, "(order_returns.status <> 'rejected')") !== false);
 }
+
+// One product reads in the singular.
+function test_sales_watch_returns_sentence_one_product()
+{
+	$sentence = pg_sales_watch_returns_sentence(array(5 => array('name' => 'Vase', 'returned' => 6, 'sold' => 10, 'expected' => 1.2, 'p' => 0.001, 'reason' => '')));
+
+	pg_assert_same('Returns rose on 1 product in the last 30 days. Vase: 6 units asked back, 10 sold the month before, about 1 expected.', $sentence);
+}

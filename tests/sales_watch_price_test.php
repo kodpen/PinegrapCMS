@@ -295,3 +295,22 @@ function test_sales_watch_price_typed_price_during_offer()
 	pg_assert_same(100000, $judged['usual']);
 	pg_assert_same(10.0, $judged['units']);
 }
+
+// One product reads in the singular; the bulk question is not followed by a
+// full stop, nor the ellipsis of a longer list.
+function test_sales_watch_price_detail_sentences()
+{
+	$flagged = sales_watch_price_test_flagged(array(1, 2, 3, 4, 5, 6));
+
+	$detail = pg_sales_watch_price_detail($flagged, array('told' => array(1), 'close' => array(), 'campaign' => false));
+	pg_assert_contains('1 product sells well below its usual price in the last 6 hours. P1: ', $detail);
+
+	$detail = pg_sales_watch_price_detail($flagged, array('told' => array(1, 2), 'close' => array(), 'campaign' => false));
+	pg_assert_contains('2 products sell well below their usual price in the last 6 hours. P1: ', $detail);
+
+	$detail = pg_sales_watch_price_detail($flagged, array('told' => array(1, 2, 3, 4, 5, 6), 'close' => array(), 'campaign' => true));
+	pg_assert_contains('Price drop on 6 products; a bulk price change? P1: ', $detail);
+	pg_assert_false(strpos($detail, '?.') !== false, 'no full stop after the question');
+	pg_assert_false(strpos($detail, '….') !== false, 'no full stop after the ellipsis');
+	pg_assert_contains('; … None was taken off sale.', $detail);
+}

@@ -2032,6 +2032,7 @@
     "Returns invoice {var:1}": "Storniert Rechnung {var:1}",
     "Returns of a product rose": "Rücksendungen eines Produkts gestiegen",
     "Returns rose on {var:1} products in the last 30 days": "Rücksendungen bei {var:1} Produkten in den letzten 30 Tagen gestiegen",
+    "Returns rose on {var:1} product{suffix:1} in the last 30 days": "Rücksendungen bei {var:1} Produkt(en) in den letzten 30 Tagen gestiegen",
     "Returns to suppliers": "Rücksendungen an Lieferanten",
     "Returns to the version it had before the bundle, published again.": "Kehrt zu der Version vor dem Paket zurück, erneut veröffentlicht.",
     "Returns when we are closed": "Rückgabe, wenn wir geschlossen haben",

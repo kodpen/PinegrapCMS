@@ -225,8 +225,9 @@ function pg_sales_watch_returns_sentence(array $told)
     }
 
     $sentence = lang(array(
-        'string' => 'Returns rose on {var:1} products in the last 30 days',
+        'string' => 'Returns rose on {var:1} product{suffix:1} in the last 30 days',
         'vars'   => array(count($told)),
+        'suffix' => array((count($told) === 1) ? '' : 's'),
     )) . '. ' . implode('; ', $parts) . '.';
 
     if (count($told) > PG_SALES_WATCH_RETURN_NAMED) {
