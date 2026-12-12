@@ -1786,3 +1786,163 @@ function erp_accountant_monthly_run()
 
     return array('ran' => true, 'reason' => $sent['success'] ? 'sent' : $sent['error'], 'id' => $id);
 }
+
+// ------------------------------------------------- the accountant's access
+// The Settings tab's "The accountant" row: the users who read the accounting
+// with the read-only right, an invitation that creates one, the invitation
+// sent again and the access removed. The checks are the pure functions of
+// includes/fn/erp_accountant_access.php.
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_accountant_access.php');
+
+/**
+ * The users (role 3) with the ERP and its read-only right, by username, each
+ * with its state (erp_accountant_access_state()). Empty while the read-only
+ * column is missing.
+ *
+ * @return array list of id, username, email, state
+ */
+function erp_accountant_access_people()
+{
+    if (!pg_user_has_erp_readonly_column()) {
+        return array();
+    }
+
+    $people = array();
+    $rows = db_items("SELECT user_id, user_username, user_email FROM user
+        WHERE user_role = '3' AND manage_erp = '1' AND manage_erp_readonly = '1'
+        ORDER BY user_username");
+
+    foreach ((array) $rows as $row) {
+        $people[] = array(
+            'id' => (int) $row['user_id'],
+            'username' => (string) $row['user_username'],
+            'email' => (string) $row['user_email'],
+            'state' => erp_accountant_access_state(pg_set_password_link_issued_at((int) $row['user_id'])),
+        );
+    }
+
+    return $people;
+}
+
+/**
+ * The user holding a value as e-mail address or username, or null.
+ *
+ * @param string $value
+ * @return array|null  id, username
+ */
+function erp_accountant_access_holder($value)
+{
+    if ((string) $value === '') {
+        return null;
+    }
+
+    $result = db_q("SELECT user_id, user_username FROM user WHERE (user_email = ?) OR (user_username = ?) ORDER BY user_id LIMIT 1",
+        array((string) $value, (string) $value));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return $row ? array('id' => (int) $row['user_id'], 'username' => (string) $row['user_username']) : null;
+}
+
+/**
+ * One listed accountant's row, or null when the id is not one
+ * (erp_accountant_access_is_accountant()).
+ *
+ * @param int $user_id
+ * @return array|null  user_id, user_username, user_email, user_role, manage_erp, manage_erp_readonly
+ */
+function erp_accountant_access_person($user_id)
+{
+    if (((int) $user_id <= 0) || !pg_user_has_erp_readonly_column()) {
+        return null;
+    }
+
+    $row = db_item("SELECT user_id, user_username, user_email, user_role, manage_erp, manage_erp_readonly
+        FROM user WHERE user_id = '" . (int) $user_id . "'");
+
+    return erp_accountant_access_is_accountant($row) ? $row : null;
+}
+
+/**
+ * Invites an accountant: creates the user and mails the set password link
+ * the way Create User's "Notify User" does.
+ *
+ * @param string $name
+ * @param string $email
+ * @param int    $editor_id
+ * @return array  success, problem (erp_accountant_access_invite_problem()), holder, id, username, sent
+ */
+function erp_accountant_access_invite($name, $email, $editor_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
+    $name = trim((string) $name);
+    $email = trim((string) $email);
+    $email_holder = erp_accountant_access_holder($email);
+    $name_holder = erp_accountant_access_holder($name);
+    $problem = erp_accountant_access_invite_problem($name, $email, (bool) validate_email_address($email), $email_holder, $name_holder);
+
+    if ($problem !== '') {
+        return array('success' => false, 'problem' => $problem, 'holder' => ($problem === 'email_taken') ? $email_holder : $name_holder,
+            'id' => 0, 'username' => '', 'sent' => false);
+    }
+
+    $fields = erp_accountant_access_invite_fields($name, $email);
+    $created = pg_user_create($fields, (int) $editor_id);
+    $mail = pg_user_new_account_mail((int) $created['id'], $fields);
+
+    return array('success' => true, 'problem' => '', 'holder' => null, 'id' => (int) $created['id'],
+        'username' => $fields['username'], 'sent' => (bool) $mail['sent']);
+}
+
+/**
+ * Sends a listed accountant the invitation again: a new set password link,
+ * by the same mail; the link before it stops working.
+ *
+ * @param int $user_id
+ * @return array  success, username, email, sent
+ */
+function erp_accountant_access_invite_again($user_id)
+{
+    $person = erp_accountant_access_person($user_id);
+
+    if (!$person) {
+        return array('success' => false, 'username' => '', 'email' => '', 'sent' => false);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
+    $mail = pg_user_new_account_mail((int) $person['user_id'], array(
+        'email' => (string) $person['user_email'],
+        'role' => 3,
+        'manage_erp' => '1',
+    ));
+
+    return array('success' => true, 'username' => (string) $person['user_username'], 'email' => (string) $person['user_email'],
+        'sent' => (bool) $mail['sent']);
+}
+
+/**
+ * Removes a listed accountant's access: clears the ERP right and its
+ * read-only right. The person stays a user.
+ *
+ * @param int $user_id
+ * @return array  success, username
+ */
+function erp_accountant_access_remove($user_id)
+{
+    $person = erp_accountant_access_person($user_id);
+
+    if (!$person) {
+        return array('success' => false, 'username' => '');
+    }
+
+    $done = db("UPDATE user SET manage_erp = '0', manage_erp_readonly = '0'
+        WHERE user_id = '" . (int) $person['user_id'] . "' AND user_role = '3'");
+
+    if ($done && function_exists('pg_audit_record')) {
+        pg_audit_record('update', 'user', (int) $person['user_id']);
+    }
+
+    return array('success' => (bool) $done, 'username' => (string) $person['user_username']);
+}
