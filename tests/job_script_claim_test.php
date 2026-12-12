@@ -12,6 +12,9 @@
  * rang the bell twice for the same products. The recurring payment job read
  * the PayPal profiles still marked enabled and turned each off after the
  * gateway's answer, so two runs both mailed the "profile ended" e-mail.
+ * The İYS sync reads the consent log from its saved cursor and moves the
+ * cursor only after İYS answered, so two runs sent the same consent answers
+ * to İYS twice.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,6 +36,7 @@ function _job_script_claim_jobs()
 		'erp_accountant_job' => 'erp_accountant_monthly_run(',
 		'erp_stock_alert_job' => 'erp_alert_low_stock(',
 		'recurring_payment_job' => 'pg_subscription_renewals_run(',
+		'iys_job'            => 'pg_iys_run(',
 	);
 }
 
