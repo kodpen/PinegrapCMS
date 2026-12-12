@@ -781,3 +781,35 @@ console.log(JSON.stringify({ afterStart: afterStart, due: due.value, time: remin
 	pg_assert_same(array('start', 'due'), $result['saved'], 'each press saves once');
 }
 
+// "Use as cover" refused after another task was opened in the shared
+// drawer: the refusal draws nothing over that task.
+function test_workspace_task_read_refused_cover_draws_nothing_elsewhere()
+{
+	$parts = workspace_task_read_test_function('setCover') . workspace_task_read_test_function('stillShown');
+
+	pg_assert_true(strpos($parts, 'function setCover(') !== false, 'setCover() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var drawn = [];
+function redraw(ctx, task) { drawn.push(task.id); }
+h.api = function () { return Promise.reject(new Error("refused")); };
+var drawer = { task: { id: 5 }, changed: function () {} };
+var ctx = { h: h, task: { id: 5 }, drawer: drawer };
+setCover(ctx, { id: 1 });
+drawer.task = { id: 9 };
+setTimeout(function () {
+	var other = drawn.slice();
+	drawn = [];
+	var same = { h: h, task: { id: 7 }, drawer: { task: { id: 7 }, changed: function () {} } };
+	setCover(same, { id: 1 });
+	setTimeout(function () { console.log(JSON.stringify({ other: other, same: drawn })); }, 0);
+}, 0);');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(), $result['other'], 'a refusal answered after another task was opened draws nothing');
+	pg_assert_same(array(7), $result['same'], 'on the task still shown it draws the page with the sentence');
+}

@@ -2118,7 +2118,11 @@
 
             ctx.drawer.changed();
         }).catch(function (error) {
-            redraw(ctx, task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'fold-files' });
+            // Answered after another task or New task was opened in the
+            // shared drawer: nothing is drawn over it.
+            if (stillShown(ctx.drawer, task.id)) {
+                redraw(ctx, task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'fold-files' });
+            }
         });
     }
 
