@@ -195,28 +195,7 @@ function pg_look_examples($prefix = 'light')
 
     $sections = array_merge($sections, pg_look_examples_no_bar_sections($p));
 
-    // A drawer as Application Access' #api_new and Contacts › Privacy centre
-    // draw it: a dialog.drawer opened through pgUI, 480 px off the right edge
-    // (a sheet from the bottom under 576 px), one form inside. Drawn here in
-    // place, without the dialog, so both panes show it. The frame is no
-    // .drawer, which sets the padding variables: p-5 gives the head and the
-    // body the 16 px a real drawer has (measured on #api_new).
-    $sections[] = array(
-        'id'      => 'drawer',
-        'title'   => lang('Drawer'),
-        'classes' => array('drawer-header', 'drawer-title', 'btn-close', 'role="tablist"', 'role="tab"', 'aria-selected', 'drawer-body', 'drawer-footer', '.pg-seg', '.pg-seg-item', '.pg-pill', '.pg-button-danger', '.pg-button-quiet', '.pg-button-fill'),
-        'html'    => '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:480px">'
-            . '<div class="drawer-header p-5"><div class="flex-grow-1 min-w-0"><h5 class="drawer-title mb-0">Ayşe Demir</h5>'
-            . '<p class="small fg-2 mb-0 mt-1 d-flex align-items-center gap-3">' . h(lang('Erasure')) . ' <span class="pg-pill pg-tone-amber">' . h(lang(array('string' => '{var:1} days left', 'vars' => array(5)))) . '</span></p></div>'
-            . '<button type="button" class="btn-close ms-auto" aria-label="' . h(lang('Close')) . '"></button></div>'
-            . '<div class="px-5 pt-3 pb-3 border-bottom"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Request')) . '">'
-            . '<button type="button" class="pg-seg-item" role="tab" aria-selected="true" aria-controls="' . $p . '_look_drawer_pane">' . h(lang('Request')) . '</button>'
-            . '<button type="button" class="pg-seg-item" role="tab" aria-selected="false" tabindex="-1">' . h(lang('History')) . '</button></span></div>'
-            . '<div class="drawer-body p-5" role="tabpanel" id="' . $p . '_look_drawer_pane"><label class="pg-field-label" for="' . $p . '_look_drawer_field">' . h(lang('Handled by')) . '</label><input type="text" class="pg-input" id="' . $p . '_look_drawer_field" value="Mehmet Kaya"></div>'
-            . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><button type="button" class="pg-button pg-button-danger">' . h(lang('Refuse')) . '</button><span class="flex-grow-1"></span>'
-            . '<button type="button" class="pg-button pg-button-quiet">' . h(lang('Cancel')) . '</button><button type="button" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>'
-            . '</div><p class="pg-text-meta">' . h(lang('One form in a dialog.drawer opened through pgUI; tabs as the segmented control with role tab; the danger button at the left of the foot, Save last. A closed record shows plain text and Close only.')) . '</p>',
-    );
+    $sections[] = pg_look_examples_drawer_section($p);
 
     $sections[] = array(
         'id'      => 'menus',
@@ -236,6 +215,71 @@ function pg_look_examples($prefix = 'light')
     $sections[] = pg_look_examples_round_section($p);
 
     return $sections;
+}
+
+/**
+ * The panel's drawer as every screen gets it (plans/panel-drawer-inset,
+ * board C): a real dialog.drawer from the right and a sheet from the
+ * bottom, each opened by its button, 12 px off the screen's edge (8 px on
+ * a phone) with the dialog's corner and the card's surface. The head
+ * carries the title and the close icon button, the body the form, the foot
+ * a hint at the left and Cancel before the filled main button.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'phone', 'classes', 'html')
+ */
+function pg_look_examples_drawer_section($p)
+{
+    $close = '<button type="button" class="pg-icon-button ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>';
+    $foot_end = '<button type="button" class="pg-button pg-button-ghost" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>';
+
+    $end = '<dialog class="drawer drawer-end" id="' . $p . '_look_drawer_end" aria-labelledby="' . $p . '_look_drawer_end_title">'
+        . '<div class="drawer-header"><h2 class="drawer-title pg-title-section" id="' . $p . '_look_drawer_end_title">' . h(lang('New shift')) . '</h2>' . $close . '</div>'
+        . '<div class="drawer-body">'
+        . '<div class="row g-4">'
+        . '<div class="col-12"><label class="pg-field-label" for="' . $p . '_look_drawer_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="' . $p . '_look_drawer_name" value="' . h(lang('Saturday stall')) . '"></div>'
+        . '<div class="col-6"><label class="pg-field-label" for="' . $p . '_look_drawer_day">' . h(lang('Day')) . '</label><input type="date" class="pg-input" id="' . $p . '_look_drawer_day" value="2026-12-19"></div>'
+        . '<div class="col-6"><label class="pg-field-label" for="' . $p . '_look_drawer_start">' . h(lang('Starts')) . '</label><input type="time" class="pg-input" id="' . $p . '_look_drawer_start" value="10:00"></div>'
+        . '<div class="col-12"><label class="pg-field-label" for="' . $p . '_look_drawer_place">' . h(lang('Place')) . '</label><select class="pg-input" id="' . $p . '_look_drawer_place"><option>' . h(lang('Market square')) . '</option></select></div>'
+        . '<div class="col-12"><label class="pg-field-label" for="' . $p . '_look_drawer_people">' . h(lang('People needed')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label><input type="number" class="pg-input" id="' . $p . '_look_drawer_people" min="1" value="4"></div>'
+        . '<div class="col-12"><div class="d-flex align-items-center gap-4 pt-4 border-top"><div class="flex-grow-1 min-w-0">'
+        . '<label class="pg-list-row-title d-block" for="' . $p . '_look_drawer_pick">' . h(lang('Volunteers pick it themselves')) . '</label>'
+        . '<div class="pg-text-meta">' . h(lang('Shown on the programme\'s page.')) . '</div></div>'
+        . '<input type="checkbox" class="pg-switch" id="' . $p . '_look_drawer_pick" checked></div></div>'
+        . '</div></div>'
+        . '<div class="drawer-footer"><span class="pg-text-meta me-auto">' . h(lang('Esc closes')) . '</span>' . $foot_end
+        . '<button type="button" class="pg-button pg-button-fill" data-bs-dismiss="drawer">' . h(lang('Add the shift')) . '</button></div>'
+        . '</dialog>';
+
+    $row = function ($id, $icon, $tone, $title, $text, $checked) use ($p) {
+        $id = $p . '_look_sheet_' . $id;
+
+        return '<div class="pg-list-row"><span class="pg-icon-tile ' . $tone . '" aria-hidden="true"><span class="bi ' . $icon . '"></span></span>'
+            . '<div class="pg-list-row-main"><label class="pg-list-row-title d-block" for="' . $id . '">' . h($title) . '</label><div class="pg-list-row-text">' . h($text) . '</div></div>'
+            . '<div class="pg-list-row-side"><input class="radio" type="radio" name="' . $p . '_look_sheet_way" id="' . $id . '"' . ($checked ? ' checked' : '') . '></div></div>';
+    };
+
+    $bottom = '<dialog class="drawer drawer-bottom pg-look-drawer-sheet" id="' . $p . '_look_drawer_bottom" aria-labelledby="' . $p . '_look_drawer_bottom_title">'
+        . '<div class="drawer-header"><h2 class="drawer-title pg-title-section" id="' . $p . '_look_drawer_bottom_title">' . h(lang('Print a label')) . '</h2>' . $close . '</div>'
+        . '<div class="drawer-body p-0">'
+        . $row('standard', 'bi-truck', 'pg-tone-blue', lang('Standard parcel'), lang('1 to 3 days'), true)
+        . $row('next', 'bi-lightning', 'pg-tone-teal', lang('Next day'), lang('Ordered before 14:00'), false)
+        . $row('point', 'bi-box-seam', 'pg-tone-amber', lang('Pick-up point'), lang('The buyer collects it'), false)
+        . '</div>'
+        . '<div class="drawer-footer">' . $foot_end . '<button type="button" class="pg-button pg-button-fill" data-bs-dismiss="drawer">' . h(lang('Print')) . '</button></div>'
+        . '</dialog>';
+
+    return array(
+        'id'      => 'drawer',
+        'title'   => lang('Drawer'),
+        'phone'   => true,
+        'classes' => array('dialog.drawer', '.drawer-end', '.drawer-bottom', 'data-bs-toggle="drawer"', 'data-bs-dismiss="drawer"', '.drawer-header', '.drawer-title', '.pg-title-section', '.pg-icon-button', '.drawer-body', '.drawer-footer', '.pg-button-ghost', '.pg-button-fill', '--pg-drawer-width', '--pg-drawer-height'),
+        'html'    => '<div class="pg-look-line">'
+            . '<button type="button" class="pg-button pg-button-quiet" data-bs-toggle="drawer" data-bs-target="#' . $p . '_look_drawer_end" aria-controls="' . $p . '_look_drawer_end">' . h(lang('Open a drawer')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet" data-bs-toggle="drawer" data-bs-target="#' . $p . '_look_drawer_bottom" aria-controls="' . $p . '_look_drawer_bottom">' . h(lang('Open a sheet from the bottom')) . '</button>'
+            . '</div>' . $end . $bottom
+            . '<p class="pg-text-meta">' . h(lang('Every drawer floats 12 px off the screen\'s edge (8 px on a phone) with the dialog\'s corner and the card\'s surface; a screen sets only its width or height. The head has no line, the body alone scrolls, the foot sits under a line: a hint at the left, Cancel before the filled main button.')) . '</p>',
+    );
 }
 
 /**

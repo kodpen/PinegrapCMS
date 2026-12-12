@@ -240,6 +240,33 @@ input.btn-check:disabled + .btn {
 .drawer-title {
   line-height: 1.5;
 }
+/* The panel's drawer: the card's surface, a 1 px line all round and the
+   sheet's shadow; the head without a line, the body the only part that
+   scrolls, the foot under a line with no fill of its own. The gap and the
+   corner are the unlayered variables at the end of this sheet. :where()
+   weighs nothing, so a screen's own rule wins wherever it stands. */
+:where(.drawer) {
+  background: linear-gradient(180deg, var(--pg-surface-1), var(--pg-surface-2));
+  border-color: var(--pg-border-color-translucent);
+  box-shadow: var(--pg-shadow-sheet);
+}
+:where(.drawer > .drawer-header) {
+  padding: 16px 12px 6px 20px;
+}
+:where(.drawer > .drawer-body) {
+  padding: 10px 20px 14px;
+}
+:where(.drawer > .drawer-footer) {
+  padding: 14px 20px;
+  background: none;
+  border-block-start: 1px solid var(--pg-border-color-translucent);
+}
+/* A sheet from the bottom clears the phone's home bar: its bottom gap adds
+   the safe area, and its height keeps clear of the top gap. */
+:where(.drawer.drawer-bottom) {
+  bottom: calc(var(--bs-drawer-inset) + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - var(--bs-drawer-inset) * 2 - env(safe-area-inset-bottom, 0px));
+}
 /* v5's dialog sizes on narrow screens: a large or extra large dialog
    falls back to the default width under its breakpoint, and on a phone
    every dialog that is not full screen spans it with a 0.5rem margin. */
@@ -5398,6 +5425,10 @@ a.link-top-row {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* The Drawer example's sheet from the bottom is as tall as its rows. */
+.pg-look-drawer-sheet {
+  --pg-drawer-height: auto;
 }
 .pg-look-example > p {
   margin: 0;
@@ -39107,18 +39138,29 @@ select.pg-list-table-field option.private {
   scrollbar-gutter: auto;
 }
 /* v6 declares the drawer's variables unlayered too: a drawer reads the
-   panel's --pg-drawer-* (bs6_switch_drawer_variables()), else v5's look,
-   flush with the screen edge and square. */
+   panel's --pg-drawer-* (bs6_switch_drawer_variables()), else the panel's
+   default: 12 px off the screen's edge (8 px under 576 px) on every side
+   it does not come from, with the dialog's 20 px corner on all four. */
 .drawer,
 .sm\:drawer,
 .md\:drawer,
 .lg\:drawer,
 .xl\:drawer,
 .\32 xl\:drawer {
-  --bs-drawer-inset: var(--pg-drawer-inset, 0px);
-  --bs-drawer-border-radius: var(--pg-drawer-border-radius, 0);
+  --bs-drawer-inset: var(--pg-drawer-inset, 12px);
+  --bs-drawer-border-radius: var(--pg-drawer-border-radius, var(--pg-radius-sheet));
   --bs-drawer-width: var(--pg-drawer-width, 400px);
   --bs-drawer-height: var(--pg-drawer-height, 30vh);
+}
+@media (max-width: 575.98px) {
+  .drawer,
+  .sm\:drawer,
+  .md\:drawer,
+  .lg\:drawer,
+  .xl\:drawer,
+  .\32 xl\:drawer {
+    --bs-drawer-inset: var(--pg-drawer-inset, 8px);
+  }
 }
 
 /* ==========================================================================
@@ -41338,25 +41380,14 @@ body.erp_aging .pg-report-table th[scope="row"] {
   }
 }
 
-/* The report settings: a 430 px drawer floating off the right edge with
-   the sheet's corners and shadow, sections split by a line instead of
-   cards, 34 px fields, the foot under a line. */
+/* The report settings: a 430 px drawer (the panel's default otherwise),
+   sections split by a line instead of cards, 34 px fields. */
 #report_settings {
   --pg-drawer-width: 430px;
-  background: linear-gradient(180deg, var(--pg-surface-1), var(--pg-surface-2));
-  border-color: var(--pg-border-color-translucent);
-  box-shadow: var(--pg-shadow-sheet);
-}
-@media (min-width: 576px) {
-  #report_settings {
-    --pg-drawer-inset: 12px;
-    --pg-drawer-border-radius: var(--pg-radius-sheet);
-  }
 }
 #report_settings > .drawer-header {
   display: flex;
   align-items: center;
-  padding: 16px 12px 8px 20px;
 }
 #report_settings > .drawer-body {
   gap: 0;
@@ -41482,8 +41513,6 @@ body.erp_aging .pg-report-table th[scope="row"] {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 14px 20px;
-  border-top: 1px solid var(--pg-border-color-translucent);
 }
 #report_settings > .drawer-footer > .pg-button-danger {
   margin-left: auto;
@@ -44152,25 +44181,11 @@ button.pg-var-chip:focus-visible {
   border-top: 1px solid var(--pg-border-color-translucent);
 }
 
-/* The drawers: 480 px floating off the right edge with the sheet's corners
-   and shadow (the report settings drawer's shape), sections split by a
-   line; on a phone a sheet from the bottom. */
+/* The drawers: 480 px (the panel's default otherwise), sections split by
+   a line; on a phone a sheet from the bottom. */
 .connections-drawer {
   --pg-drawer-width: 480px;
   --pg-drawer-height: 88vh;
-  background: linear-gradient(180deg, var(--pg-surface-1), var(--pg-surface-2));
-  border-color: var(--pg-border-color-translucent);
-  box-shadow: var(--pg-shadow-sheet);
-}
-@media (min-width: 576px) {
-  .connections-drawer {
-    --pg-drawer-inset: 12px;
-    --pg-drawer-border-radius: var(--pg-radius-sheet);
-  }
-}
-.connections-drawer.drawer-bottom {
-  border-start-start-radius: var(--pg-radius-sheet);
-  border-start-end-radius: var(--pg-radius-sheet);
 }
 .connections-drawer > .drawer-header {
   display: flex;
@@ -44191,8 +44206,6 @@ button.pg-var-chip:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--pg-border-color-translucent);
 }
 .connections-drawer .list-group-item {
   background: none;

@@ -5470,6 +5470,7 @@
     "Add the room with its photos and rate; it appears in the list as soon as you send it. Mark it featured from the room's Edit button.": "Odayı fotoğrafları ve fiyatıyla ekleyin; gönderdiğiniz anda listede görünür. Öne çıkarmak için odanın Düzenle düğmesini kullanın.",
     "Add the rule by hand": "Kuralı elle ekleyin",
     "Add the service with what it includes, its price and a photo; it appears in the list as soon as you send it. Mark it featured from its Edit button.": "Hizmeti kapsamı, fiyatı ve bir fotoğrafla ekleyin; gönderir göndermez listede görünür. Düzenle düğmesinden öne çıkan olarak işaretleyin.",
+    "Add the shift": "Vardiyayı ekle",
     "Add the show with its date, venue and ticket link; it appears in the tour dates as soon as you send it and moves to the past shows the day after.": "Konseri tarihi, mekânı ve bilet bağlantısıyla ekleyin; gönderdiğiniz anda turne tarihlerinde görünür, ertesi gün geçmiş konserlere geçer.",
     "Add the status webhook address the card shows in the {var:1} panel, so parcel statuses arrive as they change.": "Kartta görünen durum webhook adresini {var:1} paneline ekleyin; böylece kargo durumları değiştikçe gelir.",
     "Add the table's columns first: their names and what each holds.": "Önce tablonun sütunlarını ekleyin: adlarını ve her birinin ne tuttuğunu.",

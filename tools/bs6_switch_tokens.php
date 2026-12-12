@@ -221,10 +221,13 @@ function bs6_switch_token_bridge_block()
 	return BS6_SWITCH_BRIDGE_NOTE . "\n   read the panel's palette and Bootstrap 5's neutrals, so the panel keeps\n"
 		. "   its look until the tokens are tuned. */\n:root,\n[data-bs-theme] {\n" . implode("\n", $lines) . "\n}\n"
 		. "/* v6 keeps a scrollbar's gutter on the page even when nothing scrolls. */\n:root {\n  scrollbar-gutter: auto;\n}\n"
-		. "/* v6 declares the drawer's variables unlayered too: a drawer reads the\n   panel's --pg-drawer-* (bs6_switch_drawer_variables()), else v5's look,\n   flush with the screen edge and square. */\n"
+		. "/* v6 declares the drawer's variables unlayered too: a drawer reads the\n   panel's --pg-drawer-* (bs6_switch_drawer_variables()), else the panel's\n"
+		. "   default: 12 px off the screen's edge (8 px under 576 px) on every side\n   it does not come from, with the dialog's 20 px corner on all four. */\n"
 		. ".drawer,\n.sm\\:drawer,\n.md\\:drawer,\n.lg\\:drawer,\n.xl\\:drawer,\n.\\32 xl\\:drawer {\n"
-		. "  --bs-drawer-inset: var(--pg-drawer-inset, 0px);\n  --bs-drawer-border-radius: var(--pg-drawer-border-radius, 0);\n"
-		. "  --bs-drawer-width: var(--pg-drawer-width, 400px);\n  --bs-drawer-height: var(--pg-drawer-height, 30vh);\n}\n";
+		. "  --bs-drawer-inset: var(--pg-drawer-inset, 12px);\n  --bs-drawer-border-radius: var(--pg-drawer-border-radius, var(--pg-radius-sheet));\n"
+		. "  --bs-drawer-width: var(--pg-drawer-width, 400px);\n  --bs-drawer-height: var(--pg-drawer-height, 30vh);\n}\n"
+		. "@media (max-width: 575.98px) {\n  .drawer,\n  .sm\\:drawer,\n  .md\\:drawer,\n  .lg\\:drawer,\n  .xl\\:drawer,\n  .\\32 xl\\:drawer {\n"
+		. "    --bs-drawer-inset: var(--pg-drawer-inset, 8px);\n  }\n}\n";
 }
 
 /**
