@@ -140,3 +140,18 @@ function test_site_push_order_button_on_the_order_pages()
 	pg_assert_contains('pg_site_push_enabled()', $button, 'nothing while the switch is off');
 	pg_assert_contains('pg_site_push_watch_ready()', $button, 'nothing before the 11.0.229 step');
 }
+
+function test_site_push_text_language_falls_back_to_the_base_language()
+{
+	$known = function ($code) {
+		return in_array($code, array('en', 'tr', 'de'), true);
+	};
+
+	pg_assert_same('tr', pg_site_push_text_language('tr', $known), 'a language with its own file stays');
+	pg_assert_same('tr', pg_site_push_text_language('tr-TR', $known), 'a page marked tr-TR is told in Turkish, not in English');
+	pg_assert_same('de', pg_site_push_text_language('de-AT', $known), 'any region of a known language');
+	pg_assert_same('fr-CA', pg_site_push_text_language('fr-CA', $known), 'a language with no file is kept as it was');
+	pg_assert_same('', pg_site_push_text_language('', $known), 'no language: the site\'s');
+
+	pg_assert_contains('pg_site_push_text_language(', pg_test_function_source('pg_site_push_watchers'), 'every device notice (stock, order) is written in the language found');
+}

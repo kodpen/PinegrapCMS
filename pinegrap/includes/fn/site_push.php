@@ -353,6 +353,37 @@ function pg_site_push_language($value)
 }
 
 /**
+ * The language a device's notice (a stock notice, an order's moment) is
+ * written in, from the subscription's page language: the language itself
+ * when lang() has a file for it, else its base language when that has one
+ * (a page marked "tr-TR" is told in Turkish, not in English), else as it
+ * was. Pure but for the default check.
+ *
+ * @param string        $language  the subscription's language, or ''
+ * @param callable|null $known     function (code): bool, a language file
+ *                                 exists; null asks pg_lang_source()
+ * @return string
+ */
+function pg_site_push_text_language($language, $known = null)
+{
+    $language = (string) $language;
+
+    if (!is_callable($known)) {
+        $known = function ($code) {
+            return function_exists('pg_lang_source') && (pg_lang_source($code) !== null);
+        };
+    }
+
+    if (($language === '') || (strpos($language, '-') === false) || $known($language)) {
+        return $language;
+    }
+
+    $base = strtolower(substr($language, 0, strpos($language, '-')));
+
+    return $known($base) ? $base : $language;
+}
+
+/**
  * The subscription a post carries, checked, or the reason it is refused:
  * endpoint (not https or not a known service), keys. Pure.
  *
@@ -1731,8 +1762,9 @@ function pg_site_push_watch_take($kind, $record_id, $subscription_id, $bit, $las
 }
 
 /**
- * The subscriptions waiting for a record, with their language. Joined to the
- * subscription: a wait whose browser is gone reaches nobody.
+ * The subscriptions waiting for a record, with the language their notice is
+ * written in (pg_site_push_text_language()). Joined to the subscription: a
+ * wait whose browser is gone reaches nobody.
  *
  * @param int $kind
  * @param int $record_id
@@ -1744,11 +1776,19 @@ function pg_site_push_watchers($kind, $record_id)
         return array();
     }
 
-    return db_items("SELECT w.subscription_id, s.language
+    $rows = db_items("SELECT w.subscription_id, s.language
         FROM site_push_watch AS w
         INNER JOIN site_push_subscription AS s ON s.id = w.subscription_id
         WHERE w.kind = '" . (int) $kind . "' AND w.record_id = '" . (int) $record_id . "'
         ORDER BY w.subscription_id");
+
+    // The language the notice is written in: a regional page language
+    // ("tr-TR") has no file of its own and would be told in English.
+    foreach ($rows as $index => $row) {
+        $rows[$index]['language'] = pg_site_push_text_language((string) $row['language']);
+    }
+
+    return $rows;
 }
 
 /**
