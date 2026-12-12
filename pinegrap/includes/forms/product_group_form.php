@@ -545,9 +545,10 @@ function pg_product_group_form_products_card($form)
                                 return text.normalize ? text.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : text;
                             }
 
-                            // The name a search looks in.
+                            // What a search looks in: the ID / SKU and the name the
+                            // Product screen shows (the short description cell).
                             function rowText(row) {
-                                return fold($(row).children("td.chart_label").text());
+                                return fold($(row).children("td.chart_label").text() + " " + $(row).children("td.chart_label").next("td").text());
                             }
 
                             // Shows the rows the search and All / Chosen leave; a child
