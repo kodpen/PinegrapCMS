@@ -136,6 +136,13 @@ function pg_explorer_handle_office_preview($type, $request, $user)
         $answer['can_copy'] = !$office_erp && pg_explorer_office_copy_allowed($office_file);
     }
 
+    // A presentation the canvas saved, still holding those bytes, plays as
+    // the canvas says: only its kept document's play options, for every
+    // reader of the preview; any other .pptx gets null.
+    if ($office['kind'] === 'pptx') {
+        $answer['canvas_present'] = pg_image_editor_canvas_pptx_present((int) $office_file['id']);
+    }
+
     // A presentation opens in the Artifact Canvas (its design_file action)
     // for whoever may add a file to its folder, where the canvases are made;
     // the canvas reads the file's bytes from its address. One the canvas

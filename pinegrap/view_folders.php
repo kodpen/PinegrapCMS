@@ -15780,6 +15780,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                                 done((answer && answer.status === 'success') ? answer : null);
                             }, function () { done(null); });
                         },
+                        // A presentation the canvas saved plays as the
+                        // canvas says; any other has no play options.
+                        present: response.canvas_present || null,
                         // Edit in Artifact Canvas, for whoever may add a
                         // file to the presentation's folder.
                         editCanvas: (response.canvas && window.pgImageEditor) ? function () {
