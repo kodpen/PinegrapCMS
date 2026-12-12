@@ -100,6 +100,7 @@
 - chat-window-contrast.md: Panel chat page colours readable in both themes (own lines as a channel's, read ticks, current row, emoji tool, send button) and text and box sizes in rem
 - chat-window-keyboard.md: The panel chat page (chat_backend.src.js) from the keyboard: rows as buttons, focus back to the row after a talk, Escape for the emoji palette, focus kept across the 15 s list refresh
 - chat-window-send-and-unread.md: Panel chat send rules (body check before the row, 2000-character limit), header button names and sizes, close confirmation, closed tag, the unread count beside a talk
+- chosen-list-drag-order.md: A chosen list put in order by dragging or the arrow keys (ES12): Product group's Sorting in Chosen, the Featured view's places; how the order boxes are renumbered, what is posted
 - client-list-turkish-search.md: Turkish search of lists searched in the browser (the list table driver's browser mode): the rule of pgListTurkishMatch(), the fold of I, İ, ı and i [decision: decisions-made-product-10.md]
 - code-editor-escape-in-dialogs.md: Escape inside a code editor that sits in a dialog: an Escape the editor used (completion list, search panel, full window) stops at the editor; only a free one closes the dialog
 - code-field-keyboard-exit.md: Leaving a code field from the keyboard: Tab indents, Ctrl+M (Mac Shift+Alt+M) switches Tab to moving focus, the hint line under an editable field and its aria-describedby
