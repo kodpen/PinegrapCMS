@@ -2166,6 +2166,7 @@
     "Returns invoice {var:1}": "{var:1} faturasının iadesi",
     "Returns of a product rose": "Bir ürünün iadeleri arttı",
     "Returns rose on {var:1} products in the last 30 days": "Son 30 günde {var:1} üründe iadeler arttı",
+    "Returns rose on {var:1} product{suffix:1} in the last 30 days": "Son 30 günde {var:1} üründe iadeler arttı",
     "Returns to suppliers": "Tedarikçiye iadeler",
     "Returns to the version it had before the bundle, published again.": "Paketten önceki sürümüne döner, yeniden yayınlanır.",
     "Returns when we are closed": "Kapalıyken iade",

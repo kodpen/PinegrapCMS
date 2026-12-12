@@ -652,9 +652,31 @@ function pg_sales_watch_payment_methods(array $methods)
  */
 function pg_sales_watch_orders_sentence($label, array $result)
 {
+    $orders = (int) $result['orders'];
+    $hours = (int) $result['hours'];
+
     return lang(array(
-        'string' => '{var:1}: {var:2} orders in {var:3} hours, about {var:4} expected',
-        'vars'   => array($label, (int) $result['orders'], (int) $result['hours'], (int) round($result['expected'])),
+        'string' => '{var:1}: {var:2} order{suffix:1} in {var:3} hour{suffix:2}, about {var:4} expected',
+        'vars'   => array($label, $orders, $hours, (int) round($result['expected'])),
+        'suffix' => array(($orders === 1) ? '' : 's', ($hours === 1) ? '' : 's'),
+    ));
+}
+
+/**
+ * The payment-broken finding of the site as a sentence.
+ *
+ * @param array  $result  pg_sales_watch_judge_payment()
+ * @param string $methods pg_sales_watch_payment_methods()
+ * @return string
+ */
+function pg_sales_watch_payment_sentence(array $result, $methods)
+{
+    $hours = (int) $result['hours'];
+
+    return lang(array(
+        'string' => '{var:1}: {var:2} of {var:3} carts that reached payment were completed in {var:4} hour{suffix:1}, about {var:5} expected. Payment methods chosen: {var:6}.',
+        'vars'   => array(lang('Site'), (int) $result['completed'], (int) $result['carts'], $hours, (int) round($result['expected']), (string) $methods),
+        'suffix' => array(($hours === 1) ? '' : 's'),
     ));
 }
 
@@ -1024,10 +1046,7 @@ function pg_sales_watch_check($now)
                 }
             }
 
-            pg_ops_alert('payment_broken', lang(array(
-                'string' => '{var:1}: {var:2} of {var:3} carts that reached payment were completed in {var:4} hours, about {var:5} expected. Payment methods chosen: {var:6}.',
-                'vars'   => array(lang('Site'), (int) $result['completed'], (int) $result['carts'], (int) $result['hours'], (int) round($result['expected']), pg_sales_watch_payment_methods($chosen)),
-            )), 'site');
+            pg_ops_alert('payment_broken', pg_sales_watch_payment_sentence($result, pg_sales_watch_payment_methods($chosen)), 'site');
 
             $found['payment_broken'] = 'payment_broken';
         }
@@ -1358,11 +1377,18 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
     }
 
     $count = count($plan['told']);
-    $text = $plan['campaign']
-        ? lang(array('string' => 'Price drop on {var:1} products; a bulk price change?', 'vars' => array($count)))
-        : lang(array('string' => '{var:1} products sell well below their usual price in the last {var:2} hours', 'vars' => array($count, PG_SALES_WATCH_PRICE_HOURS)));
 
-    $text .= '. ' . implode('; ', $parts) . (($count > 3) ? '; …' : '') . '.';
+    // The verb agrees with the count, so one product has its own sentence.
+    if ($plan['campaign']) {
+        $text = lang(array('string' => 'Price drop on {var:1} products; a bulk price change?', 'vars' => array($count))) . ' ';
+    } elseif ($count === 1) {
+        $text = lang(array('string' => '{var:1} product sells well below its usual price in the last {var:2} hours', 'vars' => array($count, PG_SALES_WATCH_PRICE_HOURS))) . '. ';
+    } else {
+        $text = lang(array('string' => '{var:1} products sell well below their usual price in the last {var:2} hours', 'vars' => array($count, PG_SALES_WATCH_PRICE_HOURS))) . '. ';
+    }
+
+    // A question ends its own sentence, and an ellipsis takes no full stop.
+    $text .= implode('; ', $parts) . (($count > 3) ? '; …' : '.');
 
     if ($plan['close']) {
         $text .= ' ' . lang(array('string' => 'Taken off sale: {var:1}. Enabling a product again puts it back.', 'vars' => array(count($plan['close']))));
@@ -1371,6 +1397,21 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
     }
 
     return $text;
+}
+
+/**
+ * The name an alert gives a product: its Product Name (short_description),
+ * else its SKU (products.name). Pure.
+ *
+ * @param string      $sku   products.name
+ * @param string|null $short products.short_description
+ * @return string
+ */
+function pg_sales_watch_product_label($sku, $short)
+{
+    $short = trim((string) $short);
+
+    return ($short !== '') ? $short : trim((string) $sku);
 }
 
 /**
@@ -1511,8 +1552,8 @@ function pg_sales_watch_price_flagged($now, $share)
     // Only products on sale: one already off sale has nothing to stop.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name FROM products WHERE (id IN (" . $ids . ")) AND (enabled = '1')") as $row) {
-        $products[(int) $row['id']] = (string) $row['name'];
+    foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE (id IN (" . $ids . ")) AND (enabled = '1')") as $row) {
+        $products[(int) $row['id']] = pg_sales_watch_product_label($row['name'], $row['short_description']);
     }
 
     if (!$products) {
