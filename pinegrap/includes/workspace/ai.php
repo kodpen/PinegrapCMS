@@ -4730,10 +4730,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
     }
 
-    // Every page tool, the site's and the Console's: names such as
-    // design_details or find_components carry no page_ in front.
+    // Every page tool, the site's, the Console's and draw_picture: names
+    // such as design_details or find_components carry no page_ in front.
     if (($name === 'read_page') || (strpos($name, 'page_') === 0)
-        || (ws_design_ai() && in_array($name, array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names()), true))) {
+        || (ws_design_ai() && in_array($name, array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names(), array('draw_picture')), true))) {
         if (!ws_design_ai()) {
             return array('error' => 'Pages cannot be changed on this site.');
         }

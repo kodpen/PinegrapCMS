@@ -198,7 +198,8 @@
     var STARTS = [
         { key: 'fix', icon: 'bi-magic', label: 'start_fix', text: { selection: 'start_fix_selection', page: 'start_fix_page', site: 'start_fix_site' } },
         { key: 'page_details', icon: 'bi-card-text', label: 'start_page_details', text: { selection: 'start_page_details_page', page: 'start_page_details_page', site: 'start_page_details_site' } },
-        { key: 'design_details', icon: 'bi-gear', label: 'start_design_details', full: true, text: { selection: 'start_design_details_text', page: 'start_design_details_text', site: 'start_design_details_text' } }
+        { key: 'design_details', icon: 'bi-gear', label: 'start_design_details', full: true, text: { selection: 'start_design_details_text', page: 'start_design_details_text', site: 'start_design_details_text' } },
+        { key: 'picture', icon: 'bi-image', label: 'start_picture', text: { selection: 'start_picture_selection', page: 'start_picture_page', site: 'start_picture_page' } }
     ];
 
     // The rows this person is offered.
@@ -1398,6 +1399,120 @@
         drawList();
         setBusyDot();
         consoleSync();
+        picturesSync();
+    }
+
+    /* ------------------------------------------------------------------
+       A picture draw_picture made (board B4)
+       ------------------------------------------------------------------ */
+
+    // File id + version this page has drawn or is drawing: each is posted
+    // at most once, however often the list is drawn again.
+    var picturesStarted = {};
+
+    // The document drawn as the Artifact Canvas's Save draws an artboard,
+    // without opening it: a painter on the editor's prototype, as the
+    // Workspace draws an agent's canvas (workspace_canvas_picture.js).
+    function paintPicture(doc) {
+        var parts = window.PgImageEditor && window.PgImageEditor.parts;
+        var opened = parts ? parts.M.canvasOpenDoc(doc) : null;
+
+        if (!opened) {
+            return Promise.resolve(null);
+        }
+
+        var painter = Object.create(parts.Editor.prototype);
+
+        painter.doc = opened;
+        painter.pictures = {};
+        painter.textFonts = {};
+        painter.dataReads = {};
+        painter.dataAsked = {};
+        painter.dataBareDraw = true;
+        painter.layersDirty = true;
+        painter.renderView = function () { /* no stage to draw */ };
+
+        return painter.layersReady().then(function () {
+            return painter.drawArtboard();
+        });
+    }
+
+    // A picture the server left to a browser is drawn here once and its
+    // card shows it when the server has taken it.
+    function drawPicture(p) {
+        var pic = p.picture;
+        var key = pic.file_id + ':' + pic.version;
+
+        if (picturesStarted[key] || !pic.doc || !window.pgImageEditor || typeof window.pgImageEditor.load !== 'function') {
+            return;
+        }
+
+        picturesStarted[key] = true;
+
+        window.pgImageEditor.load().then(function () {
+            return paintPicture(pic.doc);
+        }).then(function (picture) {
+            return picture ? post('ai_picture_take', { file_id: pic.file_id, version: pic.version, picture: picture }) : null;
+        }).then(function (resp) {
+            if (resp) {
+                pictureDrawn(pic.file_id);
+            }
+        }).catch(function () {
+            // Opened in the Artifact Canvas it is drawn there all the same.
+        });
+    }
+
+    // Every card of the file shows its new pixels.
+    function pictureDrawn(fileId) {
+        var stamp = Date.now();
+
+        state.requests.forEach(function (r) {
+            (r.proposals || []).forEach(function (p) {
+                if (p.picture && p.picture.file_id === fileId) {
+                    p.picture.pending = false;
+                    p.picture.url = String(p.picture.url).split('?')[0] + '?v=' + stamp;
+                }
+            });
+        });
+        draw();
+    }
+
+    function picturesSync() {
+        state.requests.forEach(function (r) {
+            (r.proposals || []).forEach(function (p) {
+                if (p.picture && p.picture.pending) {
+                    drawPicture(p);
+                }
+            });
+        });
+    }
+
+    // "Edit in Artifact Canvas": the file opens with its layers; a save
+    // writes over it, so the proposal's address stays.
+    function editPicture(p) {
+        if (typeof window.openImageEditor !== 'function') {
+            toast(esc(t('canvas_missing')), 'error', 5000);
+            return;
+        }
+
+        window.openImageEditor({
+            fileId: p.picture.file_id,
+            fileName: p.picture.name,
+            onSaved: function () {
+                pictureDrawn(p.picture.file_id);
+            }
+        });
+    }
+
+    // "Draw again" writes the request into the box; nothing runs before Send.
+    function pictureAgain() {
+        if (!el.input) {
+            return;
+        }
+
+        el.input.value = t('picture_again');
+        el.input.dispatchEvent(new Event('input'));
+        el.input.focus();
     }
 
     /* ------------------------------------------------------------------
@@ -2097,9 +2212,51 @@
         return drawCheck({ check: p.browser });
     }
 
+    // A picture's proposal (board B4): the picture, its size, what it is
+    // made of and where it was saved, then Place, Edit in Artifact Canvas
+    // and Draw again.
+    function drawPictureCard(p) {
+        var pic = p.picture;
+        var made = pic.width + ' × ' + pic.height + (pic.base ? ' · ' + pic.base : '');
+        var html = '<div class="sd-ai-card" data-proposal="' + p.id + '">' +
+            '<div class="sd-ai-card-head"><span class="bi bi-image" aria-hidden="true"></span><span>' + esc(t('picture_for', { page: p.page_name || '' })) + '</span></div>' +
+            '<div class="sd-ai-card-pic" style="aspect-ratio: ' + (pic.width || 2) + ' / ' + (pic.height || 1) + '">' +
+            (pic.pending ? '<span class="sd-ai-card-pic-wait"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ' + esc(t('picture_drawing')) + '</span>'
+                : '<img src="' + esc(pic.url) + '" alt="" loading="lazy">') +
+            '</div>';
+
+        made += pic.texts ? (pic.base ? ', ' : ' · ') + (pic.texts === 1 ? t('picture_one_text') : t('picture_texts', { n: pic.texts })) : '';
+        html += '<ul class="sd-ai-card-lines">' +
+            '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(made) + '</span></li>' +
+            '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(t('picture_saved', { folder: pic.folder })) + '</span></li>' +
+            // Place applies the request's other changes of the page too.
+            (p.ops_count > 1 ? '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(p.ops_count === 2 ? t('picture_one_more') : t('picture_more', { n: p.ops_count - 1 })) + '</span></li>' : '') +
+            drawDetails(p) +
+            '</ul>';
+        html += drawWords(p) + drawCheck(p);
+
+        if (p.status === 'pending') {
+            html += '<div class="sd-ai-card-foot">' +
+                '<button type="button" class="sd-ai-btn-primary" data-act="apply">' + esc(t('place')) + '</button>' +
+                '<button type="button" class="sd-ai-btn-ghost" data-act="picture-edit">' + esc(t('picture_edit')) + '</button>' +
+                '<button type="button" class="sd-ai-quiet" data-act="picture-again">' + esc(t('picture_draw_again')) + '</button>' +
+                '</div>';
+        } else if (p.status === 'applied') {
+            html += '<div class="sd-ai-ok"><span class="bi bi-check2-circle" aria-hidden="true"></span> ' + esc(t('picture_placed')) + '</div>';
+        } else {
+            html += '<div class="sd-ai-muted">' + esc(p.status === 'dismissed' ? t('dismissed') : (p.status === 'stale' ? t('stale') : (p.status === 'reverted' ? t('reverted') : p.status))) + '</div>';
+        }
+
+        return html + '</div>';
+    }
+
     // One page's proposal (board B3): the count and the page in the head,
     // a line a change, the words it changes, then Apply and Dismiss.
     function drawProposal(p, req) {
+        if (p.picture) {
+            return drawPictureCard(p);
+        }
+
         var n = p.ops_count || 0;
         var page = p.page_name || (bridge().page() ? bridge().page().page_name : '');
         var head = page ? (n === 1 ? t('one_change_on', { page: page }) : t('changes_on', { n: n, page: page })) : (n === 1 ? t('one_change') : t('changes', { n: n }));
@@ -2350,7 +2507,7 @@
         }
         var reqEl = btn.closest('[data-request]');
 
-        if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all' || act === 'check')) {
+        if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all' || act === 'check' || act === 'picture-edit' || act === 'picture-again')) {
             var proposal = findProposal(parseInt(propEl.getAttribute('data-proposal'), 10));
 
             if (!proposal) {
@@ -2364,6 +2521,10 @@
                 openPage(proposal);
             } else if (act === 'check') {
                 browserCheck(proposal);
+            } else if (act === 'picture-edit') {
+                editPicture(proposal);
+            } else if (act === 'picture-again') {
+                pictureAgain();
             } else if (act === 'apply') {
                 btn.disabled = true;
                 (inSet(proposal) && proposal.page_id !== state.pageId ? applyToPage(proposal) : apply(proposal)).then(function () { btn.disabled = false; });

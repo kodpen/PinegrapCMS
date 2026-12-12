@@ -8765,6 +8765,11 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-card-lines li { display: flex; gap: 7px; min-width: 0; }
 .sd-ai-card-lines li > .bi { flex: none; font-size: 6px; margin-top: 7px; color: var(--sd-text-muted); }
 .sd-ai-card-lines li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+/* A picture draw_picture made (board B4): the picture at its own shape,
+   at most 160 px high, a quiet line while a browser draws it. */
+.sd-ai-card-pic { display: flex; align-items: center; justify-content: center; max-height: 160px; margin: 0 12px 8px; border-radius: 10px; overflow: hidden; background: var(--sd-raised-bg); }
+.sd-ai-card-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sd-ai-card-pic-wait { display: inline-flex; align-items: center; gap: 6px; padding: 12px; font-size: 11.5px; color: var(--sd-text-muted); }
 .sd-ai-card-val { display: block; color: var(--sd-text-muted); font-size: 11px; }
 .sd-ai-card .sd-ai-word, .sd-ai-card .sd-ai-warn, .sd-ai-card .sd-ai-ok, .sd-ai-card > .sd-ai-muted, .sd-ai-card > .sd-ai-link { margin-left: 12px; margin-right: 12px; }
 .sd-ai-card > .sd-ai-ok, .sd-ai-card > .sd-ai-muted { margin-bottom: 8px; }

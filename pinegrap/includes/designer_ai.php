@@ -60,6 +60,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
 // Several finds and replacements in one call, and a ready part placed.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
 // The server's check of the page a proposal leaves.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_browser.php');
@@ -4390,6 +4391,9 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         // tried in a browser" on an open page proposal nobody checked yet.
         'browser'     => pg_design_ai_browser_present($steps['browser'] ?? null, (string) $row['status'], $component_id === 0),
         'browser_result' => pg_design_ai_browser_tool($steps['browser'] ?? null),
+        // A picture draw_picture made (board B4): its card has Place, Edit
+        // in Artifact Canvas and Draw again.
+        'picture'     => pg_design_ai_picture_present(is_array($ops) ? $ops : array()),
     );
 
     // A shared component: its name, the pages that show it, and the editor
@@ -5324,6 +5328,13 @@ function pg_design_ai_panel($sub, $request, $user)
 
             return array('status' => 'success', 'attachment' => pg_design_ai_attach_present($attached['attachments'])[0]);
 
+        // A picture draw_picture left to the browser, drawn on the card
+        // with the Artifact Canvas's renderer and posted once.
+        case 'ai_picture_take':
+            $taken = pg_design_ai_picture_take($user, (int) ($request['file_id'] ?? 0), (int) ($request['version'] ?? 0), $request['picture'] ?? '');
+
+            return $taken['ok'] ? array('status' => 'success') : $error($taken['error']);
+
         case 'ai_status':
             $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
 
@@ -5600,9 +5611,10 @@ function pg_design_ai_tools($row = null)
         ), array('page_id', 'node', 'where')),
     );
 
-    // A request asked in the Studio reads the Console it was asked with.
+    // A request asked in the Studio reads the Console it was asked with,
+    // and draws a picture into the design's folder for the person there.
     if (is_array($row) && pg_design_ai_is_design_request($row)) {
-        $tools = array_merge($tools, pg_design_ai_console_tools());
+        $tools = array_merge($tools, pg_design_ai_console_tools(), array(pg_design_ai_picture_tool()));
     }
 
     if (!is_array($row) || !pg_design_ai_is_site_request($row)) {
@@ -6093,7 +6105,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'There is no shared component ' . $component_id . '; list_pages names them (system widgets are not offered).');
         }
 
-        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component'), true)) {
+        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component', 'draw_picture'), true)) {
             return array('error' => $name . ' changes a whole page; a shared component takes page_set, page_replace, page_insert and page_remove. Nothing was changed.', 'nothing_changed' => true);
         }
     } else {
@@ -6205,7 +6217,31 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         }
     }
 
-    $op = pg_design_ai_tool_op($name, $args);
+    $drawn = null;
+
+    // The picture is drawn and saved in the design's folder now; the page
+    // changes only by the proposal that puts it in the place.
+    if ($name === 'draw_picture') {
+        if (!pg_design_ai_is_design_request($row)) {
+            return array('error' => 'draw_picture belongs to a request asked in the Page Design Studio. Nothing was drawn.', 'nothing_changed' => true);
+        }
+
+        $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args);
+
+        if (isset($drawn['error'])) {
+            return array('error' => $drawn['error'], 'nothing_changed' => true);
+        }
+
+        $attrs = array('src' => $drawn['url']);
+
+        if ($drawn['alt'] !== '') {
+            $attrs['alt'] = $drawn['alt'];
+        }
+
+        $op = array('op' => 'update', 'node' => $drawn['node'], 'attrs' => $attrs);
+    } else {
+        $op = pg_design_ai_tool_op($name, $args);
+    }
 
     if (isset($op['error'])) {
         return array('error' => $op['error']);
@@ -6241,6 +6277,11 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     $state['proposals']['pages'] = $kept;
 
     $out = array('ok' => true, 'done' => end($result['lines']));
+
+    if ($drawn) {
+        $out['picture'] = array('file' => $drawn['name'], 'folder' => $drawn['folder'], 'width' => $drawn['width'], 'height' => $drawn['height'], 'texts' => $drawn['texts']);
+        $out['note'] = 'The picture was saved in the design\'s folder; the proposal puts it in ' . $drawn['node'] . '. To change it, call draw_picture again.';
+    }
 
     // Another page somebody has open is proposed all the same: it is
     // applied once they are done with it.
@@ -7711,6 +7752,9 @@ function pg_design_ai_editor_config($user)
             'start_page_details_site' => lang('Write the details of each page of this design: a title and a description for search results, and what a shared link shows.'),
             'start_design_details'      => lang('Design details'),
             'start_design_details_text' => lang('Write this design\'s details: its name and the meta tags every page of it shares.'),
+            'start_picture'           => lang('Make a picture'),
+            'start_picture_selection' => lang('Make a picture for this element in the Artifact Canvas: use the attached picture and write the headline over it.'),
+            'start_picture_page'      => lang('Make a picture for the main picture of this page in the Artifact Canvas: use the attached picture and write the headline over it.'),
             'more'                => lang('More'),
             // Refusals, drawn as notes in the conversation.
             'none_ready'     => lang('No assistant is ready on this site.'),
@@ -7783,6 +7827,19 @@ function pg_design_ai_editor_config($user)
             'apply'          => lang('Apply'),
             'reapply'        => lang('Apply again'),
             'dismiss'        => lang('Dismiss'),
+            'place'          => lang('Place it'),
+            'picture_for'    => lang('Picture for {page}'),
+            'picture_drawing' => lang('Drawing the picture…'),
+            'picture_one_text' => lang('1 text layer'),
+            'picture_texts'  => lang('{n} text layers'),
+            'picture_saved'  => lang('Saved in “{folder}” as a canvas picture'),
+            'picture_one_more' => lang('and 1 more change of the page'),
+            'picture_more'   => lang('and {n} more changes of the page'),
+            'picture_edit'   => lang('Edit in Artifact Canvas'),
+            'picture_draw_again' => lang('Draw again'),
+            'picture_again'  => lang('Draw the picture again in another way.'),
+            'picture_placed' => lang('The picture was placed.'),
+            'canvas_missing' => lang('The Artifact Canvas is not loaded on this screen.'),
             // The browser check of a proposal (designer_ai_check.js).
             'check_now'      => lang('Check it now'),
             'checking'       => lang('Checking in the browser…'),
