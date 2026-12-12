@@ -339,3 +339,39 @@ function test_designer_publish_findings_split_ignored_and_fixed()
 	pg_assert_same('block', $got[3]);
 	pg_assert_same(1, $got[4]);
 }
+
+// The headings a missing H1 offers: in the page's order, at most three,
+// a heading item or a semantic h1-h6, the words read from its text or its
+// children, cut at 60 characters; an empty heading and one inside a shared
+// component are left out.
+function test_designer_publish_findings_headings_offered()
+{
+	$long = str_repeat('Long words ', 10);
+	$got = designer_publish_findings_test_eval('(function () {'
+		. ' var t = { _id: "r", type: "root", props: {}, children: ['
+		. '  { _id: "s1", type: "shared_ref", props: { sharedId: 4 }, children: [{ _id: "x", type: "content", props: { contentType: "heading", tag: "h2", text: "In a component" }, children: [] }] },'
+		. '  { _id: "e", type: "content", props: { contentType: "heading", tag: "h2", text: "  " }, children: [] },'
+		. '  { _id: "p", type: "content", props: { contentType: "heading", tag: "span", text: "Badge" }, children: [] },'
+		. '  { _id: "a", type: "content", props: { contentType: "heading", tag: "h3", text: "Summer <b>sale</b> &amp; more" }, children: [] },'
+		. '  { _id: "sec", type: "semantic", props: { tag: "section" }, children: ['
+		. '   { _id: "b", type: "semantic", props: { tag: "H4" }, children: [{ _id: "bt", type: "content", props: { contentType: "text", text: "How it works" }, children: [] }] },'
+		. '   { _id: "c", type: "content", props: { contentType: "heading", tag: "h4", text: ' . json_encode($long) . ' }, children: [] },'
+		. '   { _id: "d", type: "content", props: { contentType: "heading", tag: "h5", text: "Fourth" }, children: [] } ] } ] };'
+		. ' return [PgPublishFindings.headings(t), PgPublishFindings.headings(t, 5).length, PgPublishFindings.headings({ type: "root", children: [] }),'
+		. '  PgPublishFindings.headingLevel(t.children[3]), PgPublishFindings.headingLevel(t.children[2])];'
+		. '})()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('node' => 'a', 'text' => 'Summer sale & more', 'level' => 3), $got[0][0]);
+	pg_assert_same(array('node' => 'b', 'text' => 'How it works', 'level' => 4), $got[0][1]);
+	pg_assert_same('c', $got[0][2]['node']);
+	pg_assert_same(trim(substr($long, 0, 60)) . '…', $got[0][2]['text'], 'cut at 60 characters');
+	pg_assert_same(3, count($got[0]), 'at most three');
+	pg_assert_same(4, $got[1], 'the empty heading, the span and the component are left out');
+	pg_assert_same(array(), $got[2]);
+	pg_assert_same(3, $got[3]);
+	pg_assert_same(0, $got[4]);
+}

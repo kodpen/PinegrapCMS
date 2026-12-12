@@ -479,8 +479,86 @@ var PgPublishFindings = (function () {
         return out;
     }
 
+    var HEADING_CUT = 60;
+
+    // A heading's words as a reader sees them: tags dropped, the common
+    // entities read, the spaces folded.
+    function plainText(v) {
+        return str(v).replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')
+            .replace(/\s+/g, ' ').trim();
+    }
+
+    // The words under a node: its own text and its children's, in order.
+    function nodeText(n, depth) {
+        if (!isObject(n) || depth > 50 || n.type === 'shared_ref') {
+            return '';
+        }
+
+        var own = (n.type === 'content' && isObject(n.props)) ? plainText(n.props.text) : '';
+        var kids = list(n.children).map(function (c) { return nodeText(c, depth + 1); }).filter(function (t) { return t !== ''; });
+
+        return [own].concat(kids).filter(function (t) { return t !== ''; }).join(' ');
+    }
+
+    // The heading level of a node (1-6), 0 for none: a heading item
+    // (`content`, contentType heading) or a semantic h1-h6.
+    function headingLevel(n) {
+        if (!isObject(n) || !isObject(n.props)) {
+            return 0;
+        }
+
+        var tag = '';
+
+        if (n.type === 'content' && n.props.contentType === 'heading') {
+            tag = str(n.props.tag).toLowerCase();
+        } else if (n.type === 'semantic') {
+            tag = str(n.props.tag).toLowerCase();
+        }
+
+        return /^h[1-6]$/.test(tag) ? parseInt(tag.charAt(1), 10) : 0;
+    }
+
+    // The headings a missing H1 offers, in the page's order: { node, text,
+    // level }, at most `max` (3), the text cut at 60 characters. A heading
+    // with no words is left out, and a shared component is not walked: its
+    // tree is every page's.
+    function headings(tree, max) {
+        var limit = (typeof max === 'number' && max > 0) ? max : 3;
+        var out = [];
+
+        (function walk(n, depth) {
+            if (!isObject(n) || out.length >= limit || depth > 200 || n.type === 'shared_ref') {
+                return;
+            }
+
+            var level = headingLevel(n);
+
+            if (level) {
+                var words = nodeText(n, 0);
+
+                if (words !== '' && n._id !== undefined && n._id !== null && str(n._id) !== '') {
+                    out.push({
+                        node: str(n._id),
+                        text: words.length > HEADING_CUT ? words.slice(0, HEADING_CUT).trim() + '…' : words,
+                        level: level
+                    });
+                }
+
+                return;
+            }
+
+            list(n.children).forEach(function (c) { walk(c, depth + 1); });
+        })(tree, 0);
+
+        return out;
+    }
+
     return {
         groups: function () { return GROUPS.slice(); },
+        headings: headings,
+        headingLevel: headingLevel,
         action: action,
         canIgnore: canIgnore,
         ignored: ignored,
