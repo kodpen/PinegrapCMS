@@ -211,7 +211,9 @@ function mp_pricing_settings_is_default($rules)
  * scope: percent, fixed and rounding of every row, and on the account's row
  * the margin (the floor) and whether the robot sends: while it does, its
  * price goes out in place of the rules' (mp_repricer_send_price()), so
- * switching it to or from sending moves every price it set.
+ * switching it to or from sending moves every price it set. While it sends,
+ * Grow while winning's limit too: the robot's price is held under it at send
+ * time, so a lower limit moves the prices over it.
  *
  * @param array $rules
  * @return array
@@ -227,7 +229,8 @@ function mp_pricing_settings_price_keys($rules)
         $keys[$key] = (int) ($rule['percent'] ?? 0) . '|' . (int) ($rule['fixed'] ?? 0) . '|'
             . mp_pricing_rounding($rule['rounding'] ?? 'none')
             . (($scope === MP_PRICING_SCOPE_ACCOUNT) ? '|' . (int) ($rule['min_margin'] ?? MP_PRICING_DEFAULT_MARGIN)
-                . '|' . (((int) ($rule['robot'] ?? MP_PRICING_ROBOT_OFF) === MP_PRICING_ROBOT_ON) ? 'sends' : 'holds') : '');
+                . '|' . (((int) ($rule['robot'] ?? MP_PRICING_ROBOT_OFF) === MP_PRICING_ROBOT_ON)
+                    ? 'sends|' . (int) ($rule['grow_cap'] ?? 1000) : 'holds') : '');
     }
 
     ksort($keys);

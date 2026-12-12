@@ -100,7 +100,8 @@ function test_marketplace_pricing_settings_parse_refuses()
 
 // A save changes the prices when a price-moving figure of any rule changes,
 // a rule comes or goes, the margin moves or the robot starts or stops
-// sending; its step and limit and a brand's case do not.
+// sending, or Grow while winning's limit moves while it sends; its step,
+// its limit while Try first is on and a brand's case do not.
 function test_marketplace_pricing_settings_changed()
 {
 	$before = mp_pricing_settings_parse(marketplace_pricing_settings_test_post(array(
@@ -123,6 +124,15 @@ function test_marketplace_pricing_settings_changed()
 
 	pg_assert_true(mp_pricing_settings_changed($before, $sending), 'Try first switched off: the robot starts sending');
 	pg_assert_true(mp_pricing_settings_changed($sending, $before), 'Try first switched on: the rules\' price goes out again');
+	// While it sends, Grow while winning's limit holds the robot's price at
+	// send time (mp_repricer_bound()): a lower limit moves a price over it,
+	// which nothing else would send again.
+	$sending_capped = mp_pricing_settings_parse(marketplace_pricing_settings_test_post(array(
+		'pr_percent' => '5', 'pr_try' => '', 'pr_grow' => '5', 'pr_rule_scope' => array('b:Acme'), 'pr_rule_percent' => array('10'),
+	)), array())['rules'];
+
+	pg_assert_true(mp_pricing_settings_changed($sending, $sending_capped), 'the limit changed while the robot sends');
+
 	pg_assert_true(mp_pricing_settings_changed(array(), $before), 'rules where there were none');
 	pg_assert_true(mp_pricing_settings_changed($before, array()), 'every rule gone');
 
