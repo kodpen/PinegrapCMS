@@ -1560,6 +1560,7 @@
     "{var:1} is calling you": "{var:1} sizi arıyor",
     "{var:1} is calling you with video": "{var:1} sizi görüntülü arıyor",
     "{var:1} is committed to ensuring digital accessibility for people with disabilities. This statement applies to: {var:2}.": "{var:1}, engelli bireyler için dijital erişilebilirliği sağlamayı taahhüt eder. Bu beyan şunlar için geçerlidir: {var:2}.",
+    "{var:1} is connected": "{var:1} bağlandı",
     "{var:1} is connected.": "{var:1} bağlandı.",
     "{var:1} is connected. From now on you can sign in with {var:1} too.": "{var:1} bağlandı. Artık {var:1} ile de giriş yapabilirsiniz.",
     "{var:1} is connected; sending is off": "{var:1} bağlı; gönderim kapalı",

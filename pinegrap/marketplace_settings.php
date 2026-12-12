@@ -193,7 +193,9 @@ if ($_POST) {
 			// the first mapping mistake produces.
 			$liveform->add_notice(lang('Marketplace added. Test the connection, match some products, then switch it on.'));
 
-			header('Location: ' . $screen_url . '?account=' . $new_id);
+			// The flag draws the Connect window's last step on the account,
+			// which offers to switch it on when it can bring orders in.
+			header('Location: ' . $screen_url . '?account=' . $new_id . '&connected=1');
 
 			exit();
 
@@ -2163,6 +2165,12 @@ if (!$selected_id && $accounts) {
 
 $selected = $selected_id ? mp_account($selected_id) : null;
 
+// Right after Connect, the Connect window opens again on its last step: the
+// account was created paused, and where its marketplace brings orders in the
+// step offers to switch it on. Elsewhere the notice says what to do next.
+$mp_connected = ($mp_refused === '') && $selected && !empty($_GET['connected'])
+	&& pg_marketplace_offers_start_orders($selected, mp_can($selected['provider'], 'pull_orders'));
+
 $map_counts = array('all' => 0, 'errors' => 0, 'stale' => 0);
 
 $orders = array();
@@ -3135,8 +3143,25 @@ foreach ($providers as $key => $meta) {
 }
 
 echo '
-<dialog class="dialog" id="mp_new" aria-labelledby="mp_new_title">
-		<form method="post" action="marketplace_settings.php" autocomplete="off" class="d-contents disable_shortcut">
+<dialog class="dialog" id="mp_new" aria-labelledby="' . ($mp_connected ? 'mp_new_done_title' : 'mp_new_title') . '">'
+	. ($mp_connected ? '
+		<div class="d-contents" data-mp-done>
+			<div class="dialog-header">
+				<h5 class="dialog-title mp-name" id="mp_new_done_title"><i class="bi bi-check-circle me-3"></i>' . h(lang(array(
+					'string' => '{var:1} is connected',
+					'vars'   => array($selected['name'])
+				))) . '</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+			</div>
+			<div class="dialog-body">
+				<p class="mb-0">' . h(lang('Orders are not brought in yet.')) . '</p>
+			</div>
+			<div class="dialog-footer">
+				<button type="button" class="pg-button pg-button-ghost" data-bs-dismiss="dialog">' . h(lang('Later')) . '</button>
+				<button type="button" class="pg-button pg-button-fill" data-mp-start-orders>' . h(lang('Start bringing orders in')) . '</button>
+			</div>
+		</div>' : '') . '
+		<form method="post" action="marketplace_settings.php" autocomplete="off" class="' . ($mp_connected ? 'd-none' : 'd-contents') . ' disable_shortcut" data-mp-connect>
 			' . get_token_field() . '
 			<input type="hidden" name="mp_action" value="create">
 			<div class="dialog-header">
@@ -3681,9 +3706,84 @@ echo '
 
 	}
 
+	// The Connect window\'s last step, drawn right after Connect. Start
+	// bringing orders in turns on the drawer\'s own switch and saves the
+	// drawer, the one path that switches an account on. Later writes
+	// nothing; once the window has closed it shows the Connect form again.
+	var done = document.querySelector("[data-mp-done]");
+
+	if (done) {
+
+		var connectDialog = document.getElementById("mp_new");
+
+		// A reload shows the account, not this step again.
+		if (window.URL && window.history && history.replaceState) {
+
+			var address = new URL(location.href);
+
+			address.searchParams.delete("connected");
+
+			history.replaceState(null, "", address.toString());
+
+		}
+
+		pgUI.ready(function () {
+
+			pgUI.on(connectDialog, "dialog", "hidden", function () {
+
+				var form = connectDialog.querySelector("[data-mp-connect]");
+
+				done.remove();
+
+				form.classList.remove("d-none");
+				form.classList.add("d-contents");
+
+				connectDialog.setAttribute("aria-labelledby", "mp_new_title");
+
+			}, { once: true });
+
+		});
+
+		done.querySelector("[data-mp-start-orders]").addEventListener("click", function () {
+
+			var on = document.getElementById("edit_status");
+
+			if (!on || !on.form) {
+
+				return;
+
+			}
+
+			on.checked = true;
+
+			if (on.form.checkValidity()) {
+
+				this.disabled = true;
+
+				on.form.submit();
+
+				return;
+
+			}
+
+			// A box the browser refuses is shown in the drawer, with the
+			// switch already on.
+			pgUI.dialog.hide(connectDialog).then(function () {
+
+				pgUI.drawer.show(drawer);
+
+				on.form.reportValidity();
+
+			});
+
+		});
+
+	}
+
 	// A refused Connect or Save opens its form again, as it was posted; a
-	// link to the Pricing tab opens the drawer on it.
-	var refused = ' . json_encode($mp_refused === 'create' ? array('dialog', 'mp_new') : ((($mp_refused === 'update') || !empty($mp_open_pricing)) ? array('drawer', 'mp_drawer') : null)) . ';
+	// link to the Pricing tab opens the drawer on it; a new account opens
+	// the Connect window on its last step.
+	var refused = ' . json_encode(($mp_refused === 'create') || $mp_connected ? array('dialog', 'mp_new') : ((($mp_refused === 'update') || !empty($mp_open_pricing)) ? array('drawer', 'mp_drawer') : null)) . ';
 
 	if (refused) {
 

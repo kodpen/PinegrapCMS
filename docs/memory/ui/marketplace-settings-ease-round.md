@@ -1,6 +1,6 @@
 ---
 name: marketplace-settings-ease-round
-description: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, what is left
+description: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, Connect's start-orders step, what is left
 ---
 
 ## What stopped the job?
@@ -21,7 +21,13 @@ description: Ease round ER9 of the Marketplaces screen (#15039): what stopped sw
 ## What stays the same?
 - Every posted name and value: `tests/marketplace_settings_ease_round_test.php` pins the Connect dialog's and the drawer's names.
 
+## How does Connect offer to start orders?
+- A new account is still created paused; the default did not change. Connect redirects to `?account=<id>&connected=1`, and the Connect window opens again on its last step.
+- Where `pg_marketplace_offers_start_orders()` (`includes/fn/marketplace_status.php`: paused, `pull_orders` on, the connector has `pull_orders`) is true, the step says "Orders are not brought in yet." with "Start bringing orders in" (primary) and "Later".
+- "Start bringing orders in" ticks the drawer's "Switch this marketplace on" (`edit_status`) and submits the drawer's form: the account screen's own save, no second path. "Later" writes nothing; the paused account shows as before.
+- A marketplace without `pull_orders` gets no step: the drawer's "Orders are not brought in from … yet." line and the notice stay. The `connected` flag is dropped from the address once shown.
+- Owner and architect (2026-12-11): decision in channel poll 110, message 1731, "Duraklatılmış açılsın, pencere sorsun"; replaced the earlier "product question" line.
+
 ## What is left?
-- The Connect dialog still offers no way to switch orders on: a new account starts paused by design; changing that is a product question.
 - The Matched products card's header actions wrap onto three lines on a phone (`look-marketplace-ranks.md`).
 - The Pricing tab and the work cards were not part of this round.

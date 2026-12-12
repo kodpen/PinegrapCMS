@@ -108,6 +108,22 @@ function pg_marketplace_account_state($account)
     return (($account['status'] ?? '') === 'active') ? 'working' : 'paused';
 }
 
+/**
+ * Whether the Connect window's last step offers "Start bringing orders in":
+ * the account is still paused, its marketplace can bring orders in and its
+ * Bring orders in switch is on. Pure.
+ *
+ * @param array $account status, pull_orders
+ * @param bool $can_pull_orders mp_can($provider, 'pull_orders')
+ * @return bool
+ */
+function pg_marketplace_offers_start_orders($account, $can_pull_orders)
+{
+    return $can_pull_orders
+        && !empty($account['pull_orders'])
+        && (($account['status'] ?? '') === 'paused');
+}
+
 /* ---------------------------------------------------------------------------
    Readers
    --------------------------------------------------------------------------- */

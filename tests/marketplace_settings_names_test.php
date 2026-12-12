@@ -93,7 +93,10 @@ function test_marketplace_settings_dialogs_are_named_by_their_titles()
 {
 	$source = marketplace_settings_names_test_source();
 
-	pg_assert_contains('<dialog class="dialog" id="mp_new" aria-labelledby="mp_new_title">', $source);
+	// Named by the Connect form's title, or by the last step's while that
+	// is drawn.
+	pg_assert_contains('<dialog class="dialog" id="mp_new" aria-labelledby="\' . ($mp_connected ? \'mp_new_done_title\' : \'mp_new_title\') . \'">', $source);
+	pg_assert_contains('id="mp_new_done_title"', $source);
 	pg_assert_contains('<h5 class="dialog-title" id="mp_new_title">', $source);
 	pg_assert_contains('<dialog class="drawer drawer-end" id="mp_drawer" aria-labelledby="mp_drawer_title"', $source);
 	pg_assert_contains('<h5 class="drawer-title mp-name" id="mp_drawer_title">', $source);

@@ -2582,6 +2582,7 @@
     "Orders are collected at the counter between 10:00 and 18:00 on the day you choose.": "Siparişler seçtiğiniz gün 10:00 ile 18:00 arasında tezgâhtan teslim alınır.",
     "Orders are coming in and your task list is clear.": "Siparişler geliyor, görev listen de boş.",
     "Orders are not brought in from {var:1} yet.": "{var:1} üzerinden siparişler henüz içe aktarılmıyor.",
+    "Orders are not brought in yet.": "Siparişler henüz alınmıyor.",
     "Orders are read every five minutes. Register a webhook so {var:1} sends them as they happen.": "Siparişler beş dakikada bir okunuyor. {var:1} siparişleri gerçekleştikleri anda göndersin diye bir webhook kaydedin.",
     "Orders are running ahead of where they were yesterday.": "Siparişler dünkü seviyenin önünde gidiyor.",
     "Orders are running ahead of yesterday while {var:1} product sits out of stock.": "Siparişler dünün önünde giderken {var:1} ürün stoksuz duruyor.",
