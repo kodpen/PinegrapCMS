@@ -378,6 +378,45 @@ function pg_sw_widget_feature_off($region_type, $features = null)
     return empty($features[$feature]) ? $feature : '';
 }
 
+// System widget kinds that need something set up elsewhere, with what they
+// need. While it is missing the site draws them as nothing (the language
+// switcher's has_languages, Google Reviews without pg_grev_place()), as one
+// sentence (Booking: "No service can be booked online yet.") or with no
+// products (Order Form). The canvas badges them and the widget's panel says
+// so (_SD_WIDGET_SETUP in style_designer.src.js, the twin to keep in step).
+function pg_sw_widget_setups()
+{
+    return array(
+        'language_switcher' => 'languages',
+        'booking'           => 'booking',
+        'google_reviews'    => 'google_reviews',
+        'order_form'        => 'order_form_groups',
+    );
+}
+
+// What a widget kind still needs, '' when it is set up or needs nothing.
+// $setups: languages (a second language is active), booking (a service can be
+// booked online), google_reviews (key and Place ID set), each a bool, and
+// order_form_groups (the enabled product groups holding an enabled product,
+// pg_of_groups_with_products()). A state not given is not read as missing.
+// The order form's group is its own, else the page's stored one ($page_group),
+// as _render_system_widget_order_form() reads them: 'order_form_group' when
+// neither chooses one, 'order_form_products' when the group offers nothing.
+// The designer's twin: _sdWidgetSetupMissing().
+function pg_sw_widget_setup_missing($region_type, $cfg, $setups, $page_group = 0)
+{
+    $needs = pg_sw_widget_setups();
+    if (!is_string($region_type) || !isset($needs[$region_type])) return '';
+    $need = $needs[$region_type];
+    if (!is_array($setups) || !array_key_exists($need, $setups)) return '';
+    if ($need !== 'order_form_groups') return $setups[$need] ? '' : $need;
+
+    $group = (is_array($cfg) && isset($cfg['product_group_id'])) ? (int)$cfg['product_group_id'] : 0;
+    if ($group <= 0) $group = (int)$page_group;
+    if ($group <= 0) return 'order_form_group';
+    return in_array($group, array_map('intval', (array)$setups[$need]), true) ? '' : 'order_form_products';
+}
+
 // Where each feature is switched on in Site Settings, for the settings
 // categories in $may_open (the category keys the reader may open): feature =>
 // 'welcome.php#settings/<category>[/<card>]'. A feature whose category the
@@ -390,6 +429,10 @@ function pg_sw_feature_setting_links($may_open)
         'ecommerce'         => array('commerce', ''),
         'affiliate_program' => array('commerce', 'pgset-affiliate'),
         'erp'               => array('accounting', 'pgset-erp'),
+        // What pg_sw_widget_setups() needs is set up there too.
+        'languages'         => array('languages', 'pgset-languages'),
+        'booking'           => array('bookings', 'pgset-booking-services'),
+        'google_reviews'    => array('api', 'pgset-google-reviews'),
     );
     $may_open = is_array($may_open) ? $may_open : array();
     $links = array();

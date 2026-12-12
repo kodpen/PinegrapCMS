@@ -226,6 +226,28 @@ function _pg_of_products($group_id)
         ORDER BY products_groups_xref.sort_order, products.name");
 }
 
+// The enabled product groups that hold an enabled product: the groups whose
+// order form _pg_of_products() fills. The designer badges an order form whose
+// group is not one of them (pg_sw_widget_setup_missing()).
+function pg_of_groups_with_products()
+{
+    $ids = db_values(
+        "SELECT DISTINCT product_groups.id
+        FROM product_groups
+        INNER JOIN products_groups_xref ON products_groups_xref.product_group = product_groups.id
+        INNER JOIN products ON products.id = products_groups_xref.product
+        WHERE (product_groups.enabled = '1') AND (products.enabled = '1')");
+    return array_values(array_map('intval', is_array($ids) ? $ids : array()));
+}
+
+// The product group a page's order form row stores, 0 for none.
+function pg_of_page_group($page_id)
+{
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return 0;
+    return (int)db_value("SELECT product_group_id FROM order_form_pages WHERE page_id = '" . $page_id . "'");
+}
+
 // A recurring product's payment schedule, with the classic field names:
 // frequency, number of payments and, unless the gateway sets it, the start
 // date on the date-and-time control. The values come from the liveform; on a
