@@ -218,6 +218,34 @@ function pg_referral_refund_takes_back($value, $smallest)
 }
 
 /**
+ * Whether an order's buyer is the owner of a code (a referrer or an
+ * affiliate): the same account, the same contact, or the buyer's e-mail,
+ * folded (pg_referral_fold_email()), equal to the owner's account or contact
+ * e-mail. A zero id or an empty e-mail matches nothing. Pure.
+ *
+ * @param array $buyer user_id, contact_id, email
+ * @param array $owner user_id, contact_id, email (the account's),
+ *                     contact_email
+ * @return bool
+ */
+function pg_referral_is_self(array $buyer, array $owner)
+{
+    $user_id = (int) ($buyer['user_id'] ?? 0);
+    $contact_id = (int) ($buyer['contact_id'] ?? 0);
+    $email = pg_referral_fold_email($buyer['email'] ?? '');
+
+    if (($user_id > 0) && ($user_id === (int) ($owner['user_id'] ?? 0))) {
+        return true;
+    }
+
+    if (($contact_id > 0) && ($contact_id === (int) ($owner['contact_id'] ?? 0))) {
+        return true;
+    }
+
+    return ($email !== '') && in_array($email, array(pg_referral_fold_email($owner['email'] ?? ''), pg_referral_fold_email($owner['contact_email'] ?? '')), true);
+}
+
+/**
  * Every check a friend's completed order passes before its reward, in
  * order; the first that fails is returned, '' when all hold. Pure.
  *
@@ -254,14 +282,7 @@ function pg_referral_check(array $facts)
         return 'referrer';
     }
 
-    $buyer = (array) ($facts['buyer'] ?? array());
-    $buyer_email = pg_referral_fold_email($buyer['email'] ?? '');
-
-    if (
-        (((int) ($buyer['user_id'] ?? 0) > 0) && ((int) $buyer['user_id'] === (int) $referrer['user_id']))
-        || (((int) ($buyer['contact_id'] ?? 0) > 0) && ((int) $buyer['contact_id'] === (int) $referrer['contact_id']))
-        || (($buyer_email !== '') && in_array($buyer_email, array(pg_referral_fold_email($referrer['email'] ?? ''), pg_referral_fold_email($referrer['contact_email'] ?? '')), true))
-    ) {
+    if (pg_referral_is_self((array) ($facts['buyer'] ?? array()), $referrer)) {
         return 'self';
     }
 
