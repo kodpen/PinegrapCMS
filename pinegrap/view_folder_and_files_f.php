@@ -921,6 +921,10 @@ function pg_explorer_file_payload($file, $user)
         'editor' => pg_explorer_editor_name($file['user_username']),
         'url' => PATH . $file['name'],
         'can_edit' => $can_edit,
+        // The right-click menu's "Edit in Artifact Canvas" for a
+        // presentation, under the file window's rule
+        // (pg_explorer_office_canvas_door()).
+        'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !pg_files_include_erp_document(array($file['id'])),
         'edit_url' => PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . (int) $file['id']);
 }
 

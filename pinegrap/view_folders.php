@@ -8832,6 +8832,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 if (itemCanvasVideo(item)) {
                     html += menuItem(L.image_editor_icon, L.image_editor, 'image_editor', multi);
                 }
+                // A presentation opens as a design, as from its file window,
+                // for whoever may add a file to its folder (pptx_canvas).
+                if (item.pptx_canvas && !item.erp) {
+                    html += menuItem(L.image_editor_icon, L.image_editor, 'image_editor', multi);
+                }
                 if (item.is_image && item.can_edit) {
                     html += menuItem(L.image_editor_icon, L.image_editor, 'image_editor', multi);
                     // The editor opened on its export panel alone: format,
@@ -9258,7 +9263,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 }
                 break;
             case 'image_editor':
-                if (item && itemCanvasVideo(item)) { openVideoCanvasFor(item); } else if (item) { openImageEditorFor(item); }
+                if (item && item.pptx_canvas && !item.erp) { openDesignCanvasFor(item); } else if (item && itemCanvasVideo(item)) { openVideoCanvasFor(item); } else if (item) { openImageEditorFor(item); }
                 break;
             case 'image_export':
                 if (item) { openImageEditorFor(item, null, 'optimise'); }
@@ -15632,6 +15637,20 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 if (source.folder_id !== state.folderId) { exitAllFiles(source.folder_id); } else { reload(); }
             }
         }).catch(function () { toast(L.image_editor_missing, false); });
+    }
+
+    // The right-click menu's door for a presentation: the same door as its
+    // file window's, asked of the server without reading the file.
+    function openDesignCanvasFor(item) {
+        if (!window.pgImageEditor) { toast(L.image_editor_missing, false); return; }
+
+        api({ type: 'explorer_office_preview', id: item.id, canvas_door: 1 }, function (response) {
+            if (response && response.status === 'success' && response.canvas) {
+                openDesignCanvas(response.canvas);
+            } else {
+                toast((response && response.message) || L.request_failed, false);
+            }
+        }, function () { toast(L.request_failed, false); });
     }
 
     // The canvas a video opens on until the video says its own size.
