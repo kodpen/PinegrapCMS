@@ -60734,10 +60734,11 @@ const StyleDesigner = (function () {
     function fontPickerRow(n) {
         var cur = n.props.fontFamily || '';
         var activated = getActivatedFonts();
-        // 'Default' = clear the override → falls back to Bootstrap's
-        // --bs-body-font-family (system stack). Empty value distinguishes
-        // "no font set" from any real family name.
-        var opts = '<option value=""' + (cur ? '' : ' selected') + '>' + esc(_sdT('Default (Bootstrap)')) + '</option>';
+        // 'Default' = clear the override → falls back to the design's own
+        // body font (Bootstrap's --bs-body-font-family where it has
+        // Bootstrap). Empty value distinguishes "no font set" from any real
+        // family name.
+        var opts = '<option value=""' + (cur ? '' : ' selected') + '>' + esc(_sdUsesBootstrap() ? _sdT('Default (Bootstrap)') : _sdT('Default')) + '</option>';
         activated.forEach(function (fam) {
             opts += '<option value="' + esc(fam) + '"' + (fam === cur ? ' selected' : '') + '>' + esc(fam) + '</option>';
         });

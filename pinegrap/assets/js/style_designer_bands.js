@@ -272,7 +272,9 @@ StyleDesigner.definePart('bands', function (K) {
     // A change under way on handle `h`: the side, its value when it began
     // (as the band shows it: an automatic margin or a value off the scale
     // stays itself until a scale step is nearer), and the element's inline
-    // values to give back.
+    // values to give back. Escape is the change's first, a drag's or a
+    // key's alike: on the window, before the tour card's (document) takes
+    // it and the preview stayed on the canvas.
     function _bdBegin(h, how) {
         var el = S.host.el;
         var kind = h.getAttribute('data-k'), side = h.getAttribute('data-s');
@@ -286,6 +288,7 @@ StyleDesigner.definePart('bands', function (K) {
         S.live = { how: how, h: h, el: el, at: el, id: S.host.id, held: null, sibs: null, kind: kind, side: side, edge: h.getAttribute('data-e'), from: from, step: from, reach: 'one', keep: keep, scale: _bdScale(el), rtl: _bdRtl(el) };
         S.layer.classList.add('is-live');
         h.classList.add('is-on');
+        window.addEventListener('keydown', _bdEsc, true);
         return S.live;
     }
 
@@ -398,7 +401,6 @@ StyleDesigner.definePart('bands', function (K) {
         h.addEventListener('pointerup', up);
         h.addEventListener('pointercancel', up);
         h.addEventListener('lostpointercapture', up);
-        window.addEventListener('keydown', _bdEsc, true);
         _bdLabel(live.from.step, live.from.px, 'one', e.clientX - lr.left, e.clientY - lr.top);
     }
 
@@ -485,6 +487,7 @@ StyleDesigner.definePart('bands', function (K) {
         };
         S.layer.classList.add('is-live');
         S.col.classList.add('is-on');
+        window.addEventListener('keydown', _bdEsc, true);
         return S.live;
     }
 
@@ -553,7 +556,6 @@ StyleDesigner.definePart('bands', function (K) {
         h.addEventListener('pointerup', up);
         h.addEventListener('pointercancel', up);
         h.addEventListener('lostpointercapture', up);
-        window.addEventListener('keydown', _bdEsc, true);
         _bdPlace();
         _bdColLabel(live.from, e.clientX - lr.left, e.clientY - lr.top);
     }
