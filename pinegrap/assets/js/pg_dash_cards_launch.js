@@ -369,6 +369,8 @@
         var root = el("dialog", "drawer " + (phone ? "drawer-bottom" : "drawer-end"));
         root.id = "pg_dash_launch_summary";
         root.style.width = "min(480px,100%)";
+        // A sheet from the bottom on a phone: Bootstrap's 30vh showed one row of the steps.
+        root.style.setProperty("--pg-drawer-height", "88vh");
         root.setAttribute("aria-labelledby", "pg_dash_launch_summary_title");
 
         var header = el("div", "drawer-header");

@@ -10998,17 +10998,14 @@ html.pg-is-leaving * { cursor: progress !important; }
 /* ── The panels ───────────────────────────────────────────────────────────
    Wider than Bootstrap's default because a folder tree indents, and a tree that
    wraps is unreadable. Capped at the viewport so a narrow screen still shows
-   the page behind it. */
+   the page behind it: Bootstrap caps a drawer at the screen less its gaps.
+   The head, the title and the foot's line and padding are the panel's
+   drawer default. */
 .pg-perm-panel {
-  --pg-drawer-width: min(32rem, 100vw - 2rem);
+  --pg-drawer-width: 32rem;
 }
 .pg-perm-panel .drawer-header {
   align-items: center;
-  border-bottom: var(--pg-border-width) solid var(--pg-border-color-translucent);
-}
-.pg-perm-panel .drawer-title {
-  font-size: 1rem;
-  font-weight: 600;
 }
 .pg-perm-panel .drawer-body {
   display: flex;
@@ -11027,8 +11024,6 @@ html.pg-is-leaving * { cursor: progress !important; }
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-top: var(--pg-border-width) solid var(--pg-border-color-translucent);
   font-size: 0.75rem;
   color: var(--pg-fg-2);
 }
@@ -12507,7 +12502,9 @@ html.pg-is-leaving * { cursor: progress !important; }
   overflow-wrap: anywhere;
 }
 /* A band under a drawer's head that does not scroll: its tabs as the
-   segmented control. */
+   segmented control. It carries the line the head does not, and lines up
+   with the body's 20 px; a page drawer with tabs (an API application, a
+   privacy request) uses it too. */
 .pg-sm-drawer-bar {
   flex: 0 0 auto;
   padding: .75rem 1.25rem;
@@ -12575,7 +12572,7 @@ html.pg-is-leaving * { cursor: progress !important; }
   .pg-sm-drawer { width: 100%; }
   .pg-sm-drawer-head { padding-inline: .875rem; }
   .pg-sm-drawer-body { padding: 1rem .875rem; }
-  .pg-sm-drawer-bar { padding-inline: .875rem; }
+  .pg-sm-drawer .pg-sm-drawer-bar { padding-inline: .875rem; }
   .pg-sm-drawer-foot { padding-inline: .875rem; }
 }
 @media (prefers-reduced-motion: reduce) {

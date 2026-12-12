@@ -1337,9 +1337,9 @@ function _pg_privacy_request_drawer_frame($id, $title, $head, $tabs, $body, $foo
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            ' . (($tabs !== '') ? '<div class="px-5 pt-3 pb-3 border-bottom">' . $tabs . '</div>' : '') . '
+            ' . (($tabs !== '') ? '<div class="pg-sm-drawer-bar">' . $tabs . '</div>' : '') . '
             <div class="drawer-body flex-grow-1 overflow-auto">' . $messages . $body . '</div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>
+            <div class="drawer-footer d-flex align-items-center gap-3">' . $foot . '</div>
         </form>
     </dialog>';
 }

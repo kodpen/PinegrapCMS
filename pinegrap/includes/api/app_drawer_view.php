@@ -181,7 +181,7 @@ function api_app_drawer_view($parts) {
 		<input type="hidden" name="device_id" value="" id="d_device_id">
 		<input type="hidden" name="app_id" id="d_app_id" value="">
 
-		<div class="drawer-header pb-1 d-block">
+		<div class="drawer-header d-block">
 			<div class="d-flex align-items-start gap-3">
 				<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" id="d_tile" aria-hidden="true"><i class="bi bi-key" id="d_tile_icon"></i></span>
 				<div class="flex-grow-1 min-w-0">
@@ -193,7 +193,7 @@ function api_app_drawer_view($parts) {
 			</div>
 		</div>
 
-		<div class="px-5 pt-3"><div class="pg-seg pg-list-seg" role="tablist">
+		<div class="pg-sm-drawer-bar"><div class="pg-seg pg-list-seg" role="tablist">
 			<button class="pg-seg-item active" role="tab" data-bs-toggle="tab" data-bs-target="#d_general" type="button" id="d_general_label" aria-controls="d_general" aria-selected="true">' . lang('Overview') . '</button>
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_connect" type="button" id="d_connect_label" aria-controls="d_connect" aria-selected="false">' . lang('Connect') . '</button>
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_perms" type="button" id="d_perms_label" aria-controls="d_perms" aria-selected="false">' . lang('Permissions') . ' <span class="pg-seg-count" id="d_perms_count"></span></button>
@@ -263,7 +263,7 @@ function api_app_drawer_view($parts) {
 
 		</div>
 
-		<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">
+		<div class="drawer-footer d-flex align-items-center gap-3">
 			<a class="pg-text-meta fg-2 text-decoration-none" href="connections.php" id="d_foot_connections"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . lang('For the services the site reaches: Connections') . '</a>
 			<a class="pg-text-meta fg-2 text-decoration-none" href="api_docs.php" id="d_foot_docs" hidden><i class="bi bi-book me-1" aria-hidden="true"></i>' . lang('API Documentation') . '</a>
 			<span class="flex-grow-1"></span>

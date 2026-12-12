@@ -347,7 +347,7 @@ function pg_lte_drawer_html($row, $entry, $busy)
         ? '<span class="pg-pill pg-tone-teal">' . h(lang('All editable')) . '</span>'
         : '<span class="pg-pill pg-tone-amber">' . h(lang(array('string' => '{var:1} pages left', 'vars' => array(pg_format_number($row['left'], 0))))) . '</span>';
     return '
-    <dialog class="drawer drawer-end" id="ltd_earlier" aria-labelledby="ltd_earlier_title" style="width:min(560px,100%)" data-open="1">
+    <dialog class="drawer drawer-end" id="ltd_earlier" aria-labelledby="ltd_earlier_title" style="width:min(560px,100%);--pg-drawer-height:88vh" data-open="1">
         <div class="d-flex flex-column h-100">
             <div class="drawer-header"><div class="d-flex align-items-start gap-3 w-100">
                 <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-brush"></i></span>
@@ -360,7 +360,7 @@ function pg_lte_drawer_html($row, $entry, $busy)
                 <div class="pg-text-meta mb-3">' . h(lang('What converting the regions left on its pages would write. Nothing has been changed.')) . '</div>
                 ' . $body . '
             </div>
-            <div class="drawer-footer border-top p-5 d-flex flex-wrap align-items-center gap-3">' . $foot . '</div>
+            <div class="drawer-footer d-flex flex-wrap align-items-center gap-3">' . $foot . '</div>
         </div>
     </dialog>
 <script>
