@@ -9,7 +9,7 @@ description: The 'moves_money' route mark and its per-path form: no money move f
 
 ## Who is offered a marked route over MCP?
 - Never an OAuth connection (its `api_devices` row has `oauth_client_id > 0`), whichever app holds it, whatever was ticked: `pg_mcp_money_open($device)` is false, so `pg_mcp_routes_for(…, $money = false)` drops every marked route. It is then no tool, resource or prompt, on `mcp.php` and `mcp_compact.php` alike. Owner (2026-12-10), decisions list product part 202.
-- Called by name anyway (tools/call, or `tools_read`/`tools_write` on the compact address) it is refused as a tool result with `isError`: 403 `moves_money_closed`, "…the person does it in the site's panel.". `pg_mcp_money_tool_closed()` decides it: only a marked route the caller's scopes would cover; another name stays an unknown tool.
+- Called by name anyway (tools/call, or `tools_read`/`tools_write` on the compact address) it is refused as a tool result with `isError`: 403 `moves_money_closed`, "…the person does it in the site's panel.". `pg_mcp_closed_tool_refusal()` decides it (money or media refusal): only a marked route the caller's scopes would cover; another name stays an unknown tool.
 - An application key and a team devices session keep the marked routes: on the full list as any tool, on the compact list under their own name and refused through `tools_write` with `tool_moves_money` (`mcp-compact-list.md`).
 - A route marked `'makes_media'` (the voice message) is closed the same way, with its own code: `api-makes-media.md`.
 - Unchanged: the REST API answers a marked route to every caller its scope allows.
