@@ -41,6 +41,7 @@ function test_content_import_record_at_its_old_address_needs_no_redirect()
 	pg_assert_true(pg_import_redirect_is_own_url('Blog/Hello-World', '/cms/blog/hello-world', '/cms/'), 'case ignored, below the site path');
 	pg_assert_true(!pg_import_redirect_is_own_url('2020/01/hello-world', '/blog/hello-world', '/'), 'a dated address moves');
 	pg_assert_true(!pg_import_redirect_is_own_url('blog/hello-world', '/blog?r=AB12CD', '/'), 'reference address');
+	pg_assert_true(!pg_import_redirect_is_own_url('blog', '/blog?r=AB12CD', '/'), 'the page of a reference address');
 	pg_assert_true(!pg_import_redirect_is_own_url('', '/blog/hello-world', '/'), 'no name');
 }
 

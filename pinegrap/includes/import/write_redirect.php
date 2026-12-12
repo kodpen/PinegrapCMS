@@ -146,6 +146,30 @@ function pg_import_redirect_is_own_address($name, $page_name)
 }
 
 /**
+ * Whether a redirect name is the address a record is shown at already: a
+ * post at /blog/hello-world/ that became a record shown at
+ * /blog/hello-world needs no redirect, and the short link rules would
+ * refuse it as one that sends visitors to its own address. Letter case is
+ * ignored. Pure but for the short link rules' file.
+ *
+ * @param string $name pg_import_redirect_name()
+ * @param string $url  pg_import_redirect_record_url()
+ * @param string $base the site's path (PATH)
+ * @return bool
+ */
+function pg_import_redirect_is_own_url($name, $url, $base = '/')
+{
+    // A ?r= address is not the path alone.
+    if (strpos((string) $url, '?') !== false) {
+        return false;
+    }
+
+    $path = pg_short_link_url_name((string) $url, '', (string) $base, array());
+
+    return ($path !== null) && pg_import_redirect_is_own_address($name, $path);
+}
+
+/**
  * A record's address on the page that shows it, from the host's root under
  * the site's path: a short link's /x address is read from the host's root,
  * so a site installed at /cms/ needs /cms/ in front. Pure.
@@ -274,8 +298,13 @@ function pg_import_redirect_after($import, $item, $item_id)
     foreach ($addresses as $index => $address) {
         $name = pg_import_redirect_name($address);
 
-        // The page made under its old address answers there itself.
+        // The page made under its old address answers there itself, as does
+        // a record shown at its old address.
         if (($page_name !== '') && pg_import_redirect_is_own_address($name, $page_name)) {
+            continue;
+        }
+
+        if (($destination['destination_type'] === 'url') && pg_import_redirect_is_own_url($name, $destination['url'], defined('PATH') ? PATH : '/')) {
             continue;
         }
 
