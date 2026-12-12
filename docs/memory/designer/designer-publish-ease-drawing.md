@@ -11,7 +11,7 @@ description: The drawing of the Publish sheet made easier (plan designer-publish
 ## Which values is the window drawn on?
 - The Page Design Studio's own, dark in both pictures, as the Assistant tab's drawing uses them: ground `#171b21`, raised `#1f242c` and `#262c36`, field `#11151a`, lines `#2a313b` and `#343c48`, text `#e8ebf0`, labels `#aab3bf`, quiet `#8c96a4`, accent `#5b9bff`, the filled button `#2563eb`, amber `#f5b54a`, green `#3ecf8e`, red `#ff6b6b`. Inter, 12 to 14 px.
 - The window: 560 px, `#1b2027`, 1 px line, radius 14. Cards and rows radius 10, buttons radius 8 and 28 px high (the main one 32 px), the menu radius 12.
-- Owner (2026-12-12), on a first drawing made outside these values: "1. modern değil, 2. si site tasarım diline çok aykırı bir dil olmuş. birde sayfaları karşılaştırma düğmelerini göremedim". That drawing is withdrawn; a step copies nothing from it.
+- Owner (2026-12-12), on a first drawing made outside these values: "1. modern değil, 2. si site tasarım diline çok aykırı bir dil olmuş. birde sayfaları karşılaştırma düğmelerini göremedim". That drawing is withdrawn; a step copies nothing from it. Shown this one, the same day: "bu şekilde onaylıyorum".
 
 ## Which board belongs to which step?
 - A: today's sheet, for the difference. Nothing of it is built.
