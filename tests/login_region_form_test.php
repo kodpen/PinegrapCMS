@@ -225,3 +225,43 @@ function test_login_region_delete_logs_the_stored_name()
 	pg_assert_false(strpos($delete, "\$_POST['name']") !== false, 'the posted name box is not what the log names');
 	pg_assert_contains('SELECT name FROM login_regions WHERE id = ', $delete, 'the stored name is read before the row goes');
 }
+
+// A page finds its login region by the text between <login> and </login>
+// after strip_tags(): a name holding a tag ("Members <b>") was saved, and no
+// page ever drew it.
+function test_login_region_name_must_survive_the_page_lookup()
+{
+	pg_assert_true(pg_login_region_name_drawable('members'), 'a plain name');
+	pg_assert_true(pg_login_region_name_drawable('A & B'), 'an ampersand');
+	pg_assert_true(pg_login_region_name_drawable('2 < 3 > 1'), 'brackets that are no tag');
+	pg_assert_false(pg_login_region_name_drawable('Üye <giriş>'), 'a tag is cut by the lookup');
+	pg_assert_false(pg_login_region_name_drawable('a<b'), 'an opened tag is cut too');
+
+	$liveform = new class {
+		public $errors = array();
+
+		public function get_field_value($field)
+		{
+			return ($field === 'name') ? 'Members <b>' : '';
+		}
+
+		public function validate_required_field($field, $message)
+		{
+		}
+
+		public function check_field_error($field)
+		{
+			return isset($this->errors[$field]);
+		}
+
+		public function mark_error($field, $message)
+		{
+			$this->errors[$field] = $message;
+		}
+	};
+	pg_login_region_form_validate_name($liveform, null);
+	pg_assert_true(isset($liveform->errors['name']), 'the create and edit screens refuse it');
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/region_list.php');
+	pg_assert_contains('!pg_login_region_name_drawable($value)', $list, 'the list refuses it too');
+}
