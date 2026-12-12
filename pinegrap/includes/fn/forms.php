@@ -617,46 +617,41 @@ function select_page_type($page_type, $user)
     }
     // output the standard page type option
     $output .= '<option value="standard">' . lang('Standard') . '</option>';
-    $output_miscellaneous_options = '';
-    // if user is above a basic user role, then prepare system page types
-    if ($user['role'] < 3) {
-        $output_miscellaneous_options .= '<option value="change password"' . $change_password_status . '>' . lang('Change Password') . '</option>' . '<option value="set password"' . $set_password_status . '>' . lang('Set Password') . '</option>';
-    }
+    // Pages of the site itself, then the pages a visitor signs in, out and
+    // sets a password on: two groups, so a sign-in page is not looked for
+    // among the error and search pages. The rights are those of each type.
+    $output_site_options = '';
+    $output_sign_in_options = '';
     // if user is at least a manager or if they are able to create this type of page, then output the page type option
     if (($user['role'] < 3) || ($user['set_page_type_email_a_friend'] == true)) {
-        $output_miscellaneous_options .= '<option value="email a friend"' . $email_a_friend_status . '>' . lang('E-mail a Friend') . '</option>';
+        $output_site_options .= '<option value="email a friend"' . $email_a_friend_status . '>' . lang('E-mail a Friend') . '</option>';
     }
     // if user is above a basic user role, then output error page type option.
     if ($user['role'] < 3) {
-        $output_miscellaneous_options .= '<option value="error"' . $error_status . '>' . lang('Error') . '</option>';
+        $output_site_options .= '<option value="error"' . $error_status . '>' . lang('Error') . '</option>';
     }
     // If user is at least a manager or if they are able to create this type of page, then output the page type option.
     if (($user['role'] < 3) || ($user['set_page_type_folder_view'] == true)) {
-        $output_miscellaneous_options .= '<option value="folder view"' . $folder_view_status . '>' . lang('Folder View') . '</option>';
-    }
-    // If user is above a basic user role, then output more page type options.
-    if ($user['role'] < 3) {
-        $output_miscellaneous_options .= '<option value="forgot password"' . $forgot_password_status . '>' . lang('Forgot Password') . '</option>
-
-            <option value="login"' . $login_status . '>' . lang('Login') . '</option>
-
-            <option value="logout"' . $logout_status . '>' . lang('Logout') . '</option>';
+        $output_site_options .= '<option value="folder view"' . $folder_view_status . '>' . lang('Folder View') . '</option>';
     }
     // if user is at least a manager or if they are able to create this type of page, then output the page type option
     if (($user['role'] < 3) || ($user['set_page_type_photo_gallery'] == true)) {
-        $output_miscellaneous_options .= '<option value="photo gallery"' . $photo_gallery_status . '>' . lang('Photo Gallery') . '</option>';
+        $output_site_options .= '<option value="photo gallery"' . $photo_gallery_status . '>' . lang('Photo Gallery') . '</option>';
     }
-    // if user is above a basic user role, then prepare system page types
+    // The sign-in pages and the search results page are for staff only.
     if ($user['role'] < 3) {
-        $output_miscellaneous_options .= '<option value="search results"' . $search_results_status . '>' . lang('Search Results') . '</option>';
+        $output_site_options .= '<option value="search results"' . $search_results_status . '>' . lang('Search Results') . '</option>';
+        $output_sign_in_options .= '<option value="login"' . $login_status . '>' . lang('Login') . '</option>'
+            . '<option value="logout"' . $logout_status . '>' . lang('Logout') . '</option>'
+            . '<option value="forgot password"' . $forgot_password_status . '>' . lang('Forgot Password') . '</option>'
+            . '<option value="set password"' . $set_password_status . '>' . lang('Set Password') . '</option>'
+            . '<option value="change password"' . $change_password_status . '>' . lang('Change Password') . '</option>';
     }
-    // if there are miscellaneous page types to output then output them
-    if ($output_miscellaneous_options != '') {
-        $output .= '<optgroup label="' . lang('Miscellaneous') . '">
-
-                ' . $output_miscellaneous_options . '
-
-            </optgroup>';
+    if ($output_site_options != '') {
+        $output .= '<optgroup label="' . lang('Site Pages') . '">' . $output_site_options . '</optgroup>';
+    }
+    if ($output_sign_in_options != '') {
+        $output .= '<optgroup label="' . lang('Sign-In Pages') . '">' . $output_sign_in_options . '</optgroup>';
     }
     // if user is above a basic user role, then prepare system page types
     if ($user['role'] < 3) {

@@ -622,7 +622,7 @@ if (!$_POST) {
                     <div class="switch"><input class="" type="checkbox" id="nofollow" name="nofollow" value="1"' . $nofollow_checked . $nofollow_disabled . '></div>
                     <label class="" for="nofollow">' . lang('Do Not Follow Links on This Page (nofollow)') . '</label>
                 </div>
-                <div class="form-text ms-7">' . lang('Leave this off so that search engines keep discovering the items this page links to. Turn it on for a widget page whose links already appear on a page that is indexed.') . '</div>
+                ' . pg_page_form_seo_help('nofollow', lang('Leave off so search engines keep finding the pages this one links to.'), lang('Leave this off so that search engines keep discovering the items this page links to. Turn it on for a widget page whose links already appear on a page that is indexed.'), ' ms-7') . '
             </div>';
     }
 
@@ -654,19 +654,19 @@ if (!$_POST) {
                 <input type="hidden" name="seo_extras" value="1">
                 <label for="canonical_url" class="form-label">' . lang('Canonical Address') . '</label>
                 <input type="text" value="' . h($page_canonical_url) . '" name="canonical_url" id="canonical_url" class="form-control' . $canonical_invalid . '" maxlength="2000" placeholder="https://" autocomplete="off" spellcheck="false">
-                <div class="form-text">' . lang('Leave empty to use the address of this page. Fill it in when the page repeats another one, to name the address search engines should list instead: a full address starting with https://, or a path on this site such as /about-us. Products, posts and other items shown through this page keep their own address.') . '</div>
+                ' . pg_page_form_seo_help('canonical_url', lang('Leave empty to use this page\'s own address; fill it in when the page repeats another one.'), lang('Leave empty to use the address of this page. Fill it in when the page repeats another one, to name the address search engines should list instead: a full address starting with https://, or a path on this site such as /about-us. Products, posts and other items shown through this page keep their own address.'), '') . '
             </div>
             <div class="col-12 my-5" id="noarchive_row">
                 <div class="form-field">
                     <div class="switch"><input class="" type="checkbox" id="noarchive" name="noarchive" value="1"' . $noarchive_checked . '></div>
                     <label class="" for="noarchive">' . lang('Do Not Keep a Cached Copy (noarchive)') . '</label>
                 </div>
-                <div class="form-text">' . lang('Asks search engines not to keep or show a cached copy of the page. Like the snippet length, it is left out while the page is closed to search engines.') . '</div>
+                ' . pg_page_form_seo_help('noarchive', lang('Asks search engines not to show a cached copy of the page.'), lang('Asks search engines not to keep or show a cached copy of the page. Like the snippet length, it is left out while the page is closed to search engines.'), '') . '
             </div>
             <div class="col-12 md:col-6 mt-1 mb-3" id="max_snippet_row">
                 <label for="max_snippet" class="form-label">' . lang('Snippet Length (max-snippet)') . '</label>
                 <input type="number" value="' . h($page_max_snippet) . '" name="max_snippet" id="max_snippet" class="form-control' . $max_snippet_invalid . '" min="-1" max="' . pg_page_max_snippet_limit() . '" step="1">
-                <div class="form-text">' . lang('The most characters of text a search result may quote from the page. Leave empty to let the search engine decide; -1 is no limit, 0 is no text snippet.') . '</div>
+                ' . pg_page_form_seo_help('max_snippet', lang('How much text a search result may quote; empty lets the search engine decide.'), lang('The most characters of text a search result may quote from the page. Leave empty to let the search engine decide; -1 is no limit, 0 is no text snippet.'), '') . '
             </div>';
     }
 

@@ -24,6 +24,42 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The variables card of the custom form e-mails' subjects and bodies.
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/form_item_view_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
+/**
+ * The help under a Search Engine Optimization field on Create Page and Edit
+ * Page: one line, and the whole text folded under "How does this work?".
+ *
+ * @param string $id    the field's id; the line is "<id>_help"
+ * @param string $line  the one line, translated
+ * @param string $more  the whole text, translated
+ * @param string $class extra classes of both parts (the nofollow indent)
+ * @return string HTML
+ */
+function pg_page_form_seo_help($id, $line, $more, $class = '')
+{
+    return '<div class="form-text' . h($class) . '" id="' . h($id) . '_help">' . h($line) . '</div>'
+        . '<details class="mt-1' . h($class) . '">'
+        . '<summary class="pg-field-help">' . h(lang('How does this work?')) . '</summary>'
+        . '<div class="form-text mt-1">' . h($more) . '</div>'
+        . '</details>';
+}
+
+/**
+ * The heading of a named group of one page type's settings (Express Order's
+ * "Cart and Products"). It stands in the card's row between the type's rows,
+ * shown with them: change_page_type() toggles it by data-pg-type-group.
+ *
+ * @param string $type      the page type the group belongs to
+ * @param string $name      the group's name, translated
+ * @param string $page_type the type the form opens on
+ * @return string HTML
+ */
+function pg_page_form_type_group($type, $name, $page_type)
+{
+    return '<div class="col-12 mt-5 mb-1 pg-page-type-group' . (((string) $type === (string) $page_type) ? '' : ' d-none') . '" data-pg-type-group="' . h($type) . '">'
+        . '<h3 class="pg-title-status m-0">' . h($name) . '</h3></div>';
+}
 
 /**
  * The page type picker and the per-type option rows.
@@ -1340,6 +1376,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 <label for="catalog_detail_back_button_label" class="form-label">' . lang('Back Button Label') . '</label>
                 <input value="' . h($catalog_detail_properties['back_button_label'] ?? '') . '" type="text" name="catalog_detail_back_button_label" id="catalog_detail_back_button_label" maxlength="50" class="form-control" />
             </div>
+            ' . pg_page_form_type_group('express order', lang('Cart and Products'), $page_type) . '
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_shopping_cart_label_row_style . '" id="express_order_shopping_cart_label_row">
                 <label for="express_order_shopping_cart_label" class="form-label">' . lang('Shopping Cart Label') . '</label>
                 <input value="' . h($express_order_properties['shopping_cart_label'] ?? '') . '" type="text" name="express_order_shopping_cart_label" id="express_order_shopping_cart_label" maxlength="50" class="form-control" />
@@ -1365,6 +1402,15 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     </div>
                 </fieldset>
             </div>
+            <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_special_offer_code_label_row_style . '" id="express_order_special_offer_code_label_row">
+                <label for="express_order_special_offer_code_label" class="form-label">' . lang('Special Offer Code Label') . '</label>
+                <input value="' . h($express_order_properties['special_offer_code_label'] ?? '') . '" type="text" name="express_order_special_offer_code_label" id="express_order_special_offer_code_label" maxlength="50" class="form-control" />
+            </div>
+            <div class="col-12 sm:col-6 lg:col-8 my-3' . $express_order_special_offer_code_message_row_style . '" id="express_order_special_offer_code_message_row">
+                <label for="express_order_special_offer_code_message" class="form-label">' . lang('Special Offer Code Message') . '</label>
+                <input value="' . h($express_order_properties['special_offer_code_message'] ?? '') . '" type="text" name="express_order_special_offer_code_message" id="express_order_special_offer_code_message" maxlength="255" class="form-control" />
+            </div>
+            ' . pg_page_form_type_group('express order', lang('Checkout Fields'), $page_type) . '
             <div class="col-12 my-3' . $express_order_shipping_form_row_style . '" id="express_order_shipping_form_row">
                 <div class="form-field">
                     <div class="switch"><input value="1" id="express_order_shipping_form" name="express_order_shipping_form" class="" type="checkbox" role="switch" onclick="toggle_express_order_custom_shipping_form();show_or_hide_express_order_custom_billing_form();"' . $express_order_shipping_form_checked . '/></div>
@@ -1379,14 +1425,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                        <p class="mb-0">' . lang('When ready, click \'Save & Continue\' at the bottom of this screen to create the Custom Shipping Form.') . '</p>
                     </div>
                 </div>
-            </div>
-            <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_special_offer_code_label_row_style . '" id="express_order_special_offer_code_label_row">
-                <label for="express_order_special_offer_code_label" class="form-label">' . lang('Special Offer Code Label') . '</label>
-                <input value="' . h($express_order_properties['special_offer_code_label'] ?? '') . '" type="text" name="express_order_special_offer_code_label" id="express_order_special_offer_code_label" maxlength="50" class="form-control" />
-            </div>
-            <div class="col-12 sm:col-6 lg:col-8 my-3' . $express_order_special_offer_code_message_row_style . '" id="express_order_special_offer_code_message_row">
-                <label for="express_order_special_offer_code_message" class="form-label">' . lang('Special Offer Code Message') . '</label>
-                <input value="' . h($express_order_properties['special_offer_code_message'] ?? '') . '" type="text" name="express_order_special_offer_code_message" id="express_order_special_offer_code_message" maxlength="255" class="form-control" />
             </div>
             <div class="col-12 sm:col-6 my-3' . $express_order_custom_field_1_label_row_style . '" id="express_order_custom_field_1_label_row">
                 <div class="border-1 border p-3 my-3 rounded-4">
@@ -1445,6 +1483,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     </div>
                 </div>
             </div>
+            ' . pg_page_form_type_group('express order', lang('Payment and Account'), $page_type) . '
             <div class="col-12 my-3' . $express_order_auto_registration_row_style . '" id="express_order_auto_registration_row">
                 <div class="form-field">
                     <div class="switch"><input class="" type="checkbox" name="express_order_auto_registration" id="express_order_auto_registration" value="1"' . $express_order_auto_registration_checked . ' /></div>
@@ -1461,6 +1500,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 <label for="express_order_terms_page_id" class="form-label">' . lang('Terms Page') . '</label>
                 ' . pg_page_form_page_field('express_order_terms_page_id', ($express_order_properties['terms_page_id'] ?? ''), '', lang(array('string'=>'Select {var:1}','vars'=>array(lang('Page')) ))) . '
             </div>
+            ' . pg_page_form_type_group('express order', lang('Buttons'), $page_type) . '
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_update_button_label_row_style . '" id="express_order_update_button_label_row">
                 <label class="form-label" for="express_order_update_button_label">'. lang('Update Button Label') . '</label>
                 <input value="' . h($express_order_properties['update_button_label'] ?? '') . '" type="text" id="express_order_update_button_label" name="express_order_update_button_label" class="form-control" maxlength="50" >
@@ -1473,7 +1513,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         // If hooks are enabled and the user is a designer or administrator then output hook rows for PHP code.
         if ((defined('PHP_REGIONS') and PHP_REGIONS === true) && (USER_ROLE < 2)) {
             $output_ecommerce_page_type_properties .=
-                '<div class="col-12">
+                pg_page_form_type_group('express order', lang('Hook Code'), $page_type) . '<div class="col-12">
                     <div class="row">
                         <div class="col-12 lg:col-6 my-3' . $express_order_pre_save_hook_code_row_style . '" id="express_order_pre_save_hook_code_row">
                             <label class="form-label" for="express_order_pre_save_hook_code">' . lang('Pre-Save Hook Code') . '</label>
@@ -1488,7 +1528,8 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         }
 
         $output_ecommerce_page_type_properties .=
-            '<div class="col-12 lg:col-6 my-3' . $express_order_next_page_id_row_style . '" id="express_order_next_page_id_row">
+            pg_page_form_type_group('express order', lang('After the Order'), $page_type) . '
+            <div class="col-12 lg:col-6 my-3' . $express_order_next_page_id_row_style . '" id="express_order_next_page_id_row">
                 <label class="form-label" for="express_order_next_page_id">' . lang('Next Page') . '</label>
                 ' . pg_page_form_page_field('express_order_next_page_id', ($express_order_properties['next_page_id'] ?? ''), 'order receipt', lang(array('string'=>'Select {var:1}','vars'=>array(lang('Order Receipt Page')) ))) . '
             </div>
@@ -1589,6 +1630,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     </div> 
                 </div>
             </div>
+            ' . pg_page_form_type_group('shopping cart', lang('Cart and Products'), $page_type) . '
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_shopping_cart_label_row_style . '" id="shopping_cart_shopping_cart_label_row">
                 <label class="form-label" for="shopping_cart_shopping_cart_label">' . lang('Shopping Cart Label') . '</label>
                 <input value="' . h($shopping_cart_properties['shopping_cart_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_shopping_cart_label" name="shopping_cart_shopping_cart_label" maxlength="50"/>
@@ -1622,6 +1664,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 <label class="form-label" for="shopping_cart_special_offer_code_message">' . lang('Special Offer Code Message') . '</label>
                 <input value="' . h($shopping_cart_properties['special_offer_code_message'] ?? '') . '" type="text" class="form-control" id="shopping_cart_special_offer_code_message" name="shopping_cart_special_offer_code_message" maxlength="255"/>
             </div>
+            ' . pg_page_form_type_group('shopping cart', lang('Buttons'), $page_type) . '
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_update_button_label_row_style . '" id="shopping_cart_update_button_label_row">
                 <label class="form-label" for="shopping_cart_update_button_label">' . lang('Update Button Label') . '</label>
                 <input value="' . h($shopping_cart_properties['update_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_update_button_label" name="shopping_cart_update_button_label" maxlength="50"/>
@@ -1634,14 +1677,15 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         // If hooks are enabled and the user is a designer or administrator then output hook row for PHP code.
         if ((defined('PHP_REGIONS') and PHP_REGIONS === true) && (USER_ROLE < 2)) {
             $output_ecommerce_page_type_properties .=
-                '<div class="col-12 my-3' . $shopping_cart_hook_code_row_style . '" id="shopping_cart_hook_code_row">
+                pg_page_form_type_group('shopping cart', lang('Hook Code'), $page_type) . '<div class="col-12 my-3' . $shopping_cart_hook_code_row_style . '" id="shopping_cart_hook_code_row">
                     <label class="form-label" for="shopping_cart_hook_code">' . lang('Hook Code') . '</label>
                     <textarea id="shopping_cart_hook_code" name="shopping_cart_hook_code" class="form-control">' . h(($shopping_cart_properties['hook_code'] ?? '')) . '</textarea>
                 </div>';
         }
 
         $output_ecommerce_page_type_properties .=
-            '<div class="col-12 lg:col-6 my-3' . $shopping_cart_next_page_id_with_shipping_row_style . '" id="shopping_cart_next_page_id_with_shipping_row">
+            pg_page_form_type_group('shopping cart', lang('After the Cart'), $page_type) . '
+            <div class="col-12 lg:col-6 my-3' . $shopping_cart_next_page_id_with_shipping_row_style . '" id="shopping_cart_next_page_id_with_shipping_row">
                 <label class="form-label" for="shopping_cart_next_page_id_with_shipping">' . lang('Next Page') . ' (' . lang('with shipping') . ')</label>
                 ' . pg_page_form_page_field('shopping_cart_next_page_id_with_shipping', ($shopping_cart_properties['next_page_id_with_shipping'] ?? ''), array('shipping address and arrival', 'express order'), lang(array('string'=>'Select {var:1}','vars'=>array(lang('Shipping Address & Arrival or Express Order Page')) ))) . '
             </div>
@@ -2755,20 +2799,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </h2>
             <div class="card-body">
                 <div class="row">
-                    <div class="col-12 my-3' . $layout_type_row_style . '" id="layout_type_row">
-                        <fieldset>
-                            <legend class="form-label fs-md">' . lang('Layout Type') . '</legend>
-                            <div class="form-field">
-                                <input value="system" class="radio" type="radio" id="layout_type_system" name="layout_type"' . $layout_type_system_checked . '>
-                                <label class="" for="layout_type_system">'. lang('System') . '</label>
-                            </div>
-                            <div class="form-field">
-                                <input value="custom" class="radio" type="radio" id="layout_type_custom" name="layout_type"' . ($layout_type_custom_label_title !== '' ? ' aria-describedby="layout_type_custom_hint"' : '') . $layout_type_custom_option_disabled . $layout_type_custom_checked . '>
-                                <label class="' . trim($layout_type_custom_label_class) . '" for="layout_type_custom">'. lang('Custom') . '</label>
-                            </div>' . ($layout_type_custom_label_title !== '' ? '
-                            <div class="form-text" id="layout_type_custom_hint">' . $layout_type_custom_label_title . '</div>' : '') . '
-                        </fieldset>
-                    </div>
                     <div class="col-12 md:col-6 lg:col-4 my-3' . $email_a_friend_submit_button_label_row_style . '" id="email_a_friend_submit_button_label_row">
                         <label for="email_a_friend_submit_button_label" class="form-label">' . lang('Submit Button Label') . '</label>
                         <input value="' . h($email_a_friend_properties['submit_button_label'] ?? '') . '" type="text" name="email_a_friend_submit_button_label" id="email_a_friend_submit_button_label" placeholder="' . lang('Submit') . '"  class="form-control" maxlength="50"/>
@@ -2820,6 +2850,21 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     ' . $output_forms_page_type_properties . '
                     ' . $output_calendars_page_type_properties . '
                     ' . $output_affiliate_page_type_properties . '
+                    <div class="col-12 my-3' . $layout_type_row_style . '" id="layout_type_row">
+                        ' . pg_sub_fold(lang('Advanced'), lang('Layout Type') . ': ' . (($layout_type === 'custom') ? lang('Custom') : lang('System')), '
+                        <fieldset>
+                            <legend class="form-label fs-md">' . lang('Layout Type') . '</legend>
+                            <div class="form-field">
+                                <input value="system" class="radio" type="radio" id="layout_type_system" name="layout_type"' . $layout_type_system_checked . '>
+                                <label class="" for="layout_type_system">'. lang('System') . '</label>
+                            </div>
+                            <div class="form-field">
+                                <input value="custom" class="radio" type="radio" id="layout_type_custom" name="layout_type"' . ($layout_type_custom_label_title !== '' ? ' aria-describedby="layout_type_custom_hint"' : '') . $layout_type_custom_option_disabled . $layout_type_custom_checked . '>
+                                <label class="' . trim($layout_type_custom_label_class) . '" for="layout_type_custom">'. lang('Custom') . '</label>
+                            </div>' . ($layout_type_custom_label_title !== '' ? '
+                            <div class="form-text" id="layout_type_custom_hint">' . $layout_type_custom_label_title . '</div>' : '') . '
+                        </fieldset>', 'layout_type_fold', $layout_type === 'custom') . '
+                    </div>
                 </div>
             </div>
         </div>';
