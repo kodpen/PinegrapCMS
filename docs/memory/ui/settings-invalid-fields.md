@@ -9,7 +9,9 @@ description: A refused Site Settings save marks its fields by name; the dialog m
 - Why (#3026): pressing the footer Save while scrolled down showed nothing, and no field was marked or focused.
 
 ## And a settings page (settings_<key>.php)?
-- A refused save still redirects, but `screen.php` keeps what was posted in `$_SESSION['software']['pg_settings_typed'][key]` (`pg_settings_typed_values()`: by control name, `x[]` also as `x[0]`..., token, decoy and Save button left out). The next GET prints it once, without password and file controls (`pg_settings_typed_restorable()`), with the marked fields, to `pgSettingsRestore()` at DOM ready after the category scripts: values go back over the cards drawn from the database, changed boxes and lists fire `change`, marked fields get `pgFieldInvalid()` and the first is focused.
+- A refused save still redirects, but `screen.php` keeps what was posted in `$_SESSION['software']['pg_settings_typed'][key]` (`pg_settings_typed_values()`: by control name, `x[]` also as `x[0]`..., token, decoy and Save button left out).
+- The next GET prints it once, without password and file controls (`pg_settings_typed_restorable()`), with the marked fields, to `pgSettingsRestore()` at DOM ready after the category scripts: values go back over the cards drawn from the database, changed boxes and lists fire a native `change` (`dispatchEvent`, which jQuery handlers hear too), marked fields get `pgFieldInvalid()` and the first is focused.
 - Why: the page redrew every card from storage, so all other edits were lost and the refused field showed the old value, unmarked.
+- Why native: jQuery's `trigger('change')` reaches only jQuery handlers. The Backups card shows the chosen destination's fields from `addEventListener("change")`, so after a refused save with S3 chosen the bucket and key fields marked in error stayed hidden (bug hunt Backups, 2026-12-12).
 
 Related: docs/memory/ui/settings-invalid-vs-error.md, docs/memory/ui/inline-feedback-placement.md, docs/memory/ui/settings-modal-autofill-lock.md

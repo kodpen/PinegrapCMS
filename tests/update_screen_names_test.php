@@ -126,7 +126,7 @@ function test_backup_rows_name_their_backup_and_times_follow_the_user()
 function test_backup_row_badges_come_before_the_name()
 {
 	$source = update_screen_names_source('backups.php');
-	$cell = substr($source, strpos($source, "'name' => pg_list_cell("));
+	$cell = substr($source, strpos($source, "'name' => pg_list_cell_export(pg_list_cell("));
 	$cell = substr($cell, 0, strpos($cell, "'last_modified' =>"));
 
 	pg_assert_true(strpos($cell, "lang('Incomplete')") !== false, 'the cell carries the mark');

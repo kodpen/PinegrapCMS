@@ -23,4 +23,7 @@ module: list_table
 ## Where is it built?
 - `detailsSections()` in `assets/js/pg_list_table.js` (Node test `test_list_table_js_details_sections`) sorts the columns into the sections; `showDetails()` draws them (`.pg-list-table-details-title`, `-actions`, `-pictures`, `dl`, `-load`); the look is the `.pg-list-table-details` block of `backend.src.css` (`tests/look_list_screens_test.php`). A list needs nothing of its own to follow it.
 
+## Does a button in the panel ask before it posts?
+- Yes. The panel copies the cells' markup, so the handler `backend.src.js` binds to row buttons at page load never reaches a copy. `showDetails()` binds `detailsAsk()` to every copy with `data-confirm-content`: it asks through `pgConfirmClick()` (a `.no-submit` one is asked by the document's handler). Before, Delete in the Backup Manager's panel removed a backup unasked (bug hunt Backups, 2026-12-12; Node test `test_list_table_js_details_copy_asks_the_question`).
+
 Related: docs/memory/ui/list-table-layout.md
