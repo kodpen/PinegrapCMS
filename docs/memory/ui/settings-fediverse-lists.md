@@ -11,6 +11,7 @@ module: fediverse_settings_fold, activitypub_settings
 
 ## What do the lists show?
 - No table: followers, blocks and deliveries are `pg-list-row`s (`pg_fediverse_fold_*_row()`). Followers (newest 200), deliveries (`pg_ap_delivery_log()`, failures first, newest 50) show five, failed first (`pg_fediverse_fold_list_cut()`), then "Show all N" opening `pgset-fediverse-followers-all` / `-deliveries-all`. Lift and Try again carry `form=` for the drawer copies.
+- A delivery's title is its type and server: Create, Update, Delete, Accept; a reply written on the site (`<actor>/c/<id>#create`) reads as Create (`pg_ap_delivery_view()`; it showed the server alone, and the API's `type` was null).
 - A delivery's pill: Waiting grey, Sent teal, Failed rose (`pg_fediverse_fold_state_pill()`); its line "1 attempt" / "2 attempts". Blocks: uncapped, pill Account/Server, "Lift the block" (not `lang('Lift')`: that key is a real-estate feature, Turkish "Asansör"), the block form one line under them (danger, small, with its confirm).
 - The follow and queue times in a row are `get_absolute_time(… 'format' => 'plain_text')`: the default HTML `<time>` went through `h()` and showed as markup (bug hunt, 2026-11-29).
 

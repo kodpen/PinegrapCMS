@@ -862,8 +862,22 @@ function pg_ap_outbox_run($limit = 25, $now = null)
          ORDER BY next_at, id
          LIMIT " . max(1, (int) $limit));
 
+    // A server blocked after the delivery was queued gets nothing: the
+    // row is dropped, as the block drops what waits for it.
+    $blocked = array();
+
+    if ($rows && pg_schema_has('ap_blocks')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
+        $blocked = array_flip(pg_ap_delivery_blocked_ids($rows, pg_ap_blocks()));
+    }
+
     foreach ((array) $rows as $row) {
         $id = (int) $row['id'];
+
+        if (isset($blocked[$id])) {
+            db("DELETE FROM ap_outbox WHERE id = '$id' AND state = 'queued'");
+            continue;
+        }
 
         // Claimed by moving its time on, so a run that overlaps this one
         // does not post it twice.

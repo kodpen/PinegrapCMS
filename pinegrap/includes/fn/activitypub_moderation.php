@@ -140,14 +140,26 @@ function pg_ap_block_add($kind, $value)
     $block = array('kind' => $kind, 'value' => $value);
     $actors = pg_ap_block_actors($block, pg_ap_block_known_actors($block));
 
+    // A blocked account's own inbox, read before its follower row goes:
+    // what still waits or failed there (an Accept, a reply) is never sent.
+    if ($kind === 'actor') {
+        $follower = db_q("SELECT inbox FROM ap_followers WHERE actor_id = ?", array($value));
+        $follower = $follower ? mysqli_fetch_assoc($follower) : null;
+
+        if ($follower && ((string) $follower['inbox'] !== '')) {
+            db_q("DELETE FROM ap_outbox WHERE state != 'sent' AND inbox = ?", array((string) $follower['inbox']));
+        }
+    }
+
     foreach ($actors as $actor_id) {
         pg_ap_forget_actor($actor_id);
     }
 
-    // What is still queued for a blocked domain's inboxes is never sent.
+    // What waits or failed for a blocked domain's inboxes is never sent: a
+    // failed row left behind could be queued again by "Try again".
     if ($kind === 'domain') {
         $like = '%' . pg_ap_like_escape($value) . '%';
-        $result = db_q("SELECT id, inbox FROM ap_outbox WHERE state = 'queued' AND inbox LIKE ?", array($like));
+        $result = db_q("SELECT id, inbox FROM ap_outbox WHERE inbox != '' AND state != 'sent' AND inbox LIKE ?", array($like));
 
         if ($result) {
             while ($row = mysqli_fetch_assoc($result)) {
@@ -159,6 +171,33 @@ function pg_ap_block_add($kind, $value)
     }
 
     return array('ok' => true, 'value' => $value, 'actors' => count($actors));
+}
+
+/**
+ * The ids of the deliveries whose inbox a block covers: a server block and
+ * its subdomains. The delivery job drops them instead of posting them.
+ *
+ * @param array $rows   ap_outbox rows with id and inbox
+ * @param array $blocks pg_ap_blocks()
+ * @return int[] in the rows' order
+ */
+function pg_ap_delivery_blocked_ids($rows, $blocks)
+{
+    $ids = array();
+
+    if (!$blocks) {
+        return $ids;
+    }
+
+    foreach ((array) $rows as $row) {
+        $inbox = isset($row['inbox']) ? (string) $row['inbox'] : '';
+
+        if (($inbox !== '') && pg_ap_blocked($inbox, $blocks)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
 }
 
 /**

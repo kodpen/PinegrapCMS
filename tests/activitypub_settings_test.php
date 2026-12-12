@@ -111,6 +111,13 @@ function test_activitypub_settings_delivery_view()
 
 	pg_assert_same('Accept', $accept['type']);
 	pg_assert_true(!$accept['retry'], 'a sent row is not');
+
+	// A reply written on the site (pg_ap_local_reply_activity()) is a Create
+	// of its Note; it read as no type and showed the server alone.
+	$reply = pg_ap_delivery_view(array('activity_id' => 'https://blog.example/@news/c/41#create', 'inbox' => 'https://x.example/users/a/inbox', 'state' => 'queued'));
+
+	pg_assert_same('Create', $reply['type'], 'a site reply');
+	pg_assert_same('https://blog.example/@news/c/41', $reply['object'], 'its note');
 }
 
 function test_activitypub_settings_lookup()

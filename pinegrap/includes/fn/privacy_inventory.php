@@ -277,6 +277,10 @@ function pg_privacy_inventory()
         // Comments.
         'comments' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Comments on the site\'s pages', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('created_user_id', 'int')),
+        'ap_followers' => array('categories' => array('identity'), 'subjects' => array('visitor'),
+            'purpose' => 'Fediverse accounts that follow the site', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('actor_id', 'text')),
+        'ap_reactions' => array('categories' => array('identity'), 'subjects' => array('visitor'),
+            'purpose' => 'Likes and boosts from the Fediverse', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('actor_id', 'text')),
         'prototype_comments' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'Comments on design prototypes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'prototype_verdicts' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer'),

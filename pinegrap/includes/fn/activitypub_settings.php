@@ -166,7 +166,8 @@ function pg_ap_settings_stored()
  *
  * @param array $row ap_outbox: id, activity_id, inbox, attempts, next_at,
  *                   state, created_at
- * @return array id, type (Create, Update, Delete, Accept, …), object,
+ * @return array id, type (Create, Update, Delete, Accept, …; a site reply is
+ *               a Create of its Note), object,
  *               host, state, attempts, created_at, next_at, retry (bool)
  */
 function pg_ap_delivery_view($row)
@@ -180,6 +181,10 @@ function pg_ap_delivery_view($row)
     } elseif (strpos($activity_id, '#accepts/') !== false) {
         $type = 'Accept';
         $object = '';
+    } elseif (preg_match('~^(.+/c/\d+)#create$~', $activity_id, $match)) {
+        // A reply written on the site (pg_ap_local_reply_activity()).
+        $type = 'Create';
+        $object = $match[1];
     } else {
         $type = '';
         $object = '';

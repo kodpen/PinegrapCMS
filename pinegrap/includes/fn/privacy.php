@@ -948,6 +948,11 @@ function pg_privacy_erase_tables()
         // What a Fediverse account sent goes whole, as a block or a Delete
         // of the account removes it (_pg_privacy_erase_apply_remote_comments()).
         'remote_comments' => array('table' => 'comments', 'find' => array('remote_actor' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        // A Fediverse account that only follows the site or liked and
+        // boosted its posts has no comment: its follower row and reactions
+        // are found by themselves, or the erasure would leave them.
+        'ap_followers' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        'ap_reactions' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
         'consent_log' => array('find' => array('person_token' => 'tokens', 'user_id' => 'user_ids', 'contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'user_id'    => 0,
             'contact_id' => 0,
@@ -1251,6 +1256,8 @@ function pg_privacy_erase_labels()
         'prototype_verdicts'           => lang('Prototype approvals'),
         'prototype_link_approvers'     => lang('Prototype approvers'),
         'remote_comments'              => lang('Fediverse comments'),
+        'ap_followers'                 => lang('Fediverse follow'),
+        'ap_reactions'                 => lang('Fediverse likes and boosts'),
         'consent_log'                  => lang('Consents'),
         'ws_approval_guests'           => lang('Workspace approvals'),
         'ws_events'                    => lang('Customer visits'),
