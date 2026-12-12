@@ -813,3 +813,49 @@ setTimeout(function () {
 	pg_assert_same(array(), $result['other'], 'a refusal answered after another task was opened draws nothing');
 	pg_assert_same(array(7), $result['same'], 'on the task still shown it draws the page with the sentence');
 }
+
+// The day a date already holds pressed again (a day of the month, a quick
+// date, "No date" on an empty one): the picker closes and nothing is sent,
+// as a menu row of the value shown does; a time changed with it still saves.
+function test_workspace_task_read_same_day_saves_nothing()
+{
+	$parts = '';
+
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+		$parts .= workspace_task_read_test_function($name);
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = []; var closed = 0;
+function closePicker() { closed++; }
+function saveValue(ctx, key) { saved.push(key); }
+function quick(box) { return all(box, function (node) { return /\bws-tr-quick-chip\b/.test(node.className); }); }
+var start = new El("input"); var due = new El("input"); var remindTime = new El("input");
+var ctx = { h: h, drawer: { fields: { start: start, due: due, remind: { time: remindTime } } } };
+var box = new El("div");
+pickDate(ctx, box, "start");
+quick(box)[3].dispatchEvent(new Event("click"));
+var emptyAgain = { saved: saved.length, closed: closed };
+due.value = localToday();
+box = new El("div");
+pickDate(ctx, box, "due");
+quick(box)[0].dispatchEvent(new Event("click"));
+var sameDay = { saved: saved.length, closed: closed };
+box = new El("div");
+made = [];
+pickDate(ctx, box, "due");
+var time = made.filter(function (node) { return /ws-tr-time\b/.test(node.className) && node.tag === "input"; })[0];
+time.value = "09:15";
+quick(box)[0].dispatchEvent(new Event("click"));
+console.log(JSON.stringify({ emptyAgain: emptyAgain, sameDay: sameDay, withTime: saved, form: remindTime.value }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('saved' => 0, 'closed' => 1), $result['emptyAgain'], '"No date" on an empty date closes and saves nothing');
+	pg_assert_same(array('saved' => 0, 'closed' => 2), $result['sameDay'], 'the day the date holds closes and saves nothing');
+	pg_assert_same(array('due'), $result['withTime'], 'the same day with a time changed saves');
+	pg_assert_same('09:15', $result['form'], 'and writes the time');
+}

@@ -920,6 +920,13 @@
         var time = null;
 
         function choose(iso) {
+            // The day the field holds already, with no time changed beside
+            // it: nothing to save, as a menu row of the value shown does.
+            if ((iso === input.value) && !(iso && time && (time.value !== remind.time.value))) {
+                closePicker();
+                return;
+            }
+
             input.value = iso;
             h.dateShown(input);
             input.dispatchEvent(new Event('change'));
