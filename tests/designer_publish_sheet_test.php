@@ -160,9 +160,12 @@ function test_designer_publish_sheet_editor_wiring()
 	pg_assert_contains('StyleDesigner.publish({ button: _saveBtn });', $screen, 'the main button goes through publish');
 	pg_assert_contains('id="sdPublishSheet"', $screen, 'the sheet markup');
 	pg_assert_false(strpos($screen, 'data-sd-status') !== false, 'the publishing menu is gone from the toolbar');
-	foreach (array('page-draft', 'all-draft', 'publish', 'all') as $act) {
+	foreach (array('page-draft', 'all-draft', 'publish') as $act) {
 		pg_assert_contains('data-sdp-act="' . $act . '"', $screen, 'the sheet action ' . $act);
 	}
+	// "Select all" stands in the head of "Going on the site", drawn by the sheet.
+	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	pg_assert_contains("all.setAttribute('data-sdp-act', 'all');", $sheet, 'the sheet action all');
 }
 
 // After the save the sheet lists where each page ended up, from the
@@ -373,9 +376,39 @@ function test_designer_publish_sheet_version_wiring()
 
 	pg_assert_contains('bridge.version.publish(key, !!vrun.replace[key]', $sheet);
 	pg_assert_contains('setTimeout(versionsNext, 0)', $sheet, 'after the editor took the reply in');
-	pg_assert_contains("if (vrun && has(vrun.ask, r.key)) { list.appendChild(askEl(r)); return; }", $sheet, 'the ask in the row\'s place');
+	pg_assert_contains("if (vrun && has(vrun.ask, r.key)) { into.appendChild(askEl(r)); return; }", $sheet, 'the ask in the row\'s place');
 	pg_assert_contains("_sdPartCall('versions', 'publish', [key, replace])", $js);
 	pg_assert_contains("texts: { replace: _sdT('Replace anyway'), cancel: _sdT('Cancel') }", $js);
 	pg_assert_contains("(ver ? 'version' : (_pgExperimentHeld(p) ? 'held'", $js, 'a version is no held row; a plain bundle\'s draft stays held');
 	pg_assert_contains("(!_pgExperimentHeld(a) || _pgVersionDraft(a))", $js, 'the version\'s tab has Publish');
+}
+
+// The pick view: a card for every page going on the site (drafts,
+// scheduled, held and new version rows, changed and new pages), the pages
+// on the site that did not change folded into one line; one main button
+// and a "More" menu holding the actions that keep pages off the site.
+function test_designer_publish_sheet_pick_view()
+{
+	$got = designer_publish_sheet_test_eval('rows.concat([{ key: "n", name: "Fresh", state: "live", changed: true, fresh: true },'
+		. '{ key: "v", name: "about-copy", state: "version", changed: false }])'
+		. '.filter(PgDesignerPublish.going).map(function (r) { return r.key; })');
+
+	if ($got !== null) {
+		pg_assert_same(array('b', 'c', 'd', 'e', 'f', 'g', 'n', 'v'), $got, 'only the unchanged page on the site is folded');
+	}
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	foreach (array('going', 'still-n', 'still-1', 'show-all', 'show-less', 'chip-new', 'chip-version', 'publish-1', 'publish-n', 'see-them', 'count-none', 'count-1', 'count-n', 'count-held') as $k) {
+		pg_assert_contains("'" . $k . "'", $screen, 'the text ' . $k);
+	}
+	pg_assert_contains("'result-ready'    => lang('Ready to publish'),", $screen, 'the green result');
+	pg_assert_contains("'result-look'     => lang('{n} suggestions'),", $screen, 'the quiet link');
+	pg_assert_contains('data-sdp-more', $screen, 'the More menu');
+	pg_assert_contains('data-sdp-count', $screen, 'the head\'s line that counts');
+	pg_assert_false(strpos($screen, "The checked pages go on the site with one save.") !== false, 'the old sentence under the title goes');
+	pg_assert_contains('class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"', $screen, 'taking every page off the site in the danger colour');
+	pg_assert_false(strpos($screen, "lang('Publish selected')") !== false, 'one main button');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('fresh: !(p.page_id > 0),', $js, 'a never-saved page says New page');
 }

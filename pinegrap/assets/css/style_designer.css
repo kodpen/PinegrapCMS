@@ -8999,40 +8999,106 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-strip-draftshort .sd-tab.active .sd-tab-version-badge { border-color: var(--sd-accent); }
 #sd-ajax-save.sd-publish-draft { background: #373e47; border-color: #545d68; }
 #sd-ajax-save.sd-publish-draft:hover { background: #444c56; }
-/* The Publish sheet (pg_designer_publish.js): one row per page, its state
-   as a pill at the end. */
-.sd-publish-row { cursor: pointer; border-color: #30363d; }
-.sd-publish-row:has(input:disabled) { cursor: default; opacity: .65; }
-.sd-publish-state { font-weight: 500; border: 1px solid currentColor; background: transparent; }
-.sd-publish-state-live { color: #3fb950; }
-.sd-publish-state-draft { color: #8b949e; }
-.sd-publish-state-scheduled { color: #d29922; }
-.sd-publish-state-held { color: #a371f7; }
-/* When the name and the pill do not fit side by side, the row wraps and the
-   pill goes under the name, starting where the name starts: the box stands
-   in the row's start padding, on the first line, out of the flow. The pill's
-   text may break; the name is cut only when it is longer than the row. */
-.sd-publish-row { position: relative; flex-wrap: wrap; row-gap: .25rem; padding-inline-start: 2.5rem; }
-.sd-publish-row > .check { position: absolute; inset-inline-start: 1rem; top: .625rem; }
-.sd-publish-row > .sd-publish-state { max-width: 100%; white-space: normal; text-align: start; line-height: 1.3; }
-/* The Publish check: the sheet is wider for the findings; a checked row's
-   result at its end (Checking…, Ready, n to look at, n blocking) opens the
-   page's findings under it, in five groups of cards. On a narrow sheet the
-   result goes to a second line under the name. */
-#sdPublishSheet { --bs-dialog-width: 620px; }
-.sd-publish-dim { opacity: .6; }
-.sd-publish-brk { display: none; }
-.sd-publish-result { flex: none; display: inline-flex; align-items: center; gap: .375rem; height: 1.5rem; padding: 0 .5rem 0 .5625rem; border: 0; border-radius: 6px; font-size: .75rem; font-weight: 600; background: transparent; color: #8b949e; white-space: nowrap; }
-.sd-publish-result > .bi:last-child { font-size: .5625rem; opacity: .8; }
-.sd-publish-result.is-run { font-weight: 500; padding-inline-end: 0; }
-.sd-publish-result.is-run .spinner-border { width: .6875rem; height: .6875rem; border-width: 1.5px; }
-.sd-publish-result.is-ok { color: #56d364; background: rgba(63, 185, 80, .13); }
-.sd-publish-result.is-warn { color: #e3b341; background: rgba(210, 153, 34, .15); }
-.sd-publish-result.is-bad { color: #ff8a8a; background: rgba(255, 107, 107, .15); }
-.sd-publish-result.is-none { background: rgba(139, 148, 158, .12); }
-.sd-publish-result.is-open { box-shadow: inset 0 0 0 1px currentColor; }
-.sd-publish-result:focus-visible { outline: 2px solid #58a6ff; outline-offset: 1px; }
-.sd-publish-findings { padding: .25rem .875rem .75rem 2.75rem; background: #191c21; border-top: 1px solid #30363d; }
+/* The Publish sheet (pg_designer_publish.js), drawn on the Studio's own
+   values: a head with a tile and a line that counts, "Going on the site"
+   as cards (the box, the name, a state pill, "Compare"; the result on a
+   second line), the unchanged pages in one row that opens to plain rows,
+   a foot with "More" and the main button. */
+.sd-publish-sheet { --sdp-bg: #171b21; --sdp-rz: #1f242c; --sdp-rz2: #262c36; --sdp-in: #11151a; --sdp-ln: #2a313b; --sdp-ln2: #343c48;
+    --sdp-tx: #e8ebf0; --sdp-lb: #aab3bf; --sdp-mu: #8c96a4; --sdp-qi: #5d6673; --sdp-ac: #5b9bff; --sdp-acs: #2563eb;
+    --sdp-warn: #f5b54a; --sdp-ok: #3ecf8e; --sdp-dn: #ff6b6b;
+    --bs-dialog-width: 560px; background: #1b2027; color: var(--sdp-tx); border: 1px solid var(--sdp-ln2); border-radius: 14px;
+    box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .85); font-size: 12.5px; line-height: 1.45; }
+.sd-publish-head { display: flex; align-items: center; gap: 11px; padding: 14px 12px 10px 16px; }
+.sd-publish-tile { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 15px; color: var(--sdp-ac); background: rgba(91, 155, 255, .14); }
+.sd-publish-title { min-width: 0; line-height: 1.3; }
+.sd-publish-title h5 { font-size: 14px; font-weight: 650; letter-spacing: -.01em; color: var(--sdp-tx); }
+.sd-publish-title [data-sdp-count] { display: block; font-size: 12px; color: var(--sdp-mu); }
+.sd-publish-x { flex: none; width: 30px; height: 30px; border: 0; border-radius: 8px; display: inline-grid; place-items: center; background: transparent; color: var(--sdp-lb); font-size: 14px; }
+.sd-publish-x:hover { background: var(--sdp-rz2); color: var(--sdp-tx); }
+.sd-publish-body { padding: 0 16px 14px; }
+.sd-publish-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--sdp-ln); background: var(--sdp-bg); border-radius: 0 0 14px 14px; }
+.sd-publish-hint { font-size: 11.5px; color: var(--sdp-mu); }
+.sd-publish-hint:not(.d-none) + .sd-publish-main { margin-inline-start: 0 !important; }
+/* The buttons: 28 px with a line, quiet, the link; the main one 32 px. */
+.sd-publish-btn-line, .sd-publish-btn-ghost { flex: none; height: 28px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sd-publish-btn-line { border: 1px solid var(--sdp-ln2); background: var(--sdp-rz); color: var(--sdp-tx); }
+.sd-publish-btn-line:hover { background: var(--sdp-rz2); }
+.sd-publish-btn-ghost { border: 0; background: transparent; color: var(--sdp-lb); }
+.sd-publish-btn-ghost:hover { background: var(--sdp-rz2); color: var(--sdp-tx); }
+.sd-publish-btn-line .bi, .sd-publish-btn-ghost .bi { font-size: 12.5px; color: var(--sdp-lb); }
+.sd-publish-btn-ghost .bi:last-child, .sd-publish-car { font-size: 9px !important; color: var(--sdp-mu) !important; }
+.sd-publish-main { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #fff; background: var(--sdp-acs); box-shadow: 0 6px 14px -8px rgba(37, 99, 235, .9); white-space: nowrap; }
+.sd-publish-main:hover { background: #1d4fd8; }
+.sd-publish-main:disabled { opacity: .45; box-shadow: none; }
+.sd-publish-link { margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--sdp-ac); font-weight: 600; font-size: 11.5px; }
+.sd-publish-link:hover { text-decoration: underline; }
+.sd-publish-sheet button:focus-visible { outline: 2px solid var(--sdp-ac); outline-offset: 1px; }
+/* "Going on the site" and its cards. */
+.sd-publish-sec { display: flex; align-items: center; gap: 8px; margin: 6px 2px 7px; font-size: 11.5px; font-weight: 600; color: var(--sdp-mu); }
+.sd-publish-sec em { font-style: normal; font-weight: 700; font-size: 10.5px; color: var(--sdp-lb); background: var(--sdp-rz2); border-radius: 6px; padding: 0 6px; }
+.sd-publish-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.sd-publish-row { cursor: pointer; margin: 0; }
+.sd-publish-row:has(input:disabled) { cursor: default; }
+.sd-publish-card { display: block; min-width: 0; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--sdp-in); border: 1px solid var(--sdp-ln); }
+.sd-publish-card:hover { border-color: var(--sdp-ln2); }
+.sd-publish-r1 { display: flex; align-items: center; gap: 9px; min-height: 28px; min-width: 0; }
+.sd-publish-r2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 3px 0 1px 25px; min-height: 24px; font-size: 12px; color: var(--sdp-lb); }
+.sd-publish-name { flex: 0 1 auto; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-publish-cmp { margin-inline-start: auto; }
+.sd-publish-row.is-dim .sd-publish-name { color: var(--sdp-mu); }
+.sd-publish-row .check { width: 16px; height: 16px; }
+.sd-publish-row .check:disabled { border-style: dashed; opacity: .8; }
+.sd-publish-pill { --sdp-c: var(--sdp-mu); flex: none; height: 20px; padding: 0 8px 0 7px; border-radius: 99px; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--sdp-c); background: color-mix(in srgb, var(--sdp-c) 14%, transparent); white-space: nowrap; }
+.sd-publish-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sdp-c); }
+.sd-publish-pill.is-changed { --sdp-c: var(--sdp-warn); }
+.sd-publish-pill.is-new { --sdp-c: var(--sdp-ac); }
+.sd-publish-ok, .sd-publish-bad, .sd-publish-busy { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.sd-publish-ok { color: var(--sdp-ok); }
+.sd-publish-bad { color: var(--sdp-dn); }
+.sd-publish-busy { font-weight: 400; color: var(--sdp-mu); }
+.sd-publish-busy .spinner-border { width: 11px; height: 11px; border-width: 2px; }
+.sd-publish-sug { height: 22px; padding: 0 6px 0 8px; border: 0; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: var(--sdp-tx); background: var(--sdp-rz2); }
+.sd-publish-sug .bi { font-size: 9px; color: var(--sdp-mu); }
+.sd-publish-sug:hover, .sd-publish-sug.is-open { background: #2f3640; }
+.sd-publish-block-text { flex: 1 1 10rem; min-width: 0; color: var(--sdp-lb); }
+.sd-publish-cards > .sd-publish-reason, .sd-publish-cards > .sd-publish-findings { margin-top: -6px; border-radius: 0 0 10px 10px; }
+/* The unchanged pages: one row, opened to plain 30 px rows. */
+.sd-publish-fold { display: flex; align-items: center; gap: 9px; min-height: 36px; margin-top: 8px; padding: 0 6px 0 12px; border-radius: 10px; border: 1px solid var(--sdp-ln); font-size: 12px; color: var(--sdp-lb); }
+.sd-publish-fold > .bi { font-size: 13px; color: var(--sdp-mu); }
+.sd-publish-fold b { color: var(--sdp-tx); font-weight: 600; }
+.sd-publish-fold-text { flex: 1; min-width: 0; }
+.sd-publish-plains { margin-top: 6px; border: 1px solid var(--sdp-ln); border-radius: 10px; overflow: hidden; }
+.sd-publish-plain { display: block; padding: 0 6px 0 12px; border-top: 1px solid var(--sdp-ln); }
+.sd-publish-plains > :first-child { border-top: 0; }
+.sd-publish-plain .sd-publish-r1 { min-height: 30px; }
+.sd-publish-plain .sd-publish-name { font-size: 12.5px; font-weight: 400; color: var(--sdp-lb); }
+.sd-publish-plain .sd-publish-r2 { margin-top: 0; padding-bottom: 6px; }
+.sd-publish-note { display: flex; gap: 8px; margin: 10px 2px 0; font-size: 11.5px; color: var(--sdp-warn); }
+/* The "More" menu, opened upwards: 330 px, 32 px rows, the last in the
+   danger colour after a divider. */
+.sd-publish-more { width: 330px; max-width: calc(100vw - 32px); padding: 6px; background: #1b2027; border: 1px solid var(--sdp-ln2); border-radius: 12px; box-shadow: 0 18px 44px -12px rgba(0, 0, 0, .85); font-size: 12.5px; }
+.sd-publish-more .menu-item { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 10px; border-radius: 8px; white-space: normal; text-align: start; color: var(--sdp-tx); }
+.sd-publish-more .menu-item > .bi { width: 16px; font-size: 13.5px; text-align: center; color: var(--sdp-lb); }
+.sd-publish-more .menu-item small { font-size: 11px; color: var(--sdp-mu); }
+.sd-publish-more .menu-item:hover, .sd-publish-more .menu-item:focus-visible { background: rgba(232, 235, 240, .06); }
+.sd-publish-more .menu-divider { margin: 5px 4px; border-top: 1px solid var(--sdp-ln); opacity: 1; }
+.sd-publish-more .sd-menu-item-danger, .sd-publish-more .sd-menu-item-danger > .bi { color: var(--sdp-dn); }
+.sd-publish-more .sd-menu-item-danger:hover,
+.sd-publish-more .sd-menu-item-danger:focus-visible { background: color-mix(in srgb, var(--sdp-dn) 18%, transparent); }
+/* Under 576 px the window is a sheet from the bottom edge, 16 px from each
+   side; Compare shows its icon alone. */
+@media (max-width: 575.98px) {
+    .sd-publish-sheet { width: calc(100% - 32px); max-width: none; margin: auto 16px 0; border-bottom: 0; border-radius: 14px 14px 0 0; }
+    .sd-publish-foot { border-radius: 0; }
+    .sd-publish-cmp { width: 26px; height: 26px; padding: 0; justify-content: center; }
+    .sd-publish-cmp-txt { display: none; }
+}
+/* The Publish check: the sheet is wider for the findings; a ticked row's
+   result on its second line opens the page's findings under it, in five
+   groups of cards. */
+.sd-publish-findings { padding: .5rem .75rem .75rem 1.25rem; background: #151a20; border: 1px solid #2a313b; border-top: 0; }
+.sd-publish-reason { padding: .5rem .75rem .75rem 2.3rem; background: #11151a; border: 1px solid #2a313b; border-top: 0; }
 .sd-pc-group + .sd-pc-group { margin-top: .125rem; }
 .sd-pc-head { display: flex; align-items: center; gap: .5rem; height: 2rem; font-size: .78rem; }
 .sd-pc-head > .bi { width: 1rem; text-align: center; color: #8b949e; }
@@ -9080,7 +9146,6 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-pc-unused-rule { display: flex; gap: .5rem; align-items: baseline; padding: .0625rem 0; }
 .sd-pc-unused-rule code { color: #c9d1d9; font-size: .6875rem; overflow-wrap: anywhere; }
 @media (max-width: 575.98px) {
-    .sd-publish-brk { display: block; flex: 1 1 100%; height: 0; }
     .sd-publish-findings { padding-inline-start: .875rem; }
     .sd-pc-finding, .sd-pc-note, .sd-pc-fixed, .sd-pc-ignored, .sd-pc-unused, .sd-pc-bars { margin-inline-start: 0; }
     .sd-pc-bar-row { grid-template-columns: 1fr auto; }
