@@ -1053,3 +1053,21 @@ function test_order_completion_from_payment_writes_the_card_type()
 	pg_assert_contains('payment_method, card_type,', $text, 'reads the kept card type');
 	pg_assert_contains("pg_order_payment_card_type(\$order['payment_method'], \$order['card_type'], \$paid['card_brand'] ?? '')", $text);
 }
+
+// A reservation that takes more places than are left (the date sold out
+// while the order waited for its payment) stops the count at 0: the column
+// is unsigned, and "number_of_remaining_spots - 3" on a row holding 1 is
+// MySQL error 1690, which ended the completion with "Query failed.".
+function test_order_completion_reservation_spots_never_below_zero()
+{
+	$text = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_line_reservation');
+
+	pg_assert_true($text !== '', 'the reservation stage is there');
+	pg_assert_same(0, substr_count($text, '(number_of_remaining_spots - ?)'), 'no bare subtraction on the unsigned column');
+	pg_assert_contains('IF(number_of_remaining_spots > ?, number_of_remaining_spots - ?, 0)', $text, 'the take stops at 0');
+	pg_assert_contains('pg_order_reservation_first_spots(', $text, 'a first reservation starts from the initial spots, never below 0');
+
+	pg_assert_same(3, pg_order_reservation_first_spots(5, 2), 'initial less the quantity');
+	pg_assert_same(0, pg_order_reservation_first_spots(1, 3), 'never below 0');
+	pg_assert_same(0, pg_order_reservation_first_spots('', 1), 'no initial spots');
+}
