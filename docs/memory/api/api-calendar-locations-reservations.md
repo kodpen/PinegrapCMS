@@ -12,7 +12,7 @@ module: calendar_writes
 - Roles 0 to 2: the location screens refuse role 3 (`view_calendar_event_locations.php` role > 2), so every location route answers 403 `forbidden` to such an owner (`api_calendar_locations_require()`), reads included. A name another location has: 409 `name_taken`; `name` max 100 (varchar(100)).
 
 ## What does GET /calendars/events/{id}/reservations list?
-- The `order_items` rows with that `calendar_event_id` whose order is placed (`orders.status != 'incomplete'`, lines saved for later left out), oldest first, cursor on `order_items.id`. A cancelled order's line stays listed with `order_status`: a cancellation does not give the spots back.
+- The `order_items` rows with that `calendar_event_id` whose order is placed (`orders.status != 'incomplete'`, lines saved for later left out), oldest first, cursor on `order_items.id`. A cancelled order's line stays listed with `order_status`; its places come back only with Tickets on (`commerce/event-tickets-waiting-list.md`).
 - `recurrence_number` is 0 for a one-off event or a repeating one whose repeats share their spots (`reserve_calendar_event.php`).
 - The event follows the calendar row rule (`api_calendar_event_visible_or_fail()`, 404 outside the assigned calendars). `customer` (contact_id, name, e-mail) is null unless the owner may open orders (role < 3 or `manage_ecommerce`) **and** the key holds `orders:read` (`api_calendar_reservation_customer_shown()`): `calendars:read` alone does not open order data. Before the scope check (PR #7197) an administrator's key with only `calendars:read` received every buyer's name and e-mail.
 

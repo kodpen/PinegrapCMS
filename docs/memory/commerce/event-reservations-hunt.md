@@ -1,0 +1,22 @@
+---
+name: event-reservations-hunt
+description: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row left as #15309, what read clean
+module: order_completion, calendar_writes
+---
+
+## What was the area?
+- A visitor reserving on the site (`reserve_calendar_event.php`, the event page and widget's Reserve form), the cart's reservation check (`check_reservations()`), the order completion's place count (`pg_order_complete_line_reservation()`), places back on cancel, restore and refunded return, the waiting list line, and `GET /calendars/events/{id}/reservations` and `/tickets`.
+
+## What was fixed?
+- An order whose line took more places than the date had left (sold out while the payment was pending) ran `number_of_remaining_spots - n` on the unsigned column: MySQL error 1690, and the completion stopped with "Query failed." after the payment. The take now stops at 0 (`IF(… > n, … - n, 0)`), and a first reservation stores `pg_order_reservation_first_spots()`, never below 0.
+- A date of a repeating event with separate places that was removed from the calendar (or cut off by a shorter series) after the visitor put it in the cart went through checkout. `check_reservations()` now drops the line with "no longer available" (`pg_calendar_reserved_date_gone()`).
+
+## What was read clean?
+- The reserve handler's gates: calendars off, page and calendar check, published, reservations on, product gone or off, occurrence check, ended, view access, full date and stock.
+- Places back on cancel and restore and a refunded return (`pg_order_event_places_sql()`, never below 0, refunded units left out), the waiting list state and answers, the cart's spots and quantity lowering, the reservation and ticket API routes (status filter, cursor, counts, customer gate).
+
+## What was left?
+- Two first reservations of one date completing at once insert two `remaining_reservation_spots` rows (no unique key): bug issue #15309, needs a schema decision.
+- An order screen or receipt line of a deleted event reads offsets of `false` (blank name, PHP warning); cosmetic, not changed.
+
+Related: docs/memory/commerce/calendar-reserve-occurrence.md, docs/memory/commerce/event-tickets.md
