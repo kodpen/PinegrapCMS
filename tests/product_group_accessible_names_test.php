@@ -96,7 +96,9 @@ function test_product_group_accessible_names_products_table_rows()
 	$php = product_group_accessible_names_source('includes/forms/product_group_form.php');
 	pg_assert_contains('name="products[]"', $php);
 	pg_assert_contains('aria-label="\' . h(lang(array(\'string\' => \'Select {var:1}\', \'vars\' => array($item[\'name\'])))) . \'"', $php, 'row checkbox');
-	pg_assert_contains('aria-label="\' . h(lang(\'Sort Order\') . \': \' . $item[\'name\']) . \'"', $php, 'sort order input');
+	// The order is set with the grip (a hidden box is posted): the grip names its product.
+	pg_assert_contains("\$move_label = lang(array('string' => 'Move {var:1}', 'vars' => array(\$item['name'])));", $php, 'the grip names its product');
+	pg_assert_contains('class="pg-icon-button pg-icon-button-sm pg-order-move" aria-label="\' . h($move_label) . \'"', $php, 'the grip has its name');
 	pg_assert_contains('aria-label="\' . h(lang(\'Edit\') . \': \' . $item[\'name\']) . \'"', $php, 'the row\'s Edit names its product');
 
 	// The other two places print the same row.

@@ -4,7 +4,9 @@
  * Edit Featured & New Items (edit_featured_and_new_items.php): the view, the
  * search and the page are drawn on the server, one page of rows at a time.
  * A link or the search that opens another view or page asks first when a box
- * of this page was changed and not saved, as its value would be lost.
+ * of this page was changed and not saved, as its value would be lost. The
+ * Featured view lists the featured items in their places, moved by a grip
+ * (pg_order_list.js).
  *
  * Loaded with a plain <script src> by the screen; no .min twin.
  *
@@ -49,6 +51,27 @@
             stay(event);
         }
     });
+
+    // The Featured view's places: a grip moves an item by dragging or by
+    // the arrow keys, and the featured boxes are numbered anew. A row whose
+    // box was cleared is being taken off the list and is left out.
+    var places = document.querySelector('#pg_fn_rows[data-pg-order]');
+
+    if (places && window.pgOrderList) {
+        window.pgOrderList.attach({
+            list: places,
+            rows: function () {
+                return Array.prototype.filter.call(places.querySelectorAll('tr.pg-order-row'), function (row) {
+                    var box = row.querySelector('[data-pg-fn-order]');
+                    return box && box.value.trim() !== '';
+                });
+            },
+            box: function (row) {
+                return row.querySelector('[data-pg-fn-order]');
+            },
+            words: { position: places.getAttribute('data-pg-order') || '' }
+        });
+    }
 
     // A product chosen (or cleared) in the product field opens its own view:
     // the field's value belongs to the GET form pg_fn_product_form, which is

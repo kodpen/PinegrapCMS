@@ -19,7 +19,7 @@ description: Ease round ER6 of Create and Edit Product Group: "Products to Inclu
 - Every posted name (`products[]`, `sort_order_product_N`, `sort_order_product_group_N`), the save, the limits, the API: `tests/product_group_pick_test.php` pins the posted name set. Rows from a search are ordinary rows, as Load More's.
 
 ## What was left for a second round?
-- The Sorting column still is a free number per row; a drag order of the chosen list would say more.
+- The Sorting column's free number: done in ES12, a drag order in Chosen (`chosen-list-drag-order.md`).
 - The first-visit guided tour covers the screen at first open (by design of the tours).
 - The rest of the form was reworked by the second round (`product-group-cards-ease-round.md`).
 
