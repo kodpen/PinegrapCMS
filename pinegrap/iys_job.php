@@ -26,6 +26,24 @@ if (!pg_cron_is_background_run()) {
     validate_area_access($user, 'manager');
 }
 
+// One run at a time, whoever starts it: a crontab line and a request from the
+// panel take the job's lock in cron_runs as the general job's dispatcher does
+// (it has taken it already for a dispatched run, and releases it itself).
+// The push reads the consent log from the saved cursor and moves the cursor
+// only after İYS answered, so two runs side by side sent the same consent
+// answers to İYS twice.
+if (!defined('PG_CRON_DISPATCH')) {
+    if (!pg_cron_claim('iys_job')) {
+        if (!pg_cron_is_background_run()) {
+            go(PATH . SOFTWARE_DIRECTORY . '/settings_contact.php');
+        }
+
+        exit();
+    }
+
+    register_shutdown_function('pg_cron_release', 'iys_job');
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 
 // No account, or the e-mail switch off, is not a failure: the run is

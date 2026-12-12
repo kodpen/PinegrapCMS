@@ -537,7 +537,8 @@ function pg_problem_report_source_stopped_jobs($since, $now)
         $runs,
         $now,
         pg_cron_dispatch_list(),
-        (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED)
+        (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED),
+        pg_cron_inactive_jobs()
     ));
 }
 
