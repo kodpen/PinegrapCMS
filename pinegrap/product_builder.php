@@ -38,6 +38,7 @@ define('PG_PRODUCT_BUILDER', TRUE);
 
 require_once(dirname(__FILE__) . '/seo.php');
 require_once(dirname(__FILE__) . '/seo_structure.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 
 
 /* ------------------------------------------------------------------ *
@@ -2743,6 +2744,28 @@ function pg_pb_bin_variant_set($group_id, $user_id)
  * @param string $action_label
  * @return string
  */
+/**
+ * Whether a rich text field's HTML holds anything a visitor would see: text
+ * other than spaces, or a picture, table, video or embed. A field holding
+ * only "<p>&nbsp;</p>" is empty. Pure.
+ *
+ * @param string $html the field's HTML
+ * @return bool
+ */
+function pg_pb_rich_text_filled($html)
+{
+    $html = (string) $html;
+
+    if (preg_match('/<(img|table|iframe|video|audio|object|embed|hr)\b/i', $html)) {
+        return true;
+    }
+
+    $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace('/[\s\x{00A0}]+/u', '', $text);
+
+    return $text !== '' && $text !== null;
+}
+
 function pg_pb_render_empty_state($icon, $title, $message, $action_url = '', $action_label = '')
 {
     $output_action = '';
@@ -5109,11 +5132,14 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
         $output_barcode_card =
             '<div class="mb-5" id="pg-barcode-card">' .
-                '<div class="card">' .
-                    // Header: Edit Template (left) + Type select (right)
+                '<div class="card" role="region" aria-labelledby="pg-barcode-card-title">' .
+                    // Header: the panel's name (left, as the Preview card
+                    // below names itself) + Type select (right).
                     '<div class="card-header bg-transparent border-bottom py-1 px-3 d-flex align-items-center justify-content-between gap-1">' .
-                        '<button type="button" class="btn btn-link btn-sm p-0 fg-secondary text-nowrap" title="' . lang('Edit Template') . '" onclick="editBarcodeTemplate(window._pgBarcodeOpts)">' .
-                            '<i class="bi bi-pencil-square me-1"></i><small>' . lang('Edit Template') . '</small></button>' .
+                        '<div class="d-flex align-items-center gap-3">' .
+                            '<i class="bi bi-upc-scan fg-primary" aria-hidden="true"></i>' .
+                            '<span class="small fw-semibold" id="pg-barcode-card-title">' . lang('Barcode') . '</span>' .
+                        '</div>' .
                         '<select id="pg-barcode-type" aria-label="' . h(lang('Barcode Type')) . '" class="form-control form-control-sm" style="max-width:105px;">' .
                             '<option value="CODE128"' . ($bc_type === 'CODE128' ? ' selected' : '') . '>Code 128</option>' .
                             '<option value="EAN13"'   . ($bc_type === 'EAN13'   ? ' selected' : '') . '>EAN-13</option>' .
@@ -5146,6 +5172,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                             '<button type="button" id="pg-btn-print-barcode" class="btn btn-outline theme-success btn-sm" title="' . lang('Print') . '">' .
                                 '<i class="bi bi-printer"></i></button>' .
                         '</div>' .
+                        // The label template is changed rarely: a link under
+                        // the buttons, where the head used to hold it.
+                        '<button type="button" class="btn btn-link btn-sm p-0 mt-3 fg-secondary text-nowrap" onclick="editBarcodeTemplate(window._pgBarcodeOpts)">' .
+                            '<i class="bi bi-pencil-square me-1" aria-hidden="true"></i><small>' . lang('Edit Template') . '</small></button>' .
                     '</div>' .
                 '</div>' .
                 // Inline JS init data for this product
@@ -5862,6 +5892,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             </div>';
     }
 
+    // Details folds; it opens by itself when it holds anything a visitor
+    // would see (text, or a picture or table with no text).
+    $pg_pb_details_filled = pg_pb_rich_text_filled($v('details'));
+
     // While editing, the barcode is set, generated and printed in the panel
     // of the side column; the card named after it says where that is.
     $output_barcode_pointer = '';
@@ -6078,9 +6112,19 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <textarea id="full_description" name="full_description">' . h($v('full_description')) . '</textarea>
                                     </div>
 
+                                    <!-- Details is filled on few products: folded under its
+                                         name, opened by itself when it holds text, so a stored
+                                         value is never hidden. The textarea stays in the form
+                                         either way and is posted. -->
                                     <div class="col-12 my-3">
-                                        <label for="details" class="form-label">' . lang('Details') . '</label>
-                                        <textarea id="details" name="details">' . h($v('details')) . '</textarea>
+                                        ' . pg_sub_fold(
+                                            lang('Details'),
+                                            $pg_pb_details_filled ? lang('Filled') : lang('Empty'),
+                                            '<label for="details" class="form-label visually-hidden">' . lang('Details') . '</label>
+                                            <textarea id="details" name="details">' . h($v('details')) . '</textarea>',
+                                            'pg_pb_details_fold',
+                                            $pg_pb_details_filled
+                                        ) . '
                                     </div>
 
                                 </div>
@@ -6641,25 +6685,34 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                             <div class="switch"><input class="" type="checkbox" role="switch" value="1" id="add_comment_only_for_submit_form_update" name="add_comment_only_for_submit_form_update"' . ($v('add_comment_only_for_submit_form_update') ? ' checked="checked"' : '') . ' /></div>
                                                             <label class="" for="add_comment_only_for_submit_form_update">' . lang('Only when a submitted form is updated') . '</label>
                                                         </div>
-                                                    </div>
-
-                                                    <!-- One setting, used by both features — a quantity of
-                                                         three either writes three records or one, and the
-                                                         comment follows whatever the form does. It sits
-                                                         here because this is the panel that is open more
-                                                         often; the column is submit_form_quantity_type. -->
-                                                    <div class="col-12 mt-3">
-                                                        <label class="form-label">' . lang('Form/Comment Quantity Type') . '</label>
-                                                        <div class="form-field">
-                                                            <input class="radio" type="radio" name="submit_form_quantity_type" id="submit_form_quantity_type_quantity" value="One Form per Quantity"' . (($v('submit_form_quantity_type') === 'One Form per Quantity') ? ' checked="checked"' : '') . ' />
-                                                            <label class="" for="submit_form_quantity_type_quantity">' . lang('One form/comment per quantity') . '</label>
-                                                        </div>
-                                                        <div class="form-field">
-                                                            <input class="radio" type="radio" name="submit_form_quantity_type" id="submit_form_quantity_type_product" value="One Form per Product"' . (($v('submit_form_quantity_type') !== 'One Form per Quantity') ? ' checked="checked"' : '') . ' />
-                                                            <label class="" for="submit_form_quantity_type_product">' . lang('One form/comment per product') . '</label>
-                                                        </div>
                                                     </div>',
                                             ))) . '
+                                                </div>
+                                            </div>
+                                    </details>
+
+                                    <!-- One setting read by both features above: a quantity of
+                                         three writes three records or one, and the comment follows
+                                         what the form does. Its own group, so it is found whichever
+                                         of the two is on; the column is submit_form_quantity_type. -->
+                                    <details class="accordion-item" id="pg_pb_submit_quantity"' . (($v('submit_form') || $v('add_comment')) ? ' open' : '') . '>
+                                        <summary class="accordion-header"><i class="bi bi-stack me-3"></i>' . lang('Quantity for Submit Form and Add Comment') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
+                                            <div class="accordion-body">
+                                                <div class="row">
+                                                    <div class="col-12">
+                                                        <fieldset>
+                                                            <legend class="form-label pg-field-label">' . lang('When a customer buys more than one') . '</legend>
+                                                            <div class="form-field">
+                                                                <input class="radio" type="radio" name="submit_form_quantity_type" id="submit_form_quantity_type_quantity" value="One Form per Quantity"' . (($v('submit_form_quantity_type') === 'One Form per Quantity') ? ' checked="checked"' : '') . ' />
+                                                                <label class="" for="submit_form_quantity_type_quantity">' . lang('One form/comment per quantity') . '</label>
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <input class="radio" type="radio" name="submit_form_quantity_type" id="submit_form_quantity_type_product" value="One Form per Product"' . (($v('submit_form_quantity_type') !== 'One Form per Quantity') ? ' checked="checked"' : '') . ' />
+                                                                <label class="" for="submit_form_quantity_type_product">' . lang('One form/comment per product') . '</label>
+                                                            </div>
+                                                        </fieldset>
+                                                        <div class="form-text">' . lang('Submit Form and Add Comment both follow this. The Product Form under Advanced has its own choice.') . '</div>
+                                                    </div>
                                                 </div>
                                             </div>
                                     </details>
@@ -6709,16 +6762,21 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                         </label>
                                                         <div class="form-text">' . lang('leave blank for auto') . '</div>
                                                     </div>
-                                                    <div class="col-12 lg:col-4">
-                                                        <label class="form-label">' . lang('Quantity Type') . '</label>
-                                                        <div class="form-field">
-                                                            <input value="One Form per Quantity" class="radio" type="radio" id="form_quantity_type_one_form_per_quantity" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') !== 'One Form per Product') ? ' checked="checked"' : '') . ' />
-                                                            <label class="" for="form_quantity_type_one_form_per_quantity">' . lang('One form per quantity') . '</label>
-                                                        </div>
-                                                        <div class="form-field">
-                                                            <input value="One Form per Product" class="radio" type="radio" id="form_quantity_type_one_form_per_product" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') === 'One Form per Product') ? ' checked="checked"' : '') . ' />
-                                                            <label class="" for="form_quantity_type_one_form_per_product">' . lang('One form per product') . '</label>
-                                                        </div>
+                                                    <!-- The Product Form\'s own quantity choice
+                                                         (form_quantity_type), read apart from the one of
+                                                         Submit Form and Add Comment. -->
+                                                    <div class="col-12 mt-3">
+                                                        <fieldset>
+                                                            <legend class="form-label pg-field-label">' . lang('When a customer buys more than one') . '</legend>
+                                                            <div class="form-field">
+                                                                <input value="One Form per Quantity" class="radio" type="radio" id="form_quantity_type_one_form_per_quantity" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') !== 'One Form per Product') ? ' checked="checked"' : '') . ' />
+                                                                <label class="" for="form_quantity_type_one_form_per_quantity">' . lang('One form per quantity') . '</label>
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <input value="One Form per Product" class="radio" type="radio" id="form_quantity_type_one_form_per_product" name="form_quantity_type"' . (($v('form_quantity_type', 'One Form per Quantity') === 'One Form per Product') ? ' checked="checked"' : '') . ' />
+                                                                <label class="" for="form_quantity_type_one_form_per_product">' . lang('One form per product') . '</label>
+                                                            </div>
+                                                        </fieldset>
                                                     </div>',
                                             ))) . '
                                                 </div>
