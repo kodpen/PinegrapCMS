@@ -134,7 +134,10 @@ Object.defineProperty(El.prototype, 'nextElementSibling', { get: function () {
 Object.defineProperty(El.prototype, 'lastElementChild', { get: function () { return this.children[this.children.length - 1] || null; } });
 El.prototype.matches = function (sel) {
     var self = this;
-    return sel.split(',').some(function (one) { return self.classList.contains(one.trim().replace(/^\./, '')); });
+    return sel.split(',').some(function (one) {
+        var m = one.trim().match(/^([a-z]*)\.(.+)$/);
+        return !!m && (!m[1] || self.tagName === m[1].toUpperCase()) && self.classList.contains(m[2]);
+    });
 };
 El.prototype.closest = function (sel) {
     for (var el = this; el; el = el.parentNode) { if (el.matches(sel)) { return el; } }
@@ -186,6 +189,16 @@ out.chips_no_double = shape(box4);
 var f5 = field('title'), box5 = tree(new El('div', 'col'), [f5]);
 place(f5, { 'title': 'Empty' });
 out.plain = shape(box5);
+
+// A look A wrapper (span.pg-input with its end part): after the wrapper;
+// a box that is itself .pg-input keeps its message right after it.
+var fp = field('mail'), boxp = tree(new El('div', 'col'), [tree(new El('span', 'pg-input'), [fp, new El('a', 'pg-icon-button')])]);
+place(fp, { mail: 'Bad address' });
+out.look_wrapper = shape(boxp);
+var fq = field('city'); fq.className = 'pg-input is-invalid';
+var boxq = tree(new El('div', 'col'), [fq]);
+place(fq, { city: 'Empty' });
+out.look_box = shape(boxq);
 
 // A page's own static message inside a group stays.
 var f6 = field('x'), stat = new El('div', 'invalid-feedback'); stat.textContent = 'Static';
@@ -250,6 +263,8 @@ function test_bs6_inline_feedback_placement()
 	pg_assert_same(array('chip-input[FIELD]', 'MSG:Too many'), $r['chips_no_double'], 'no second message');
 	pg_assert_same(array('FIELD', 'MSG:Empty'), $r['plain'], 'plain field: right after it');
 	pg_assert_same(array('input-group[FIELD MSG:Static]'), $r['static_kept'], 'a static message of the page stays');
+	pg_assert_same(array('pg-input[FIELD pg-icon-button]', 'MSG:Bad address'), $r['look_wrapper'], 'look A wrapper: after it, not inside the field');
+	pg_assert_same(array('FIELD', 'MSG:Empty'), $r['look_box'], 'a .pg-input box: right after it');
 }
 
 // Marks a script sets or clears after the page is drawn keep aria-invalid and

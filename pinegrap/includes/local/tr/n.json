@@ -1847,6 +1847,7 @@
     "No external firewall or CDN was detected in front of this site, so this firewall is the only layer protecting it.": "Bu sitenin önünde harici bir güvenlik duvarı veya CDN tespit edilmedi; bu güvenlik duvarı siteyi koruyan tek katman.",
     "No extra selection needed": "Ek seçim gerekmez",
     "No fallback engine is set for this language.": "Bu dil için yedek motor ayarlanmamış.",
+    "No fax number": "Faks numarası yok",
     "No feature you may open uses it.": "Açabileceğiniz hiçbir özellik bunu kullanmıyor.",
     "No featured apps yet.": "Henüz öne çıkan uygulama yok.",
     "No featured baking classes yet.": "Henüz öne çıkan fırın atölyesi yok.",

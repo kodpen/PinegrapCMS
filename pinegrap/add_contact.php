@@ -54,15 +54,15 @@ if (!$_POST) {
                     ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
                         pg_contact_form_name_card($values, '
                                         <div class="col-12 md:col-6 my-3">
-                                            <label for="email_address" class="form-label">' . lang('Email') . '</label>
-                                            <input value="' . pg_contact_form_value($values, 'email_address') . '" type="text" name="email_address" autocomplete="off" id="email_address" class="form-control" maxlength="100" inputmode="email" data-inputmask-alias="email" />
+                                            <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
+                                            <input value="' . pg_contact_form_value($values, 'email_address') . '" type="text" name="email_address" autocomplete="off" id="email_address" class="pg-input" maxlength="100" inputmode="email" data-inputmask-alias="email" />
                                         </div>
-                                        <div class="col-12 my-1">
-                                            <div class="form-field">
-                                                <div class="switch"><input class="" type="checkbox" id="opt_in" name="opt_in" value="1" aria-describedby="opt_in_hint"' . (pg_contact_form_new_opt_in($sent) ? ' checked="checked"' : '') . '></div>
-                                                <label class="" for="opt_in">' . lang('Opt-In Status') . '</label>
+                                        <div class="col-12 my-3">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1" aria-describedby="opt_in_hint"' . (pg_contact_form_new_opt_in($sent) ? ' checked="checked"' : '') . '>
+                                                <label class="pg-text-2" for="opt_in">' . lang('Opt-In Status') . '</label>
                                             </div>
-                                            <div class="form-text" id="opt_in_hint">' . lang('Turn on only for a person who agreed to receive commercial messages.') . '</div>
+                                            <div class="pg-field-help" id="opt_in_hint">' . lang('Turn on only for a person who agreed to receive commercial messages.') . '</div>
                                         </div>')
                             . pg_contact_form_detail_cards($values, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent))),
                         pg_contact_form_picture_card($values),

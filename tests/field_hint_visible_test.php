@@ -85,7 +85,8 @@ function test_field_hint_visible_hints_are_printed()
 			pg_assert_false(strpos($source, $gone) !== false, $path . ': hover hint gone: ' . $gone);
 		}
 		foreach ($case['hints'] as $hint) {
-			pg_assert_contains('class="form-text', $source, $path . ': prints form-text');
+			// Bootstrap's form-text, or look A's pg-field-help.
+			pg_assert_true(strpos($source, 'class="form-text') !== false || strpos($source, 'class="pg-field-help') !== false, $path . ': prints the hint text');
 			pg_assert_contains($hint, $source, $path . ': hint ' . $hint);
 		}
 	}
