@@ -8597,7 +8597,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-ctxo-ft { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--sd-text-muted); font-size: 11px; }
 .sd-ai-ctxo-ft .sd-ai-btn-ghost { margin-left: auto; padding: .2rem .6rem; font-size: 11.5px; }
 .sd-ai-ctxo-ft > span:first-child { margin-right: auto; }
-.sd-ai-ctxo-ft .sd-ai-link { font-size: 11.5px; }
+.sd-ai-ctxo-ft .sd-ai-link { font-size: 11.5px; white-space: nowrap; }
 /* "Older steps were summarised", a quiet line over the list it folded into. */
 .sd-ai-sum { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
 /* "New conversation · time": the cards above it are no longer told. */
