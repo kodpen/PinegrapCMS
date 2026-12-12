@@ -253,12 +253,13 @@ function pg_pack_open(array $address, $user_id)
 function pg_pack_items($ship_to_id)
 {
     $items = db_items(
-        "SELECT order_items.product_id, order_items.quantity, order_items.product_name,
+        "SELECT order_items.id AS item_id, order_items.product_id, order_items.quantity, order_items.product_name,
             products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql() . "
         ORDER BY order_items.id");
+    $items = pg_pick_pack_expand_bundles($items, pg_pick_pack_bundle_components(array_column($items, 'item_id')));
     $facts = pg_pack_product_facts(array_column($items, 'product_id'));
     $out = array();
 
@@ -606,6 +607,13 @@ function pg_pack_held_rows($product_id)
         INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE order_items.product_id = '" . $product_id . "' AND " . $waiting;
+
+    // A bundle line with component rows is picked and packed as its
+    // components (pg_pick_pack_expand_bundles()), so only they hold units.
+    if (pg_schema_has('order_item_components')) {
+        $sql .= "
+            AND NOT EXISTS (SELECT 1 FROM order_item_components AS part WHERE part.order_item_id = order_items.id)";
+    }
 
     if (pg_schema_has('order_item_components', 'stock_taken')) {
         $sql .= "

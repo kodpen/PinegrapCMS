@@ -327,6 +327,45 @@ function pg_pick_wave_leavers(array $rows)
 }
 
 /**
+ * Order lines with each bundle line replaced by its components, as pick and
+ * pack read them: one row per order_item_components row, its units the
+ * component's quantity times the bundle line's units. A component row's keys
+ * replace the bundle line's; the rest (address, location) are kept. A line
+ * with no component rows (an order from before bundles kept them) stays as
+ * it is. Summing a product sold alone and inside a bundle is left to
+ * pg_pick_list_totals() and pg_pack_lines_build(), which sum per product.
+ *
+ * @param array $items      order lines: 'item_id', 'product_id', 'quantity'
+ *                          and whatever the caller shows
+ * @param array $components order_items.id => rows: 'product_id', 'quantity'
+ *                          (per bundle unit) and the same shown keys
+ * @return array the lines, in order, components in their own order
+ */
+function pg_pick_pack_expand_bundles(array $items, array $components)
+{
+    $out = array();
+
+    foreach ($items as $item) {
+        $item_id = (int) (isset($item['item_id']) ? $item['item_id'] : 0);
+
+        if ($item_id <= 0 || empty($components[$item_id])) {
+            $out[] = $item;
+            continue;
+        }
+
+        $units = max(0, (int) (isset($item['quantity']) ? $item['quantity'] : 0));
+
+        foreach ($components[$item_id] as $component) {
+            $row = $component + $item;
+            $row['quantity'] = max(0, (int) (isset($component['quantity']) ? $component['quantity'] : 0)) * $units;
+            $out[] = $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The pick list: one line per product and stock location with its total
  * units and how many addresses want it, in shelf order.
  *
