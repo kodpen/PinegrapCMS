@@ -542,3 +542,35 @@ function test_canvas_bands_skip_a_selection_gone_while_loading()
 	pg_assert_same(array('b'), $res['shown'], 'the next selection is drawn');
 	pg_assert_same(1, $res['hides'], 'and hidden once emptied');
 }
+
+// A design without Bootstrap gets the bands too (CD2): the core's
+// condition has no Bootstrap test, the column handle stays Bootstrap's,
+// and the part writes a step as a CSS length through PGSpacingCss for the
+// size the canvas shows; the label then shows pixels without a step.
+function test_canvas_bands_in_a_design_without_bootstrap()
+{
+	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$start = strpos($core, "\n    function _sdBandsNode(");
+	$end = ($start === false) ? false : strpos($core, "\n    }\n", $start);
+
+	if (!pg_assert_true($end !== false, 'the core has _sdBandsNode()')) {
+		return;
+	}
+
+	pg_assert_false(strpos(substr($core, $start, $end - $start), '_sdUsesBootstrap()') !== false, 'no Bootstrap condition on the bands');
+
+	$start = strpos($core, "\n    function _sdBandsCol(");
+	$end = ($start === false) ? false : strpos($core, "\n    }\n", $start);
+
+	if (pg_assert_true($end !== false, 'the core has _sdBandsCol()')) {
+		pg_assert_contains("if (node.type !== 'col' || !_sdUsesBootstrap()) return null;", substr($core, $start, $end - $start), 'the column handle is Bootstrap\'s');
+	}
+
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
+	pg_assert_contains('function _bdCss() { return window.PGSpacingCss; }', $part, 'the CSS writer read where it is used');
+	pg_assert_contains('_bdCss().change(', $part, 'a change written as the Spacing box writes CSS');
+	pg_assert_contains('_bdCss().stepValue(', $part, 'a step as a CSS length');
+	pg_assert_contains('_bdCss().readEl(', $part, 'auto read from the CSS');
+	pg_assert_contains('host.css.commit(', $part, 'through the CSS host\'s commit');
+	pg_assert_contains('var name = S.host && S.host.css && step !== \'auto\' ? \'\' :', $part, 'no step number without Bootstrap');
+}
