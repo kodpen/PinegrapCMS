@@ -465,3 +465,27 @@ function test_tiktok_shop_package_status_skips_a_cancelled_item()
 	pg_assert_same('CANCELLED', pg_tiktok_shop_package_status('PARTIALLY_SHIPPING', array($cancelled, $cancelled)));
 	pg_assert_same('AWAITING_SHIPMENT', pg_tiktok_shop_package_status('PARTIALLY_SHIPPING', array($waiting, $cancelled)));
 }
+
+// One item of a package cancelled while the package goes on: the package
+// keeps its other lines and names the cancelled one, which is what lets an
+// imported order drop it (mp_tiktok_shop_order_line_cancels()).
+function test_tiktok_shop_order_cancelled_item_is_named()
+{
+	$order = tiktok_orders_fixture('orders-detail.json')['data']['orders'][0];
+
+	$packages = pg_tiktok_shop_order_packages($order, 'GBP', 'no address');
+	pg_assert_same(array(), $packages[0]['cancelled_lines'], 'nothing cancelled');
+	pg_assert_same(array(), mp_tiktok_shop_order_line_cancels($packages[0]));
+
+	$order['line_items'][2]['display_status'] = 'CANCELLED';
+	$packages = pg_tiktok_shop_order_packages($order, 'GBP', 'no address');
+
+	pg_assert_same('AWAITING_SHIPMENT', $packages[0]['remote_status']);
+	pg_assert_same(array('red-m'), array_column($packages[0]['lines'], 'code'));
+	pg_assert_same(array('hat-blue'), array_column($packages[0]['cancelled_lines'], 'code'));
+	pg_assert_same(1, $packages[0]['cancelled_lines'][0]['quantity']);
+	pg_assert_same($packages[0]['cancelled_lines'], mp_tiktok_shop_order_line_cancels($packages[0]));
+	pg_assert_true(mp_can('tiktok_shop', 'order_line_cancels'));
+	pg_assert_false(mp_can('trendyol', 'order_line_cancels'), 'a marketplace that does not name cancelled lines');
+	pg_assert_same(array(), mp_tiktok_shop_order_line_cancels(array('lines' => array())));
+}

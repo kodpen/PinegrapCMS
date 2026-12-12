@@ -1680,10 +1680,44 @@ function pg_tiktok_shop_package_lines($items)
         }
     }
 
-    $kept = $kept ? $kept : $items;
+    return pg_tiktok_shop_items_lines($kept ? $kept : $items);
+}
+
+/**
+ * The lines of a package's items TikTok itself marks cancelled (an item's
+ * display status CANCELLED), in pg_tiktok_shop_package_lines()'s shape: the
+ * lines mp_import_order() may take off an imported order while the package
+ * goes on. An item that is simply not in the answer is not one of them.
+ * Pure.
+ *
+ * @param array $items the package's line items
+ * @return array
+ */
+function pg_tiktok_shop_package_cancelled_lines($items)
+{
+    $cancelled = array();
+
+    foreach ($items as $item) {
+        if (strtoupper(pg_tiktok_shop_text($item, 'display_status')) === 'CANCELLED') {
+            $cancelled[] = $item;
+        }
+    }
+
+    return pg_tiktok_shop_items_lines($cancelled);
+}
+
+/**
+ * Line items as the importer's lines: the items of one SKU at one price and
+ * discount become one line with their count as its quantity. Pure.
+ *
+ * @param array $items
+ * @return array
+ */
+function pg_tiktok_shop_items_lines($items)
+{
     $lines = array();
 
-    foreach ($kept as $item) {
+    foreach ($items as $item) {
         $sku = pg_tiktok_shop_text($item, 'seller_sku');
         $price = pg_tiktok_shop_minor(isset($item['original_price']) ? $item['original_price'] : null);
 
@@ -1812,6 +1846,9 @@ function pg_tiktok_shop_order_packages($order, $currency, $no_address)
             'shipping_address'  => $address,
             'shipping_cost'     => 0,
             'lines'             => $lines,
+            // The items TikTok marks cancelled, for a package already
+            // imported (mp_tiktok_shop_order_line_cancels()).
+            'cancelled_lines'   => pg_tiktok_shop_package_cancelled_lines($items),
         );
 
         if ($by_tiktok) {

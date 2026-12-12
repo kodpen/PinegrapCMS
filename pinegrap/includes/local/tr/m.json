@@ -588,6 +588,7 @@
     "Marketplace connectors": "Pazar yeri bağlayıcıları",
     "Marketplace deductions": "Pazaryeri kesintileri",
     "Marketplace listing": "Pazaryeri ilanı",
+    "Marketplace note": "Pazaryeri notu",
     "Marketplace products read: {var:1} ({var:2} products, {var:3} suggestions).": "Pazaryeri ürünleri okundu: {var:1} ({var:2} ürün, {var:3} öneri).",
     "Marketplace removed. The products themselves are untouched.": "Pazaryeri kaldırıldı. Ürünlerin kendisine dokunulmadı.",
     "Marketplace sync ({var:1}): {var:2} product(s), {var:3}.": "Pazaryeri eşitlemesi ({var:1}): {var:2} ürün, {var:3}.",

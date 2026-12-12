@@ -27,6 +27,11 @@
 //   pull_orders($account, $since)         their orders, ours to import
 //   order_stage($remote_status)           their status as open, shipped,
 //                                         delivered or cancelled
+//   order_line_cancels($package)          the lines of the package they mark
+//                                         cancelled while it goes on; only a
+//                                         connector whose answer names them
+//                                         declares it (a missing line is not
+//                                         a cancelled one)
 //   approve_lines($account, $line_ids, $package)
 //                                         accept a package's lines (Picking);
 //                                         $package is the imported package
