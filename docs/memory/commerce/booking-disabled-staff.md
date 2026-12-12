@@ -17,4 +17,4 @@ module: widgets_booking, booking_agenda
 - The customer can still cancel it on the manage page: cancel does not need the engine. The move engine finds no member, so the move is hidden, as for a member switched off for bookings.
 
 ## Which PR?
-- #15171 fixed it (the widget kept `booking_staff.enabled = 1 AND user.user_id IS NOT NULL` only, so a disabled member's days were still offered and filled). Tests: `tests/booking_disabled_staff_test.php`.
+- PR #15217 fixed issue #15171 (the widget kept `booking_staff.enabled = 1 AND user.user_id IS NOT NULL` only, so a disabled member's days were still offered and filled). Tests: `tests/booking_disabled_staff_test.php`.
