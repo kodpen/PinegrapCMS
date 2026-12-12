@@ -119,7 +119,8 @@
         { key: 'refs', icon: 'bi-link-45deg', tone: 'blue', text: 'tr_tile_record' },
         { key: 'links', icon: 'bi-diagram-3', tone: 'violet', text: 'tr_tile_dependency' },
         { key: 'approval', icon: 'bi-patch-check', tone: 'lime', text: 'tr_approval' },
-        { key: 'assistant', icon: 'bi-stars', tone: 'violet', text: 'tr_tile_assistant' }
+        { key: 'assistant', icon: 'bi-stars', tone: 'violet', text: 'tr_tile_assistant' },
+        { key: 'time', icon: 'bi-stopwatch', tone: 'teal', text: 'tt_title' }
     ];
 
     // Whether a channel field holds a value: a checkbox only when ticked.
@@ -217,6 +218,7 @@
             case 'links': return links ? !!((links.blocked_by || []).length || (links.blocks || []).length) : !!(task.blocked_by || []).length;
             case 'approval': return !!(task.approvals && (task.approvals.items || []).length);
             case 'assistant': return !!task.delegate_name;
+            case 'time': return !!(task.time && ((task.time.total > 0) || (task.time.timer && task.time.timer.here)));
         }
 
         return false;
@@ -237,6 +239,71 @@
         }).map(function (row) {
             return { key: 'tf-' + row.id, id: row.id, name: row.name, icon: (icons || {})[row.type] || 'bi-sliders' };
         });
+    }
+
+    // ── The parts under the description (pure) ───────────────────────────
+
+    // The parts a task holds something in, in today's order: Files, Tagged
+    // records, Assistant, Time spent, Dependencies, Customer approval, the
+    // survey answer, Notes. facts: { refs }.
+    function partKeys(task, facts) {
+        var keys = [];
+        var held = function (key) { return tileHeld(task, key, facts); };
+
+        if ((task.files || []).length) {
+            keys.push('files');
+        }
+
+        ['refs', 'assistant', 'time', 'links', 'approval'].forEach(function (key) {
+            if (held(key)) {
+                keys.push(key);
+            }
+        });
+
+        if (task.feedback) {
+            keys.push('feedback');
+        }
+
+        if ((task.notes || []).length) {
+            keys.push('notes');
+        }
+
+        return keys;
+    }
+
+    // The tiles of "Files": the cover's first and marked, then the rest in
+    // the task's order; a picture shows its copy, another file its
+    // extension (four letters at most).
+    function fileTiles(task) {
+        var files = (task.files || []).slice();
+        var cover = files.filter(function (file) { return !!file.cover; });
+
+        return cover.concat(files.filter(function (file) { return !file.cover; })).map(function (file) {
+            var parts = String(file.name || '').split('.');
+            var ext = (!file.thumb && (parts.length > 1)) ? parts.pop().slice(0, 4).toUpperCase() : '';
+
+            return { id: file.id, name: file.name, cover: !!file.cover, thumb: file.thumb || '', ext: ext, file: file };
+        });
+    }
+
+    // The foot's one button: the task's next step, for who may change it.
+    function footStep(task, editable) {
+        if (!editable || (task.open === false) || (task.status === 'done') || (task.status === 'cancelled')) {
+            return null;
+        }
+
+        if (task.status === 'todo') {
+            return { status: 'doing', text: 'start_work', icon: 'bi-play-fill', look: 'fill' };
+        }
+
+        return { status: 'done', text: 'mark_done', icon: 'bi-check2', look: 'done' };
+    }
+
+    // The notes shown: the two newest (the list comes oldest first), or all.
+    function notesShown(notes, all) {
+        var list = notes || [];
+
+        return (all || (list.length <= 2)) ? list.slice() : list.slice(-2);
     }
 
     // ── The picker under a value ─────────────────────────────────────────
@@ -1324,7 +1391,8 @@
             refs: !!drawer.fields.refs && has('refs'),
             links: has('links') && !!(task.links && task.links.can_edit),
             approval: has('approval') && !!(task.approvals && task.approvals.can_ask),
-            assistant: !!drawer.delegatePart && has('assistant')
+            assistant: !!drawer.delegatePart && has('assistant'),
+            time: has('time') && !!(task.time && task.time.can_log)
         };
     }
 
@@ -1430,27 +1498,31 @@
         input.click();
     }
 
-    // A part below the description opened, shown and its first field focused.
+    // A part below the description shown (kept shown while the task is drawn
+    // again), scrolled to and its first field focused.
     function openPart(ctx, key) {
-        var toggle = ctx.body.querySelector('[data-ws-tr-key="fold-' + key + '"]');
+        var title = ctx.body.querySelector('[data-ws-tr-key="fold-' + key + '"]');
+        var part = title ? title.closest('.ws-tr-part') : null;
 
-        if (!toggle) {
+        if (!part) {
             return;
         }
 
-        if (toggle.getAttribute('aria-expanded') !== 'true') {
-            toggle.click();
-        }
+        opened.keys[key] = true;
+        part.hidden = false;
 
-        var inner = document.getElementById(toggle.getAttribute('aria-controls'));
-        var first = inner ? inner.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea, button:not([disabled])') : null;
+        var first = part.querySelector('.ws-tr-part-body input:not([type="hidden"]):not([disabled]), .ws-tr-part-body select:not([disabled]), .ws-tr-part-body textarea, .ws-tr-part-body button:not([disabled])');
 
-        toggle.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        (first || toggle).focus({ preventScroll: true });
+        title.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        (first || title).focus({ preventScroll: true });
     }
 
     // ── The description and its checklist ────────────────────────────────
 
+    // Right under the chips: the heading with the list's bar and "3/5" and
+    // "Edit"; the text; the checklist ticked in place. With no description
+    // who may change the task gets a tinted "Add a description…"; a reader
+    // gets no part at all.
     function description(ctx) {
         var h = ctx.h;
         var task = ctx.task;
@@ -1458,12 +1530,45 @@
         var label = h.el('div', 'ws-tr-label');
         var text = h.el('div', 'ws-tr-desc-text ws-msg-body');
         var list = task.checklist || {};
+        var empty = !task.description_html && !list.own_html && !list.message;
 
-        label.appendChild(h.el('span', 'ws-grow', h.t('description')));
+        if (empty && !ctx.editable) {
+            return null;
+        }
+
+        label.appendChild(h.el('h3', 'ws-tr-label-name', h.t('description')));
         part.appendChild(label);
 
+        if (list.progress && list.progress.total) {
+            var bar = h.el('span', 'ws-tr-desc-bar');
+            var fill = h.el('span', 'ws-tr-desc-bar-fill');
+
+            fill.style.width = Math.max(0, Math.min(100, list.progress.percent || 0)) + '%';
+            bar.appendChild(fill);
+            bar.setAttribute('role', 'img');
+            bar.setAttribute('aria-label', h.t('progress_text', list.progress.done, list.progress.total, list.progress.percent));
+            label.appendChild(bar);
+            label.appendChild(h.el('span', 'ws-tr-desc-count', list.progress.done + '/' + list.progress.total));
+        }
+
+        label.appendChild(h.el('span', 'ws-grow'));
+
+        if (empty) {
+            var write = h.el('button', 'ws-tr-desc-empty');
+
+            write.type = 'button';
+            write.setAttribute('data-ws-tr-key', 'description');
+            write.appendChild(h.icon('bi-text-left'));
+            write.appendChild(h.el('span', '', h.t('tr_add_description')));
+            write.addEventListener('click', function () { editDescription(ctx, part, write); });
+            part.appendChild(write);
+            part.classList.add('is-empty');
+            why(ctx, part, 'description');
+            return part;
+        }
+
         if (ctx.editable) {
-            var edit = h.button('pg-button pg-button-ghost pg-button-sm', h.t('edit'));
+            var edit = h.button('ws-tr-part-link', h.t('edit'));
 
             edit.setAttribute('data-ws-tr-key', 'description');
             edit.addEventListener('click', function () { editDescription(ctx, part, edit); });
@@ -1472,8 +1577,6 @@
 
         if (task.description_html) {
             h.setHtml(text, task.description_html);
-        } else {
-            text.appendChild(h.el('span', 'ws-tr-quiet', h.t('tr_no_description')));
         }
 
         part.appendChild(text);
@@ -1510,15 +1613,6 @@
         }
 
         h.chipMenus(text);
-
-        if (list.progress) {
-            var progress = h.el('div', 'ws-tr-progress');
-
-            progress.appendChild(h.progressBar(list.progress, true));
-            progress.appendChild(h.el('span', '', h.t('progress_text', list.progress.done, list.progress.total, list.progress.percent)));
-            part.appendChild(progress);
-        }
-
         why(ctx, part, 'description');
 
         return part;
@@ -1703,108 +1797,117 @@
         edit.remove();
         Array.prototype.slice.call(part.children, 1).forEach(function (node) { node.remove(); });
         part.appendChild(box);
+        part.classList.remove('is-empty');
         part.classList.add('is-writing');
         field.input.focus();
     }
 
-    // ── The parts, folded ────────────────────────────────────────────────
+    // ── The parts under the description ──────────────────────────────────
 
-    function fold(ctx, key, iconName, name, summary, content) {
+    // A part open under its heading and count, "Add" or another action at
+    // the heading's right. A part holding nothing is kept hidden: "Add to
+    // the task" shows it (openPart()), and it stays shown while the same
+    // task is drawn again.
+    function section(ctx, key, name, count, content, action) {
         var h = ctx.h;
-        var wrap = h.el('div', 'ws-tr-fold');
-        var toggle = h.el('button', 'ws-tr-fold-head');
-        var inner = h.el('div', 'ws-tr-fold-body');
-        var isOpen = !!opened.keys[key];
+        var wrap = h.el('section', 'ws-tr-part ws-tr-part-' + key);
+        var headRow = h.el('div', 'ws-tr-part-head');
+        var title = h.el('h3', 'ws-tr-part-name', name);
 
-        toggle.type = 'button';
-        inner.id = h.nextId('ws-tr-fold-');
-        toggle.setAttribute('aria-controls', inner.id);
-        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        toggle.setAttribute('data-ws-tr-key', 'fold-' + key);
-        toggle.appendChild(h.icon(iconName, 'ws-tr-fold-icon'));
-        toggle.appendChild(h.el('span', 'ws-tr-fold-name', name));
-        toggle.appendChild(h.el('span', 'ws-tr-fold-state', summary || ''));
-        toggle.appendChild(h.icon('bi-chevron-down', 'ws-tr-fold-chev'));
-        inner.hidden = !isOpen;
-        inner.appendChild(content);
-        wrap.classList.toggle('is-open', isOpen);
-        toggle.addEventListener('click', function () {
-            var now = inner.hidden;
+        title.id = h.nextId('ws-tr-part-');
+        title.tabIndex = -1;
+        title.setAttribute('data-ws-tr-key', 'fold-' + key);
+        wrap.setAttribute('aria-labelledby', title.id);
+        headRow.appendChild(title);
 
-            inner.hidden = !now;
-            opened.keys[key] = now;
-            wrap.classList.toggle('is-open', now);
-            toggle.setAttribute('aria-expanded', now ? 'true' : 'false');
-        });
+        if ((count !== '') && (count !== null) && (count !== undefined)) {
+            headRow.appendChild(h.el('span', 'ws-tr-part-count', String(count)));
+        }
 
-        wrap.appendChild(toggle);
-        wrap.appendChild(inner);
+        headRow.appendChild(h.el('span', 'ws-grow'));
+
+        if (action) {
+            headRow.appendChild(action);
+        }
+
+        wrap.appendChild(headRow);
+        content.classList.add('ws-tr-part-body');
+        wrap.appendChild(content);
+        wrap.hidden = !ctx.held[key] && !opened.keys[key];
 
         return wrap;
     }
 
+    // A quiet link at a heading's right: "Add", "Show all 4".
+    function partLink(ctx, text, iconName, choose) {
+        var link = ctx.h.button('ws-tr-part-link', text, iconName);
+
+        link.addEventListener('click', choose);
+
+        return link;
+    }
+
     // ── Files ────────────────────────────────────────────────────────────
 
-    // The files the description and the notes tag, as cards two a row (one
-    // on a phone); a card's "⋯" holds "Use as cover", "Open", "Download".
-    // Last, for who may change the task, "Add a file": the channel's upload,
-    // the file then tagged in the description.
+    // The files the description and the notes tag, as a line of tiles that
+    // scrolls sideways, the cover's first and marked "Cover"; a tile opens
+    // its file, its "⋯" holds "Use as cover", "Open", "Download". "Add" at
+    // the heading's right, for who may change the task: the channel's
+    // upload, the file then tagged in the description.
     function filesPart(ctx) {
         var h = ctx.h;
         var part = h.el('div', 'ws-tr-files-part');
         var box = part.appendChild(h.el('div', 'ws-tr-files'));
 
-        (ctx.task.files || []).forEach(function (file) {
-            box.appendChild(fileCard(ctx, file));
+        box.setAttribute('role', 'list');
+        fileTiles(ctx.task).forEach(function (tile) {
+            box.appendChild(fileCard(ctx, tile));
         });
-
-        if (ctx.editable && ctx.task.channel) {
-            box.appendChild(fileAdder(ctx));
-        } else if (!(ctx.task.files || []).length) {
-            box.appendChild(h.el('div', 'ws-tr-quiet', h.t('tr_none')));
-        }
 
         return part;
     }
 
-    function fileCard(ctx, file) {
+    function fileCard(ctx, tile) {
         var h = ctx.h;
-        var card = h.el('div', 'ws-tr-file');
-        var tile = h.el(file.thumb ? 'img' : 'span', 'ws-tr-file-tile');
-        var text = h.el('div', 'ws-tr-file-text');
-        var name = h.el(file.url ? 'a' : 'span', 'ws-tr-file-name', file.name);
-        var meta = h.el('div', 'ws-tr-file-meta');
+        var file = tile.file;
+        var card = h.el('div', 'ws-tr-file' + (tile.thumb ? ' is-picture' : ''));
+        var face = h.el(file.url ? 'a' : 'span', 'ws-tr-file-face');
 
-        if (file.thumb) {
-            tile.src = file.thumb;
-            tile.alt = '';
-            tile.loading = 'lazy';
-        } else {
-            var extension = String(file.name).split('.').length > 1 ? String(file.name).split('.').pop().slice(0, 4) : '';
-
-            tile.appendChild(extension ? document.createTextNode(extension.toUpperCase()) : h.icon('bi-file-earmark', ''));
-        }
+        card.setAttribute('role', 'listitem');
 
         if (file.url) {
-            name.href = file.url;
-            name.target = '_blank';
-            name.rel = 'noopener';
+            face.href = file.url;
+            face.target = '_blank';
+            face.rel = 'noopener';
         }
 
-        name.title = file.name;
+        face.title = file.name;
 
-        // The cover is named quietly in the size line: "Cover · 1.2 MB".
-        if (file.cover) {
-            meta.appendChild(h.icon('bi-image', 'ws-tr-file-cover'));
-            meta.appendChild(document.createTextNode(h.t('tr_cover') + ' · '));
+        if (tile.thumb) {
+            var img = h.el('img', 'ws-tr-file-img');
+
+            img.src = tile.thumb;
+            img.alt = file.name;
+            img.loading = 'lazy';
+            face.appendChild(img);
+        } else {
+            var mark = h.el('span', 'ws-tr-file-ext');
+
+            mark.appendChild(h.icon(tile.ext === 'PDF' ? 'bi-file-earmark-pdf' : 'bi-file-earmark'));
+
+            if (tile.ext && (tile.ext !== 'PDF')) {
+                mark.appendChild(h.el('span', 'ws-tr-file-ext-name', tile.ext));
+            }
+
+            face.appendChild(mark);
+            face.appendChild(h.el('span', 'ws-tr-file-name', file.name));
         }
 
-        meta.appendChild(document.createTextNode(h.sizeLabel(file.size || 0)));
+        if (tile.cover) {
+            face.appendChild(h.el('span', 'ws-tr-file-cover', h.t('tr_cover')));
+        }
 
-        text.appendChild(name);
-        text.appendChild(meta);
-        card.appendChild(tile);
-        card.appendChild(text);
+        card.appendChild(face);
 
         if (file.url) {
             var more = h.button('pg-icon-button pg-icon-button-sm ws-tr-file-more', '', 'bi-three-dots', h.t('tr_file_menu', file.name));
@@ -1862,33 +1965,6 @@
         });
     }
 
-    function fileAdder(ctx) {
-        var h = ctx.h;
-        var add = h.button('ws-tr-file-add', h.t('tr_add_file'), 'bi-plus-lg');
-        var input = h.el('input');
-
-        input.type = 'file';
-        input.hidden = true;
-        add.setAttribute('data-ws-tr-key', 'files');
-        add.addEventListener('click', function () { input.click(); });
-        input.addEventListener('change', function () {
-            var file = input.files && input.files[0];
-
-            input.value = '';
-
-            if (file) {
-                uploadFile(ctx, file);
-            }
-        });
-
-        var wrap = h.el('div', 'ws-tr-file-add-wrap');
-
-        wrap.appendChild(add);
-        wrap.appendChild(input);
-
-        return wrap;
-    }
-
     // Sent as the channel's writing box sends a file, with the task's tag for
     // words; then tagged at the end of the description and the task saved.
     function uploadFile(ctx, file) {
@@ -1918,7 +1994,6 @@
                 return;
             }
 
-            opened.keys.files = true;
             ctx.patch = { description: String(task.description || '').replace(/\s+$/, '') + (task.description ? '\n' : '') + '<#file:' + data.file_id + '>' };
             saveValue(ctx, 'files');
         }).catch(function (error) {
@@ -1932,46 +2007,135 @@
         });
     }
 
+    // ── Notes ────────────────────────────────────────────────────────────
+
+    // The two newest notes, each with its face, name, time and text, and
+    // its own "Edit" and "Delete"; "Show all n" shows the rest in place.
+    function notesPart(ctx) {
+        var h = ctx.h;
+        var drawer = ctx.drawer;
+        var list = h.el('div', 'ws-tr-notes');
+
+        notesShown(ctx.task.notes, !!opened.keys.allNotes).forEach(function (note) {
+            list.appendChild(drawer.noteNode(note));
+        });
+
+        return list;
+    }
+
+    // ── The foot ─────────────────────────────────────────────────────────
+
+    // At the drawer's bottom: "Write a note…", which grows into the note's
+    // writing box when pressed, and the task's next step as one button.
+    function foot(ctx) {
+        var h = ctx.h;
+        var task = ctx.task;
+        var drawer = ctx.drawer;
+        var box = drawer.node.querySelector('.drawer-footer');
+        var step = footStep(task, ctx.editable);
+
+        while (box.firstChild) {
+            box.removeChild(box.firstChild);
+        }
+
+        box.classList.remove('is-writing');
+        box.classList.toggle('d-none', !drawer.notesBox && !step);
+
+        if (drawer.notesBox) {
+            var pillBox = h.el('button', 'ws-tr-note-pill');
+
+            pillBox.type = 'button';
+            pillBox.setAttribute('data-ws-tr-key', 'note');
+            pillBox.appendChild(h.icon('bi-chat-square-text'));
+            pillBox.appendChild(h.el('span', '', h.t('tr_write_note')));
+            pillBox.addEventListener('click', function () { writeNote(ctx, box, pillBox); });
+            box.appendChild(pillBox);
+        }
+
+        if (step) {
+            var next = h.button('pg-button ws-tr-step ' + ((step.look === 'fill') ? 'pg-button-fill' : 'is-done'), h.t(step.text), step.icon);
+
+            next.setAttribute('data-ws-tr-key', 'step');
+            next.addEventListener('click', function () { drawer.setStatus(step.status); });
+            box.appendChild(next);
+        }
+    }
+
+    // The note pill pressed: the writing box of today takes the foot, its
+    // step button kept beside it; Esc on an empty box gives the pill back.
+    function writeNote(ctx, box, pillBox) {
+        var composer = ctx.drawer.noteComposer(null);
+        var input = composer.querySelector('[contenteditable="true"], textarea');
+
+        composer.classList.add('ws-tr-note-write');
+        pillBox.replaceWith(composer);
+        box.classList.add('is-writing');
+        composer.addEventListener('keydown', function (event) {
+            if ((event.key !== 'Escape') || event.defaultPrevented || !input) {
+                return;
+            }
+
+            if (String(input.value !== undefined ? input.value : input.textContent).trim() === '') {
+                event.preventDefault();
+                event.stopPropagation();
+                composer.replaceWith(pillBox);
+                box.classList.remove('is-writing');
+                pillBox.focus();
+            }
+        });
+
+        if (input) {
+            input.focus();
+        }
+    }
+
+    // The parts in today's order, each drawn only when it holds something;
+    // an empty one stays in the page hidden, for "Add to the task".
     function folds(ctx, form) {
         var h = ctx.h;
         var t = h.t;
         var task = ctx.task;
         var drawer = ctx.drawer;
-        var box = h.el('div', 'ws-tr-folds');
+        var box = h.el('div', 'ws-tr-parts');
         var refs = drawer.fields.refs ? drawer.fields.refs.parentNode : null;
         var time = form.querySelector('.ws-task-time');
         var links = form.querySelector('.ws-task-links:not(.ws-task-feedback):not(.ws-task-approvals)');
         var approvals = form.querySelector('.ws-task-approvals');
         var feedback = form.querySelector('.ws-task-feedback');
+        var refused = ctx.state.why ? ctx.state.why.key : '';
 
-        // "Files" stands before "Tagged records"; a refused cover or file
-        // says why with the part open.
+        ctx.held = {};
+        partKeys(task, { refs: (drawer.refs || []).length }).forEach(function (key) { ctx.held[key] = true; });
+
+        // A refused cover, file or record says why with its part shown.
+        if ((refused === 'files') || (refused === 'refs')) {
+            opened.keys[refused] = true;
+        }
+
         if (task.files) {
             var files = filesPart(ctx);
+            var add = null;
 
-            if (ctx.state.why && (ctx.state.why.key === 'files')) {
-                opened.keys.files = true;
+            if (ctx.editable && task.channel) {
+                add = partLink(ctx, t('tr_add'), 'bi-plus-lg', function () { chooseFile(ctx); });
+                add.setAttribute('data-ws-tr-key', 'files');
             }
 
             why(ctx, files, 'files', null);
-            box.appendChild(fold(ctx, 'files', 'bi-paperclip', t('tr_files'), String(task.files.length), files));
+            box.appendChild(section(ctx, 'files', t('tr_files'), task.files.length || '', files, add));
         }
 
         if (refs) {
-            // A record refused says why under the search it was added from,
-            // with the part open; the focus comes back to that search.
+            // A record refused says why under the search it was added from;
+            // the focus comes back to that search.
             var refSearch = refs.querySelector('input');
 
             if (refSearch) {
                 refSearch.setAttribute('data-ws-tr-key', 'refs');
             }
 
-            if (ctx.state.why && (ctx.state.why.key === 'refs')) {
-                opened.keys.refs = true;
-            }
-
             why(ctx, refs, 'refs', refSearch);
-            box.appendChild(fold(ctx, 'refs', 'bi-tag', t('about_records'), String(drawer.refs.length), refs));
+            box.appendChild(section(ctx, 'refs', t('about_records'), drawer.refs.length || '', refs));
 
             // A record tagged or taken off is saved at once.
             if (ctx.editable) {
@@ -1980,29 +2144,44 @@
         }
 
         if (drawer.delegatePart) {
-            box.appendChild(fold(ctx, 'assistant', 'bi-stars', t('tr_assistant'), task.delegate_name || t('tr_no_assistant'), drawer.delegatePart.node));
+            box.appendChild(section(ctx, 'assistant', t('tr_assistant'), '', drawer.delegatePart.node));
         }
 
         if (time) {
-            box.appendChild(fold(ctx, 'time', 'bi-stopwatch', t('tt_title'), (task.time && task.time.compare) || task.time_label || '', time));
+            box.appendChild(section(ctx, 'time', t('tt_title'), (task.time && task.time.total_label) || task.time_label || '', time));
         }
 
         if (links) {
-            var waits = (task.blocked_by || []).map(function (item) { return item.number; });
-
-            box.appendChild(fold(ctx, 'links', 'bi-diagram-3', t('tl_title'), waits.length ? t('tr_waiting_for', waits.join(', ')) : t('tr_none'), links));
+            box.appendChild(section(ctx, 'links', t('tl_title'), (task.blocked_by || []).length || '', links));
         }
 
         if (approvals) {
-            box.appendChild(fold(ctx, 'approval', 'bi-patch-check', t('tr_approval'), '', approvals));
+            box.appendChild(section(ctx, 'approval', t('tr_approval'), ((task.approvals && task.approvals.items) || []).length || '', approvals));
         }
 
         if (feedback) {
-            box.appendChild(fold(ctx, 'feedback', 'bi-chat-square-heart', task.feedback.title, task.feedback.score, feedback));
+            box.appendChild(section(ctx, 'feedback', task.feedback.title, task.feedback.score, feedback));
         }
 
         if (drawer.notesBox) {
-            box.appendChild(fold(ctx, 'notes', 'bi-journal-text', t('notes'), String(task.notes.length), drawer.notesBox));
+            var notes = task.notes || [];
+            var all = null;
+
+            if ((notes.length > 2) && !opened.keys.allNotes) {
+                all = partLink(ctx, t('tr_show_all', notes.length), '', function () {
+                    opened.keys.allNotes = true;
+                    redraw(ctx, ctx.task, { focus: 'fold-notes', scroll: ctx.body.scrollTop });
+                });
+            }
+
+            box.appendChild(section(ctx, 'notes', t('notes'), notes.length || '', notesPart(ctx), all));
+
+            // A note written, changed or deleted draws the page again.
+            drawer.notesDrawn = function (changed) {
+                if (stillShown(drawer, changed.id)) {
+                    redraw(ctx, changed, { focus: 'note', scroll: ctx.body.scrollTop });
+                }
+            };
         }
 
         return box;
@@ -2032,11 +2211,17 @@
         }
 
         node.classList.add('ws-tr');
-        node.querySelector('.drawer-footer').classList.add('d-none');
         head(ctx);
         body.appendChild(top(ctx));
-        body.appendChild(description(ctx));
+
+        var told = description(ctx);
+
+        if (told) {
+            body.appendChild(told);
+        }
+
         body.appendChild(folds(ctx, form));
+        foot(ctx);
 
         var made = h.t('created_by', task.creator, task.created_label);
 

@@ -312,13 +312,13 @@ answerAll().then(answerAll).then(function () {
 	pg_assert_same(array(5), $result['twoSaves'], 'of two saves of the same task only the later one draws the page');
 }
 
-// A tagged record the store refused says why in its part, opened, and the
+// A tagged record the store refused says why in its part, shown, and the
 // focus goes back to the part's search.
 function test_workspace_task_read_refused_record_says_why()
 {
 	$parts = '';
 
-	foreach (array('why', 'fold', 'folds') as $name) {
+	foreach (array('why', 'section', 'tileHeld', 'partKeys', 'folds') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
