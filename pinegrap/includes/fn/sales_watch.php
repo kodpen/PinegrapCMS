@@ -1400,6 +1400,21 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
 }
 
 /**
+ * The name an alert gives a product: its Product Name (short_description),
+ * else its SKU (products.name). Pure.
+ *
+ * @param string      $sku   products.name
+ * @param string|null $short products.short_description
+ * @return string
+ */
+function pg_sales_watch_product_label($sku, $short)
+{
+    $short = trim((string) $short);
+
+    return ($short !== '') ? $short : trim((string) $sku);
+}
+
+/**
  * Load the API's product writer, api_products_set_enabled(), in a process
  * that is not an API request.
  *
@@ -1537,8 +1552,8 @@ function pg_sales_watch_price_flagged($now, $share)
     // Only products on sale: one already off sale has nothing to stop.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name FROM products WHERE (id IN (" . $ids . ")) AND (enabled = '1')") as $row) {
-        $products[(int) $row['id']] = (string) $row['name'];
+    foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE (id IN (" . $ids . ")) AND (enabled = '1')") as $row) {
+        $products[(int) $row['id']] = pg_sales_watch_product_label($row['name'], $row['short_description']);
     }
 
     if (!$products) {

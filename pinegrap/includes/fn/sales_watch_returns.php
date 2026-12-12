@@ -418,8 +418,7 @@ function pg_sales_watch_returns_names(array $ids)
         "SELECT id, name, short_description
         FROM products
         WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-        $name = trim((string) $row['short_description']);
-        $names[(int) $row['id']] = ($name !== '') ? $name : trim((string) $row['name']);
+        $names[(int) $row['id']] = pg_sales_watch_product_label($row['name'], $row['short_description']);
     }
 
     return $names;

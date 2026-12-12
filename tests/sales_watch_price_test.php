@@ -314,3 +314,13 @@ function test_sales_watch_price_detail_sentences()
 	pg_assert_false(strpos($detail, '….') !== false, 'no full stop after the ellipsis');
 	pg_assert_contains('; … None was taken off sale.', $detail);
 }
+
+// A product is named in the alerts by its Product Name (short_description),
+// the SKU only when it has none: the price error named the SKU while the
+// return spike named the Product Name.
+function test_sales_watch_product_label()
+{
+	pg_assert_same('Red T-shirt', pg_sales_watch_product_label('TS-RED-M', 'Red T-shirt'));
+	pg_assert_same('TS-RED-M', pg_sales_watch_product_label('TS-RED-M', '  '));
+	pg_assert_same('TS-RED-M', pg_sales_watch_product_label(' TS-RED-M ', null));
+}
