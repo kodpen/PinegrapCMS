@@ -10,7 +10,7 @@ module: widgets_catalog
 - The same route checked an untrimmed `short_description` for 409 `name_taken` and wrote the trimmed one, so " Tee" next to a group "Tee" went through. It trims first.
 
 ## What was left?
-- #15098: PATCH /products `attributes` and POST /product-groups/{id}/products do not hold a set member's options against the set, as Edit Product does (`pg_pb_variant_set_clash()`). `products.php` and `product_builder.php` were held by other open PRs.
+- #15098 (the API's set check for PATCH /products `attributes` and POST /product-groups/{id}/products) was fixed later: `variant-set-member-api-hold.md`.
 - `pg_pb_variant_set_problem()` (`product_builder.php`) counts disabled and binned members as siblings, so a binned member's combination cannot be given to another; left while #15022 holds the file.
 - The designer picker still preselects the first member's options, not the set's default options (`product_groups_attributes_xref.default_option_id`); that is how Branch B picks its product, not a slip.
 
