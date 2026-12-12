@@ -817,6 +817,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
         line = null;
         if (l.el.parentNode) l.el.parentNode.removeChild(l.el);
         l.docs.forEach(function (d) { d.removeEventListener('keydown', l.key, true); });
+        if (l.ro) l.ro.disconnect();
     }
 
     function _pcIconButton(icon, label, cls) {
@@ -893,7 +894,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
                 draw();
                 _pcGo(key, to.finding, false);
                 var keep = dir < 0 ? (prev.disabled ? next : prev) : (next.disabled ? prev : next);
-                if (!keep.disabled) keep.focus();
+                (keep.disabled ? back : keep).focus();
             });
         };
         prev.addEventListener('click', function (e) { e.preventDefault(); step(-1); });
@@ -908,6 +909,21 @@ StyleDesigner.definePart('publishcheck', function (K) {
         line = l;
         draw();
         host.appendChild(el);
+        // The bottom panel docks inside the canvas's wrapper: the card keeps
+        // above it, following its height while the card is up.
+        var canvas = document.getElementById('sd-canvas');
+        if (canvas && host !== document.body) {
+            var fit = function () {
+                var under = host.getBoundingClientRect().bottom - canvas.getBoundingClientRect().bottom;
+                el.style.setProperty('--sd-pc-under', Math.max(0, Math.round(under)) + 'px');
+            };
+            fit();
+            if (typeof ResizeObserver === 'function') {
+                l.ro = new ResizeObserver(fit);
+                l.ro.observe(canvas);
+                l.ro.observe(host);
+            }
+        }
         // Listened for from the next turn: the key that pressed "Show me"
         // is not the card's Escape.
         setTimeout(function () {

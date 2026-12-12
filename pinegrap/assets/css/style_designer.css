@@ -9191,8 +9191,8 @@ a.sd-publish-main .bi { color: #fff; }
 /* The card over the canvas after "Show me" or a press on a finding's path:
    bottom right of the canvas, 320 px; on a phone the canvas's width less
    12 px at each side. */
-.sd-pc-walk { position: absolute; right: 16px; bottom: 16px; z-index: 30; width: 320px; max-width: calc(100% - 32px); padding: 10px 10px 10px 12px; border-radius: 12px; background: #1b2027; border: 1px solid var(--sdp-ln2); box-shadow: 0 18px 44px -12px rgba(0, 0, 0, .85); color: var(--sdp-tx); font-size: 12px; line-height: 1.45; }
-.sd-pc-walk.is-loose { position: fixed; z-index: 1060; }
+.sd-pc-walk { position: absolute; right: 16px; bottom: calc(16px + var(--sd-pc-under, 0px)); z-index: 30; width: 320px; max-width: calc(100% - 32px); padding: 10px 10px 10px 12px; border-radius: 12px; background: #1b2027; border: 1px solid var(--sdp-ln2); box-shadow: 0 18px 44px -12px rgba(0, 0, 0, .85); color: var(--sdp-tx); font-size: 12px; line-height: 1.45; }
+.sd-pc-walk.is-loose { position: fixed; z-index: 1060; bottom: 16px; }
 .sd-pc-walk-hd { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; color: var(--sdp-mu); }
 .sd-pc-walk-hd > .bi { color: var(--sdp-ac); font-size: 12.5px; }
 .sd-pc-walk-at { margin-left: auto; font-style: normal; font-weight: 700; font-size: 10.5px; color: var(--sdp-lb); background: var(--sdp-rz2); border-radius: 6px; padding: 1px 6px; }
@@ -9206,7 +9206,7 @@ a.sd-publish-main .bi { color: #fff; }
 .sd-pc-walk-back { margin-left: auto; }
 .sd-pc-walk button:focus-visible { outline: 2px solid var(--sdp-ac); outline-offset: 1px; }
 @media (max-width: 575.98px) {
-    .sd-pc-walk { left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; }
+    .sd-pc-walk { left: 12px; right: 12px; bottom: calc(12px + var(--sd-pc-under, 0px)); width: auto; max-width: none; }
 }
 
 /* ── Palette hover card (_sdPalTipShow): what an item is, with a drawing
