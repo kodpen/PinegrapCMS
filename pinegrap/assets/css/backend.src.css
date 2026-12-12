@@ -23452,8 +23452,11 @@ a.ws-tr-file-face:focus-visible {
   line-height: 30px;
   letter-spacing: -0.018em;
 }
-.ws-tr-nt-title:focus {
+/* The caret is the field's mark: no ring, as the drawing has it. */
+.ws-tr .ws-tr-nt-title:focus,
+.ws-tr .ws-tr-nt-title:focus-visible {
   outline: 0;
+  box-shadow: none;
 }
 .ws-tr-nt-title::placeholder {
   color: var(--pg-fg-3);
@@ -23470,6 +23473,10 @@ a.ws-tr-file-face:focus-visible {
   color: var(--pg-fg-body);
   font-size: var(--pg-text-base);
 }
+.ws-tr .ws-tr-nt-desc .ws-rich:focus,
+.ws-tr .ws-tr-nt-desc .ws-rich:focus-visible {
+  outline: 0;
+}
 .ws-tr-nt-desc .ws-note-actions {
   display: none;
 }
@@ -23478,6 +23485,10 @@ a.ws-tr-file-face:focus-visible {
 }
 .ws-tr-nt-warn:not(:empty) {
   margin: 12px 20px 0;
+}
+.ws-tr.ws-tr-new .drawer-header .btn-close {
+  display: inline-block;
+  margin-inline-start: auto;
 }
 .ws-tr-new .drawer-footer {
   justify-content: flex-end;
@@ -23495,10 +23506,6 @@ a.ws-tr-file-face:focus-visible {
     height: auto;
     max-height: calc(100dvh - var(--ws-tr-kb, 0px) - 48px);
     border-radius: 16px 16px 0 0;
-  }
-  .ws-tr-new .drawer-header .btn-close {
-    display: inline-block;
-    margin-inline-start: auto;
   }
   .ws-tr-nt-facts {
     flex-wrap: nowrap;

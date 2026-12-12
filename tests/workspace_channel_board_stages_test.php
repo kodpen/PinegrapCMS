@@ -98,7 +98,7 @@ function test_workspace_channel_board_stages_columns()
 	pg_assert_same(1, $by_id[15]['more'], 'as every Done column does');
 	pg_assert_same(2, $drawn['done_hidden'], 'the hidden ones of every Done column');
 	pg_assert_same(13, $by_id[13]['drop'], 'a drop names the column');
-	pg_assert_same(array('status' => 'doing', 'stage' => 13), $by_id[13]['add'], 'a new task goes to the column');
+	pg_assert_same(array('status' => 'doing', 'stage' => 13, 'column' => array('name' => 'Review', 'tone' => 'violet')), $by_id[13]['add'], 'a new task goes to the column, which New task names');
 	pg_assert_same(null, $by_id[15]['add'], 'none is made in a Done column');
 	pg_assert_same('doing', $by_id[12]['rule_key'], 'the rule lines under the first column of a status');
 	pg_assert_same('', $by_id[13]['rule_key'], 'not under the others');

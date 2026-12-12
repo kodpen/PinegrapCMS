@@ -467,7 +467,7 @@
         scrim.addEventListener('click', function () { closePicker(); });
         document.addEventListener('mousedown', outside, true);
 
-        var first = box.querySelector('.ws-tr-search') || box.querySelector('[data-ws-tr-day][tabindex="0"]')
+        var first = box.querySelector('[data-ws-tr-first]') || box.querySelector('.ws-tr-search') || box.querySelector('[data-ws-tr-day][tabindex="0"]')
             || box.querySelector('[data-ws-tr-opt].is-on') || box.querySelector('[data-ws-tr-opt], input, select, button');
 
         if (first) {
@@ -1073,6 +1073,14 @@
 
         part.classList.add('ws-tr-hosted');
         box.appendChild(part);
+
+        // The repeat box opens on how it repeats, not on its start date,
+        // whose calendar would cover the box.
+        var choice = (key === 'repeat') ? part.querySelector('select') : null;
+
+        if (choice) {
+            choice.setAttribute('data-ws-tr-first', '');
+        }
 
         // New task: the box writes the form as it is changed; "Done" closes it.
         if (ctx.fresh) {
