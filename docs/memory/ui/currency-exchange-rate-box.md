@@ -12,6 +12,7 @@ description: Exchange rate box on add/edit currency: five decimals like currenci
 - Filled with `pg_format_input_amount($row['exchange_rate'], 5)`: the panel's decimal separator, no grouping (`0,02853` in Turkish).
 - Read with `pg_normalize_amount()`; a numeric result is stored as `number_format((float) $rate, 5, '.', '')`, so a small rate is written `0.00006`, not the float cast `6.0E-5`. A base currency is still forced to 1.
 - The mask always posts all five decimals, so the three-digits-after-a-single-separator rule of `pg_parse_amount()` never decides a posted rate.
+- The list's quick edit has no mask: `pg_currency_form_exchange_rate()` first reads one mark with no digit, a leading 0 or four digits or more before it as a decimal (`pg_currency_form_rate_decimal()`), so `0,025` on a panel writing `0.025` is not stored as 25 (#15136; the general parser: #15144).
 
 ## What was the symptom?
 - #1335 (PR #1341): the box had the two-decimal money mask and was filled with two decimals, so a rate the updater stored as 0.02853 opened as 0,03 and any save of the currency (even of its name) wrote 0.03 back. Rates already saved that way stay rounded until the updater or an admin rewrites them.

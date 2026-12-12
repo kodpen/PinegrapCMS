@@ -525,9 +525,10 @@ function pg_market_cart_offer_row($row)
  * display currency, divided back into base as before.
  *
  * @param float|int|string $typed_major
+ * @param int|string|null  $current_minor the line's stored amount, null for a new line
  * @return int
  */
-function pg_market_cart_typed_minor($typed_major)
+function pg_market_cart_typed_minor($typed_major, $current_minor = null)
 {
     $typed_major = is_numeric($typed_major) ? (float) $typed_major : 0.0;
 
@@ -537,7 +538,31 @@ function pg_market_cart_typed_minor($typed_major)
         return pg_round_to_step((int) round($typed_major * 100), pg_market_cart_step());
     }
 
-    $rate = (defined('VISITOR_CURRENCY_EXCHANGE_RATE') && ((float) VISITOR_CURRENCY_EXCHANGE_RATE > 0)) ? (float) VISITOR_CURRENCY_EXCHANGE_RATE : 1.0;
+    return pg_cart_typed_base_minor($typed_major, defined('VISITOR_CURRENCY_EXCHANGE_RATE') ? VISITOR_CURRENCY_EXCHANGE_RATE : 1, $current_minor);
+}
+
+/**
+ * Base minor units of an amount typed in the visitor's display currency:
+ * divided back by the rate, rounded. The box is filled with the stored
+ * amount converted and rounded to cents, so that same figure posted back
+ * keeps $current_minor: divided back, 0.29 USD at 0.02857 gave 10.15 TRY
+ * for a 10.00 TRY donation on every cart update. A rate not above zero
+ * counts as 1. Pure.
+ *
+ * @param float|int|string $typed_major
+ * @param float|int|string $rate          units of the display currency per base unit
+ * @param int|string|null  $current_minor the line's stored amount, null for a new line
+ * @return int
+ */
+function pg_cart_typed_base_minor($typed_major, $rate, $current_minor = null)
+{
+    $typed_major = is_numeric($typed_major) ? (float) $typed_major : 0.0;
+    $rate = (is_numeric($rate) && ((float) $rate > 0)) ? (float) $rate : 1.0;
+
+    if (is_numeric($current_minor) && ((int) $current_minor > 0)
+        && (round(round((int) $current_minor / 100 * $rate, 2) * 100) === round($typed_major * 100))) {
+        return (int) $current_minor;
+    }
 
     return (int) round($typed_major / $rate * 100);
 }

@@ -26,6 +26,28 @@ function test_currency_form_exchange_rate()
 	pg_assert_same('', pg_currency_form_exchange_rate('', ''), 'an empty rate stays empty');
 }
 
+// The list's quick edit has no mask: a rate typed with the other decimal
+// mark than the panel's ("0,025" on a panel writing "0.025") was read as a
+// thousands group and stored as 25. Digits before the mark that cannot lead
+// a grouped number (a leading 0, none, four or more) make it a decimal.
+function test_currency_form_rate_with_the_other_decimal_mark()
+{
+	$s = pg_number_separators();
+	$other = ($s['decimal'] === '.') ? ',' : '.';
+
+	pg_assert_same('0.02500', pg_currency_form_exchange_rate('0' . $other . '025', ''), 'a leading 0 never starts a thousands group');
+	pg_assert_same('0.02500', pg_currency_form_exchange_rate($other . '025', ''), 'nothing before the mark');
+	pg_assert_same('1234.56700', pg_currency_form_exchange_rate('1234' . $other . '567', ''), 'four digits before the mark are no group');
+	pg_assert_same('0.02500', pg_currency_form_exchange_rate('0' . $s['decimal'] . '025', ''), 'the panel decimal mark as before');
+	pg_assert_same('0.02853', pg_currency_form_exchange_rate('0' . $other . '02853', ''), 'five decimals as before');
+	pg_assert_same('1500.00000', pg_currency_form_exchange_rate('1' . $other . '500', ''), 'a real thousands group as before');
+	pg_assert_same('', pg_currency_form_exchange_rate_error('0' . $other . '025', ''), 'accepted, not refused');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_list_edit.php');
+	$quick = pg_currency_quick_change(array('id' => 4, 'name' => 'Euro', 'base' => '0', 'code' => 'EUR', 'symbol' => '&euro;', 'exchange_rate' => '0.92000'), 'exchange_rate', '0' . $other . '025');
+	pg_assert_same('0.02500', $quick['values']['exchange_rate'] ?? '', 'the quick edit stores the rate typed');
+}
+
 function test_currency_form_exchange_rate_error()
 {
 	$message = lang('Enter an exchange rate greater than zero.');
