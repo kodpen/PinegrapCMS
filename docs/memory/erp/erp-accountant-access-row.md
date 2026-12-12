@@ -1,6 +1,6 @@
 ---
 name: erp-accountant-access-row
-description: Accounting › Accountant, Settings, "The accountant" row: who is listed, the invitation (a role 3 user with the ERP read-only right), Send the invitation again, Remove access, the Site Log lines
+description: Accounting › Accountant, "The accountant" row: who is listed, the invitation (role 3, ERP read-only), Send again, Remove access, the Site Log lines, where the accountant lands
 module: erp_accountant_access
 ---
 
@@ -23,6 +23,11 @@ module: erp_accountant_access
 
 ## What goes to the Site Log?
 - "Accountant {name} was invited.", "The accountant invitation was sent again to {name}.", "Accountant {name} no longer has access to the accounting."
+
+## Where does the accountant land?
+- A user (role 3) whose only panel right is the read-only ERP one, the ERP on, lands on Accounting › Accountant instead of the dashboard (`erp_accountant_access_lands_on_screen()`; `pg_panel_first_screen()` in `includes/fn/content.php`). Any other right, folder edit rights, a walk-in desk or ad regions keeps the dashboard; send_to and a start page still come first.
+- Asked by `send_user_to_login_home()` (every sign-in path) and set password's Continue. The invitation's Login line names `erp_accountant.php`.
+- A pack's e-mail to an address of a listed accountant carries "Open the Accountant screen" on the pack's period (`erp_accountant_access_screen_query()`); another address gets only the download link.
 
 ## Where are the tests?
 - `tests/erp_accountant_access_test.php` (the pure checks).

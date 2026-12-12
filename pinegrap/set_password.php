@@ -216,7 +216,7 @@ if ($send_to != '') {
     || pg_waiting_user_is_staff($user)
     || (count(get_items_user_can_edit('ad_regions', $user['id'])) > 0)
 ) {
-    $continue_url = PATH . SOFTWARE_DIRECTORY . '/welcome.php';
+    $continue_url = PATH . SOFTWARE_DIRECTORY . '/' . pg_panel_first_screen($user);
     
 // else we do not know where to send the user, so send user to home page.
 } else {

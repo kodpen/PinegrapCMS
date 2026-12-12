@@ -393,9 +393,20 @@ function pg_user_new_account_mail($user_id, $fields)
     ) {
         // The link leaves the request in an e-mail, so it is built from the
         // configured host name rather than the Host header of this request.
+        // An invited accountant, whose only panel right is the ERP's read-only
+        // one, is sent to the Accountant screen; signed out, it asks for the
+        // sign-in and opens after it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_accountant_access.php');
+
+        $screen = erp_accountant_access_lands_on_screen(
+            $fields,
+            (no_acl_check($user_id) == true) || (count(get_items_user_can_edit('ad_regions', $user_id)) > 0),
+            defined('ERP_ENABLED') && ERP_ENABLED
+        ) ? 'erp_accountant.php' : '';
+
         $login =
             lang('Login') . ':' . "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . "\n";
+            URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . $screen . "\n";
 
     } elseif (!empty($fields['home_page'])) {
         $login =

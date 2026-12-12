@@ -4617,6 +4617,7 @@
     "The fields of this form are edited in the Page Design Studio.": "Bu formun alanları Sayfa Tasarım Stüdyosu'nda düzenlenir.",
     "The fields the caller sends, as a JSON object or as form fields. Each one named here is a value of the run, {{trigger.name}}; the others are left out.": "Çağıranın gönderdiği alanlar, bir JSON nesnesi ya da form alanları olarak. Burada adı verilen her biri çalışmanın bir değeridir, {{trigger.name}}; diğerleri alınmaz.",
     "The figure is the account's credit; if part of it belongs to another sale, change it on the form.": "Tutar carinin alacak bakiyesidir; bir kısmı başka bir satışa aitse formda değiştirin.",
+    "The figures and documents of the period are on your Accountant screen as well.": "Dönemin rakamları ve belgeleri Muhasebeci ekranınızda da var.",
     "The figures are being worked out from your orders: {var:1} of {var:2} orders read. They appear here when every order has been read.": "Rakamlar siparişlerinizden hesaplanıyor: {var:2} siparişten {var:1} tanesi okundu. Tüm siparişler okunduğunda burada görünür.",
     "The figures are still being built from the visit history; this section fills in as that finishes.": "Rakamlar hâlâ ziyaret geçmişinden hesaplanıyor; bu bölüm iş bittikçe dolacak.",
     "The figures are updated by our team as gifts arrive. Follow the campaign below to hear what it builds.": "Rakamlar bağışlar geldikçe ekibimiz tarafından güncellenir. Neler inşa ettiğini duymak için aşağıdan kampanyayı takip edin.",

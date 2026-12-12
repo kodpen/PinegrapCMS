@@ -2697,13 +2697,39 @@ function send_user_to_login_home()
         // or user has access to control panel
         // then forward user to control panel welcome screen
     } elseif (($user['role'] < 3) || (no_acl_check($user['id']) == true) || ($user['manage_calendars'] == true) || ($user['manage_forms'] == true) || ($user['manage_visitors'] == true) || ($user['manage_contacts'] == true) || ($user['manage_emails'] == true) || ($user['manage_ecommerce'] == true) || $user['manage_ecommerce_reports'] || !empty($user['manage_erp']) || !empty($user['manage_workspace']) || !empty($user['manage_packing']) || pg_waiting_user_is_staff($user) || (count(get_items_user_can_edit('ad_regions', $user['id'])) > 0)) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/welcome.php');
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . pg_panel_first_screen($user));
         exit();
         // else send user to my account page
     } else {
         go(get_page_type_url('my account'));
     }
 }
+/**
+ * The panel screen a user reaches the panel on: the Accountant screen for a
+ * user whose only panel right is the ERP's read-only one
+ * (erp_accountant_access_lands_on_screen()), the dashboard for everybody
+ * else. The caller has decided that the user reaches the panel.
+ *
+ * @param array $user  as validate_user() gives it
+ * @return string  the file name under the software directory
+ */
+function pg_panel_first_screen($user)
+{
+    // Only a read-only ERP user can land elsewhere, so nobody else pays for
+    // the access queries below.
+    if (!is_array($user) || ((int) ($user['role'] ?? 0) !== 3) || empty($user['manage_erp_readonly'])) {
+        return 'welcome.php';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_accountant_access.php');
+
+    $other_access = (no_acl_check($user['id']) == true)
+        || pg_waiting_user_is_staff($user)
+        || (count(get_items_user_can_edit('ad_regions', $user['id'])) > 0);
+
+    return erp_accountant_access_lands_on_screen($user, $other_access, defined('ERP_ENABLED') && ERP_ENABLED) ? 'erp_accountant.php' : 'welcome.php';
+}
+
 // get the charset from HTML content
 function get_charset($content)
 {
