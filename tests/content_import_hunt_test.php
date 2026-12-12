@@ -72,3 +72,23 @@ function test_content_import_stopped_run_keeps_its_report_lines()
 	pg_assert_same(array('lines' => array(), 'more' => 0), pg_import_stopped_report(array(), null), 'no cursor file');
 	pg_assert_same(array('lines' => array($line), 'more' => 2), pg_import_stopped_report(array('lines' => array($line), 'more' => 2), null), 'a saved report is kept without a cursor file');
 }
+
+function test_content_import_multisite_subsites_get_keys_of_their_own()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/import/wordpress.php');
+
+	// A single site: both addresses are one, the key is its host as before.
+	pg_assert_same('old.example.com', pg_import_wp_site_key('https://old.example.com', 'https://old.example.com'), 'single site');
+	pg_assert_same('example.com', pg_import_wp_site_key('https://www.example.com/', 'https://example.com'), 'www and a trailing slash');
+	pg_assert_same('example.com', pg_import_wp_site_key('https://example.com/wp', 'https://example.com/wp'), 'a single site below a path keeps its host');
+	pg_assert_same('example.com', pg_import_wp_site_key('https://example.com', ''), 'no blog address');
+	pg_assert_same('', pg_import_wp_site_key('', ''), 'neither');
+	pg_assert_same('', pg_import_wp_site_key('', 'https://shop.example.com'), 'no base_site_url: the channel link keys it');
+
+	// A network's subsites number their posts from 1 each: with the
+	// network's host as their key, the second subsite's posts were skipped
+	// as imported already.
+	pg_assert_same('example.com/shop', pg_import_wp_site_key('https://example.com', 'https://example.com/shop'), 'subdirectory subsite');
+	pg_assert_same('shop.example.com', pg_import_wp_site_key('https://example.com', 'https://shop.example.com/'), 'subdomain subsite');
+	pg_assert_same('example.com', pg_import_wp_site_key('https://example.com', 'http://www.example.com/'), 'the network\'s main site');
+}
