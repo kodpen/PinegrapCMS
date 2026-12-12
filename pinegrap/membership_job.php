@@ -42,6 +42,12 @@ if (!defined('PG_CRON_DISPATCH')) {
 // A job also when a signed-in manager opens it: its contact lines name no one.
 pg_audit_as_job(true);
 
+// Read by the render path (a custom form's send_to); a run from cron has no
+// request, so init.php defined none and the warning page stopped the job.
+if (!defined('REQUEST_URL')) {
+    define('REQUEST_URL', defined('PATH') ? PATH : '/');
+}
+
 // get current date
 $current_date = date('Y-m-d');
 

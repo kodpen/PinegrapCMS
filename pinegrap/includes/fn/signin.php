@@ -1349,6 +1349,32 @@ function pg_signin_identities_forget($user_id)
 }
 
 /**
+ * Where membership_confirmation.php sends a signed-out visitor: the
+ * membership entrance, with the confirmation's own destination when it is
+ * an address on this site. The confirmation says the visitor is now signed
+ * in and prints a page of a membership folder, so only a signed-in visitor
+ * is shown it.
+ *
+ * @param string $base    the software directory's path (PATH . SOFTWARE_DIRECTORY)
+ * @param mixed  $send_to the request's send_to
+ * @return string
+ */
+function pg_membership_confirmation_entrance_path($base, $send_to)
+{
+    $path = $base . '/membership_entrance.php';
+
+    if (is_scalar($send_to) && (trim((string) $send_to) !== '')) {
+        $safe = pg_safe_redirect_path((string) $send_to, '/__none__');
+
+        if ($safe !== '/__none__') {
+            $path .= '?send_to=' . urlencode($safe);
+        }
+    }
+
+    return $path;
+}
+
+/**
  * The notice of the membership form after a sign-in that matched no account:
  * the identity is verified, the membership number is what is left.
  *

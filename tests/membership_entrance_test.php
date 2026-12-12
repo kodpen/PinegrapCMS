@@ -70,3 +70,14 @@ function test_membership_entrance_no_sign_in_buttons_on_the_return()
 	pg_assert_same(1, substr_count($src, 'pg_signin_buttons('), 'one call');
 	pg_assert_true(strpos($src, "\$google_signup ? '' : pg_signin_buttons(") !== false, 'not on the return');
 }
+
+function test_membership_confirmation_sends_a_signed_out_visitor_to_the_entrance()
+{
+	// The confirmation tells the visitor they are now signed in and prints
+	// a page of a membership folder: a signed-out visitor is sent to the
+	// entrance instead, keeping where the confirmation would have led.
+	pg_assert_same('/pinegrap/membership_entrance.php', pg_membership_confirmation_entrance_path('/pinegrap', ''), 'no destination');
+	pg_assert_same('/pinegrap/membership_entrance.php?send_to=%2Fmembers%2Fhome', pg_membership_confirmation_entrance_path('/pinegrap', '/members/home'), 'the destination is kept');
+	pg_assert_same('/pinegrap/membership_entrance.php', pg_membership_confirmation_entrance_path('/pinegrap', 'https://evil.example/x'), 'another site is dropped');
+	pg_assert_same('/pinegrap/membership_entrance.php', pg_membership_confirmation_entrance_path('/pinegrap', array('/a')), 'an array is no destination');
+}
