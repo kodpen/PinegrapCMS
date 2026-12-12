@@ -2303,6 +2303,12 @@ echo pg_page_shell(array(
 .mp-name { min-width: 0; overflow-wrap: anywhere; }
 #mp_drawer .drawer-header .btn-close { flex: 0 0 auto; }
 .mp-err { font-size: var(--pg-text-meta); color: var(--pg-danger-fg-emphasis); word-break: break-word; }
+/* Lines cancelled on the marketplace after the import, across an imported
+   order\'s row: still on the order (warning) or taken off it (information). */
+.mp-line-note { font-size: var(--pg-text-meta); word-break: break-word; }
+.mp-line-note-title { font-weight: var(--pg-weight-strong); }
+.mp-line-note-warning { color: var(--pg-warning-fg-emphasis); }
+.mp-line-note-info { color: var(--pg-info-fg-emphasis); }
 /* Questions and failures are free text, not columns: they sit outside the
    sideways-scrolling block, so they wrap to the width of the card instead;
    a question and its answer keep the line breaks of the buyer. */
@@ -2712,6 +2718,19 @@ if ($selected) {
 
 				$stage = mp_order_stage($selected, $row);
 
+				// The lines the marketplace cancelled after the import, in
+				// the order screen's words: one line across the row for each
+				// note, its explanation on hover.
+				$line_notes = '';
+				foreach (mp_line_cancel_notes(isset($row['lines_json']) ? (string)$row['lines_json'] : '',
+					(string)$row['currency_code']) as $note) {
+					$line_notes .= '
+				<div class="mp-span mp-line-note mp-line-note-' . $note['tone'] . '" title="' . h($note['text']) . '">
+					<i class="bi ' . $note['icon'] . ' me-1" aria-hidden="true"></i><span class="mp-line-note-title">'
+					. h($note['title']) . '</span>: ' . h(implode('; ', $note['lines'])) . '
+				</div>';
+				}
+
 				echo '
 			<div class="mp-row mp-grid-orders">
 				<span>
@@ -2733,7 +2752,8 @@ if ($selected) {
 						? ' <span class="pg-pill pg-tone-rose" title="' . h(lang('The invoice was issued but its link has not reached the marketplace. The reason is in the activity log; send it again with Send invoice link.')) . '">'
 							. lang('Invoice link not sent') . '</span>' : '') . '
 					' . ($row['last_error'] !== ''
-						? '<div class="mp-err">' . h(mb_substr((string)$row['last_error'], 0, 120)) . '</div>' : '') . '</span>
+						? '<div class="mp-err">' . h(mb_substr((string)$row['last_error'], 0, 120)) . '</div>' : '')
+					. '</span>
 				<span class="pg-text-meta">' . h(mp_settings_ago((int)$row['imported_timestamp'])) . '</span>
 				<span>' . ($row['order_id']
 					? '<a class="btn btn-sm btn-link p-0" href="view_order.php?id=' . (int)$row['order_id'] . '" title="'
@@ -2745,7 +2765,8 @@ if ($selected) {
 				. (($can_mark_invoiced && mp_invoiced_offer($row, $stage))
 					? mp_settings_invoiced_form($selected_id, $row, $invoice) : '')
 				. (isset($order_labels[(int)$row['order_id']])
-					? mp_settings_label_line($selected_id, $row, $order_labels[(int)$row['order_id']], mp_provider_name($selected['provider'])) : '') . '
+					? mp_settings_label_line($selected_id, $row, $order_labels[(int)$row['order_id']], mp_provider_name($selected['provider'])) : '')
+				. $line_notes . '
 			</div>';
 
 			}

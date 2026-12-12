@@ -242,42 +242,18 @@ if (!$_POST) {
                 </div>';
             }
 
-            if ($marketplace_note['warned']) {
-                $marketplace_warned = '';
-                foreach ($marketplace_note['warned'] as $marketplace_line) {
-                    $marketplace_warned .= '<li>' . h(lang(array(
-                        'string' => ((string) ($marketplace_line['warned_as'] ?? '') === 'invoiced') ? '{var:1} × {var:2} ({var:3}), after it was invoiced' : '{var:1} × {var:2} ({var:3}), after it was shipped',
-                        'vars'   => array((int) $marketplace_line['warned'], (string) $marketplace_line['name'],
-                            mp_line_cancel_money(mp_line_cancel_amount($marketplace_line, (int) $marketplace_line['warned']), (string) $row['currency_code']))
-                    ))) . '</li>';
+            foreach (mp_line_cancel_notes($marketplace_note['lines'], (string) $row['currency_code']) as $marketplace_lines) {
+                $marketplace_items = '';
+                foreach ($marketplace_lines['lines'] as $marketplace_line) {
+                    $marketplace_items .= '<li>' . h($marketplace_line) . '</li>';
                 }
 
-                $output_marketplace_banner .= '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert">
-                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                $output_marketplace_banner .= '<div class="alert theme-' . $marketplace_lines['tone'] . ' d-flex align-items-center gap-3 pg-print-none" role="alert">
+                    <i class="bi ' . $marketplace_lines['icon'] . '" aria-hidden="true"></i>
                     <div class="flex-grow-1">
-                        <strong>' . h(lang('Cancelled on the marketplace, still on this order')) . '</strong>
-                        <div class="small">' . h(lang('The order had shipped or was invoiced, so these lines were not taken off it. Settle them on the marketplace: a return, or a credit note for the invoice.')) . '</div>
-                        <ul class="small mb-0 mt-1">' . $marketplace_warned . '</ul>
-                    </div>
-                </div>';
-            }
-
-            if ($marketplace_note['dropped']) {
-                $marketplace_dropped = '';
-                foreach ($marketplace_note['dropped'] as $marketplace_line) {
-                    $marketplace_dropped .= '<li>' . h(lang(array(
-                        'string' => '{var:1} × {var:2} ({var:3})',
-                        'vars'   => array((int) $marketplace_line['dropped'], (string) $marketplace_line['name'],
-                            mp_line_cancel_money(mp_line_cancel_amount($marketplace_line, (int) $marketplace_line['dropped']), (string) $row['currency_code']))
-                    ))) . '</li>';
-                }
-
-                $output_marketplace_banner .= '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">
-                    <i class="bi bi-dash-circle" aria-hidden="true"></i>
-                    <div class="flex-grow-1">
-                        <strong>' . h(lang('Cancelled on the marketplace after the import')) . '</strong>
-                        <div class="small">' . h(lang('These lines left the order, its total was worked out again and their stock came back. No refund was made: the marketplace pays the buyer back.')) . '</div>
-                        <ul class="small mb-0 mt-1">' . $marketplace_dropped . '</ul>
+                        <strong>' . h($marketplace_lines['title']) . '</strong>
+                        <div class="small">' . h($marketplace_lines['text']) . '</div>
+                        <ul class="small mb-0 mt-1">' . $marketplace_items . '</ul>
                     </div>
                 </div>';
             }

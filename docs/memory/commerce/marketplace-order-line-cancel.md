@@ -1,15 +1,15 @@
 ---
 name: marketplace-order-line-cancel
-description: An imported marketplace order line cancelled while the package goes on (#15034): when it drops, stock, total, the lines_json record, the warning, the order screen
+description: An imported marketplace order line cancelled while the package goes on (#15034): when it drops, stock, total, the lines_json record, the warning, where it is shown
 module: marketplace_line_cancel
 ---
 
 ## What happens to a line cancelled after import?
-- Owner (2026-12-12, channel poll 112): "Kalem siparişten düşsün". On an open package that is neither shipped nor invoiced, the line's units leave the local order, the total is worked out again and the stock that sale took comes back. No refund, no customer e-mail.
-- Before (#15034): the known-package branch of `mp_import_order()` only updated `remote_status`; the cancelled TikTok Shop item stayed on the order, in its total, its stock taken.
+- Owner (2026-12-12, channel poll 112): "Kalem siparişten düşsün". On an open package that is neither shipped nor invoiced, the line's units leave the local order, the total is worked out again and the stock that sale took comes back. No refund or e-mail.
+- Before (#15034): `mp_import_order()` only updated `remote_status`; the cancelled TikTok Shop item stayed on the order, its total and its stock.
 
 ## Which lines drop?
-- Only lines the connector names cancelled: capability `order_line_cancels($package)`. A line missing from an answer never drops. Today only TikTok Shop declares it (`cancelled_lines`: items with `display_status` CANCELLED).
+- Only lines the connector names cancelled: capability `order_line_cancels($package)`. A line missing from an answer never drops. Only TikTok Shop declares it (`cancelled_lines`: `display_status` CANCELLED).
 - `mp_line_cancel_compare($held, $live, $cancelled)`: key code, sku, unit price, unit discount; drops min(cancelled, held − live) units.
 - Every unit cancelled on an open package: the package cancel (`mp_order_cancel()`). A drop only while `mp_order_stage()` is `open`; shipped or delivered only warns.
 
@@ -26,8 +26,9 @@ module: marketplace_line_cancel
 - Total: `mp_order_totals()` over the lines still held plus the order's shipping; audit line, `erp_order_profit_mark()`, a Site Log line naming product, units, amount.
 
 ## Where is it shown?
-- The order screen (`view_order.php`), for a `marketplace` order (`mp_line_cancel_order_notes()`): "Marketplace note" (a real `last_error`), "Cancelled on the marketplace, still on this order" (warned lines, warning), "Cancelled on the marketplace after the import" (dropped lines, info).
-- The Imported orders card (`marketplace_settings.php`) still shows only `last_error`: reading `warned` there was left while #15130 held the file; a later change adds it.
+- One pure function holds the wording: `mp_line_cancel_notes($lines, $currency)` (array or `lines_json`). Warned first, "Cancelled on the marketplace, still on this order" (warning); dropped, "Cancelled on the marketplace after the import" (info); an explanation, one sentence a line.
+- The order screen (`view_order.php`): "Marketplace note" (a real `last_error`), then each note as an alert.
+- The Imported orders card (`marketplace_settings.php`): under a row's status, one small line a note (`.mp-line-note`), explanation on hover. Nothing stored changes.
 
 ## What is not done?
 - No schema change, no refund (the marketplace pays the buyer).
