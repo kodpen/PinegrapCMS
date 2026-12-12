@@ -59,3 +59,16 @@ function test_barcode_decrease_answers_the_units_taken()
 	pg_assert_true(strpos($source, "'quantity'=> '-' . \$quantity,") === false, 'not the scanned figure');
 	pg_assert_contains('response.data.short', $source, 'the screen shows the note');
 }
+
+// With stock locations each row names the location it counted at and what
+// is left there; the columns stay the product's total.
+function test_barcode_scan_rows_name_the_location()
+{
+	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
+		$source = barcode_scan_screens_test_source($file);
+
+		pg_assert_contains("'location_quantity' => (\$scan === null) ? '' : \$scan['location']['quantity'],", $source, $file . ': units at the location answered');
+		pg_assert_contains('if (response.data.location) {', $source, $file . ': row reads the location');
+		pg_assert_contains("lang('{var:1}: {var:2} here.')", $source, $file . ': location line text');
+	}
+}

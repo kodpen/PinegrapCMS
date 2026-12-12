@@ -204,6 +204,12 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                     $("<td class=\'align-middle text-center fg-danger fw-bolder\'>").text(response.data.quantity).appendTo(row);
                                     $("<td class=\'align-middle text-center h5 fw-bolder\'>").text(response.data.new_inventory_quantity).appendTo(row);
                                     $("<td class=\'align-middle\'>").html(response.data.scanned_at).appendTo(row);
+                                    // With stock locations the columns stay the total of the product;
+                                    // the row names the location it counted at and what is left there.
+                                    if (response.data.location) {
+                                        var at_location = "' . escape_javascript(lang('{var:1}: {var:2} here.')) . '".replace("{var:1}", function(){ return String(response.data.location); }).replace("{var:2}", function(){ return String(response.data.location_quantity); });
+                                        $("<div class=\'small pg-text-2\'>").text(at_location).appendTo(row.children().eq(1));
+                                    }
                                     $("#action_logs tbody").prepend(row);
                                     // The Summary counts the scans and units of this visit.
                                     var scan_count = document.getElementById("barcode_scan_count");
@@ -518,6 +524,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                 'inventory_quantity' => $inventory_quantity,
                 'new_inventory_quantity'=> $new_inventory_quantity,
                 'location' => ($scan === null) ? '' : $scan['location']['name'],
+                'location_quantity' => ($scan === null) ? '' : $scan['location']['quantity'],
                 'quantity'=> ($taken > 0) ? '-' . $taken : '0',
                 'short' => pg_barcode_scan_short_text($quantity, $taken, ($scan === null) ? '' : $scan['location']['name']),
                 // The scan time in the site's date order and clock.
