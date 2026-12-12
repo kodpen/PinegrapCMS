@@ -15239,6 +15239,76 @@ const StyleDesigner = (function () {
             '</div>';
     }
 
+    // Twin of pg_sw_widget_setups() (includes/fn/widgets_catalog.php): the
+    // system widget kinds that need something set up elsewhere, with what.
+    var _SD_WIDGET_SETUP = {
+        language_switcher: 'languages',
+        booking: 'booking',
+        google_reviews: 'google_reviews',
+        order_form: 'order_form_groups'
+    };
+    // Twin of pg_sw_widget_setup_missing(): what a widget still needs
+    // (sdDesign.siteFlags), '' when it is set up. The order form's group is
+    // its own, else the one its page stores (the page's order_form_group).
+    function _sdWidgetSetupMissing(regionType, cfg) {
+        var need = regionType ? (_SD_WIDGET_SETUP[regionType] || '') : '';
+        if (!need) return '';
+        var flags = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteFlags) ? sdDesign.siteFlags : null;
+        if (!flags || flags[need] === undefined || flags[need] === null) return '';
+        if (need !== 'order_form_groups') return flags[need] ? '' : need;
+        var group = parseInt((cfg && cfg.product_group_id) || 0, 10) || 0;
+        if (group <= 0) {
+            var page = (typeof _pgActivePage === 'function') ? _pgActivePage() : null;
+            group = parseInt((page && page.order_form_group) || 0, 10) || 0;
+        }
+        if (group <= 0) return 'order_form_group';
+        var groups = Array.isArray(flags[need]) ? flags[need] : [];
+        for (var i = 0; i < groups.length; i++) {
+            if (parseInt(groups[i], 10) === group) return '';
+        }
+        return 'order_form_products';
+    }
+    // The canvas badge of a widget that is not set up, '' when it is.
+    function _sdWidgetSetupOff(cfg) {
+        var missing = cfg ? _sdWidgetSetupMissing(cfg.regionType, cfg) : '';
+        if (missing === 'languages') return _sdT('Off — no second language is active');
+        if (missing === 'booking') return _sdT('Off — no service can be booked online yet');
+        if (missing === 'google_reviews') return _sdT('Off — the Google Reviews key or Place ID is not set');
+        if (missing === 'order_form_group') return _sdT('Off — no product group is chosen');
+        if (missing === 'order_form_products') return _sdT('Off — the product group offers no product');
+        return '';
+    }
+    // The widget panel's amber line while the widget is not set up, with a
+    // link to where it is done for a person who may open it
+    // (sdDesign.siteFlags.feature_links); '' while it is set up.
+    function _sdWidgetSetupLine(regionType, cfg) {
+        var missing = _sdWidgetSetupMissing(regionType, cfg);
+        if (!missing) return '';
+        var text = {
+            languages: _sdT('No second language is active: this widget draws nothing.'),
+            booking: _sdT('No service can be booked online: the widget shows only "No service can be booked online yet." until an enabled service with a length has an enabled staff member.'),
+            google_reviews: _sdT('The Places API key or the Place ID is not set: this widget draws nothing.'),
+            order_form_group: _sdT('No product group is chosen here or in the page\'s order form settings: the form is drawn with no products.'),
+            order_form_products: _sdT('The product group is off or holds no enabled product: the form is drawn with no products.')
+        }[missing];
+        var link = {
+            languages: _sdT('Languages'),
+            booking: _sdT('Bookings'),
+            google_reviews: _sdT('Integrations'),
+            order_form_group: _sdT('Product groups'),
+            order_form_products: _sdT('Product groups')
+        }[missing];
+        var links = (sdDesign.siteFlags && sdDesign.siteFlags.feature_links) || {};
+        var key = _SD_WIDGET_SETUP[regionType];
+        var href = (typeof links[key] === 'string') ? links[key] : '';
+        return '<div class="sd-prop-row" style="margin-top:4px">' +
+                '<div class="sd-sw-feature-off" style="font-size:.72rem;color:#b45309;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);padding:5px 8px;border-radius:3px;line-height:1.4">' +
+                    '<span class="bi bi-exclamation-triangle-fill me-1"></span>' + esc(text) +
+                    (href ? ' <a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(link) + '</a>' : '') +
+                '</div>' +
+            '</div>';
+    }
+
     // Mirror of functions.php `_pg_catalog_binding_disabled()`. Keep the two in
     // sync: this decides what the designer sees greyed out, that one decides
     // what the visitor actually gets. Only meaningful inside a catalog_listing
@@ -16898,10 +16968,11 @@ const StyleDesigner = (function () {
             wrapper.setAttribute('data-sd-editable-label', _sdT('EDITABLE AREA'));
         }
 
-        // A widget whose site feature is off (Calendars, the shop) draws
-        // nothing on the site: its root fades with the reason.
+        // A widget whose site feature is off (Calendars, the shop), or that
+        // misses what it needs from elsewhere (a second language, a bookable
+        // service), draws nothing on the site: its root fades with the reason.
         if (_sysWidgetRenderCfg && node === _sysWidgetRenderTreeRoot) {
-            var _featureOff = _sdWidgetFeatureOff(_sysWidgetRenderCfg);
+            var _featureOff = _sdWidgetFeatureOff(_sysWidgetRenderCfg) || _sdWidgetSetupOff(_sysWidgetRenderCfg);
             if (_featureOff) {
                 wrapper.classList.add('sd-binding-off');
                 wrapper.setAttribute('data-sd-binding-off', '1');
@@ -43247,7 +43318,6 @@ const StyleDesigner = (function () {
             var _isMenuSequence    = (_regionType === 'menu_sequence_region');
             var _isAdRegion        = (_regionType === 'ad_region');
             var _isTagCloud        = (_regionType === 'tag_cloud_region');
-            var _isGoogleReviews   = (_regionType === 'google_reviews');
             var _isA11yStatement   = (_regionType === 'accessibility_statement');
             var _isCommentsRecent  = (_regionType === 'comments_recent');
 
@@ -43453,7 +43523,7 @@ const StyleDesigner = (function () {
                 sect('bi-cpu', _sdT('System Widget'),
                     row(_sdT('Content type'), _regionTypeSel) +
                     _sourceRowsHtml +
-                    (_typeUnset ? '' : _sdWidgetFeatureOffLine(_regionType)) +
+                    (_typeUnset ? '' : (_sdWidgetFeatureOffLine(_regionType) || _sdWidgetSetupLine(_regionType, _cfg))) +
                     _sourceWarningHtml +
                     '<div class="sd-prop-row" style="margin-top:4px">' +
                         '<div style="font-size:.72rem;color:#888;line-height:1.4;padding:4px 0">' +
@@ -44499,13 +44569,6 @@ const StyleDesigner = (function () {
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="search_page_name">' + _tcOpts + '</select>' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Each keyword links to this page searching for it; without a page the widget draws no keyword.')) + '</div>'
                     )
-                );
-            }
-
-            // ── google_reviews settings ──────────────────────────────────────
-            if (_isGoogleReviews) {
-                systemSection += sect('bi-google', _sdT('Google Reviews Settings'),
-                    '<div style="font-size:.7rem;color:#888">' + esc(_sdT('The Places API key and the Place ID are set in Site Settings › Integrations › Google Reviews. Without them the widget shows nothing on the site.')) + '</div>'
                 );
             }
 

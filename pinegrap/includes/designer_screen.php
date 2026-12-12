@@ -192,6 +192,10 @@ function pg_designer_screen_render($ctx)
             'formSettings'          => function_exists('pg_cf_load_page_form_settings')
                                            ? pg_cf_load_page_form_settings((int)$p['page_id']) : array(),
             'access'                => $page_access,
+            // The product group the page's order form row stores, which an
+            // Order Form widget without its own group offers
+            // (pg_sw_widget_setup_missing()).
+            'order_form_group'      => pg_of_page_group((int)$p['page_id']),
             // A page of a classic style just opened (?classic=1): its tree is
             // not saved yet, so the tab starts unsaved and Save writes it.
             'converted'             => !empty($p['converted']) ? 1 : 0,
@@ -281,6 +285,14 @@ function pg_designer_screen_render($ctx)
     foreach (pg_sw_feature_setting_links(array_keys(pg_settings_categories_for($user))) as $sd_feature => $sd_feature_href) {
         $sd_feature_links[$sd_feature] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $sd_feature_href;
     }
+    // An order form's product groups, for a person who may manage the shop
+    // (validate_ecommerce_access()).
+    if (((int)$user['role'] < 3) || !empty($user['manage_ecommerce'])) {
+        $sd_feature_links['order_form_groups'] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php';
+    }
+
+    // The site's languages, source first (pg_language_switcher_editor_languages()).
+    $sd_site_languages = pg_language_switcher_editor_languages();
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
@@ -411,7 +423,15 @@ function pg_designer_screen_render($ctx)
             'ads'                  => (bool)(defined('ADS') && ADS === true),
             'erp'                  => (bool)(defined('ERP_ENABLED') && ERP_ENABLED),
             'affiliate_program'    => (bool)(defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM),
-            // Where each of those features is switched on, for this person.
+            // What the widgets of pg_sw_widget_setups() need from elsewhere:
+            // while it is missing the site draws them as nothing (or with no
+            // products), and the canvas badges them and their panel says so.
+            'languages'            => count($sd_site_languages) > 1,
+            'booking'              => (bool)pg_booking_widget_data()[0],
+            'google_reviews'       => pg_grev_configured(),
+            'order_form_groups'    => pg_of_groups_with_products(),
+            // Where each of those features is switched on or set up, for
+            // this person.
             'feature_links'        => (object)$sd_feature_links,
             'installments'         => (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY === 'Iyzipay'
                 && defined('ECOMMERCE_IYZIPAY_INSTALLMENT') && (int)ECOMMERCE_IYZIPAY_INSTALLMENT >= 2) ? (int)ECOMMERCE_IYZIPAY_INSTALLMENT : 0,
@@ -501,7 +521,7 @@ function pg_designer_screen_render($ctx)
         ),
         // The site's languages, source first: what the language switcher
         // component lists on the canvas (pg_language_switcher_editor_languages()).
-        'siteLanguages' => pg_language_switcher_editor_languages(),
+        'siteLanguages' => $sd_site_languages,
         'autoImport'    => !empty($ctx['auto_import']),
         // The Canva start: the Prototype view opens with the Sketch switch on.
         'autoSketch'    => !empty($ctx['auto_sketch']),
