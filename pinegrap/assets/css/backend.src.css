@@ -23079,25 +23079,18 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-part {
   margin-top: 22px;
 }
-.ws-tr-part-body {
+/* A part's body is the form's own block; its head and label give way to
+   the part's heading. */
+.ws-tr-part > .ws-tr-part-body {
   margin: 0;
   padding: 0;
   border: 0;
   font-size: var(--pg-text-2);
 }
-.ws-tr-part-body > .pg-field-label {
-  display: none;
-}
-.ws-tr-part-body > * {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
+.ws-tr-part-body > .pg-field-label,
 .ws-tr-part-body .ws-task-time-head,
-.ws-tr-part-body > .ws-task-links > .ws-task-links-head:first-child,
-.ws-tr-part-body > .ws-task-approvals > .ws-task-links-head:first-child,
-.ws-tr-part-body > .ws-plan-field > .pg-field-label,
-.ws-tr-part-body > .mb-5 > .pg-field-label {
+.ws-tr-part-body.ws-task-links > .ws-task-links-head:first-child,
+.ws-tr-part-body > .ws-task-links-head:first-child {
   display: none;
 }
 /* New task's "More" turns its caret when open. */
