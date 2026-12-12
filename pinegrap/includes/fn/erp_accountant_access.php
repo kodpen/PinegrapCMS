@@ -155,3 +155,32 @@ function erp_accountant_access_row_state($states)
 
     return in_array('access', $states, true) ? 'access' : 'invited';
 }
+
+/**
+ * The refusal of an invitation as HTML: an address or name a user already
+ * has links to that user's Edit User screen.
+ *
+ * @param string     $problem  erp_accountant_access_invite_problem()
+ * @param array|null $holder   id, username of the user holding it
+ * @return string HTML
+ */
+function erp_accountant_access_problem_html($problem, $holder)
+{
+    if (($problem === 'email_taken') || ($problem === 'name_taken')) {
+        $link = '';
+
+        if (is_array($holder) && ((int) ($holder['id'] ?? 0) > 0)) {
+            $link = ' <a href="' . h('edit_user.php?id=' . (int) $holder['id']) . '">' . h(lang(array('string' => 'Edit User: {var:1}', 'vars' => (string) ($holder['username'] ?? '')))) . '</a>';
+        }
+
+        return h(($problem === 'email_taken')
+            ? lang('A user already has this e-mail address. Give that user the read-only right on Edit User instead.')
+            : lang('A user already has this name. Choose another name, or leave it blank to use the e-mail address.')) . $link;
+    }
+
+    if ($problem === 'name_long') {
+        return h(lang('The name can be at most 100 characters long.'));
+    }
+
+    return h(lang('Enter a valid e-mail address.'));
+}

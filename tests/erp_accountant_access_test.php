@@ -86,3 +86,13 @@ function test_erp_accountant_access_states()
 	pg_assert_same('pg-tone-teal', erp_accountant_access_pill('access')[1]);
 	pg_assert_same('pg-tone-gray', erp_accountant_access_pill('none')[1]);
 }
+
+// A taken address links to the user holding it, escaped.
+function test_erp_accountant_access_problem_html()
+{
+	$html = erp_accountant_access_problem_html('email_taken', array('id' => 7, 'username' => 'a<b'));
+
+	pg_assert_contains('href="edit_user.php?id=7"', $html);
+	pg_assert_contains('a&lt;b', $html);
+	pg_assert_false(strpos(erp_accountant_access_problem_html('email_invalid', null), '<a') !== false, 'no link');
+}

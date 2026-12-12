@@ -567,6 +567,7 @@
     "Edit Theme": "Temayı Düzenle",
     "Edit Till": "Kasayı Düzenle",
     "Edit User": "Kullanıcıyı Düzenle",
+    "Edit User: {var:1}": "Kullanıcıyı Düzenle: {var:1}",
     "Edit Verified Shipping Address": "Doğrulanmış Teslimat Adresini Düzenle",
     "Edit a arrival date for any special occasion, or holiday that will be presented during checkout. (Delete all will hide feature.)": "Ödeme sırasında sunulacak herhangi bir özel durum veya tatil için bir varış tarihini düzenleyin. (Tümünü silmek özelliği gizleyecektir.)",
     "Edit a country that can be included in any shipping zone or tax zone.": "Herhangi bir gönderim bölgesine veya vergi bölgesine dahil edilebilecek bir ülkeyi düzenleyin.",

@@ -37,6 +37,9 @@ $self_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_accountant.php';
 $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 $can_settings = defined('USER_MANAGE_ERP_SETTINGS') && USER_MANAGE_ERP_SETTINGS && !$readonly;
 $can_cash = defined('USER_MANAGE_ERP_CASH') && USER_MANAGE_ERP_CASH;
+// Inviting the accountant creates a user: it needs the right to add users
+// as well as the ERP settings right.
+$may_invite = erp_accountant_access_may_invite($user['role'], $can_settings, pg_user_has_erp_readonly_column());
 $cash_refusal = lang('This pack carries the till sheets: downloading or sending it needs the right to see the tills.');
 
 // The tab and the period stay in the address, so a reload, a link and the
@@ -115,7 +118,7 @@ if ($_POST) {
     // not given: (int) read an array pack as pack 1 and linked or e-mailed
     // that one, (string) read the dates and the address as "Array".
     pg_request_single_values(array('erp_action', 'range', 'month', 'from', 'to', 'pdfs', 'package_id', 'accountant_email', 'accountant_monthly',
-        'accountant_pdfs', 'lock_date'));
+        'accountant_pdfs', 'lock_date', 'invite_name', 'invite_email', 'person_id'));
 
     $action = (string) ($_POST['erp_action'] ?? '');
 
@@ -276,6 +279,67 @@ if ($_POST) {
         $liveform->add_notice(($action === 'lock')
             ? h(lang(array('string' => 'The books are locked up to {var:1}.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))))
             : lang('The period lock was lifted.'));
+        go($screen_url('settings'));
+    }
+
+    // "The accountant": invite, send the invitation again, remove the access.
+    if (in_array($action, array('invite', 'invite_again', 'remove_access'), true)) {
+        if (!$may_invite) {
+            $liveform->mark_error('_error', lang('Inviting an accountant needs the right to add users and to change ERP settings.'));
+            go($screen_url('settings'));
+        }
+
+        if ($action === 'invite') {
+            $invited = erp_accountant_access_invite((string) ($_POST['invite_name'] ?? ''), (string) ($_POST['invite_email'] ?? ''), (int) $user['id']);
+
+            if (!$invited['success']) {
+                $liveform->add_fields_to_session();
+                $liveform->mark_error(($invited['problem'] === 'name_taken' || $invited['problem'] === 'name_long') ? 'invite_name' : 'invite_email',
+                    erp_accountant_access_problem_html($invited['problem'], $invited['holder']));
+                go($screen_url('settings'));
+            }
+
+            log_activity(lang(array('string' => 'Accountant {var:1} was invited.', 'vars' => $invited['username'])));
+
+            if ($invited['sent']) {
+                $liveform->add_notice(h(lang(array('string' => 'The invitation was sent to {var:1}.', 'vars' => trim((string) $_POST['invite_email'])))));
+            } else {
+                $liveform->add_warning(h(lang(array('string' => 'The account was created, but the invitation could not be sent to {var:1}. Send the invitation again.', 'vars' => trim((string) $_POST['invite_email'])))));
+            }
+
+            go($screen_url('settings'));
+        }
+
+        $person_id = (int) ($_POST['person_id'] ?? 0);
+
+        if ($action === 'invite_again') {
+            $again = erp_accountant_access_invite_again($person_id);
+
+            if (!$again['success']) {
+                $liveform->mark_error('_error', lang('That person no longer reads the accounting.'));
+                go($screen_url('settings'));
+            }
+
+            log_activity(lang(array('string' => 'The accountant invitation was sent again to {var:1}.', 'vars' => $again['username'])));
+
+            if ($again['sent']) {
+                $liveform->add_notice(h(lang(array('string' => 'A new invitation was sent to {var:1}; the one before it no longer works.', 'vars' => $again['email']))));
+            } else {
+                $liveform->add_warning(h(lang(array('string' => 'The invitation could not be sent to {var:1}.', 'vars' => $again['email']))));
+            }
+
+            go($screen_url('settings'));
+        }
+
+        $removed = erp_accountant_access_remove($person_id);
+
+        if (!$removed['success']) {
+            $liveform->mark_error('_error', lang('That person no longer reads the accounting.'));
+            go($screen_url('settings'));
+        }
+
+        log_activity(lang(array('string' => 'Accountant {var:1} no longer has access to the accounting.', 'vars' => $removed['username'])));
+        $liveform->add_notice(h(lang(array('string' => '{var:1} no longer reads the accounting and stays a user.', 'vars' => $removed['username']))));
         go($screen_url('settings'));
     }
 
@@ -843,7 +907,104 @@ if (($tab === 'settings') && $can_settings) {
                     ' . (($lock_date !== '') ? '<button type="submit" name="erp_action" value="unlock" formnovalidate class="pg-button pg-button-quiet text-nowrap"><i class="bi bi-unlock" aria-hidden="true"></i>' . h(lang('Lift the lock')) . '</button>' : '') . '
                 </form>';
 
+    // "The accountant": who reads the accounting with the read-only right,
+    // the invitation and, for each person, the invitation again and the
+    // access removed.
+    $people = erp_accountant_access_people();
+    $invite_form = array('name' => '', 'email' => '');
+    if (!$liveform->prefill() && ((string) $liveform->get_field_value('erp_action') === 'invite')) {
+        $invite_form['name'] = (string) $liveform->get_field_value('invite_name');
+        $invite_form['email'] = (string) $liveform->get_field_value('invite_email');
+    }
+    $invite_errors = $liveform->field_error_texts();
+    $invite_field = function ($name, $type, $label, $value, $help, $required) use ($invite_errors) {
+        $error = isset($invite_errors[$name]) ? (string) $invite_errors[$name] : null;
+
+        // field_error_texts() gives the refusal as plain text; the alert at
+        // the top carries it as HTML, with the link to the user holding the
+        // address.
+        return '
+                        <div class="col-12 md:col-6">
+                            <label class="pg-field-label" for="' . $name . '">' . h($label) . '</label>
+                            <input type="' . $type . '" class="pg-input' . ($error !== null ? ' is-invalid' : '') . '" id="' . $name . '" name="' . $name . '" value="' . h($value) . '" maxlength="100" autocomplete="off"' . ($required ? ' required' : '') . ($error !== null ? ' aria-invalid="true" aria-describedby="' . $name . '_error"' : ' aria-describedby="' . $name . '_help"') . ' />
+                            ' . ($error !== null ? '<div class="invalid-feedback d-block" id="' . $name . '_error">' . h($error) . '</div>' : '<div class="pg-field-help" id="' . $name . '_help">' . h($help) . '</div>') . '
+                        </div>';
+    };
+
+    $people_html = '';
+    foreach ($people as $person) {
+        $pill = erp_accountant_access_pill($person['state']);
+        $actions = '';
+
+        if ($may_invite) {
+            $actions = '
+                        <div class="d-flex flex-wrap gap-3 ms-auto">
+                            <form method="post" action="' . h($screen_url('settings')) . '">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="person_id" value="' . (int) $person['id'] . '" />
+                                <button type="submit" name="erp_action" value="invite_again" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-envelope" aria-hidden="true"></i>' . h(lang('Send the invitation again')) . '</button>
+                            </form>
+                            <form method="post" action="' . h($screen_url('settings')) . '" data-pg-confirm="' . h(lang(array('string' => '{var:1} stays a user and no longer reads the accounting.', 'vars' => $person['username']))) . '" data-pg-confirm-title="' . h(lang('Remove access')) . '" data-pg-confirm-ok="' . h(lang('Remove access')) . '">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="person_id" value="' . (int) $person['id'] . '" />
+                                <button type="submit" name="erp_action" value="remove_access" class="pg-button pg-button-danger pg-button-sm"><i class="bi bi-person-dash" aria-hidden="true"></i>' . h(lang('Remove access')) . '</button>
+                            </form>
+                        </div>';
+        }
+
+        $people_html .= '
+                    <div class="pg-card-inner-row flex-wrap">
+                        <span class="pg-initials" aria-hidden="true">' . h(pg_initials('', '', $person['username'])) . '</span>
+                        <div class="flex-grow-1 min-w-0">
+                            <strong class="pg-list-row-title d-block">' . h($person['username']) . '</strong>
+                            <div class="pg-text-meta text-break">' . h($person['email']) . '</div>
+                        </div>
+                        <span class="pg-pill ' . h($pill[1]) . '">' . h($pill[0]) . '</span>' . $actions . '
+                    </div>';
+    }
+
+    $access_html = (($people_html !== '') ? '
+                <div class="pg-card-inner mb-5">' . $people_html . '
+                </div>' : '
+                <p class="pg-text-2 mb-4">' . h(lang('Nobody reads the accounting with the read-only right yet.')) . '</p>');
+
+    if ($may_invite) {
+        $access_html .= '
+                <form method="post" action="' . h($screen_url('settings')) . '">
+                    ' . get_token_field() . '
+                    <div class="pg-group-label mb-3">' . h(lang('Invite an accountant')) . '</div>
+                    <div class="row g-4 mb-4">'
+                    . $invite_field('invite_name', 'text', lang('Name'), $invite_form['name'], lang('Signs in with this name or the e-mail address; left blank, the address is the name.'), false)
+                    . $invite_field('invite_email', 'email', lang('E-mail'), $invite_form['email'], lang('The link to set a password goes here; it works once, for 24 hours.'), true) . '
+                    </div>
+                    <p class="pg-field-help mb-4">' . h(lang('The accountant reads every ERP screen and downloads the packs; nothing can be issued, paid or changed.')) . '</p>
+                    <button type="submit" name="erp_action" value="invite" class="pg-button pg-button-fill"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send the invitation')) . '</button>
+                </form>';
+    } elseif (!pg_user_has_erp_readonly_column()) {
+        $access_html .= '
+                <p class="pg-field-help">' . h(lang('The read-only right comes with the software update; run the update to invite an accountant.')) . '</p>';
+    } else {
+        $access_html .= '
+                <p class="pg-field-help">' . h(lang('Inviting an accountant needs the right to add users and to change ERP settings.')) . '</p>';
+    }
+
+    $access_state = erp_accountant_access_row_state(array_column($people, 'state'));
+    $access_line = $people
+        ? implode(', ', array_column($people, 'username'))
+        : lang('Invite the accountant to read the period here.');
+    $access_attention = isset($invite_errors['invite_name']) || isset($invite_errors['invite_email']);
+
     $output_panel = pg_settings_fold(array(
+        array(
+            'key' => 'erp-accountant-access',
+            'name' => lang('The accountant'),
+            'icon' => 'bi-person-badge',
+            'tone' => 'pg-tone-teal',
+            'line' => $access_line,
+            'pill' => erp_accountant_access_pill($access_state),
+            'attention' => $access_attention,
+            'html' => $access_html,
+        ),
         array(
             'key' => 'erp-accountant-monthly',
             'name' => lang('Monthly, by itself'),
