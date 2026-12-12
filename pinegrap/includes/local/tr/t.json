@@ -7685,6 +7685,7 @@
     "The reminder the day before your shift comes either way.": "Vardiyanızdan bir gün önceki hatırlatma her durumda gelir.",
     "The reminder was cancelled.": "Hatırlatma iptal edildi.",
     "The reminder was e-mailed on {var:1}.": "Hatırlatma {var:1} tarihinde e-postayla gönderildi.",
+    "The reminder was removed with the due date.": "Hatırlatıcı, bitiş tarihiyle birlikte kaldırıldı.",
     "The reminder went on {var:1}.": "Hatırlatma {var:1} tarihinde gitti.",
     "The reminder would go in the past: pick a later day or time.": "Hatırlatma geçmişte kalıyor: daha ileri bir gün ya da saat seçin.",
     "The reminders for this invoice are put off until {var:1}.": "Bu faturanın hatırlatmaları {var:1} tarihine kadar ertelendi.",

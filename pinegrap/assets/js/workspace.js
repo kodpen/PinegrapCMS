@@ -9432,7 +9432,12 @@
                 }
 
                 hideOffcanvas(self.node);
-                toast(self.task ? t('task_saved') : t('task_created'), 'success');
+
+                // A cleared due date took the reminder with it
+                // (ws_task_reminder_clears_with_due()): the line says so.
+                toast(self.task
+                    ? (result.reminder_cleared ? t('task_saved') + ' ' + t('remind_removed_with_due') : t('task_saved'))
+                    : t('task_created'), 'success');
 
                 // A duplicate's task field values are written once the copy
                 // is made, on its own write path (task_fields.php).
