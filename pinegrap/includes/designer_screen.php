@@ -3462,11 +3462,12 @@ function pg_designer_pick_page_modal()
 }
 
 /**
- * The Publish sheet (assets/js/pg_designer_publish.js): the pages going on
- * the site as cards with a box each, the unchanged pages folded into one
- * line, one main button ("Publish" / "Publish {n} pages") and a "More" menu
- * with the actions that keep pages off the site and "Save as a new
- * version". The rows are drawn by the script; the texts it shows are the
+ * The Publish sheet (assets/js/pg_designer_publish.js): a head with a line
+ * that counts, the pages going on the site as cards with a box each, the
+ * unchanged pages folded into one row, one main button ("Publish" /
+ * "Publish {n} pages") and a "More" menu with the actions that keep pages
+ * off the site and "Save as a new version". Drawn on the Studio's own
+ * values (style_designer.css). The rows are drawn by the script; the texts it shows are the
  * hidden data-sdp-text spans. During the save the sheet stays open and
  * the Publish button shows progress; after it, data-sdp-result lists where
  * each page went and Done closes the sheet.
@@ -3483,7 +3484,6 @@ function pg_designer_publish_sheet()
         'going'           => lang('Going on the site'),
         'still-n'         => lang('{n} pages unchanged, on the site'),
         'still-1'         => lang('1 page unchanged, on the site'),
-        'still-none'      => lang('Nothing changed: every page is on the site as it is.'),
         'show-all'        => lang('Show all'),
         'show-less'       => lang('Hide'),
         'compare'         => lang('Compare with the live page'),
@@ -3502,7 +3502,13 @@ function pg_designer_publish_sheet()
         'checking-n'      => lang('Checking {n} pages…'),
         'result-ready'    => lang('Ready to publish'),
         'result-look'     => lang('{n} suggestions'),
-        'result-block'    => lang('{n} blocking:'),
+        'result-block'    => lang('{n} blocking'),
+        'see-them'        => lang('See them'),
+        'all'             => lang('Select all'),
+        'count-none'      => lang('Nothing has changed since the last publish'),
+        'count-1'         => lang('1 page changed since the last publish'),
+        'count-n'         => lang('{n} pages to publish'),
+        'count-held'      => lang('{n} pages to publish, {b} held back by a blocking finding'),
         'result-failed'   => lang('Not checked'),
     );
     $spans = '';
@@ -3511,33 +3517,33 @@ function pg_designer_publish_sheet()
     }
 
     return '
-        <dialog class="dialog" id="sdPublishSheet" aria-labelledby="sdPublishSheetLabel" data-bs-theme="dark" style="background:#1e2127; color:#c9d1d9; border:1px solid #30363d;">
-                    <div class="dialog-header" style="border-color:#30363d;">
-                        <h5 class="dialog-title fs-md" id="sdPublishSheetLabel"><span class="bi bi-rocket-takeoff me-3" aria-hidden="true"></span>' . h(lang('Publish')) . '</h5>
-                        <button type="button" class="btn-close fg-white" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
-                    </div>
-                    <div class="dialog-body p-0">
-                        <div class="d-flex align-items-center gap-3 px-5 pt-4 pb-3" data-sdp-pick>
-                            <p class="small fg-secondary mb-0 flex-grow-1">' . h(lang('The checked pages go on the site with one save. Drafts left unchecked are saved and stay off the site.')) . '</p>
-                            <button type="button" class="btn btn-sm btn-text theme-primary text-nowrap" data-sdp-act="all">' . h(lang('Select all')) . '</button>
+        <dialog class="dialog sd-publish-sheet" id="sdPublishSheet" aria-labelledby="sdPublishSheetLabel" data-bs-theme="dark">
+                    <div class="sd-publish-head">
+                        <span class="sd-publish-tile" aria-hidden="true"><span class="bi bi-rocket-takeoff"></span></span>
+                        <div class="sd-publish-title">
+                            <h5 class="m-0" id="sdPublishSheetLabel">' . h(lang('Publish')) . '</h5>
+                            <span data-sdp-pick data-sdp-count></span>
                         </div>
+                        <button type="button" class="sd-publish-x ms-auto" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>
+                    </div>
+                    <div class="dialog-body sd-publish-body">
                         <div data-sdp-list></div>
-                        <div class="d-none pb-3" data-sdp-result aria-live="polite"></div>
-                        <p class="small fg-warning px-5 pt-3 mb-0 d-none" data-sdp-hold-note><span class="bi bi-exclamation-triangle me-1" aria-hidden="true"></span>' . h(lang('Unchecked changed pages are not saved: their changes stay in the editor and the site keeps the version it has.')) . '</p>
+                        <div class="d-none" data-sdp-result aria-live="polite"></div>
+                        <p class="sd-publish-note d-none" data-sdp-hold-note><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' . h(lang('Unchecked changed pages are not saved: their changes stay in the editor and the site keeps the version it has.')) . '</span></p>
                         <div class="d-none" aria-hidden="true">' . $spans . '</div>
                     </div>
-                    <div class="dialog-footer flex-wrap gap-2" style="border-color:#30363d;">
-                        <p class="small fg-secondary w-100 mb-0 d-none" data-sdp-checking aria-live="polite"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span><span data-sdp-checking-text></span></p>
+                    <div class="sd-publish-foot">
                         <div class="pg-menu-wrap d-none" data-sdp-more>
-                            <button type="button" class="pg-button pg-button-sm pg-button-quiet" data-bs-toggle="menu" data-bs-placement="top-start" aria-expanded="false" aria-haspopup="menu"><span class="bi bi-three-dots me-2" aria-hidden="true"></span>' . h(lang('More')) . '</button>
+                            <button type="button" class="sd-publish-btn-line" data-bs-toggle="menu" data-bs-placement="top-start" aria-expanded="false" aria-haspopup="menu"><span class="bi bi-three-dots" aria-hidden="true"></span>' . h(lang('More')) . '<span class="bi bi-chevron-up sd-publish-car" aria-hidden="true"></span></button>
                             <ul data-bs-theme="dark" class="menu sd-publish-more">
-                                <li class="d-none"><button type="button" class="menu-item" data-sdp-act="page-draft"><span class="bi bi-eye-slash me-3" aria-hidden="true"></span>' . h(lang('Save this page as a draft')) . '</button></li>
-                                <li class="d-none" data-sdp-version><button type="button" class="menu-item sd-publish-more-two" data-sdp-act="new-version"><span class="bi bi-layers me-3" aria-hidden="true"></span><span><span class="d-block" data-sdp-version-label>' . h(lang('Save as a new version')) . '</span><span class="d-block small fg-secondary">' . h(lang('The page on the site stays as it is.')) . '</span></span></button></li>
-                                <li class="d-none"><hr class="menu-divider"><button type="button" class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"><span class="bi bi-cloud-slash me-3" aria-hidden="true"></span>' . h(lang('Take every page of the design off the site')) . '</button></li>
+                                <li class="d-none"><button type="button" class="menu-item" data-sdp-act="page-draft"><span class="bi bi-eye-slash" aria-hidden="true"></span><span>' . h(lang('Save this page as a draft')) . '</span></button></li>
+                                <li class="d-none" data-sdp-version><button type="button" class="menu-item" data-sdp-act="new-version"><span class="bi bi-layers" aria-hidden="true"></span><span><span class="d-block" data-sdp-version-label>' . h(lang('Save as a new version')) . '</span><small class="d-block">' . h(lang('The page on the site stays as it is.')) . '</small></span></button></li>
+                                <li class="d-none"><hr class="menu-divider"><button type="button" class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"><span class="bi bi-cloud-slash" aria-hidden="true"></span><span>' . h(lang('Take every page of the design off the site')) . '</span></button></li>
                             </ul>
                         </div>
-                        <button type="button" class="btn btn-sm btn-solid theme-primary ms-auto" data-sdp-act="publish"><span class="bi bi-rocket-takeoff me-2" aria-hidden="true"></span><span data-sdp-publish-label>' . h(lang('Publish')) . '</span></button>
-                        <button type="button" class="btn btn-sm btn-solid theme-primary ms-auto d-none" data-sdp-act="done">' . h(lang('Done')) . '</button>
+                        <span class="sd-publish-hint ms-auto d-none" data-sdp-checking aria-live="polite"><span data-sdp-checking-text></span></span>
+                        <button type="button" class="sd-publish-main ms-auto" data-sdp-act="publish"><span class="bi bi-rocket-takeoff" aria-hidden="true"></span><span data-sdp-publish-label>' . h(lang('Publish')) . '</span></button>
+                        <button type="button" class="sd-publish-main ms-auto d-none" data-sdp-act="done">' . h(lang('Done')) . '</button>
                     </div>
         </dialog>';
 }

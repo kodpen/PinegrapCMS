@@ -160,9 +160,12 @@ function test_designer_publish_sheet_editor_wiring()
 	pg_assert_contains('StyleDesigner.publish({ button: _saveBtn });', $screen, 'the main button goes through publish');
 	pg_assert_contains('id="sdPublishSheet"', $screen, 'the sheet markup');
 	pg_assert_false(strpos($screen, 'data-sd-status') !== false, 'the publishing menu is gone from the toolbar');
-	foreach (array('page-draft', 'all-draft', 'publish', 'all') as $act) {
+	foreach (array('page-draft', 'all-draft', 'publish') as $act) {
 		pg_assert_contains('data-sdp-act="' . $act . '"', $screen, 'the sheet action ' . $act);
 	}
+	// "Select all" stands in the head of "Going on the site", drawn by the sheet.
+	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	pg_assert_contains("all.setAttribute('data-sdp-act', 'all');", $sheet, 'the sheet action all');
 }
 
 // After the save the sheet lists where each page ended up, from the
@@ -395,12 +398,14 @@ function test_designer_publish_sheet_pick_view()
 	}
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
-	foreach (array('going', 'still-n', 'still-1', 'still-none', 'show-all', 'chip-new', 'chip-version', 'publish-1', 'publish-n') as $k) {
+	foreach (array('going', 'still-n', 'still-1', 'show-all', 'show-less', 'chip-new', 'chip-version', 'publish-1', 'publish-n', 'see-them', 'count-none', 'count-1', 'count-n', 'count-held') as $k) {
 		pg_assert_contains("'" . $k . "'", $screen, 'the text ' . $k);
 	}
 	pg_assert_contains("'result-ready'    => lang('Ready to publish'),", $screen, 'the green result');
 	pg_assert_contains("'result-look'     => lang('{n} suggestions'),", $screen, 'the quiet link');
 	pg_assert_contains('data-sdp-more', $screen, 'the More menu');
+	pg_assert_contains('data-sdp-count', $screen, 'the head\'s line that counts');
+	pg_assert_false(strpos($screen, "The checked pages go on the site with one save.") !== false, 'the old sentence under the title goes');
 	pg_assert_contains('class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"', $screen, 'taking every page off the site in the danger colour');
 	pg_assert_false(strpos($screen, "lang('Publish selected')") !== false, 'one main button');
 
