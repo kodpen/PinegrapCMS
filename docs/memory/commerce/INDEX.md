@@ -45,6 +45,7 @@
 - booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text [decision: here]
 - booking-deposit-payment.md: The booking widget's deposit payment (BK9b): hold kept, payment form posted to booking_slots.php, return and retry, paid on arrival, paid shown on the screens and the API
 - booking-deposits.md: Booking deposits (BK9a): booking_services.deposit and deposit_product_id, bookings.order_id and paid_at (11.0.169), the deposit order, marked paid from the order's completion, confirm or requested
+- booking-disabled-staff.md: A disabled panel account takes no new bookings: widget staff query, New booking, external API, manage move; a booking already made can still be cancelled
 - booking-link-code.md: A staff member's meeting link (SL1): the code from the staff row and site key, one 404 for a wrong code or a member out of booking, its services and free times, ws_profiles.meeting_url
 - booking-link-page.md: The meeting link's page book_with.php (SL2): checks before reading, hold and confirm with source link, the one 404, the done card; the meeting address in the mails and the .ics
 - booking-manage.md: A customer's own booking (BK7): booking_manage.php from the mail's signed link, cancel and move within the policy window, .ics download, the my_account widget's bookings section
@@ -298,7 +299,7 @@
 - markets.md: Markets (11.0.286): the markets and market_countries tables, orders.market_id, the rounding codes, the Markets screen and its drawer, what a save and a delete refuse
 - measure-units-helpers.md: includes/fn/measure_units.php, the shared weight and size helpers: the site's Units reader, the typed decimal reader, the lb/in to kg/cm conversion and the unit label; who calls them
 - membership-expired-activation.md: An expired membership is still activated; the confirmation screen and the staff notice say it ended (pg_membership_ended(), the rule shared with the contact's Ended pill) [decision: here]
-- memberships-hunt.md: Bug hunt of Memberships (#15167): the job's fatal on cron, the confirmation for a signed-out visitor, the contact's Ended pill, the staff notice subject; what read clean and what was left
+- memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left [decision: here]
 - merchant-center-issues.md: Google Merchant Center product issues: when they are read, how the summary merges contexts, the System Status row
 - merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source [decision: here]
 - merchant-center.md: Google Merchant Center via the Merchant API (PR #3213): feed.php as a fetched data source, cached product issues on System Status, state in config.product_feeds
@@ -413,6 +414,7 @@
 - orders-list-quick-filters.md: All Orders quick filters (Awaiting payment, To ship, Shipped, Delivered): SQL held equal to the pills by an SQLite test, counts over the other filters (#11208) [decision: decisions-made-panel-15.md]
 - orders-list-state-filter.md: The orders list's Billing and Shipping State filters join states by code inside the address's own country (pg_order_list_state_join()), since a state code is unique only per country
 - orders-table-columns.md: Real column names of orders and order_items (tax, shipping, user_id, order_date, no SKU column), optional columns, status enum, and the shape the external API returns for an order.
+- parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
 - payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059) [decision: here]
 - payment-callback.md: payment_callback.php?driver=<key> (PR #2143): what reaches notify(), how the order is found, what each answer does (alerts; records a pending payment), status codes, firewall entry
 - payment-driver-iyzico.md: iyzico drivers (Iyzipay card, Pay With Iyzico redirect), their submit_order.php branch, the 3-D Secure return in the card's complete() (PR #1710), no card refund under a protected currency, tests

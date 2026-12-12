@@ -34,7 +34,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `canvas-sample-*`: 6 files; start at `canvas-sample-overview.md`.
 - `classic-style-*`: 6 files.
 - `collection-rows-*`: 7 files; start at `collection-rows.md`.
-- `comments-widget-*`: 25 files; start at `comments-widget.md`.
+- `comments-widget-*`: 26 files; start at `comments-widget.md`.
 - `component-overrides-*`: 7 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 10 files; start at `content-proposals.md`.
 - `custom-form-*`: 37 files; start at `custom-form-overview.md`.
