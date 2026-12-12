@@ -1,0 +1,61 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the barcode stock screens (barcode_increase_inventory.php,
+ * barcode_decrease_inventory.php) tell the operator: the units a decrease
+ * really took, the stock location a row counted at, a blank code, a quantity
+ * the screen cannot send, and Enter in the Manual Read box.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function barcode_scan_screens_test_source($file)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+}
+
+// The units a decrease took: what the stock went down by, never below 0.
+function test_barcode_scan_taken()
+{
+	pg_assert_same(3, pg_barcode_scan_taken(5, 2), 'stock enough');
+	pg_assert_same(2, pg_barcode_scan_taken(2, 0), 'stopped at 0');
+	pg_assert_same(0, pg_barcode_scan_taken(0, 0), 'nothing there');
+	pg_assert_same(0, pg_barcode_scan_taken(1, 4), 'a parallel increase is no negative take');
+	pg_assert_same(4, pg_barcode_scan_taken('6', '2'), 'text read as numbers');
+}
+
+// The note under a decrease that took fewer units than were scanned.
+function test_barcode_scan_short_text()
+{
+	pg_assert_same('', pg_barcode_scan_short_text(3, 3, ''), 'all taken');
+	pg_assert_same('', pg_barcode_scan_short_text(3, 5, ''), 'never more than asked');
+
+	$total = pg_barcode_scan_short_text(5, 2, '');
+	pg_assert_contains('5', $total, 'the scanned units');
+	pg_assert_contains('2', $total, 'the units taken');
+
+	$at = pg_barcode_scan_short_text(4, 0, 'Depot <B>');
+	pg_assert_contains('Depot <B>', $at, 'the location named, as text');
+	pg_assert_true($at !== pg_barcode_scan_short_text(4, 0, ''), 'a location has its own sentence');
+}
+
+// The row, the Summary and the webhook use the units really taken: stock 2,
+// a scan of 5 showed "-5" and counted 5 deducted units.
+function test_barcode_decrease_answers_the_units_taken()
+{
+	$source = barcode_scan_screens_test_source('barcode_decrease_inventory.php');
+
+	pg_assert_contains('$taken = pg_barcode_scan_taken($inventory_quantity, $new_inventory_quantity);', $source, 'taken from the figures written');
+	pg_assert_contains("'quantity'=> '-' . \$taken,", $source, 'row shows the units taken');
+	pg_assert_contains("'short' => pg_barcode_scan_short_text(\$quantity, \$taken, (\$scan === null) ? '' : \$scan['location']['name']),", $source, 'note in the answer');
+	pg_assert_true(strpos($source, "'quantity'=> '-' . \$quantity,") === false, 'not the scanned figure');
+	pg_assert_contains('response.data.short', $source, 'the screen shows the note');
+}

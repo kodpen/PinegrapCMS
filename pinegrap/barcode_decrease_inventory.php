@@ -213,6 +213,12 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                     document.getElementById("barcode_last_product").textContent = String(response.data.name) + " \u2192 " + String(response.data.new_inventory_quantity);
                                     // Said to screen readers too: the table row is not announced.
                                     document.getElementById("barcode_status").textContent = "' . escape_javascript(lang('{var:1}: the inventory quantity is now {var:2}.')) . '".replace("{var:1}", function(){ return String(response.data.name); }).replace("{var:2}", function(){ return String(response.data.new_inventory_quantity); });
+                                    // Fewer units taken than scanned (the stock stopped at 0):
+                                    // the row and the status line say how many.
+                                    if (response.data.short) {
+                                        $("<div class=\'small fg-warning\'>").text(response.data.short).appendTo(row.children().eq(3));
+                                        document.getElementById("barcode_status").textContent += " " + response.data.short;
+                                    }
                                     // A product with stock tracking off keeps the count for when
                                     // tracking is turned on; the row and the status line say so.
                                     if (String(response.data.inventory) !== "1") {
@@ -499,6 +505,10 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                 pg_marketplace_product_changed((int) $id);
             }
 
+            // A decrease stops at 0, so it can take fewer units than were
+            // scanned: the row and the Summary count what was taken.
+            $taken = pg_barcode_scan_taken($inventory_quantity, $new_inventory_quantity);
+
             // we get data to use
             $data = array(
                 'id' => $id,
@@ -508,7 +518,8 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                 'inventory_quantity' => $inventory_quantity,
                 'new_inventory_quantity'=> $new_inventory_quantity,
                 'location' => ($scan === null) ? '' : $scan['location']['name'],
-                'quantity'=> '-' . $quantity,
+                'quantity'=> '-' . $taken,
+                'short' => pg_barcode_scan_short_text($quantity, $taken, ($scan === null) ? '' : $scan['location']['name']),
                 // The scan time in the site's date order and clock.
                 'scanned_at' => get_absolute_time(array('timestamp' => time())),
             );

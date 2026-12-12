@@ -2409,6 +2409,8 @@
     "{var:1} sample": "{var:1} örneği",
     "{var:1} saved the invoice as a draft (id {var:2}) but would not hand it to GİB: {var:3}": "{var:1} faturayı taslak olarak kaydetti (kimlik {var:2}) ama GİB'e göndermedi: {var:3}",
     "{var:1} saw it · no answer needed": "{var:1} gördü · yanıt gerekmedi",
+    "{var:1} scanned, {var:2} taken: there was no more in stock.": "{var:1} okundu, {var:2} düşüldü: stokta daha fazlası yoktu.",
+    "{var:1} scanned, {var:2} taken: {var:3} had no more.": "{var:1} okundu, {var:2} düşüldü: {var:3} içinde daha fazlası yoktu.",
     "{var:1} scheduled": "{var:1} zamanlanmış",
     "{var:1} scheduled messages in this channel": "Bu kanalda {var:1} zamanlanmış mesajınız var",
     "{var:1} scheduled task{suffix:1} running": "{var:1} zamanlanmış görev çalışıyor",
