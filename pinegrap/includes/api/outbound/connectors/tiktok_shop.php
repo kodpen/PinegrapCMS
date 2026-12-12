@@ -76,6 +76,7 @@ function mp_tiktok_shop_connector() {
 		'push_stock_price'    => 'mp_tiktok_shop_push_stock_price',
 		'pull_orders'         => 'mp_tiktok_shop_pull_orders',
 		'order_stage'         => 'mp_tiktok_shop_order_stage',
+		'order_line_cancels'  => 'mp_tiktok_shop_order_line_cancels',
 		'ship_package'        => 'mp_tiktok_shop_ship_package'
 	);
 
@@ -1585,6 +1586,16 @@ function mp_tiktok_shop_pull_orders($account, $since, $call = null, $now = null,
 function mp_tiktok_shop_order_stage($remote_status) {
 
 	return pg_tiktok_shop_order_stage($remote_status);
+
+}
+
+// The lines of a package TikTok marks cancelled while the package goes on
+// (pg_tiktok_shop_package_cancelled_lines()): mp_import_order() takes them
+// off the order it imported. A line missing from the answer is not one.
+function mp_tiktok_shop_order_line_cancels($package) {
+
+	return (is_array($package) && isset($package['cancelled_lines']) && is_array($package['cancelled_lines']))
+		? $package['cancelled_lines'] : array();
 
 }
 

@@ -105,7 +105,7 @@ function mp_import_order($account, $package) {
 	// saying somebody is importing it. A crash after this point leaves a row in
 	// 'importing' with no order, which the next pass reports rather than
 	// silently repeating.
-	$existing = db_item("SELECT id, order_id, status, remote_timestamp FROM marketplace_order_map
+	$existing = db_item("SELECT id, order_id, status, remote_timestamp, lines_json, last_error FROM marketplace_order_map
 		WHERE (account_id = '" . e($account_id) . "') AND (remote_package_id = '" . e($package_id) . "')");
 
 	if ($existing) {
@@ -162,6 +162,14 @@ function mp_import_order($account, $package) {
 			WHERE id = '" . e((int)$existing['id']) . "'");
 
 		if ((int)$existing['order_id']) {
+
+			// A line cancelled while the package goes on leaves the order
+			// first; every line cancelled is the package cancel below.
+			if (mp_order_apply_line_cancels($account, $package, $existing) === 'all') {
+
+				mp_order_cancel($account, $package, $existing);
+
+			}
 
 			mp_order_apply_status($account, $package, $existing);
 
@@ -654,6 +662,366 @@ function mp_order_cancel($account, $package, $map) {
 	}
 
 	mp_order_announce('marketplace.order.cancelled', $account, (int)$map['id'], (string)$package['remote_status']);
+
+}
+
+// A line of a package already imported was cancelled on the marketplace
+// while the package goes on (includes/fn/marketplace_line_cancel.php).
+//
+// Only a connector that reports cancelled lines explicitly takes part
+// (capability 'order_line_cancels', which answers the package's cancelled
+// lines): a line merely missing from an answer never drops. A cancelled
+// package is the package cancel's; a shipped or delivered one only warns,
+// as does an open one already shipped or invoiced here. Answers 'all' when
+// every line of an open package is cancelled (the caller runs the package
+// cancel), 'dropped', 'warned' or ''.
+function mp_order_apply_line_cancels($account, $package, $map) {
+
+	$order_id = (int) $map['order_id'];
+
+	if (($order_id <= 0) || !mp_can($account['provider'], 'order_line_cancels')) {
+
+		return '';
+
+	}
+
+	$stage = mp_order_stage($account, $package);
+
+	if ($stage === 'cancelled') {
+
+		return '';
+
+	}
+
+	$cancelled = (array) mp_call($account['provider'], 'order_line_cancels', array($package));
+
+	if (!$cancelled) {
+
+		return '';
+
+	}
+
+	$held_json = isset($map['lines_json']) ? (string)$map['lines_json'] : '';
+
+	$held = json_decode($held_json, true);
+
+	if (!is_array($held) || !$held) {
+
+		return '';
+
+	}
+
+	$live = isset($package['lines']) ? (array)$package['lines'] : array();
+
+	$result = mp_line_cancel_compare($held, $live, $cancelled);
+
+	if ($result['all'] && ($stage === 'open')) {
+
+		return 'all';
+
+	}
+
+	if (!$result['drops']) {
+
+		return '';
+
+	}
+
+	$order = db_item("SELECT status, order_number, shipping, currency_code FROM orders WHERE id = '" . e($order_id) . "'");
+
+	if (!$order || ((string)$order['status'] === 'cancelled')) {
+
+		return '';
+
+	}
+
+	$provider = mp_provider_name($account['provider']);
+
+	$block = ($stage === 'open')
+		? mp_line_cancel_block(mp_order_ship_dated($order_id), mp_order_tracked($order_id), mp_order_invoiced($order_id))
+		: 'shipped';
+
+	if ($block !== '') {
+
+		mp_order_line_cancel_warn($map, $provider, $result['drops'], (string)$order['currency_code'], $block);
+
+		return 'warned';
+
+	}
+
+	// The claim: only the pass that turns the stored lines into the new ones
+	// drops them. A webhook and the scheduled pull reading the same package
+	// at once both compare with the old text; the second finds it changed,
+	// writes nothing and gives no stock back.
+	db("UPDATE marketplace_order_map
+		SET lines_json = '" . e(json_encode($result['lines'])) . "',
+			updated_timestamp = UNIX_TIMESTAMP()
+		WHERE (id = '" . e((int)$map['id']) . "') AND (lines_json = '" . e($held_json) . "')");
+
+	if (mysqli_affected_rows(db::$con) !== 1) {
+
+		return '';
+
+	}
+
+	$audit_before = function_exists('pg_audit_fetch') ? pg_audit_fetch('orders', $order_id) : array();
+
+	foreach ($result['drops'] as $drop) {
+
+		mp_order_line_drop($account, $order_id, (string)$order['order_number'], $drop['line'], (int)$drop['quantity']);
+
+		log_activity(lang(array(
+			'string' => '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was imported. The line left the order and its stock came back.',
+			'vars'   => array($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
+				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), (string)$order['currency_code']),
+				(string)$order['order_number'])
+		)), 'system');
+
+	}
+
+	// The same calculation the import wrote the total with, over the lines
+	// the order still holds; the shipping stays as it was written.
+	$totals = mp_order_totals(mp_line_cancel_kept($result['lines']), (int)$order['shipping']);
+
+	db("UPDATE orders SET
+			subtotal = '" . e((int)$totals['subtotal']) . "',
+			discount = '" . e((int)$totals['discount']) . "',
+			tax      = '" . e((int)$totals['tax']) . "',
+			total    = '" . e((int)$totals['total']) . "',
+			last_modified_timestamp = UNIX_TIMESTAMP()
+		WHERE id = '" . e($order_id) . "'");
+
+	if (function_exists('pg_audit_record') && function_exists('pg_audit_as_job')) {
+
+		$was = pg_audit_as_job(true);
+		pg_audit_record('update', 'orders', $order_id, $audit_before);
+		pg_audit_as_job($was);
+
+	}
+
+	// The order's profit is computed again by its hourly pass.
+	if (function_exists('erp_order_profit_mark')) {
+
+		erp_order_profit_mark($order_id);
+
+	}
+
+	return 'dropped';
+
+}
+
+// Take $units of one held line off the order: the line's quantity lowered,
+// or the line removed when none is left, and the stock that sale took given
+// back. Only what it took (stock_taken), recorded by lowering it; the
+// line's stock_returned is left as it was, so Restore of a later cancel does
+// not take the dropped units again. A line with no figure (NULL, before step
+// 11.0.268) keeps none: its lowered quantity is what a later cancel gives.
+function mp_order_line_drop($account, $order_id, $order_number, $line, $units) {
+
+	$product = mp_order_match_product($account, $line);
+
+	if (!$product) {
+
+		return;
+
+	}
+
+	$item = db_item("SELECT order_items.id, order_items.quantity, order_items.tax, order_items.product_id,
+			products.inventory" . (pg_stock_taken_ready('order_items') ? ', order_items.stock_taken' : ', NULL AS stock_taken') . "
+		FROM order_items
+		INNER JOIN products ON products.id = order_items.product_id
+		WHERE (order_items.order_id = '" . e((int)$order_id) . "')
+		  AND (order_items.product_id = '" . e((int)$product['id']) . "')
+		  AND (order_items.price = '" . e((int)$line['price']) . "')" . pg_order_item_active_sql() . "
+		ORDER BY order_items.id ASC
+		LIMIT 1");
+
+	if (!$item) {
+
+		return;
+
+	}
+
+	$item_id = (int)$item['id'];
+
+	$units = min($units, max(0, (int)$item['quantity']));
+
+	if ($units <= 0) {
+
+		return;
+
+	}
+
+	$kept = mp_order_line_returned_values($item_id);
+
+	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $units, 'marketplace') : false;
+
+	if (($bundle === false) && ((string)$item['inventory'] === '1')) {
+
+		$back = pg_stock_taken_put_back($item['stock_taken'], $units);
+
+		if ($back > 0) {
+
+			pg_stock_put_back_units('order_items', $item_id, (int)$item['product_id'], $back,
+				pg_stock_order_item_location($item_id), 'marketplace', $order_number);
+
+		}
+
+	}
+
+	mp_order_line_returned_restore($kept);
+
+	$left = (int)$item['quantity'] - $units;
+
+	if ($left > 0) {
+
+		db("UPDATE order_items SET quantity = '" . e($left) . "', tax_total = '" . e(((int)$item['tax']) * $left) . "'
+			WHERE id = '" . e($item_id) . "'");
+
+		return;
+
+	}
+
+	if (function_exists('pg_bundles_ready') && pg_bundles_ready()) {
+
+		db("DELETE FROM order_item_components WHERE order_item_id = '" . e($item_id) . "'");
+
+	}
+
+	db("DELETE FROM order_items WHERE id = '" . e($item_id) . "'");
+
+}
+
+// The stock_taken and stock_returned of a line and its bundle components
+// before a drop's put-back, for mp_order_line_returned_restore().
+function mp_order_line_returned_values($item_id) {
+
+	$rows = array();
+
+	foreach (array('order_items' => 'id', 'order_item_components' => 'order_item_id') as $table => $column) {
+
+		if (!pg_stock_returned_ready($table)) {
+
+			continue;
+
+		}
+
+		foreach ((array) db_items("SELECT id, stock_taken, stock_returned FROM " . $table . "
+			WHERE " . $column . " = '" . e((int)$item_id) . "'") as $row) {
+
+			$rows[] = array('table' => $table, 'id' => (int)$row['id'],
+				'taken_null' => ($row['stock_taken'] === null), 'returned' => $row['stock_returned']);
+
+		}
+
+	}
+
+	return $rows;
+
+}
+
+// Put back what the put-back wrote beside the lowered stock_taken: the
+// stock_returned a cancel's Restore reads, and NULL on a row that had no
+// figure (its lowered quantity counts instead).
+function mp_order_line_returned_restore($rows) {
+
+	foreach ((array)$rows as $row) {
+
+		db("UPDATE " . $row['table'] . "
+			SET stock_returned = " . (($row['returned'] === null) ? 'NULL' : "'" . e((int)$row['returned']) . "'")
+				. ($row['taken_null'] ? ', stock_taken = NULL' : '') . "
+			WHERE id = '" . e((int)$row['id']) . "'");
+
+	}
+
+}
+
+// A line cancelled on a shipped or invoiced order: nothing on the order
+// changes. The map row's note says so, which the Imported orders card and
+// the order screen show; each line is named once, however many passes see it.
+function mp_order_line_cancel_warn($map, $provider, $drops, $currency, $block) {
+
+	$note = isset($map['last_error']) ? (string)$map['last_error'] : '';
+
+	$added = array();
+
+	foreach ($drops as $drop) {
+
+		$text = lang(array(
+			'string' => ($block === 'invoiced')
+				? '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was invoiced. The order was not changed.'
+				: '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was shipped. The order was not changed.',
+			'vars'   => array($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
+				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), $currency))
+		));
+
+		if (mb_strpos($note, $text) === false) {
+
+			$note = trim($note . ' ' . $text);
+
+			$added[] = $text;
+
+		}
+
+	}
+
+	if (!$added) {
+
+		return;
+
+	}
+
+	db("UPDATE marketplace_order_map
+		SET last_error = '" . e(mb_substr($note, 0, 500)) . "',
+			updated_timestamp = UNIX_TIMESTAMP()
+		WHERE id = '" . e((int)$map['id']) . "'");
+
+	foreach ($added as $text) {
+
+		log_activity($text, 'system');
+
+	}
+
+}
+
+// Whether an address of the order has a ship date.
+function mp_order_ship_dated($order_id) {
+
+	return (bool) db_value("SELECT COUNT(*) FROM ship_tos
+		WHERE (order_id = '" . e((int)$order_id) . "') AND (ship_date <> '0000-00-00') AND (ship_date IS NOT NULL)");
+
+}
+
+// Whether a tracking number is recorded on an address of the order.
+function mp_order_tracked($order_id) {
+
+	return (bool) db_value("SELECT COUNT(*) FROM shipping_tracking_numbers
+		INNER JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
+		WHERE (ship_tos.order_id = '" . e((int)$order_id) . "') AND (shipping_tracking_numbers.number <> '')");
+
+}
+
+// Whether an invoice or e-document exists for the order: a Paraşüt invoice
+// kept on the order, or a sales invoice of the ERP not cancelled (the
+// e-document of every provider hangs off it).
+function mp_order_invoiced($order_id) {
+
+	if (pg_schema_has('orders', 'parasut_invoice_id')
+		&& ((string) db_value("SELECT parasut_invoice_id FROM orders WHERE id = '" . e((int)$order_id) . "'") !== '')) {
+
+		return true;
+
+	}
+
+	if (!pg_schema_has('erp_invoices', 'order_id')) {
+
+		return false;
+
+	}
+
+	return (bool) db_value("SELECT COUNT(*) FROM erp_invoices
+		WHERE (order_id = '" . e((int)$order_id) . "') AND (direction = 'sales') AND (doc_type = 'invoice')
+		  AND (status <> 'cancelled')");
 
 }
 
