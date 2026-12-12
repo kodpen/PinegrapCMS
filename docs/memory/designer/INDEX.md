@@ -564,7 +564,7 @@
 - designer-canvas-guides-columns.md: Column handles and equal gaps on the designer canvas (CG4 #11603, part bands): the end-edge handle and twelve-column grid, what it writes, equal gaps, why two parts, the numbers
 - designer-canvas-guides-drawing.md: The drawing of the canvas guides (DD8 #11550): where the sheet is, which board belongs to which step (CG2 to CG5), what is drawn over the canvas and in which colour, the readings it settles
 - designer-canvas-guides-geometry.md: Canvas guides' pure geometry (CG1 #11517, PGCanvasGuides): box distances, inner distances, nearest spacing step, column under a pointer, equal sibling gaps
-- designer-canvas-guides-lines.md: Layout lines (Shift+G) and the "Canvas guides" switch of the View menu (CG5 #11623, part guides): what they draw, what the switch turns off, where kept, the key, the numbers
+- designer-canvas-guides-lines.md: Layout lines (Shift+G) and the View menu's "Canvas guides" switch (CG5 #11623): Bootstrap's container, or a custom design's own content box and grid; what the switch turns off
 - designer-canvas-guides-measure.md: Measure on the designer canvas (CG2 #11570): Alt held with one element selected draws the distances to the element pointed at, in the part guides, outside the page
 - designer-canvas-guides-overview.md: Canvas guides on the designer canvas (CG1 #11517 to CG5 #11623): what is built, the rules every guide keeps, the two parts, which file holds what [decision: decisions-made-product-106.md]
 - designer-canvas-guides-zoom.md: How Measure, the layout lines and the spacing bands scale the canvas at a zoom (PR #12003): rectangles and CSS lengths take two scales, read from the canvas' <html> box
@@ -832,6 +832,7 @@
 - designer-sketch-drawing.md: The drawing of the Sketch tool's later steps (SK4 to SK7, `sketch-overview.md`): the three sheets, where each part is described, and which board belongs to which step
 - designer-sketch-tool-drawing.md: Drawing of the Sketch tool (DD4, 2026-11-26): switch, new page, a box drawn and named, the chip's kinds, every key; what SX1 (#11907) added for the keyboard and links panel [decision: here]
 - designer-spacing-box.md: Style › Spacing as one box (DP7): outer and inner sides typed, dragged or stepped, Shift and Alt, the screen-size chooser in the head, the part 'spacing', what it writes (today's classes) and reads
+- designer-spacing-css.md: The Spacing box in a design without Bootstrap: margin and padding as CSS on the pgs- class per size (pg_spacing_css.js), shorthands, the moved inline value, the style attribute fallback
 - designer-start-import-drawing-canva.md: The Canva start as drawn (canva.html, boards C1 to C5): the upload of PNG or PDF pages, the page tiles, refused files and the colours card
 - designer-start-import-drawing-connections.md: The Figma page of Connections as drawn (connections.html, boards A1 to A6): the three cards, the personal access token field, the token's states and the "Disconnect" question
 - designer-start-import-drawing-figma-import.md: The Figma start as drawn, second half (figma.html, B7 to B9): the variables card in place of the start questions (ST5a), the running import and the report (ST5b)

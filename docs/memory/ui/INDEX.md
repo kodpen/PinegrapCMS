@@ -750,7 +750,7 @@
 - page-bulk-edit-hunt.md: Bug hunt of bulk page edit (2026-12-08): Pages list Modify Selected (edit_pages.php) and the File Manager bulk page panel; three faults fixed, what was read clean, what was left
 - page-bulk-edit.md: The two bulk page edits (Pages list Modify Selected, File Manager bulk page panel) share pg_page_bulk_decide()/apply(): style rule, sitemap by type and noindex, SEO stale mark, tag cloud
 - page-button-bar.md: The #button_bar strip under a screen's heading is the .pg-toolbar component: buttons as direct children, allowed wrappers, fields, the list filter select; Workspace screens' .ws-bar
-- page-ease-round.md: Create Page and Edit Page ease round (ER2, #15031): what stopped a first-time user, how the type choice reads now, the card names, what was left for a second round
+- page-ease-round.md: Create Page and Edit Page ease rounds (ER2, ES10, #15031): what stopped a first-time user, the type groups, card and group names, Layout Type under Advanced, one-line SEO help, what is left
 - page-edit-layout.md: Create Page and Edit Page: wide layout (form, sticky status and save bar columns, Summary card), rows hidden with d-none via pg_page_row(), bindPageTypePicker(), no fake popovers
 - page-form-count-defaults.md: Create/Edit Page and the designer's Page Type pane save an emptied or zero Photo Gallery column count or Form View Directory summary box as the form's default (4 / 30 / 5), not 0
 - page-form-group-names.md: Create/Edit Page type properties and the ERP accounts import: radio questions are legends, the custom form's two e-mail blocks are named by their switch
@@ -852,6 +852,7 @@
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens
 - product-ease-round.md: Ease round ER1 of the Product screen (Create/Edit Product, product_builder.php): what stopped the T-shirt job, the card order now, the barcode pointers, the field-name pin, what is left
 - product-edit-vs-set-edit.md: Why product editing (edit_product.php) and variant set editing (edit_product_group.php) are separate screens, and why the product screen has no variant matrix.
+- product-group-cards-ease-round.md: Second ease round (ES8) of Create and Edit Product Group: the name, catalog display and address cards named by content, Browse/Select explained, Details and web browser keywords folded
 - product-group-ease-round.md: Ease round ER6 of Create and Edit Product Group: "Products to Include" searched by name, All / Chosen, the chosen products as tags; what stopped the job, what was left
 - product-group-shared-form.md: The product group create and edit screens share includes/forms/product_group_form.php: what it holds, what stays in the screens
 - product-list-paging.md: The products list (view_products.php): views and their columns, the list table driver source, quick edit columns, bulk actions, search, barcode button, export
