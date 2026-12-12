@@ -3866,6 +3866,77 @@ function pg_cf_apply_section_bindings(&$tree, $sections_html)
     }
 }
 
+/**
+ * Whether a node below $tree is bound to a section.
+ *
+ * @param array  $tree
+ * @param string $section
+ * @return bool
+ */
+function pg_cf_tree_has_section($tree, $section)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) {
+        return false;
+    }
+
+    foreach ($tree['children'] as $child) {
+        if (!is_array($child)) {
+            continue;
+        }
+
+        if ((string) ($child['props']['_bindings']['section'] ?? '') === (string) $section) {
+            return true;
+        }
+
+        if (pg_cf_tree_has_section($child, $section)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Adds an empty node bound to a section the form's tree lacks, right before
+ * the first submit button (in its container), or at the end of the form when
+ * there is none. pg_cf_apply_section_bindings() fills it, or drops it when
+ * the section has nothing to show. A form whose CAPTCHA block was removed in
+ * the designer would otherwise never print the question custom_form.php
+ * checks, and refuse every visitor. Pure.
+ *
+ * @param array  $tree    the form's tree (by reference)
+ * @param string $section
+ * @return bool whether a node was added
+ */
+function pg_cf_ensure_section(&$tree, $section)
+{
+    if (!is_array($tree) || pg_cf_tree_has_section($tree, $section)) {
+        return false;
+    }
+
+    $node = array('type' => 'semantic', 'children' => array(), 'props' => array(
+        'tag' => 'div', 'cssClass' => 'mb-3', '_bindings' => array('section' => (string) $section)));
+    $path = _pg_cf_submit_path($tree);
+
+    if ($path === null) {
+        $tree['children'] = (isset($tree['children']) && is_array($tree['children'])) ? array_values($tree['children']) : array();
+        $tree['children'][] = $node;
+
+        return true;
+    }
+
+    $holder = &$tree;
+
+    for ($i = 0; $i < count($path) - 1; $i++) {
+        $holder = &$holder['children'][$path[$i]];
+    }
+
+    $holder['children'] = array_values($holder['children']);
+    array_splice($holder['children'], end($path), 0, array($node));
+
+    return true;
+}
+
 // The values of a <select> node's <option> children, read the way
 // pg_cf_select_stored_option() reads them: the `value` attribute, or the text
 // when there is none. Empty values (a "Choose…" prompt) are left out.
