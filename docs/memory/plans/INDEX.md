@@ -57,7 +57,8 @@
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - panel-ask-assistant.md: Plan (owner 2026-12-10), not given out before the launch: "Ask the assistant" on every panel screen, a drawer that asks Pinegrap AI or Claude about the screen's record or list; steps PA1-PA4
-- panel-ease-second-round.md: What the panel ease rounds ER1-ER11 (2026-12) left for a second round: product picker kind, drag order, guided tour, per-screen leftovers, field and shared-key questions
+- panel-ease-second-round-steps.md: What steps ES1-ES12 of the plan panel-ease-second-round do on each screen: the cards, phone rows, folds and shared picker parts the first ease rounds left
+- panel-ease-second-round.md: Plan (architect 2026-12-12): the second ease round of the panel screens, from what the rounds ER1-ER11 left; steps ES1-ES13, the architect's answers to the rounds' questions, what is left out
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
@@ -76,6 +77,7 @@
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - studio-assistant-steps-2.md: What steps SA8-SA13 of the plan studio-assistant build: the browser check, the Console by permission, a picture drawn in the Artifact Canvas, the whole site from the tab, recipes, fixing what is found
 - studio-assistant-steps-3.md: What step SA7b of the plan studio-assistant builds: a missing permission said and given in the picker, a fault of the site said as one, Go on and Start again by the picker
+- studio-assistant-steps-4.md: What steps SA9b and SA9c of the plan studio-assistant build: the Assistant remembers a page's conversation (last turns in full, "New conversation") and the tab's "Show earlier"
 - studio-assistant-steps.md: Steps SA1-SA14 of the plan studio-assistant (claim as [plan:studio-assistant] <step>) and what SA1 to SA7 change
 - studio-assistant.md: Plan (owner 2026-12-11): the Page Design Studio's Assistant as a tab of the right column, with scopes, attachments, checks, the Console, pictures, recipes and a Context meter; steps SA1-SA14
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events, TF2 to TF16 the features by the same groups
