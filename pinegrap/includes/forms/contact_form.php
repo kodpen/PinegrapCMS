@@ -1122,14 +1122,14 @@ function pg_contact_form_more_card($values)
 
     $output = pg_contact_form_fold('membership', lang('Membership Access'), 'bi-person-badge', $state['line'], pg_contact_form_any_filled($values, $membership), '
                                         <div class="col-12 md:col-6 my-3">
-                                            <label for="member_id" class="form-label">' . h(MEMBER_ID_LABEL) . '</label>
-                                            <input value="' . pg_contact_form_value($values, 'member_id') . '" type="text" name="member_id" id="member_id" class="form-control" maxlength="50" aria-describedby="member_id_hint" />
-                                            <div class="form-text" id="member_id_hint">' . lang('leave blank for no membership') . '</div>
+                                            <label for="member_id" class="form-label pg-field-label">' . h(MEMBER_ID_LABEL) . '</label>
+                                            <input value="' . pg_contact_form_value($values, 'member_id') . '" type="text" name="member_id" id="member_id" class="pg-input" maxlength="50" aria-describedby="member_id_hint" />
+                                            <div class="pg-field-help" id="member_id_hint">' . lang('leave blank for no membership') . '</div>
                                         </div>
                                         <div class="col-12 md:col-6 my-3">
-                                            <label for="expiration_date" class="form-label">' . lang('Membership Expiration Date') . '</label>
-                                            <input value="' . pg_contact_form_value($values, 'expiration_date') . '" type="text" name="expiration_date" id="expiration_date" class="form-control" data-pg-date aria-describedby="expiration_date_hint" />
-                                            <div class="form-text" id="expiration_date_hint">' . lang('leave blank for lifetime membership') . '</div>
+                                            <label for="expiration_date" class="form-label pg-field-label">' . lang('Membership Expiration Date') . '</label>
+                                            <input value="' . pg_contact_form_value($values, 'expiration_date') . '" type="text" name="expiration_date" id="expiration_date" class="pg-input" data-pg-date aria-describedby="expiration_date_hint" />
+                                            <div class="pg-field-help" id="expiration_date_hint">' . lang('leave blank for lifetime membership') . '</div>
                                             ' . get_date_picker_format() . pg_fields_script() . '
                                         </div>', $state['pill']);
 
@@ -1145,32 +1145,32 @@ function pg_contact_form_more_card($values)
 
         $output .= pg_contact_form_fold('affiliate', lang('Affiliate Information'), 'bi-share', $line, $affiliate_open, '
                                         <div class="col-12 my-1">
-                                            <div class="form-field">
-                                                <div class="switch"><input class="" type="checkbox" id="affiliate_approved" name="affiliate_approved" value="1"' . (!empty($values['affiliate_approved']) ? ' checked' : '') . '></div>
-                                                <label class="" for="affiliate_approved">' . lang('Approved') . '</label>
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
+                                                <label class="pg-text-2" for="affiliate_approved">' . lang('Approved') . '</label>
                                             </div>
                                         </div>
                                         <div class="col-12 my-3">
-                                            <label for="affiliate_name" class="form-label">' . lang('Affiliate Name') . '</label>
-                                            <input value="' . pg_contact_form_value($values, 'affiliate_name') . '" type="text" name="affiliate_name" id="affiliate_name" class="form-control" maxlength="100" />
+                                            <label for="affiliate_name" class="form-label pg-field-label">' . lang('Affiliate Name') . '</label>
+                                            <input value="' . pg_contact_form_value($values, 'affiliate_name') . '" type="text" name="affiliate_name" id="affiliate_name" class="pg-input" maxlength="100" />
                                         </div>
                                         <div class="col-12 md:col-6 my-3">
-                                            <label for="affiliate_code" class="form-label">' . lang('Affiliate Code') . '</label>
-                                            <input value="' . pg_contact_form_value($values, 'affiliate_code') . '" type="text" name="affiliate_code" id="affiliate_code" class="form-control" maxlength="100" aria-describedby="affiliate_code_hint" />
-                                            <div class="form-text" id="affiliate_code_hint">' . lang('leave blank to generate a code when the affiliate is approved') . '</div>
+                                            <label for="affiliate_code" class="form-label pg-field-label">' . lang('Affiliate Code') . '</label>
+                                            <input value="' . pg_contact_form_value($values, 'affiliate_code') . '" type="text" name="affiliate_code" id="affiliate_code" class="pg-input" maxlength="100" aria-describedby="affiliate_code_hint" />
+                                            <div class="pg-field-help" id="affiliate_code_hint">' . lang('leave blank to generate a code when the affiliate is approved') . '</div>
                                         </div>
                                         <div class="col-12 md:col-6 my-3">
-                                            <label for="affiliate_commission_rate" class="form-label">' . lang('Commission Rate') . '</label>
-                                            <label class="form-control form-adorn form-adorn-end">
-                                                <span class="form-adorn-text" aria-hidden="true">%</span>
-                                                <input value="' . h($rate) . '" type="text" name="affiliate_commission_rate" id="affiliate_commission_rate" class="form-ghost" size="6" maxlength="6" inputmode="decimal" data-inputmask-alias="decimal" data-inputmask-allowminus="false" data-inputmask-max="100" data-inputmask-placeholder="0" style="text-align: right;" aria-describedby="affiliate_commission_rate_hint">
-                                            </label>
-                                            <div class="form-text" id="affiliate_commission_rate_hint">' . lang(array('string'=>'leave blank for default: {var:1}%','vars'=>pg_format_number(AFFILIATE_DEFAULT_COMMISSION_RATE, 2))) . '</div>
+                                            <label for="affiliate_commission_rate" class="form-label pg-field-label">' . lang('Commission Rate') . '</label>
+                                            <span class="pg-input">
+                                                <input value="' . h($rate) . '" type="text" name="affiliate_commission_rate" id="affiliate_commission_rate" size="6" maxlength="6" inputmode="decimal" data-inputmask-alias="decimal" data-inputmask-allowminus="false" data-inputmask-max="100" data-inputmask-placeholder="0" style="text-align: right;" aria-describedby="affiliate_commission_rate_hint">
+                                                <span class="pg-input-end" aria-hidden="true">%</span>
+                                            </span>
+                                            <div class="pg-field-help" id="affiliate_commission_rate_hint">' . lang(array('string'=>'leave blank for default: {var:1}%','vars'=>pg_format_number(AFFILIATE_DEFAULT_COMMISSION_RATE, 2))) . '</div>
                                         </div>');
     }
 
     return '
-                            <div class="card mb-7">
+                            <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . ((AFFILIATE_PROGRAM == true) ? lang('Membership and affiliate') : lang('Membership Access')) . '</h2>
                                 <div class="card-body pt-0">' . $output . '
                                 </div>
