@@ -23,6 +23,6 @@ description: Ease round ER6 of Create and Edit Product Group: "Products to Inclu
 - A product kind in the picker for record searches (`picker-overview.md`: "a later record kind").
 - The Sorting column still is a free number per row; a drag order of the chosen list would say more.
 - The first-visit guided tour covers the screen at first open (by design of the tours).
-- The rest of the form (information, catalog display, image, SEO cards) was not reworked.
+- The rest of the form was reworked by the second round (`product-group-cards-ease-round.md`).
 
-Related: docs/memory/ui/product-group-shared-form.md, docs/memory/ui/panel-ease-round-rules.md
+Related: docs/memory/ui/product-group-cards-ease-round.md, docs/memory/ui/product-group-shared-form.md, docs/memory/ui/panel-ease-round-rules.md

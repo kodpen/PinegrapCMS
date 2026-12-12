@@ -379,13 +379,8 @@ if (!$_POST) {
                     <div class="switch"><input value="1" ' . $output_enable_attributes_checked . ' id="enable_attributes" name="enable_attributes" class="collapse-switcher" type="checkbox" role="switch" data-bs-target="#enable_attributes_row" /></div>
                     <label class="" for="enable_attributes">' . lang('Enable Attributes') . '</label>
                 </div>
-                <div class="collapse popover  fade bs-popover-bottom p-0 mb-3" id="enable_attributes_row">
-                    <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(51px, 0px);"></div>
-                    <div class="popover-body">
-                        <div class="row">
-                            ' . $output_attribute_management . '
-                        </div>
-                    </div>
+                <div class="collapse mt-3" id="enable_attributes_row">
+                    ' . $output_attribute_management . '
                 </div>
             </div>';
     }

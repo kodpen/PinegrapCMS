@@ -42554,6 +42554,10 @@ textarea.pg-campaign-text {
   padding: 12px 14px;
   border-top: 1px solid var(--pg-border-color-translucent);
 }
+/* Create and Edit Product Group, the display type: each choice with its
+   line under it, the line in from the radio's edge. */
+.pg-group-display-choice + .pg-group-display-choice { margin-top: 12px; }
+.pg-group-display-choice > .form-text { margin-top: 2px; padding-inline-start: 28px; }
 /* Create and Edit Product Group, "Products to Include": the search and the
    All / Chosen switch over the table, the chosen products as tags under
    them; on a phone the search takes the line. The one column never grows
