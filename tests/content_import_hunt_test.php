@@ -61,3 +61,14 @@ function test_content_import_attachment_fetched_by_an_earlier_import()
 	pg_assert_same('failed', $failed['result'], 'a failed fetch');
 	pg_assert_same('The old site answered 404.', $failed['reason'], 'its reason');
 }
+
+function test_content_import_stopped_run_keeps_its_report_lines()
+{
+	$line = array('result' => 'failed', 'kind' => 'record', 'key' => 'example.com:post:7', 'title' => 'Hello', 'reason' => 'The form chosen for the posts is not there.');
+	$state = array('cursor' => array(), 'position' => 3, 'counts' => array(), 'report' => array('lines' => array($line), 'more' => 0));
+
+	// The lines a running import gathered live in its cursor file until it ends.
+	pg_assert_same(array('lines' => array($line), 'more' => 0), pg_import_stopped_report(array(), $state), 'the run\'s lines');
+	pg_assert_same(array('lines' => array(), 'more' => 0), pg_import_stopped_report(array(), null), 'no cursor file');
+	pg_assert_same(array('lines' => array($line), 'more' => 2), pg_import_stopped_report(array('lines' => array($line), 'more' => 2), null), 'a saved report is kept without a cursor file');
+}

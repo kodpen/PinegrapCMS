@@ -548,6 +548,24 @@ function pg_import_weight_pounds($figure, $unit)
     return ($pounds > 0) ? rtrim(rtrim(number_format($pounds, 4, '.', ''), '0'), '.') : '';
 }
 
+/**
+ * The report of a run that ends before its reader does (stopped by Undo, or
+ * its kept file gone): the skipped and failed lines it gathered, which live
+ * in its cursor file until the run finishes. Pure.
+ *
+ * @param array      $report the imports row's report
+ * @param array|null $state  pg_import_cursor_read()
+ * @return array
+ */
+function pg_import_stopped_report($report, $state)
+{
+    if (is_array($state) && isset($state['report']) && is_array($state['report'])) {
+        $report = $state['report'];
+    }
+
+    return (is_array($report) ? $report : array()) + array('lines' => array(), 'more' => 0);
+}
+
 // ---- Files ---------------------------------------------------------------
 
 // The uploaded export, kept until the import is undone or swept.
@@ -799,7 +817,7 @@ function pg_import_run($import_id, $budget)
     $source = pg_import_source_path($import_id, $import['file_name']);
 
     if (!pg_import_reader_load($kind) || !is_file($source)) {
-        pg_import_save($import_id, array('status' => 'failed', 'finished_at' => time()));
+        pg_import_save($import_id, array('status' => 'failed', 'finished_at' => time(), 'report' => pg_import_stopped_report($import['report'], pg_import_cursor_read($import_id))));
         db("SELECT RELEASE_LOCK('" . e($lock) . "')");
         $answer['status'] = 'failed';
         $answer['counts'] = $import['counts'];
@@ -990,14 +1008,17 @@ function pg_import_undo($import_id, $budget = 10)
         return $answer;
     }
 
-    // A run still working stops here: the job does not take it up again.
+    $report = $import['report'];
+
+    // A run still working stops here: the job does not take it up again. Its
+    // skipped and failed lines go into the report the screen shows.
     if ($import['status'] === 'running') {
-        pg_import_save($import_id, array('status' => 'failed', 'finished_at' => time()));
+        $report = pg_import_stopped_report($report, pg_import_cursor_read($import_id));
+        pg_import_save($import_id, array('status' => 'failed', 'finished_at' => time(), 'report' => $report));
     }
 
     $stop = microtime(true) + max(1, (int) $budget);
     $kept_kinds = array();
-    $report = $import['report'];
     $kept_rows = 0;
 
     while (microtime(true) < $stop) {
