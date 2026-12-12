@@ -1540,6 +1540,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/content-review.md: Content review start file: a person and a "review by" date for a page or collection record, the Content review screen, what binds it, which file holds what, what is left out
 - platform/development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit
 - platform/feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change
+- platform/feedback-rules.md: Satisfaction surveys' pure rules (includes/fn/feedback.php): score bands per kind, NPS/CSAT/effort sums, 30-day fatigue, low score, owner chooser, signed answer token
 - platform/feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers
 - platform/ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line
 - platform/image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118)
@@ -1563,6 +1564,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/messages-area-sends-run-now.md: Run now on Communication › Sends works the e-mail, SMS and WhatsApp queues (#13748): bounds per queue, the 90-second time limit, the answer's counts
 - platform/messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue (MA2 #9252, MA2b #9275): the architect's 300 ms, keyset bounds per branch, measured batches, the slow search and heading sorts left open
 - platform/messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it
+- platform/not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094)
 - platform/notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button
 - platform/office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further
 - platform/office-empty-sheet-document.md: An empty sheet (<sheetData/>) and a .docx with no paragraph in the file window (#15036): the sheet drawn as the New Spreadsheet grid, the document offered a first paragraph before w:sectPr
