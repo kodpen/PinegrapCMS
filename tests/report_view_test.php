@@ -257,3 +257,16 @@ function test_report_view_country_name()
 	pg_assert_same('', pg_report_view_country_name('billing_country', '', $names));
 	pg_assert_same('TR', pg_report_view_country_name('billing_state', 'TR', $names), 'only a country level');
 }
+
+// A country the site never renamed is named in the panel's language
+// (pg_geo_country_label(): the shipped "Turkey" reads "Türkiye"); a name the
+// site edited stays as typed.
+function test_report_view_country_name_follows_the_panel_language()
+{
+	$names = array('TR' => 'Turkey', 'DE' => 'Germany', 'XK' => 'pg-test Kosova');
+
+	pg_assert_same(pg_geo_country_label('Turkey', 'TR'), pg_report_view_country_name('billing_country', 'TR', $names));
+	pg_assert_same('Türkiye', pg_report_view_country_name('shipping_country', 'tr', $names), 'an unedited name is translated');
+	pg_assert_same(pg_geo_country_label('Germany', 'DE'), pg_report_view_country_name('country', 'DE', $names));
+	pg_assert_same('pg-test Kosova', pg_report_view_country_name('billing_country', 'XK', $names), 'an edited name stays');
+}
