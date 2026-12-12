@@ -15,7 +15,8 @@ module: ecommerce
 ## Where are the twins?
 - `pg_currency_form_rate_decimal()` (the exchange rate box's own pre-pass from #15136) was removed: `pg_currency_form_exchange_rate()` calls `pg_normalize_amount()` again.
 - `assets/js/offer_editor.js` `inputToCents()` follows the same rule.
-- Left: the designer's `_sdCondFigureNumber()` (`style_designer.src.js`, held by open PRs at the time) still reads `0.025` by the site language only; three-digit cases stay out of `tests/fixtures/widget_condition_vectors.json`. `add_order.js` `parseAmount()` has its own rule (decimal only with one or two digits after the last mark).
+- The designer's `_sdCondFigureNumber()` (`style_designer.src.js`, the editor's twin of the system widget value conditions) follows the same rule. `tests/fixtures/widget_condition_vectors.json` holds the language-free three-digit cases (`0,025`, `00.025`, `-0,025`, `1234.567`), checked on the server and on the twin with each decimal mark; `1.500`-style figures, which the language decides, stay out.
+- `add_order.js` `parseAmount()` has its own rule (decimal only with one or two digits after the last mark).
 
 ## Tests
-- `tests/parse_amount_test.php`; `tests/currency_form_test.php` `test_currency_form_rate_with_the_other_decimal_mark` still passes through the plain path.
+- `tests/parse_amount_test.php`; `tests/widget_conditions_test.php` and `tests/widget_condition_eval_test.php` read the shared vectors; `tests/currency_form_test.php` `test_currency_form_rate_with_the_other_decimal_mark` still passes through the plain path.

@@ -100,5 +100,15 @@
   {"op": "eq", "value": "₺12,50", "operand": "₺12,5", "expect": true},
   {"op": "eq", "value": "ABC 5", "operand": "5", "expect": true},
   {"op": "gt", "value": "12 USD", "operand": "11 EUR", "expect": true},
+  {"op": "eq", "value": "0,025", "operand": "0.025", "expect": true},
+  {"op": "lt", "value": "0,025", "operand": "1", "expect": true},
+  {"op": "lt", "value": "0.025", "operand": "1", "expect": true},
+  {"op": "eq", "value": "00.025", "operand": "0,025", "expect": true},
+  {"op": "eq", "value": "-0,025", "operand": "-0.025", "expect": true},
+  {"op": "gt", "value": "-0,025", "operand": "-1", "expect": true},
+  {"op": "eq", "value": "1234.567", "operand": "1234,567", "expect": true},
+  {"op": "lt", "value": "1234.567", "operand": "1235", "expect": true},
+  {"op": "gt", "value": "1234,567", "operand": "1235", "expect": false},
+  {"op": "eq", "value": "₺0,025", "operand": "0.025", "expect": true},
   {"op": "bogus", "value": "a", "operand": "a", "expect": false}
 ]

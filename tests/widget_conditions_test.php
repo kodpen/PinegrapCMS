@@ -37,16 +37,18 @@ function test_widget_conditions_vectors()
 	}
 }
 
-// The vectors leave out a single separator with three digits after it:
-// the site language decides those (the editor's twin is checked on them
-// with each decimal point in widget_condition_eval_test.php).
+// The vectors leave out a single separator with three digits after it
+// and one to three digits with no leading zero before it: the site
+// language decides those (the editor's twin is checked on them with each
+// decimal point in widget_condition_eval_test.php). 0,025 and 1234.567
+// read as decimals in every language and stay in.
 function test_widget_conditions_vectors_language_free()
 {
 	$ops = pg_sw_cond_ops();
 	foreach (_widget_conditions_vectors() as $i => $row) {
 		foreach (array($row['value'], $row['operand']) as $text) {
 			$language_bound = (preg_match_all('/[.,]/', (string) $text) === 1)
-				&& preg_match('/[.,][0-9]{3}(?![0-9])/', (string) $text);
+				&& preg_match('/(?<![0-9])[1-9][0-9]{0,2}[.,][0-9]{3}(?![0-9])/', (string) $text);
 			pg_assert_false((bool) $language_bound, '#' . $i . ' ' . json_encode($text, JSON_UNESCAPED_UNICODE));
 		}
 		pg_assert_true(isset($ops[$row['op']]) || ($row['op'] === 'bogus'), '#' . $i . ' names a known operator');
