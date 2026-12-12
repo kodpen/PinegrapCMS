@@ -21,7 +21,7 @@ description: Ease round ER4 and ES3 on Create User / Edit User / Import Users: r
 - Nothing posted changes: `tests/user_rights_ease_test.php` pins every field name and value the rights section and the role cards post.
 
 ## What is left?
-- Switch labels (16 px) and help lines (14 px) on Account and Password are the panel-wide Bootstrap sizes, larger than look A's text; a panel-wide fix, not this screen's.
+- Switch labels (16 px) and help lines (14 px) on Account and Password are the panel-wide sizes, larger than look A's text; a panel-wide fix.
 - Whether "Packing only" should read as the narrow order right (an orders-only right was kept out, see above).
 
 ## How does a rights row stand on a phone?
@@ -31,7 +31,8 @@ description: Ease round ER4 and ES3 on Create User / Edit User / Import Users: r
 - In a rights drawer a folder name keeps its tick box's line and wraps in its own column (label `flex: 1 1 0`); "Select all" keeps its switch's line and the "x of y selected" count takes the next line when it does not fit.
 - `tests/user_rights_phone_test.php` pins the phone rules and the button; `tests/user_rights_ease_test.php` the posted names.
 
-## What did ES3 leave?
+## What did ES3 leave (#15192)?
 - On a phone the open expiry box's clear button (×) wraps under the date field.
+- Not verified: the rights drawers in dark (no colour changed); keyboard focus on the Choose ghost button in a browser.
 
 Related: docs/memory/ui/user-permission-rows.md, docs/memory/ui/user-shared-form.md, docs/memory/ui/panel-ease-round-rules.md

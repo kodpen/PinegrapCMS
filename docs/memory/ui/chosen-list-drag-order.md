@@ -17,4 +17,7 @@ description: A chosen list put in order by dragging or the arrow keys (ES12): Pr
 - The same names and kinds of values: `sort_order_product_N` / `sort_order_product_group_N` (now a hidden box, no longer typed) and `featured_sort_order_…` (still a box one can type in or clear). Nothing is renumbered unless something is moved.
 - On a phone the products table scrolls sideways; the grip leads the row so it stays in view.
 
+## What was not verified (#15250)?
+- A Featured list longer than one page (over 100 items) on the sandbox; `places()` keeping the page's own numbers is covered by the unit test.
+
 Tests: `tests/chosen_order_test.php`, `tests/product_group_pick_test.php`, `tests/featured_new_items_test.php`. Related: docs/memory/ui/sortable-init-pitfall.md, docs/memory/ui/product-group-ease-round.md, docs/memory/ui/featured-new-items-paged.md

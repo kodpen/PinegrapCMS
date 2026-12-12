@@ -20,6 +20,6 @@ module: accounting_settings_fold
 
 ## What did the second round (ES9) add?
 - The ERP cards' long texts and the providers' lines went behind "How does this work?" too, on this pane and on ERP Settings: `ui/erp-settings-intros-ease-round.md`.
-- The Paraşüt switch reads "Use Paraşüt", its identity field "Field that holds the VKN/TCKN" (architect 2026-12-12, `plans/panel-ease-second-round.md`).
+- The Paraşüt switch reads "Use Paraşüt", its identity field "Field that holds the VKN/TCKN" (Architect 2026-12-12: keys of the screen's own, and every sentence naming the switch names it so).
 
 Related: docs/memory/ui/settings-accounting.md, docs/memory/ui/settings-accounting-open-rows.md, docs/memory/ui/panel-ease-round-rules.md

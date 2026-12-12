@@ -15,5 +15,6 @@ description: Ease round ES4 of New Campaign and Edit Campaign: groups table stac
 
 ## What is left?
 - Edit Campaign's content card prints the heading "Body" twice for a plain-text campaign (the kind's heading and the text area's label).
+- Not verified (#15216): no screen-reader run; the radios keep their `aria-labelledby` and the hidden header its ids.
 
 Related: docs/memory/ui/campaign-ease-round.md, docs/memory/ui/email-campaign-shared-form.md, docs/memory/ui/campaign-content-step.md, docs/memory/ui/panel-ease-round-rules.md

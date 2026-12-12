@@ -22,5 +22,6 @@ description: Ease round ER5 of Create and Edit Shipping Method: what stopped "a 
 
 ## What is left?
 - The variable base rate bands still open in a popover box under the switch, three rows with "or" and "if recipient subtotal is at least".
-- Weight rate names (Primary/Secondary Weight Rate) are inner terms; they are shared keys.
+- Architect (2026-12-12): "Primary/Secondary Weight Rate" stay: their Turkish is settled (`commerce/shipping-panel-terms.md`), the keys are shared and the fee help says what they mean.
+- A plain "free over" row for the rate bands is a new feature, left out of the second ease round.
 - Automation note: typing into a money box after a Tab and moving focus several times once read "50" as 0,50; filling it read right. Not reproduced by hand.
