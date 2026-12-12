@@ -66153,7 +66153,10 @@ const StyleDesigner = (function () {
         var host = _sdSpBoxHost(null, [node]);
         host.id = node._id;
         host.el = _sdCanvasInnerOf(node);
-        host.width = canvasDoc.documentElement.clientWidth;
+        // The width the canvas' @media rules match: the window's, a
+        // classic scrollbar counted (the <html> box's clientWidth leaves it
+        // out and read 753 at a 768 px canvas, one size too small).
+        host.width = canvasDoc.defaultView.innerWidth || canvasDoc.documentElement.clientWidth;
         host.userId = (_design && _design.userId) || 0;
         host.geo = _sdBandsGeo;
         host.col = _sdBandsCol(node);
