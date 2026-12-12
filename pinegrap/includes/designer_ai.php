@@ -5338,6 +5338,10 @@ function pg_design_ai_panel($sub, $request, $user)
                 'mode'      => (string) ($request['mode'] ?? ''),
                 'attachments' => (isset($request['attachments']) && is_array($request['attachments'])) ? $request['attachments'] : array(),
                 'console_json' => (string) ($request['console_json'] ?? ''),
+                // "Fix what is found": the Studio's findings and the size.
+                'fix'           => !empty($request['fix']),
+                'findings_json' => (isset($request['findings_json']) && is_string($request['findings_json'])) ? substr($request['findings_json'], 0, 60000) : '',
+                'size'          => (string) ($request['size'] ?? ''),
             ));
 
             return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request']) : $error($asked['error']);

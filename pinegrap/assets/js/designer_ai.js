@@ -637,7 +637,7 @@
     // The chip saying the Studio's findings go with the request; its x
     // leaves them out.
     function foundChip() {
-        return '<div class="sd-ai-atts"><span class="sd-ai-att sd-ai-att-found"><span class="bi bi-bug" aria-hidden="true"></span><span class="sd-ai-att-name">' + esc(t('found_chip')) + '</span>' +
+        return '<div class="sd-ai-atts"><span class="sd-ai-att sd-ai-att-found" title="' + esc(t('found_chip')) + '"><span class="bi bi-bug" aria-hidden="true"></span><span class="sd-ai-att-name">' + esc(t('found_chip')) + '</span>' +
             '<button type="button" class="sd-ai-att-x" data-unfound="1" aria-label="' + esc(t('attach_remove', { name: t('found_chip') })) + '"><span class="bi bi-x-lg" aria-hidden="true"></span></button></span></div>';
     }
 
