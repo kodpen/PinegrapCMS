@@ -812,6 +812,13 @@
                 event.preventDefault();
                 commit();
             } else if (event.key === 'Escape') {
+                // Nothing typed: Esc goes on to close the drawer, as it does
+                // anywhere else on the page; the title takes the focus when
+                // the drawer opens on a desktop (pg_ui.js focusShown()).
+                if (area.value === task.title) {
+                    return;
+                }
+
                 event.preventDefault();
                 event.stopPropagation();
                 area.value = task.title;

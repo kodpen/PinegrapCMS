@@ -705,3 +705,40 @@ function test_workspace_task_read_new_form_shape()
 	pg_assert_contains("event.key === 'Enter'", $form, 'Ctrl+Enter creates the task');
 	pg_assert_contains('drawer.save(false)', $form, 'through the drawer\'s own save');
 }
+
+// Esc in the title of an opened task: with the title as stored it goes on to
+// close the drawer; with the title being changed it gives the change up and
+// stays in the page.
+function test_workspace_task_read_title_esc_closes_unchanged()
+{
+	$parts = workspace_task_read_test_function('titlePart') . workspace_task_read_test_function('why');
+
+	pg_assert_true(strpos($parts, 'function titlePart(') !== false, 'titlePart() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+El.prototype.blur = function () {};
+function saveValue() {}
+function press(area) {
+	var event = { type: "keydown", key: "Escape", stopped: false, prevented: false,
+		preventDefault: function () { this.prevented = true; }, stopPropagation: function () { this.stopped = true; } };
+	area.dispatchEvent(event);
+	return { stopped: event.stopped, prevented: event.prevented, value: area.value };
+}
+var ctx = { h: h, task: { title: "Stored" }, editable: true, state: {}, drawer: { fields: { title: {} } } };
+titlePart(ctx);
+var area = made.filter(function (node) { return node.tag === "textarea"; })[0];
+var same = press(area);
+area.value = "Stored and more";
+var changed = press(area);
+console.log(JSON.stringify({ same: same, changed: changed }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_false($result['same']['stopped'], 'Esc on the stored title reaches the drawer');
+	pg_assert_false($result['same']['prevented'], 'and the drawer closes');
+	pg_assert_true($result['changed']['stopped'], 'Esc on a title being changed stays in the page');
+	pg_assert_same('Stored', $result['changed']['value'], 'and puts the stored title back');
+}
