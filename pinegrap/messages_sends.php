@@ -64,7 +64,7 @@ if ($_POST) {
 
         $sends_totals = pg_messages_sends_run_totals(array(
             pg_mail_queue_ready() ? pg_mail_queue_run(10, 20) : null,
-            pg_sms_queue_ready() ? pg_sms_queue_run(10, 20) : null,
+            pg_sms_queue_ready() ? pg_sms_queue_run(20) : null,
             pg_whatsapp_queue_ready() ? pg_whatsapp_queue_run(10, 15) : null,
         ));
 

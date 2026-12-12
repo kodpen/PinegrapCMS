@@ -339,19 +339,22 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
 
         // What the queue still knows, then the counts kept on the campaign.
         if ($campaign['status'] === 'queued') {
-            $refused = lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($campaign['queued_count'], 0), pg_format_number($campaign['refused_count'], 0))));
             $outbox = pg_sms_campaign_outbox_counts($id);
+
+            // A message that expired unsent is not counted as queued.
+            $counts = pg_sms_campaign_result_counts($campaign['queued_count'], $outbox);
+            $refused = $counts['expired']
+                ? lang(array('string' => '{var:1} queued, {var:2} refused, {var:3} expired', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0), pg_format_number($counts['expired'], 0))))
+                : lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0))));
 
             if ($outbox) {
                 // The bar is the share of the queued texts the provider took.
-                $sent = (int) ($outbox['sent'] ?? 0);
-                $queued = (int) $campaign['queued_count'];
-                $result = pg_messages_progress_html($sent, $queued, pg_format_number($sent, 0) . ' / ' . pg_format_number($queued, 0), h($refused) . ' · ' . h(lang(array(
+                $result = pg_messages_progress_html($counts['sent'], $counts['queued'], pg_format_number($counts['sent'], 0) . ' / ' . pg_format_number($counts['queued'], 0), h($refused) . ' · ' . h(lang(array(
                     'string' => 'In the SMS queue: {var:1} sent, {var:2} waiting, {var:3} failed',
                     'vars'   => array(
-                        pg_format_number($sent, 0),
-                        pg_format_number(($outbox['queued'] ?? 0) + ($outbox['sending'] ?? 0), 0),
-                        pg_format_number(($outbox['failed'] ?? 0) + ($outbox['uncertain'] ?? 0), 0),
+                        pg_format_number($counts['sent'], 0),
+                        pg_format_number($counts['waiting'], 0),
+                        pg_format_number($counts['failed'], 0),
                     ),
                 ))));
             } else {

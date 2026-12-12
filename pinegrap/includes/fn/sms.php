@@ -1433,14 +1433,54 @@ function pg_sms_queue_lanes()
 }
 
 /**
+ * How many marketing messages one queue pass sends at most. With the general
+ * job every minute that is 21,600 in a campaign message's six hours
+ * (pg_sms_campaign_expiry()); a provider's rate limit still answers with a
+ * retry on the usual ladder.
+ *
+ * @return int
+ */
+function pg_sms_queue_marketing_per_pass()
+{
+    return 60;
+}
+
+/**
+ * The lanes (pg_sms_queue_lanes()) one queue pass may still take from, in
+ * order: none once its time budget is spent, only the service lane once it
+ * sent its marketing messages (pg_sms_queue_marketing_per_pass()), else both,
+ * service first. No database.
+ *
+ * @param int   $marketing_taken marketing messages handed to the provider in this pass
+ * @param float $elapsed         seconds since the pass started
+ * @param int   $seconds         the pass's time budget
+ * @return array SQL conditions
+ */
+function pg_sms_queue_pass_lanes($marketing_taken, $elapsed, $seconds)
+{
+    if ((float) $elapsed >= (float) $seconds) {
+        return array();
+    }
+
+    $lanes = pg_sms_queue_lanes();
+
+    if ((int) $marketing_taken >= pg_sms_queue_marketing_per_pass()) {
+        return array($lanes[0]);
+    }
+
+    return $lanes;
+}
+
+/**
  * The next due message to send: the oldest of the first lane
  * (pg_sms_queue_lanes()) that has one.
  *
+ * @param array|null $lanes the lanes to look in, pg_sms_queue_lanes() when null
  * @return int sms_outbox id, 0 when nothing is due
  */
-function pg_sms_queue_next_id()
+function pg_sms_queue_next_id($lanes = null)
 {
-    foreach (pg_sms_queue_lanes() as $lane) {
+    foreach (($lanes === null) ? pg_sms_queue_lanes() : $lanes as $lane) {
         $id = (int) db_value(
             "SELECT id
             FROM sms_outbox
@@ -1461,16 +1501,16 @@ function pg_sms_queue_next_id()
 
 /**
  * Sends what is due in the queue. Called by job.php on every run and by the
- * Run now button of the queue screen. Bounded by a row count and wall-clock
- * time: a provider that does not answer costs its timeout per message, and
- * this must not hold the general job past its next tick.
+ * Run now button of the queue screen. Bounded by wall-clock time, so a
+ * provider that does not answer, which costs its timeout per message, does
+ * not hold the general job past its next tick; marketing messages also by
+ * a count a pass (pg_sms_queue_pass_lanes()), service messages first.
  *
- * @param int $limit
  * @param int $seconds
  * @return array sent, failed (sends that did not get through in this run,
  *               tried again later or not)
  */
-function pg_sms_queue_run($limit = 10, $seconds = 15)
+function pg_sms_queue_run($seconds = 15)
 {
     $result = array('sent' => 0, 'failed' => 0);
 
@@ -1521,11 +1561,18 @@ function pg_sms_queue_run($limit = 10, $seconds = 15)
 
     $provider = pg_sms_provider();
 
-    $deadline = microtime(true) + $seconds;
+    $started = microtime(true);
+    $marketing_taken = 0;
 
-    for ($looked = 0; ($looked < (int) $limit) && (microtime(true) < $deadline); $looked++) {
+    while (true) {
 
-        $id = pg_sms_queue_next_id();
+        $lanes = pg_sms_queue_pass_lanes($marketing_taken, microtime(true) - $started, (int) $seconds);
+
+        if (!$lanes) {
+            break;
+        }
+
+        $id = pg_sms_queue_next_id($lanes);
 
         if (!$id) {
             break;
@@ -1556,6 +1603,12 @@ function pg_sms_queue_run($limit = 10, $seconds = 15)
         $expired = ((int) $row['expires_at'] > 0) && ((int) $row['expires_at'] <= time());
 
         $send = $expired ? null : pg_sms_send(pg_sms_dial($row['recipient']), $row['body'], $row['kind'], true);
+
+        // An expired row costs no provider call, so it does not use up the
+        // pass's marketing messages.
+        if (($send !== null) && ($row['kind'] === 'marketing')) {
+            $marketing_taken++;
+        }
 
         $outcome = pg_sms_queue_outcome($row, $send, time());
 

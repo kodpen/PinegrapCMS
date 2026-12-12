@@ -1383,8 +1383,8 @@ if (pg_config_text('ap_settings') !== '') {
 // only queues a message, since the provider's answer is not worth a visitor's
 // wait, so apart from the queue screen's Run now this pass is what sends
 // them, and it depends on no setting. An empty queue, which is every site
-// without SMS, costs one read. Fewer rows and less time than the mail pass:
-// each message is a paid call that waits on the provider.
+// without SMS, costs one read. Less time than the mail pass, and at most
+// sixty marketing messages: each is a paid call that waits on the provider.
 if (pg_sms_queue_ready()) {
 
     // A due SMS campaign is queued first, so one that starts now goes out
@@ -1392,7 +1392,7 @@ if (pg_sms_queue_ready()) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
     pg_sms_campaigns_run_due();
 
-    pg_sms_queue_run(10, 15);
+    pg_sms_queue_run(15);
 
 }
 
