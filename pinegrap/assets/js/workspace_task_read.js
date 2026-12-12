@@ -8,14 +8,16 @@
  * hands it here with its helpers (readHelpers()):
  *   PGWsTaskRead.page(drawer, task, helpers)
  *     An existing task: the form is kept hidden and a page is drawn over it:
- *     the number and the status control in the head, the title changed in
- *     place, one value row per field, the description as it reads with its
- *     checklist ticked in place, then the parts folded under their names.
- *     A row opens its own picker under its value, writes the hidden form's
- *     field and saves the whole task with ws_task_save, as the form did, so
- *     the checks, the clashes asked about and the store's refusals stay the
- *     form's. The page is then drawn again from the stored task; a refusal
- *     puts the old value back and says the store's sentence under the row.
+ *     the number and the status control in the head; the cover, the channel
+ *     link, the label chips, the title changed in place and one value chip
+ *     a value the task holds, with "Add" opening "Add to the task" for the
+ *     rest; the description as it reads with its checklist ticked in place,
+ *     then the parts folded under their names. A chip opens its picker
+ *     under the chips, writes the hidden form's field and saves the whole
+ *     task with ws_task_save, as the form did, so the checks, the clashes
+ *     asked about and the store's refusals stay the form's. The page is
+ *     then drawn again from the stored task; a refusal puts the old value
+ *     back and says the store's sentence under the chips.
  *   PGWsTaskRead.newForm(drawer, body, helpers)
  *     New task: Title, Description, Responsible people, Due beside Task
  *     priority; every other field folded under "More".
@@ -98,6 +100,145 @@
         return dateName(iso, { weekday: 'short' }) + ' ' + part[2] + '.' + part[1];
     }
 
+    // ── The chips and "Add to the task" (pure) ───────────────────────────
+
+    // The tiles "Add to the task" can list, in the drawing's order: the
+    // key, its icon tile and the text key of its name.
+    var ADD_TILES = [
+        { key: 'people', icon: 'bi-people', tone: 'blue', text: 'people' },
+        { key: 'labels', icon: 'bi-tag', tone: 'violet', text: 'lb_labels' },
+        { key: 'cover', icon: 'bi-image', tone: 'amber', text: 'tr_cover' },
+        { key: 'file', icon: 'bi-paperclip', tone: 'blue', text: 'tr_tile_file' },
+        { key: 'checklist', icon: 'bi-check2-square', tone: 'lime', text: 'tr_tile_checklist' },
+        { key: 'start', icon: 'bi-calendar-plus', tone: 'teal', text: 'tr_tile_start' },
+        { key: 'remind', icon: 'bi-bell', tone: 'amber', text: 'tr_tile_reminder' },
+        { key: 'repeat', icon: 'bi-arrow-repeat', tone: 'teal', text: 'tr_repeat' },
+        { key: 'estimate', icon: 'bi-stopwatch', tone: 'gray', text: 'tr_estimate' },
+        { key: 'priority', icon: 'bi-flag', tone: 'rose', text: 'tr_tile_priority' },
+        { key: 'department', icon: 'bi-building', tone: 'gray', text: 'department' },
+        { key: 'refs', icon: 'bi-link-45deg', tone: 'blue', text: 'tr_tile_record' },
+        { key: 'links', icon: 'bi-diagram-3', tone: 'violet', text: 'tr_tile_dependency' },
+        { key: 'approval', icon: 'bi-patch-check', tone: 'lime', text: 'tr_approval' },
+        { key: 'assistant', icon: 'bi-stars', tone: 'violet', text: 'tr_tile_assistant' }
+    ];
+
+    // Whether a channel field holds a value: a checkbox only when ticked.
+    function fieldFilled(row) {
+        return (row.type === 'checkbox') ? (String(row.form) === '1') : (String(row.text || '') !== '');
+    }
+
+    // The chips a task gives, in the drawing's order: people, due, priority,
+    // starts, estimate, repeat, remind, department, the channel's fields.
+    // Normal priority shows none; without a due date who may change the
+    // task gets the dashed "Due date" in its place, and "Add" last.
+    // facts: { repeat, remind, editable }.
+    function chipKeys(task, facts) {
+        var keys = [];
+
+        if ((task.assignees || []).length) {
+            keys.push('people');
+        }
+
+        if (task.due_date) {
+            keys.push('due');
+        } else if (facts.editable) {
+            keys.push('due-add');
+        }
+
+        if (task.priority && (task.priority !== 'normal')) {
+            keys.push('priority');
+        }
+
+        if (task.start_date) {
+            keys.push('start');
+        }
+
+        if (task.estimate_label) {
+            keys.push('estimate');
+        }
+
+        if (facts.repeat) {
+            keys.push('repeat');
+        }
+
+        if (facts.remind) {
+            keys.push('remind');
+        }
+
+        if (task.department) {
+            keys.push('department');
+        }
+
+        ((task.field_drawer && task.field_drawer.rows) || []).forEach(function (row) {
+            if (fieldFilled(row)) {
+                keys.push('tf-' + row.id);
+            }
+        });
+
+        if (facts.editable) {
+            keys.push('add');
+        }
+
+        return keys;
+    }
+
+    // The due chip's tone: "late" past the day, "soon" today and tomorrow;
+    // a finished task's day is plain.
+    function dueTone(task, today) {
+        if (!task.due_date || (task.open === false)) {
+            return '';
+        }
+
+        if (task.overdue) {
+            return 'late';
+        }
+
+        return (task.due_date <= shiftDay(today, 1)) ? 'soon' : '';
+    }
+
+    // Whether the task holds what a tile adds. facts: { repeat, refs }.
+    function tileHeld(task, key, facts) {
+        var links = task.links;
+        var list = task.checklist || {};
+
+        switch (key) {
+            case 'people': return !!(task.assignees || []).length;
+            case 'labels': return !!(task.labels || []).length;
+            case 'cover': return !!task.cover;
+            case 'file': return !!(task.files || []).length;
+            case 'checklist': return !!(list.own_count || list.message);
+            case 'start': return !!task.start_date;
+            case 'remind': return !!task.remind_label;
+            case 'repeat': return !!facts.repeat;
+            case 'estimate': return !!task.estimate_label;
+            case 'priority': return !!task.priority && (task.priority !== 'normal');
+            case 'department': return !!task.department;
+            case 'refs': return (facts.refs || 0) > 0;
+            case 'links': return links ? !!((links.blocked_by || []).length || (links.blocks || []).length) : !!(task.blocked_by || []).length;
+            case 'approval': return !!(task.approvals && (task.approvals.items || []).length);
+            case 'assistant': return !!task.delegate_name;
+        }
+
+        return false;
+    }
+
+    // The tiles of "Add to the task": what the page offers here (facts.offer)
+    // and the task does not hold yet.
+    function addTiles(task, facts) {
+        return ADD_TILES.filter(function (tile) {
+            return !!(facts.offer || {})[tile.key] && !tileHeld(task, tile.key, facts);
+        });
+    }
+
+    // Under "This channel's fields": one tile a field with no value.
+    function fieldTiles(task, icons) {
+        return ((task.field_drawer && task.field_drawer.rows) || []).filter(function (row) {
+            return (row.type === 'checkbox') ? (String(row.form) !== '1') : (String(row.text || '') === '');
+        }).map(function (row) {
+            return { key: 'tf-' + row.id, id: row.id, name: row.name, icon: (icons || {})[row.type] || 'bi-sliders' };
+        });
+    }
+
     // ── The picker under a value ─────────────────────────────────────────
 
     function closePicker(keepFocus) {
@@ -156,7 +297,7 @@
     function openPicker(ctx, anchor, opener, fill, wide) {
         closePicker(true);
 
-        var box = ctx.h.el('div', 'ws-tr-pick' + (wide ? ' is-wide' : ''));
+        var box = ctx.h.el('div', 'ws-tr-pick' + (wide ? ' is-' + ((wide === true) ? 'wide' : wide) : ''));
         var scrim = ctx.h.el('div', 'ws-tr-scrim');
 
         box.setAttribute('role', 'dialog');
@@ -223,9 +364,11 @@
         ctx.drawer.render(task, {});
     }
 
-    // The row shows its new value, quiet, beside a small spinner.
+    // The chip shows its new value, quiet, beside a small spinner; a value
+    // chosen from "Add to the task" shows it on "Add".
     function busy(ctx, key, shown) {
-        var wrap = ctx.body.querySelector('[data-ws-tr-row="' + key + '"]');
+        var wrap = ctx.body.querySelector('[data-ws-tr-row="' + key + '"]')
+            || ((ctx.pickers && ctx.pickers[key]) ? ctx.body.querySelector('[data-ws-tr-row="add"]') : null);
         var value = wrap && wrap.querySelector('.ws-tr-v');
 
         if (!value) {
@@ -360,8 +503,16 @@
             end.appendChild(saved);
         }
 
-        // Today's task menu: copy the number or the link, put it off.
+        // Today's task menu: copy the number or the link, put it off; for who
+        // manages the channel, the window "Task fields" too.
         var more = h.button('pg-icon-button', '', 'bi-three-dots', h.t('tr_more_actions'));
+        var extra = null;
+
+        if (window.PGWsTaskFields && task.field_drawer && task.field_drawer.manage && task.channel_id) {
+            extra = ['-', { icon: 'bi-sliders2', label: h.t('tf_title'), action: function () {
+                window.PGWsTaskFields.open(task.channel_id, function () { refresh(ctx); });
+            } }];
+        }
 
         more.addEventListener('click', function (event) {
             var box = more.getBoundingClientRect();
@@ -371,7 +522,7 @@
             h.ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, h.taskMenu(task, function () {
                 ctx.drawer.open(task.id, null, ctx.drawer.onSaved);
                 ctx.drawer.changed();
-            }, null, { noEase: true }));
+            }, extra, { noEase: true }));
         });
         end.appendChild(more);
         header.insertBefore(end, close);
@@ -531,62 +682,6 @@
         if (field) {
             field.setAttribute('aria-describedby', line.id);
         }
-    }
-
-    // ── The value rows ───────────────────────────────────────────────────
-
-    // One row: the label, the value, and when it may be changed a pencil
-    // that turns into a chevron while its picker is open.
-    function valueRow(ctx, key, label, value, opts) {
-        var h = ctx.h;
-        var wrap = h.el('div', 'ws-tr-row-wrap');
-        var pick = ctx.editable && opts.pick;
-        var row = h.el(pick ? 'button' : 'div', 'ws-tr-row');
-        var shown = h.el('span', 'ws-tr-v' + (opts.empty ? ' is-none' : '') + (opts.late ? ' is-late' : ''));
-
-        wrap.setAttribute('data-ws-tr-row', key);
-        row.appendChild(h.el('span', 'ws-tr-k', label));
-        shown.appendChild((typeof value === 'string') ? document.createTextNode(value) : value);
-        row.appendChild(shown);
-        wrap.appendChild(row);
-
-        if (pick) {
-            row.type = 'button';
-            row.setAttribute('aria-haspopup', 'dialog');
-            row.setAttribute('aria-expanded', 'false');
-            row.setAttribute('data-ws-tr-key', key);
-            row.setAttribute('data-ws-tr-name', label);
-            row.appendChild(h.icon('bi-pencil', 'ws-tr-pen'));
-            row.appendChild(h.icon('bi-chevron-up', 'ws-tr-chev'));
-            row.addEventListener('click', function () {
-                if (picker && picker.opener === row) {
-                    closePicker();
-                    return;
-                }
-
-                ctx.reopen = '';
-                openPicker(ctx, wrap, row, function (box, open) { opts.pick(box, open); }, opts.wide);
-            });
-        }
-
-        why(ctx, wrap, key, pick ? row : null);
-
-        return wrap;
-    }
-
-    function peopleValue(ctx) {
-        var h = ctx.h;
-        var list = h.el('span', 'ws-tr-people');
-
-        ctx.task.assignees.forEach(function (person) {
-            var who = h.el('span', 'ws-tr-person');
-
-            who.appendChild(h.avatar(person));
-            who.appendChild(document.createTextNode(person.name));
-            list.appendChild(who);
-        });
-
-        return list;
     }
 
     // Everyone the reader may hand the task to, with a search; a person
@@ -844,115 +939,514 @@
         box.appendChild(h.el('div', 'pg-text-meta', h.t('estimate_help')));
     }
 
-    function rows(ctx) {
+    // ── The top: cover, channel, labels, title, chips ────────────────────
+
+    // A value chip: its icon and value, 36 px (32 in the drawer); for who
+    // may change the task a button opening its picker under the chips.
+    // opts: { name, tone (late, soon, add), pick(box, open), wide }.
+    function valueChip(ctx, key, iconName, value, opts) {
+        var h = ctx.h;
+        var pick = ctx.editable && opts.pick;
+        var wrap = h.el('span', 'ws-tr-chip-wrap');
+        var chip = h.el(pick ? 'button' : 'span', 'ws-tr-chip' + (opts.tone ? ' is-' + opts.tone : ''));
+        var shown = h.el('span', 'ws-tr-v');
+
+        wrap.setAttribute('data-ws-tr-row', key);
+
+        if (iconName) {
+            chip.appendChild(h.icon(iconName, 'ws-tr-chip-icon'));
+        }
+
+        shown.appendChild((typeof value === 'string') ? document.createTextNode(value) : value);
+        chip.appendChild(shown);
+        wrap.appendChild(chip);
+
+        if (opts.name) {
+            chip.title = opts.name;
+        }
+
+        if (pick) {
+            chip.type = 'button';
+            chip.setAttribute('aria-haspopup', 'dialog');
+            chip.setAttribute('aria-expanded', 'false');
+            chip.setAttribute('data-ws-tr-key', key);
+            chip.setAttribute('data-ws-tr-name', opts.name || '');
+            chip.addEventListener('click', function () { togglePicker(ctx, chip, opts.pick, opts.wide); });
+        }
+
+        return wrap;
+    }
+
+    // A chip's picker opens under the chip line, from its left edge, so a
+    // chip at the line's end never pushes it past the drawer.
+    function togglePicker(ctx, opener, fill, wide) {
+        if (picker && (picker.opener === opener)) {
+            closePicker();
+            return;
+        }
+
+        ctx.reopen = '';
+        openPicker(ctx, ctx.factsBox, opener, function (box, open) { fill(box, open); }, wide);
+    }
+
+    // The pickers of the values the page writes through the form, by key:
+    // a chip and a tile of "Add to the task" open the same one.
+    function valuePickers(ctx) {
         var h = ctx.h;
         var t = h.t;
-        var task = ctx.task;
         var f = ctx.drawer.fields;
-        var list = h.el('div', 'ws-tr-rows');
         var boot = h.boot();
-
-        list.appendChild(valueRow(ctx, 'people', t('people'), task.assignees.length ? peopleValue(ctx) : t('tr_none'), {
-            empty: !task.assignees.length,
-            pick: function (box) { pickPeople(ctx, box); }
-        }));
-
-        list.appendChild(valueRow(ctx, 'start', t('start_date'), task.start_date ? dayText(task.start_date) : t('tr_no_date'), {
-            empty: !task.start_date,
-            pick: function (box) { pickDate(ctx, box, 'start'); }
-        }));
-
-        list.appendChild(valueRow(ctx, 'due', t('due_date'), task.due_date ? task.due_label : t('tr_no_date'), {
-            empty: !task.due_date,
-            late: task.overdue,
-            pick: function (box) { pickDate(ctx, box, 'due'); }
-        }));
-
-        list.appendChild(valueRow(ctx, 'priority', t('priority'), pill(ctx, task.priority), {
-            pick: function (box) {
+        var list = {
+            people: { name: t('people'), fill: function (box) { pickPeople(ctx, box); } },
+            due: { name: t('due_date'), fill: function (box) { pickDate(ctx, box, 'due'); } },
+            start: { name: t('start_date'), fill: function (box) { pickDate(ctx, box, 'start'); } },
+            priority: { name: t('priority'), fill: function (box) {
                 pickMenu(ctx, box, Object.keys(boot.priorities || {}).map(function (key) {
                     return { key: key, node: pill(ctx, key), save: 'priority', text: boot.priorities[key] };
                 }), f.priority.value, function (key) { f.priority.value = key; });
-            }
-        }));
+            } },
+            department: { name: t('department'), fill: function (box) {
+                var items = [{ key: 0, node: h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
 
-        // "Labels" after "Task priority" (workspace_task_labels.js): its
-        // picker saves the labels on their own, not through the form.
-        if (window.PGWsTaskLabels && task.labels) {
-            list.appendChild(window.PGWsTaskLabels.row(ctx, { valueRow: valueRow, redraw: redraw, stillShown: stillShown }));
-        }
+                (boot.departments || []).forEach(function (item) {
+                    var node = dotText(ctx, 'gray', item.name);
 
-        // The channel's own task fields after "Labels", then the quiet
-        // "Fields" (workspace_task_fields.js); each value saves on its own.
-        if (window.PGWsTaskFields && task.field_drawer) {
-            list.appendChild(window.PGWsTaskFields.rows(ctx, { valueRow: valueRow, redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker }));
-        }
-
-        var departments = [{ key: 0, node: ctx.h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
-
-        (boot.departments || []).forEach(function (item) {
-            departments.push({ key: item.id, node: dotText(ctx, 'gray', item.name), save: 'department', text: item.name, color: item.color });
-        });
-
-        var deptValue = task.department ? dotText(ctx, 'gray', task.department.name) : t('no_department');
-
-        if (task.department && task.department.color) {
-            deptValue.style.setProperty('--pg-tone', task.department.color);
-        }
-
-        list.appendChild(valueRow(ctx, 'department', t('department'), deptValue, {
-            empty: !task.department,
-            pick: function (box) {
-                pickMenu(ctx, box, departments.map(function (item) {
                     if (item.color) {
-                        item.node.style.setProperty('--pg-tone', item.color);
+                        node.style.setProperty('--pg-tone', item.color);
                     }
 
-                    return item;
-                }), f.department.value, function (key) {
+                    items.push({ key: item.id, node: node, save: 'department', text: item.name });
+                });
+
+                pickMenu(ctx, box, items, f.department.value, function (key) {
                     f.department.value = String(key);
                     f.department.dispatchEvent(new Event('change'));
                 });
-            }
-        }));
+            } },
+            estimate: { name: t('tr_estimate'), fill: function (box) { pickEstimate(ctx, box); } }
+        };
 
-        // A task's channel is not changed: the row is a link to it.
-        var channel = t('tr_none');
-
-        if (task.channel) {
-            channel = h.el('a', 'ws-tr-link', '#' + task.channel.name);
-            channel.href = task.channel.url;
-        }
-
-        list.appendChild(valueRow(ctx, 'channel', t('tr_channel'), channel, { empty: !task.channel }));
-
-        // The repeat in the words of its box; an earlier copy of a series
-        // shows it and is changed on the newest one.
-        if (f.repeat) {
-            var choice = f.repeat.node.querySelector('select');
-            var repeatText = (choice && choice.value !== 'none' && choice.selectedIndex >= 0) ? choice.options[choice.selectedIndex].text : t('tr_no_repeat');
-
-            list.appendChild(valueRow(ctx, 'repeat', t('tr_repeat'), repeatText, {
-                empty: !choice || choice.value === 'none',
-                wide: true,
-                pick: (f.repeat.value() === null) ? null : function (box, open) { pickBox(ctx, box, open, 'repeat', f.repeat.node); }
-            }));
+        // An earlier copy of a series shows its repeat and is changed on
+        // the newest one.
+        if (f.repeat && (f.repeat.value() !== null)) {
+            list.repeat = { name: t('tr_repeat'), wide: true, fill: function (box, open) { pickBox(ctx, box, open, 'repeat', f.repeat.node); } };
         }
 
         if (f.remind) {
-            list.appendChild(valueRow(ctx, 'remind', t('tr_remind'), task.remind_label || t('tr_none'), {
-                empty: !task.remind_label,
-                wide: true,
-                pick: function (box, open) { pickBox(ctx, box, open, 'remind', f.remind.node); }
-            }));
+            list.remind = { name: t('tr_remind'), wide: true, fill: function (box, open) { pickBox(ctx, box, open, 'remind', f.remind.node); } };
         }
 
-        list.appendChild(valueRow(ctx, 'estimate', t('tr_estimate'), task.estimate_label || t('tr_none'), {
-            empty: !task.estimate_label,
-            pick: function (box) { pickEstimate(ctx, box); }
-        }));
+        return list;
+    }
+
+    // The repeat in the words of its box; '' when the task does not repeat.
+    function repeatText(ctx) {
+        var f = ctx.drawer.fields;
+        var choice = f.repeat ? f.repeat.node.querySelector('select') : null;
+
+        return (choice && (choice.value !== 'none') && (choice.selectedIndex >= 0)) ? choice.options[choice.selectedIndex].text : '';
+    }
+
+    // The people's faces, then their first names.
+    function peopleValue(ctx) {
+        var h = ctx.h;
+        var list = h.el('span', 'ws-tr-people');
+        var faces = h.el('span', 'ws-tr-faces');
+
+        ctx.task.assignees.forEach(function (person) {
+            faces.appendChild(h.avatar(person));
+        });
+
+        list.appendChild(faces);
+        list.appendChild(document.createTextNode(ctx.task.assignees.map(function (person) {
+            return String(person.name || '').split(' ')[0];
+        }).join(', ')));
 
         return list;
+    }
+
+    // The name of a value small before it, where the value alone does not
+    // say what it is ("Starts Mon 14.12").
+    function named(ctx, name, text) {
+        var span = ctx.h.el('span');
+
+        span.appendChild(ctx.h.el('small', 'ws-tr-chip-name', name));
+        span.appendChild(document.createTextNode(text));
+
+        return span;
+    }
+
+    function chipFor(ctx, key, repeat) {
+        var h = ctx.h;
+        var t = h.t;
+        var task = ctx.task;
+        var pickers = ctx.pickers;
+        var opts = function (pickKey, extra) {
+            var one = pickers[pickKey] || {};
+
+            return Object.assign({ name: one.name, pick: one.fill || null, wide: one.wide }, extra || {});
+        };
+
+        switch (key) {
+            case 'people':
+                return valueChip(ctx, key, '', peopleValue(ctx), opts('people'));
+            case 'due':
+                return valueChip(ctx, key, 'bi-calendar3', task.due_label, opts('due', { tone: dueTone(task, localToday()) }));
+            case 'due-add':
+                return valueChip(ctx, 'due', 'bi-calendar3', t('tr_due_add'), opts('due', { tone: 'add' }));
+            case 'priority':
+                return valueChip(ctx, key, 'bi-flag-fill', (h.boot().priorities || {})[task.priority] || task.priority,
+                    opts('priority', { tone: (task.priority === 'urgent') ? 'late' : ((task.priority === 'high') ? 'soon' : '') }));
+            case 'start':
+                return valueChip(ctx, key, 'bi-calendar-event', named(ctx, t('start_date'), dayText(task.start_date)), opts('start'));
+            case 'estimate':
+                return valueChip(ctx, key, 'bi-stopwatch', task.estimate_label, opts('estimate'));
+            case 'repeat':
+                return valueChip(ctx, key, 'bi-arrow-repeat', repeat, opts('repeat'));
+            case 'remind':
+                return valueChip(ctx, key, 'bi-bell', task.remind_label, opts('remind'));
+            case 'department':
+                var dept = dotText(ctx, 'gray', task.department.name);
+
+                if (task.department.color) {
+                    dept.style.setProperty('--pg-tone', task.department.color);
+                }
+
+                return valueChip(ctx, key, '', dept, opts('department'));
+            case 'add':
+                return valueChip(ctx, key, 'bi-plus-lg', t('tr_add'), { name: t('tr_add_to_task'), tone: 'add', wide: 'add', pick: function (box) { addBox(ctx, box); } });
+        }
+
+        return null;
+    }
+
+    // The keys whose refusal is said in their own part, not under the chips.
+    var OWN_WHY = ['title', 'description', 'files', 'refs'];
+
+    // The chips in chipKeys()'s order; the store's sentence under them when
+    // it refused one of their values.
+    function facts(ctx) {
+        var h = ctx.h;
+        var task = ctx.task;
+        var f = ctx.drawer.fields;
+        var wrap = h.el('div', 'ws-tr-top-facts');
+        var box = h.el('div', 'ws-tr-facts');
+        var repeat = repeatText(ctx);
+        var fieldChips = {};
+
+        ctx.factsBox = box;
+
+        if (window.PGWsTaskFields && task.field_drawer) {
+            window.PGWsTaskFields.chips(ctx, fieldParts()).forEach(function (node) {
+                fieldChips[node.getAttribute('data-ws-tr-row')] = node;
+            });
+        }
+
+        chipKeys(task, { repeat: !!repeat, remind: !!(f.remind && task.remind_label), editable: ctx.editable }).forEach(function (key) {
+            var node = fieldChips[key] || chipFor(ctx, key, repeat);
+
+            if (node) {
+                box.appendChild(node);
+            }
+        });
+
+        wrap.appendChild(box);
+
+        if (ctx.state.why && (OWN_WHY.indexOf(ctx.state.why.key) === -1)) {
+            var opener = box.querySelector('[data-ws-tr-key="' + ctx.state.why.key + '"]') || box.querySelector('[data-ws-tr-key="add"]');
+
+            why(ctx, wrap, ctx.state.why.key, opener);
+        }
+
+        return wrap;
+    }
+
+    // What workspace_task_fields.js and workspace_task_labels.js are handed.
+    function fieldParts() {
+        return { chip: valueChip, redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker };
+    }
+
+    // The label chips under the channel link and a dashed round "+" opening
+    // the label picker; no line for a task with no label (its picker is
+    // then the tile "Labels" of "Add to the task"). Handed to
+    // PGWsTaskLabels.row() in the place of a value row.
+    function labelLine(ctx, key, label, value, opts) {
+        var h = ctx.h;
+        var line = h.el('div', 'ws-tr-labels');
+
+        line.setAttribute('data-ws-tr-row', key);
+
+        if (ctx.editable && opts.pick) {
+            ctx.pickers.labels = { name: label, fill: opts.pick };
+        }
+
+        if (opts.empty) {
+            line.hidden = true;
+            return line;
+        }
+
+        line.appendChild(value);
+
+        if (ctx.editable && opts.pick) {
+            var plus = h.button('ws-tr-labels-add', '', 'bi-plus-lg', h.t('tr_labels_change'));
+
+            plus.setAttribute('aria-haspopup', 'dialog');
+            plus.setAttribute('aria-expanded', 'false');
+            plus.setAttribute('data-ws-tr-key', key);
+            plus.setAttribute('data-ws-tr-name', label);
+            plus.addEventListener('click', function () {
+                if (picker && (picker.opener === plus)) {
+                    closePicker();
+                    return;
+                }
+
+                openPicker(ctx, line, plus, opts.pick);
+            });
+            line.appendChild(plus);
+        }
+
+        return line;
+    }
+
+    // The page read again from the store, after a box of another file
+    // (the cover box, the window "Task fields") wrote something.
+    function refresh(ctx, state) {
+        var task = ctx.task;
+
+        ctx.h.api('ws_task_get', { task_id: task.id }).then(function (got) {
+            if (stillShown(ctx.drawer, task.id)) {
+                redraw(ctx, got.task, state || {});
+            }
+        }).catch(function () {});
+        ctx.drawer.changed();
+    }
+
+    // "Change the cover" and the tile "Cover" open the Board card's cover
+    // box (workspace_task_cover.js) by the button pressed.
+    function openCover(ctx, anchor) {
+        closePicker(true);
+        window.PGWsTaskCover.open(ctx.h, ctx.task, anchor, function () { refresh(ctx, { saved: true, focus: 'cover' }); });
+    }
+
+    // The task's cover across the top, "Change the cover" on it.
+    function coverPart(ctx) {
+        var h = ctx.h;
+        var part = h.el('div', 'ws-tr-cover');
+        var img = h.el('img', 'ws-tr-cover-img');
+
+        // The card's cover is its 320 px copy; the page, wider, shows the
+        // picture itself when it is one of the task's files.
+        var file = (ctx.task.files || []).filter(function (item) { return item.cover && item.url; })[0];
+
+        img.src = file ? file.url : ctx.task.cover.url;
+        img.alt = '';
+        part.appendChild(img);
+
+        if (ctx.editable && window.PGWsTaskCover && ctx.task.channel) {
+            var change = h.button('ws-tr-cover-change', h.t('tr_change_cover'), 'bi-image');
+
+            change.setAttribute('data-ws-tr-key', 'cover');
+            change.addEventListener('click', function () { openCover(ctx, change); });
+            part.appendChild(change);
+        }
+
+        return part;
+    }
+
+    // Cover, the channel link ("Part of T-n" beside it), the labels, the
+    // title and the chips.
+    function top(ctx) {
+        var h = ctx.h;
+        var task = ctx.task;
+        var all = document.createDocumentFragment();
+        var part = h.el('div', 'ws-tr-top');
+        var where = h.el('div', 'ws-tr-where');
+
+        ctx.pickers = valuePickers(ctx);
+
+        if (task.cover && task.cover.url) {
+            all.appendChild(coverPart(ctx));
+        }
+
+        all.appendChild(part);
+
+        // A task's channel is not changed: it is a link.
+        if (task.channel) {
+            var link = h.el('a', 'ws-tr-where-link', '#' + task.channel.name);
+
+            link.href = task.channel.url;
+            where.appendChild(link);
+        }
+
+        if (task.parent) {
+            where.appendChild(partOf(ctx));
+        }
+
+        if (where.firstChild) {
+            part.appendChild(where);
+        }
+
+        if (window.PGWsTaskLabels && task.labels) {
+            part.appendChild(window.PGWsTaskLabels.row(ctx, { valueRow: labelLine, redraw: redraw, stillShown: stillShown }));
+        }
+
+        part.appendChild(titlePart(ctx));
+        part.appendChild(facts(ctx));
+
+        return all;
+    }
+
+    // ── "Add to the task" ────────────────────────────────────────────────
+
+    // What the page can add here, for who may change the task; addTiles()
+    // leaves out what the task holds already.
+    function offers(ctx) {
+        var task = ctx.task;
+        var drawer = ctx.drawer;
+        var has = function (key) { return !!ctx.body.querySelector('[data-ws-tr-key="fold-' + key + '"]'); };
+
+        if (!ctx.editable) {
+            return {};
+        }
+
+        return {
+            people: true,
+            labels: !!ctx.pickers.labels,
+            cover: !!(window.PGWsTaskCover && task.channel && task.files),
+            file: !!(task.channel && task.files),
+            checklist: !!(task.work && task.checklist),
+            start: true,
+            remind: !!ctx.pickers.remind,
+            repeat: !!ctx.pickers.repeat,
+            estimate: true,
+            priority: true,
+            department: true,
+            refs: !!drawer.fields.refs && has('refs'),
+            links: has('links') && !!(task.links && task.links.can_edit),
+            approval: has('approval') && !!(task.approvals && task.approvals.can_ask),
+            assistant: !!drawer.delegatePart && has('assistant')
+        };
+    }
+
+    function tileButton(ctx, iconName, tone, name, choose) {
+        var h = ctx.h;
+        var tile = h.el('button', 'ws-tr-tile');
+        var mark = h.el('span', 'pg-icon-tile pg-tone-' + tone);
+
+        tile.type = 'button';
+        tile.setAttribute('data-ws-tr-opt', '');
+        mark.appendChild(h.icon(iconName));
+        tile.appendChild(mark);
+        tile.appendChild(h.el('span', 'ws-tr-tile-name', name));
+        tile.addEventListener('click', choose);
+
+        return tile;
+    }
+
+    // The tiles two a row (a sheet from the bottom edge on a phone, a box
+    // 372 px wide under the chips in the drawer), then "This channel's
+    // fields" with the fields that hold no value.
+    function addBox(ctx, box) {
+        var h = ctx.h;
+        var t = h.t;
+        var add = picker.opener;
+        var tiles = addTiles(ctx.task, { offer: offers(ctx), repeat: !!repeatText(ctx), refs: (ctx.drawer.refs || []).length });
+        var own = (window.PGWsTaskFields && ctx.task.field_drawer) ? fieldTiles(ctx.task, window.PGWsTaskFields.icons) : [];
+        var grid = function () { return box.appendChild(h.el('div', 'ws-tr-tiles')); };
+
+        box.appendChild(h.el('div', 'ws-tr-add-title', t('tr_add_to_task')));
+
+        if (tiles.length) {
+            var list = grid();
+
+            tiles.forEach(function (tile) {
+                list.appendChild(tileButton(ctx, tile.icon, tile.tone, t(tile.text), function () { addChoose(ctx, add, tile.key, t(tile.text)); }));
+            });
+        }
+
+        if (own.length) {
+            var fields = null;
+
+            box.appendChild(h.el('div', 'ws-tr-add-sub', t('tr_channel_fields')));
+            fields = grid();
+            own.forEach(function (tile) {
+                fields.appendChild(tileButton(ctx, tile.icon, 'gray', tile.name, function () {
+                    closePicker(true);
+                    add.setAttribute('data-ws-tr-name', tile.name);
+                    openPicker(ctx, ctx.factsBox, add, function (inner) { window.PGWsTaskFields.edit(ctx, fieldParts(), tile.id, inner); });
+                }));
+            });
+        }
+
+        if (!tiles.length && !own.length) {
+            box.appendChild(h.el('div', 'ws-tr-quiet ws-tr-add-none', t('tr_add_nothing')));
+        }
+    }
+
+    // A tile chosen: a value's picker opens in the box's place; a part does
+    // what its own button does.
+    function addChoose(ctx, add, key, name) {
+        var h = ctx.h;
+        var one = ctx.pickers[key];
+
+        closePicker(true);
+        add.setAttribute('data-ws-tr-name', name);
+
+        if (one) {
+            openPicker(ctx, ctx.factsBox, add, function (box, open) { one.fill(box, open); }, one.wide);
+            return;
+        }
+
+        if (key === 'cover') {
+            openCover(ctx, add);
+        } else if (key === 'file') {
+            chooseFile(ctx);
+        } else if (key === 'checklist') {
+            openPicker(ctx, ctx.factsBox, add, function (box) {
+                box.appendChild(h.el('div', 'ws-tr-pick-label', name));
+                box.appendChild(itemAdder(ctx));
+            });
+        } else {
+            openPart(ctx, key);
+        }
+    }
+
+    // The computer's file chooser, the file then added as "Add a file" adds it.
+    function chooseFile(ctx) {
+        var input = ctx.h.el('input');
+
+        input.type = 'file';
+        input.hidden = true;
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+
+            input.remove();
+
+            if (file) {
+                uploadFile(ctx, file);
+            }
+        });
+        ctx.body.appendChild(input);
+        input.click();
+    }
+
+    // A part below the description opened, shown and its first field focused.
+    function openPart(ctx, key) {
+        var toggle = ctx.body.querySelector('[data-ws-tr-key="fold-' + key + '"]');
+
+        if (!toggle) {
+            return;
+        }
+
+        if (toggle.getAttribute('aria-expanded') !== 'true') {
+            toggle.click();
+        }
+
+        var inner = document.getElementById(toggle.getAttribute('aria-controls'));
+        var first = inner ? inner.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea, button:not([disabled])') : null;
+
+        toggle.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        (first || toggle).focus({ preventScroll: true });
     }
 
     // ── The description and its checklist ────────────────────────────────
@@ -1098,12 +1592,12 @@
         });
     }
 
-    // On a sub-task, under the title: "Part of T-128", the number opening
-    // the parent's drawer when the reader may see it.
+    // On a sub-task, beside the channel link: "Part of T-128", the number
+    // opening the parent's drawer when the reader may see it.
     function partOf(ctx) {
         var h = ctx.h;
         var parent = ctx.task.parent;
-        var line = h.el('div', 'ws-tr-part-of');
+        var line = h.el('span', 'ws-tr-part-of');
         var words = h.t('tr_part_of', '\u0001').split('\u0001');
 
         line.appendChild(document.createTextNode(words[0] || ''));
@@ -1540,13 +2034,7 @@
         node.classList.add('ws-tr');
         node.querySelector('.drawer-footer').classList.add('d-none');
         head(ctx);
-        body.appendChild(titlePart(ctx));
-
-        if (task.parent) {
-            body.appendChild(partOf(ctx));
-        }
-
-        body.appendChild(rows(ctx));
+        body.appendChild(top(ctx));
         body.appendChild(description(ctx));
         body.appendChild(folds(ctx, form));
 

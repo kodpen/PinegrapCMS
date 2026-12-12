@@ -369,7 +369,9 @@ function test_workspace_task_fields_long_value_stays_on_its_line()
 function test_workspace_task_fields_date_picker_saves()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
-	$pick = substr($source, strpos($source, 'function pickDate('), 2600);
+	$pick = substr($source, strpos($source, 'function pickDate('));
+	// pickDate() alone: up to the function after it.
+	$pick = substr($pick, 0, strpos($pick, "\n    function ", 10) ?: strlen($pick));
 
 	pg_assert_true(strpos($pick, "foot.addEventListener('mousedown', function (event) {") !== false, 'a press on the foot keeps the focus in the date box');
 	pg_assert_true(strpos($pick, 'function typed()') !== false, 'the typed text is written to the field before it is read');
