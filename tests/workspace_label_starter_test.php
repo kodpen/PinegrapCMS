@@ -141,3 +141,28 @@ function test_workspace_label_starter_places()
 		pg_assert_true(strpos($labels, "'" . $key . "'") !== false, $key . ' is among the labels\' words (ws_labels_js_strings())');
 	}
 }
+
+// A press after a failed one makes only the labels still missing: the
+// store refuses a name the channel holds, so a press that sent the made
+// ones again could never finish the set.
+function test_workspace_label_starter_retry_skips_made()
+{
+	$out = workspace_label_starter_node(
+		"var sent = [];\n"
+		. "var h = { api: function (action, data) {\n"
+		. "  if (action === 'ws_labels') { return Promise.resolve({ team: [], channel: [{ id: 1, name: 'Design' }] }); }\n"
+		. "  sent.push(data.name);\n"
+		. "  return Promise.resolve({ label: { id: 2, name: data.name } });\n"
+		. "} };\n"
+		. "var print = console.log; console.log = function () {};\n"
+		. "L.makeStarter(h, 7, [{ name: 'Design', tone: 'blue' }, { name: 'Content', tone: 'violet' }]).then(function (made) {\n"
+		. "  print(JSON.stringify({ sent: sent, made: made && made.name }));\n"
+		. "});"
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('sent' => array('Content'), 'made' => 'Content'), $out, 'a label the channel holds is not sent again');
+}
