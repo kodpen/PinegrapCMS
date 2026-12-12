@@ -8450,6 +8450,9 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     $opt_label   = defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '';
 
     pg_member_keep_designed_rules($tree, $rules_html);
+    // The sign-up asks the CAPTCHA while it is on (validate_captcha_answer()),
+    // so a design without the block gets one before its submit button.
+    if ($captcha !== '') pg_cf_ensure_section($tree, 'captcha');
     pg_cf_apply_section_bindings($tree, array(
         'captcha'        => $captcha,
         'password_rules' => $rules_html,
