@@ -934,7 +934,7 @@ var PgDesignerPublish = (function () {
             if (go.length) {
                 var tg = document.createElement('button');
                 tg.type = 'button';
-                tg.className = 'btn btn-sm btn-text theme-primary text-nowrap';
+                tg.className = 'pg-button pg-button-sm pg-button-quiet text-nowrap';
                 tg.setAttribute('aria-expanded', unfold ? 'true' : 'false');
                 tg.setAttribute('data-sdp-fold', '');
                 tg.textContent = text(unfold ? 'show-less' : 'show-all');
