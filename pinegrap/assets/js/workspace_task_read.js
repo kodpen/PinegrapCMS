@@ -812,6 +812,13 @@
                 event.preventDefault();
                 commit();
             } else if (event.key === 'Escape') {
+                // Nothing typed: Esc goes on to close the drawer, as it does
+                // anywhere else on the page; the title takes the focus when
+                // the drawer opens on a desktop (pg_ui.js focusShown()).
+                if (area.value === task.title) {
+                    return;
+                }
+
                 event.preventDefault();
                 event.stopPropagation();
                 area.value = task.title;
@@ -913,6 +920,13 @@
         var time = null;
 
         function choose(iso) {
+            // The day the field holds already, with no time changed beside
+            // it: nothing to save, as a menu row of the value shown does.
+            if ((iso === input.value) && !(iso && time && (time.value !== remind.time.value))) {
+                closePicker();
+                return;
+            }
+
             input.value = iso;
             h.dateShown(input);
             input.dispatchEvent(new Event('change'));
@@ -920,6 +934,13 @@
             // A time set before the day waited here; it goes with the day.
             if (iso && time && (time.value !== remind.time.value)) {
                 remind.time.value = time.value;
+                remind.time.dispatchEvent(new Event('change'));
+            }
+
+            // No due day, no time on it: left in the form, the time would be
+            // stored with no date and come back with the next day chosen.
+            if (!iso && (key === 'due') && remind && remind.time && remind.time.value) {
+                remind.time.value = '';
                 remind.time.dispatchEvent(new Event('change'));
             }
 
@@ -1075,8 +1096,10 @@
         box.appendChild(part);
 
         // The repeat box opens on how it repeats, not on its start date,
-        // whose calendar would cover the box.
-        var choice = (key === 'repeat') ? part.querySelector('select') : null;
+        // whose calendar would cover the box; the reminder box on its
+        // number, not on the due time, whose time picker would.
+        var choice = (key === 'repeat') ? part.querySelector('select')
+            : ((key === 'remind') ? part.querySelector('input[type="number"]') : null);
 
         if (choice) {
             choice.setAttribute('data-ws-tr-first', '');
@@ -2104,7 +2127,11 @@
 
             ctx.drawer.changed();
         }).catch(function (error) {
-            redraw(ctx, task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'fold-files' });
+            // Answered after another task or New task was opened in the
+            // shared drawer: nothing is drawn over it.
+            if (stillShown(ctx.drawer, task.id)) {
+                redraw(ctx, task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'fold-files' });
+            }
         });
     }
 

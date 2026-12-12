@@ -705,3 +705,192 @@ function test_workspace_task_read_new_form_shape()
 	pg_assert_contains("event.key === 'Enter'", $form, 'Ctrl+Enter creates the task');
 	pg_assert_contains('drawer.save(false)', $form, 'through the drawer\'s own save');
 }
+
+// Esc in the title of an opened task: with the title as stored it goes on to
+// close the drawer; with the title being changed it gives the change up and
+// stays in the page.
+function test_workspace_task_read_title_esc_closes_unchanged()
+{
+	$parts = workspace_task_read_test_function('titlePart') . workspace_task_read_test_function('why');
+
+	pg_assert_true(strpos($parts, 'function titlePart(') !== false, 'titlePart() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+El.prototype.blur = function () {};
+function saveValue() {}
+function press(area) {
+	var event = { type: "keydown", key: "Escape", stopped: false, prevented: false,
+		preventDefault: function () { this.prevented = true; }, stopPropagation: function () { this.stopped = true; } };
+	area.dispatchEvent(event);
+	return { stopped: event.stopped, prevented: event.prevented, value: area.value };
+}
+var ctx = { h: h, task: { title: "Stored" }, editable: true, state: {}, drawer: { fields: { title: {} } } };
+titlePart(ctx);
+var area = made.filter(function (node) { return node.tag === "textarea"; })[0];
+var same = press(area);
+area.value = "Stored and more";
+var changed = press(area);
+console.log(JSON.stringify({ same: same, changed: changed }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_false($result['same']['stopped'], 'Esc on the stored title reaches the drawer');
+	pg_assert_false($result['same']['prevented'], 'and the drawer closes');
+	pg_assert_true($result['changed']['stopped'], 'Esc on a title being changed stays in the page');
+	pg_assert_same('Stored', $result['changed']['value'], 'and puts the stored title back');
+}
+
+// The due date emptied ("Clear", "No date"): its time is emptied with it, so
+// the store keeps no due time without a date and a day chosen later does
+// not bring the old time back.
+function test_workspace_task_read_no_due_date_no_due_time()
+{
+	$parts = '';
+
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+		$parts .= workspace_task_read_test_function($name);
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = [];
+function closePicker() {}
+function saveValue(ctx, key) { saved.push(key); }
+var due = new El("input"); var start = new El("input"); var remindTime = new El("input");
+due.value = "2026-01-05"; start.value = "2026-01-02"; remindTime.value = "14:00";
+var ctx = { h: h, drawer: { fields: { due: due, start: start, remind: { time: remindTime } } } };
+var box = new El("div");
+pickDate(ctx, box, "start");
+all(box, function (node) { return /\bws-tr-quick-chip\b/.test(node.className); })[3].dispatchEvent(new Event("click"));
+var afterStart = remindTime.value;
+box = new El("div");
+pickDate(ctx, box, "due");
+all(box, function (node) { return /\bws-tr-quick-chip\b/.test(node.className); })[3].dispatchEvent(new Event("click"));
+console.log(JSON.stringify({ afterStart: afterStart, due: due.value, time: remindTime.value, saved: saved }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('14:00', $result['afterStart'], 'Starts emptied leaves the due time alone');
+	pg_assert_same('', $result['due'], '"No date" empties Due');
+	pg_assert_same('', $result['time'], 'and the due time with it');
+	pg_assert_same(array('start', 'due'), $result['saved'], 'each press saves once');
+}
+
+// "Use as cover" refused after another task was opened in the shared
+// drawer: the refusal draws nothing over that task.
+function test_workspace_task_read_refused_cover_draws_nothing_elsewhere()
+{
+	$parts = workspace_task_read_test_function('setCover') . workspace_task_read_test_function('stillShown');
+
+	pg_assert_true(strpos($parts, 'function setCover(') !== false, 'setCover() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var drawn = [];
+function redraw(ctx, task) { drawn.push(task.id); }
+h.api = function () { return Promise.reject(new Error("refused")); };
+var drawer = { task: { id: 5 }, changed: function () {} };
+var ctx = { h: h, task: { id: 5 }, drawer: drawer };
+setCover(ctx, { id: 1 });
+drawer.task = { id: 9 };
+setTimeout(function () {
+	var other = drawn.slice();
+	drawn = [];
+	var same = { h: h, task: { id: 7 }, drawer: { task: { id: 7 }, changed: function () {} } };
+	setCover(same, { id: 1 });
+	setTimeout(function () { console.log(JSON.stringify({ other: other, same: drawn })); }, 0);
+}, 0);');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(), $result['other'], 'a refusal answered after another task was opened draws nothing');
+	pg_assert_same(array(7), $result['same'], 'on the task still shown it draws the page with the sentence');
+}
+
+// The day a date already holds pressed again (a day of the month, a quick
+// date, "No date" on an empty one): the picker closes and nothing is sent,
+// as a menu row of the value shown does; a time changed with it still saves.
+function test_workspace_task_read_same_day_saves_nothing()
+{
+	$parts = '';
+
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+		$parts .= workspace_task_read_test_function($name);
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = []; var closed = 0;
+function closePicker() { closed++; }
+function saveValue(ctx, key) { saved.push(key); }
+function quick(box) { return all(box, function (node) { return /\bws-tr-quick-chip\b/.test(node.className); }); }
+var start = new El("input"); var due = new El("input"); var remindTime = new El("input");
+var ctx = { h: h, drawer: { fields: { start: start, due: due, remind: { time: remindTime } } } };
+var box = new El("div");
+pickDate(ctx, box, "start");
+quick(box)[3].dispatchEvent(new Event("click"));
+var emptyAgain = { saved: saved.length, closed: closed };
+due.value = localToday();
+box = new El("div");
+pickDate(ctx, box, "due");
+quick(box)[0].dispatchEvent(new Event("click"));
+var sameDay = { saved: saved.length, closed: closed };
+box = new El("div");
+made = [];
+pickDate(ctx, box, "due");
+var time = made.filter(function (node) { return /ws-tr-time\b/.test(node.className) && node.tag === "input"; })[0];
+time.value = "09:15";
+quick(box)[0].dispatchEvent(new Event("click"));
+console.log(JSON.stringify({ emptyAgain: emptyAgain, sameDay: sameDay, withTime: saved, form: remindTime.value }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('saved' => 0, 'closed' => 1), $result['emptyAgain'], '"No date" on an empty date closes and saves nothing');
+	pg_assert_same(array('saved' => 0, 'closed' => 2), $result['sameDay'], 'the day the date holds closes and saves nothing');
+	pg_assert_same(array('due'), $result['withTime'], 'the same day with a time changed saves');
+	pg_assert_same('09:15', $result['form'], 'and writes the time');
+}
+
+// The reminder box opens on its number, not on the due time, whose time
+// picker would open over the box; the repeat box on how it repeats.
+function test_workspace_task_read_box_opens_on_its_choice()
+{
+	$part = workspace_task_read_test_function('pickBox');
+
+	pg_assert_true($part !== '', 'pickBox() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $part . '
+function closePicker() {}
+function redraw() {}
+function saveValue() {}
+function hosted(key) {
+	var home = new El("div");
+	var part = new El("div");
+	var select = new El("select"); var number = new El("input"); var time = new El("input");
+	part.querySelector = function (selector) {
+		return (selector === "select") ? select : ((selector.indexOf("number") !== -1) ? number : null);
+	};
+	home.appendChild(part);
+	pickBox({ h: h }, new El("div"), {}, key, part);
+	return { select: select.getAttribute("data-ws-tr-first"), number: number.getAttribute("data-ws-tr-first"), time: time.getAttribute("data-ws-tr-first") };
+}
+console.log(JSON.stringify({ repeat: hosted("repeat"), remind: hosted("remind") }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('', $result['repeat']['select'], 'the repeat box opens on how it repeats');
+	pg_assert_same('', $result['remind']['number'], 'the reminder box opens on its number');
+	pg_assert_same(null, $result['remind']['time'], 'not on the due time');
+}
