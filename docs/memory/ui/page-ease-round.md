@@ -34,3 +34,4 @@ description: Create Page and Edit Page ease rounds (ER2, ES10, #15031): what sto
 ## What is still left?
 - A starting-point sheet of choice cards (`screen-composition-rules.md`) instead of a select, for a new page.
 - Order Preview and other checkout types' long lists have no groups yet.
+- Not verified (#15188): not tried on dev.pinegrap.com; keyboard-only use of the folds (native `details`) not tried separately.

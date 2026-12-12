@@ -18,4 +18,8 @@ description: Step ES1 of the second ease round: the last six "Main Informations"
 ## What pins it?
 - `tests/main_informations_cards_test.php`: the field names each of the six sources posts (markup, liveform `'name' =>`, `pg_picker_field()`), and each card's name.
 
-Related: docs/memory/ui/panel-ease-round-rules.md, docs/memory/ui/file-screens-ease-round.md, docs/memory/plans/panel-ease-second-round.md
+## What was left or not verified (#15186)?
+- Left: the Key Code status column's "Other Options" card has a generic name too; the contact group card's title repeats its one field's label ("Contact Group Name").
+- Not verified: Edit Key Code, Edit Calendar Event and Edit Short Link with a stored record (none on the sandbox; they print the same card from the same source); the German labels on a German panel.
+
+Related: docs/memory/ui/panel-ease-round-rules.md, docs/memory/ui/file-screens-ease-round.md

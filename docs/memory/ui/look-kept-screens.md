@@ -16,7 +16,7 @@ description: The owner's kept panel screens in look A (Edit Offer, Product Build
 - Owner (2026-11-22, `workflow/decisions-made-panel-15.md`), shown the drawing: Edit Product's head and Performance card in `product_builder.php` (#11138, `commerce/product-insights.md`); every other section, the Preview column and the save bar stay.
 - Owner (2026-12-11, poll 103, `workflow/decisions-made-product-211.md`), shown the picture: the Product screen's cards reordered and renamed by the ease round ER1 (#15022, `product-ease-round.md`); no field removed.
 - Owner (2026-12-12, poll 113, `workflow/decisions-made-product-214.md`), shown the pictures: the Product screen's Bundle card says when a bundle cannot be sold, names a refused product and hides the discount under a fixed price (#15131).
-- Owner (2026-12-12, poll 114, `workflow/decisions-made-product-217.md`), shown the pictures: the Product screen's barcode panel title, the folding Details and the two quantity choices in their own groups (ES6 of `plans/panel-ease-second-round.md`).
+- Owner (2026-12-12, poll 114, `workflow/decisions-made-product-217.md`), shown the pictures: the Product screen's barcode panel title, the folding Details and the two quantity choices in their own groups (ES6, #15211, `product-ease-second-round.md`).
 - All Offers' record count beside its title (owner, poll 46, `workflow/decisions-made-product-57.md`), #9804.
 
 ## What did the shared steps leave out of them?

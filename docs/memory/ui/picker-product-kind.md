@@ -23,4 +23,8 @@ module: picker_products
 ## What pins it?
 - `tests/picker_product_test.php` (kind, rights, item, field, both screens and their posted names), `tests/picker_js_test.php` (`fieldMeta` detail, `resultsKey` for a record kind), `tests/product_group_pick_test.php`, `tests/featured_new_items_test.php`.
 
+## What was not verified (#15234)?
+- No before and after pictures: both screens were checked on the new code only; the old search's miss ("isik" not finding "Işık Lamba") was read from the old code.
+- Left: the picker field's Browse button is still `btn btn-outline theme-secondary` (shared by every picker field); the product field has no Browse.
+
 Related: docs/memory/ui/picker-overview.md, docs/memory/ui/product-group-ease-round.md, docs/memory/ui/featured-new-items-ease-round.md

@@ -18,7 +18,8 @@ description: SH10 (#9755): the Marketplaces and Marketplace Products screens' bu
 
 ## How does the Matched products card's header fit a phone?
 - Its links to Marketplace Products (Products in this shop; Match in bulk with pictures, Listings, Repricing where the marketplace and the site have them) come from one list, `pg_marketplace_map_links()` (`includes/fn/marketplace_status.php`).
-- From 576 px they are quiet small buttons beside Send all now (`d-none sm:d-contents`, so they wrap with it); under 576 px they are the "More actions" `⋯` menu (`pg-menu-wrap sm:d-none`). The header is then the title and one row: Send all now and `⋯`. ES5 (#15039); `tests/marketplace_map_card_header_test.php`.
+- From 576 px they are quiet small buttons beside Send all now (`d-none sm:d-contents`, so they wrap with it); under 576 px they are the "More actions" `⋯` menu (`pg-menu-wrap sm:d-none`). The header is then the title and one row: Send all now and `⋯`. ES5 (#15187); `tests/marketplace_map_card_header_test.php`.
+- Left: at 1440 px the five buttons do not fit beside the title in the 8-column form column and stand on a second row; at 834 px the fifth wraps. Not verified: a marketplace with only "Products in this shop" (the menu then holds that one link; the pure test covers its list).
 - The status column's count list is SH2's recipe.
 
 Related: docs/memory/ui/look-shared-buttons.md, docs/memory/ui/look-list-title-settings-tile.md

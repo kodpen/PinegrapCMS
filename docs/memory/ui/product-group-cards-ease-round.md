@@ -24,5 +24,6 @@ description: Second ease round (ES8) of Create and Edit Product Group: the name,
 - The drag order of Sorting is built (ES12, `chosen-list-drag-order.md`). The search goes through the picker's product kind (ES11, `picker-product-kind.md`).
 - The image code dialog's tag list is still an alert line.
 - For the architect: none of the cards' fields looked dead or doubled.
+- Not verified (#15210): the attributes sorting list with real product attributes (the sandbox group had none); only its wrapper changed.
 
 Related: docs/memory/ui/product-group-ease-round.md, docs/memory/ui/product-group-shared-form.md, docs/memory/ui/panel-ease-round-rules.md
