@@ -398,6 +398,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-215.md: How much of a conversation does the Studio's Assistant remember? (owner, 2026-12-12, agent channel poll 111, message 1737)
 - decisions-made-product-216.md: Do the canvas guides and the spacing handles work in a custom design? (owner, 2026-12-12, agent channel message 1827)
 - decisions-made-product-217.md: May the Product screen change as the second ease round's step ES6 draws it? (owner, 2026-12-12, agent channel poll 114, message 1858)
+- decisions-made-product-218.md: Does an affiliate earn a commission on their own order? (owner, 2026-12-12, agent channel poll 115, message 1877)
+- decisions-made-product-218.md: What do the scheduled jobs do while the site is in maintenance mode? (owner, 2026-12-12, agent channel poll 116, message 1878)
 - decisions-made-product-22.md: DataTables leaves the panel; a Pinegrap table driver replaces it (2026-11-03)
 - decisions-made-product-22.md: How a list behaves under the driver (owner, 2026-11-03, `ui/list-table-rollout.md`)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
