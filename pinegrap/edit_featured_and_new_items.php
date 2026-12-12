@@ -40,7 +40,15 @@ if (!$_POST) {
     if ($product_id > 0) {
         $visible_rows = pg_featured_new_product_rows($items, $product_id);
     }
-    $view_page = pg_featured_new_page($items, $visible_rows, $view['page'], 100);
+    // The Featured view with no search lists the featured items flat, in
+    // their places, each with its groups in a line: a grip moves an item by
+    // dragging or by the arrow keys and the places are numbered anew.
+    $place_mode = ($view['show'] === 'featured') && ($view['query'] === '') && ($product_id === 0);
+    if ($place_mode) {
+        $visible_rows = pg_featured_new_place_rows($items);
+    }
+    $group_names = $place_mode ? pg_featured_new_row_group_names($items) : array();
+    $view_page = pg_featured_new_page($items, $visible_rows, $view['page'], 100, !$place_mode);
     $view['page'] = $view_page['page'];
     $view_url = 'edit_featured_and_new_items.php';
 
@@ -88,8 +96,13 @@ if (!$_POST) {
         
         $output_padding = '';
         
-        // if this is not the root level, then output padding
-        if ($item['level'] != 0) {
+        // A place row shows the groups it sits in under its name.
+        if ($place_mode && !empty($group_names[$item_index])) {
+            $output_name .= '<span class="d-block pg-text-meta">' . h(implode(' › ', $group_names[$item_index])) . '</span>';
+        }
+
+        // if this is not the root level, then output padding (not in the flat places list)
+        if (($item['level'] != 0) && !$place_mode) {
             $output_padding = ' style="padding-left: ' . $item['level'] * 2 . 'em"';
         }
 
@@ -110,8 +123,14 @@ if (!$_POST) {
                 $liveform->output_field(array('type'=>'text', 'id' => $new_date_field_name, 'name'=>$new_date_field_name, 'aria-label' => lang(array('string' => 'New on Date of {var:1}', 'vars' => $item_label)), 'size'=>'10', 'maxlength'=>'10','class'=>'pg-input pg-input-sm pg-fn-date', 'data-pg-date' => '', 'data-pg-fn-new' => ''));
         }
 
+        // In the places list the order box has a grip before it.
+        if ($place_mode && ($output_featured_sort_order_field !== '')) {
+            $move_label = lang(array('string' => 'Move {var:1}', 'vars' => array($item_label)));
+            $output_featured_sort_order_field = '<span class="pg-order-cell"><button type="button" class="pg-icon-button pg-icon-button-sm pg-order-move" aria-label="' . h($move_label) . '" title="' . h($move_label) . '" aria-describedby="pg_order_hint"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>' . $output_featured_sort_order_field . '</span>';
+        }
+
         $output_item_rows .=
-            '<tr>
+            '<tr' . ($place_mode ? ' class="pg-order-row"' : '') . '>
                 <td' . $output_padding . ' class="align-middle text-break ' . $status_class . '">' . $output_name . $output_status . '</td>
                 <td class="align-middle">' . (($output_featured_sort_order_field !== '') ? $output_phone_label_order : '') . $output_featured_sort_order_field . '</td>
                 <td class="align-middle">' . (($output_new_date_field !== '') ? $output_phone_label_date : '') . $output_new_date_field . '</td>
@@ -213,7 +232,7 @@ if (!$_POST) {
                                                 <th>' . lang('New on Date') . '</th>
                                             </tr>
                                         </thead>
-                                        <tbody id="pg_fn_rows">' . $output_item_rows . '</tbody>
+                                        <tbody id="pg_fn_rows"' . ($place_mode ? ' data-pg-order="' . h(lang('Position {position} of {total}')) . '"' : '') . '>' . $output_item_rows . '</tbody>
                                     </table>
                                     </div>
                                 </div>' . $output_pager . pg_fields_script();
@@ -251,7 +270,10 @@ if (!$_POST) {
                                     ' . h(lang('Products and groups')) . '
                                 </h2>
                                 <div class="card-body pt-0 pb-4">
-                                    <p class="form-text mt-0 mb-4" id="pg_fn_help">' . h(lang('To feature an item, type its place in Featured Order: 1 comes first. Clear the box to take it off the list.')) . '</p>
+                                    <p class="form-text mt-0 mb-4" id="pg_fn_help">' . h($place_mode
+                                        ? lang('The featured items in their places. Drag an item by its handle, or use the arrow keys on it, to move it; clear its box to take it off the list.')
+                                        : lang('To feature an item, type its place in Featured Order: 1 comes first. Clear the box to take it off the list.')) . '</p>
+                                    <span class="visually-hidden" id="pg_order_hint">' . h(lang('Use the arrow keys to change the order.')) . '</span>
                                     <div class="pg-fn-product mb-4">
                                         <label for="pg_fn_product" class="form-label">' . h(lang('Feature a product')) . '</label>
                                         ' . pg_picker_field('product', 'product', $product_id ?: '', array(
@@ -291,6 +313,8 @@ if (!$_POST) {
                     <input type="hidden" name="max_input_vars_test" value="true">
                 </form>
 </main>
+<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/sortablejs/Sortable.min.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/sortablejs/Sortable.min.js') . '"></script>
+<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_order_list.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_order_list.js') . '"></script>
 <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/featured_new_items.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/featured_new_items.js') . '"></script>' .
     output_footer();
         

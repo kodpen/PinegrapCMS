@@ -47397,6 +47397,13 @@ main#content.pg-install {
 .pg-fn-product { max-width: 32rem; }
 .pg-fn-order { width: 5.5rem; }
 .pg-fn-date { width: 9.5rem; }
+/* A chosen list put in order by dragging (pg_order_list.js: Product group's
+   Sorting, the Featured view's places): the grip beside the place or its
+   box; the row being dragged leaves a faded copy where it will land. */
+.pg-order-cell { display: inline-flex; align-items: center; gap: 6px; }
+.pg-order-move { cursor: grab; touch-action: none; }
+.pg-order-place:empty { display: none; }
+.pg-order-ghost { opacity: .4; }
 /* On a phone a row stacks: the name over its two boxes, each box under its
    own label, the head hidden; a narrow name column broke names letter by letter. */
 @media (max-width: 575.98px) {

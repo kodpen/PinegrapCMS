@@ -20,7 +20,7 @@ module: ecommerce
 - The box names from `pg_featured_new_field_names()`, the token, `submit_save`, `max_input_vars_test` as the last field. The script never takes a box out of the post. Pinned by `test_featured_new_items_posted_fields_unchanged`.
 
 ## What was left for a second round?
-- Drag to reorder the featured items instead of typing places.
+- Drag to reorder the featured items: done in ES12, the Featured view (`chosen-list-drag-order.md`).
 - Drawing every row and the empty All view were done in #15128 (`featured-new-items-paged.md`).
 
 Tests: `tests/featured_new_items_test.php`. Related: commerce/featured-new-items-catalog-and-save.md, docs/memory/ui/panel-ease-round-rules.md

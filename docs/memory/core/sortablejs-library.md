@@ -9,7 +9,7 @@ description: The vendored SortableJS (assets/lib/sortablejs/, 1.15.7, unmodified
 - It has no dependency and no PHP side, so the PHP 7.1 base rule does not apply.
 
 ## Where does it load?
-- Only on the screens that drag, each with its own `<script>` tag, never in the panel header: `welcome.php` (dashboard widgets), `product_builder.php` (both places it prints `product_builder.js`: image tiles), `view_menu_items.php` (the menu tree, Sort Items). A new screen that needs it adds its own tag.
+- Only on the screens that drag, each with its own `<script>` tag, never in the panel header: `welcome.php` (dashboard widgets), `product_builder.php` (both places it prints `product_builder.js`: image tiles), `view_menu_items.php` (the menu tree, Sort Items), `includes/forms/product_group_form.php` (Create and Edit Product Group) and `edit_featured_and_new_items.php`, each before `assets/js/pg_order_list.js`. A new screen that needs it adds its own tag.
 - The setups use `Sortable.create(element, options)` and guard on `typeof Sortable`. How each screen is set up: `ui/sortable-init-pitfall.md`.
 
 Related: docs/memory/core/file-header-and-embedded-libraries.md, docs/memory/ui/sortable-init-pitfall.md

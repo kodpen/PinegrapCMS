@@ -221,7 +221,7 @@ function test_featured_new_items_draws_one_page()
 {
 	$source = featured_new_items_source();
 
-	pg_assert_contains("pg_featured_new_page(\$items, \$visible_rows, \$view['page'], 100)", $source, 'a page holds 100 rows');
+	pg_assert_contains("pg_featured_new_page(\$items, \$visible_rows, \$view['page'], 100, !\$place_mode)", $source, 'a page holds 100 rows');
 	pg_assert_contains("foreach (\$view_page['rows'] as \$item_index) {", $source, 'only the page\'s rows are drawn');
 	pg_assert_contains("'/edit_featured_and_new_items.php' . \$view_query);", $source, 'the save goes back to the view it was posted from');
 	pg_assert_contains("lang('No product or group yet. Add products in Products, then feature them here.')", $source, 'All has an empty state');

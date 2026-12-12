@@ -52,7 +52,7 @@ function test_product_row_draws_the_look_parts()
 	pg_assert_contains('<input class="check pg-checkbox" type="checkbox" name="products[]" checked="checked" value="7"', $row, 'a ticked look tick box');
 	pg_assert_contains('<a class="pg-icon-button pg-icon-button-sm" href="edit_product.php?id=7"', $row, 'Edit is an icon link');
 	pg_assert_contains('aria-label="' . h(lang('Edit') . ': Tea <b>') . '"', $row);
-	pg_assert_contains('class="pg-input pg-input-sm pg-embedded-table-number" type="text" name="sort_order_product_7"', $row);
+	pg_assert_contains('<input type="hidden" name="sort_order_product_7" value="3" data-pg-order-box />', $row);
 	pg_assert_contains('value="3"', $row);
 	pg_assert_contains('data-sort="12.5"', $row, 'price sorts by its number');
 	pg_assert_same(2, substr_count($row, 'pg-embedded-table-text'), 'name and short description are text cells');
@@ -68,7 +68,7 @@ function test_child_group_row_keeps_its_fixed_mark()
 		'short_description' => '', 'price' => 0, 'sort_order' => '1',
 	), true, '');
 
-	pg_assert_contains('<tr id="4" class="unselectable selected">', $row);
+	pg_assert_contains('<tr id="4" class="unselectable selected" data-pg-order-name="Cups">', $row);
 	pg_assert_contains('disabled-checkbox', $row);
 	pg_assert_false(strpos($row, 'name="products[]"') !== false, 'a child group is not posted as a product');
 	pg_assert_contains('href="edit_product_group.php?id=4"', $row);

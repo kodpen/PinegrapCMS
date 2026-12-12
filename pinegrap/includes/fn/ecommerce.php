@@ -166,14 +166,67 @@ function pg_featured_new_group_rows($items)
     return $rows;
 }
 
+// The featured rows of Edit Featured & New Items in their places, as
+// indexes into $items: by Featured Order, a tie by name (any case), as a
+// catalog page lists them (pg_catalog_featured_new_pick()). The Featured view
+// with no search lists them so, flat, to be put in order by dragging. The
+// root group has no boxes and is never listed.
+function pg_featured_new_place_rows($items)
+{
+    $rows = array();
+
+    foreach ((array) $items as $index => $item) {
+        if (!is_array($item) || (int) ($item['parent_product_group_id'] ?? 0) === 0 || (int) ($item['featured'] ?? 0) !== 1) {
+            continue;
+        }
+
+        $rows[] = array(
+            'order' => (int) ($item['featured_sort_order'] ?? 0),
+            'name' => mb_strtolower((string) ($item['name'] ?? ''), 'UTF-8'),
+            'index' => $index,
+        );
+    }
+
+    usort($rows, function ($a, $b) {
+        $by = $a['order'] <=> $b['order'];
+        if ($by === 0) {
+            $by = strcmp($a['name'], $b['name']);
+        }
+
+        return ($by !== 0) ? $by : ($a['index'] <=> $b['index']);
+    });
+
+    return array_column($rows, 'index');
+}
+
+// The names of the product groups above each row of $items, top first (the
+// root left out), for a row listed without its groups above it.
+function pg_featured_new_row_group_names($items)
+{
+    $group_rows = pg_featured_new_group_rows($items);
+    $names = array();
+
+    foreach (pg_featured_new_row_groups($items) as $index => $group_ids) {
+        $names[$index] = array();
+        foreach ($group_ids as $group_id) {
+            if (isset($group_rows[$group_id])) {
+                $names[$index][] = (string) ($items[$group_rows[$group_id]]['name'] ?? '');
+            }
+        }
+    }
+
+    return $names;
+}
+
 // One page of the rows Edit Featured & New Items lists ($visible, from
 // pg_featured_new_visible_rows()): at most $per_page of them from $page (1
 // first, held inside the pages there are), so a save posts the boxes of one
 // page and never more fields than max_input_vars takes. The groups above the
 // page's first row that an earlier page showed lead it, so its products are
-// not read without their group; the root group has no row there. 'first' and
-// 'last' count the listed rows (1 first; 0 with none).
-function pg_featured_new_page($items, $visible, $page, $per_page)
+// not read without their group; the root group has no row there. A flat list
+// ($lead_groups false: the places of the Featured view) has no groups leading.
+// 'first' and 'last' count the listed rows (1 first; 0 with none).
+function pg_featured_new_page($items, $visible, $page, $per_page, $lead_groups = true)
 {
     $visible = array_values((array) $visible);
     $per_page = max(1, (int) $per_page);
@@ -183,7 +236,7 @@ function pg_featured_new_page($items, $visible, $page, $per_page)
     $offset = ($page - 1) * $per_page;
     $rows = array_slice($visible, $offset, $per_page);
 
-    if ($rows && $offset > 0) {
+    if ($rows && $offset > 0 && $lead_groups) {
         $row_groups = pg_featured_new_row_groups($items);
         $group_rows = pg_featured_new_group_rows($items);
         $lead = array();

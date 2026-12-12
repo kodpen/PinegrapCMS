@@ -126,14 +126,26 @@ function pg_product_group_form_row($item, $in_group, $image_cell)
         $price = '<td class="text-end" data-sort=""></td>';
     }
 
-    return '<tr id="' . $id . '"' . ($is_product ? '' : ' class="unselectable selected"') . '>' .
-        '<td class="select-all text-start pg-embedded-table-tight">' . $checkbox . '</td>' .
+    // The place in the group is set by dragging the grip or by the arrow
+    // keys on it (pgOrderList, Chosen view); the order box is hidden and
+    // posted as before, renumbered by the script on a move.
+    $move_label = lang(array('string' => 'Move {var:1}', 'vars' => array($item['name'])));
+
+    return '<tr id="' . $id . '"' . ($is_product ? '' : ' class="unselectable selected"') . ' data-pg-order-name="' . h($item['name']) . '">' .
+        // The grip leads the row, so it is in view on a phone, where the
+        // table scrolls sideways.
+        '<td class="select-all text-start pg-embedded-table-tight"><span class="pg-order-cell">' . $checkbox .
+            '<button type="button" class="pg-icon-button pg-icon-button-sm pg-order-move" aria-label="' . h($move_label) . '" title="' . h($move_label) . '" aria-describedby="pg_order_hint" hidden><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>' .
+        '</span></td>' .
         '<td class="text-start pg-embedded-table-tight"><a class="pg-icon-button pg-icon-button-sm" href="' . h($edit_url) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit') . ': ' . $item['name']) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a></td>' .
         $image_cell .
         '<td class="chart_label pg-embedded-table-text ' . $status_class . '">' . h($item['name']) . (($item['enabled'] == 1) ? '' : pg_list_status_word(lang('Disabled'))) . '</td>' .
         '<td class="pg-embedded-table-text ' . $status_class . '">' . h($item['short_description']) . '</td>' .
         $price .
-        '<td><input class="pg-input pg-input-sm pg-embedded-table-number" type="text" name="sort_order_' . h($item['type']) . '_' . $id . '" size="5" value="' . h((string) $item['sort_order']) . '" maxlength="5" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-min="0" data-inputmask-max="65535" data-inputmask-placeholder="0" aria-label="' . h(lang('Sort Order') . ': ' . $item['name']) . '" /></td>' .
+        '<td class="pg-embedded-table-tight"><span class="pg-order-cell">' .
+            '<span class="pg-order-place pg-tabular" data-pg-order-place></span>' .
+            '<input type="hidden" name="sort_order_' . h($item['type']) . '_' . $id . '" value="' . h((string) $item['sort_order']) . '" data-pg-order-box />' .
+        '</span></td>' .
         '<td></td>' .
         '</tr>';
 }
@@ -405,7 +417,8 @@ function pg_product_group_form_products_card($form)
                             <div class="card pg-card mb-7' . $form['card_class'] . '">
                                 <div class="card-header bg-reset border-0 pg-group-pick-head">
                                     <h2 class="pg-title-section mb-0">' . $form['title'] . '</h2>
-                                    <p class="pg-text-2 mb-0">' . h(lang('Tick the products this group holds. Search finds a product by name; Chosen shows only the ticked ones.')) . '</p>
+                                    <p class="pg-text-2 mb-0">' . h(lang('Tick the products this group holds. Search finds a product by name; Chosen shows only the ticked ones.')) . ' ' . h(lang('In Chosen, drag a product by its handle, or use the arrow keys on it, to set its place in the group.')) . '</p>
+                                    <span class="visually-hidden" id="pg_order_hint">' . h(lang('Use the arrow keys to change the order.')) . '</span>
                                     <div class="pg-group-pick-bar">
                                         <label class="pg-input pg-input-sm pg-group-pick-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="' . $search_id . '" placeholder="' . h(lang('Search products by name')) . '" aria-label="' . h(lang('Search products by name')) . '" aria-controls="' . $form['table_id'] . '" autocomplete="off" /></label>
                                         <div class="pg-seg" role="group" aria-label="' . h(lang('Which products to show')) . '">
@@ -444,6 +457,8 @@ function pg_product_group_form_products_card($form)
                                 </div>' : '') . '
                             </div>
                         </div>
+                        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/sortablejs/Sortable.min.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/sortablejs/Sortable.min.js') . '"></script>
+                        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_order_list.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_order_list.js') . '"></script>
                         <script>
                         (function() {
                             var loadedOffset = ' . (int) $form['loaded'] . ';
@@ -459,6 +474,65 @@ function pg_product_group_form_products_card($form)
                             var view = "all";
                             var query = "";
                             var tagLimit = 12;
+                            var $tbody = $productsTable.children("tbody");
+
+                            // A row is in the group when its product is ticked; a child
+                            // group row has no tick box and always is.
+                            function isChosen(row) {
+                                var box = $(row).find("input[name=\"products[]\"]")[0];
+                                return box ? box.checked : true;
+                            }
+
+                            function orderBox(row) {
+                                return $(row).find("[data-pg-order-box]")[0];
+                            }
+
+                            // The chosen rows in the order the catalog lists them: by the
+                            // order value (empty reads 0), then by name.
+                            function rankedRows() {
+                                var rows = $tbody.children("tr").filter(function() { return isChosen(this); }).get();
+                                var keyed = rows.map(function(row, index) {
+                                    var value = parseInt(orderBox(row) ? orderBox(row).value : "", 10);
+                                    return { row: row, value: isNaN(value) ? 0 : value, name: String($(row).attr("data-pg-order-name") || ""), index: index };
+                                });
+                                keyed.sort(function(a, b) {
+                                    if (a.value !== b.value) {
+                                        return a.value - b.value;
+                                    }
+                                    if (a.name !== b.name) {
+                                        return (a.name < b.name) ? -1 : 1;
+                                    }
+                                    return a.index - b.index;
+                                });
+                                return keyed.map(function(entry) { return entry.row; });
+                            }
+
+                            // Each chosen row shows its place; the grips show in Chosen
+                            // with no search, where the whole chosen list is in view.
+                            function renderPlaces() {
+                                var canMove = (view === "chosen") && (query === "");
+                                $tbody.children("tr").each(function() {
+                                    var chosen = isChosen(this);
+                                    $(this).toggleClass("pg-order-row", chosen);
+                                    $(this).find(".pg-order-move").prop("hidden", !(canMove && chosen));
+                                    $(this).find("[data-pg-order-place]").text("");
+                                });
+                                $.each(rankedRows(), function(index, row) {
+                                    $(row).find("[data-pg-order-place]").text(index + 1);
+                                });
+                            }
+
+                            if (window.pgOrderList) {
+                                window.pgOrderList.attach({
+                                    list: $tbody[0],
+                                    rows: function() {
+                                        return $tbody.children("tr.pg-order-row").not(".d-none").get();
+                                    },
+                                    box: orderBox,
+                                    words: { position: ' . json_encode(lang('Position {position} of {total}')) . ' },
+                                    changed: renderPlaces
+                                });
+                            }
 
                             function productBoxes() {
                                 return $productsTable.find("tbody input[name=\"products[]\"]");
@@ -519,6 +593,10 @@ function pg_product_group_form_products_card($form)
 
                             function setView(next) {
                                 view = next;
+                                // Chosen lists the group in its order, ready to drag.
+                                if (view === "chosen") {
+                                    $tbody.prepend(rankedRows());
+                                }
                                 $card.find("[data-pg-group-pick-view]").each(function() {
                                     $(this).attr("aria-pressed", ($(this).attr("data-pg-group-pick-view") === view) ? "true" : "false");
                                 });
@@ -542,6 +620,7 @@ function pg_product_group_form_products_card($form)
                                 var anyTicked = productBoxes().filter(":checked").length > 0;
                                 $(".enable-on-selected button").toggleClass("disabled", !anyTicked).prop("disabled", !anyTicked);
                                 renderChosen();
+                                renderPlaces();
                             }
                             $productsTable.on("change", "#select_all", function() {
                                 $productsTable.find("tbody tr:not(.d-none) .select-all input[type=checkbox]").not(":disabled").prop("checked", this.checked);
