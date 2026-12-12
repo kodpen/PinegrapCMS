@@ -204,7 +204,8 @@ var PgDesignerPublish = (function () {
     // Where the save left each page, from the reply's `pages` ({ key,
     // draft }): `live` on the site, `draft` off it, `kept` not saved - held
     // back by the sheet, or held by another user (no state in the reply).
-    // Names in the rows' order; a page the reply does not name is left out.
+    // Names in the rows' order; a page the reply does not name, and a page
+    // on the site that did not change (sent as unchanged), are left out.
     // `versions`: key => 'live' for a new version its bundle published (the
     // page it replaced is listed once, as on the site, under its name),
     // 'draft' for one that stays a draft or 'kept' for one the save did not
@@ -233,6 +234,9 @@ var PgDesignerPublish = (function () {
             }
             var m = got[r.key];
             if (!m) return;
+            // A page on the site that did not change is sent as unchanged and
+            // written nowhere; the reply still names it, with its state.
+            if (!going(r)) return;
             if (held[r.key] || typeof m.draft === 'undefined') out.kept.push(r.name);
             else {
                 out[m.draft ? 'draft' : 'live'].push(r.name);
@@ -277,14 +281,32 @@ var PgDesignerPublish = (function () {
 
     // The suggestions view's counting line from a page's summary: its
     // data-sdp-text key and the counts it names (`n` to look at, `b`
-    // blocking).
-    function sugCount(sum) {
+    // blocking); "Checking…" while the page is checked (`busy`).
+    function sugCount(sum, busy) {
+        if (busy) return { text: 'checking', n: 0, b: 0 };
         if (!sum || sum.state === 'failed') return { text: 'result-failed', n: 0, b: 0 };
         var b = sum.block || 0;
         var n = sum.look || 0;
         if (b) return { text: n ? 'sug-block' : 'result-block', n: n ? n : b, b: b };
         if (n) return { text: n === 1 ? 'sug-1' : 'sug-n', n: n, b: 0 };
         return { text: 'sug-none', n: 0, b: 0 };
+    }
+
+    // The head's counting line: its data-sdp-text key and the counts it
+    // names, from the rows going on the site (`go`), the ticked ones (`n`)
+    // and those a blocking finding holds back (`held`).
+    function countLine(go, n, held) {
+        if (!go) return { text: 'count-none', n: 0, b: 0 };
+        if (held) return { text: n === 1 ? 'count-held-1' : 'count-held', n: n, b: held };
+        if (go === 1) return { text: 'count-1', n: 1, b: 0 };
+        return { text: n === 1 ? 'count-one' : 'count-n', n: n, b: 0 };
+    }
+
+    // Whether the page `key` has its suggestions view: it was checked, or
+    // it is being checked again ("Back to Publish", "Try again"), when the
+    // view says "Checking…" instead of giving the pick view back.
+    function sugShows(key, results, pending) {
+        return !!key && (has(results, key) || has(pending, key));
     }
 
     var bridge = null;
@@ -532,17 +554,29 @@ var PgDesignerPublish = (function () {
 
     // Whether the sheet shows a page's suggestions (its second view).
     function sugOpen() {
-        return !!openKey && has(results, openKey) && !vrun
+        return sugShows(openKey, results, pending) && !vrun
             && !!bridge && typeof bridge.findings === 'function'
             && current.some(function (r) { return r.key === openKey; });
     }
 
-    // The second view's body: the check's findings of the open page.
+    // The second view's body: the check's findings of the open page, or
+    // "Checking…" while it is checked.
     function drawSug(list) {
+        if (has(pending, openKey)) {
+            var run = node('div', 'sd-publish-findings sd-publish-busy');
+            run.appendChild(node('span', 'spinner-border spinner-border-sm'));
+            run.firstChild.setAttribute('aria-hidden', 'true');
+            run.appendChild(document.createTextNode(text('checking')));
+            list.appendChild(run);
+            return true;
+        }
         var box = bridge.findings(openKey, function () {
             delete results[openKey];
             ask([openKey]);
             draw();
+            // "Try again" is drawn away: the focus stays in the view.
+            var back = el() && el().querySelector('.sd-publish-head [data-sdp-act="back"]');
+            if (back) back.focus();
         });
         if (!box) return false;
         var wrap = node('div', 'sd-publish-findings');
@@ -690,14 +724,13 @@ var PgDesignerPublish = (function () {
         var cnt = root.querySelector('[data-sdp-count]');
         var sug = sugOpen();
         if (cnt && sug) {
-            var sc = sugCount(results[openKey]);
+            var sc = sugCount(results[openKey], has(pending, openKey));
             cnt.textContent = text(sc.text).replace('{n}', String(sc.n)).replace('{b}', String(sc.b));
         } else if (cnt) {
             var goN = rows.filter(going).length;
             var heldN = rows.filter(function (r) { return going(r) && has(checkState().blocked, r.key) && !has(anyway, r.key); }).length;
-            cnt.textContent = !goN ? text('count-none')
-                : (heldN ? text('count-held').replace('{n}', String(n)).replace('{b}', String(heldN))
-                    : (goN === 1 ? text('count-1') : text('count-n').replace('{n}', String(n))));
+            var cl = countLine(goN, n, heldN);
+            cnt.textContent = text(cl.text).replace('{n}', String(cl.n)).replace('{b}', String(cl.b));
         }
         var busyN = Object.keys(pending).length;
         var wait = root.querySelector('[data-sdp-checking]');
@@ -1355,5 +1388,5 @@ var PgDesignerPublish = (function () {
     }
 
     return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
-             sugCount: sugCount, open: open, close: close, update: update };
+             sugCount: sugCount, sugShows: sugShows, countLine: countLine, open: open, close: close, update: update };
 })();

@@ -4,7 +4,7 @@ description: The Publish sheet's pick view: the head's counting line, cards for 
 ---
 
 ## What is in the head?
-- A tile with the rocket, "Publish" and one line that counts (`data-sdp-count`): "1 page changed since the last publish", "{n} pages to publish", "{n} pages to publish, {b} held back by a blocking finding", "Nothing has changed since the last publish". The old sentence about checked pages is gone.
+- A tile with the rocket, "Publish" and one line that counts (`data-sdp-count`): "1 page changed since the last publish", "{n} pages to publish" ("1 page to publish" for one ticked of several), "{n} pages to publish, {b} held back by a blocking finding" ("1 page to publish, …"; `countLine()`), "Nothing has changed since the last publish". The old sentence about checked pages is gone.
 
 ## What does the pick view list first?
 - "Going on the site" with its count (`PgDesignerPublish.going()`: drafts, scheduled, held and version rows, new pages, changed pages on the site), and "Select all" at the head's right end for more than one row; it ticks or unticks only these rows.

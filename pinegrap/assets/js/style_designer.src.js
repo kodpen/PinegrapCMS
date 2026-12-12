@@ -92480,16 +92480,29 @@ const StyleDesigner = (function () {
         if (notes && notes.length) sdToast(notes.map(esc).join('<br>'), 'info', 7000);
     }
 
+    // A save's success line, with "View page" when it put the active page
+    // on the site (`view`, its address); a toast with a link stays six
+    // seconds.
+    function _sdSavedToast(text, view, ms) {
+        sdToast(esc(text) + ' <span class="bi bi-check2"></span>' +
+                (view ? ' <a class="ms-2 fw-semibold" href="' + esc(view) + '" target="_blank" rel="noopener">' +
+                        esc(_sdT('View page')) + ' <span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a>' : ''),
+                'success', view ? Math.max(ms, 6000) : ms);
+    }
+
     var SD_CARRIED_SAVE_KEY = 'pg_sd_save_messages';
 
     // The messages of a save that is followed by a redirect, kept in this
     // tab for the editor the redirect opens (_sdShowCarriedSaveMessages()).
-    function _sdCarrySaveMessages(warnings, notes) {
-        if (!(warnings && warnings.length) && !(notes && notes.length)) return;
+    // `ok`: the success line ({ text, view, ms }), carried too when the
+    // Publish sheet would have shown the result on the page that goes.
+    function _sdCarrySaveMessages(warnings, notes, ok) {
+        if (!(warnings && warnings.length) && !(notes && notes.length) && !ok) return;
         try {
-            window.sessionStorage.setItem(SD_CARRIED_SAVE_KEY, JSON.stringify({ warnings: warnings || [], notes: notes || [] }));
+            window.sessionStorage.setItem(SD_CARRIED_SAVE_KEY, JSON.stringify({ warnings: warnings || [], notes: notes || [], ok: ok || null }));
         } catch (e) {
             // No storage: show them here, and they last until the redirect.
+            if (ok) _sdSavedToast(ok.text, ok.view, ok.ms);
             _sdShowSaveMessages(warnings, notes);
         }
     }
@@ -92505,6 +92518,8 @@ const StyleDesigner = (function () {
         try { data = JSON.parse(raw); } catch (e) { return; }
         if (!data || typeof data !== 'object') return;
         var list = function (v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : []; };
+        var ok = (data.ok && typeof data.ok === 'object' && typeof data.ok.text === 'string') ? data.ok : null;
+        if (ok) _sdSavedToast(ok.text, typeof ok.view === 'string' ? ok.view : '', parseInt(ok.ms, 10) || 2500);
         _sdShowSaveMessages(list(data.warnings), list(data.notes));
     }
 
@@ -92603,12 +92618,15 @@ const StyleDesigner = (function () {
                 // itself while it is open, so no toast repeats it. Both come
                 // after the tabs took the reply in: a new page has its id
                 // and a renamed one its new address for "View page".
-                if (!(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data))) {
-                    var _okView = res.data.redirect_url ? '' : _pgSavedViewUrl(_pgActivePage(), res.data);
-                    sdToast(esc(_okMsg || _pgSavedMessage(res.data)) + ' <span class="bi bi-check2"></span>' +
-                            (_okView ? ' <a class="ms-2 fw-semibold" href="' + esc(_okView) + '" target="_blank" rel="noopener">' +
-                                       esc(_sdT('View page')) + ' <span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a>' : ''),
-                            'success', _okView ? Math.max(_okDur, 6000) : _okDur);
+                // A first save moves to the edit address 400 ms later (below):
+                // the sheet's result would go with this page, so the success
+                // line and "View page" are carried to the editor it opens, and
+                // the sheet keeps its progress until then.
+                var _redir = !!res.data.redirect_url;
+                var _ok = null;
+                if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data))) {
+                    _ok = { text: _okMsg || _pgSavedMessage(res.data), view: _pgSavedViewUrl(_pgActivePage(), res.data), ms: _okDur };
+                    if (!_redir) _sdSavedToast(_ok.text, _ok.view, _ok.ms);
                 }
                 // A content editor's save may start, replace or withdraw a
                 // waiting change: the tabs' marks are read again.
@@ -92619,7 +92637,7 @@ const StyleDesigner = (function () {
                 // a new record so the user lands on the edit page). The warnings and
                 // notes are shown there, since a toast here lives only until the
                 // page goes (a page saved under another address than its tab's).
-                if (res.data.redirect_url) _sdCarrySaveMessages(_warnings, _notes);
+                if (_redir) _sdCarrySaveMessages(_warnings, _notes, _ok);
                 else _sdShowSaveMessages(_warnings, _notes);
                 if (typeof opts.onSuccess === 'function') opts.onSuccess(res.data);
                 // Skip the unload-warn dialog — everything was just saved.
