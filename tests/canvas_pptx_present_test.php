@@ -80,7 +80,7 @@ function test_canvas_pptx_present_door()
 	$media = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files_media.php');
 	$refused = strpos($media, "(check_view_access(\$office_file['folder']) == false)");
 	$answer = strpos($media, "\$answer['canvas_present'] = pg_image_editor_canvas_pptx_present((int) \$office_file['id'])");
-	$copy = strpos($media, "if ((\$office['kind'] === 'pptx') && !\$office_erp && pg_explorer_office_copy_allowed(\$office_file))");
+	$copy = strpos($media, "\$canvas = (\$office['kind'] === 'pptx') ? pg_explorer_office_canvas_door(\$office_file, \$office_erp) : null;");
 
 	pg_assert_true(($refused !== false) && ($answer !== false) && ($copy !== false), 'the check, the answer and the copy right are there');
 	pg_assert_true($refused < $answer, 'a reader without view access is refused before the options');
@@ -89,6 +89,17 @@ function test_canvas_pptx_present_door()
 	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_contains('present: response.canvas_present || null', $folders, 'the file window and Quick Look hand them to the Slides view');
+
+	// The canvas door's rule, shared by the preview, its light canvas_door
+	// answer and the list row's pptx_canvas behind the right-click menu.
+	pg_assert_contains("if (\$office_erp || !pg_explorer_office_copy_allowed(\$office_file)) {", $media, 'the door: the copy right and no ERP document');
+	pg_assert_true(strpos($media, "if (!empty(\$request['canvas_door'])) {") > $refused, 'the light door is asked after the view check');
+
+	$rows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+	pg_assert_contains("'pptx_canvas' => (\$type === 'pptx') && pg_explorer_office_copy_allowed(\$file) && !pg_files_include_erp_document(array(\$file['id'])),", $rows, 'a row offers the menu door under the same rule');
+	pg_assert_contains("if (item.pptx_canvas && !item.erp) {", $folders, 'the right-click menu offers Edit in Artifact Canvas for it');
+	pg_assert_contains("api({ type: 'explorer_office_preview', id: item.id, canvas_door: 1 }", $folders, 'and opens it through the same door');
 }
 
 // The document the Slides view plays by: a canvas's own, else the play

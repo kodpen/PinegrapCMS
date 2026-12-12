@@ -120,6 +120,18 @@ function pg_explorer_handle_office_preview($type, $request, $user)
         respond(array('status' => 'success', 'request' => $type, 'pictures' => (object) $pictures['pictures'], 'lost' => $pictures['lost'], 'changed' => $pictures['changed']));
     }
 
+    // The File Manager's right-click "Edit in Artifact Canvas" asks only for
+    // the door (canvas_door), without the file being read for its preview.
+    if (!empty($request['canvas_door'])) {
+        $canvas = (pg_office_preview_kind($office_file['name']) === 'pptx') ? pg_explorer_office_canvas_door($office_file, $office_erp) : null;
+
+        if ($canvas === null) {
+            respond(array('status' => 'error', 'message' => lang('Access denied')));
+        }
+
+        respond(array('status' => 'success', 'request' => $type, 'canvas' => $canvas));
+    }
+
     $office_edit = !empty($request['edit']) && !$office_erp && pg_explorer_file_editable_by($office_file, $user);
 
     $office = pg_office_read(pg_file_reader_path($office_file['name']), $office_file['name'], $office_edit, pg_office_csv_choice($request));
@@ -143,21 +155,33 @@ function pg_explorer_handle_office_preview($type, $request, $user)
         $answer['canvas_present'] = pg_image_editor_canvas_pptx_present((int) $office_file['id']);
     }
 
-    // A presentation opens in the Artifact Canvas (its design_file action)
-    // for whoever may add a file to its folder, where the canvases are made;
-    // the canvas reads the file's bytes from its address. One the canvas
-    // saved, still holding those bytes, opens as its document (document).
-    if (($office['kind'] === 'pptx') && !$office_erp && pg_explorer_office_copy_allowed($office_file)) {
-        $answer['canvas'] = array(
-            'id'        => (int) $office_file['id'],
-            'folder_id' => (int) $office_file['folder'],
-            'name'      => (string) $office_file['name'],
-            'url'       => PATH . $office_file['name'],
-            'document'  => pg_image_editor_canvas_open_doc((int) $office_file['id']) !== null,
-        );
+    $canvas = ($office['kind'] === 'pptx') ? pg_explorer_office_canvas_door($office_file, $office_erp) : null;
+
+    if ($canvas !== null) {
+        $answer['canvas'] = $canvas;
     }
 
     respond($answer);
+}
+
+// A presentation opens in the Artifact Canvas (its design_file action) for
+// whoever may add a file to its folder, where the canvases are made, and is
+// no ERP document; the canvas reads the file's bytes from its address. One
+// the canvas saved, still holding those bytes, opens as its document
+// (document). Null when the door is not offered.
+function pg_explorer_office_canvas_door($office_file, $office_erp)
+{
+    if ($office_erp || !pg_explorer_office_copy_allowed($office_file)) {
+        return null;
+    }
+
+    return array(
+        'id'        => (int) $office_file['id'],
+        'folder_id' => (int) $office_file['folder'],
+        'name'      => (string) $office_file['name'],
+        'url'       => PATH . $office_file['name'],
+        'document'  => pg_image_editor_canvas_open_doc((int) $office_file['id']) !== null,
+    );
 }
 
 // Whether a copy may be saved beside a file: who may add a file to its
