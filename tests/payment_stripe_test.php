@@ -243,6 +243,43 @@ function test_payment_stripe_amounts_in_stripes_units()
 	pg_assert_same(null, pg_payment_stripe_hundredths(null, 'try'));
 }
 
+// Stripe counts ISK and UGX as two-decimal amounts whose decimals are always
+// 00: 5 UGX is 500, never 5 (that would charge a hundredth of the price),
+// and a fraction of a krona or shilling is refused.
+function test_payment_stripe_amounts_of_whole_two_decimal_currencies()
+{
+	foreach (array('ugx', 'isk', 'UGX') as $currency) {
+		pg_assert_same(500000, pg_payment_stripe_amount(500000, $currency), $currency . ': a whole amount as two decimals');
+		pg_assert_same(500100, pg_payment_stripe_amount(500050, $currency), $currency . ': a fraction rounded to a whole unit');
+		pg_assert_same(500000, pg_payment_stripe_amount(500049, $currency), $currency . ': rounded down below half');
+		pg_assert_same(500000, pg_payment_stripe_hundredths(500000, $currency), $currency . ': Stripe\'s amount is already hundredths');
+		pg_assert_true(pg_payment_stripe_whole_units($currency), $currency . ': whole units only');
+	}
+
+	pg_assert_true(pg_payment_stripe_whole_units('jpy'), 'a zero-decimal currency is whole units too');
+	pg_assert_false(pg_payment_stripe_whole_units('try'));
+	pg_assert_false(pg_payment_stripe_whole_units('huf'), 'HUF charges two decimals; only its payouts are whole');
+	pg_assert_false(pg_payment_stripe_whole_units('kwd'));
+
+	// A part refund with a fraction would be rounded by Stripe: refused, as
+	// for the yen; the whole rest goes back without an amount.
+	$order = payment_stripe_test_order(array('total' => '500050', 'refunded_amount' => '0'));
+	$settings = payment_stripe_test_settings(array('currency' => 'ugx'));
+	$part = pg_payment_answer('refund', pg_payment_stripe_refund_with($order, 1050, $settings, payment_stripe_test_http(array())));
+	pg_assert_false($part['success']);
+	pg_assert_same(array(), payment_stripe_test_calls(), 'nothing is sent to Stripe');
+
+	pg_payment_stripe_refund_with($order, 500050, $settings, payment_stripe_test_http(array(
+		'POST /v1/refunds' => array(200, array('id' => 're_7', 'object' => 'refund', 'status' => 'succeeded', 'amount' => 500100)),
+	)));
+	pg_assert_false(isset(payment_stripe_test_calls()[0]['params']['amount']), 'the rest goes back without an amount');
+
+	pg_payment_stripe_refund_with($order, 100000, $settings, payment_stripe_test_http(array(
+		'POST /v1/refunds' => array(200, array('id' => 're_6', 'object' => 'refund', 'status' => 'succeeded', 'amount' => 100000)),
+	)));
+	pg_assert_same(100000, payment_stripe_test_calls()[0]['params']['amount'], 'a whole shilling amount as two decimals');
+}
+
 function test_payment_stripe_form_encoding()
 {
 	pg_assert_same(
@@ -975,6 +1012,15 @@ function test_payment_stripe_update_card_opens_stripes_page()
 	pg_assert_same('https://shop.example/account', $params['cancel_url']);
 	pg_assert_same('7', $params['setup_intent_data']['metadata']['subscription_id']);
 	pg_assert_same(0, strpos($calls[0]['idempotency'], 'pg-setup-'));
+
+	pg_assert_same('tr', $params['locale']);
+
+	// Checkout takes only its own list of locales, region in capitals: any
+	// other value refuses the whole page, so the card could not be updated.
+	foreach (array('pt-br' => 'pt-BR', 'en-gb' => 'en-GB', 'zh-tw' => 'zh-TW', 'de-at' => 'de', 'ar' => 'auto', 'uk' => 'auto', 'auto' => 'auto', '' => 'auto') as $site => $checkout) {
+		pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(array('locale' => $site)), payment_stripe_test_http(array('POST /v1/checkout/sessions' => array(200, array('id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1')))), 1793000000);
+		pg_assert_same($checkout, payment_stripe_test_calls()[0]['params']['locale'], 'site language ' . $site);
+	}
 
 	pg_assert_false(pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(), payment_stripe_test_settings(), payment_stripe_test_http(), 1793000000))['success']);
 	pg_assert_false(pg_payment_answer('update_card', pg_payment_stripe_update_card_with(payment_stripe_test_subscription(array('card_ref' => '')), payment_stripe_test_settings(), payment_stripe_test_http(), 1793000000))['success']);

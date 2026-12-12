@@ -606,7 +606,10 @@ function pg_payment_stripe_method_fields($currency)
 
 /**
  * How many decimals Stripe counts a currency in: none for the zero-decimal
- * currencies, three for the three-decimal ones, two for every other.
+ * currencies, three for the three-decimal ones, two for every other. ISK and
+ * UGX became zero-decimal, but Stripe still takes them as two decimals that
+ * are always 00 (5 UGX is 500): two here, whole units in
+ * pg_payment_stripe_whole_units().
  *
  * @param string $currency
  * @return int
@@ -615,7 +618,7 @@ function pg_payment_stripe_decimals($currency)
 {
     $currency = strtolower((string) $currency);
 
-    if (in_array($currency, array('bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'), true)) {
+    if (in_array($currency, array('bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'), true)) {
         return 0;
     }
 
@@ -627,8 +630,22 @@ function pg_payment_stripe_decimals($currency)
 }
 
 /**
+ * Whether Stripe charges a currency in whole units only: the zero-decimal
+ * currencies, and ISK and UGX, whose two-decimal amounts must end in 00.
+ * A fraction of such a unit cannot be charged or refunded. Pure.
+ *
+ * @param string $currency
+ * @return bool
+ */
+function pg_payment_stripe_whole_units($currency)
+{
+    return (pg_payment_stripe_decimals($currency) === 0) || in_array(strtolower((string) $currency), array('isk', 'ugx'), true);
+}
+
+/**
  * Store hundredths as the amount Stripe takes. A three-decimal amount ends in
- * 0, which Stripe requires of those currencies.
+ * 0, and an ISK or UGX amount in 00, which Stripe requires of those
+ * currencies.
  *
  * @param int|float $hundredths
  * @param string    $currency
@@ -646,7 +663,7 @@ function pg_payment_stripe_amount($hundredths, $currency)
             return $hundredths * 10;
     }
 
-    return $hundredths;
+    return pg_payment_stripe_whole_units($currency) ? (int) round($hundredths / 100) * 100 : $hundredths;
 }
 
 /**
@@ -1547,11 +1564,11 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
         return pg_payment_failure(lang('This payment cannot be refunded here. Refund it on Stripe\'s own screen.'));
     }
 
-    // A fraction of a zero-decimal currency's unit: only the whole rest goes
+    // A fraction of a whole-unit currency's unit: only the whole rest goes
     // back, without an amount, as Stripe counts what is left of the charge.
     $rest = false;
 
-    if ((pg_payment_stripe_decimals($settings['currency']) === 0) && (((int) round((float) $amount) % 100) !== 0)) {
+    if (pg_payment_stripe_whole_units($settings['currency']) && (((int) round((float) $amount) % 100) !== 0)) {
         if (!pg_payment_refund_is_rest($order, $amount)) {
             return pg_payment_refund_whole_units_failure($settings['currency']);
         }
@@ -2039,7 +2056,7 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
         'payment_method_types' => pg_payment_stripe_method_types($settings['currency'], $settings, true),
         'success_url'          => $return_url,
         'cancel_url'           => $return_url,
-        'locale'               => $settings['locale'],
+        'locale'               => pg_payment_stripe_checkout_locale($settings['locale']),
         'metadata'             => array('subscription_id' => $id),
         'setup_intent_data'    => array('metadata' => array('subscription_id' => $id)),
     ), 'pg-setup-' . sha1($id . '|' . $card[0] . '|' . $return_url . '|' . gmdate('Y-m-d', (int) $now)));
@@ -2052,6 +2069,30 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
     }
 
     return array('success' => true, 'status' => 'redirect', 'redirect_url' => $url);
+}
+
+/**
+ * The site's language as a locale Stripe Checkout takes. Checkout refuses the
+ * whole session for a value outside its list, and the list writes a region
+ * in capitals (pt-BR): a region it does not have falls back to the language,
+ * a language it does not have to the visitor's browser ('auto'). Pure.
+ *
+ * @param string $locale pg_payment_stripe_settings()['locale'], any case
+ * @return string
+ */
+function pg_payment_stripe_checkout_locale($locale)
+{
+    $supported = array('bg', 'cs', 'da', 'de', 'el', 'en', 'en-GB', 'es', 'es-419', 'et', 'fi', 'fil', 'fr', 'fr-CA', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'ms', 'mt', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sv', 'th', 'tr', 'vi', 'zh', 'zh-HK', 'zh-TW');
+    $by_lower = array_combine(array_map('strtolower', $supported), $supported);
+    $locale = strtolower(trim((string) $locale));
+
+    if (isset($by_lower[$locale])) {
+        return $by_lower[$locale];
+    }
+
+    $language = strstr($locale, '-', true);
+
+    return (($language !== false) && isset($by_lower[$language])) ? $by_lower[$language] : 'auto';
 }
 
 /**
@@ -2343,7 +2384,14 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
         case 'charge.dispute.created':
             $intent = $text('payment_intent');
 
-            if (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $intent) !== 1) {
+            // A payment the classic Stripe code took is a charge with no
+            // PaymentIntent: its order keeps the charge's id, by which the
+            // driver refunds it too.
+            if ($intent === '') {
+                $intent = ($type === 'charge.refunded') ? $text('id') : $text('charge');
+            }
+
+            if (preg_match('/^(pi|ch)_[A-Za-z0-9]{1,250}$/', $intent) !== 1) {
                 return $ignored;
             }
 
