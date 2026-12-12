@@ -651,9 +651,9 @@ function pg_supplier_feed_scan_end($feed, $state)
         return '';
     }
 
-    $where = "feed_id = '" . (int) $feed['id'] . "' AND product_id > 0 AND active = 1 AND dismissed = 0";
-    $matched = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $where . " AND created_at < '" . (int) $state['started'] . "'");
-    $missing = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $where . " AND created_at < '" . (int) $state['started'] . "' AND seen_at < '" . (int) $state['started'] . "'");
+    $sql = pg_supplier_feed_drop_sql($feed['id'], $state['started']);
+    $matched = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $sql['matched']);
+    $missing = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $sql['missing']);
     $dropped = $missing + (int) $state['dropping'];
 
     if (pg_supplier_feed_drop_brake($matched, $dropped)) {
@@ -661,6 +661,26 @@ function pg_supplier_feed_scan_end($feed, $state)
     }
 
     return '';
+}
+
+/**
+ * The conditions the mass-drop brake counts with: the products the feed
+ * follows, and of them those missing from the pull that still had stock. A
+ * product the feed closed in an earlier pull has its item's stock at 0 and
+ * is no new drop, or every later pull would count it again.
+ *
+ * @param int $feed_id
+ * @param int $started the pull's start
+ * @return array 'matched', 'missing' (WHERE conditions on supplier_feed_items)
+ */
+function pg_supplier_feed_drop_sql($feed_id, $started)
+{
+    $matched = "feed_id = '" . (int) $feed_id . "' AND product_id > 0 AND active = 1 AND dismissed = 0 AND created_at < '" . (int) $started . "'";
+
+    return array(
+        'matched' => $matched,
+        'missing' => $matched . " AND seen_at < '" . (int) $started . "' AND stock > 0",
+    );
 }
 
 /**
