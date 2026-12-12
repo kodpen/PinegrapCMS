@@ -1,0 +1,28 @@
+---
+name: variant-set-member-api-hold
+description: PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098): 422, module, what remains
+module: variant_set_members
+---
+
+## What do the two API calls refuse?
+- `PATCH /products/{id}` with `attributes` or `group_ids`: when the product is (after the write) in a variant set (`display_type = 'select'`), its options must name one option of every set attribute, none from outside, and no combination another member has. 422 on `attributes`, or on `group_ids` when only the groups were sent. A set it was already in with an unchanged choice is not checked (an old clash still saves other fields), as on Edit Product.
+- `POST /product-groups/{id}/products` into a variant set: each product in `add` is held against the members and the products before it in the list; a product in `remove` of the same call no longer counts. 422 on `add` (the route has no `product_ids` field), nothing written.
+- A product with no options at all is refused into a set that varies on anything.
+- The sentences are the product screen's (`pg_variant_set_fit_sentence()`); the add route's sentence does not name which product of the list failed.
+
+## Where is the check?
+- `includes/fn/variant_set_members.php`: `pg_variant_set_member_fit()` (pure, same answers as the screen's `pg_pb_variant_set_clash()`), `pg_variant_set_member_check()`, `pg_variant_set_new_members_problem()`, readers `pg_variant_set_group_ids()`, `pg_variant_set_shape()`, `pg_variant_set_product_options()` taking `api_rows` / `db_items` as the reader.
+- Callers: `api_products_variant_set_hold()` (`includes/api/resources/products.php`), `api_product_groups_products()` (`product_groups.php`).
+
+## Why?
+- Before #15098 both calls wrote any combination: of two members with one combination the storefront picker sold only the first, and a member short of an attribute could never be picked.
+- Architect (2026-12-12): refuse with 422 and the screen's sentences, the check in a new `includes/fn/` module, `product_builder.php` left untouched.
+
+## What remains?
+- Edit Product still uses its own `pg_pb_variant_set_problem()` / `pg_pb_variant_set_clash()` in `product_builder.php`; the next PR that shows that screen to the owner moves it onto this module. Until then `tests/variant_set_members_test.php` holds both to the same answers.
+- `POST /products` with `group_ids` and `attributes`, `POST /product-groups` with `product_ids`, and a group switched to `display_type = 'select'` are not held against a set yet.
+
+## Test?
+- `tests/variant_set_members_test.php`.
+
+Related: docs/memory/commerce/variant-set-api-rows.md, docs/memory/commerce/product-screen-save-checks.md

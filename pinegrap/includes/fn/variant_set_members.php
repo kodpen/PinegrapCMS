@@ -1,0 +1,250 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A variant set member's options held against its set: every attribute the
+ * set varies on chosen, none from outside it, and no two members of one
+ * combination. The storefront picker asks for one option of each set
+ * attribute and takes the first member that matches, so a member short of
+ * an attribute can never be picked and of two members with one combination
+ * only the first is sold. The Products API refuses both with these answers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether a member's attribute choice fits its set. Answers exactly as the
+ * product screen's pg_pb_variant_set_clash() does (a test holds the two
+ * together): an empty choice fits, a set naming no attributes asks for none.
+ *
+ * @param array $attributes      Pairs: array(array('attribute_id' => , 'option_id' => ), ...)
+ * @param array $set_attributes  The set's attribute ids
+ * @param array $siblings        Other members: product id => array(attribute id => option id)
+ * @return array  array() when it fits; array('outside' => attribute id),
+ *                array('missing' => attribute id) or array('clash' => product id)
+ */
+function pg_variant_set_member_fit($attributes, $set_attributes, $siblings)
+{
+    $posted = array();
+
+    foreach ($attributes as $attribute) {
+        $posted[(int) $attribute['attribute_id']] = (int) $attribute['option_id'];
+    }
+
+    if (!$posted) {
+        return array();
+    }
+
+    $set_attributes = array_map('intval', $set_attributes);
+
+    if ($set_attributes) {
+        foreach (array_keys($posted) as $attribute_id) {
+            if (!in_array($attribute_id, $set_attributes, true)) {
+                return array('outside' => $attribute_id);
+            }
+        }
+
+        foreach ($set_attributes as $attribute_id) {
+            if (!isset($posted[$attribute_id])) {
+                return array('missing' => $attribute_id);
+            }
+        }
+    }
+
+    ksort($posted);
+
+    foreach ($siblings as $product_id => $options) {
+        $map = array();
+
+        foreach ($options as $attribute_id => $option_id) {
+            $map[(int) $attribute_id] = (int) $option_id;
+        }
+
+        ksort($map);
+
+        if ($map === $posted) {
+            return array('clash' => (int) $product_id);
+        }
+    }
+
+    return array();
+}
+
+/**
+ * One product's options held against a set, itself left out of the members.
+ * Unlike pg_variant_set_member_fit(), a product with no option at all is
+ * refused when the set has anything to vary on: it would sit in the set with
+ * no combination the picker can reach.
+ *
+ * @param int   $product_id
+ * @param array $options  attribute id => option id
+ * @param array $shape    pg_variant_set_shape(): array('attributes' => ids, 'members' => product id => options)
+ * @return array  as pg_variant_set_member_fit()
+ */
+function pg_variant_set_member_check($product_id, $options, $shape)
+{
+    $product_id = (int) $product_id;
+    $set_attributes = isset($shape['attributes']) ? array_map('intval', $shape['attributes']) : array();
+    $siblings = isset($shape['members']) ? $shape['members'] : array();
+
+    unset($siblings[$product_id]);
+
+    if (!$options) {
+        if ($set_attributes) {
+            return array('missing' => $set_attributes[0]);
+        }
+
+        foreach ($siblings as $other) {
+            if ($other) {
+                return array('missing' => 0);
+            }
+        }
+
+        return array();
+    }
+
+    $pairs = array();
+
+    foreach ($options as $attribute_id => $option_id) {
+        $pairs[] = array('attribute_id' => (int) $attribute_id, 'option_id' => (int) $option_id);
+    }
+
+    return pg_variant_set_member_fit($pairs, $set_attributes, $siblings);
+}
+
+/**
+ * The first of several products put into a set that does not fit, each held
+ * against the members and against those before it in the same call. A
+ * product already a member is held against the others as on an edit.
+ *
+ * @param array $shape  pg_variant_set_shape()
+ * @param array $new    product id => options (attribute id => option id)
+ * @return array  array() when all fit, else array('product_id' => , 'fit' => pg_variant_set_member_fit() answer)
+ */
+function pg_variant_set_new_members_problem($shape, $new)
+{
+    if (!isset($shape['members'])) {
+        $shape['members'] = array();
+    }
+
+    foreach ($new as $product_id => $options) {
+        $fit = pg_variant_set_member_check($product_id, $options, $shape);
+
+        if ($fit) {
+            return array('product_id' => (int) $product_id, 'fit' => $fit);
+        }
+
+        $shape['members'][(int) $product_id] = $options;
+    }
+
+    return array();
+}
+
+/**
+ * Which of the groups are variant sets (display_type select).
+ *
+ * @param array    $group_ids
+ * @param callable $read  Query to rows: db_items, or api_rows inside the API
+ * @return int[]
+ */
+function pg_variant_set_group_ids($group_ids, $read = 'db_items')
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $group_ids))));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach (call_user_func($read, "SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids) . ") AND display_type = 'select' ORDER BY id") as $row) {
+        $out[] = (int) $row['id'];
+    }
+
+    return $out;
+}
+
+/**
+ * The stored options of products.
+ *
+ * @param array    $product_ids
+ * @param callable $read
+ * @return array  product id => array(attribute id => option id); a product with none is left out
+ */
+function pg_variant_set_product_options($product_ids, $read = 'db_items')
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $out = array();
+
+    if (!$ids) {
+        return $out;
+    }
+
+    foreach (call_user_func($read, "SELECT product_id, attribute_id, option_id FROM products_attributes_xref WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
+        $out[(int) $row['product_id']][(int) $row['attribute_id']] = (int) $row['option_id'];
+    }
+
+    return $out;
+}
+
+/**
+ * A set's attributes and its members' options, read as the product screen
+ * reads them: every member counts, switched off or binned too.
+ *
+ * @param int      $group_id
+ * @param callable $read
+ * @return array  array('attributes' => int[], 'members' => product id => options)
+ */
+function pg_variant_set_shape($group_id, $read = 'db_items')
+{
+    $group_id = (int) $group_id;
+    $attributes = array();
+    $members = array();
+
+    foreach (call_user_func($read, "SELECT DISTINCT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $group_id . "' ORDER BY attribute_id") as $row) {
+        $attributes[] = (int) $row['attribute_id'];
+    }
+
+    $rows = call_user_func($read,
+        "SELECT products_attributes_xref.product_id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
+        FROM products_groups_xref
+        INNER JOIN products_attributes_xref ON products_attributes_xref.product_id = products_groups_xref.product
+        WHERE products_groups_xref.product_group = '" . $group_id . "'");
+
+    foreach ($rows as $row) {
+        $members[(int) $row['product_id']][(int) $row['attribute_id']] = (int) $row['option_id'];
+    }
+
+    return array('attributes' => $attributes, 'members' => $members);
+}
+
+/**
+ * The product screen's sentence for a choice that does not fit.
+ *
+ * @param array    $fit    pg_variant_set_member_fit() answer, not empty
+ * @param callable $value  Query to one value: db_value, or api_value inside the API
+ * @return string
+ */
+function pg_variant_set_fit_sentence($fit, $value = 'db_value')
+{
+    if (isset($fit['outside'])) {
+        $name = call_user_func($value, "SELECT name FROM product_attributes WHERE id = '" . (int) $fit['outside'] . "'");
+
+        return lang(array('string' => 'The attribute {var:1} is not one of this variant set\'s attributes.', 'vars' => array((string) $name)));
+    }
+
+    if (isset($fit['clash'])) {
+        $name = call_user_func($value, "SELECT name FROM products WHERE id = '" . (int) $fit['clash'] . "'");
+
+        return lang(array('string' => 'The variant {var:1} in this variant set already has these attribute options.', 'vars' => array((string) $name)));
+    }
+
+    return lang('This product is a variant in a variant set: choose one option of each of its attributes.');
+}

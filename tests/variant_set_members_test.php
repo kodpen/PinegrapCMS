@@ -1,0 +1,137 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a variant set member's options held against its set
+ * (includes/fn/variant_set_members.php): a clash with another member, an
+ * attribute left out, a member that fits, several products added at once,
+ * and the same answers as the product screen's own check
+ * (pg_pb_variant_set_clash()) on one sample table.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_members.php');
+require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+
+// A T-shirt set varying on colour (1) and size (2): members 201 Red-S,
+// 202 Red-M and 203 Blue-S.
+function variant_set_members_test_shape()
+{
+	return array(
+		'attributes' => array(1, 2),
+		'members'    => array(
+			201 => array(1 => 10, 2 => 20),
+			202 => array(1 => 10, 2 => 21),
+			203 => array(2 => 20, 1 => 11)
+		)
+	);
+}
+
+function test_variant_set_members_clash_with_another_member_is_refused()
+{
+	$shape = variant_set_members_test_shape();
+
+	pg_assert_same(array('clash' => 201), pg_variant_set_member_check(202, array(1 => 10, 2 => 20), $shape), 'a member given Red-S that 201 holds');
+	pg_assert_same(array('clash' => 203), pg_variant_set_member_check(900, array(2 => 20, 1 => 11), $shape), 'a newcomer with Blue-S, pairs in another order');
+}
+
+function test_variant_set_members_missing_attribute_is_refused()
+{
+	$shape = variant_set_members_test_shape();
+
+	pg_assert_same(array('missing' => 2), pg_variant_set_member_check(202, array(1 => 12), $shape), 'size left out');
+	pg_assert_same(array('missing' => 1), pg_variant_set_member_check(900, array(), $shape), 'a product with no options at all');
+	pg_assert_same(array('outside' => 7), pg_variant_set_member_check(202, array(1 => 10, 2 => 22, 7 => 70), $shape), 'an attribute the set does not vary on');
+}
+
+function test_variant_set_members_valid_member_passes()
+{
+	$shape = variant_set_members_test_shape();
+
+	pg_assert_same(array(), pg_variant_set_member_check(202, array(1 => 10, 2 => 21), $shape), 'its own combination again');
+	pg_assert_same(array(), pg_variant_set_member_check(202, array(1 => 11, 2 => 21), $shape), 'a combination nobody holds');
+	pg_assert_same(array(), pg_variant_set_member_check(900, array(5 => 50), array('attributes' => array(), 'members' => array())), 'an empty set naming no attributes');
+	pg_assert_same(array(), pg_variant_set_member_check(900, array(), array('attributes' => array(), 'members' => array())), 'no options into a set with nothing to vary on');
+}
+
+function test_variant_set_members_several_added_at_once()
+{
+	$shape = variant_set_members_test_shape();
+
+	pg_assert_same(array(), pg_variant_set_new_members_problem($shape, array(
+		301 => array(1 => 11, 2 => 21),
+		302 => array(1 => 12, 2 => 20)
+	)), 'two new combinations');
+
+	pg_assert_same(array('product_id' => 302, 'fit' => array('clash' => 301)), pg_variant_set_new_members_problem($shape, array(
+		301 => array(1 => 11, 2 => 21),
+		302 => array(2 => 21, 1 => 11)
+	)), 'two newcomers of one combination');
+
+	pg_assert_same(array('product_id' => 301, 'fit' => array('clash' => 202)), pg_variant_set_new_members_problem($shape, array(
+		301 => array(1 => 10, 2 => 21)
+	)), 'a newcomer with a member\'s combination');
+
+	pg_assert_same(array('product_id' => 302, 'fit' => array('missing' => 2)), pg_variant_set_new_members_problem($shape, array(
+		301 => array(1 => 11, 2 => 21),
+		302 => array(1 => 12)
+	)), 'the second newcomer short of size');
+
+	pg_assert_same(array(), pg_variant_set_new_members_problem($shape, array(
+		202 => array(1 => 10, 2 => 21)
+	)), 'a product already in the set is not held against itself');
+}
+
+// The screen keeps its own copy until its next PR moves it to the module:
+// both have to answer the same.
+function test_variant_set_members_same_answer_as_the_product_screen()
+{
+	$set = array(1, 2);
+
+	$siblings = array(
+		201 => array(1 => 10, 2 => 20),
+		202 => array(1 => 10, 2 => 21),
+		203 => array(2 => 20, 1 => 11)
+	);
+
+	$pairs = function ($map) {
+		$out = array();
+
+		foreach ($map as $attribute_id => $option_id) {
+			$out[] = array('attribute_id' => $attribute_id, 'option_id' => $option_id);
+		}
+
+		return $out;
+	};
+
+	$cases = array(
+		array(1 => 10, 2 => 20),
+		array(2 => 21, 1 => 10),
+		array(1 => 11, 2 => 21),
+		array(1 => 12),
+		array(2 => 20),
+		array(1 => 10, 2 => 20, 7 => 70),
+		array(7 => 70),
+		array()
+	);
+
+	foreach (array($set, array()) as $set_attributes) {
+		foreach (array($siblings, array()) as $others) {
+			foreach ($cases as $index => $map) {
+				pg_assert_same(
+					pg_pb_variant_set_clash($pairs($map), $set_attributes, $others),
+					pg_variant_set_member_fit($pairs($map), $set_attributes, $others),
+					'case ' . $index . ' with ' . count($set_attributes) . ' set attributes and ' . count($others) . ' siblings'
+				);
+			}
+		}
+	}
+}

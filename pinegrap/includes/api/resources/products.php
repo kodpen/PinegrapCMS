@@ -1007,6 +1007,76 @@ function api_products_group_link_statements($id, $stored, $wanted) {
 
 }
 
+// A variant set member's options held against its set on an update, as Edit
+// Product holds them: one option of every attribute the set varies on, none
+// from outside it, and no combination another member already has. The
+// storefront picker takes the first member of a combination, so the other
+// could no longer be bought. The sets are the ones the product is in after
+// the write (group_ids, when sent, replaces them); its options are the ones
+// sent, else the stored ones. A set it was already in with an unchanged
+// choice is not checked, so a set holding an old clash still takes the
+// product's other fields. Refused with 422 on attributes, or on group_ids
+// when only the groups were sent.
+function api_products_variant_set_hold($id, $attributes, $group_ids) {
+
+	$stored_groups = array();
+
+	foreach (api_rows("SELECT product_group FROM products_groups_xref WHERE product = '" . (int)$id . "'") as $row) {
+
+		$stored_groups[] = (int)$row['product_group'];
+
+	}
+
+	$sets = pg_variant_set_group_ids(($group_ids !== null) ? $group_ids : $stored_groups, 'api_rows');
+
+	if (empty($sets)) {
+
+		return;
+
+	}
+
+	$stored = pg_variant_set_product_options(array($id), 'api_rows');
+
+	$stored = isset($stored[(int)$id]) ? $stored[(int)$id] : array();
+
+	$options = $stored;
+
+	if ($attributes !== null) {
+
+		$options = array();
+
+		foreach ($attributes as $attribute) {
+
+			$options[(int)$attribute['attribute_id']] = (int)$attribute['option_id'];
+
+		}
+
+	}
+
+	ksort($stored);
+
+	ksort($options);
+
+	foreach ($sets as $group_id) {
+
+		if (in_array($group_id, $stored_groups, true) && ($options === $stored)) {
+
+			continue;
+
+		}
+
+		$fit = pg_variant_set_member_check($id, $options, pg_variant_set_shape($group_id, 'api_rows'));
+
+		if ($fit) {
+
+			api_fail_validation(pg_variant_set_fit_sentence($fit, 'api_value'), ($attributes !== null) ? 'attributes' : 'group_ids');
+
+		}
+
+	}
+
+}
+
 // What makes the new row one variant rather than another.
 //
 // The pair is checked, not just the two halves: an option belongs to exactly
@@ -1396,6 +1466,12 @@ function api_products_update($params) {
 		&& (($bundle === null) || ($bundle['items'] === null))) {
 
 		api_fail_validation(lang('No writable field was sent.'));
+
+	}
+
+	if (($attributes !== null) || ($group_ids !== null)) {
+
+		api_products_variant_set_hold($id, $attributes, $group_ids);
 
 	}
 

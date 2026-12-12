@@ -1283,6 +1283,40 @@ function api_product_groups_products($params) {
 
 	$to_remove = array_values(array_intersect($remove, $members));
 
+	// Into a variant set, each product added is held against the members and
+	// against those before it in the list, as Edit Product holds a member: one
+	// option of every set attribute, no combination another member has.
+	if (!empty($to_add) && pg_variant_set_group_ids(array($id), 'api_rows')) {
+
+		$shape = pg_variant_set_shape($id, 'api_rows');
+
+		// The products taken out in the same call no longer count.
+		foreach ($to_remove as $product_id) {
+
+			unset($shape['members'][$product_id]);
+
+		}
+
+		$options = pg_variant_set_product_options($to_add, 'api_rows');
+
+		$new = array();
+
+		foreach ($to_add as $product_id) {
+
+			$new[$product_id] = isset($options[$product_id]) ? $options[$product_id] : array();
+
+		}
+
+		$problem = pg_variant_set_new_members_problem($shape, $new);
+
+		if ($problem) {
+
+			api_fail_validation(pg_variant_set_fit_sentence($problem['fit'], 'api_value'), 'add');
+
+		}
+
+	}
+
 	api_dry_run_stop('updated', 'product_group', array('id' => $id, 'added' => count($to_add), 'removed' => count($to_remove)));
 
 	foreach ($to_add as $product_id) {
