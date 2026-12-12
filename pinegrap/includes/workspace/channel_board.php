@@ -854,7 +854,7 @@ function ws_channel_board($viewer, $channel, $options = array())
                     $done_hidden = $more;
                 }
 
-                $entry = $column($status, $label, $icons[$status], $status, ws_task_is_open($status) ? array('status' => $status) : null, $items);
+                $entry = $column($status, $label, $icons[$status], $status, ws_task_is_open($status) ? array('status' => $status, 'column' => array('name' => (string) $label, 'status' => (string) $status)) : null, $items);
                 $entry['more'] = $more;
                 $entry['rule_key'] = $status;
                 // Its menu writes the channel's five columns first.
@@ -1029,7 +1029,8 @@ function ws_channel_board_stage_columns($stages, $tasks, $statuses, $options)
             'title' => (string) $stage['name'],
             'icon'  => $icons[$status] ?? 'bi-circle',
             'drop'  => $id,
-            'add'   => $open ? array('status' => $status, 'stage' => $id) : null,
+            // column: what New task's column chip reads (workspace_task_read.js).
+            'add'   => $open ? array('status' => $status, 'stage' => $id, 'column' => array('name' => (string) $stage['name'], 'tone' => (string) $stage['tone'])) : null,
             'items' => array_values($items),
             'more'  => $more,
             // The rule lines of a status stand under its first column.

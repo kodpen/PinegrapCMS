@@ -637,3 +637,71 @@ console.log(JSON.stringify({
 	pg_assert_same(array('start', 'due'), $result['saved'], 'each press saves once');
 	pg_assert_same('false', $result['pressedBefore'], '"No date" is not marked while the field holds a day');
 }
+
+// New task (Board E line 4): people (or the dashed "Responsible people"),
+// "Due date" (dashed until a day is chosen), the column it starts in, then
+// every value set from "Add", then "Add".
+function test_workspace_task_read_new_chip_keys()
+{
+	$chips = workspace_task_read_test_function('newChipKeys');
+
+	pg_assert_true($chips !== '', 'newChipKeys() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($chips . '
+var blank = { assignees: [7], due_date: "", priority: "normal", start_date: "", estimate_minutes: 0, department_id: 0, refs: [] };
+var full = { assignees: [7, 8], due_date: "2026-12-20", priority: "high", start_date: "2026-12-14", estimate_minutes: 90, department_id: 3, channel_id: 5, refs: ["<#product:4>"] };
+console.log(JSON.stringify({
+	blank: newChipKeys(blank, {}),
+	full: newChipKeys(full, { repeat: true, remind: true }),
+	nobody: newChipKeys({ assignees: [], priority: "low", estimate_minutes: 0, refs: [] }, {})
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('people', 'due-add', 'column', 'add'), $result['blank'], 'a new task: the maker, the dashed "Due date", the column and "Add"');
+	pg_assert_same(array('people', 'due', 'column', 'priority', 'start', 'estimate', 'repeat', 'remind', 'department', 'refs', 'add'), $result['full'], 'a value chosen under "Add" becomes a chip in the page\'s order; the channel stays in the head');
+	pg_assert_same(array('people-add', 'due-add', 'column', 'priority', 'add'), $result['nobody'], 'with nobody chosen the people chip is dashed; Low priority is a chip');
+}
+
+// New task's "Add" lists what today's "More" held and is not set yet.
+function test_workspace_task_read_new_tiles()
+{
+	$tiles = workspace_task_read_test_function('newTiles');
+
+	pg_assert_true($tiles !== '', 'newTiles() is in workspace_task_read.js');
+	pg_assert_true(preg_match('/\n    var NEW_TILES = (\[.*?\n    \]);\n/s', workspace_task_read_test_source(), $match) === 1, 'NEW_TILES is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node('var NEW_TILES = ' . ($match[1] ?? '[]') . ';' . $tiles . '
+var all = { start: 1, remind: 1, repeat: 1, estimate: 1, priority: 1, department: 1, channel: 1, refs: 1 };
+var blank = { assignees: [7], due_date: "", priority: "normal", start_date: "", estimate_minutes: 0, department_id: 0, channel_id: 0, refs: [] };
+var full = { assignees: [7], due_date: "2026-12-20", priority: "urgent", start_date: "2026-12-14", estimate_minutes: 30, department_id: 3, channel_id: 5, refs: ["<#product:4>"] };
+var keys = function (list) { return list.map(function (tile) { return tile.key; }); };
+console.log(JSON.stringify({
+	blank: keys(newTiles(blank, { offer: all })),
+	full: keys(newTiles(full, { offer: all, repeat: true, remind: true })),
+	noRepeat: keys(newTiles(blank, { offer: { start: 1, priority: 1, channel: 0 } }))
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('start', 'remind', 'repeat', 'estimate', 'priority', 'department', 'channel', 'refs'), $result['blank'], 'everything of today\'s "More": start, reminder, repeat, estimate, priority, department, "Post the card in", tagged records');
+	pg_assert_same(array(), $result['full'], 'a value set is a chip, not a tile');
+	pg_assert_same(array('start', 'priority'), $result['noRepeat'], 'a tile the form does not offer is left out');
+}
+
+// New task builds no "More" fold; Ctrl+Enter creates.
+function test_workspace_task_read_new_form_shape()
+{
+	$form = workspace_task_read_test_function('newForm');
+
+	pg_assert_true($form !== '', 'newForm() is in workspace_task_read.js');
+	pg_assert_true(strpos($form, 'ws-tr-more') === false, 'the "More" fold is gone: its fields are tiles of "Add"');
+	pg_assert_contains("event.key === 'Enter'", $form, 'Ctrl+Enter creates the task');
+	pg_assert_contains('drawer.save(false)', $form, 'through the drawer\'s own save');
+}
