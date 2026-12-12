@@ -235,7 +235,8 @@ function pg_credit_refund_cancel_mail_body($data)
  * amount with an order_refunds row of type 'credit' (transaction_id the card
  * id), as a refund of the payment would be; the gift card part has no
  * refunded amount to add to and gets a row of type 'return_gift_card'
- * (pg_credit_refund_cancel_rows()).
+ * (pg_credit_refund_cancel_rows()). It runs under the order's payment refund
+ * lock (pg_payment_refund_lock_name()), waiting for a refund under way.
  *
  * @param int $order_id
  * @param int $staff_id the staff member
@@ -247,6 +248,42 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id)
         return array('ok' => false, 'error' => $error, 'card_id' => 0, 'amount' => 0, 'credit' => 0, 'mailed' => false);
     };
 
+    // Under the order's payment refund lock, which every refund that adds to
+    // refunded_amount takes: the money owed is read after any refund under
+    // way has written its amount. No return lock is taken after it, so the
+    // order every caller keeps (return lock, then payment lock) holds.
+    $lock = pg_payment_refund_lock_name((int) $order_id);
+
+    if (!pg_payment_refund_locks_take(array($lock), pg_payment_refund_lock_wait())) {
+        return $fail(lang('A refund is being sent for this order. Try again in a moment.'));
+    }
+
+    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail);
+
+    pg_payment_refund_locks_release(array($lock));
+
+    if ($result['ok']) {
+        $result['mailed'] = pg_credit_refund_cancel_mail($result['order'], $result['amount'], $result['credit']);
+    }
+
+    unset($result['order']);
+
+    return $result;
+}
+
+/**
+ * pg_credit_refund_cancelled_order()'s work, run while the caller holds the
+ * order's payment refund lock. The mail is left to the caller, once the lock
+ * is let go.
+ *
+ * @param int      $order_id
+ * @param int      $staff_id
+ * @param callable $fail     builds the refusal
+ * @return array as pg_credit_refund_cancelled_order(), plus order (the row
+ *               read, for the mail) when ok
+ */
+function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
+{
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
     if (!$order || !array_key_exists('refund_status', $order)) {
@@ -318,7 +355,8 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id)
         'card_id' => $issued['card_id'],
         'amount'  => $amount,
         'credit'  => $issued['credit'],
-        'mailed'  => pg_credit_refund_cancel_mail($order, $amount, $issued['credit']),
+        'mailed'  => false,
+        'order'   => $order,
     );
 }
 

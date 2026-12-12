@@ -1151,14 +1151,34 @@ function pg_returns_of_order($order_id)
  * passing the quantity check. GET_LOCK names belong to the whole database
  * server, so the name carries the database.
  *
- * @param int $order_id
+ * @param int         $order_id
+ * @param string|null $database database@host; null = the connection's
  * @return string
  */
-function pg_return_lock_name($order_id)
+function pg_return_lock_name($order_id, $database = null)
 {
-    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    if ($database === null) {
+        $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    }
 
-    return 'pg_return_' . md5($database) . '_' . (int) $order_id;
+    return 'pg_return_' . md5((string) $database) . '_' . (int) $order_id;
+}
+
+/**
+ * The locks a return's refund runs under, in the order it takes them: the
+ * order's return lock, then its payment refund lock, which the order screen's
+ * refund and a store credit refund take too. Holding both, the money left
+ * (orders.total - refunded_amount) read next cannot change before the refund
+ * is written. Nobody takes them the other way round, so two requests never
+ * each wait for the other's lock. Pure when $database is given.
+ *
+ * @param int         $order_id
+ * @param string|null $database database@host; null = the connection's
+ * @return array lock names, the first one taken first
+ */
+function pg_return_refund_lock_names($order_id, $database = null)
+{
+    return array(pg_return_lock_name($order_id, $database), pg_payment_refund_lock_name($order_id, $database));
 }
 
 /**
@@ -4108,17 +4128,28 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     $options = is_array($options) ? $options : array();
     $method = (isset($options['method']) && in_array($options['method'], array('driver', 'credit'), true)) ? (string) $options['method'] : 'manual';
     $amount = isset($options['amount']) ? (int) $options['amount'] : -1;
-    $lock = pg_return_lock_name($return['order_id']);
+    list($lock, $payment_lock) = pg_return_refund_lock_names($return['order_id']);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
         return $fail(lang('Another return is being saved for this order. Try again in a moment.'), 'busy');
     }
 
-    $release = function () use ($lock) {
-        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    // The order screen's refund and a store credit refund write
+    // refunded_amount under the payment refund lock: waiting for it here
+    // means the money left read below already counts them, and none of them
+    // passes its own check while this refund is under way.
+    if (!pg_payment_refund_locks_take(array($payment_lock), pg_payment_refund_lock_wait())) {
+        pg_payment_refund_locks_release(array($lock));
+
+        return $fail(lang('A refund is being sent for this order. Try again in a moment.'), 'busy');
+    }
+
+    $release = function () use ($lock, $payment_lock) {
+        pg_payment_refund_locks_release(array($lock, $payment_lock));
     };
 
-    // Read again under the lock: what the page showed may be gone.
+    // Read again under the locks: what the page showed may be gone, and the
+    // money left is read by pg_return_refund_plan() below.
     $return = pg_return_load($return['id']);
 
     if (!$return || ((string) $return['status'] !== 'received')) {

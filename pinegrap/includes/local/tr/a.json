@@ -3213,6 +3213,7 @@
     "A refresh is under way.": "Bir yenileme sürüyor.",
     "A refund goes for an order whose purchase Google Analytics received, within 72 hours of the refund.": "İade, satın alması Google Analytics'e ulaşmış bir sipariş için, iadeden sonraki 72 saat içinde gönderilir.",
     "A refund is already being sent for this order. Wait for its answer before sending another.": "Bu sipariş için zaten bir iade gönderiliyor. Yenisini göndermeden önce yanıtını bekleyin.",
+    "A refund is being sent for this order. Try again in a moment.": "Bu sipariş için bir iade gönderiliyor. Biraz sonra yeniden deneyin.",
     "A refusal settles it at once. The result is written into the channel as a locked decision and lands on the Decision Timeline.": "Bir ret isteği hemen sonuçlandırır. Sonuç kanala kilitli bir karar olarak yazılır ve Karar Zaman Çizelgesi'ne düşer.",
     "A region element of the page has no region chosen. Choose one or remove the element, then save again.": "Sayfadaki bir bölge öğesinde bölge seçilmemiş. Bir bölge seçin ya da öğeyi kaldırın, sonra yeniden kaydedin.",
     "A region is a name such as us-east-1 or auto.": "Bölge, us-east-1 ya da auto gibi bir addır.",

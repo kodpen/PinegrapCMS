@@ -1,6 +1,6 @@
 ---
 name: order-refunded-amount-writes
-description: How orders.refunded_amount is written: every writer adds to the column (pg_order_refunded_add_expr()), the order screen's refund re-reads the total after the add
+description: How orders.refunded_amount is written: every writer adds to the column (pg_order_refunded_add_expr()) under the order's payment refund lock, a return's refund after its return lock
 module: payments
 ---
 
@@ -12,7 +12,11 @@ module: payments
 - The value comes from `pg_order_refunded_add_expr($cents)` (includes/fn/payments.php, pure, rounds to whole minor units). After the UPDATE the screen re-reads `refunded_amount`, and the full-refund cancellation compares that fresh total with `orders.total`.
 
 ## Is the cap check fresh?
-- The remaining amount (`total - refunded_amount`) is read after the screen takes its per-order `GET_LOCK` (`pg_payment_refund_lock_name()`), so a second screen refund waits. A return refund does not take that lock; one landing during the payment call is now counted, but is not checked against this refund's cap.
+- Yes, on all three writers. Each reads the money left (`total - refunded_amount`) under the order's payment refund lock (`pg_payment_refund_lock_name()`), so none passes its check while another is between its read and its write.
+- The order screen takes it without waiting (a second screen refund is turned away). A return's refund takes the return lock (`pg_return_lock_name()`), then the payment lock, waiting `pg_payment_refund_lock_wait()` (30 s), before it reads the return and `pg_return_refund_plan()`; busy is refused with "A refund is being sent for this order". The store credit refund of a cancelled order waits for the payment lock too.
+- Lock order is always return lock, then payment lock (`pg_return_refund_lock_names()`); nobody takes the payment lock and then a return lock, so two requests never wait on each other. `pg_payment_refund_locks_take()` / `_release()` take in order and let go last first, on every exit. Fixed in #15231 (issue #15063: a return refund and a screen refund both passed the cap and refunded an order twice).
+- The cancellation's void takes the payment lock without waiting and goes on unlocked when it is held. No fallback for servers that hold one named lock only: supported servers hold several (`release/database-server-compatibility.md`).
 
 ## How is it tested?
 - `tests/order_refunded_amount_test.php`: the expression, rounding, and that the screen's handler adds, then reads back before the full-refund check.
+- `tests/return_refund_payment_lock_test.php`: the lock order, the cap refusal on the money left, both locks before the read, and no return lock after the payment lock.
