@@ -202,7 +202,7 @@ function pg_shipment_label_chooser_dialog()
                 </fieldset>
                 <p class="pg-text-meta mt-3 mb-0">' . lang('A suggestion from your own deliveries; the choice is yours.') . '</p>
             </div>
-            <div class="drawer-footer border-top d-flex align-items-center gap-3">
+            <div class="drawer-footer d-flex align-items-center gap-3">
                 <span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . lang('Cancel') . '</button>
                 <button type="submit" form="shipment-label-form" name="label_request" value="" id="shipment-label-chooser-create" class="pg-button pg-button-fill" disabled>' . lang('Create label') . '</button>

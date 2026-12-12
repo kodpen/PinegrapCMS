@@ -478,7 +478,7 @@ $qp_desks_html = '<form id="qp_desks_form" action="edit_queue_place.php" method=
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_desk_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="qp_desk_name" name="desk_name" maxlength="100" required placeholder="' . h(lang('Desk 1')) . '" value="' . h(($qp_edit_desk === null) ? '' : $qp_edit_desk['name']) . '"></div>
                 <div class="pg-field-label">' . h(lang('Services it serves')) . '</div>' . $qp_desk_boxes . '
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="' . (($qp_edit_desk === null) ? 'submit_desk_add' : 'submit_desk_save') . '" value="' . (($qp_edit_desk === null) ? 1 : $qp_edit_desk['id']) . '" class="pg-button pg-button-fill" data-pg-queue-desk-submit>' . h(($qp_edit_desk === null) ? lang('Add') : lang('Save')) . '</button>
             </div>
@@ -520,7 +520,7 @@ $qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-lab
                 . ($qp_place['settings']['priority'] ? '<div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_priority">' . h(lang('Priority')) . '</label><select class="pg-input" id="qp_number_priority" name="priority">' . $qp_number_priority . '</select></div>' : '')
                 . (pg_waiting_takes_bookings($qp_place) ? '<div class="d-flex align-items-start gap-3 mb-5"><input type="checkbox" class="pg-switch" id="qp_number_booking" name="booking" value="1" aria-describedby="qp_number_booking_help"><div><label class="pg-text-2" for="qp_number_booking">' . h(lang('Has a booking today')) . '</label><p class="pg-field-help mb-0" id="qp_number_booking_help">' . h(lang('Found by the phone or e-mail above, among the bookings of the staff this place folds in.')) . '</p></div></div>' : '') . '
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_number_add" value="1" class="pg-button pg-button-fill">' . h(lang('Add')) . '</button>
             </div>

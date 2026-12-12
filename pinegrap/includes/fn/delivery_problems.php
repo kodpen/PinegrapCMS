@@ -758,16 +758,18 @@ function pg_delivery_problem_drawer_frame($id, $title, $head, $body, $foot, arra
             . '<button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>'
         . '</div>'
         . '<div class="drawer-body flex-grow-1 overflow-auto">' . $body . '</div>'
-        . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>';
+        . '<div class="drawer-footer d-flex align-items-center gap-3">' . $foot . '</div>';
 
     // A short drawer sizes its phone sheet to its content, up to 88% of the
-    // screen, instead of the 30vh a sheet has by default. A long one takes
-    // 88% outright: a sheet sized to its content would push its head and
-    // foot past the screen's edges, while a fixed height lets the body
-    // scroll between them.
-    $style = 'width:min(480px,100%)' . (!empty($opts['tall']) ? ';--pg-drawer-height:88vh' : (!empty($opts['fit']) ? ';--pg-drawer-height:auto;max-height:88vh' : ''));
+    // screen (.pg-dp-fit, the sheet only: from the side it runs from the top
+    // gap to the bottom one), instead of the 30vh a sheet has by default. A
+    // long one takes 88% outright: a sheet sized to its content would push
+    // its head and foot past the screen's edges, while a fixed height lets
+    // the body scroll between them.
+    $fit = empty($opts['tall']) && !empty($opts['fit']);
+    $style = 'width:min(480px,100%)' . (!empty($opts['tall']) ? ';--pg-drawer-height:88vh' : ($fit ? ';--pg-drawer-height:auto' : ''));
 
-    return '<dialog class="drawer drawer-end" id="' . h($id) . '" aria-labelledby="' . h($id) . '_title" style="' . $style . '"' . (!empty($opts['open']) ? ' data-open="1"' : '') . '>'
+    return '<dialog class="drawer drawer-end' . ($fit ? ' pg-dp-fit' : '') . '" id="' . h($id) . '" aria-labelledby="' . h($id) . '_title" style="' . $style . '"' . (!empty($opts['open']) ? ' data-open="1"' : '') . '>'
         . ($own ? '<form method="post" action="' . h((string) ($opts['action'] ?? 'view_delivery_problems.php')) . '" class="d-flex flex-column h-100">' . get_token_field() . $inner . '</form>' : '<div class="d-flex flex-column h-100">' . $inner . '</div>')
         . '</dialog>';
 }

@@ -233,7 +233,7 @@ function pack_short_drawer(array $pack)
             <div class="drawer-body flex-grow-1 overflow-auto">
                 <ul class="pg-pack-lines">' . $rows . '</ul>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center justify-content-end gap-3">
+            <div class="drawer-footer d-flex align-items-center justify-content-end gap-3">
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" class="pg-button pg-button-fill">' . h(lang('Close as short')) . '</button>
             </div>

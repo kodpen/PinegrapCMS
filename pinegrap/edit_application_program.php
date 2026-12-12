@@ -654,7 +654,7 @@ $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_p
                 </div>
                 ' . (($ap_category_boxes !== '') ? '<div class="pg-field-label">' . h(lang('Categories')) . '</div><div class="mb-3">' . $ap_category_boxes . '</div><div class="pg-field-help">' . h(lang('Leave all unticked to review every category.')) . '</div>' : '') . '
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_reviewer_add" value="1" class="pg-button pg-button-fill">' . h(lang('Add')) . '</button>
             </div>
@@ -785,7 +785,7 @@ if ($ap_view === 'entries') {
             <div class="drawer-body flex-grow-1 overflow-auto">
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="' . $id . '_note">' . h(lang('Note')) . '</label><textarea class="pg-input" id="' . $id . '_note" name="note" rows="4" maxlength="1000" required></textarea></div>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="' . $submit . '" value="1" class="pg-button pg-button-fill">' . h($button) . '</button>
             </div>
@@ -957,7 +957,7 @@ if ($ap_view === 'decisions') {
                 <h6 class="pg-title-section mb-3">3. ' . h(lang('Send')) . '</h6>
                 <p class="pg-text-2 mb-0">' . h(lang(array('string' => '{var:1} e-mails go now.', 'vars' => array($ap_sendable)))) . '</p>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_send" value="1" class="pg-button pg-button-fill"' . (($ap_sendable > 0) ? '' : ' disabled') . '>' . h(lang('Send')) . '</button>
             </div>

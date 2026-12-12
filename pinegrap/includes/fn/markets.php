@@ -534,7 +534,7 @@ function pg_market_drawer_html(array $args)
                 ' . $field('rounding', lang('Rounding'), '<select class="pg-input" id="' . h($id) . '_rounding" name="rounding"' . $invalid('rounding') . '>' . $rounding_options . '</select>', lang('How a price converted from the base currency is rounded.')) . '
                 <div class="d-flex align-items-center gap-3"><input type="checkbox" class="pg-switch" id="' . h($id) . '_enabled" name="enabled" value="1"' . ($values['enabled'] ? ' checked' : '') . '><label class="pg-text-2" for="' . h($id) . '_enabled">' . h(lang('On: its visitors see its prices')) . '</label></div>
             </div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">' . $delete . '<span class="flex-grow-1"></span>
+            <div class="drawer-footer d-flex align-items-center gap-3">' . $delete . '<span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" name="submit_save" value="1" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>
             </div>
