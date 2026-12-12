@@ -1053,6 +1053,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-7.md: Is there a text against loops?
 - decisions-made-workspace-7.md: How are coordinators and agents reached from the channel?
 - decisions-made-workspace-7.md: Through what do agents use the channel's tools?
+- decisions-made-workspace-70.md: Can a task's cover be chosen from an existing file? (owner, 2026-12-12, agent channel message 1943)
 - decisions-made-workspace-8.md: How are notes grouped? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: How are notes locked? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: Why previews in a note? (owner, 2026-11-07, in chat)
@@ -2077,7 +2078,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager
 - workspace/workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on
 - workspace/workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret
-- workspace/workspace-board-card-menu.md: A task's cover and labels from the card (BE1, #15126): the Board card's "⋯", the task menu's "Add a cover…" and "Labels…", the cover box, the floating label picker, the toast
+- workspace/workspace-board-card-menu.md: A task's cover and labels from the card (BE1, #15126): the Board card's "⋯", the task menu's "Select a cover…" and "Labels…", the floating label picker, the boxes
 - workspace/workspace-board-depth-fields-share-drawing.md: The drawing of a channel's own task fields and the board's read-only share link (plan workspace-board-depth, steps BD10b, BD10c, BD12): one sheet of seven boards; what it settles
 - workspace/workspace-board-depth-timeline-drawing.md: The drawing of the Board tab's "Timeline" view (plan workspace-board-depth, steps BD11 and BD14): one sheet of five boards with numbered lists; the measures it settles
 - workspace/workspace-board-design-rules.md: The rules every new channel Board part keeps (one card, status fixed and column free, built once and shown everywhere, Flows not rule tables, API parity) and what is never built on the board
@@ -2196,6 +2197,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-scheduled-actions-api.md: The /workspace/scheduled-actions routes were removed before 2026.11.0 shipped (PR #2107): why, what took their place, what stays (scheduled messages, the draft card)
 - workspace/workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what
 - workspace/workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children
+- workspace/workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast
 - workspace/workspace-task-fields.md: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md
 - workspace/workspace-task-files-card.md: The task page's "Files" tiles (BD7, TL2): the binned file left out, the name as sent, "Cover" on the cover's tile, the "⋯" menu with its tick at the right, "Add", a message deleted for everyone
 - workspace/workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", from the card, the clip, the API

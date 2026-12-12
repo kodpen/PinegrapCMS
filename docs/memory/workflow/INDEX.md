@@ -425,6 +425,7 @@
 - decisions-made-workspace-68.md: Decisions made, workspace part 68 (2026-12-11): a Board card's cover and labels are reached from the card itself (menu, file drop, first labels); no board background
 - decisions-made-workspace-69.md: Decisions made, workspace part 69 (2026-12-12): the task window, New task, the task menu and a column's menu are built again as drawn: value chips and "Add" for the rows, a foot, sheets on a phone
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
+- decisions-made-workspace-70.md: Decisions made, workspace part 70 (2026-12-12): a task's cover row offers Add (this device) and Select (the task's pictures or the file manager)
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
