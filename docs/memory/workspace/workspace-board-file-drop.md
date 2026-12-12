@@ -21,7 +21,9 @@ description: A file dropped on a channel Board card (BE2, #15180): which drags a
 - Toasts: "Cover added to T-139" with "Undo" for 6 seconds; "File added to T-139" / "Files added to T-139" when no picture came, the cover unchanged.
 
 ## What does "Undo" do?
-- Puts back what the card showed before the drop (`undoValue()`, from the task read before it) through `ws_task_cover` with `restore` (`ws_task_cover_restore()`, checked by `ws_task_cover_check()` as the API route checks it): the stored choice (a chosen picture, 0 or -1); -1 when no cover showed, since 0 would show the dropped picture as the first one; 0 for a stored picture no longer tagged, which the check refuses. The files stay on the task. Before BE2 the panel action could only press a picture, so 0 could not be put back.
+- Puts back what the card showed before the drop (`undoValue()`, from the task read before it) through `ws_task_cover` with `restore` (`ws_task_cover_restore()`, checked by `ws_task_cover_check()` as the API route checks it).
+- That is the stored choice (a chosen picture, 0 or -1); -1 when no cover showed, since 0 would show the dropped picture as the first one; 0 for a stored picture no longer tagged, which the check refuses.
+- The files stay on the task. Before BE2 the panel action could only press a picture, so 0 could not be put back.
 - A task whose card showed a tagged product's picture gets 0 back, which shows the dropped picture: no stored value brings the product's picture back while a file picture is tagged.
 
 ## Where is it tested?

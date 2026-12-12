@@ -12,7 +12,8 @@ description: The first six labels (BE3, #15203) offered while a channel and the 
 
 ## What does the picker show?
 - Drawer and card picker (`PGWsTaskLabels`), empty search: "No labels yet. Start with these:", a chip with a plus for each label still to make, then "Add all six" under a hairline. Who may not make labels sees "No labels yet." alone (`emptyLine()`).
-- A chip makes its label with `ws_label_save` (scope `channel`) and ticks it on the task; "Add all six" makes the missing ones and ticks none. `makeStarter()` reads `ws_labels` afresh first and skips a name the channel holds, so a press after one that failed part way finishes the set; before, it sent the made ones again and the store refused them as taken. The set is kept while that picker stays open (`starterLeft()` drops the made names), so a chip leaves the set and the made label stands under "This channel".
+- A chip makes its label with `ws_label_save` (scope `channel`) and ticks it on the task; "Add all six" makes the missing ones and ticks none.
+- `makeStarter()` reads `ws_labels` afresh first and skips a name the channel holds, so a press after one that failed part way finishes the set; before, it sent the made ones again and the store refused them as taken. The set is kept while that picker stays open (`starterLeft()` drops the made names), so a chip leaves the set and the made label stands under "This channel".
 - Phone: chips 32 px high.
 
 ## What does the Board show?
