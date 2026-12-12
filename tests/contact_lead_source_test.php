@@ -77,10 +77,10 @@ function test_contact_form_lead_source_field()
 {
 	$html = pg_contact_form_lead_source_field(array('lead_source' => 'Fair <2019>'), contact_lead_source_test_sources());
 
-	pg_assert_contains('<select name="lead_source" id="lead_source" class="form-control">', $html, 'a select');
+	pg_assert_contains('<select name="lead_source" id="lead_source" class="pg-input">', $html, 'a select');
 	pg_assert_contains('<option value="Referral">Word of Mouth</option>', $html, 'a source');
 	pg_assert_contains('<option value="Fair &lt;2019&gt;" selected="selected">Fair &lt;2019&gt;</option>', $html, 'old value kept, selected, escaped');
-	pg_assert_contains('class="form-text"', $html, 'the kept value is explained');
+	pg_assert_contains('class="form-text pg-field-help"', $html, 'the kept value is explained');
 
 	$html = pg_contact_form_lead_source_field(array(), contact_lead_source_test_sources());
 	pg_assert_contains('<option value="" selected="selected"></option>', $html, 'new contact: the empty choice');

@@ -5,7 +5,9 @@
  * (pg_contact_form_groups_card(), includes/forms/contact_form.php): the
  * search box hides the groups whose name does not hold what was typed, and
  * the line in the card's head counts the chosen groups. Hidden groups keep
- * their switches, so a search never changes what is saved.
+ * their switches, so a search never changes what is saved. A subscription
+ * group's opt-in row shows while its group is on; hidden, its switch is
+ * still posted.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -77,7 +79,27 @@
             search.closest('label').hidden = true;
         }
 
-        card.addEventListener('change', recount);
+        // The opt-in row under a group's switch follows the switch.
+        function showOptIn(cell) {
+            var row = cell.querySelector('[data-pg-contact-group-opt-in]');
+            var box = switchOf(cell);
+
+            if (row && box) {
+                row.hidden = !box.checked;
+            }
+        }
+
+        card.addEventListener('change', function (event) {
+            var cell = event.target.closest ? event.target.closest('[data-pg-contact-group]') : null;
+
+            if (cell) {
+                showOptIn(cell);
+            }
+
+            recount();
+        });
+
+        Array.prototype.forEach.call(cells, showOptIn);
         recount();
     }
 

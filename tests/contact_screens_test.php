@@ -64,7 +64,7 @@ function test_contact_screens_edit_contact_names()
 	pg_assert_true(strpos($source, '<label for="parasut_contact_id"') !== false, 'edit contact: Parasut label points at its field');
 	pg_assert_true((bool) preg_match('/<input[^>]*name="parasut_contact_id" id="parasut_contact_id"/', $source), 'edit contact: Parasut field has its id');
 	pg_assert_true((bool) preg_match('/<a [^>]*href="mailto:[^>]*aria-label="\' \. h\(lang\(\'Send Email\'\)\) \. \'"/', $source), 'edit contact: mailto link named Send Email');
-	pg_assert_true((bool) preg_match('/<span class="material-icons" aria-hidden="true">email<\/span>/', $source), 'edit contact: mailto ligature hidden');
+	pg_assert_true((bool) preg_match('/<span class="bi bi-envelope" aria-hidden="true"><\/span>/', $source), 'edit contact: mailto icon hidden');
 
 	// The photo is the picture card's tile (includes/forms/contact_form.php).
 	pg_assert_false((bool) preg_match('/<button[^>]*opacity-0[^>]*>/', $source), 'edit contact: no hidden spacer button');

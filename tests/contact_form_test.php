@@ -144,17 +144,20 @@ function test_contact_form_group_cells()
 
 	// A new contact: no group ticked, opted in to every subscription.
 	$html = pg_contact_form_group_cells($groups, array());
-	pg_assert_contains('name="contact_group_3" id="contact_group_3" value="1" class="collapse-switcher" data-bs-target="#contact_group_opt_in_cell_3"/>', $html, 'subscription group unticked, with its opt-in');
-	pg_assert_contains('name="contact_group_opt_in_3" id="contact_group_opt_in_3" value="1" checked="checked"', $html, 'opted in');
-	pg_assert_contains('name="contact_group_8" id="contact_group_8" value="1" class="collapse-switcher"/>', $html, 'plain group unticked');
+	pg_assert_contains('<input type="checkbox" class="pg-switch" name="contact_group_3" id="contact_group_3" value="1" />', $html, 'subscription group unticked');
+	pg_assert_contains('<input type="checkbox" class="pg-switch" name="contact_group_opt_in_3" id="contact_group_opt_in_3" value="1" checked="checked" />', $html, 'opted in');
+	pg_assert_contains('data-pg-contact-group-opt-in hidden>', $html, 'the opt-in row waits for its group');
+	pg_assert_false(strpos($html, 'popover') !== false, 'the opt-in is a row of the form, not a popover');
+	pg_assert_contains('<input type="checkbox" class="pg-switch" name="contact_group_8" id="contact_group_8" value="1" />', $html, 'plain group unticked');
 	pg_assert_false(strpos($html, 'contact_group_opt_in_8') !== false, 'no opt-in without subscription');
 	pg_assert_contains('News &lt;letter&gt;', $html, 'name escaped');
 
 	// A stored contact: in group 3 and opted out of it, in group 8.
 	$html = pg_contact_form_group_cells($groups, array('3' => array('in' => true, 'opt_in' => false), '8' => array('in' => true, 'opt_in' => true)));
-	pg_assert_contains('name="contact_group_3" id="contact_group_3" value="1" class="collapse-switcher" checked="checked" data-bs-target=', $html, 'member ticked');
-	pg_assert_contains('name="contact_group_opt_in_3" id="contact_group_opt_in_3" value="1" class=""', $html, 'opted out');
-	pg_assert_contains('name="contact_group_8" id="contact_group_8" value="1" class="collapse-switcher" checked="checked"/>', $html, 'plain group ticked');
+	pg_assert_contains('name="contact_group_3" id="contact_group_3" value="1" checked="checked" />', $html, 'member ticked');
+	pg_assert_contains('data-pg-contact-group-opt-in>', $html, 'the opt-in row shows under a chosen group');
+	pg_assert_contains('name="contact_group_opt_in_3" id="contact_group_opt_in_3" value="1" />', $html, 'opted out');
+	pg_assert_contains('name="contact_group_8" id="contact_group_8" value="1" checked="checked" />', $html, 'plain group ticked');
 }
 
 function test_contact_form_screens_use_the_shared_form()
@@ -329,7 +332,7 @@ function test_contact_form_markup_fixes()
 	$form = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/contact_form.php');
 
 	pg_assert_contains("file_input_name: 'file_id',", (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/pg_contact_photo.js'), 'both screens post the picked picture as file_id');
-	pg_assert_contains('<textarea name="description" id="description" class="form-control" rows="6">', $form, 'a six-line notes box without type');
+	pg_assert_contains('<textarea name="description" id="description" class="pg-input" rows="6">', $form, 'a six-line notes box without type');
 	pg_assert_contains('data-inputmask-allowminus="false"', $form, 'the rate box takes no minus');
 	pg_assert_contains('pg_format_number(AFFILIATE_DEFAULT_COMMISSION_RATE, 2)', $form, 'the default rate in the panel\'s number format');
 	pg_assert_contains("lang('Job Title')", $form, 'the work title is a job title');

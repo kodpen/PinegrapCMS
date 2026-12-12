@@ -256,6 +256,12 @@ function pg_contact_form_mark_invalid($html, $field)
     }
 
     return preg_replace_callback('/<(input|select|textarea)\s[^>]*\bid="' . preg_quote($field, '/') . '"[^>]*>/', function ($match) {
+        // A box inside a .pg-input wrapper has no class of its own: it gets
+        // one, and the wrapper shows the mark through aria-invalid.
+        if (!preg_match('/\sclass="/', $match[0])) {
+            return preg_replace('/^<(input|select|textarea)\s/', '<$1 class="is-invalid" ', $match[0], 1);
+        }
+
         return preg_replace('/\bclass="([^"]*)"/', 'class="$1 is-invalid"', $match[0], 1);
     }, $html, 1);
 }
@@ -568,7 +574,7 @@ function pg_contact_form_name_card($values, $reach_html)
     }
 
     return '
-                            <div class="card mb-7">
+                            <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Name and contact details') . '</h2>
                                 <div class="card-body">
                                     <div class="row">' .
@@ -812,7 +818,7 @@ function pg_contact_form_picture_card($values, $avatar = '', $photo = null)
     // is printed once per request.
     return pg_editor_bridge_script()
         . (function_exists('_pg_lightbox_assets_once') ? _pg_lightbox_assets_once() : '') . '
-                                <section class="card mb-7 pg-pics pg-pics-single' . ($empty ? ' is-none' : '') . '" id="pg_contact_photo" aria-labelledby="pg_contact_photo_title" data-pg-labels="' . h(encode_json(pg_contact_form_photo_labels())) . '">
+                                <section class="card pg-card mb-7 pg-pics pg-pics-single' . ($empty ? ' is-none' : '') . '" id="pg_contact_photo" aria-labelledby="pg_contact_photo_title" data-pg-labels="' . h(encode_json(pg_contact_form_photo_labels())) . '">
                                     <div class="card-body">
                                         <div class="pg-pics-head">
                                             <h2 class="pg-title-section" id="pg_contact_photo_title">' . h(lang('Picture')) . '</h2>
@@ -900,9 +906,32 @@ function pg_contact_form_text_field($values, $name, $label, $maxlength, $keyboar
 {
     return '
                                         <div class="' . $column . ' my-3">
-                                            <label for="' . $name . '" class="form-label">' . $label . '</label>
-                                            <input value="' . pg_contact_form_value($values, $name) . '" type="text" name="' . $name . '" id="' . $name . '" class="form-control" maxlength="' . (int) $maxlength . '"' . pg_contact_form_keyboard_attributes($keyboard) . ' />
+                                            <label for="' . $name . '" class="form-label pg-field-label">' . $label . '</label>
+                                            <input value="' . pg_contact_form_value($values, $name) . '" type="text" name="' . $name . '" id="' . $name . '" class="pg-input" maxlength="' . (int) $maxlength . '"' . pg_contact_form_keyboard_attributes($keyboard) . ' />
                                         </div>';
+}
+
+/**
+ * The address of the home or the work group: two address lines the whole
+ * row, then city, state, zip code and country two by two on a phone, in
+ * one row of quarters from md up, two by two again from xl where the group
+ * takes half the card. The labels do not repeat the group's name.
+ *
+ * @param array  $values The stored contact (raw values), array() for a new one
+ * @param string $kind   'home' or 'business', the columns' prefix
+ * @return string
+ */
+function pg_contact_form_address_fields($values, $kind)
+{
+    $quarter = 'col-6 md:col-3 xl:col-6';
+
+    return
+        pg_contact_form_text_field($values, $kind . '_address_1', lang('Address 1'), 50) .
+        pg_contact_form_text_field($values, $kind . '_address_2', lang('Address 2'), 50) .
+        pg_contact_form_text_field($values, $kind . '_city', lang('City'), 50, '', $quarter) .
+        pg_contact_form_text_field($values, $kind . '_state', lang('State'), 50, '', $quarter) .
+        pg_contact_form_text_field($values, $kind . '_zip_code', lang('Zip Code'), 10, '', $quarter) .
+        pg_contact_form_text_field($values, $kind . '_country', lang('Country'), 50, '', $quarter);
 }
 
 /**
@@ -924,13 +953,13 @@ function pg_contact_form_lead_source_field($values, $sources)
         $options .= '<option value="' . h($option['value']) . '"' . (($option['value'] === $current) ? ' selected="selected"' : '') . '>' . h($option['label']) . '</option>';
 
         if ($option['kept']) {
-            $hint = '<div class="form-text">' . lang('The stored value is not one of the referral sources; it is kept until another one is chosen.') . '</div>';
+            $hint = '<div class="form-text pg-field-help">' . lang('The stored value is not one of the referral sources; it is kept until another one is chosen.') . '</div>';
         }
     }
 
     return '<div class="col-12 pg-field-span-6 my-5">
-                                            <label for="lead_source" class="form-label">' . lang('Lead Source') . '</label>
-                                            <select name="lead_source" id="lead_source" class="form-control">' . $options . '</select>' . $hint . '
+                                            <label for="lead_source" class="form-label pg-field-label">' . lang('Lead Source') . '</label>
+                                            <select name="lead_source" id="lead_source" class="pg-input">' . $options . '</select>' . $hint . '
                                         </div>';
 }
 
@@ -938,9 +967,11 @@ function pg_contact_form_lead_source_field($values, $sources)
  * The work, home, contact group, notes and membership cards.
  *
  * Home and work are one card with a group each, side by side on a wide
- * screen, home first as most contacts are people: the address, the phone and fax, and for work the company, job
- * title and tax fields; the department, office location, website and what
- * the screen adds ($work_extra) are folded. The groups are a list that can
+ * screen, home first as most contacts are people: the address and the
+ * phone, and for work the company, job title and tax fields. The home fax
+ * is a fold of its own; the work fax, department, office location, website
+ * and what the screen adds ($work_extra) are folded together. A fold that
+ * holds a value opens by itself. The groups are a list that can
  * be searched (pg_contact_form_groups_card()). Membership and the affiliate
  * fields, which few contacts have, are folded in the last card.
  *
@@ -957,69 +988,61 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
     $output_work =
         pg_contact_form_text_field($values, 'company', lang('Company'), 50, '', 'col-12 md:col-6') .
         pg_contact_form_text_field($values, 'title', lang('Job Title'), 50, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'business_address_1', lang('Business Address') . ' 1', 50) .
-        pg_contact_form_text_field($values, 'business_address_2', lang('Business Address') . ' 2', 50) .
-        pg_contact_form_text_field($values, 'business_city', lang('Business City'), 50, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'business_state', lang('Business State'), 50, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'business_zip_code', lang('Business Zip Code'), 10, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'business_country', lang('Business Country'), 50, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'business_phone', lang('Business Phone'), 50, 'tel', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'business_fax', lang('Business Fax'), 50, 'tel', 'col-12 md:col-6') . '
+        pg_contact_form_address_fields($values, 'business') .
+        pg_contact_form_text_field($values, 'business_phone', lang('Phone'), 50, 'tel', 'col-12 md:col-6') . '
                                                 <div class="col-12 md:col-6 my-3">
-                                                    <label for="tax_number" class="form-label">VKN / TCKN</label>
-                                                    <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="form-control" maxlength="11" inputmode="numeric" aria-describedby="tax_number_hint" />
-                                                    <div class="form-text" id="tax_number_hint">' . lang('11-digit TCKN for individuals, 10-digit VKN for companies.') . '</div>
+                                                    <label for="tax_number" class="form-label pg-field-label">VKN / TCKN</label>
+                                                    <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="pg-input" maxlength="11" inputmode="numeric" aria-describedby="tax_number_hint" />
+                                                    <div class="pg-field-help" id="tax_number_hint">' . lang('11-digit TCKN for individuals, 10-digit VKN for companies.') . '</div>
                                                 </div>
                                                 <div class="col-12 md:col-6 my-3">
-                                                    <label for="tax_office" class="form-label">' . lang('Tax Office') . '</label>
-                                                    <input value="' . pg_contact_form_value($values, 'tax_office') . '" type="text" name="tax_office" id="tax_office" class="form-control" maxlength="100" />
+                                                    <label for="tax_office" class="form-label pg-field-label">' . lang('Tax Office') . '</label>
+                                                    <input value="' . pg_contact_form_value($values, 'tax_office') . '" type="text" name="tax_office" id="tax_office" class="pg-input" maxlength="100" />
                                                 </div>';
 
-    $more_work = array('department', 'office_location', 'website');
+    // The fax, which few contacts have, folds with the work group's other
+    // rarely filled fields; at home it is a fold of its own.
+    $more_work = array('department', 'office_location', 'website', 'business_fax');
     $output_more_work =
         pg_contact_form_text_field($values, 'department', lang('Department'), 50) .
         pg_contact_form_text_field($values, 'office_location', lang('Office Location'), 50) .
         pg_contact_form_text_field($values, 'website', lang('Website'), 255, 'url') .
+        pg_contact_form_text_field($values, 'business_fax', lang('Fax'), 50, 'tel', 'col-12 pg-field-span-6') .
         $work_extra;
 
     $output_home =
-        pg_contact_form_text_field($values, 'home_address_1', lang('Home Address') . ' 1', 50) .
-        pg_contact_form_text_field($values, 'home_address_2', lang('Home Address') . ' 2', 50) .
-        pg_contact_form_text_field($values, 'home_city', lang('Home City'), 50, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'home_state', lang('Home State'), 50, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'home_zip_code', lang('Home Zip Code'), 10, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'home_country', lang('Home Country'), 50, '', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'home_phone', lang('Home Phone'), 50, 'tel', 'col-12 md:col-6') .
-        pg_contact_form_text_field($values, 'home_fax', lang('Home Fax'), 50, 'tel', 'col-12 md:col-6');
+        pg_contact_form_address_fields($values, 'home') .
+        pg_contact_form_text_field($values, 'home_phone', lang('Phone'), 50, 'tel', 'col-12 md:col-6');
 
     return '
-                            <div class="card mb-7">
+                            <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Home and work') . '</h2>
                                 <div class="card-body">
                                     <div class="row gx-7">
                                         <section class="col-12 xl:col-6" aria-labelledby="contact_home_label">
                                             <h3 class="pg-group-label" id="contact_home_label">' . lang('Home') . '</h3>
                                             <div class="row">' . $output_home . '
-                                            </div>
+                                            </div>' .
+                                            pg_contact_form_fold('home-fax', lang('Fax'), 'bi-printer', pg_contact_form_fold_line($values, array('home_fax'), lang('No fax number')), pg_contact_form_any_filled($values, array('home_fax')), pg_contact_form_text_field($values, 'home_fax', lang('Fax'), 50, 'tel', 'col-12 pg-field-span-6')) . '
                                         </section>
                                         <section class="col-12 xl:col-6 mt-7 xl:mt-0" aria-labelledby="contact_work_label">
                                             <h3 class="pg-group-label" id="contact_work_label">' . lang('Work') . '</h3>
                                             <div class="row">' . $output_work . '
                                             </div>' .
-                                            pg_contact_form_fold('work', lang('More work fields'), 'bi-briefcase', pg_contact_form_fold_line($values, $more_work, lang('Department, office location, website')), pg_contact_form_any_filled($values, $more_work), $output_more_work) . '
+                                            pg_contact_form_fold('work', lang('More work fields'), 'bi-briefcase', pg_contact_form_fold_line($values, $more_work, lang('Department, office location, website, fax')), pg_contact_form_any_filled($values, $more_work), $output_more_work) . '
                                         </section>
                                     </div>
                                 </div>
                             </div>
                             ' . pg_contact_form_groups_card($groups_html) . '
-                            <div class="card mb-7">
+                            <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Additional Notes') . '</h2>
                                 <div class="card-body">
                                     <div class="row">
                                         ' . pg_contact_form_lead_source_field($values, $sources) . '
                                         <div class="col-12 my-3">
-                                            <label for="description" class="form-label">' . lang('Description') . '</label>
-                                            <textarea name="description" id="description" class="form-control" rows="6">' . pg_contact_form_value($values, 'description') . '</textarea>
+                                            <label for="description" class="form-label pg-field-label">' . lang('Description') . '</label>
+                                            <textarea name="description" id="description" class="pg-input" rows="6">' . pg_contact_form_value($values, 'description') . '</textarea>
                                         </div>
                                     </div>
                                 </div>
@@ -1038,7 +1061,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
 function pg_contact_form_groups_card($groups_html)
 {
     return '
-                            <section class="card mb-7" id="contact_groups_card" aria-labelledby="contact_groups_title" data-pg-contact-groups data-pg-count-text="' . h(lang('{var:1} of {var:2} chosen')) . '">
+                            <section class="card pg-card mb-7" id="contact_groups_card" aria-labelledby="contact_groups_title" data-pg-contact-groups data-pg-count-text="' . h(lang('{var:1} of {var:2} chosen')) . '">
                                 <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-center gap-3">
                                     <h2 class="pg-title-section m-0 me-auto" id="contact_groups_title">' . lang('Contact Groups & Subscriptions') . '</h2>
                                     <span class="pg-text-meta" data-pg-contact-groups-count aria-live="polite"></span>
@@ -1206,8 +1229,8 @@ function pg_contact_form_group_states($contact_id, $contact_groups)
 }
 
 /**
- * The contact group switches, each with its opt-in switch when the group
- * has e-mail subscription on, the groups the contact is in first; each cell
+ * The contact group switches, each with its opt-in switch in a row under
+ * it when the group has e-mail subscription on, the groups the contact is in first; each cell
  * carries its name in lower case for the search (pg_contact_groups.js). A
  * group missing from $states is unticked and opted in, as on the create
  * screen.
@@ -1236,34 +1259,25 @@ function pg_contact_form_group_cells($contact_groups, $states)
             continue;
         }
 
-        $contact_group_target = '';
+        // A subscription group's opt-in is a row of the form under its
+        // switch, shown while the contact is in the group
+        // (pg_contact_groups.js); hidden, it is still posted, as before.
         $output_opt_in = '';
 
         if ($contact_group['email_subscription'] == 1) {
-            $contact_group_target = ' data-bs-target="#contact_group_opt_in_cell_' . $id . '"';
             $output_opt_in = '
-            <div class="collapse popover  fade bs-popover-bottom p-0 mb-3" id="contact_group_opt_in_cell_' . $id . '">
-                <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(45px, 0px);"></div>
-                <div class="popover-body py-0">
-                    <div class="row">
-                        <div class="col-12 my-3">
-                            <div class="form-field">
-                                <div class="switch"><input type="checkbox" name="contact_group_opt_in_' . $id . '" id="contact_group_opt_in_' . $id . '" value="1"' . ($state['opt_in'] ? ' checked="checked"' : '') . ' class="" /></div>
-                                <label class="" for="contact_group_opt_in_' . $id . '"> ' . lang('Opt-In Status') . '</label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <div class="d-flex align-items-center gap-3 mt-3 ps-12" data-pg-contact-group-opt-in' . ($state['in'] ? '' : ' hidden') . '>
+                <input type="checkbox" class="pg-switch" name="contact_group_opt_in_' . $id . '" id="contact_group_opt_in_' . $id . '" value="1"' . ($state['opt_in'] ? ' checked="checked"' : '') . ' />
+                <label class="pg-text-2" for="contact_group_opt_in_' . $id . '">' . lang('Opted in to its e-mails') . '</label>
             </div>';
         }
 
         $cell =
         '<div class="col-12 md:col-6 xl:col-4 my-3" data-pg-contact-group="' . h(function_exists('mb_strtolower') ? mb_strtolower((string) $contact_group['name'], 'UTF-8') : strtolower((string) $contact_group['name'])) . '">
-            <div class="form-field">
-                <div class="switch"><input type="checkbox" name="contact_group_' . $id . '" id="contact_group_' . $id . '" value="1" class="collapse-switcher"' . ($state['in'] ? ' checked="checked"' : '') . $contact_group_target . '/></div>
-                <label class="" for="contact_group_' . $id . '"> ' . h($contact_group['name']) . '</label>
-            </div>
-            ' . $output_opt_in . '
+            <div class="d-flex align-items-center gap-3">
+                <input type="checkbox" class="pg-switch" name="contact_group_' . $id . '" id="contact_group_' . $id . '" value="1"' . ($state['in'] ? ' checked="checked"' : '') . ' />
+                <label class="pg-text-2" for="contact_group_' . $id . '">' . h($contact_group['name']) . '</label>
+            </div>' . $output_opt_in . '
         </div>';
 
         // The chosen groups come first, so the edit screen shows what the
@@ -1280,9 +1294,9 @@ function pg_contact_form_group_cells($contact_groups, $states)
     if ($output_by_rule !== '') {
         $output .= '
         <div class="col-12 my-3">
-            <div class="form-label" id="contact_groups_by_rule_label">' . lang('Members by rule') . '</div>
+            <div class="form-label pg-field-label" id="contact_groups_by_rule_label">' . lang('Members by rule') . '</div>
             <ul class="list-unstyled d-flex flex-wrap gap-2 m-0" aria-labelledby="contact_groups_by_rule_label">' . $output_by_rule . '</ul>
-            <div class="form-text">' . lang('The rules of these groups decide who is in them; they are not changed here.') . '</div>
+            <div class="pg-field-help">' . lang('The rules of these groups decide who is in them; they are not changed here.') . '</div>
         </div>';
     }
 

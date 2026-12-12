@@ -238,16 +238,16 @@ if (!$_POST) {
     // it, else a note; posted back unchanged either way.
     $output_parasut = (ENABLE_PARASUT ? ($parasut_contact_id ? '
                                         <div class="col-12 pg-field-span-4 my-3">
-                                            <label for="parasut_contact_id" class="form-label fg-secondary small">' . lang('Parasut Contact ID') . '</label>
-                                            <div class="input-group">
-                                                <input value="' . $parasut_contact_id . '" type="text" name="parasut_contact_id" id="parasut_contact_id" aria-describedby="parasut_contact_id_hint" class="form-control form-control-sm font-monospace fg-secondary" />
-                                                <span class="input-group-text small fg-secondary" aria-hidden="true"><i class="bi bi-link-45deg"></i></span>
-                                            </div>
-                                            <div class="form-text fg-secondary" id="parasut_contact_id_hint">' . lang('Set automatically when the first invoice is created.') . '</div>
+                                            <label for="parasut_contact_id" class="form-label pg-field-label">' . lang('Parasut Contact ID') . '</label>
+                                            <span class="pg-input pg-input-sm">
+                                                <input value="' . $parasut_contact_id . '" type="text" name="parasut_contact_id" id="parasut_contact_id" aria-describedby="parasut_contact_id_hint" class="font-monospace" />
+                                                <span class="pg-input-end" aria-hidden="true"><i class="bi bi-link-45deg"></i></span>
+                                            </span>
+                                            <div class="pg-field-help" id="parasut_contact_id_hint">' . lang('Set automatically when the first invoice is created.') . '</div>
                                         </div>' : '
                                         <div class="col-12 md:col-4 my-3">
                                             <input type="hidden" name="parasut_contact_id" value="" />
-                                            <div class="form-text fg-secondary"><i class="bi bi-info-circle me-1"></i>' . lang('Parasut Contact ID will be set automatically when the first invoice is created.') . '</div>
+                                            <div class="pg-field-help"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . lang('Parasut Contact ID will be set automatically when the first invoice is created.') . '</div>
                                         </div>') : '<input type="hidden" name="parasut_contact_id" value="' . $parasut_contact_id . '" />');
 
     $email_address = h($row['email_address']);
@@ -281,16 +281,16 @@ if (!$_POST) {
                     ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
                         pg_contact_form_name_card($row, '
                                         <div class="col-12 md:col-6 my-3">
-                                            <label for="email_address" class="form-label">' . lang('Email') . '</label>
-                                            <div class="input-group">
-                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" class="form-control" maxlength="100" inputmode="email" data-inputmask-alias="email" />
-                                                <a class="btn btn-solid theme-primary" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="material-icons" aria-hidden="true">email</span></a>
-                                            </div>
+                                            <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
+                                            <span class="pg-input">
+                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email" data-inputmask-alias="email" />
+                                                <a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>
+                                            </span>
                                         </div>
-                                        <div class="col-12 my-1">
-                                            <div class="form-field">
-                                                <div class="switch"><input class="" type="checkbox" id="opt_in" name="opt_in" value="1"' . ($row['opt_in'] ? ' checked="checked"' : '') . '></div>
-                                                <label class="" for="opt_in">' . lang('Opt-In Status') . '</label>
+                                        <div class="col-12 my-3">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1"' . ($row['opt_in'] ? ' checked="checked"' : '') . '>
+                                                <label class="pg-text-2" for="opt_in">' . lang('Opt-In Status') . '</label>
                                             </div>
                                         </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])))
                             . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, pg_contact_form_group_states($id, $contact_groups), $sent)))
@@ -298,7 +298,7 @@ if (!$_POST) {
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
                             . pg_feedback_contact_card($id, $row),
                         pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . '
-                                <div class="card mb-7">
+                                <div class="card pg-card mb-7">
                                     <h2 class="card-header bg-reset border-0 pg-title-section">
                                         ' . lang('Connected Account of this Contact') . '
                                     </h2>
