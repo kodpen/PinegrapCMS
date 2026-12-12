@@ -12,6 +12,7 @@ module: signin
 - `membership_confirmation.php` told a signed-out visitor "you are now logged in" with empty Email and Username lines, and printed the confirmation page of a membership folder without its access check. A signed-out visitor now goes to the membership entrance, `send_to` kept (`pg_membership_confirmation_entrance_path()`).
 - Contact edit, Membership Access row: past the expiration date the line reads "M100, ended on <date>" with an amber "Ended" pill; the last day still counts (`pg_contact_form_membership_state()`).
 - The staff notice to the Membership e-mail address is titled "Membership Confirmation", no longer "Registration Confirmation".
+- An expired membership is still activated, but the confirmation screen and the staff notice now say the membership ended on its date and member pages stay closed until renewal: `membership-expired-activation.md` (#15178).
 
 ## What read clean?
 - The warning's once-per-date mark, the duplicate-address skip, the permanent-failure mark (a PHP mail() transport failure counts as permanent: `core/mail-queue-permanent-errors.md`).
@@ -20,5 +21,4 @@ module: signin
 
 ## What was left, and why?
 - A recurring profile's disabled-mail job has the same `REQUEST_URL` fatal: issue #15168 (outside this area).
-- An expired membership can still be activated (`pg_member_activate()` never reads the date): a product question, already noted by the entrance hunt.
 - The warning job mails its page even when that page is in the Recycle Bin; whether a trashed page should stop the warning is a behaviour call.

@@ -1058,7 +1058,8 @@ function pg_contact_form_groups_card($groups_html)
  * The Membership Access row's line and pill: the member id, and when the
  * expiration date has passed, the date it ended with an Ended pill. The
  * date is read as the form shows it (the site's format, or as typed after a
- * refused save); the last day still counts. Pure but for lang().
+ * refused save); the last day still counts (pg_membership_ended()). Pure
+ * but for lang().
  *
  * @param array  $values the form's values (member_id, expiration_date)
  * @param string $today  the site's date, Y-m-d
@@ -1073,9 +1074,8 @@ function pg_contact_form_membership_state($values, $today)
     }
 
     $shown = trim((string) ($values['expiration_date'] ?? ''));
-    $iso = pg_date_input_iso($shown);
 
-    if (($iso !== '') && ($iso < (string) $today)) {
+    if (pg_membership_ended($shown, $today)) {
         return array(
             'line' => lang(array('string' => '{var:1}, ended on {var:2}', 'vars' => array($member_id, $shown))),
             'pill' => array(lang('Ended'), 'pg-tone-amber'));

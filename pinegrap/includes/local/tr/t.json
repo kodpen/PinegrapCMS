@@ -2218,6 +2218,7 @@
     "The account is connected to Microsoft": "Hesap Microsoft'a bağlı",
     "The account is kept on the provider's page of Connections.": "Hesap, Bağlantılar'daki sağlayıcı sayfasında tutulur.",
     "The account is not complete, so e-mail goes through SMTP.": "Hesap bilgileri eksik; bu yüzden e-postalar SMTP üzerinden gidiyor.",
+    "The account is open, but its membership ended on {var:1}. Member pages stay closed until the membership is renewed.": "Hesap açıldı, ancak üyeliği {var:1} tarihinde sona erdi. Üyelik yenilenene kadar üye sayfaları kapalı kalır.",
     "The account is opened with the email the form asks for and the visitor is signed in. A next page with a Form Item View widget can show the sign-in details (the \"the form just opened an account\" condition).": "Hesap, formun istediği e-postayla açılır ve ziyaretçinin oturumu açılır. Sonraki sayfadaki Form Öğesi Görünümü widget'ı giriş bilgilerini gösterebilir (\"Form ziyaretçi için az önce bir hesap açtı\" koşulu).",
     "The account keeps as many passkeys as it may": "Hesapta olabilecek en fazla geçiş anahtarı var",
     "The account may only read this property, so the sitemap was not submitted.": "Hesap bu mülkü yalnız okuyabiliyor, bu yüzden site haritası gönderilmedi.",
