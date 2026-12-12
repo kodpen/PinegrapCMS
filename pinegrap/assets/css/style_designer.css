@@ -9033,7 +9033,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-main:disabled { opacity: .45; box-shadow: none; }
 .sd-publish-link { margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--sdp-ac); font-weight: 600; font-size: 11.5px; }
 .sd-publish-link:hover { text-decoration: underline; }
-.sd-publish-sheet button:focus-visible { outline: 2px solid var(--sdp-ac); outline-offset: 1px; }
+.sd-publish-sheet button:focus-visible, .sd-publish-sheet a:focus-visible { outline: 2px solid var(--sdp-ac); outline-offset: 1px; }
 /* "Going on the site" and its cards. */
 .sd-publish-sec { display: flex; align-items: center; gap: 8px; margin: 6px 2px 7px; font-size: 11.5px; font-weight: 600; color: var(--sdp-mu); }
 .sd-publish-sec em { font-style: normal; font-weight: 700; font-size: 10.5px; color: var(--sdp-lb); background: var(--sdp-rz2); border-radius: 6px; padding: 0 6px; }
