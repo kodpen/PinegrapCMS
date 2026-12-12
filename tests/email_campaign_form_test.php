@@ -169,6 +169,40 @@ function test_email_campaign_create_refuses_on_the_form()
 	pg_assert_contains('validate_token_field();', $add, 'the token check stays');
 }
 
+// Edit Campaign draws a refused save again with what was posted, as New
+// campaign does: the bare error page lost every typed change.
+function test_email_campaign_edit_refuses_on_the_form()
+{
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+
+	pg_assert_false(strpos($edit, 'output_error(pg_email_campaign_field_errors_html(') !== false, 'no bare error page for a refused field');
+	pg_assert_false(strpos($edit, 'output_error(h($test_check[\'error\'])') !== false, 'no bare error page for a refused test address');
+	pg_assert_contains('pg_email_campaign_refusals_alert($refusals)', $edit, 'the refusals are shown above the form');
+	pg_assert_contains('if (!$_POST || $refusals) {', $edit, 'a refused save draws the form');
+	pg_assert_true(strpos($edit, '$refusals = $field_errors;') < strpos($edit, 'if (!$_POST || $refusals) {'), 'the checks run before the form is drawn');
+
+	// What was posted is what the form shows again.
+	foreach (array(
+		"\$subject = pg_email_campaign_posted_text(\$_POST, 'subject');",
+		"\$body = \$_POST['body'];",
+		"\$from_name = \$_POST['from_name'];",
+		"\$from_email_address = pg_email_campaign_posted_text(\$_POST, 'from_email_address');",
+		"\$reply_email_address = pg_email_campaign_posted_text(\$_POST, 'reply_email_address');",
+		"\$bcc_email_address = pg_email_campaign_posted_text(\$_POST, 'bcc_email_address');",
+		"\$content['html'] = pg_email_campaign_posted_text(\$_POST, 'html_body');",
+	) as $kept) {
+		pg_assert_contains($kept, $edit, 'kept on a refusal: ' . $kept);
+	}
+
+	pg_assert_contains("'addresses' => \$refusals ? pg_email_campaign_posted_text(\$_POST, 'test_addresses') : '',", $edit, 'a refused test address is shown again');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+	$card = pg_campaign_content_card(array('mode' => 'edit', 'kind' => 'text', 'test' => array('own' => 'me@example.test', 'addresses' => 'a@x, "b')));
+	pg_assert_contains('id="test_addresses" value="a@x, &quot;b"', $card, 'the test field holds the typed addresses, escaped');
+
+	pg_assert_contains('validate_token_field();', $edit, 'the token check stays');
+}
+
 // New campaign stores the campaign paused and opens Edit Campaign (#10085,
 // owner poll 116): nothing goes out before the sender sets Ready to Send.
 function test_email_campaign_create_stores_it_paused()
@@ -220,7 +254,7 @@ function test_edit_email_campaign_start_time_is_checked()
 	pg_assert_true(strpos($edit, "prepare_form_data_for_input(\$_POST['start_time']") === false, 'the raw posted text is never written');
 
 	$check = strpos($edit, "\$field_errors['start_time']");
-	$refuse = strpos($edit, 'output_error(pg_email_campaign_field_errors_html($field_errors));');
+	$refuse = strpos($edit, '$refusals = $field_errors;');
 	pg_assert_true(($check !== false) && ($refuse !== false) && ($check < $refuse), 'the send time is checked before the refusal');
 }
 

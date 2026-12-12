@@ -460,25 +460,7 @@ function pg_email_campaign_allowed_value($kind, $value)
 }
 
 /**
- * The field problems as one error text for the screen, each problem on its
- * own line, with a way back to the form.
- *
- * @param array $errors  pg_email_campaign_field_errors()
- * @return string HTML
- */
-function pg_email_campaign_field_errors_html($errors)
-{
-    $items = '';
-
-    foreach ($errors as $message) {
-        $items .= '<li>' . h($message) . '</li>';
-    }
-
-    return lang('Correct these fields and save again:') . '<ul class="mb-0">' . $items . '</ul> <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.';
-}
-
-/**
- * The refusals of New campaign, listed above the form that is drawn again
+ * The refusals of New campaign and Edit Campaign, listed above the form that is drawn again
  * with what was posted; '' when there is none.
  *
  * @param array $errors  Messages (already translated), keyed by field

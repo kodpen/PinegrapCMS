@@ -55,8 +55,107 @@ if ($user['role'] == 3) {
     }
 }
 
-// if form has not been submitted yet
-if (!$_POST) {
+// A save is checked before anything is drawn or stored: a refused one draws
+// the form again with what was posted and the refusals above it, as New
+// campaign does, and stores nothing.
+$refusals = array();
+
+if ($_POST) {
+        validate_token_field();
+
+        // The sender name, body and return address are text: one posted as an
+        // array (from_name[]=x) ended in a fatal error, a missing send_to in
+        // warnings. The sender name goes into the From header, so it is trimmed
+        // like the subject and the addresses.
+        $_POST['from_name'] = trim(pg_email_campaign_posted_text($_POST, 'from_name'));
+        $_POST['body'] = pg_email_campaign_posted_text($_POST, 'body');
+        $_POST['send_to'] = pg_email_campaign_posted_text($_POST, 'send_to');
+    
+        // check if the e-mail campaign is complete
+        $query =
+            "SELECT
+                type,
+                status,
+                subject,
+                format,
+                page_id
+            FROM email_campaigns
+            WHERE id = ?";
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
+        $row = mysqli_fetch_assoc($result);
+    
+        $type = $row['type'];
+        $status = $row['status'];
+        $subject = $row['subject'];
+        $format = $row['format'];
+        $body_kind = pg_campaign_content_kind($format, $row['page_id']);
+    
+        // if the e-mail campaign is complete, then output error
+        if ($status == 'complete') {
+            output_error(lang('You may not edit a completed campaign.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        // The status is one the form offers ('complete' is set only by sending),
+        // and the subject and addresses are checked as on create. BCC is drawn
+        // only for an automatic campaign.
+        $new_status = pg_email_campaign_allowed_value('status', $_POST['status'] ?? null);
+        $new_purpose = pg_email_campaign_allowed_value('purpose', $_POST['purpose'] ?? null);
+
+        $checked_fields = array(
+            'subject' => $_POST['subject'] ?? '',
+            'from_email_address' => $_POST['from_email_address'] ?? '',
+            'reply_email_address' => $_POST['reply_email_address'] ?? '',
+        );
+
+        if ($type == 'automatic') {
+            $checked_fields['bcc_email_address'] = $_POST['bcc_email_address'] ?? '';
+        }
+
+        $field_errors = pg_email_campaign_field_errors($checked_fields);
+
+        if ($new_status === null) {
+            $field_errors['status'] = lang('Select a status.');
+        }
+
+        if ($new_purpose === null) {
+            $field_errors['purpose'] = lang('Select a purpose.');
+        }
+
+        // The send time field is drawn only while the campaign job is on; without
+        // it the stored start time is kept. A text that is not a date and time
+        // was stored as the zero date, which the campaign job reads as due at
+        // once, so it is refused with the other fields.
+        $start_time_check = null;
+
+        if (isset($_POST['start_time']) && is_string($_POST['start_time'])) {
+            $start_time_check = pg_email_campaign_start_time($_POST['start_time']);
+
+            if ($start_time_check['error'] !== '') {
+                $field_errors['start_time'] = $start_time_check['error'];
+            }
+        }
+
+        $refusals = $field_errors;
+
+        // "Send a test to me": the addresses are checked before anything is
+        // saved; the test goes out once the campaign is saved, with the body as
+        // stored.
+        $send_test = !empty($_POST['send_test']) && ($type == 'manual');
+        $test_addresses = array();
+
+        if ($send_test) {
+            $test_check = pg_campaign_test_addresses(pg_email_campaign_posted_text($_POST, 'test_addresses'), (string) $user['email_address']);
+
+            if ($test_check['error'] !== '') {
+                $refusals['test_addresses'] = $test_check['error'];
+            }
+
+            $test_addresses = $test_check['addresses'];
+        }
+}
+
+// if form has not been submitted yet, or its save was refused
+if (!$_POST || $refusals) {
     // get e-mail campaign information
     $query = 
         "SELECT 
@@ -123,6 +222,34 @@ if (!$_POST) {
     
     // A completed campaign is shown with its values as text.
     $readonly = ($status == 'complete');
+
+    // A refused save shows what was posted, not what is stored. The status
+    // and purpose only when they are ones the form offers.
+    $typed_start_time = null;
+
+    if ($refusals) {
+        $subject = pg_email_campaign_posted_text($_POST, 'subject');
+        $body = $_POST['body'];
+        $from_name = $_POST['from_name'];
+        $from_email_address = pg_email_campaign_posted_text($_POST, 'from_email_address');
+        $reply_email_address = pg_email_campaign_posted_text($_POST, 'reply_email_address');
+
+        if ($type == 'automatic') {
+            $bcc_email_address = pg_email_campaign_posted_text($_POST, 'bcc_email_address');
+        }
+
+        if ($new_status !== null) {
+            $status = $new_status;
+        }
+
+        if ($new_purpose !== null) {
+            $purpose = $new_purpose;
+        }
+
+        if ($start_time_check !== null) {
+            $typed_start_time = pg_email_campaign_posted_text($_POST, 'start_time');
+        }
+    }
 
     // if the e-mail campaign is not complete, then prepare information for editing
     if (!$readonly) {
@@ -288,6 +415,10 @@ if (!$_POST) {
         $content['text'] = $body;
     } elseif ($content['kind'] === 'html') {
         $content['html'] = pg_campaign_content_without_footer($body);
+
+        if ($refusals) {
+            $content['html'] = pg_email_campaign_posted_text($_POST, 'html_body');
+        }
     } else {
         $design_result = db_q("SELECT page_id, page_name, page_folder, page_style, page_timestamp FROM page WHERE page_id = ?", array((string) (int) $page_id)) or output_error('Query failed.');
         $design = mysqli_fetch_assoc($design_result);
@@ -306,6 +437,8 @@ if (!$_POST) {
     if (!$readonly && ($type == 'manual')) {
         $content['test'] = array(
             'own'     => (string) $user['email_address'],
+            // A refused test address is shown as it was typed.
+            'addresses' => $refusals ? pg_email_campaign_posted_text($_POST, 'test_addresses') : '',
             'samples' => ($format == 'html') ? pg_campaign_test_sample_photos($body) : 0,
         );
     }
@@ -421,7 +554,7 @@ if (!$_POST) {
         )
     ) . '
 <main id="content" class="container-fluid">
-                ' . $edit_liveform->get_warnings() . $edit_liveform->output_notices() . '
+                ' . $edit_liveform->get_warnings() . $edit_liveform->output_notices() . pg_email_campaign_refusals_alert($refusals) . '
                 ' . $output_button_bar . '
                 ' . $output_form_start . '
                 ' . pg_email_campaign_layout(
@@ -448,7 +581,7 @@ if (!$_POST) {
                         <div class="col-12 my-3">
                             <p class="small fg-secondary mb-0">' . lang(array('string'=>'Created {var:1} by {var:2}.','vars'=>array( get_relative_time(array('timestamp' => $created_timestamp)),h($creator_username) ))) . '</p>
                         </div>'
-                    ) . pg_email_campaign_schedule_card($start_time, $readonly) . pg_email_campaign_purpose_card($purpose, $readonly),
+                    ) . pg_email_campaign_schedule_card($start_time, $readonly, null, $typed_start_time) . pg_email_campaign_purpose_card($purpose, $readonly),
                     $output_buttons
                 ) . '
                 ' . $output_form_end . '
@@ -459,99 +592,6 @@ if (!$_POST) {
     
 // else form has been submitted
 } else {
-    validate_token_field();
-
-    // The sender name, body and return address are text: one posted as an
-    // array (from_name[]=x) ended in a fatal error, a missing send_to in
-    // warnings. The sender name goes into the From header, so it is trimmed
-    // like the subject and the addresses.
-    $_POST['from_name'] = trim(pg_email_campaign_posted_text($_POST, 'from_name'));
-    $_POST['body'] = pg_email_campaign_posted_text($_POST, 'body');
-    $_POST['send_to'] = pg_email_campaign_posted_text($_POST, 'send_to');
-    
-    // check if the e-mail campaign is complete
-    $query =
-        "SELECT
-            type,
-            status,
-            subject,
-            format,
-            page_id
-        FROM email_campaigns
-        WHERE id = ?";
-    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    
-    $type = $row['type'];
-    $status = $row['status'];
-    $subject = $row['subject'];
-    $format = $row['format'];
-    $body_kind = pg_campaign_content_kind($format, $row['page_id']);
-    
-    // if the e-mail campaign is complete, then output error
-    if ($status == 'complete') {
-        output_error(lang('You may not edit a completed campaign.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-    }
-
-    // The status is one the form offers ('complete' is set only by sending),
-    // and the subject and addresses are checked as on create. BCC is drawn
-    // only for an automatic campaign.
-    $new_status = pg_email_campaign_allowed_value('status', $_POST['status'] ?? null);
-    $new_purpose = pg_email_campaign_allowed_value('purpose', $_POST['purpose'] ?? null);
-
-    $checked_fields = array(
-        'subject' => $_POST['subject'] ?? '',
-        'from_email_address' => $_POST['from_email_address'] ?? '',
-        'reply_email_address' => $_POST['reply_email_address'] ?? '',
-    );
-
-    if ($type == 'automatic') {
-        $checked_fields['bcc_email_address'] = $_POST['bcc_email_address'] ?? '';
-    }
-
-    $field_errors = pg_email_campaign_field_errors($checked_fields);
-
-    if ($new_status === null) {
-        $field_errors['status'] = lang('Select a status.');
-    }
-
-    if ($new_purpose === null) {
-        $field_errors['purpose'] = lang('Select a purpose.');
-    }
-
-    // The send time field is drawn only while the campaign job is on; without
-    // it the stored start time is kept. A text that is not a date and time
-    // was stored as the zero date, which the campaign job reads as due at
-    // once, so it is refused with the other fields.
-    $start_time_check = null;
-
-    if (isset($_POST['start_time']) && is_string($_POST['start_time'])) {
-        $start_time_check = pg_email_campaign_start_time($_POST['start_time']);
-
-        if ($start_time_check['error'] !== '') {
-            $field_errors['start_time'] = $start_time_check['error'];
-        }
-    }
-
-    if ($field_errors) {
-        output_error(pg_email_campaign_field_errors_html($field_errors));
-    }
-
-    // "Send a test to me": the addresses are checked before anything is
-    // saved; the test goes out once the campaign is saved, with the body as
-    // stored.
-    $send_test = !empty($_POST['send_test']) && ($type == 'manual');
-    $test_addresses = array();
-
-    if ($send_test) {
-        $test_check = pg_campaign_test_addresses(pg_email_campaign_posted_text($_POST, 'test_addresses'), (string) $user['email_address']);
-
-        if ($test_check['error'] !== '') {
-            output_error(h($test_check['error']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-        }
-
-        $test_addresses = $test_check['addresses'];
-    }
 
     $sql_body = "";
     $took_design = false;
