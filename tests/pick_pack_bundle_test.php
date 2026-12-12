@@ -1,0 +1,67 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a bundle line picked and packed as its components
+ * (pg_pick_pack_expand_bundles() in includes/fn/pick_pack.php): units
+ * multiplied by the bundle's units, a component also sold alone summed into
+ * one pick and pack line, and a bundle line with no component rows kept.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
+
+function test_pick_pack_bundle_components_expand_with_multiplied_units()
+{
+	$items = array(
+		array('item_id' => 7, 'product_id' => 50, 'quantity' => 2, 'ship_to_id' => 3, 'location_id' => 1, 'code' => 'BOX'),
+	);
+	$components = array(
+		7 => array(
+			array('product_id' => 11, 'quantity' => 3, 'code' => 'CUP'),
+			array('product_id' => 12, 'quantity' => 1, 'code' => 'LID'),
+		),
+	);
+	$out = pg_pick_pack_expand_bundles($items, $components);
+
+	pg_assert_same(2, count($out), 'one row per component');
+	pg_assert_same(array(11, 6, 'CUP', 3, 1), array($out[0]['product_id'], $out[0]['quantity'], $out[0]['code'], $out[0]['ship_to_id'], $out[0]['location_id']), 'component units = component quantity x bundle units, the address and location kept');
+	pg_assert_same(array(12, 2, 'LID'), array($out[1]['product_id'], $out[1]['quantity'], $out[1]['code']), 'second component');
+}
+
+function test_pick_pack_bundle_component_sold_alone_is_summed()
+{
+	$items = array(
+		array('item_id' => 1, 'product_id' => 11, 'quantity' => 1, 'ship_to_id' => 3, 'location_id' => 0, 'code' => 'CUP'),
+		array('item_id' => 2, 'product_id' => 50, 'quantity' => 2, 'ship_to_id' => 3, 'location_id' => 0, 'code' => 'BOX'),
+	);
+	$components = array(2 => array(array('product_id' => 11, 'quantity' => 2, 'code' => 'CUP')));
+	$out = pg_pick_pack_expand_bundles($items, $components);
+
+	$pick = pg_pick_list_totals($out);
+	pg_assert_same(1, count($pick), 'one pick line for the product');
+	pg_assert_same(5, $pick[0]['units'], '1 alone + 2 x 2 in the bundle');
+
+	$pack = pg_pack_lines_build($out, null);
+	pg_assert_same(1, count($pack), 'one pack line for the product');
+	pg_assert_same(5, $pack[0]['quantity'], 'every scanned unit counts toward the sum');
+}
+
+function test_pick_pack_bundle_without_component_rows_stays_itself()
+{
+	$items = array(
+		array('item_id' => 9, 'product_id' => 50, 'quantity' => 2, 'ship_to_id' => 3, 'location_id' => 0, 'code' => 'BOX'),
+	);
+	$out = pg_pick_pack_expand_bundles($items, array(4 => array(array('product_id' => 11, 'quantity' => 1))));
+
+	pg_assert_same($items, $out, 'an old order bundle line is shown as itself');
+	pg_assert_same($items, pg_pick_pack_expand_bundles($items, array()), 'no components at all');
+}

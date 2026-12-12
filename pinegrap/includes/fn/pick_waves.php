@@ -500,6 +500,39 @@ function pg_pick_wave_addresses($wave_id)
 }
 
 /**
+ * The components a sold bundle line kept (order_item_components), as pick
+ * and pack show them: each row shaped like an order line read with its
+ * product (product_id, quantity per bundle unit, product_name, catalog_id,
+ * code, short_description, image_name). Lines with no rows are left out.
+ *
+ * @param array $item_ids order_items.id
+ * @return array order_items.id => rows, in the order they were written
+ */
+function pg_pick_pack_bundle_components(array $item_ids)
+{
+    $item_ids = array_values(array_unique(array_filter(array_map('intval', $item_ids))));
+    $out = array();
+
+    if (!$item_ids || !pg_schema_has('order_item_components')) {
+        return $out;
+    }
+
+    foreach (db_items(
+        "SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity,
+            '' AS product_name, products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
+        FROM order_item_components
+        LEFT JOIN products ON products.id = order_item_components.product_id
+        WHERE order_item_components.order_item_id IN (" . implode(',', $item_ids) . ")
+        ORDER BY order_item_components.id") as $row) {
+        $item_id = (int) $row['order_item_id'];
+        unset($row['order_item_id']);
+        $out[$item_id][] = $row;
+    }
+
+    return $out;
+}
+
+/**
  * A wave's pick list: the lines of the addresses still in it, one per
  * product and location in shelf order, each with its shelf address, code,
  * name, variant options and picture.
@@ -513,7 +546,7 @@ function pg_pick_wave_lines($wave_id)
 {
     $items = db_items(
         "SELECT
-            order_items.product_id, order_items.ship_to_id, order_items.quantity,
+            order_items.id AS item_id, order_items.product_id, order_items.ship_to_id, order_items.quantity,
             order_items.product_name, orders.stock_location_id,
             products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
         FROM pick_wave_orders AS wave_row
@@ -521,6 +554,7 @@ function pg_pick_wave_lines($wave_id)
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE wave_row.wave_id = '" . (int) $wave_id . "' AND wave_row.removed_at = 0");
+    $items = pg_pick_pack_expand_bundles($items, pg_pick_pack_bundle_components(array_column($items, 'item_id')));
 
     $product_ids = array();
 

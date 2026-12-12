@@ -1,6 +1,6 @@
 ---
 name: pick-pack-hunt
-description: Bug hunt of pick and pack (2026-12-11): stale pick list after a cancel, untick place, a tick reopening a closed wave; bundles not picked as their products (#15115); what read clean
+description: Bug hunt of pick and pack (2026-12-11): stale pick list after a cancel, untick place, a tick reopening a closed wave; bundles now picked as their products (#15115); what read clean
 module: pick_waves
 ---
 
@@ -11,7 +11,7 @@ module: pick_waves
 - Tests: `tests/pick_waves_test.php` (place, the screens reading the fresh wave, the tick's guard).
 
 ## What was left?
-- #15115: a bundle is listed on the pick list and on Pack as itself, with no shelf, not as the products in it (`order_item_components`); needs a decision.
+- #15115: a bundle was listed on the pick list and on Pack as itself; now picked and packed as its components (`pick-pack-bundles.md`).
 - An address with a tracking number (label made before packing) still opens on Pack by its code: the label-first way of working, not a fault. "or pick an address" leaves it out, as built.
 
 ## What read clean?

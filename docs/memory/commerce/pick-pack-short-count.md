@@ -13,6 +13,7 @@ module: pack
 - A location's count is the shelf less the units paid, unsent orders took at completion (`includes/fn/stock_sales.php`). Writing the shelf figure made those units sellable again. Example: shelf 3, orders B and C hold 3 → count 0, not 3.
 - Architect (2026-11-24): keep asking for the shelf; write `pg_pack_count_after()` = max(0, shelf − held). Shelf below held writes 0; the short stays recorded.
 - Held = `pg_pack_held_units()` over `pg_pack_held_rows()` (one query per product): per address, `order_items.stock_taken` (the quantity when NULL; 0 for a line sold untracked, whose units never left the count) plus bundle components' `stock_taken`, of orders `complete`/`exported`, paid, placed in the last `PG_PICK_WAITING_DAYS`, at the same location (`pg_pick_location_of()`). An address with a parcel number or a shipped unit holds nothing.
+- A bundle line with component rows holds nothing itself; its components do (`pick-pack-bundles.md`).
 - The short pack's own address counts only units neither scanned (in the box) nor missing.
 
 ## What pins it?
