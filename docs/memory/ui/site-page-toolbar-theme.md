@@ -21,8 +21,7 @@ description: The editor toolbar over a site page (toolbar.php in #software_toolb
 - `get_page.php` gives `#software_toolbar` `color-scheme: light` inline. A browser paints a frame on an opaque canvas when the frame element's scheme differs from its document's root; a site in dark mode (`<html data-bs-theme="dark">`, Bootstrap 5.3's `color-scheme: dark`) passed `dark` to the element while the root is `light`, so the open bar hid the page under a grey-white layer (#2517). The root is always light, so the two now match on every site.
 
 ## How is the open or closed state remembered?
-- `frontend.src.js` (`send_toolbar_state()`) posts `update_toolbar_properties` the moment the bar opens or closes (fetch with `keepalive`, jQuery as the fallback); `get_page.php` opens the bar when the session flag is on. It was sent only on `beforeunload` with a synchronous request, which Chromium refuses during page dismissal, so the bar always opened closed on the next page (#2518). `frontend.min.js` is the hand-made twin: rebuilt with terser like the panel bundles.
-- Its Ctrl shortcuts leave AltGr alone: `ui/ctrl-shortcut-altgr.md`.
+- See `ui/site-page-toolbar-open-state.md`. Its Ctrl shortcuts leave AltGr alone: `ui/ctrl-shortcut-altgr.md`.
 
 ## How do the score figures and the button box stay readable?
 - The score's hex (`pg_seo_score_hex()`) is a fill for the ring and dots only; yellow was 1.5:1 as text. The figure carries its band (`score['band']`: success, warning, orange, danger, none): `.pg_seo_band_*` reads `--pg-sp-<band>` (seo.php: own light and dark inks; toolbar.php: the panel's `-fg-emphasis` tokens), the page bar's `.pg-pbar-band-*` reads the panel tokens. Points and weights use `--pg-sp-muted`, not the half-transparent `-faint`. #2519.

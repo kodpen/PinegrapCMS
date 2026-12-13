@@ -2188,6 +2188,34 @@ function pg_regex_replacement($text)
 }
 
 /**
+ * Whether this request ends the remembered open state of the editor toolbar
+ * over a site page ($_SESSION['software']['toolbar_enabled'], which
+ * get_page.php reads to open the bar on the next site page).
+ *
+ * Only a panel screen opened as a top-level page ends it. The open bar covers
+ * the whole site page, and its menu, page name, search and notifications all
+ * lead into the panel: the flag stayed on after every such trip, and the next
+ * visit to the site came up with the bar open over the page. The site page
+ * itself (router.php, get_page.php) keeps it, as do the bar's own frame, a
+ * panel screen in a dialog's frame and Ajax calls, whose Sec-Fetch-Dest is
+ * not "document". A browser that sends no Sec-Fetch-Dest keeps it too.
+ *
+ * @param string $script_name $_SERVER['SCRIPT_NAME'].
+ * @param string $fetch_dest  The request's Sec-Fetch-Dest header.
+ * @return bool
+ */
+function pg_site_toolbar_state_ends($script_name, $fetch_dest)
+{
+    if (strtolower(trim((string) $fetch_dest)) !== 'document') {
+        return false;
+    }
+
+    $script = basename((string) $script_name);
+
+    return !in_array($script, array('router.php', 'get_page.php', 'toolbar.php'), true);
+}
+
+/**
  * Puts markup once after a page's opening body tag, else after its html tag,
  * else at the start: the editor toolbar a member of staff sees over a site
  * page (get_page.php).

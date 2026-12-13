@@ -2656,6 +2656,11 @@ function validate_user()
     }
     // An installation that still owes its last steps: to the installer first.
     pg_require_owed_install_run($row);
+    // A panel screen opened as a page ends the site toolbar's remembered open
+    // state, or the next visit to the site comes up with the bar open.
+    if (pg_site_toolbar_state_ends($_SERVER['SCRIPT_NAME'] ?? '', $_SERVER['HTTP_SEC_FETCH_DEST'] ?? '')) {
+        $_SESSION['software']['toolbar_enabled'] = false;
+    }
     // initialize variables
     $user_id = $row['user_id'];
     $user_username = $row['user_username'];
