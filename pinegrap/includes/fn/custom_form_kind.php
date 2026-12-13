@@ -443,8 +443,9 @@ function pg_cf_rating_draw(&$tree, $map)
 /**
  * A ranking's pick lists as the one field the save writes: a text area
  * (its answer is the options in order, one per line) whose kind holds the
- * options the first pick list draws. No option rows, no default and no
- * address parameter: every place starts at the design's order. Pure.
+ * options the first pick list draws, as many rows as options. No option
+ * rows, no default and no address parameter: every place starts at the
+ * design's order. Pure.
  *
  * @param array $control one control of _pg_cf_controls(), a pick list
  * @return array
@@ -463,6 +464,8 @@ function pg_cf_ranking_control($control)
     $control['multiple'] = false;
     $control['default_value'] = '';
     $control['url_param'] = '';
+    // A line an option, so Edit Submitted Form shows the whole order.
+    $control['rows'] = max(2, min(pg_cf_ranking_max(), count($values)));
     return $control;
 }
 

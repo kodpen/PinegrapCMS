@@ -113,6 +113,8 @@ function test_custom_form_ranking_controls()
 	pg_assert_same(array(), $c['options'], 'no option rows');
 	pg_assert_same(false, $c['multiple'], 'one value');
 	pg_assert_same('', $c['default_value'], 'no default');
+	pg_assert_same(3, $c['rows'], 'Edit Submitted Form shows every place: a line an option');
+	pg_assert_same(20, pg_cf_ranking_control(array('rules' => array(), 'options' => array_fill(0, 30, array('value' => 'x')), 'rows' => 0))['rows'], 'at most the most options a ranking has');
 	pg_assert_same(array('is' => 'ranking', 'options' => array('Price', 'Speed', 'Service')), $c['rules']['kind'], 'the kind holds the options in the design\'s order');
 	pg_assert_same($c['rules']['kind'], pg_cf_kind_clean($c['rules']['kind'], $c['type']), 'the stored kind reads back unchanged');
 
