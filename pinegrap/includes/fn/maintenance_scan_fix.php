@@ -186,6 +186,21 @@ function pg_maintenance_scan_fix_summary(array $counts)
 }
 
 /**
+ * The result above the list when a run ends: teal when nothing failed,
+ * amber otherwise.
+ *
+ * @param array $counts fixed, failed, refused of the whole run
+ * @return string HTML
+ */
+function pg_maintenance_scan_fix_result_html(array $counts)
+{
+    $clean = ((int) $counts['failed'] === 0) && ((int) $counts['refused'] === 0) && ((int) $counts['fixed'] > 0);
+
+    return '<div class="pg-result mb-3"><span class="pg-icon-tile ' . ($clean ? 'pg-tone-teal' : 'pg-tone-amber') . '" aria-hidden="true"><i class="bi ' . ($clean ? 'bi-check-lg' : 'bi-exclamation-triangle') . '"></i></span>'
+        . '<div><span class="pg-result-title">' . h(pg_maintenance_scan_fix_summary($counts)) . '</span></div></div>';
+}
+
+/**
  * What a ticked line moves, for the confirm: a red line for each file that
  * goes to quarantine and for a setting that is turned off. A safe fix and
  * an Ignore move nothing.

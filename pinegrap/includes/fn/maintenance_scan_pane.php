@@ -426,7 +426,7 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
 
     if ($tickable) {
         $effects = function_exists('pg_maintenance_scan_fix_effects') ? pg_maintenance_scan_fix_effects($line) : array();
-        $box = '<input type="checkbox" class="form-check-input" id="pg_mscan_tick_' . h($slug) . '" aria-labelledby="' . h($title_id) . '"'
+        $box = '<input type="checkbox" class="check" id="pg_mscan_tick_' . h($slug) . '" aria-labelledby="' . h($title_id) . '"'
             . ($effects ? ' data-pg-mscan-effects="' . h(json_encode(array_column($effects, 'text'))) . '"' : '')
             . (($line['fix']['action'] === 'ignore') ? ' data-pg-mscan-ignore' : '')
             . (($line['fix']['action'] === 'quarantine') ? ' data-pg-mscan-moves' : '')

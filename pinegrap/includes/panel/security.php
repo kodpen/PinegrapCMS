@@ -192,9 +192,19 @@ function pg_panel_maintenance_scan_fix($request, $action)
 
     $view = pg_maintenance_scan_view((int) $user['role']);
 
+    // The line above the list counts the whole run: the rounds before this
+    // one, as the client kept them, and this one.
+    $before = (isset($request['before']) && is_array($request['before'])) ? $request['before'] : array();
+    $whole = array();
+
+    foreach ($run['counts'] as $key => $count) {
+        $whole[$key] = $count + max(0, (int) ($before[$key] ?? 0));
+    }
+
     return array(
         'status'    => 'success',
         'busy'      => false,
+        'summary'   => pg_maintenance_scan_fix_result_html($whole),
         'results'   => $run['results'],
         'counts'    => $run['counts'],
         'unchecked' => $run['unchecked'],

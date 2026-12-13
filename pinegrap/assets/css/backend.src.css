@@ -8241,6 +8241,15 @@ button.pg-job-open {
     animation: pg-health-spin 0.9s linear infinite;
   }
 }
+/* Maintenance scan, Problems row: the tick box's slot left of a line, level
+   with the line's title; a line without a box keeps the slot for its dash,
+   so the rows stay aligned. Placement only. */
+.pg-mscan-tick {
+  flex: 0 0 28px;
+  display: flex;
+  justify-content: center;
+  padding-top: 14px;
+}
 /* Whatever opens takes the whole width and lands on the next line of the same
    row. flex-basis 100% rather than a block outside the row, so the panel
    belongs to its line and cannot drift away from it. */

@@ -19,7 +19,7 @@ module: maintenance_scan_pane
 - A `.pg-seg` filter (All and each severity that has lines, with counts), client side. A row: tile and pill in the severity's tone, the place, detail, "found …".
 - Kind `none`: the `where` sentence and a quiet button: a `settings_*.php` address "Open the setting" (the dialog takes it over), else "Open its screen". A fix above the role: "An administrator can fix this.", no button.
 - A single finding keeps its own buttons (`pg_security_section_buttons()`); a grouped one names four places, "and 3 more", and "Show the 7 findings" opens the findings' own rows.
-- No tick box and no fix: MS3.
+- Tick boxes, the bar and Fix the selected: `settings-maintenance-scan-fix.md`.
 
 ## How does Scan now work?
 - `api.php` `maintenance_scan_step` (Manager and above, token; `includes/panel/security.php`): `pg_maintenance_scan_run(8)`; a done run calls `pg_cron_ran('security_scan_job')`. The answer carries head, problems, list and faces; the client draws them and asks again at once, every 3 s while busy.
@@ -30,4 +30,4 @@ module: maintenance_scan_pane
 - Updates and maintenance › Tools and Firewall and HTTPS › Security Scan are rows "Moved to Maintenance scan" with one line and the quiet "Open Maintenance scan" (`data-pg-settings`), `pg_maintenance_scan_moved_row()`; neither carries a `pgset-` id.
 - `pg_settings_legacy_anchors()`: `pgset-tools`, `pgset-scan` → `maintenance_scan`, so stored links arrive; the dashboard's, the brief's and the alert's links name the new pane.
 
-Related: docs/memory/ui/settings-maintenance-scan.md, docs/memory/waf/security-scan-section.md, docs/memory/ui/settings-maintenance-tools.md
+Related: docs/memory/ui/settings-maintenance-scan-fix.md, docs/memory/ui/settings-maintenance-scan.md, docs/memory/waf/security-scan-section.md, docs/memory/ui/settings-maintenance-tools.md
