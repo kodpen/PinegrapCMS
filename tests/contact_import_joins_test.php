@@ -6,7 +6,10 @@
  * Import Users gather the groups each new contact was put into
  * (pg_contact_import_joins_add()) and announce them once per group after
  * the file (pg_contact_import_announce_joins()), so "joined a group"
- * campaign profiles and contact_group.joined flows start for them.
+ * campaign profiles and contact_group.joined flows start for them. The
+ * platform importers' contact writer (includes/import/write_contact.php)
+ * holds its joins and the import run announces them at the end of each of
+ * its slices.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -17,6 +20,8 @@
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php');
 
 function test_contact_import_joins_gathered_per_group()
 {
@@ -61,4 +66,44 @@ function test_contact_import_joins_importers_announce()
 	$events = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 	preg_match('/^function pg_contact_import_announce_joins\(.*?^\}/ms', $events, $match);
 	pg_assert_contains('pg_announce_contact_group_members(', $match[0] ?? '', 'through the seam');
+}
+
+// The contact writer holds the joins of a slice; taking them empties the hold.
+function test_contact_import_joins_platform_writer_holds()
+{
+	pg_import_contact_joins_take();
+	pg_import_contact_joins_hold(11, array(3, 5));
+	pg_import_contact_joins_hold(12, array(3));
+	pg_import_contact_joins_hold(0, array(3));
+
+	pg_assert_same(array(3 => array(11, 12), 5 => array(11)), pg_import_contact_joins_take(), 'held a group at a time');
+	pg_assert_same(array(), pg_import_contact_joins_take(), 'taken once');
+}
+
+// The writer holds only the rows it wrote (not a group filled by rules), and
+// the run announces once, after its loop, through the one helper.
+function test_contact_import_joins_platform_run_announces()
+{
+	$writer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php');
+	preg_match('/^function pg_import_write_contact\(.*?^\}/ms', $writer, $match);
+	$write = $match[0] ?? '';
+	$dynamic = strpos($write, 'pg_audience_group_is_dynamic(');
+	$insert = strpos($write, 'INSERT IGNORE INTO contacts_contact_groups_xref');
+	$hold = strpos($write, 'pg_import_contact_joins_hold(');
+
+	pg_assert_true(($dynamic !== false) && ($insert > $dynamic), 'the writer skips a group filled by rules');
+	pg_assert_true(($hold !== false) && ($hold > $insert), 'the writer holds the joins it wrote');
+
+	preg_match('/^function pg_import_contact_joins_announce\(.*?^\}/ms', $writer, $match);
+	pg_assert_contains('pg_contact_import_announce_joins(pg_import_contact_joins_take())', $match[0] ?? '', 'announced through the import helper');
+
+	$framework = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+	preg_match('/^function pg_import_run\(.*?^\}/ms', $framework, $match);
+	$run = $match[0] ?? '';
+	$loop = strpos($run, 'while (microtime(true) < $stop)');
+	$announce = strpos($run, 'pg_import_contact_joins_announce()');
+	$release = strrpos($run, 'RELEASE_LOCK');
+
+	pg_assert_same(1, substr_count($run, 'pg_import_contact_joins_announce()'), 'the run announces once');
+	pg_assert_true(($announce !== false) && ($announce > $loop) && ($announce < $release), 'after the loop, before the lock is let go');
 }
