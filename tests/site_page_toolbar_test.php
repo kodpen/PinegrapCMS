@@ -92,3 +92,24 @@ function test_site_page_toolbar_touch_targets()
 	pg_assert_true(preg_match('/@media \(pointer: coarse\)\s*\{\s*#softwareminimizebuttons\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/', $page) === 1, 'the arrow is 24 px on touch');
 	pg_assert_true(preg_match('/#software_seo_close\s*\{[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/', $seo) === 1, 'the SEO close button is 24 px');
 }
+
+// The bar left open is opened again on the next site page. Its menu, page
+// name, search and bell all lead into the panel, so the flag stayed on after
+// every such trip and the next visit to the site came up with the bar open,
+// covering the page. A panel screen opened as a top-level page (Sec-Fetch-Dest
+// "document") ends it; the site page itself, the bar's frame, a dialog's frame
+// and Ajax calls keep it.
+function test_site_page_toolbar_state_ends_on_a_panel_page()
+{
+	pg_assert_true(pg_site_toolbar_state_ends('/pinegrap/view_pages.php', 'document'), 'a panel screen ends it');
+	pg_assert_true(pg_site_toolbar_state_ends('/pinegrap/workspace.php', 'Document'), 'the header is read without case');
+	pg_assert_true(!pg_site_toolbar_state_ends('/pinegrap/router.php', 'document'), 'a site page keeps it');
+	pg_assert_true(!pg_site_toolbar_state_ends('/pinegrap/get_page.php', 'document'), 'get_page.php keeps it');
+	pg_assert_true(!pg_site_toolbar_state_ends('/pinegrap/toolbar.php', 'iframe'), 'the bar itself keeps it');
+	pg_assert_true(!pg_site_toolbar_state_ends('/pinegrap/edit_page.php', 'iframe'), 'a panel screen in a frame keeps it');
+	pg_assert_true(!pg_site_toolbar_state_ends('/pinegrap/api.php', 'empty'), 'an Ajax call keeps it');
+	pg_assert_true(!pg_site_toolbar_state_ends('/pinegrap/view_pages.php', ''), 'a browser without the header keeps the old behaviour');
+
+	$auth = site_page_toolbar_source('includes/fn/auth.php');
+	pg_assert_contains("pg_site_toolbar_state_ends(\$_SERVER['SCRIPT_NAME'] ?? '', \$_SERVER['HTTP_SEC_FETCH_DEST'] ?? '')", $auth, 'validate_user() asks it');
+}
