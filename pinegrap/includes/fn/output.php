@@ -8260,6 +8260,12 @@ function pg_version_assets($html)
     // answering from a browser's or a CDN's copy of its derivatives for as
     // long as max-age allows.
     if (stripos($html, 'srcset') !== false) {
+        // A file replaced by a narrower one keeps the widths drawn at
+        // publish in a stored page: fitted to the file first.
+        if (function_exists('pg_img_fit_tags')) {
+            $html = pg_img_fit_tags($html, 'pg_img_current_width');
+        }
+
         $html = preg_replace_callback(
             '#(\ssrcset\s*=\s*)(["\'])([^"\']*)(\2)#i',
             function ($match) {

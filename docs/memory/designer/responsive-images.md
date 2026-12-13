@@ -21,8 +21,8 @@ description: Designer and widget images with srcset/sizes, AVIF/WebP <picture> o
 - Stylesheet heights are not seen (cross-sell cards: no `auto`); `img-fluid`/`img-thumbnail` (height:auto) void a `height` attribute.
 - A px width gives `Npx`; on an image that shrinks to its box (`img-fluid`, `img-thumbnail`, `mw-100`: `pg_img_shrinks()`, not in a ratio box) `(max-width: Npx) 100vw, Npx`.
 
-## How are cached derivatives invalidated?
-- `pg_version_assets()` (output stamp, `includes/fn/output.php`) also versions every local address in a `srcset` (`pg_version_srcset()`, `&amp;v=<mtime>`), so a replaced file is not served from a browser or CDN copy of its derivatives.
+## How does a replaced file reach the page?
+- Versioned and fitted at output: `responsive-images-replaced-file.md`.
 
 ## What about e-mail?
 - `get_page_content()` with `$email` ends with `pg_img_strip_responsive()`: the `<picture data-pg-picture>` is unwrapped and every `srcset`/`sizes` dropped.
