@@ -379,3 +379,29 @@ function test_ad_conversions_counter_sale_place()
 	pg_assert_contains("!== 'local'", $body, 'only a counter sale');
 	pg_assert_false(strpos($body, '$_COOKIE') !== false || strpos($body, 'ad_click_ids') !== false, 'no cookie or click id read');
 }
+
+// An order priced in its market's currency (orders.charged_currency) keeps its
+// amounts in that currency: the purchase and begin checkout carry its code,
+// never the base one beside the market's figures.
+function test_ad_conversions_order_currency()
+{
+	pg_assert_same('EUR', pg_ad_conversion_order_currency(array('charged_currency' => 'EUR'), 'TRY'), 'a market order in euros');
+	pg_assert_same('EUR', pg_ad_conversion_order_currency(array('charged_currency' => 'eur '), 'TRY'), 'the code as stored, tidied');
+	pg_assert_same('TRY', pg_ad_conversion_order_currency(array('charged_currency' => ''), 'TRY'), 'a base order');
+	pg_assert_same('TRY', pg_ad_conversion_order_currency(array(), 'TRY'), 'a site without the column');
+
+	$module = ad_conversions_test_source('includes/fn/ad_conversions.php');
+
+	foreach (array('pg_ad_conversion_order_completed', 'pg_ad_conversion_counter_sale_completed', 'pg_ad_conversion_begin_checkout') as $name) {
+		$start = strpos($module, 'function ' . $name . '(');
+		$end = strpos($module, "\n}\n", (int) $start);
+		$body = substr($module, (int) $start, (int) $end - (int) $start);
+
+		pg_assert_contains('pg_ad_conversion_order_currency($order', $body, $name . ' reads the order\'s currency');
+		// The base code is only the fallback of an order without one.
+		pg_assert_false(strpos($body, "BASE_CURRENCY_CODE : '', ") !== false, $name . ' does not label the order with the base currency');
+	}
+
+	$start = strpos($module, 'function pg_ad_conversion_order_row(');
+	pg_assert_contains('charged_currency', substr($module, (int) $start, 900), 'the order row reads charged_currency');
+}

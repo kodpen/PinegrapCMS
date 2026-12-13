@@ -838,15 +838,29 @@ function pg_ad_conversion_after_attempt(array $row, array $outcome, $now)
 }
 
 /**
- * The order's type, reference, e-mail, phone and billing country (as its
- * ISO code), null for no order.
+ * The currency an order's amounts are in: its charged currency (a market
+ * cart priced in the market's currency), the base one when it has none. The
+ * total and the lines are stored as charged, never converted. Pure.
+ *
+ * @param array  $order charged_currency ('' or missing for the base)
+ * @param string $base  BASE_CURRENCY_CODE
+ * @return string
+ */
+function pg_ad_conversion_order_currency(array $order, $base)
+{
+    return pg_order_amount_currency($order, (string) $base);
+}
+
+/**
+ * The order's type, reference, e-mail, phone, billing country (as its ISO
+ * code) and charged currency, null for no order.
  *
  * @param int $order_id
  * @return array|null
  */
 function pg_ad_conversion_order_row($order_id)
 {
-    $result = db_q("SELECT reference_code" . (pg_schema_has('orders', 'type') ? ", type" : "") . ", billing_email_address, billing_phone_number, billing_country
+    $result = db_q("SELECT reference_code" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'charged_currency') ? ", charged_currency" : "") . ", billing_email_address, billing_phone_number, billing_country
         FROM orders WHERE id = ?", array((int) $order_id));
 
     $row = $result ? mysqli_fetch_assoc($result) : null;
@@ -964,7 +978,7 @@ function pg_ad_conversion_order_completed($order_id, $total, $order_number)
 
     $now = time();
     $event_id = pg_ad_conversion_purchase_event_id($order['reference_code']);
-    $detail = json_encode(pg_ad_conversion_purchase_detail($total, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $order_number, $now, $lines));
+    $detail = json_encode(pg_ad_conversion_purchase_detail($total, pg_ad_conversion_order_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''), $order_number, $now, $lines));
 
     foreach ($plan as $service => $action) {
         if ($action === 'insert') {
@@ -1018,7 +1032,7 @@ function pg_ad_conversion_counter_sale_completed($order_id, $total, $order_numbe
     }
 
     $now = time();
-    $detail = pg_ad_conversion_purchase_detail($total, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $order_number, $now, $lines);
+    $detail = pg_ad_conversion_purchase_detail($total, pg_ad_conversion_order_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''), $order_number, $now, $lines);
 
     foreach (pg_ad_conversion_counter_sale_rows($services, $order_id, pg_ad_conversion_purchase_event_id($order['reference_code']), $detail, $now) as $params) {
         db_q(pg_ad_conversion_insert_sql(), $params);
@@ -1575,7 +1589,8 @@ function pg_ad_conversion_begin_checkout($order_id)
         $lines[] = $line;
     }
 
-    $detail = pg_ad_conversion_begin_checkout_detail($lines, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', time());
+    // The lines are priced in the cart's currency (a market's, when it has one).
+    $detail = pg_ad_conversion_begin_checkout_detail($lines, pg_ad_conversion_order_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''), time());
 
     pg_ad_conversion_visitor_write('begin_checkout', array_fill_keys($services, pg_ad_conversion_visitor_event_id('begin_checkout', $order['reference_code'])), (int) $order_id, $detail);
 }
