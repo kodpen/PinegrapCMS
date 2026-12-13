@@ -112,3 +112,17 @@ function test_barcode_scan_enter_reads()
 		pg_assert_contains('read_button.click();', $source, $file . ': through the button, so its busy state holds');
 	}
 }
+
+// On a phone the six columns pushed the new stock off screen: the stock
+// before and the time are left out below md, header and rows alike.
+function test_barcode_scan_table_fits_a_phone()
+{
+	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
+		$source = barcode_scan_screens_test_source($file);
+
+		pg_assert_contains('<th class="align-middle text-center d-none md:d-table-cell">\' . lang(\'Inventory Quantity\') . \'</th>', $source, $file . ': stock before, header');
+		pg_assert_contains('<th class="align-middle text-center d-none md:d-table-cell">\' . lang(\'Transaction Time\') . \'</th>', $source, $file . ': time, header');
+		pg_assert_contains('$("<td class=\\\'align-middle text-center d-none md:d-table-cell\\\'>").text(response.data.inventory_quantity)', $source, $file . ': stock before, row');
+		pg_assert_contains('$("<td class=\\\'align-middle d-none md:d-table-cell\\\'>").html(response.data.scanned_at)', $source, $file . ': time, row');
+	}
+}

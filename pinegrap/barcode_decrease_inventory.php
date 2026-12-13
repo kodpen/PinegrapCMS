@@ -61,10 +61,10 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                     <tr>
                                         <th class="align-middle">' . lang('Product Code') . '</th>
                                         <th class="align-middle">' . lang('Product Name') . '</th>
-                                        <th class="align-middle text-center">' . lang('Inventory Quantity') . '</th>
+                                        <th class="align-middle text-center d-none md:d-table-cell">' . lang('Inventory Quantity') . '</th>
                                         <th class="align-middle text-center">' . lang('Deducted Quantity') . '</th>
                                         <th class="align-middle text-center">' . lang('New Inventory Quantity') . '</th>
-                                        <th class="align-middle text-center">' . lang('Transaction Time') . '</th>
+                                        <th class="align-middle text-center d-none md:d-table-cell">' . lang('Transaction Time') . '</th>
                                     </tr>
                                 </thead>
                                 <tbody><tr class="remove_this_first_scan"><td colspan="6" class="text-center">' . lang('No action yet') . '</td></tr></tbody>
@@ -228,10 +228,10 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                 var row = $("<tr>");
                                 $("<td class=\'align-middle\'>").text(response.data.name).appendTo(row);
                                 $("<td class=\'align-middle\'>").text(response.data.short_description).appendTo(row);
-                                $("<td class=\'align-middle text-center\'>").text(response.data.inventory_quantity).appendTo(row);
+                                $("<td class=\'align-middle text-center d-none md:d-table-cell\'>").text(response.data.inventory_quantity).appendTo(row);
                                 $("<td class=\'align-middle text-center fg-danger fw-bolder\'>").text(response.data.quantity).appendTo(row);
                                 $("<td class=\'align-middle text-center h5 fw-bolder\'>").text(response.data.new_inventory_quantity).appendTo(row);
-                                $("<td class=\'align-middle\'>").html(response.data.scanned_at).appendTo(row);
+                                $("<td class=\'align-middle d-none md:d-table-cell\'>").html(response.data.scanned_at).appendTo(row);
                                 // With stock locations the columns stay the total of the product;
                                 // the row names the location it counted at and what is left there.
                                 if (response.data.location) {
