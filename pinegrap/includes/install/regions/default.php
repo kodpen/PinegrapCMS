@@ -127,11 +127,6 @@ return array(
     ),
     'currencies' => array(
         array('code' => 'USD', 'name' => array('string' => 'US Dollar'), 'symbol' => '$', 'exchange_rate' => '1.00000', 'base' => 1),
-        array('code' => 'GBP', 'name' => array('string' => 'British pound'), 'symbol' => '&pound;', 'exchange_rate' => '0.75510', 'base' => 0),
-        array('code' => 'CAD', 'name' => array('string' => 'Canadian dollar'), 'symbol' => '$', 'exchange_rate' => '1.28690', 'base' => 0),
-        array('code' => 'EUR', 'name' => array('string' => 'Euro'), 'symbol' => '&euro;', 'exchange_rate' => '0.86030', 'base' => 0),
-        array('code' => 'JPY', 'name' => array('string' => 'Japanese yen'), 'symbol' => '&yen;', 'exchange_rate' => '114.12400', 'base' => 0),
-        array('code' => 'AUD', 'name' => array('string' => 'Australian dollar'), 'symbol' => '$', 'exchange_rate' => '1.30340', 'base' => 0),
     ),
     'tax_zones' => array(
         array(

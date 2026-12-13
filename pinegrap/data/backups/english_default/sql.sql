@@ -44,12 +44,12 @@ CREATE TABLE `currencies` (
 LOCK TABLES `currencies` WRITE;
 /*!40000 ALTER TABLE `currencies` DISABLE KEYS */;
 SET autocommit=0;
-INSERT INTO `currencies` VALUES (1,'US Dollar','USD','$',1.00000,0,1621257507,0,1621257507,1),(2,'British pound','GBP','&pound;',0.75510,1,1621257507,0,1621257507,0),(3,'Canadian dollar','CAD','$',1.28690,1,1621257507,0,1621257507,0),(4,'Euro','EUR','&euro;',0.86030,1,1621257507,0,1621257507,0),(5,'Japanese yen','JPY','&yen;',114.12400,1,1621257507,0,1621257507,0),(6,'Australian dollar','AUD','$',1.30340,1,1621257507,0,1621257507,0);
+INSERT INTO `currencies` VALUES (1,'US Dollar','USD','$',1.00000,0,1621257507,0,1621257507,1);
 /*!40000 ALTER TABLE `currencies` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
 
--- Dumped table `currencies` with 6 row(s)
+-- Dumped table `currencies` with 1 row(s)
 --
 
 --

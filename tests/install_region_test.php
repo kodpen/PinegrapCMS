@@ -92,6 +92,26 @@ function test_install_region_tr_is_turkiye_with_the_current_vat_rate()
 	pg_assert_same('TRY', $base[0]['code']);
 }
 
+// A new site starts with its base currency only, at rate 1 (owner
+// 2026-12-13): a region file carries no other currency and no rate of its own.
+function test_install_region_every_file_has_only_its_base_currency()
+{
+	$expected = array('tr' => 'TRY', 'default' => 'USD');
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/install/regions/*.php') as $file) {
+		$region = basename($file, '.php');
+		$currencies = pg_install_region_data($region)['currencies'];
+
+		pg_assert_same(1, count($currencies), $region . ' currencies');
+		pg_assert_same(1, $currencies[0]['base'], $region . ' base');
+		pg_assert_same('1.00000', $currencies[0]['exchange_rate'], $region . ' rate');
+
+		if (isset($expected[$region])) {
+			pg_assert_same($expected[$region], $currencies[0]['code'], $region . ' code');
+		}
+	}
+}
+
 function test_install_region_default_is_the_united_states()
 {
 	$data = pg_install_region_data('default');
