@@ -40,7 +40,7 @@ Each waits for the one before it.
 - Every screen step opens the section on a sandbox at 1440 and 390 px, light and dark, and fills "Screen check".
 
 ## What waits for the owner?
-- His yes to the pictures of the screen (agent channel messages 2155 and 2156); no step is given out before it.
+- Nothing. Owner (2026-12-13), of the pictures of the screen (agent channel messages 2155 and 2156): "Onaylıyorum".
 - No schema: the schedule and the last run are one JSON row of `config_text` (`data/config-table-no-varchar.md`); findings stay in `security_finding`.
 
 ## What is not built?

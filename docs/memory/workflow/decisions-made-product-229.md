@@ -27,7 +27,7 @@ description: Decisions made, product part 229 (2026-12-13): the maintenance scan
 
 ## Does the plan's PR wait for his yes? (owner, 2026-12-13, in the architect's window)
 - His words: "çizimleri onaylamadan pr falan açma".
-- Decided for this plan: its PR stays a draft until he has said yes to the pictures; no step is given out before.
+- Decided for this plan: its PR stayed a draft until he had said yes to the pictures. His yes, the same day, of messages 2155 and 2156: "Onaylıyorum".
 
 ## What does this mean for a bug hunt or an audit?
 - A maintenance scan that lists a tool, or counts a line while nothing is wrong, is a fault, not a look question: a `bug` issue.
