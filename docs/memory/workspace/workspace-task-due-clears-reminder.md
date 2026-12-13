@@ -18,8 +18,8 @@ description: Clearing a Workspace task's due date clears its reminder, due time 
 - The API and MCP (`workspace.tasks.update`) go through the same path: the answer has `due_time` and `remind_minutes` null.
 
 ## What does the person see?
-- The task drawer closes with the toast "Task saved. The reminder was removed with the due date." (`remind_removed_with_due`). The reminder fields are drawn empty when opened again.
-- The task page shows the line beside "Saved" after the save.
+- The task page and the task drawer (one view for an existing task, `workspace_task_read.js`): after the save, a quiet line under the chips, "The reminder was removed with the due date." (`remind_removed_with_due`, a bell-slash icon, `role="status"`), from `reminder_cleared` in the `ws_task_save` answer. The reminder chip is gone and its box opens empty.
+- The older form in `workspace.js` (used when the read view is not loaded) puts the same sentence in its "Task saved" toast.
 
 ## Why?
 - Before, clearing the date of a task with a reminder was refused with "A reminder needs a due date.": the drawer sends the stored reminder back with every save, so the person had to delete the reminder first and was not told so.
