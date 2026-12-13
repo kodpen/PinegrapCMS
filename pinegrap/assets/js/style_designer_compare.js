@@ -465,7 +465,9 @@ StyleDesigner.definePart('compare', function (K) {
             w.got.after = trees[1];
             w.html = {};
             w.code = false;
-            w.read = w.refused ? { state: 'refused', changes: [] } : C.read(trees[0], trees[1], texts());
+            w.read = C.read(trees[0], trees[1], texts());
+            // A proposal that cannot be applied has no After to read.
+            if (w.refused) w.read = { state: 'refused', changes: [] };
             w.rows = (w.read.state === 'changed') ? C.rows(w.read.changes, texts()) : [];
             w.chosen = null;
             w.q('.sd-cmp-foot').textContent = footText(w.read);
