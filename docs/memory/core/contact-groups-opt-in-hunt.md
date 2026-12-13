@@ -17,7 +17,7 @@ module: contacts
 - Organize Selected, Opt-In/Opt-Out Selected (whole address, audit lines), bulk delete; the User role's reach (only granted groups, a contact kept in one of them); the group save and delete, rule groups left to their rules; the flow box's reach and dynamic check; storefront doors through `pg_audience_door_join()`.
 
 ## What was left?
-- Neither importer announces the joins it writes (`contact_group.members_changed`, `contact_group.joined`), so a "joined a group" profile or flow never starts for imported contacts; whether a bulk import should mail each one is a product question.
-- A Workspace flow that names a deleted group in its contact group box keeps the id in its JSON config.
+- The importers' missing join announce was decided and built: `contact-import-group-joins.md`.
+- A Workspace flow that names a deleted group keeps the id in its JSON config; it is neither cleaned nor stopped (`workspace/workspace-flows-contact-group-box.md`).
 
 Related: docs/memory/core/newsletter-hunt.md, docs/memory/core/audiences-door-join.md, docs/memory/commerce/offer-group-condition.md

@@ -130,6 +130,7 @@ if (!$_POST) {
                                 ' . lang('Select Contact Groups to Import into') . '
                             </h2>
                             <div class="card-body pt-0">
+                                <div class="form-text mt-0 mb-3">' . h(lang('The contacts put into a group start the campaign profiles and Workspace flows that follow joining it.')) . '</div>
                                 <div class="row">
                                     ' . $output_contact_groups . '
                                 </div>
@@ -333,6 +334,9 @@ if (!$_POST) {
     // a large file neither reads every new row at once nor one at a time.
     $audit_created = array();
 
+    // The group rows written, announced once a group after the file.
+    $joins = array();
+
     $next_line = 2;
 
     // loops through all rows of data in CSV file
@@ -466,6 +470,8 @@ if (!$_POST) {
                     $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
                 }
 
+                $joins = pg_contact_import_joins_add($joins, $contact_id, $contact_groups);
+
                 // A list the address left stays left for the new contact.
                 if ($contact_groups && isset($email_address_key) && (trim($row[$email_address_key] ?? '') != '')) {
                     $left_group_ids = array_column((array) db_items(
@@ -492,6 +498,10 @@ if (!$_POST) {
     fclose($handle);
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
+
+    // After every row and its opt_in rows: "joined a group" campaign profiles
+    // and flows start for the imported contacts, as for every other door.
+    pg_contact_import_announce_joins($joins);
     
     log_activity(lang(array('string'=>'{var:1} contacts were imported','vars'=>pg_format_number($imported_contacts, 0))), $_SESSION['sessionusername']);
     
