@@ -458,6 +458,7 @@ description: Generated from the module field of the memory files: each includes/
 - `privacy_retention`: [[amazon-privacy-rule]], [[privacy-centre-decisions]], [[privacy-log-retention]], [[privacy-retention-rules]], [[privacy-rule-site-chats]], [[privacy-rules-shown]], [[settings-privacy-retention]], [[tiktok-shop-privacy-rule]]
 - `privacy_settings_fold`: [[settings-privacy]]
 - `problem_report`: [[problem-report-js-errors]], [[problem-report-summary]]
+- `problem_report_send`: [[problem-report-send]]
 - `product_attributes`: [[product-attribute-title]]
 - `product_bins`: [[pick-pack-shelf-address]]
 - `product_customs`: [[carrier-label-customs]], [[product-customs-fields]]
