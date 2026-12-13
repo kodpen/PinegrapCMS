@@ -19,17 +19,18 @@ description: The Page Design Studio's Assistant as a whole (start file): the tab
 - Only full designers get the tab (`pg_design_ai_editor_config()`): a content-level user never sees it.
 - A request over the API has the same tools without the Console's lines; with no Studio open its proposal reads "Not tried in a browser" with "Check it now".
 - Memory is the site's: a request's work file and transcript under `data/design_ai/`; no table, no column.
-- Labels through `_sdT()`; the look in "ASSISTANT TAB" of `style_designer.css`, `--sd-*` values only.
+- Labels through `_sdT()`; the look in "ASSISTANT TAB" of `style_designer.css`, `--sd-*` only.
 
 ## Which file holds each part?
 - The tab, scope, start rows, refusals: `designer-assistant-tab.md`; the column: `designer-right-column.md`; the drawn look: `studio-assistant-drawing.md`.
 - The work's list, Stop, "Go on", "Start again": `designer-assistant-work-list.md`; a fault of the site: `studio-assistant-site-fault.md`.
-- Context row and ring: `designer-assistant-context.md`; the conversation, "New conversation": `assistant-page-conversation.md`; "Show earlier": `assistant-tab-show-earlier.md`.
-- The "+" menu: `studio-assistant-attachments.md`; the picker's permission: `studio-assistant-permission.md`.
-- Operations: `designer-assistant-apply-answers.md`, `studio-assistant-details.md` (page_details, design_details), `studio-assistant-replace-place.md` (replace_text_many, place_component); an unreadable answer: `designer-assistant-unreadable-answer.md`.
-- Checks: `studio-assistant-check.md` (server), `studio-assistant-browser-check.md`, `studio-assistant-browser-result.md`; "Fix what is found": `assistant-fix-found.md`.
-- The Console: `designer-console-assistant.md`; a picture: `assistant-draw-picture.md`; recipes: `assistant-recipes.md`; the site from a description: `site-run-from-assistant.md`.
+- Context row and ring: `designer-assistant-context.md`; "New conversation": `assistant-page-conversation.md`; "Show earlier": `assistant-tab-show-earlier.md`.
+- The "+" menu: `studio-assistant-attachments.md`; the picker's permission: `-permission.md`.
+- Operations: `designer-assistant-apply-answers.md`, `studio-assistant-details.md` (page_details, design_details), `-replace-place.md` (replace_text_many, place_component); an unreadable answer: `designer-assistant-unreadable-answer.md`.
+- Checks: `studio-assistant-check.md` (server), `studio-assistant-browser-check.md`, `-browser-result.md`; "Fix what is found": `assistant-fix-found.md`.
+- The Console: `designer-console-assistant.md`; a picture: `assistant-draw-picture.md`; recipes: `assistant-recipes.md`; a site from a description: `site-run-from-assistant.md`.
 - Whole design: `designer-assistant-site-request.md`, `-site-set.md`, `-site-component.md`, over the API `-site-api.md`.
+- A proposal's "Compare" before Apply: `designer-proposal-compare.md`.
 
 ## What was left out?
 - A browser on the server; a Console line nobody was asked for; a monthly allowance on the gateway; a chosen folder's files read before one is used.

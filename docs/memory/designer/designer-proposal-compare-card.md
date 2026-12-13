@@ -1,10 +1,10 @@
 ---
 name: designer-proposal-compare-card
-description: Compare on an Assistant proposal card (AC3): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
+description: Compare on an Assistant proposal card (#15380): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
 ---
 
 ## What does Compare on a proposal card do?
-- Opens the Compare window with the page now on the left and the proposal applied on the right, so the change is seen before Apply (plan `designer-proposal-compare`, step AC3). Opening it writes nothing.
+- Opens the Compare window with the page now on the left and the proposal applied on the right, so the change is seen before Apply (#15380; the feature as a whole: `designer-proposal-compare.md`). Opening it writes nothing.
 - Code: `compare()`, `compareButton()`, `applyCard()` in `assets/js/designer_ai.js`; pure rules on `window.PgDesignerAICompare` (`offered`, `path`, `state`, `fields`).
 
 ## Which cards have it?
@@ -30,4 +30,4 @@ description: Compare on an Assistant proposal card (AC3): which cards have it, w
 - `tests/designer_ai_compare_test.php` (the four rules, the card and the window's Apply in the source), `tests/designer_compare_look_test.php` (`refused` layout, `fields()`).
 - `tools/check_lang.php` scans `designer_ai.js` for `_sdT()` keys as the server's key scan does; the file reads `_sdT` through the bridge (`sdT`).
 
-Related: docs/memory/designer/designer-compare-given-side.md, docs/memory/designer/designer-assistant-apply-preview.md, docs/memory/designer/designer-assistant-overview.md
+Related: docs/memory/designer/designer-proposal-compare.md, docs/memory/designer/designer-compare-given-side.md, docs/memory/designer/designer-assistant-apply-preview.md, docs/memory/designer/designer-assistant-overview.md
