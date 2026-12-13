@@ -783,6 +783,19 @@ const StyleDesigner = (function () {
                     if (keep && !has) p.cssClass = cls.concat('show').join(' ');
                     else if (!keep && has) p.cssClass = cls.filter(function (c) { return c !== 'show'; }).join(' ');
                 }
+                // A carousel: one slide is current (the first when none is,
+                // or Bootstrap shows nothing) and its indicator with it,
+                // wherever a drag or a move left the slides.
+                if (cls.indexOf('carousel') !== -1 && Array.isArray(node.children)) {
+                    node.children.forEach(function (inner) {
+                        if (!inner || !inner.props || String(inner.props.cssClass || '').split(/\s+/).indexOf('carousel-inner') === -1) return;
+                        var slides = (inner.children || []).filter(function (c) { return c && c.props && String(c.props.cssClass || '').split(/\s+/).indexOf('carousel-item') !== -1; });
+                        if (!slides.length) return;
+                        var cur = slides.filter(function (c) { return String(c.props.cssClass).split(/\s+/).indexOf('active') !== -1; })[0];
+                        if (!cur) { cur = slides[0]; cur.props.cssClass = _sdClassToggled(cur.props.cssClass, 'active', true); }
+                        _sdSyncActivePair(root, cur);
+                    });
+                }
             }
             if (Array.isArray(node.children)) for (var i = 0; i < node.children.length; i++) walk(node.children[i]);
         })(root);
@@ -819,6 +832,250 @@ const StyleDesigner = (function () {
         if (on && list.indexOf(cls) === -1) list.push(cls);
         if (!on) list = list.filter(function (c) { return c !== cls; });
         return list.join(' ');
+    }
+
+    // A copy put into a tree (Duplicate, Paste) keeps its element ids, so a
+    // duplicated accordion, carousel, tab set, modal or offcanvas printed
+    // each id twice and the copy's toggles, indicators and controls drove
+    // the original. `taken` ({ id: true }) holds the ids already in the tree
+    // the copy goes into. An id found there takes a free one when the copy
+    // names it (data-bs-target, data-bs-parent, aria-controls,
+    // aria-labelledby, aria-describedby, a "#id" href) or it is an
+    // interactive part (modal, offcanvas, collapse, carousel, accordion,
+    // tab pane); the copy's references follow. Other ids (a section anchor,
+    // a form field) and ids the tree does not hold stay as they are.
+    function _sdCopyFreshIds(copy, taken) {
+        var KINDS = ['modal', 'offcanvas', 'collapse', 'carousel', 'accordion', 'tab-pane'];
+        taken = taken || {};
+        var named = {}, owners = [];
+        function refIds(name, value) {
+            value = String(value || '');
+            if (name === 'aria-controls' || name === 'aria-labelledby' || name === 'aria-describedby') return value.split(/\s+/).filter(Boolean);
+            return (/^#[A-Za-z][\w:.-]*$/.test(value)) ? [value.slice(1)] : [];
+        }
+        function isRef(name) {
+            return name === 'data-bs-target' || name === 'data-bs-parent' || name === 'href' ||
+                name === 'aria-controls' || name === 'aria-labelledby' || name === 'aria-describedby';
+        }
+        (function scan(n) {
+            if (!n || typeof n !== 'object') return;
+            var p = n.props || {};
+            var id = _sdNodeElementId(n);
+            if (id) owners.push(n);
+            if (typeof p.href === 'string') refIds('href', p.href).forEach(function (r) { named[r] = true; });
+            (Array.isArray(p._attrs) ? p._attrs : []).forEach(function (a) {
+                if (a && isRef(a.name)) refIds(a.name, a.value).forEach(function (r) { named[r] = true; });
+            });
+            if (n.type !== 'shared_ref' && Array.isArray(n.children)) n.children.forEach(scan);
+        })(copy);
+        var map = {}, changed = false;
+        owners.forEach(function (n) {
+            var id = _sdNodeElementId(n);
+            if (!taken[id] || map[id]) return;
+            var cls = String(n.props.cssClass || '').split(/\s+/);
+            var kind = KINDS.some(function (k) { return cls.indexOf(k) !== -1; });
+            if (!named[id] && !kind) return;
+            var k = 2, base = id.replace(/_\d+$/, '');
+            while (taken[base + '_' + k] || map[base + '_' + k]) k++;
+            map[id] = base + '_' + k;
+            taken[map[id]] = true;
+            changed = true;
+        });
+        if (!changed) return copy;
+        function swap(name, value) {
+            value = String(value || '');
+            if (name === 'aria-controls' || name === 'aria-labelledby' || name === 'aria-describedby') {
+                return value.split(/(\s+)/).map(function (t) { return map[t] || t; }).join('');
+            }
+            return (value.charAt(0) === '#' && map[value.slice(1)]) ? '#' + map[value.slice(1)] : value;
+        }
+        (function rewrite(n) {
+            if (!n || typeof n !== 'object') return;
+            var p = n.props || {};
+            if (typeof p.id === 'string' && map[p.id.trim()]) p.id = map[p.id.trim()];
+            if (typeof p.href === 'string') p.href = swap('href', p.href);
+            (Array.isArray(p._attrs) ? p._attrs : []).forEach(function (a) {
+                if (!a) return;
+                if (a.name === 'id' && map[String(a.value || '').trim()]) a.value = map[String(a.value).trim()];
+                else if (isRef(a.name)) a.value = swap(a.name, a.value);
+            });
+            if (n.type !== 'shared_ref' && Array.isArray(n.children)) n.children.forEach(rewrite);
+        })(copy);
+        return copy;
+    }
+
+    // After the Options panel's "Active" switch turned `node` on (its
+    // siblings already off): the other half of its pair follows, as a click
+    // on the page would leave it. A tab pane: the tab buttons naming the
+    // panes of its tab content turn active and aria-selected only for it,
+    // and a fading pane gets `show` (without it the pane stayed at opacity
+    // 0). A tab button (data-bs-toggle tab or pill): its pane turns active
+    // and the rest as above. A slide: the indicator of its index turns
+    // active with aria-current="true", the others lose both. Before, only
+    // the switched element changed: the page opened on one pane under
+    // another tab, or with the first indicator current.
+    function _sdSyncActivePair(root, node) {
+        if (!root || !node || !node.props) return;
+        var parents = new Map();
+        (function index(n) {
+            if (!n || !Array.isArray(n.children)) return;
+            n.children.forEach(function (c) { parents.set(c, n); index(c); });
+        })(root);
+        function clsOf(n) { return String((n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); }
+        function attr(n, name) {
+            var list = Array.isArray(n.props._attrs) ? n.props._attrs : [];
+            for (var i = 0; i < list.length; i++) if (list[i] && list[i].name === name) return String(list[i].value || '');
+            return null;
+        }
+        function setAttr(n, name, value) {
+            if (!Array.isArray(n.props._attrs)) n.props._attrs = [];
+            n.props._attrs = n.props._attrs.filter(function (a) { return !a || a.name !== name; });
+            if (value !== null) n.props._attrs.push({ name: name, value: value });
+        }
+        function targetOf(n) {
+            var t = attr(n, 'data-bs-target');
+            if (t === null) t = (typeof n.props.href === 'string') ? n.props.href : attr(n, 'href');
+            return (t && t.charAt(0) === '#') ? t.slice(1) : '';
+        }
+        function each(fn) {
+            (function walk(n) { fn(n); if (Array.isArray(n.children)) n.children.forEach(walk); })(root);
+        }
+        var cls = clsOf(node);
+        var pane = null;
+        if (cls.indexOf('tab-pane') !== -1) {
+            pane = node;
+        } else if (cls.indexOf('nav-link') !== -1 && /^(tab|pill)$/.test(attr(node, 'data-bs-toggle') || '')) {
+            var want = targetOf(node);
+            if (want) each(function (n) { if (!pane && n.props && clsOf(n).indexOf('tab-pane') !== -1 && _sdNodeElementId(n) === want) pane = n; });
+        }
+        if (pane) {
+            var box = parents.get(pane);
+            var panes = (box && box.children ? box.children : [pane]).filter(function (p) { return p.props && clsOf(p).indexOf('tab-pane') !== -1; });
+            var ids = {};
+            panes.forEach(function (p) {
+                var on = (p === pane), pc = clsOf(p).filter(function (c) { return c !== 'active' && c !== 'show'; });
+                if (on) { pc.push('active'); if (pc.indexOf('fade') !== -1) pc.push('show'); }
+                p.props.cssClass = pc.join(' ');
+                var id = _sdNodeElementId(p);
+                if (id) ids[id] = on;
+            });
+            // The tab buttons naming these panes, and every other tab button
+            // of the lists they sit in (one naming a pane that is gone).
+            var navs = [];
+            var isToggle = function (n) { return n.props && /^(tab|pill)$/.test(attr(n, 'data-bs-toggle') || ''); };
+            var has = function (t) { return Object.prototype.hasOwnProperty.call(ids, t); };
+            each(function (n) {
+                if (!isToggle(n) || !has(targetOf(n))) return;
+                for (var up = parents.get(n); up; up = parents.get(up)) {
+                    if (clsOf(up).indexOf('nav') !== -1) { if (navs.indexOf(up) === -1) navs.push(up); break; }
+                }
+            });
+            each(function (n) {
+                if (!isToggle(n)) return;
+                var t = targetOf(n), mine = has(t);
+                for (var up = parents.get(n); up && !mine; up = parents.get(up)) mine = navs.indexOf(up) !== -1;
+                if (!mine) return;
+                var on = ids[t] === true;
+                n.props.cssClass = _sdClassToggled(n.props.cssClass, 'active', on);
+                setAttr(n, 'aria-selected', on ? 'true' : 'false');
+            });
+            return;
+        }
+        if (cls.indexOf('carousel-item') !== -1) {
+            var inner = parents.get(node), car = inner ? parents.get(inner) : null;
+            if (!inner || !car) return;
+            var idx = inner.children.filter(function (c) { return c.props && clsOf(c).indexOf('carousel-item') !== -1; }).indexOf(node);
+            (car.children || []).forEach(function (c) {
+                if (!c.props || clsOf(c).indexOf('carousel-indicators') === -1) return;
+                (c.children || []).forEach(function (d, i) {
+                    if (!d.props) return;
+                    var to = attr(d, 'data-bs-slide-to');
+                    var on = (to !== null ? parseInt(to, 10) : i) === idx;
+                    d.props.cssClass = _sdClassToggled(d.props.cssClass, 'active', on);
+                    setAttr(d, 'aria-current', on ? 'true' : null);
+                });
+            });
+        }
+    }
+
+    // After `removed` was taken out of `parent` (it stood at `index`), in the
+    // tree `root`. A slide: its indicator goes, the others are renumbered
+    // (data-bs-slide-to, a "Slide N" name), and when no slide is current the
+    // first one is, with its indicator; Bootstrap shows nothing for a
+    // carousel without an active slide. The open tab pane, or the item of
+    // the active tab button: the first tab left opens with its pane.
+    function _sdAfterChildRemoved(root, parent, removed, index) {
+        if (!root || !parent || !removed || !removed.props) return;
+        function clsOf(n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); }
+        function attrOf(n, name) {
+            var list = Array.isArray(n.props._attrs) ? n.props._attrs : [];
+            for (var i = 0; i < list.length; i++) if (list[i] && list[i].name === name) return list[i];
+            return null;
+        }
+        function find(test) {
+            var hit = null;
+            (function walk(n) {
+                if (hit || !n) return;
+                if (n.props && test(n)) { hit = n; return; }
+                if (Array.isArray(n.children)) n.children.forEach(walk);
+            })(root);
+            return hit;
+        }
+        function isTabToggle(n) {
+            var t = attrOf(n, 'data-bs-toggle');
+            return !!t && /^(tab|pill)$/.test(String(t.value || ''));
+        }
+        var cls = clsOf(removed);
+        if (cls.indexOf('carousel-item') !== -1) {
+            var car = find(function (n) { return (n.children || []).indexOf(parent) !== -1; });
+            var slides = (parent.children || []).filter(function (c) { return clsOf(c).indexOf('carousel-item') !== -1; });
+            (car && car.children ? car.children : []).forEach(function (c) {
+                if (clsOf(c).indexOf('carousel-indicators') === -1 || !Array.isArray(c.children)) return;
+                var at = -1;
+                c.children.forEach(function (d, i) {
+                    var to = d.props ? attrOf(d, 'data-bs-slide-to') : null;
+                    if (at === -1 && (to ? parseInt(to.value, 10) : i) === index) at = i;
+                });
+                if (at !== -1 && c.children.length > slides.length) c.children.splice(at, 1);
+                c.children.forEach(function (d, i) {
+                    if (!d.props) return;
+                    var to = attrOf(d, 'data-bs-slide-to'), label = attrOf(d, 'aria-label');
+                    var old = to ? parseInt(to.value, 10) : i;
+                    if (to) to.value = String(i);
+                    if (label && label.value === _sdT('Slide {var}', old + 1)) label.value = _sdT('Slide {var}', i + 1);
+                });
+            });
+            if (!slides.length) return;
+            var current = slides.filter(function (s) { return clsOf(s).indexOf('active') !== -1; })[0];
+            if (!current) { current = slides[0]; current.props.cssClass = _sdClassToggled(current.props.cssClass, 'active', true); }
+            _sdSyncActivePair(root, current);
+            return;
+        }
+        // Only a pane of a tab content or an item of a tab list: a whole
+        // tab set removed from a section leaves the section's others alone.
+        var inNav = clsOf(parent).indexOf('nav') !== -1;
+        if (cls.indexOf('tab-pane') === -1 && !inNav) return;
+        var wasOpen = false;
+        (function walk(n) {
+            if (!n || !n.props) return;
+            var c = clsOf(n);
+            if (c.indexOf('tab-pane') !== -1) { if (c.indexOf('active') !== -1) wasOpen = true; }
+            else if (isTabToggle(n) && c.indexOf('active') !== -1) wasOpen = true;
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(removed);
+        if (!wasOpen) return;
+        var next = null;
+        if (cls.indexOf('tab-pane') !== -1) {
+            next = (parent.children || []).filter(function (c) { return clsOf(c).indexOf('tab-pane') !== -1; })[0] || null;
+        } else {
+            (function walk(n) {
+                if (next || !n || !n.props) return;
+                if (isTabToggle(n)) { next = n; return; }
+                if (Array.isArray(n.children)) n.children.forEach(walk);
+            })(parent);
+            if (next) next.props.cssClass = _sdClassToggled(next.props.cssClass, 'active', true);
+        }
+        if (next) _sdSyncActivePair(root, next);
     }
 
     // ========================= IDS =========================
@@ -5285,6 +5542,42 @@ const StyleDesigner = (function () {
         return copy;
     }
 
+    /**
+     * Append a slide to a carousel's `.carousel-inner` node: a copy of its
+     * last slide (copyCarouselSlide()), and to its indicators node, when it
+     * has one, a copy of the last indicator pointing at the new slide.
+     * Carousel Options > Add slide and the canvas bar's New Slide both use
+     * it, so both add the slide the carousel's controls were drawn for.
+     * crId: the carousel's element id, for an indicator built from nothing.
+     * Returns the new slide.
+     */
+    /* @pg-site-output */
+    function _sdCarouselAppendSlide(innerNode, indicatorsNode, crId) {
+        if (!innerNode.children) innerNode.children = [];
+        var idx = innerNode.children.length;
+        var slide = copyCarouselSlide(idx ? innerNode.children[idx - 1] : null, idx + 1);
+        innerNode.children.push(slide);
+        if (indicatorsNode) {
+            if (!indicatorsNode.children) indicatorsNode.children = [];
+            var tailInd = indicatorsNode.children[indicatorsNode.children.length - 1];
+            var newInd;
+            if (tailInd) {
+                // A copy keeps the indicator's own node kind, classes and
+                // target; only its slide number and name change.
+                newInd = _sdCopyCarouselNode(tailInd, idx, idx + 1);
+                newInd.props._attrs = (newInd.props._attrs || []).filter(function (a) {
+                    return a.name !== 'data-bs-slide-to' && a.name !== 'aria-label';
+                });
+                newInd.props._attrs.push({ name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) });
+            } else {
+                newInd = createNode('content', { contentType: 'heading', tag: 'button', text: '', cssClass: '',
+                    _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-target', value: '#' + crId }, { name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) }] });
+            }
+            indicatorsNode.children.push(newInd);
+        }
+        return slide;
+    }
+
     function createDefaultTree() {
         return { _id: 'root', type: 'root', props: {}, children: [] };
     }
@@ -5830,10 +6123,11 @@ const StyleDesigner = (function () {
         if (!nodes || !nodes.length) return;
         saveState();
         var spot = _sdPasteSpot(nodes);
-        var last = null, copies = [];
+        var last = null, copies = [], inUse = _sdIdsInUse();
         nodes.forEach(function (n, i) {
             var clone = cloneTree(n);
             (function reId(nd) { nd._id = gid(); if (Array.isArray(nd.children)) nd.children.forEach(reId); })(clone);
+            _sdCopyFreshIds(clone, inUse);
             spot.parent.children.splice(spot.index + i, 0, clone);
             copies.push(clone);
             last = clone;
@@ -6344,7 +6638,9 @@ const StyleDesigner = (function () {
                     }).forEach(function(n) {
                         var owner = _sdAnyParent(n);
                         if (!owner) return;
+                        var at = owner.parent.children.indexOf(n);
                         owner.parent.children = owner.parent.children.filter(function(c) { return c !== n; });
+                        _sdAfterChildRemoved(owner.sid ? _sharedCache[owner.sid].tree : tree, owner.parent, n, at);
                         if (owner.sid) _sharedDirty[owner.sid] = true;
                     });
                     selectedNodes = [];
@@ -10978,15 +11274,17 @@ const StyleDesigner = (function () {
             var tabN = (navNode && navNode.children ? navNode.children.length : 0) + 1;
             var tabId = 'tp_' + gid().replace('sd_', '');
             var tabLabel = _sdT('Tab {var}', tabN);
+            // The pair named both ways, as the palette's tabs: the button
+            // controls its pane, the pane is labelled by its button.
             var tabNavItem = createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: tabLabel,
                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                createNode('content', { contentType: 'heading', tag: 'button', text: tabLabel, cssClass: 'nav-link',
+                createNode('content', { contentType: 'heading', tag: 'button', text: tabLabel, cssClass: 'nav-link', id: tabId + '_tab',
                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' },
                              { name: 'data-bs-target', value: '#' + tabId }, { name: 'role', value: 'tab' },
-                             { name: 'aria-selected', value: 'false' }] })
+                             { name: 'aria-controls', value: tabId }, { name: 'aria-selected', value: 'false' }] })
             ]);
             var tabPane = createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade', id: tabId, customName: tabLabel,
-                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabId + '_tab' }, { name: 'tabindex', value: '0' }] }, [
                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of {var}.', tabLabel), cssClass: '' })
             ]);
             if (navNode) { if (!navNode.children) navNode.children = []; navNode.children.push(tabNavItem); newNode = tabNavItem; }
@@ -11025,31 +11323,16 @@ const StyleDesigner = (function () {
             node.children.push(newNode);
 
         } else if (type === 'carousel-slide') {
-            var slideN = (node.children ? node.children.length : 0) + 1;
-            newNode = createNode('semantic', { tag: 'div', cssClass: 'carousel-item', customName: _sdT('Slide {var}', slideN) }, [
-                createNode('content', { contentType: 'paragraph', text: _sdT('The content of {var}.', _sdT('Slide {var}', slideN)), cssClass: '' })
-            ]);
-            if (!node.children) node.children = [];
-            node.children.push(newNode);
-            // Sync carousel-indicators: find the parent .carousel and add a button indicator
+            // The indicators are a sibling of the Slides node in the carousel.
             var _carouselParent = findParent(node, tree);
+            var _indNode = null, _carId = '';
             if (_carouselParent) {
-                var _indNode = null;
                 (_carouselParent.children || []).forEach(function(c) {
-                    if (c.type === 'semantic' && (c.props.cssClass || '').indexOf('carousel-indicators') !== -1) _indNode = c;
+                    if (c.type === 'semantic' && (c.props.cssClass || '').split(/\s+/).indexOf('carousel-indicators') !== -1) _indNode = c;
                 });
-                if (_indNode) {
-                    var _slideIdx = node.children.length - 1;
-                    var _carId = (_carouselParent.props && _carouselParent.props.id) ? _carouselParent.props.id : '';
-                    var _indBtn = createNode('semantic', { tag: 'button', cssClass: '',
-                        _attrs: [{ name: 'type', value: 'button' },
-                                 { name: 'data-bs-target', value: '#' + _carId },
-                                 { name: 'data-bs-slide-to', value: String(_slideIdx) },
-                                 { name: 'aria-label', value: _sdT('Slide {var}', slideN) }] });
-                    if (!_indNode.children) _indNode.children = [];
-                    _indNode.children.push(_indBtn);
-                }
+                _carId = _sdNodeElementId(_carouselParent);
             }
+            newNode = _sdCarouselAppendSlide(node, _indNode, _carId);
 
         } else if (type === 'btn-group-item') {
             var _btnN = (node.children ? node.children.length : 0) + 1;
@@ -27370,31 +27653,31 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'role', value: 'tablist' }] }, [
                             createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Tab {var}', 1),
                                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 1), cssClass: 'nav-link active',
+                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 1), cssClass: 'nav-link active', id: tabPfx + '_0_tab',
                                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' }, { name: 'data-bs-target', value: '#' + tabPfx + '_0' }, { name: 'role', value: 'tab' }, { name: 'aria-controls', value: tabPfx + '_0' }, { name: 'aria-selected', value: 'true' }] })
                             ]),
                             createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Tab {var}', 2),
                                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 2), cssClass: 'nav-link',
+                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 2), cssClass: 'nav-link', id: tabPfx + '_1_tab',
                                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' }, { name: 'data-bs-target', value: '#' + tabPfx + '_1' }, { name: 'role', value: 'tab' }, { name: 'aria-controls', value: tabPfx + '_1' }, { name: 'aria-selected', value: 'false' }] })
                             ]),
                             createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Tab {var}', 3),
                                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 3), cssClass: 'nav-link',
+                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 3), cssClass: 'nav-link', id: tabPfx + '_2_tab',
                                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' }, { name: 'data-bs-target', value: '#' + tabPfx + '_2' }, { name: 'role', value: 'tab' }, { name: 'aria-controls', value: tabPfx + '_2' }, { name: 'aria-selected', value: 'false' }] })
                             ])
                         ]),
                         createNode('semantic', { tag: 'div', cssClass: 'tab-content p-3 border border-top-0', customName: _sdT('Tab Content') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade show active', id: tabPfx + '_0', customName: _sdT('Tab Pane {var}', 1),
-                                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabPfx + '_0_tab' }, { name: 'tabindex', value: '0' }] }, [
                                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of tab {var}. Replace it with your own text.', 1), cssClass: '' })
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade', id: tabPfx + '_1', customName: _sdT('Tab Pane {var}', 2),
-                                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabPfx + '_1_tab' }, { name: 'tabindex', value: '0' }] }, [
                                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of tab {var}. Replace it with your own text.', 2), cssClass: '' })
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade', id: tabPfx + '_2', customName: _sdT('Tab Pane {var}', 3),
-                                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabPfx + '_2_tab' }, { name: 'tabindex', value: '0' }] }, [
                                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of tab {var}. Replace it with your own text.', 3), cssClass: '' })
                             ])
                         ])
@@ -27487,12 +27770,17 @@ const StyleDesigner = (function () {
 
                 if (ctype === 'modal') {
                     var mdId = 'md_' + Math.random().toString(36).substr(2, 6);
+                    // Named by its title, as Bootstrap writes it: a dialog
+                    // without aria-labelledby is announced with no name.
                     return createNode('semantic', { tag: 'div', cssClass: 'modal fade', id: mdId, customName: 'Modal',
-                        _attrs: [{ name: 'tabindex', value: '-1' }] }, [
+                        _attrs: [{ name: 'tabindex', value: '-1' }, { name: 'aria-labelledby', value: mdId + '_title' }] }, [
                         createNode('semantic', { tag: 'div', cssClass: 'modal-dialog', customName: _sdT('Dialog') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'modal-content', customName: _sdT('Modal Content') }, [
                                 createNode('semantic', { tag: 'div', cssClass: 'modal-header', customName: _sdT('Modal Header') }, [
-                                    createNode('content', { contentType: 'heading', tag: 'h5', text: _sdT('Modal Title'), cssClass: 'modal-title' }),
+                                    // Not a heading element, as the offcanvas title: a
+                                    // modal sits anywhere on the page, and an <h5>
+                                    // there skips levels in the page's outline.
+                                    createNode('content', { contentType: 'heading', tag: 'p', text: _sdT('Modal Title'), cssClass: 'modal-title h5', id: mdId + '_title' }),
                                     createNode('semantic', { tag: 'button', cssClass: 'btn-close ms-auto', text: '', customName: _sdT('Close Button'),
                                         _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-dismiss', value: 'modal' }, { name: 'aria-label', value: _sdT('Close') }] })
                                 ]),
@@ -27578,13 +27866,13 @@ const StyleDesigner = (function () {
                 if (ctype === 'offcanvas') {
                     var ocId = 'oc_' + Math.random().toString(36).substr(2, 6);
                     return createNode('semantic', { tag: 'div', cssClass: 'offcanvas offcanvas-start show', id: ocId, customName: 'Offcanvas',
-                        _attrs: [{ name: 'tabindex', value: '-1' }] }, [
+                        _attrs: [{ name: 'tabindex', value: '-1' }, { name: 'aria-labelledby', value: ocId + '_title' }] }, [
                         createNode('semantic', { tag: 'div', cssClass: 'offcanvas-header', customName: _sdT('Offcanvas Header') }, [
                             // Not a heading element: a drawer usually sits in the
                             // header, ahead of the page's H1, and an <h5> there
                             // makes every page's outline start at H5. The h5
                             // class keeps the look.
-                            createNode('content', { contentType: 'heading', tag: 'p', text: _sdT('Menu'), cssClass: 'offcanvas-title h5' }),
+                            createNode('content', { contentType: 'heading', tag: 'p', text: _sdT('Menu'), cssClass: 'offcanvas-title h5', id: ocId + '_title' }),
                             createNode('semantic', { tag: 'button', cssClass: 'btn-close ms-auto', text: '', customName: _sdT('Close Button'),
                                 _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-dismiss', value: 'offcanvas' }, { name: 'aria-label', value: _sdT('Close') }] })
                         ]),
@@ -27919,16 +28207,37 @@ const StyleDesigner = (function () {
         saveState();
         var p = findParent(node, tree);
         if (p) {
+            var _at = p.children.indexOf(node);
             p.children = p.children.filter(function (c) { return c._id !== node._id; });
+            _sdAfterChildRemoved(tree, p, node, _at);
         } else {
             var _sc = _findParentInShared(node);
             if (_sc) {
+                var _scAt = _sc.parent.children.indexOf(node);
                 _sc.parent.children = _sc.parent.children.filter(function (c) { return c._id !== node._id; });
+                _sdAfterChildRemoved(_sharedCache[_sc.sid].tree, _sc.parent, node, _scAt);
                 _sharedDirty[_sc.sid] = true;
             }
         }
         if (selectedNode && selectedNode._id === node._id) selectedNode = null;
         render();
+    }
+
+    // The element ids the page and the shared components loaded with it
+    // hold ({ id: true }), for _sdCopyFreshIds().
+    function _sdIdsInUse() {
+        var ids = {};
+        function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            var id = _sdNodeElementId(n);
+            if (id) ids[id] = true;
+            if (n.type !== 'shared_ref' && Array.isArray(n.children)) n.children.forEach(walk);
+        }
+        walk(tree);
+        Object.keys(_sharedCache || {}).forEach(function (sid) {
+            if (_sharedCache[sid] && _sharedCache[sid].tree) walk(_sharedCache[sid].tree);
+        });
+        return ids;
     }
 
     function onDuplicate(node) {
@@ -27955,6 +28264,7 @@ const StyleDesigner = (function () {
         // Re-id all nodes in clone so canvas selection / undo state work
         // independently of the original.
         (function reId(n) { n._id = gid(); if (n.children) n.children.forEach(reId); })(clone);
+        _sdCopyFreshIds(clone, _sdIdsInUse());
         var idx = p.children.indexOf(node);
         p.children.splice(idx + 1, 0, clone);
         _sdCoCopyFields(clone, sharedHit ? sharedHit.sid : 0);
@@ -64703,27 +65013,7 @@ const StyleDesigner = (function () {
                 var crId = n.props.id || '';
                 (n.props._attrs || []).forEach(function (a) { if (!crId && a.name === 'id') crId = a.value || ''; });
                 if (action === 'add-slide') {
-                    var idx = innerNode.children ? innerNode.children.length : 0;
-                    if (!innerNode.children) innerNode.children = [];
-                    innerNode.children.push(copyCarouselSlide(idx ? innerNode.children[idx - 1] : null, idx + 1));
-                    if (indicatorsNode) {
-                        if (!indicatorsNode.children) indicatorsNode.children = [];
-                        var tailInd = indicatorsNode.children[indicatorsNode.children.length - 1];
-                        var newInd;
-                        if (tailInd) {
-                            // A copy keeps the indicator's own node kind, classes and
-                            // target; only its slide number and name change.
-                            newInd = _sdCopyCarouselNode(tailInd, idx, idx + 1);
-                            newInd.props._attrs = (newInd.props._attrs || []).filter(function (a) {
-                                return a.name !== 'data-bs-slide-to' && a.name !== 'aria-label';
-                            });
-                            newInd.props._attrs.push({ name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) });
-                        } else {
-                            newInd = createNode('content', { contentType: 'heading', tag: 'button', text: '', cssClass: '',
-                                _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-target', value: '#' + crId }, { name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) }] });
-                        }
-                        indicatorsNode.children.push(newInd);
-                    }
+                    _sdCarouselAppendSlide(innerNode, indicatorsNode, crId);
                 } else if (action === 'remove-slide') {
                     if (innerNode.children && innerNode.children.length > 1) {
                         // If the active slide is the one being removed, activate the first remaining
@@ -65632,6 +65922,9 @@ const StyleDesigner = (function () {
                             }
                         });
                     }
+                    // The tab button, pane or indicator paired with it follows.
+                    var _actSid = _resolveSharedSid(tgt);
+                    _sdSyncActivePair(_actSid > 0 ? _sharedCache[_actSid].tree : tree, tgt);
                 }
                 renderCanvas(); renderProperties(); renderAttrsPanel(); renderHtmlTree();
             });
@@ -104551,7 +104844,9 @@ const StyleDesigner = (function () {
                         if (_blockDeleteWithToast(n)) return;
                         var owner = _sdAnyParent(n);
                         if (!owner) return;
+                        var at = owner.parent.children.indexOf(n);
                         owner.parent.children = owner.parent.children.filter(function(c) { return c !== n; });
+                        _sdAfterChildRemoved(owner.sid ? _sharedCache[owner.sid].tree : tree, owner.parent, n, at);
                         if (owner.sid) _sharedDirty[owner.sid] = true;
                     });
                     selectedNodes = [];

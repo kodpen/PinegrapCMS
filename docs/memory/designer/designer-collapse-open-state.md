@@ -13,6 +13,7 @@ description: Open state an accordion item (.collapse) saves and publishes: the o
 - Closed toggle, a class-selector target (`.multi`) or no toggle in the same tree: `show` is dropped (a toggle in a widget and its panel on the page count as no toggle).
 - Modal, offcanvas, dropdown-menu: `show` always dropped.
 - Id lookup: `props.id`, or a legacy `_attrs` id (`_sdNodeElementId()`).
+- A carousel: the first slide turns active when none is, and the current indicator follows the active slide (`designer-interactive-blocks-hunt.md`).
 
 ## How does an operator change the authored state?
 - Options panel > Status: "Expanded" on an `accordion-collapse`, or "Collapsed" on a semantic `accordion-button`, calls `_sdSetCollapseOpen(root, id, open)`: panel `show`, and on every toggle of `#id` `aria-expanded` (added if missing) and `collapsed` flip together, as Bootstrap does on a click. A content-node button (what the builders write) has no Status section; the panel's switch is the way.

@@ -29,7 +29,7 @@ function designer_component_copies_node($code)
 	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$fns = '';
 
-	foreach (array('_sdCoEntries', '_sdCoNewFieldId', '_sdCoCopyFields', '_findParentInShared', '_sdAnyParent', 'onDuplicate', '_sdPasteNodes', 'detachShared', '_sdDetachPlace') as $name) {
+	foreach (array('_sdCoEntries', '_sdCoNewFieldId', '_sdCoCopyFields', '_sdCopyFreshIds', '_sdIdsInUse', '_sdNodeElementId', '_findParentInShared', '_sdAnyParent', 'onDuplicate', '_sdPasteNodes', 'detachShared', '_sdDetachPlace') as $name) {
 		$start = strpos($core, "\n    function " . $name . '(');
 		$end = ($start === false) ? false : strpos($core, "\n    }\n", $start);
 
