@@ -1,6 +1,6 @@
 ---
 name: problem-report-summary
-description: The problem report's summary (SR1 of plans/site-problem-report.md): sources, signatures, folding, the last scrub, the Problem report card with Download JSON
+description: The problem report's summary (SR1; start at problem-report.md): sources, signatures, folding, the last scrub, the Problem report card with Download JSON
 module: problem_report
 ---
 
@@ -32,4 +32,4 @@ module: problem_report
 
 - Under the purpose line: how it is sent, linking to Update Channel, where the choice is asked (`problem-report-question.md`); Last sent and Send now while on.
 
-Related: docs/memory/platform/problem-report-question.md, docs/memory/plans/site-problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md
+Related: docs/memory/platform/problem-report-question.md, docs/memory/platform/problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md

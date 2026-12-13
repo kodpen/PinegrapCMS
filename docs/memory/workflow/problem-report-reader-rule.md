@@ -4,7 +4,7 @@ description: Who reads a site's problem report and what a session here does with
 ---
 
 ## Who reads a problem report?
-- Reports are read on the API side, where the site sends them (`site-problem-report-send.md`). Nothing reads them in this repository.
+- Reports are read on the API side, where the site sends them (`platform/problem-report-send.md`). Nothing reads them in this repository.
 - Today no `bug` issue is opened from a report (`workflow/decisions-made-product-221.md`). No session goes looking for reports to file.
 
 ## What does a session do when it is handed a report's fault?

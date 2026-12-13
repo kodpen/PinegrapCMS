@@ -27,6 +27,9 @@ module: vendor_feedback
 - `pg_vendor_feedback_transfer()` adds "Pinegrap feedback" (Contact, Messages and notes, TR) to `pg_privacy_transfers_live()` wherever the row is shown.
 
 ## How is it tested?
-- `tests/vendor_feedback_test.php` with a stand-in transport; the gate test is `test_vendor_feedback_unchecked_sends_no_site`. The intake was not live when it was built: no feedback has gone end to end yet.
+- `tests/vendor_feedback_test.php` with a stand-in transport; the gate test is `test_vendor_feedback_unchecked_sends_no_site`.
 
-Related: docs/memory/platform/problem-report-send.md, docs/memory/core/privacy-inventory.md
+## Has a feedback gone end to end?
+- Not yet: the feedback intake was not live when it was built. Open until the owner says in the agent channel that the feedback intake answers; then one real feedback is sent from Help & Support › Feedback on a sandbox and its answer is written here (`problem-report.md`).
+
+Related: docs/memory/platform/problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/privacy-inventory.md

@@ -16,6 +16,6 @@ description: Decisions made, product part 221 (2026-12-13), the problem report: 
 ## Is the site's side built before the intake is open? (owner, 2026-12-13, the same message)
 - His words: the intake is "henüz canlıda değil"; "Şimdilik yolları PinegrapCMS tarafına aynen iletebilirsin"; he tells the channel when it answers ("uç açık").
 - So step SR3a is given out now and tested against a stand-in answer; one report end to end is checked after his word. This replaces, for SR3, the wait written under decision 220.
-- What is written here of the call: what the site sends and how it reads each answer (`plans/site-problem-report-send.md`). The vendor's own limits, storage and screens stay out of this repository (`decisions-made-product-220.md`).
+- What is written here of the call: what the site sends and how it reads each answer (`platform/problem-report-send.md`). The vendor's own limits, storage and screens stay out of this repository (`decisions-made-product-220.md`).
 
-Related: docs/memory/plans/site-problem-report-send.md, docs/memory/plans/site-problem-report-steps.md, docs/memory/workflow/decisions-made-product-155.md
+Related: docs/memory/platform/problem-report-send.md, docs/memory/platform/problem-report.md, docs/memory/workflow/decisions-made-product-155.md
