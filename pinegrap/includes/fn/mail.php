@@ -684,6 +684,8 @@ function send_comment_email_to_watchers($comment_id)
 
             page.page_type,
 
+            page.page_folder,
+
             page.comments_watcher_email_page_id,
 
             page.comments_watcher_email_subject,
@@ -715,6 +717,7 @@ function send_comment_email_to_watchers($comment_id)
     $writer_email = (string) $row['writer_email'];
     $page_name = $row['page_name'];
     $page_type = $row['page_type'];
+    $page_folder = $row['page_folder'];
     $comments_watcher_email_page_id = $row['comments_watcher_email_page_id'];
     $comments_watcher_email_subject = $row['comments_watcher_email_subject'];
     $email_page_id = $row['email_page_id'];
@@ -753,6 +756,11 @@ function send_comment_email_to_watchers($comment_id)
         while ($row = mysqli_fetch_assoc($result)) {
             $watchers[] = $row;
         }
+        // Only a watcher who may open the page right now is written to, by
+        // the page's own view rule: the e-mail carries the comment's text.
+        $watchers = pg_comment_watchers_with_access($watchers, get_access_control_type($page_folder) === 'public', function ($user_id) use ($page_folder) {
+            return pg_comment_watcher_can_view($page_folder, $user_id);
+        });
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
         if ($page_type == 'form item view') {
             $comments_watcher_email_subject = get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_watcher_email_subject, $prepare_for_html = false);
