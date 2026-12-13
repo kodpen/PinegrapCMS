@@ -434,3 +434,26 @@ function test_designer_palette_modal_title_not_a_heading()
 	pg_assert_same('p|modal-title h5', $answer['modal'], 'the modal title is a p with the h5 look');
 	pg_assert_same('p|offcanvas-title h5', $answer['offcanvas'], 'the offcanvas title is a p with the h5 look');
 }
+
+// Slides reordered (dragged, or moved with the tree's arrows): the save and
+// load pass puts the current indicator on the active slide's place; a
+// carousel left with no active slide shows its first one. Before, the page
+// opened on the moved slide with the first indicator current.
+function test_designer_save_pass_lines_up_indicators()
+{
+	$answer = designer_collapse_state_run(
+		designer_interactive_sets_js()
+		. 'var moved = inner.children.shift(); inner.children.push(moved);'
+		. '_normalizeToggleableShowState(root); var a = state().dots;'
+		. 'inner.children.forEach(function (s) { s.props.cssClass = "carousel-item"; });'
+		. '_normalizeToggleableShowState(root);'
+		. 'out({ moved: a, none: [inner.children.map(cls), state().dots] });'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('|null', '|null', 'active|true'), $answer['moved'], 'the third indicator is current, where the active slide now is');
+	pg_assert_same(array(array('carousel-item active', 'carousel-item', 'carousel-item'), array('active|true', '|null', '|null')), $answer['none'], 'no active slide: the first one is, with its indicator');
+}

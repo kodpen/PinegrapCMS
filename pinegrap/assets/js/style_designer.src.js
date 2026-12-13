@@ -783,6 +783,19 @@ const StyleDesigner = (function () {
                     if (keep && !has) p.cssClass = cls.concat('show').join(' ');
                     else if (!keep && has) p.cssClass = cls.filter(function (c) { return c !== 'show'; }).join(' ');
                 }
+                // A carousel: one slide is current (the first when none is,
+                // or Bootstrap shows nothing) and its indicator with it,
+                // wherever a drag or a move left the slides.
+                if (cls.indexOf('carousel') !== -1 && Array.isArray(node.children)) {
+                    node.children.forEach(function (inner) {
+                        if (!inner || !inner.props || String(inner.props.cssClass || '').split(/\s+/).indexOf('carousel-inner') === -1) return;
+                        var slides = (inner.children || []).filter(function (c) { return c && c.props && String(c.props.cssClass || '').split(/\s+/).indexOf('carousel-item') !== -1; });
+                        if (!slides.length) return;
+                        var cur = slides.filter(function (c) { return String(c.props.cssClass).split(/\s+/).indexOf('active') !== -1; })[0];
+                        if (!cur) { cur = slides[0]; cur.props.cssClass = _sdClassToggled(cur.props.cssClass, 'active', true); }
+                        _sdSyncActivePair(root, cur);
+                    });
+                }
             }
             if (Array.isArray(node.children)) for (var i = 0; i < node.children.length; i++) walk(node.children[i]);
         })(root);
