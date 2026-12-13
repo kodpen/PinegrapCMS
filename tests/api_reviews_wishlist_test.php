@@ -211,7 +211,7 @@ function test_api_reviews_catalogue_lines()
 {
 	$reviews = api_reviews_wishlist_test_route('products.reviews');
 	pg_assert_contains('by default (verified absent or true)', $reviews['description']);
-	pg_assert_contains('never comes back here', $reviews['description']);
+	pg_assert_contains('never comes back here', $reviews['details']);
 
 	$update = api_reviews_wishlist_test_route('comments.update');
 	pg_assert_same(array('id', 'published', 'featured'), api_reviews_wishlist_test_params($update), 'no message or rating field');
