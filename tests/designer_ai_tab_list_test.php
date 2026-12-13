@@ -1,0 +1,174 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The Page Design Studio's Assistant tab: the list's pure rules in
+ * assets/js/designer_ai.js (window.PgDesignerAIList) that keep the reader's
+ * place when the list is drawn again. Runs in Node; skipped where Node
+ * cannot run.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs `$code` in Node with window.PgDesignerAIList loaded as L; its `out`
+// comes back decoded. Null when Node cannot run.
+function designer_ai_tab_list_test_node($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$file = PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js';
+	pg_assert_true(is_file($file), 'designer_ai.js exists');
+
+	if (!is_file($file)) {
+		return null;
+	}
+
+	// No editor: the file stops at its guard, after the list's rules.
+	$script = "var window = {}, document = {};\n"
+		. file_get_contents($file) . "\n"
+		. "var L = window.PgDesignerAIList, out = null;\n"
+		. $code . "\n"
+		. 'console.log(JSON.stringify(out));';
+
+	$tmp = @tempnam(sys_get_temp_dir(), 'pgai');
+
+	if ($tmp === false) {
+		return null;
+	}
+
+	file_put_contents($tmp, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	@unlink($tmp);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// Drawn again (a status call, an Apply): a reader at the end stays at the
+// new end; one reading an older card stays where they were; a new request
+// or a fresh list goes to the end.
+function test_designer_ai_tab_list_keeps_the_reader()
+{
+	$res = designer_ai_tab_list_test_node('out = ['
+		. ' L.scrollAfter({ top: 1073, height: 1662, client: 589 }, 1700, false),'
+		. ' L.scrollAfter({ top: 1060, height: 1662, client: 589 }, 1700, false),'
+		. ' L.scrollAfter({ top: 100, height: 1662, client: 589 }, 1700, false),'
+		. ' L.scrollAfter({ top: 100, height: 1662, client: 589 }, 1700, true),'
+		. ' L.scrollAfter(null, 1700, false)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(1700, 1700, 100, 1700, 1700), $res);
+}
+
+// Several requests wait: each is looked in on at its own pace, the one due
+// first goes first, so an older Claude request never holds up a Pinegrap AI
+// one, which moves only by these calls.
+function test_designer_ai_tab_list_polls_every_waiting_request()
+{
+	$res = designer_ai_tab_list_test_node('var both = [{ id: 19, agent: "ai" }, { id: 18, agent: "claude" }];'
+		. ' function pick(list, last, now, soon) { var n = L.pollNext(list, last, now, soon); return [n.req.id, n.delay]; }'
+		. ' out = ['
+		. '  pick(both, {}, 1000, false),'
+		. '  pick(both, { 18: 1000, 19: 1000 }, 2000, false),'
+		. '  pick(both, { 18: 1000, 19: 14000 }, 14000, false),'
+		. '  pick(both, { 18: 900 }, 1000, true),'
+		. '  pick([{ id: 18, agent: "claude" }], { 18: 1000 }, 2000, false),'
+		. '  L.pollNext([], {}, 0, false)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(19, 1500), $res[0], 'Pinegrap AI first: its pace is the shorter');
+	pg_assert_same(array(19, 500), $res[1], 'Pinegrap AI again before Claude is due');
+	pg_assert_same(array(18, 0), $res[2], 'Claude once it is due, though Pinegrap AI keeps waiting');
+	pg_assert_same(array(19, 400), $res[3], 'soon: the one not looked in on yet');
+	pg_assert_same(array(18, 11000), $res[4], 'Claude alone at its own pace');
+	pg_assert_same(null, $res[5], 'nothing waits');
+}
+
+// The writing box's assistant: the one chosen now if it is ready, else the
+// one this browser saved, else the first ready, else none.
+function test_designer_ai_tab_list_agent_kept()
+{
+	$res = designer_ai_tab_list_test_node('var both = [{ agent: "claude", ready: true }, { agent: "ai", ready: true }];'
+		. ' out = ['
+		. '  L.agent(both, "", "ai"),'
+		. '  L.agent(both, "claude", "ai"),'
+		. '  L.agent([{ agent: "claude", ready: true }, { agent: "ai", ready: false }], "", "ai"),'
+		. '  L.agent([{ agent: "claude", ready: false }, { agent: "ai", ready: true }], "", ""),'
+		. '  L.agent([{ agent: "claude", ready: false }], "", "claude")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('ai', 'claude', 'claude', 'ai', ''), $res);
+}
+
+// A status answer replaces its card in place; one whose card is no longer
+// listed (the Studio went to another page meanwhile) adds nothing.
+function test_designer_ai_tab_list_replace_in_place()
+{
+	$res = designer_ai_tab_list_test_node('var list = [{ id: 30, s: "a" }, { id: 20, s: "a" }];'
+		. ' var one = L.replace(list, { id: 20, s: "b" });'
+		. ' var other = L.replace(list, { id: 99, s: "b" });'
+		. ' out = [one.map(function (r) { return r.id + r.s; }), other.map(function (r) { return r.id + r.s; }), list[1].s];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('30a', '20b'), $res[0], 'replaced in place');
+	pg_assert_same(array('30a', '20a'), $res[1], 'another page\'s request is not added');
+	pg_assert_same('a', $res[2], 'the list given is not changed');
+}
+
+// Apply all: every pending proposal of the set for the page on this canvas
+// goes on the canvas, in the order they were made; the others are left to
+// the site.
+function test_designer_ai_tab_list_apply_all_here()
+{
+	$res = designer_ai_tab_list_test_node('var pages = [{ id: 52, page_id: 7, status: "pending" }, { id: 50, page_id: 7, status: "pending" },'
+		. ' { id: 51, page_id: 8, status: "pending" }, { id: 53, page_id: 7, status: "applied" }];'
+		. ' out = [L.here(pages, 7).map(function (p) { return p.id; }), L.here(pages, 9), L.here(null, 7)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(50, 52), $res[0], 'both pending of the open page, oldest first');
+	pg_assert_same(array(), $res[1], 'none for another page');
+	pg_assert_same(array(), $res[2], 'no answer');
+}
+
+// A card's buttons (Open the page, Apply, Dismiss; the set's head) wrap to
+// a second line in a narrow column instead of running past the card.
+function test_designer_ai_tab_list_card_buttons_wrap()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+
+	pg_assert_true((bool) preg_match('/^\.sd-ai-prop-btns\s*\{[^}]*flex-wrap:\s*wrap/m', $css), '.sd-ai-prop-btns wraps');
+}

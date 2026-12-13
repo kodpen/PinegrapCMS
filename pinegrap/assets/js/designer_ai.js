@@ -84,7 +84,68 @@
         return (shown || []).reduce(function (n, r) { return (!n || r.id < n) ? r.id : n; }, 0);
     }
 
-    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest };
+    // Where the list stands once it is drawn again (a status call, an
+    // Apply): a reader at its end, or `toEnd` (a new request, a fresh
+    // list), goes to the new end; one reading an older card stays there.
+    // `before` is the list as it stood ({ top, height, client }), null when
+    // nothing was drawn yet.
+    function listScrollAfter(before, height, toEnd) {
+        if (toEnd || !before || before.height - before.top - before.client <= 24) {
+            return height;
+        }
+
+        return before.top;
+    }
+
+    // The waiting request the next status call is for, and in how many ms:
+    // each at its own pace from its last call (Pinegrap AI's call carries
+    // it on, Claude is only looked in on), the one due first goes first, so
+    // an older Claude request never holds a Pinegrap AI one up. `soon` (just
+    // asked): in 400 ms, the one not looked in on yet first. `last` is
+    // request id => the time of its last call. Null when nothing waits.
+    function listPollNext(waiting, last, now, soon) {
+        var best = null;
+
+        (waiting || []).forEach(function (r) {
+            var at = (last && last[r.id]) || 0;
+            var due = soon ? at : (at || now) + (r.agent === 'ai' ? 1500 : 12000);
+
+            if (!best || due < best.due || (due === best.due && r.id < best.req.id)) {
+                best = { req: r, due: due };
+            }
+        });
+
+        return best ? { req: best.req, delay: soon ? 400 : Math.max(0, best.due - now) } : null;
+    }
+
+    // The assistant the writing box asks: the one chosen now if it is
+    // ready, else the one this browser saved last, else the first ready,
+    // '' for none.
+    function listAgent(agents, current, saved) {
+        var ready = function (agent) {
+            return !!agent && (agents || []).some(function (a) { return a.agent === agent && a.ready; });
+        };
+        var first = (agents || []).filter(function (a) { return a.ready; })[0];
+
+        return ready(current) ? current : (ready(saved) ? saved : (first ? first.agent : ''));
+    }
+
+    // The list with a request as the site answers it now in place of its
+    // card. One no longer listed is not added: a status call still under
+    // way when the Studio went to another page answers for the page left.
+    function listReplace(list, req) {
+        return (list || []).map(function (r) { return (req && r.id === req.id) ? req : r; });
+    }
+
+    // Apply all's answer: the pending proposals for the page on this
+    // canvas, which go on the canvas, oldest first (a set may hold more
+    // than one for a page).
+    function listHere(pages, pageId) {
+        return (pages || []).filter(function (p) { return p && p.page_id === pageId && p.status === 'pending'; })
+            .sort(function (a, b) { return a.id - b.id; });
+    }
+
+    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -120,6 +181,8 @@
         setBusy: {},
         pollTimer: null,
         polling: false,
+        // Request id => when its last status call came back.
+        polled: {},
         sending: false,
         problem: '',
         syncTimer: null,
@@ -141,6 +204,9 @@
         marks: [],
         // Older requests than the list's oldest are left ("Show earlier").
         more: false,
+        // The next draw of the list goes to its end (a new request, a
+        // fresh list); otherwise a reader keeps their place.
+        toEnd: true,
         // "Show earlier" is being asked.
         earlier: false
     };
@@ -918,6 +984,7 @@
 
         state.pageId = page ? page.page_id : 0;
         state.loading = true;
+        state.toEnd = true;
         draw();
 
         post('ai_state', { page_id: state.pageId }).then(function (resp) {
@@ -929,25 +996,13 @@
             state.usage = resp.usage || null;
             state.marks = resp.marks || [];
             state.more = !!resp.more;
+            state.toEnd = true;
 
             if (retireIfUnset()) {
                 return;
             }
 
-            var saved = storeGet(AGENT_KEY);
-
-            if (!agentReady(state.agent)) {
-                state.agent = agentReady(saved) ? saved : '';
-            }
-
-            if (!state.agent) {
-                state.agents.forEach(function (a) {
-                    if (!state.agent && a.ready) {
-                        state.agent = a.agent;
-                    }
-                });
-            }
-
+            state.agent = listAgent(state.agents, state.agent, storeGet(AGENT_KEY));
             draw();
             poll();
         }).catch(function (err) {
@@ -1094,6 +1149,7 @@
                 }
             });
             state.requests.unshift(resp.request);
+            state.toEnd = true;
             draw();
             poll(true);
         }).catch(function (err) {
@@ -1104,6 +1160,7 @@
             var lost = (err && (err.pgKind === 'unreached' || err.pgKind === 'unreadable'));
 
             state.refusal = { text: lost ? t('no_answer') : problem(err), retry: lost && fromBox };
+            state.toEnd = true;
             drawSending();
             drawList();
         });
@@ -1113,8 +1170,9 @@
         return state.requests.filter(function (r) { return r && r.waiting; });
     }
 
-    // One status call at a time. For Pinegrap AI the call is what carries
-    // the request on, so the next one follows right after; Claude is only
+    // One status call at a time, for the waiting request due first
+    // (listPollNext()). For Pinegrap AI the call is what carries the
+    // request on, so the next one follows right after; Claude is only
     // looked in on.
     function poll(soon) {
         if (state.polling) {
@@ -1124,20 +1182,20 @@
         clearTimeout(state.pollTimer);
         setBusyDot();
 
-        var list = waiting();
+        var next = listPollNext(waiting(), state.polled, Date.now(), soon);
 
-        if (!list.length) {
+        if (!next) {
             return;
         }
 
-        var req = list[list.length - 1];
-        var delay = soon ? 400 : (req.agent === 'ai' ? 1500 : 12000);
+        var req = next.req;
 
         state.pollTimer = setTimeout(function () {
             state.polling = true;
 
             post('ai_status', { request_id: req.id }).then(function (resp) {
                 state.polling = false;
+                state.polled[req.id] = Date.now();
                 replace(resp.request);
 
                 if (resp.usage !== undefined) {
@@ -1156,20 +1214,14 @@
                 poll();
             }).catch(function () {
                 state.polling = false;
+                state.polled[req.id] = Date.now();
                 state.pollTimer = setTimeout(function () { poll(); }, 15000);
             });
-        }, delay);
+        }, next.delay);
     }
 
     function replace(req) {
-        for (var i = 0; i < state.requests.length; i++) {
-            if (state.requests[i].id === req.id) {
-                state.requests[i] = req;
-                return;
-            }
-        }
-
-        state.requests.unshift(req);
+        state.requests = listReplace(state.requests, req);
     }
 
     // A request that finished while the panel was closed says so.
@@ -1412,7 +1464,7 @@
 
         post(act === 'apply-all' ? 'ai_set_apply' : 'ai_set_revert', { request_id: req.id }).then(function (resp) {
             var notes = [];
-            var here = null;
+            var here = (act === 'apply-all') ? listHere(resp.pages, state.pageId) : [];
 
             (resp.pages || []).forEach(function (item) {
                 merge(item);
@@ -1421,11 +1473,13 @@
                     redrawComponent(item);
                 }
 
-                // The page on this canvas is held by this editor: its change
-                // goes on the canvas, as its card's Apply does.
-                if (act === 'apply-all' && item.page_id === state.pageId && item.status === 'pending') {
-                    here = item;
-                } else if (item.outcome_error && item.outcome !== 'held' && notes.indexOf(item.outcome_error) < 0) {
+                // The page on this canvas is held by this editor: its
+                // changes go on the canvas (below), as each card's Apply does.
+                if (here.indexOf(item) >= 0) {
+                    return;
+                }
+
+                if (item.outcome_error && item.outcome !== 'held' && notes.indexOf(item.outcome_error) < 0) {
                     notes.push(item.outcome_error);
                 }
             });
@@ -1436,9 +1490,11 @@
                 toast(esc(notes.join(' ')), 'warning', 9000);
             }
 
-            if (here) {
-                apply(here, true);
-            }
+            // One after another: each is applied to the tree the one before
+            // left.
+            here.reduce(function (chain, item) {
+                return chain.then(function () { return apply(item, true); });
+            }, Promise.resolve());
         }).catch(function (err) {
             done();
             toast(esc(problem(err)), 'error', 8000);
@@ -2098,8 +2154,11 @@
             }
         }
 
+        var before = el.list.innerHTML === '' ? null : { top: el.list.scrollTop, height: el.list.scrollHeight, client: el.list.clientHeight };
+
         el.list.innerHTML = html;
-        el.list.scrollTop = el.list.scrollHeight;
+        el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
+        state.toEnd = false;
     }
 
     function drawRequest(req) {
@@ -3075,7 +3134,9 @@
                             return;
                         }
 
-                        state.agents.forEach(function (a) { if (!state.agent && a.ready) { state.agent = a.agent; } });
+                        // The assistant this browser saved, as load() picks it:
+                        // the tab opened later is not read again.
+                        state.agent = listAgent(state.agents, state.agent, storeGet(AGENT_KEY));
                         poll();
                         setBusyDot();
                     }).catch(function () { /* the panel asks again when opened */ });
