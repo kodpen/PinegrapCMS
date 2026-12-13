@@ -14,7 +14,6 @@ description: Roadmap: the work the owner put after the launch (aimed at 1 Januar
 - The house's own rich text editor, which follows CKEditor 4: its plan is written by the architect after the launch (`ui/rich-text-editor-own.md`). Owner (2026-11-30, `decisions-made-product-129.md`).
 - The split of the designer's core (`assets/js/style_designer.src.js`): the architect's proposal, which the owner agreed with on 2026-11-30 (`workflow/large-files-proposal.md`).
 - "Ask the assistant" on every panel screen: `plans/panel-ask-assistant.md` (PA1 to PA4), written before the launch on his word. Owner (2026-12-10, `decisions-made-product-201.md`).
-- An Assistant proposal compared as Now against After before it is applied: `plans/designer-proposal-compare.md` (AC1 to AC5), written before the launch on his word. Owner (2026-12-13, `decisions-made-product-225.md`).
 
 ## What is held for another reason?
 - Design template plans: paused (`coordinator-no-plans.md`).

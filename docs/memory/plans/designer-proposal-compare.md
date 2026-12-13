@@ -1,12 +1,12 @@
 ---
 name: designer-proposal-compare
-description: Plan (owner 2026-12-13), not given out before the launch: an Assistant proposal opens in the Compare window as Now against After, Look and Code, and is applied from there; steps AC1-AC5
+description: Plan (owner 2026-12-13, opened the same day): an Assistant proposal opens in the Compare window as Now against After, Look and Code, and is applied from there; steps AC1-AC5
 priority: 6
 ---
 
 ## What is asked?
 - Owner (2026-12-13, agent channel message 2105, `workflow/decisions-made-product-225.md`): when the designer's agent changes a part of a page, asked in a channel or in the Assistant tab, the Compare window shows now against after, Look and Code together; a button opens it; accepting applies the change to the page.
-- **Not given out before the launch** (`workflow/after-launch-roadmap.md`): his words "lansman sonrasına kalabilir ama planı şimdi yazalım". `tools/free_work.php` may list its steps; a coordinator gives none out until he opens it.
+- First for after the launch ("lansman sonrasına kalabilir ama planı şimdi yazalım"), then opened by him the same day on hearing its size (message 2108): "kaç adım ki? 10 dan az sa hemen yapabiliriz beta ile". Five steps: given out now, by the Beta coordinator.
 
 ## What is there today?
 - A proposal's card on the Assistant tab lists its operations in words and has Apply (`apply()`, `applyToPage()` in `assets/js/designer_ai.js`; the server applies in `ai_apply` / `ai_apply_page`). What the page will look like is seen only after Apply, and taken back with Ctrl+Z (`designer/designer-assistant-overview.md`).
