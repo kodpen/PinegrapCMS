@@ -14,8 +14,15 @@ description: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist
 
 ## How is a followed item drawn and counted?
 - `ws_subtask_list_parts()` gives `ws_checklist_only_html()` the item's state (ticked while the sub-task's status is `done`, `locked`, title "Follows T-n") and the tag (`ws_subtask_tag_html()`: number, first person's face, due day while open, else the status). `ws_check_task_html()` draws `html` and the `pill` button for a task's own list.
-- A followed item takes no tick: `ws_task_check_set()` refuses it. `ws_task_progress_refresh()` counts it by `ws_subtask_ticks()`, so the "3/5" bar of cards, List view and My Tasks follows without a look change.
+- A followed item takes no tick: `ws_task_check_set()` refuses it (`ws_subtask_follows()`). `ws_task_progress_refresh()` counts it by `ws_subtask_ticks()`, so the "3/5" bar of cards, List view and My Tasks follows without a look change.
 - `ws_task_set_status()` calls `ws_subtask_status_changed()`: the parent's count is worked out again.
+
+## What happens to the item when its sub-task is cancelled?
+- It is untied (`ws_subtask_follows()` false): not locked, counted by its own tick (or as written), ticked and cleared by hand in the drawer and with `POST …/check`. `ws_subtask_list_checks()` and `ws_subtask_ticks()` leave its own tick.
+- The tag ("Cancelled", the T-n link) stays beside it, so readers see why it is still open.
+- Reopened, the item follows again (locked, tick from the status, the hand tick kept underneath); set to Done, it is ticked. Pairing by words is unchanged.
+- Before (#15341): the item stayed unticked and locked for good, the bar stuck at e.g. 3/4.
+- Architect (2026-12-13): a cancelled sub-task unties its item; the tag and link stay; `workspace.task.subtasks_completed` is unchanged (it describes sub-tasks, not items).
 
 ## Where else does it show?
 - The drawer of a sub-task: "Part of T-n" under the title (`detail.parent`, `partOf()` in `workspace_task_read.js`); the number opens the parent for a reader `ws_can_see_task()` lets through.
@@ -25,6 +32,6 @@ description: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist
 - Not carried: channel templates and Duplicate copy no sub-tasks. Tasks are never deleted; a parent that is gone reads as no parent.
 
 ## Tests?
-- `tests/workspace_subtasks_test.php`: pairing by words, ticks following, all closed, the tag and the followed item drawn.
+- `tests/workspace_subtasks_test.php`: pairing by words, ticks following, a cancelled sub-task untying its item, all closed, the tag and the followed item drawn.
 
 Related: docs/memory/workspace/workspace-checklist-to-task.md, docs/memory/workspace/workspace-board-places.md
