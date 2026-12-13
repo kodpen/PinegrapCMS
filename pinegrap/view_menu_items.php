@@ -123,6 +123,8 @@ function get_menu_items($menu_id)
             menu_items.link_page_id,
             menu_items.link_url,
             menu_items.security,
+            page.page_id AS link_page_exists,
+            page.page_folder AS link_page_folder_id,
             menu_items.created_user_id,
             user.user_username as created_username,
             menu_items.created_timestamp,
@@ -131,6 +133,7 @@ function get_menu_items($menu_id)
          FROM menu_items
          LEFT JOIN user ON menu_items.created_user_id = user.user_id
          LEFT JOIN user as user2 ON menu_items.last_modified_user_id = user2.user_id
+         LEFT JOIN page ON page.page_id = menu_items.link_page_id
          WHERE menu_id = ?
          ORDER BY menu_items.sort_order, menu_items.id";
     $result = db_q($query, array((string) $menu_id)) or output_error('Query failed.');
@@ -172,6 +175,11 @@ foreach ($menu_items as $menu_item) {
         $link_to_value = mb_substr($link_to_value, 0, 50) . '...';
     }
 
+    // The site leaves out an item whose page is gone or not published,
+    // with the items under it: the Link cell says so.
+    $link_note = pg_menu_item_link_note($menu_item, 'pg_menu_page_offline');
+    $output_link_note = ($link_note !== '') ? ' <span class="badge badge-subtle theme-warning border fw-light" title="' . h(lang('Visitors do not see this item or the items under it.')) . '">' . h($link_note) . '</span>' : '';
+
     $output_security_check_mark = '';
 
     // If security is enabled, then output check mark.
@@ -203,7 +211,7 @@ foreach ($menu_items as $menu_item) {
     $output_rows .=
         '<tr>
             <td class="align-middle" style="padding-left: ' . (8 + $indentation_padding) . 'px"><a href="' . $output_link_url . '">' . h($menu_item['name']) . '</a></td>
-            <td class="align-middle text-break">' . h($link_to_value) . '</td>
+            <td class="align-middle text-break">' . h($link_to_value) . $output_link_note . '</td>
             <td class="align-middle">' . $output_security_check_mark . '</td>
             <td class="align-middle d-none md:d-table-cell">' . get_relative_time(array('timestamp' => $menu_item['created_timestamp'])) . $output_created_user . '</td>
             <td class="align-middle d-none md:d-table-cell">' . get_relative_time(array('timestamp' => $menu_item['last_modified_timestamp'])) . $output_last_modifier_user . '</td>

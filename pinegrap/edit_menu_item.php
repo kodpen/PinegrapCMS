@@ -119,11 +119,7 @@ if (!$_POST) {
     $selected_parent_id = $liveform->field_in_session('parent_id') ? (int) $liveform->get_field_value('parent_id') : (int) $parent_id;
     $parent_id_options = get_menu_item_options($menu_id, $id, 0, 1, $selected_parent_id);
     
-    // get sort order options
-    $sort_order_options = array();
-    $sort_order_options[lang('Top')] = 'top';
-    
-    // get all menu items that are in this level
+    // The Position options: Top, then every other item of this level.
     $query =
         "SELECT
             id,
@@ -136,10 +132,13 @@ if (!$_POST) {
         ORDER BY sort_order, id";
     $result = db_q($query, array((string) $id, (string) $menu_id, (string) $parent_id)) or output_error('Query failed.');
     
-    // loop through all menu items in order to add them to sort order options
+    $level_rows = array();
+
     while ($row = mysqli_fetch_assoc($result)) {
-        $sort_order_options[lang(array('string'=>'Below {var:1}','vars'=>h($row['name'])))] = $row['id'];
+        $level_rows[] = $row;
     }
+
+    $sort_order_options = pg_menu_item_form_position_options($level_rows);
     
     $items_url = 'view_menu_items.php?id=' . (int) $menu_id . '&from=' . urlencode((string) ($_GET['from'] ?? '')) . '&send_to=' . urlencode((string) ($_GET['send_to'] ?? ''));
 

@@ -19,3 +19,7 @@ description: Classic menus (get_menu_content(), get_menu_sequence()) read a menu
 - `view_menu_items.php` (the menu items screen) reads every item of the menu in one query (`ORDER BY sort_order, id`, same columns and user joins) and lists it through `pg_menu_tree_flatten()` (`includes/fn/content.php`, pure, `tests/menu_tree_test.php`): depth first from parent 0, `level` 1 at the top. Before, every level was a query and every item asked `COUNT(*)` of its children. PR #8524.
 - The list is the old one: the count only decided whether to descend, and the descent read this menu's rows. An item whose parent is not in the menu is left out; an item met twice (a parent loop) is listed once.
 - The drag-drop order list (`build_sortable_html()`) was already one query; its ties now also order by id.
+- The same query joins `page`: the Link cell shows "Page deleted" or "Page not published" (Recycle Bin, drafts) through `pg_menu_item_link_note()` (`includes/fn/content.php`, tested in `tests/menu_tree_test.php`) for an item the site leaves out with its sub-items (#15326). Before, a deleted page gave an empty cell.
+
+## Who gets the pencils of a classic menu?
+- `get_page_content.php` draws a `<menu>` region in edit mode (each item's pencil to Edit Menu Item, the menu's frame to its items screen) only for a manager or a user granted the menu (`$menu_editable`). Before, every user in edit mode got the item pencils, which opened Access denied (#15326).

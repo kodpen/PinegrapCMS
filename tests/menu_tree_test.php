@@ -167,7 +167,7 @@ function test_menu_items_screen_fits_a_phone()
 	pg_assert_contains('<th scope="col" class="d-none md:d-table-cell">\' . lang(\'Created\') . \'</th>', $source, 'Created header hidden below md');
 	pg_assert_contains('<th scope="col" class="d-none md:d-table-cell">\' . lang(\'Last Modified\') . \'</th>', $source, 'Last Modified header hidden below md');
 	pg_assert_same(4, substr_count($source, 'd-none md:d-table-cell'), 'both date headers and both date cells');
-	pg_assert_contains('<td class="align-middle text-break">\' . h($link_to_value) . \'</td>', $source, 'a long address breaks inside its cell');
+	pg_assert_contains('<td class="align-middle text-break">\' . h($link_to_value) . $output_link_note . \'</td>', $source, 'a long address breaks inside its cell');
 }
 
 // Which item a menu draws: one linked to a page that is gone never; one with
@@ -209,4 +209,36 @@ function test_menu_classic_uses_item_shown()
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains('WHERE (link_page_id = ?) AND (menu_id = ?) ORDER BY id LIMIT 1', $page, 'the current item is the first by id');
+}
+
+// The pencil on each item of a classic menu opens Edit Menu Item, which
+// refuses a user not granted the menu: the menu is drawn in edit mode only
+// for a user who may edit it, as its own edit frame already was.
+function test_menu_classic_item_pencils_follow_menu_rights()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	pg_assert_contains("\$menu_editable = (\$mode == 'edit') && ((\$user['role'] < 3) || in_array(\$menu_id, get_items_user_can_edit('menus', \$user['id'])));", $page, 'the rights are read once');
+	pg_assert_contains('get_menu_content($menu_id, 0, $current_menu_item_id, $menu_editable, $menu_item_edit_context)', $page, 'the items get pencils only with the rights');
+	pg_assert_contains('if ($menu_editable) {', $page, 'the edit frame asks the same');
+}
+
+// The menu items screen names an item the site leaves out for its page:
+// a page deleted for good, or one in the Recycle Bin or the drafts folder.
+function test_menu_item_link_note()
+{
+	$offline = function ($folder) { return (int) $folder === 9; };
+
+	pg_assert_same('', pg_menu_item_link_note(array('link_page_id' => '0', 'link_page_exists' => null, 'link_page_folder_id' => null), $offline), 'a URL item has no note');
+	pg_assert_same('', pg_menu_item_link_note(array('link_page_id' => '5', 'link_page_exists' => '5', 'link_page_folder_id' => '2'), $offline), 'a published page has no note');
+	pg_assert_same(lang('Page deleted'), pg_menu_item_link_note(array('link_page_id' => '5', 'link_page_exists' => null, 'link_page_folder_id' => null), $offline), 'a page deleted for good');
+	pg_assert_same(lang('Page not published'), pg_menu_item_link_note(array('link_page_id' => '5', 'link_page_exists' => '5', 'link_page_folder_id' => '9'), $offline), 'a page in the bin or drafts');
+}
+
+function test_menu_items_screen_shows_link_note()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php');
+
+	pg_assert_contains("pg_menu_item_link_note(\$menu_item, 'pg_menu_page_offline')", $screen, 'the Link cell asks the note');
+	pg_assert_contains('LEFT JOIN page ON page.page_id = menu_items.link_page_id', $screen, 'the page is read with the items');
 }
