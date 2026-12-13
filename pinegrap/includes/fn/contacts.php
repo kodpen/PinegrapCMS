@@ -2225,6 +2225,22 @@ function pg_contact_group_reference_columns()
 }
 
 /**
+ * The columns that name a contact group only in rows of one kind: a
+ * "joined a contact group" campaign profile and an offer's "The customer is
+ * in the contact group" condition. 0 there is no group: the profile hears
+ * no join and the condition is never met. Pure.
+ *
+ * @return array[] table, column, kind_column, kind
+ */
+function pg_contact_group_kind_reference_rows()
+{
+    return array(
+        array('table' => 'email_campaign_profiles', 'column' => 'action_item_id', 'kind_column' => 'action', 'kind' => 'contact_group_joined'),
+        array('table' => 'offer_conditions', 'column' => 'int_value', 'kind_column' => 'type', 'kind' => 'contact group'),
+    );
+}
+
+/**
  * Sets every reference to a deleted contact group back to none. Left in
  * place, sign-ups and purchases were linked to an id no group has, and a
  * server that hands the freed id to the next group (InnoDB before MySQL 8)
@@ -2246,6 +2262,18 @@ function pg_contact_group_release_references($id)
             if (db_q('UPDATE `' . $table . '` SET `' . $column . '` = 0 WHERE `' . $column . '` = ?', array($id)) === false) {
                 return false;
             }
+        }
+    }
+
+    // The campaign profiles and offer conditions that name it by their kind;
+    // a table an older site has not created yet is skipped.
+    foreach (pg_contact_group_kind_reference_rows() as $row) {
+        if (!pg_schema_has($row['table'])) {
+            continue;
+        }
+
+        if (db_q('UPDATE `' . $row['table'] . '` SET `' . $row['column'] . '` = 0 WHERE (`' . $row['column'] . '` = ?) AND (`' . $row['kind_column'] . '` = ?)', array($id, $row['kind'])) === false) {
+            return false;
         }
     }
 
