@@ -1015,6 +1015,7 @@ function pg_list_table_texts()
         'exportSelected' => lang('Export the selected rows to Excel'),
         'exporting' => lang('Preparing the Excel file…'),
         'exported' => lang('The Excel file is ready.'),
+        'exportFailed' => lang('The Excel file could not be written.'),
     );
 }
 

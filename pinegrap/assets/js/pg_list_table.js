@@ -2025,6 +2025,38 @@
         });
     };
 
+    /**
+     * What a load of the export's frame says when no download cookie came:
+     * null to keep waiting (the frame's first blank document; a download
+     * never loads a page into it), else the refusal's message, '' when the
+     * answer holds none: a body left empty by a fatal error, an HTML page,
+     * or the browser's own error page, which is of another origin.
+     */
+    function exportFrameAnswer(frame) {
+        var href;
+        var body;
+        var answer = null;
+
+        try {
+            href = String(frame.contentWindow.location.href);
+            body = (frame.contentDocument && frame.contentDocument.body) ? String(frame.contentDocument.body.textContent || '') : '';
+        } catch (e) {
+            return '';
+        }
+
+        if ((href === 'about:blank') && !body.trim()) {
+            return null;
+        }
+
+        try {
+            answer = JSON.parse(body);
+        } catch (e) {
+            answer = null;
+        }
+
+        return (answer && (typeof answer.message === 'string')) ? answer.message : '';
+    }
+
     /** The address of the screen's second GET: this one with the ticket. */
     function exportAddress(href, ticket) {
         var url = new URL(href);
@@ -2121,8 +2153,7 @@
         };
 
         frame.addEventListener('load', function () {
-            var body = '';
-            var answer = null;
+            var message;
 
             if (cookie.test(document.cookie)) {
                 dropCookie();
@@ -2130,19 +2161,11 @@
                 return;
             }
 
-            try {
-                body = frame.contentDocument ? String(frame.contentDocument.body ? frame.contentDocument.body.textContent : '') : '';
-                answer = body ? JSON.parse(body) : null;
-            } catch (e) {
-                answer = null;
-            }
+            message = exportFrameAnswer(frame);
 
-            // A download may load an empty frame before its cookie is read.
-            if (!body.trim()) {
-                return;
+            if (message !== null) {
+                finish(message || self.texts.exportFailed || '', true);
             }
-
-            finish((answer && answer.message) || self.texts.failed || '', true);
         });
 
         dropCookie();
@@ -2185,14 +2208,14 @@
             });
         }).then(function (answer) {
             if (!answer || (answer.status !== 'success') || !answer.ticket) {
-                finish((answer && answer.message) || self.texts.failed || '', true);
+                finish((answer && answer.message) || self.texts.exportFailed || '', true);
                 return;
             }
 
             frame.src = exportAddress(window.location.href, answer.ticket);
             document.body.appendChild(frame);
         }).catch(function () {
-            finish(self.texts.failed || '', true);
+            finish(self.texts.exportFailed || '', true);
         });
     };
 
@@ -2940,6 +2963,7 @@
         fitTop: fitTop,
         exportColumns: exportColumns,
         exportAddress: exportAddress,
+        exportFrameAnswer: exportFrameAnswer,
         init: init
     };
 

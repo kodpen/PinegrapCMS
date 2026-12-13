@@ -350,3 +350,50 @@ JS
 	pg_assert_false($result['empty']);
 	pg_assert_true($result['none'], 'no row shown or picked: nothing to export');
 }
+
+// A load of the export's frame with no download cookie: its first blank
+// document waits; an answer with no body (a fatal error), an HTML page or the
+// browser's own error page is a failure, so the button never stays busy.
+function test_list_view_export_frame_answer()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgvx');
+	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js') . <<<'JS'
+
+var T = window.PGListTable, out = {};
+function frame(href, text) { return { contentWindow: { location: { href: href } }, contentDocument: { body: { textContent: text } } }; }
+out.blank = T.exportFrameAnswer(frame('about:blank', ''));
+out.empty = T.exportFrameAnswer(frame('https://example.test/panel/api.php', ''));
+out.html = T.exportFrameAnswer(frame('https://example.test/panel/api.php', 'Fatal error: Allowed memory size exhausted'));
+out.refused = T.exportFrameAnswer(frame('https://example.test/panel/api.php', '{"status":"error","message":"Too many rows"}'));
+out.foreign = T.exportFrameAnswer({ get contentWindow() { throw new Error('Blocked a frame'); } });
+console.log(JSON.stringify(out));
+JS
+	);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	$result = json_decode(implode("\n", $out), true);
+
+	pg_assert_same(0, $code, implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(null, $result['blank'], 'the frame\'s first blank document: keep waiting');
+	pg_assert_same('', $result['empty'], 'an answer with no body is a failure');
+	pg_assert_same('', $result['html'], 'an HTML error page is a failure without a message of its own');
+	pg_assert_same('Too many rows', $result['refused'], 'a JSON refusal gives its message');
+	pg_assert_same('', $result['foreign'], 'the browser\'s own error page is a failure');
+
+	$texts = pg_list_table_texts();
+	pg_assert_same('The Excel file could not be written.', $texts['exportFailed'] ?? null, 'a failed export says so, not that the list could not be loaded');
+	pg_assert_contains('self.texts.exportFailed', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js'));
+}
