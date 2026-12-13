@@ -2993,13 +2993,18 @@ function pg_cf_validation_script()
          . 'if(!g[n]){g[n]=[];list.push(g[n]);}g[n].push(c);});return list;};'
          . 'var wrong=function(cs){for(var i=0;i<cs.length;i++){if(cs[i].willValidate&&!cs[i].validity.valid)return cs[i];}return null;};'
          // The field's label as the page shows it: a group's own legend
-         // (not a step's), else the control's label or aria-label; a
+         // (not a step's) and a table row's statement, else the control's label or aria-label; a
          // closing "*" or ":" left off, a sentence-long one not used.
          . 'var tidy=function(s){return String(s||"").replace(/\s+/g," ").replace(/[\s*:]+$/,"").trim();};'
          . 'var label=function(cs){var c=cs[0],s="";'
          . 'if(c.type==="radio"||cs.length>1){var fs=c.closest("fieldset");'
          . 'if(fs&&!fs.hasAttribute("data-pg-step")&&cs.every(function(o){return fs.contains(o);})){'
-         . 'for(var k=0;k<fs.children.length;k++){if(fs.children[k].tagName==="LEGEND"){s=fs.children[k].textContent;break;}}}}'
+         . 'for(var k=0;k<fs.children.length;k++){if(fs.children[k].tagName==="LEGEND"){s=fs.children[k].textContent;break;}}}'
+         // A table question's row is "Table · Row", as the server names
+         // it: the statement is its cell's own text, never an error in it.
+         . 'var tr=(c.type==="radio"&&c.parentElement&&c.parentElement.tagName==="TD")?c.closest("tr"):null,th=tr?tr.firstElementChild:null;'
+         . 'if(th&&th.tagName==="TH"){var r=tidy(Array.prototype.filter.call(th.childNodes,function(x){return x.nodeType===3;}).map(function(x){return x.nodeValue;}).join(" "));'
+         . 'if(r)s=tidy(s)?tidy(s)+" · "+r:r;}}'
          . 'else{if(c.labels&&c.labels.length)s=c.labels[0].textContent;if(!tidy(s))s=c.getAttribute("aria-label");}'
          . 's=tidy(s);return(s.length>80)?"":s;};'
          . 'var put=function(t,l){return t.split("{label}").join(l);};'
