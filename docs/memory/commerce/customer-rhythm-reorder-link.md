@@ -16,7 +16,8 @@ module: customer_rhythm_link
 - `pg_customer_rhythm_link_state()`: `open` (signed, end within the next 30 days), `ended` (signed, past its end), `invalid` (anything else, also an end further than 30 days ahead).
 - GET on an open link shows the products and quantities only, so a mail scanner or a preview changes nothing; POST with the form token (`validate_token_field()`) runs `pg_customer_rhythm_link_apply()` and sends the browser to the cart (`pg_sw_cart_url()`).
 - What goes in is the cart quote's plan (`pg_cart_quote_plan()` on `pg_cart_quote_products()`): a gone, switched off, donation or out of stock product is left out, quantities kept within minimum, maximum and stock; then `add_order_item()`, `update_order_item_prices()`, `apply_offers_to_cart()`, so today's price and offers apply.
-- A second POST into the same cart adds nothing: the session keeps link signature => cart (`$_SESSION['ecommerce']['rhythm_links']`, the last 20).
+- A second POST into the same cart adds nothing: the session keeps link signature => cart (`$_SESSION['ecommerce']['rhythm_links']`, the last 20, `pg_customer_rhythm_link_remember()`).
+- A cart that took no line (`add_order_item()` refused each, e.g. a gift card over its unit limit with the cart's own units) is refused and not remembered, as the cart quote's: the card shows the gift card error or "None of these products can be ordered now.". Before, it was remembered, the visitor landed on an empty cart and every later press added nothing.
 - Ended: status 410, "This link has ended. Sign in to order these products again from your order history." and "Go to my account" when the site has a My Account page; the Reorder button of the order history is `order_history_reorder.php`. Invalid: 404 "This link is not valid.". Commerce off: the invalid card.
 - Drawn on `output_header_secure()` + `pg_secure_card()`; `no-store`, `noindex`, `no-referrer`, `DENY`. In `waf_sensitive_scripts()`.
 

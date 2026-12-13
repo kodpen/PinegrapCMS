@@ -218,7 +218,8 @@ function pg_customer_rhythm_link_cart($signature)
 
 /**
  * Puts an open link's products into the visitor's cart at today's prices.
- * A second send into the same cart adds nothing.
+ * A second send into the same cart adds nothing; a cart that took none of
+ * the products is refused and not remembered.
  *
  * @param array $parsed  pg_customer_rhythm_link_parse(), state open
  * @return array  ok, error, added, again
@@ -247,13 +248,42 @@ function pg_customer_rhythm_link_apply($parsed)
         }
     }
 
+    // A cart that took no line is not remembered: the next press would read
+    // it as the same cart again and add nothing.
+    if ($added === 0) {
+        return array('ok' => false, 'error' => pg_gift_card_quantity_refusal_take() ? pg_gift_card_line_quantity_error() : lang('None of these products can be ordered now.'), 'added' => 0, 'again' => false);
+    }
+
     update_order_item_prices();
     apply_offers_to_cart();
 
     $remembered = (isset($_SESSION['ecommerce']['rhythm_links']) && is_array($_SESSION['ecommerce']['rhythm_links'])) ? $_SESSION['ecommerce']['rhythm_links'] : array();
-    unset($remembered[$parsed['s']]);
-    $remembered[$parsed['s']] = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
-    $_SESSION['ecommerce']['rhythm_links'] = array_slice($remembered, -PG_CUSTOMER_RHYTHM_LINK_REMEMBERED, null, true);
+    $_SESSION['ecommerce']['rhythm_links'] = pg_customer_rhythm_link_remember($remembered, $parsed['s'], (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $added);
 
     return array('ok' => true, 'error' => '', 'added' => $added, 'again' => false);
+}
+
+/**
+ * The links a session remembers the cart of, after a send: the link moved
+ * last with its cart, at most PG_CUSTOMER_RHYTHM_LINK_REMEMBERED kept; a
+ * send that added no line changes nothing. Pure.
+ *
+ * @param array  $remembered  signature => cart's order id
+ * @param string $signature
+ * @param int    $cart
+ * @param int    $added       lines the cart took
+ * @return array
+ */
+function pg_customer_rhythm_link_remember($remembered, $signature, $cart, $added)
+{
+    $remembered = is_array($remembered) ? $remembered : array();
+
+    if ((int) $added <= 0) {
+        return $remembered;
+    }
+
+    unset($remembered[(string) $signature]);
+    $remembered[(string) $signature] = (int) $cart;
+
+    return array_slice($remembered, -PG_CUSTOMER_RHYTHM_LINK_REMEMBERED, null, true);
 }
