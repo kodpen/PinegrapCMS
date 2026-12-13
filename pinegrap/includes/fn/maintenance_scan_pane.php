@@ -476,7 +476,7 @@ function pg_maintenance_scan_fix_bar_html($ticked)
     return '
                 <span class="d-flex flex-wrap align-items-center gap-3 ms-auto" id="pg_mscan_bar"'
         . ' data-pg-count-text="' . h(lang('{var:1} selected')) . '" data-pg-fix-one="' . h(lang('Fix the selected one')) . '" data-pg-fix-many="' . h(lang('Fix the selected')) . '"'
-        . ' data-pg-word-fixing="' . h(lang('Fixing')) . '" data-pg-word-fixed="' . h(lang('Fixed')) . '" data-pg-word-failed="' . h(lang('Could not be fixed')) . '">
+        . ' data-pg-word-fixing="' . h(lang('Fixing')) . '" data-pg-word-fixed="' . h(lang('Repaired')) . '" data-pg-word-failed="' . h(lang('Could not be fixed')) . '">
                     <span class="pg-text-meta" id="pg_mscan_count">' . h(lang(array('string' => '{var:1} selected', 'vars' => $ticked))) . '</span>
                     <button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-mscan-select="all">' . h(lang('Select all')) . '</button>
                     <button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-mscan-select="none">' . h(lang('Select none')) . '</button>

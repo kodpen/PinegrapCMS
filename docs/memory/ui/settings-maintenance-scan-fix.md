@@ -5,7 +5,7 @@ module: maintenance_scan_fix
 ---
 
 ## Where is it?
-- `includes/fn/maintenance_scan_fix.php` (plan, confirm, run, the fix jobs); the boxes and the bar in `maintenance_scan_pane.php`; client in `backend.src.js`. Built in #PRNUM (plan maintenance-scan, MS3). Test `tests/maintenance_scan_fix_test.php`.
+- `includes/fn/maintenance_scan_fix.php` (plan, confirm, run, the fix jobs); the boxes and the bar in `maintenance_scan_pane.php`; client in `backend.src.js`. Built in #15407 (plan maintenance-scan, MS3). Test `tests/maintenance_scan_fix_test.php`.
 
 ## Which lines have a box?
 - `pg_maintenance_scan_tickable()`: kind `safe` (drawn ticked) or `asks` (unticked) for this person. Kind `none`, a fix above the role and Clean Up (its delete is MS4's; the line says "Clean Up deletes these from its own list.") show a dash in the box's slot (`.pg-mscan-tick`, placement only).
@@ -28,6 +28,6 @@ module: maintenance_scan_fix
 - A finding: `pg_security_finding_act()` for Quarantine, Ignore and Turn it off; a group one finding at a time, a finding no longer open passed over.
 
 ## What does a row show?
-- While it runs: its box off, a spinner and "Fixing" in place of its sentence. Then "Fixed" (teal), or "Could not be fixed" (rose) with the reason; a failed or refused line keeps its box. A fixed line leaves at the next draw. Above the list `#pg_mscan_result` (`role="status"`): "3 fixed, 1 could not be fixed".
+- While it runs: its box off, a spinner and "Fixing" in place of its sentence. Then "Repaired" (teal; the key "Fixed" is "Sabit" in Turkish), or "Could not be fixed" (rose) with the reason; a failed or refused line keeps its box. A fixed line leaves at the next draw. Above the list `#pg_mscan_result` (`role="status"`): "3 fixed, 1 could not be fixed".
 
 Related: docs/memory/ui/settings-maintenance-scan-pane.md, docs/memory/ui/settings-maintenance-scan.md, docs/memory/plans/maintenance-scan-problem-rule.md
