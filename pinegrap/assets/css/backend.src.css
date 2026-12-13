@@ -10356,7 +10356,12 @@ button.no-popover:focus-visible {
 
 /* The design list's shared components panel carries a six column table;
    Bootstrap's 400px offcanvas would wrap every cell. */
-#sd-comp-offcanvas { --pg-drawer-width: min(100vw, 860px); }
+#sd-comp-offcanvas { --pg-drawer-width: 860px; }
+/* Its rows run from line to line under the lead, with no page table's
+   3rem above; the first and last cells keep the drawer's 20 px edge. */
+#sd-comp-offcanvas .table { margin-top: 0; }
+#sd-comp-offcanvas .table > :not(caption) > tr > :first-child { padding-inline-start: 1.25rem; }
+#sd-comp-offcanvas .table > :not(caption) > tr > :last-child { padding-inline-end: 1.25rem; }
 
 /* A pick wave's pick list (pick_wave.php): each row is the tick's label, the
    shelf address at its left in the figure type, the units at its right. A
@@ -11348,6 +11353,9 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-perm-list .form-field > :is(.form-field > label) {
   flex: 1 1 0;
   min-width: 0;
+  /* A sub-folder's indent (get_acl_folder_tree() sets the depth): a padding,
+     so a wrapped name's next line starts under the indent too. */
+  padding-inline-start: calc(var(--pg-acl-depth, 0) * 1.125rem);
 }
 
 /* Expiration date on a private-folder grant (get_acl_folder_tree('view')).
@@ -13706,16 +13714,6 @@ body.workspace .pg-input > :is(input, select):focus-visible,
 .ws-ctx .pg-input > :is(input, select):focus-visible,
 .ws-ask-modal .pg-input > :is(input, select):focus-visible {
   outline: 0;
-}
-
-/* Drawers and the overview's cards sit on the scale too: a drawer's inner
-   corners rounded and the panel lifted on the soft shadow instead of a
-   hairline. */
-body.workspace .drawer.drawer-end,
-[id^="ws-"].drawer.drawer-end {
-  border-left: 0;
-  border-radius: var(--ws-radius-lg) 0 0 var(--ws-radius-lg);
-  box-shadow: var(--ws-shadow);
 }
 
 /* On a touch screen the composer text is 16px so iOS does not zoom in on it. */
@@ -17712,8 +17710,13 @@ button.pg-pill:disabled {
   --ws-card-tone: var(--pg-tone-blue);
   max-width: 50rem;
 }
+/* A send-state badge ("Sends at …") wraps in a narrow column instead of
+   running past the card; .badge alone is nowrap. */
 .ws-mail-card-head .badge {
+  max-width: 100%;
   border-radius: var(--pg-radius-chip);
+  white-space: normal;
+  text-align: start;
 }
 .ws-mail-card-from {
   min-width: 0;
@@ -20161,11 +20164,11 @@ a.ws-chip-message:hover,
   width: calc(var(--pg-icon-button-size-sm) * .75);
 }
 /* The sheet "+" opens on a phone (toolsSheet()): the tools as worded
-   lines a finger hits, rounded at its top only. */
+   lines a finger hits. It floats as every drawer does; the safe area is
+   in its bottom gap. */
 .ws-tools-sheet.drawer-bottom {
   height: auto;
   max-height: 85vh;
-  border-radius: var(--pg-radius-bottom-sheet) var(--pg-radius-bottom-sheet) 0 0;
 }
 .ws-tools-sheet .drawer-header {
   position: relative;
@@ -20184,7 +20187,7 @@ a.ws-chip-message:hover,
 .ws-tools-sheet-list {
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(var(--ws-space-3) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--ws-space-3);
 }
 .ws-tools-sheet-item {
   display: flex;
@@ -23407,7 +23410,7 @@ a.ws-tr-file-face:focus-visible {
   flex-wrap: nowrap;
   align-items: flex-end;
   gap: 10px;
-  padding: 10px 16px;
+  padding: 10px 20px;
   border-top: 1px solid var(--pg-border-color-translucent);
 }
 .ws-tr .drawer-footer.d-none {
@@ -23558,13 +23561,15 @@ a.ws-tr-file-face:focus-visible {
   border-radius: var(--pg-radius-pill);
 }
 @media (max-width: 575.98px) {
+  /* Floats as a sheet from the bottom does: the drawer's gap at the
+     sides and under it, over the keyboard or the home bar. */
   .ws-tr-new.drawer {
     top: auto;
-    bottom: var(--ws-tr-kb, 0px);
-    width: 100vw !important;
+    bottom: calc(var(--ws-tr-kb, 0px) + var(--bs-drawer-inset) + env(safe-area-inset-bottom, 0px));
+    width: auto;
     height: auto;
     max-height: calc(100dvh - var(--ws-tr-kb, 0px) - 48px);
-    border-radius: 16px 16px 0 0;
+    inset-inline-start: var(--bs-drawer-inset);
   }
   .ws-tr-nt-facts {
     flex-wrap: nowrap;
@@ -31278,10 +31283,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-cn-versions {
     --pg-drawer-width: 480px;
     --pg-drawer-height: 88vh;
-}
-.ws-cn-versions.drawer-bottom {
-    border-start-start-radius: var(--pg-radius-sheet);
-    border-start-end-radius: var(--pg-radius-sheet);
 }
 /* The version shown is marked in the list */
 .ws-cn-version.is-active {

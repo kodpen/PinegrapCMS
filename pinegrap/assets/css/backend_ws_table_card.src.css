@@ -115,10 +115,6 @@
     --pg-drawer-height: auto;
     max-height: 90vh;
   }
-  .ws-tw-sheet.drawer-bottom {
-    border-start-start-radius: var(--pg-radius-sheet);
-    border-start-end-radius: var(--pg-radius-sheet);
-  }
   .ws-tw-sheet .drawer-body {
     overflow-y: auto;
   }

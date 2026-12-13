@@ -3791,11 +3791,10 @@ function get_acl_folder_tree($type, $parent_folder_id = 0, $level = 0, $folders 
     }
     // loop through child folders
     foreach ($child_folders as $folder) {
-        // prepare indentation
-        $indentation = '';
-        for ($i = 1; $i <= $level; $i++) {
-            $indentation .= '&nbsp;&nbsp;&nbsp;&nbsp;';
-        }
+        // The depth goes to the label as a variable the stylesheet turns into
+        // a start padding (.pg-perm-list in backend.src.css), so a long name's
+        // wrapped line stays under its indent; spaces in the text did not.
+        $indentation = ($level > 0) ? ' style="--pg-acl-depth: ' . (int) $level . '"' : '';
         $next_level = $level + 1;
         $child_left_out_parents = array();
         // if type is edit or type is view and folder is private, then output line for this folder
@@ -3873,7 +3872,7 @@ function get_acl_folder_tree($type, $parent_folder_id = 0, $level = 0, $folders 
                     . '</span>'
                     . '</span>';
             }
-            $output .= '<div class="form-field"><input type="checkbox" name="' . $type . '_' . $folder['id'] . '" id="' . $type . '_' . $folder['id'] . '" value="1" class="check  multiselect-checkbox"' . $checked . $output_onclick . ' /><label class="" for="' . $type . '_' . $folder['id'] . '">' . $indentation . h(pg_folder_option_label($folder['name'], $left_out_parents)) . '</label>' . $output_expiration_date_container . '</div>';
+            $output .= '<div class="form-field"><input type="checkbox" name="' . $type . '_' . $folder['id'] . '" id="' . $type . '_' . $folder['id'] . '" value="1" class="check  multiselect-checkbox"' . $checked . $output_onclick . ' /><label class="" for="' . $type . '_' . $folder['id'] . '"' . $indentation . '>' . h(pg_folder_option_label($folder['name'], $left_out_parents)) . '</label>' . $output_expiration_date_container . '</div>';
         }
         // get lines for child folders
         $output .= get_acl_folder_tree($type, $folder['id'], $next_level, $folders, $folders_that_user_has_access_to, $user_id, $child_left_out_parents, $expiration_dates);

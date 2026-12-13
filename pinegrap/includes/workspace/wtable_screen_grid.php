@@ -461,7 +461,7 @@ function ws_wtable_grid_row_drawer($drawer)
                 <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body">' . $drawer['form'] . '</div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">'
+            <div class="drawer-footer d-flex align-items-center gap-3">'
                 . ($new ? '<span class="flex-grow-1"></span>' : '<span class="me-auto">' . $drawer['delete'] . '</span>')
                 . '<button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h((string) $drawer['submit']) . '</button>
             </div>
