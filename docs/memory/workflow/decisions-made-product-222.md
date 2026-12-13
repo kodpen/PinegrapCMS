@@ -16,6 +16,6 @@ description: Decisions made, product part 222 (2026-12-13): renaming a menu or a
 
 ## What does this mean for a bug hunt or an audit?
 - A menu or a region that shows nothing after its rename is the known behaviour, not a finding: no `bug` issue, no fix in a hunt's PR. Issue #15325 was closed as not planned.
-- What the hunt of ad regions left open about a rename is settled by this (`designer/ads-ad-regions-hunt.md`). Deleting a region that is placed was not asked.
+- What the hunt of ad regions left open about a rename is settled by this (`designer/ads-ad-regions-hunt.md`). Deleting a region that is placed was asked later and stays as it is too (`decisions-made-product-227.md`).
 
 Related: docs/memory/designer/ads-ad-regions-hunt.md, docs/memory/ui/menu-shared-form.md, docs/memory/api/api-menus-hunt.md
