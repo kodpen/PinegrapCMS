@@ -158,3 +158,22 @@ function test_workspace_composer_round_plus_opens_a_bottom_sheet_of_worded_lines
 	$sheet = workspace_composer_round_test_rule($css, '.ws-tools-sheet.drawer-bottom');
 	pg_assert_true($sheet !== null && strpos($sheet, 'border-radius') === false, 'the sheet floats with the drawer default\'s four corners, no radius of its own');
 }
+
+// Send later is a worded line of the "+" sheet, after "Slash commands",
+// shown only where the clock is drawn; it clicks the clock, whose one
+// handler builds the times menu and stands it by "+" while the clock is
+// hidden.
+function test_workspace_composer_round_sheet_has_send_later()
+{
+	$composer = workspace_composer_round_test_composer();
+
+	$line = strpos($composer, "{ node: later || null, icon: 'bi-clock', label: t('sm_send_later') }");
+	pg_assert_true($line !== false, 'the sheet has a Send later line, with no node where no clock is drawn');
+	pg_assert_true(strpos($composer, "label: t('commands') }") < $line && $line < strpos($composer, "label: t('box_format') }"), 'the line stands after "Slash commands"');
+
+	pg_assert_contains('var at = shownTool(later);', $composer, 'the times menu stands by "+" while the clock waits in the sheet');
+	pg_assert_contains('ctxFollow(at);', $composer, 'the menu follows the place it stands by');
+	pg_assert_true(substr_count($composer, 'smPresets().forEach') === 1, 'the times menu is written once');
+	pg_assert_true(strpos($composer, "if (CFG.scheduled_messages && !self.era && !direct) {") !== false, 'the clock, so the line, shows only where messages can wait and not in a direct message or an era box');
+	pg_assert_contains('self.sendNode = sendGroup || send;', $composer, 'the microphone still trades places with Send\'s cell');
+}
