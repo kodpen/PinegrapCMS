@@ -1,6 +1,6 @@
 ---
 name: site-page-toolbar-open-state
-description: When the editor toolbar over a site page opens by itself: the session flag toolbar_enabled, who sets it, and why a panel page ends it (the bar that came up open on every visit, #PRNUM)
+description: When the editor toolbar over a site page opens by itself: the session flag toolbar_enabled, who sets it, and why a panel page ends it (the bar that came up open on every visit, #15371)
 module: core
 ---
 
@@ -14,7 +14,7 @@ module: core
 - A panel screen opened as a top-level page: `validate_user()` asks `pg_site_toolbar_state_ends()` (`includes/fn/core.php`), true for a `Sec-Fetch-Dest: document` request to any script but `router.php`, `get_page.php` and `toolbar.php`.
 - The bar's own frame, a panel screen in a dialog's frame and Ajax calls (`iframe`, `empty`) keep it, so a reload of the site page with the bar open still opens it. A browser that sends no `Sec-Fetch-Dest` keeps the old behaviour.
 
-## What was wrong (#PRNUM)?
+## What was wrong (#15371)?
 - Symptom (owner's report): visiting the site, the bar often came up open over the page without being asked.
 - Cause: the open bar covers the whole page, and its menu, page name link, search and bell all lead into the panel (`target="_parent"`). Leaving that way never sent "closed", so after #2518 the flag stayed on and the next site visit in the session opened the bar.
 - Pinned in `tests/site_page_toolbar_test.php`.
