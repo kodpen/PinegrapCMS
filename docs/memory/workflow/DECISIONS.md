@@ -430,6 +430,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-23.md: LD2: where the bulk conversion of classic styles runs (#6251, architect, 2026-11-03)
 - decisions-made-product-230.md: When is "Ask the assistant" on every panel screen built? (owner, 2026-12-13, agent channel message 2176)
 - decisions-made-product-230.md: What did his word not open?
+- decisions-made-product-231.md: How often does the Security Scan's alert come? (owner, 2026-12-14, agent channel poll 126, message 2201)
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - decisions-made-product-24.md: Image editor: new tools and video editing inside it (2026-11-03)
