@@ -869,6 +869,13 @@ function pg_import_run($import_id, $budget)
         pg_import_cursor_write($import_id, $state);
     }
 
+    // The contact groups this slice put contacts into are announced once a
+    // group: a run is worked in slices across requests, so the end of a
+    // slice is the end of the batch its joins were written in.
+    if (function_exists('pg_import_contact_joins_announce')) {
+        pg_import_contact_joins_announce();
+    }
+
     $columns = array(
         'counts' => $state['counts'],
         'cursor' => (string) $state['position'],
