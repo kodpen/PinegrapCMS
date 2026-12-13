@@ -15,7 +15,7 @@ module: image
 - An `img-fluid` image with a pixel width (`width="1000"`) had `sizes="1000px"`: a phone draws it at the column's width but fetched the file for 1000 px at its density (the whole 1600 px file at 3x). It now gets `(max-width: 1000px) 100vw, 1000px` (`pg_img_shrinks()`); layout unchanged.
 
 ## What was left?
-- Issue #15347: a file replaced by a narrower one keeps its old srcset widths in `page_tree_code` until the page is drawn again; the version stamp changes the addresses, not the widths. On a 2x phone a 1200 px picture replaced by a 600 px one was drawn 244 px wide instead of 366.
+- Issue #15347: a file replaced by a narrower one kept its old srcset widths in `page_tree_code` (drawn 244 px wide instead of 366 on a 2x phone); fitted at output since (`responsive-images-replaced-file.md`).
 
 ## What read clean?
 - Site file, external address, SVG, GIF, `erp-` name, an image with its own srcset, a missing file and an empty src (no srcset; the no-image picture after `onerror`, also in a `<picture>` and in a ratio box).

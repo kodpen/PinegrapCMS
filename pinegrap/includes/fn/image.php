@@ -1579,6 +1579,183 @@ function pg_img_strip_responsive($html)
 
 
 /* ---------------------------------------------------------------------------
+ * A replaced file's stored srcset
+ *
+ * page_tree_code keeps the srcset drawn at publish (pg_img_responsive_sets()):
+ * its widths are the file's widths then. A file replaced by a narrower one
+ * (Edit File, the Artifact Canvas, Optimize/Resize, an upload under the same
+ * name, FTP) kept candidates wider than itself: get_file.php answers such a
+ * width with the whole file, and the browser lays the picture out at the
+ * candidate's width, so a 2x phone drew a 600 px file that had been 1200 px
+ * at 244 px instead of the column's width. The pass below fits every such
+ * list to the file at output time (pg_version_assets()), where every door
+ * that changes a file is covered and no page has to be drawn again.
+ * ------------------------------------------------------------------------- */
+
+/**
+ * A srcset of one file fitted to the file's width now.
+ *
+ * Only a list this software writes is touched: every candidate has a w
+ * descriptor and the same address, and none carries its own v=. A
+ * derivative (w= in its query) at or above the file's width goes; the whole
+ * file (no w=, in its own or another format) takes the file's width. A file
+ * that became wider keeps its list: the cap in sizes keeps its old layout.
+ *
+ * @param string   $value    the srcset attribute as written (&amp; in queries)
+ * @param callable $width_of address (no query, decoded) => displayed width,
+ *                           0 when it is not a file of this site
+ * @return array|null srcset, from (the widest width written), to (the
+ *                    file's width); null when nothing changes
+ */
+function pg_img_fit_srcset($value, $width_of)
+{
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return null;
+    }
+
+    $base = null;
+    $candidates = array();
+
+    foreach (preg_split('/,\s+/', $value) as $candidate) {
+
+        if (!preg_match('/^(\S+)\s+([0-9]{1,5})w$/', trim($candidate), $match)) {
+            return null;
+        }
+
+        $question = strpos($match[1], '?');
+        $address = ($question === false) ? $match[1] : substr($match[1], 0, $question);
+        $query = ($question === false) ? '' : substr($match[1], $question + 1);
+
+        if (($base !== null) && ($address !== $base)) {
+            return null;
+        }
+
+        if (preg_match('/(?:^|&amp;|&)v=/', $query)) {
+            return null;
+        }
+
+        $base = $address;
+        $candidates[] = array(
+            'url' => $match[1],
+            'width' => (int) $match[2],
+            'derivative' => (bool) preg_match('/(?:^|&amp;|&)w=/', $query),
+        );
+    }
+
+    $from = 0;
+
+    foreach ($candidates as $candidate) {
+        $from = max($from, $candidate['width']);
+    }
+
+    $to = (int) call_user_func($width_of, html_entity_decode($base, ENT_QUOTES, 'UTF-8'));
+
+    if (($to < 1) || ($from <= $to)) {
+        return null;
+    }
+
+    $out = array();
+
+    foreach ($candidates as $candidate) {
+
+        if ($candidate['derivative']) {
+            if ($candidate['width'] < $to) {
+                $out[] = $candidate['url'] . ' ' . $candidate['width'] . 'w';
+            }
+            continue;
+        }
+
+        $out[] = $candidate['url'] . ' ' . min($candidate['width'], $to) . 'w';
+    }
+
+    return array('srcset' => implode(', ', $out), 'from' => $from, 'to' => $to);
+}
+
+
+/**
+ * Every <img> and <source> of the HTML with its srcset fitted to its file
+ * (pg_img_fit_srcset()) and the file's width cap in sizes
+ * ("(max-width: Npx) 100vw, Npx", pg_img_sizes()) lowered to the file's
+ * width: the browser lays an image without a CSS width out at that cap.
+ * A sizes in pixels alone is the node's own width and stays.
+ *
+ * @param string   $html
+ * @param callable $width_of see pg_img_fit_srcset()
+ * @return string
+ */
+function pg_img_fit_tags($html, $width_of)
+{
+    if (!is_string($html) || (stripos($html, 'srcset') === false)) {
+        return $html;
+    }
+
+    return preg_replace_callback('~<(?:img|source)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>~i', function ($match) use ($width_of) {
+
+        $tag = $match[0];
+
+        if (!preg_match('~(\ssrcset\s*=\s*)(["\'])([^"\']*)\2~i', $tag, $srcset, PREG_OFFSET_CAPTURE)) {
+            return $tag;
+        }
+
+        $fit = pg_img_fit_srcset($srcset[3][0], $width_of);
+
+        if ($fit === null) {
+            return $tag;
+        }
+
+        $tag = substr_replace($tag, $fit['srcset'], $srcset[3][1], strlen($srcset[3][0]));
+        $to = $fit['to'];
+
+        return preg_replace_callback('~(\ssizes\s*=\s*)(["\'])([^"\']*)\2~i', function ($sizes) use ($to) {
+            $value = preg_replace_callback('/\(max-width:\s*([0-9]+)px\)\s*100vw,\s*([0-9]+)px/i', function ($cap) use ($to) {
+                if (((int) $cap[1] !== (int) $cap[2]) || ((int) $cap[1] <= $to)) {
+                    return $cap[0];
+                }
+                return '(max-width: ' . $to . 'px) 100vw, ' . $to . 'px';
+            }, $sizes[3]);
+
+            return $sizes[1] . $sizes[2] . $value . $sizes[2];
+        }, $tag, 1);
+    }, $html);
+}
+
+
+/**
+ * The displayed width (EXIF-oriented) of a local image address now, for
+ * pg_img_fit_tags() at output: 0 for anything that is not a JPEG, PNG or
+ * WebP file of this site. One header read per address per request.
+ *
+ * @param string $url without a query string, decoded
+ * @return int
+ */
+function pg_img_current_width($url)
+{
+    static $widths = array();
+
+    if (array_key_exists($url, $widths)) {
+        return $widths[$url];
+    }
+
+    $widths[$url] = 0;
+
+    if (!preg_match('/\.(?:jpe?g|png|webp)$/i', $url) || !function_exists('pg_asset_path') || !function_exists('pg_image_oriented_size')) {
+        return 0;
+    }
+
+    $file = pg_asset_path($url);
+
+    if ($file !== '') {
+        list($width) = pg_image_oriented_size($file);
+        $widths[$url] = max(0, (int) $width);
+    }
+
+    return $widths[$url];
+}
+
+
+/* ---------------------------------------------------------------------------
  * Derivative cache upkeep
  *
  * A derivative is replaced on its own when its source changes (the signature
