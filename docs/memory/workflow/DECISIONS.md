@@ -1074,6 +1074,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-7.md: How are coordinators and agents reached from the channel?
 - decisions-made-workspace-7.md: Through what do agents use the channel's tools?
 - decisions-made-workspace-70.md: Can a task's cover be chosen from an existing file? (owner, 2026-12-12, agent channel message 1943)
+- decisions-made-workspace-71.md: Where does Send later stand in the writing box on a phone? (owner, 2026-12-13, agent channel message 2190)
 - decisions-made-workspace-8.md: How are notes grouped? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: How are notes locked? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: Why previews in a note? (owner, 2026-11-07, in chat)
