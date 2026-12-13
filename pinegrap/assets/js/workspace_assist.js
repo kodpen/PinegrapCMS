@@ -38,7 +38,7 @@
         var node = h.offcanvas('ws-assist-diff', '');
 
         node.classList.add('ws-diff-drawer');
-        node.style.width = 'min(60rem, 100vw)';
+        node.style.setProperty('--pg-drawer-width', '60rem');
         diff = { message: message.id, change: changeId, node: node, view: view, h: h };
 
         if (!node.getAttribute('data-ws-diff-bound')) {

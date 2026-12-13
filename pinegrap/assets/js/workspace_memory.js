@@ -357,7 +357,7 @@
             // or the changes given up.
             var leaving = false;
 
-            node.style.width = 'min(46rem, 100vw)';
+            node.style.setProperty('--pg-drawer-width', '46rem');
             heading.id = 'ws-memory-form-title';
             node.setAttribute('aria-labelledby', heading.id);
             head.classList.add('gap-3', 'p-5');

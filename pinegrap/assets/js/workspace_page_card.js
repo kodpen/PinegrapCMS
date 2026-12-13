@@ -556,7 +556,7 @@
         var drawer = h.offcanvas('ws-page-source', message.file.name);
         var body = drawer.querySelector('.drawer-body');
 
-        drawer.style.width = 'min(48rem, 100vw)';
+        drawer.style.setProperty('--pg-drawer-width', '48rem');
         drawer.querySelector('.drawer-title').textContent = message.file.name;
         h.clear(body);
         body.appendChild(h.el('div', 'spinner-border spinner-border-sm'));
