@@ -126,6 +126,17 @@ function test_ws_api_mail_send_at()
 	pg_assert_same($second, ws_api_mail_send_at($second, $second - 86400)['at'], 'the repeated hour leaves at its own time');
 }
 
+// The list's Not sent view holds the mails waiting for their time, as
+// the screen's does; its description says so.
+function test_ws_api_mail_unsent_view_names_later()
+{
+	foreach (workspace_api_mail_more_route('workspace.mail_conversations.list')['params'] as $param) {
+		if ($param['name'] === 'view') {
+			pg_assert_contains('send_state queued, later or failed', $param['description'], 'unsent names the waiting mails');
+		}
+	}
+}
+
 function test_ws_api_mail_present_send_at()
 {
 	$item = array('id' => 5, 'conversation_id' => 2, 'direction' => 'out', 'message_id' => 0, 'from_email' => 'a@x.test', 'from_name' => 'A',
