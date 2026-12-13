@@ -277,6 +277,16 @@ function test_security_alert_told_row()
 	pg_assert_true(strlen(pg_security_alert_told_value(array_map(function ($i) { return sha1((string) $i); }, range(1, 5000)))) <= 65535, 'the row fits the column');
 }
 
+function test_security_alert_text_counts_the_new_ones()
+{
+	$one = pg_security_alert_text(array(4 => 0, 3 => 1), 1);
+	pg_assert_true(strpos($one, 'Site Settings > Maintenance scan') !== false, 'the text names the Maintenance scan');
+	pg_assert_true(strpos($one, 'Firewall') === false, 'not the old place');
+
+	$some = pg_security_alert_text(array(4 => 2, 3 => 3), 1);
+	pg_assert_true(strpos($some, '1') !== false && strpos($some, '5') !== false, 'the new ones and all open ones are counted');
+}
+
 function test_ops_alerts_security_finding_code()
 {
 	$codes = pg_ops_alert_codes();
