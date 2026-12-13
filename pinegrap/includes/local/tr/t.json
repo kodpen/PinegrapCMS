@@ -7158,6 +7158,7 @@
     "The placement was removed from the canvas.": "Yerleşim canvas'tan kaldırıldı.",
     "The placement was removed.": "Yerleşim kaldırıldı.",
     "The places could not be loaded.": "Yerler yüklenemedi.",
+    "The places of calendar event {var:1}, date {var:2}, were written without their lock, which another request held.": "{var:1} numaralı takvim etkinliğinin {var:2} numaralı tarihinin yerleri, kilidi başka bir istekte olduğu için kilitsiz yazıldı.",
     "The places of these shifts were given up and offered to the waitlist:": "Bu vardiyalardaki yerler bırakıldı ve bekleme listesine sunuldu:",
     "The places we travel on four continents, with the best time to go and the tours that visit them.": "Dört kıtada gezdiğimiz yerler, en iyi gidilecek zaman ve oraları ziyaret eden turlar.",
     "The places your units are kept: a warehouse, a shop, goods on consignment. A product's stock is the sum of its locations. While no location is added, stock is one number as before; the first location you add becomes the default and holds every product's current stock.": "Ürünlerinizin tutulduğu yerler: bir depo, bir mağaza, konsinye mallar. Bir ürünün stoku konumlarının toplamıdır. Hiç konum eklenmedikçe stok eskisi gibi tek bir sayıdır; eklediğiniz ilk konum varsayılan olur ve her ürünün mevcut stokunu tutar.",

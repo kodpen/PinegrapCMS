@@ -593,28 +593,8 @@ if (!$_POST) {
                 $liveform->assign_field_value('recurrence_number', 0);
             }
             
-            // delete existing remaining spots data if any exists
-            $query =
-                "DELETE FROM remaining_reservation_spots
-                WHERE
-                    (calendar_event_id = ?)
-                    AND (recurrence_number = ?)";
-            $result = db_q($query, array((string) $liveform->get_field_value('id'), (string) $liveform->get_field_value('recurrence_number'))) or output_error('Query failed.');
-            
-            // insert record for remaining spots
-            $query =
-                "INSERT INTO remaining_reservation_spots (
-                    calendar_event_id,
-                    recurrence_number,
-                    number_of_remaining_spots)
-                VALUES (
-                    ?,
-                    ?,
-                    ?)";
-            $result = db_q($query, array(
-                (string) $liveform->get_field_value('id'),
-                (string) $liveform->get_field_value('recurrence_number'),
-                (string) $liveform->get_field_value('number_of_remaining_spots'))) or output_error('Query failed.');
+            // One row for the date, written under its lock.
+            pg_reservation_spots_write($liveform->get_field_value('id'), $liveform->get_field_value('recurrence_number'), 'set', (int) $liveform->get_field_value('number_of_remaining_spots'), (int) $liveform->get_field_value('number_of_initial_spots'));
 
             // Raised spots free places: those on the date's waiting list are
             // mailed (only with tickets on).

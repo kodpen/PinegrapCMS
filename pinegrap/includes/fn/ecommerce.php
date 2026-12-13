@@ -15829,35 +15829,6 @@ function pg_order_event_places(array $lines, $on, $calendars = true)
 }
 
 /**
- * The statement that moves one date's places: back up on a cancel, down
- * again on a restore, never below 0 (the column is unsigned and a date read
- * as 0 left is full). A date without a row has its initial places already.
- * Pure.
- *
- * @param string $direction give or take
- * @param int    $event_id
- * @param int    $date
- * @param int    $quantity
- * @return string '' for anything else
- */
-function pg_order_event_places_sql($direction, $event_id, $date, $quantity)
-{
-    $event_id = (int) $event_id;
-    $quantity = (int) $quantity;
-
-    if (($event_id <= 0) || ($quantity <= 0) || !in_array($direction, array('give', 'take'), true)) {
-        return '';
-    }
-
-    $set = ($direction === 'give')
-        ? "number_of_remaining_spots + " . $quantity
-        : "IF(number_of_remaining_spots > " . $quantity . ", number_of_remaining_spots - " . $quantity . ", 0)";
-
-    return "UPDATE remaining_reservation_spots SET number_of_remaining_spots = " . $set
-        . " WHERE (calendar_event_id = '" . $event_id . "') AND (recurrence_number = '" . max(0, (int) $date) . "')";
-}
-
-/**
  * Moves the places of an order's reservation lines (pg_order_event_places()).
  *
  * @param int    $order_id
@@ -15893,9 +15864,7 @@ function pg_order_event_places_move($order_id, $direction)
     $moved = array();
 
     foreach (pg_order_event_places((array) $lines, $on) as $place) {
-        db(pg_order_event_places_sql($direction, $place[0], $place[1], $place[2]));
-
-        if (mysqli_affected_rows(db::$con) > 0) {
+        if (pg_reservation_spots_write($place[0], $place[1], ($direction === 'give') ? 'give' : 'retake', $place[2])) {
             $moved[] = array($place[0], $place[1]);
         }
     }
