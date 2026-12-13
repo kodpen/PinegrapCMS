@@ -369,7 +369,7 @@
 - problem-report-js-errors.md: The problem report's js_errors section: panel JavaScript error signatures of the period from js_errors.json, cap and more, every field folded again, its card row
 - problem-report-question.md: The problem report's question under Update Channel (SR3b): switch and Send it as opening on Anonymous, the consent words, the one place of the choice, the Privacy centre row [decision: here]
 - problem-report-send-check.md: The problem report's first end-to-end send (2026-12-13): what the site sends, the answers seen, what is still unseen
-- problem-report-send.md: Problem report send (SR3a): the choice in config_text problem_report (not a config column), data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer [decision: here]
+- problem-report-send.md: Problem report send (SR3a): the choice in config_text problem_report (not a config column), data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer [decision: decisions-made-product-224.md]
 - problem-report-summary.md: The problem report's summary (SR1 of plans/site-problem-report.md): sources, signatures, folding, the last scrub, the Problem report card with Download JSON
 - product-import-sheets.md: How the product import turns a .xlsx, .ods or .xls upload into its CSV (pg_products_import_to_csv(), import_products_f.php): its own .xlsx walk, the sheet reader for .ods and .xls, the refusal texts
 - proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which. [decision: decisions-made-product-19.md]

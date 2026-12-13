@@ -207,6 +207,7 @@
 - decisions-made-product-221.md: Decisions made, product part 221 (2026-12-13), the problem report: kept 90 days, no IP address stored, nothing erased on switching off, no bug issue for now; the site's side built first
 - decisions-made-product-222.md: Decisions made, product part 222 (2026-12-13): renaming a menu or a region that pages name by its name stays as it is, with no warning, carry-over or refusal; not filed as a bug again
 - decisions-made-product-223.md: Decisions made, product part 223 (2026-12-13): a new site starts with its base currency only; no rates fetched at install, no daily rate job switched on; running sites untouched
+- decisions-made-product-224.md: Decisions made, product part 224 (2026-12-13): no Report this error button; the account menu's Feedback row opens a Send feedback window in the panel and the Microsoft form goes
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning

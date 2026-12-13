@@ -62,8 +62,9 @@
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+- site-problem-report-feedback.md: Step SR6 of the site problem report plan: the account menu's Feedback row opens a Send feedback window; what the site sends, how it reads each answer, how the window is put together
 - site-problem-report-send.md: The site's side of the problem report's send (steps SR3a, SR3b): the call, the headers by identity, the 256 KB cap, what each answer does, the installation id, what the consent text says
-- site-problem-report-steps.md: Steps SR1 to SR6 of the site problem report plan: the summary and its preview, the Kodpen API's intake, consent and the daily send, panel JavaScript errors, the reader's rule
+- site-problem-report-steps.md: Steps SR1 to SR6 of the site problem report plan: the summary and its preview, the Kodpen API's intake, consent and the daily send, panel JavaScript errors, the reader's rule, Send feedback
 - site-problem-report.md: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
