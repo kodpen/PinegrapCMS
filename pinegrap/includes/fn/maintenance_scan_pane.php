@@ -420,9 +420,9 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
     }
 
     // Clean Up opens the same list as its line in the Tools row, under
-    // this line, read on the click (includes/fn/clean_up.php).
+    // this line, read on the click (includes/fn/clean_up_tool.php).
     if ($tickable && ($line['fix']['action'] === 'clean_up')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
         $actions .= pg_clean_up_open_button('pg_mscan_clean_up_box');
         $under .= pg_clean_up_box_html('pg_mscan_clean_up_box');
     }

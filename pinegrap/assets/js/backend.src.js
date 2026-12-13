@@ -18629,7 +18629,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
         act(button);
     });
 
-    // Clean Up in place (includes/fn/clean_up.php): two doors, the Tools
+    // Clean Up in place (includes/fn/clean_up_tool.php): two doors, the Tools
     // row's line and the Problems row's line, open the same list in the box
     // under them. The list is read on the click, never with the pane; a
     // failed read says so and the door offers "Try again".

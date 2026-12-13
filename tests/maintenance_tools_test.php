@@ -49,7 +49,7 @@ function maintenance_tools_test_facts($overrides = array())
 		'storage'        => array('database' => 1048576, 'files' => null, 'images' => 0, 'backups' => 2048, 'total' => 1050624),
 		'image_formats'  => array('WebP'),
 		'software_dir'   => 'pinegrap',
-		'clean_up_href'  => '/pinegrap/clean_up.php',
+		'clean_up_href'  => '/pinegrap/settings_maintenance_scan.php#pgset-tools',
 	);
 }
 

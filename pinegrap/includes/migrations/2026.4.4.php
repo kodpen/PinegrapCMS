@@ -718,7 +718,7 @@ function upgrade_2026_4_4_recycle_bin() {
 	// Deleting from that screen moves items into a private, archived
 	// "Recycle Bin" folder instead of destroying them, so a slip of the
 	// finger stops being permanent. Rows stay in their own tables on
-	// purpose: clean_up.php removes disk files that have no files row, so a
+	// purpose: Clean Up removes disk files that have no files row, so a
 	// binned file must keep its row to keep its bytes. This table only
 	// remembers where each top-level item came from and when it was binned;
 	// entries older than the retention window are purged permanently by the
@@ -1562,7 +1562,7 @@ function upgrade_2026_4_4_external_api() {
 	// table for a feature removal is a wider blast radius than it is worth.
 	//
 	// The screens go the same way, on the other half of the release: apps.php
-	// and apps_settings.php are in clean_up.php's removal list, and nothing in
+	// and apps_settings.php are in Clean Up's removal list, and nothing in
 	// the tree reads this table any more. Schema and files are retired
 	// together, so the drop leaves nothing pointing at a table that is gone.
 	install_drop_table('custom_apps');

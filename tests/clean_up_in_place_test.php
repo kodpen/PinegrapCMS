@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Clean Up in place (includes/fn/clean_up.php): the answer of api.php
+ * Clean Up in place (includes/fn/clean_up_tool.php): the answer of api.php
  * clean_up_list for an empty list and a list, the list's markup (a name that
  * holds markup printed as text, the scroll box, the count, the danger button
  * that asks first), the answer of a delete with a path that stays, the
@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');

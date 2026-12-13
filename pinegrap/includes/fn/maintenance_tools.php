@@ -312,7 +312,7 @@ function pg_maintenance_tools_list($facts, $role)
         );
     }
 
-    // Clean Up opens its list under its line (includes/fn/clean_up.php) and
+    // Clean Up opens its list under its line (includes/fn/clean_up_tool.php) and
     // waits for a second press there; the list is read on the click. Its
     // actions answer a manager, so below that the line has no button.
     $lines[] = array(
@@ -630,7 +630,7 @@ function pg_maintenance_tools_row_html($tools)
             $button = '<a href="' . h($a['href']) . '" class="pg-button pg-button-ghost pg-button-sm">' . h($a['label']) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>';
         } elseif (is_array($a) && ($a['kind'] === 'list')) {
             // Clean Up: the list opens in the box under the line.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
             $button = pg_clean_up_open_button('pgset_clean_up_box');
             $result = pg_clean_up_box_html('pgset_clean_up_box');
         } elseif (is_array($a) && ($a['kind'] === 'push')) {

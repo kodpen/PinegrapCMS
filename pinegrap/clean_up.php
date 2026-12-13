@@ -4,7 +4,7 @@
  *
  * Clean Up has no screen of its own: its list opens in place in Site
  * Settings > Maintenance scan, under the Clean Up line of the Tools row
- * (includes/fn/clean_up.php). This address stays so a stored link, the
+ * (includes/fn/clean_up_tool.php). This address stays so a stored link, the
  * search entry of an older panel or a bookmark still arrives on that row.
  *
  * @author      Erdal Güral (Kodpen)

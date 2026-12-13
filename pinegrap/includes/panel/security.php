@@ -227,7 +227,7 @@ function pg_panel_clean_up_list($request, $action)
     $user = pg_panel_security_scan_user();
     validate_token();
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
 
     // The walk of the software folder must not hold the operator's session.
     session_write_close();
@@ -251,7 +251,7 @@ function pg_panel_clean_up_run($request, $action)
 
     validate_token();
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
 

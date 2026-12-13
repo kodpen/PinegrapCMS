@@ -451,7 +451,7 @@ function pg_maintenance_scan_fix_one(array $line, $note, $user_id)
     // Clean Up's delete, as its own button runs it: fixed only when no path
     // stays. The caller holds the scan's lock.
     if ($action === 'clean_up') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
         $said = pg_clean_up_run_answer(pg_clean_up_delete());
 
         return array('ok' => $said['ok'], 'message' => trim($said['message'] . ' ' . $said['warning']), 'unchecked' => '');
