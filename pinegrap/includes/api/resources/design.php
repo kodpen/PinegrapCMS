@@ -1353,14 +1353,22 @@ function api_design_proposals_apply($params) {
 
 	}
 
-	$check = $tree ? pg_design_ai_apply_ops($tree, pg_design_ai_ops_in($row['ops'])) : array('ok' => false);
+	// The plan a designer's Apply and its preview read, so the dry run
+	// answers what the real call writes.
+	$check = pg_design_ai_apply_plan(api_design_user_of($owner), $row, pg_design_ai_apply_target_page($row));
+
+	if (!$check['ok'] && ($check['code'] === 'held')) {
+
+		api_design_page_free_or_fail($page);
+
+	}
 
 	if (!$check['ok']) {
 
 		// The real call keeps the verdict, as a designer's Apply does.
 		if (!api_dry_run_requested()) {
 
-			pg_design_ai_mark_stale($row['id'], isset($check['error']) ? $check['error'] : 'page changed');
+			pg_design_ai_mark_stale($row['id'], ($check['stale'] !== '') ? $check['stale'] : 'page changed');
 
 		}
 
@@ -1371,7 +1379,7 @@ function api_design_proposals_apply($params) {
 	api_dry_run_stop('applied', 'design_proposal', array(
 		'id'      => (int)$row['id'],
 		'page_id' => (int)$page['page_id'],
-		'steps'   => $check['lines']
+		'steps'   => $check['steps']
 	));
 
 	// The design save writes its log lines in the name of the signed-in

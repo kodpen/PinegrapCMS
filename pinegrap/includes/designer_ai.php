@@ -4471,51 +4471,246 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
  */
 function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = '')
 {
-    $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
-    };
-
-    if (!pg_design_ai_user_may($user)) {
-        return $fail(lang('Only designers can apply a page change an assistant proposes.'));
-    }
-
     $row = pg_design_ai_proposal($id);
+    $plan = pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_editor($tree_json, $details_json));
 
-    if (!$row) {
-        return $fail(lang('The proposal was not found.'));
+    if (!$plan['ok']) {
+        return array('ok' => false, 'error' => $plan['error'], 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
     }
-
-    if (!in_array($row['status'], array('pending', 'applied'), true) || (($row['status'] === 'applied') && ($row['applied_to'] !== 'editor'))) {
-        return $fail(lang('This proposal is closed.'));
-    }
-
-    // An editor tab holds a page; a shared component's change is written to
-    // the component (pg_design_ai_apply_to_page()).
-    if (pg_design_ai_proposal_component_id($row) > 0) {
-        return $fail(lang('This change is for a shared component: apply it from its card.'));
-    }
-
-    $tree = pg_design_ai_tree((string) $tree_json);
-
-    if (!$tree) {
-        return $fail(lang('The page could not be read.'));
-    }
-
-    $ops = pg_design_ai_ops_in($row['ops']);
-    $result = pg_design_ai_apply_ops($tree, $ops);
-
-    if (!$result['ok']) {
-        return $fail(lang('The proposal no longer fits the page as it is now; ask again.') . ' (' . $result['error'] . ')');
-    }
-
-    $current = json_decode((string) $details_json, true);
-    $details = pg_design_ai_details_merge($ops, is_array($current) ? $current : array());
 
     db("UPDATE design_proposals SET status = 'applied', applied_to = 'editor', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
 
-    return array('ok' => true, 'error' => '', 'tree' => $result['tree'], 'steps' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'], 'details' => $details,
-        'place' => $result['place']);
+    return array('ok' => true, 'error' => '', 'tree' => $plan['tree'], 'steps' => $plan['steps'], 'dropped' => $plan['dropped'], 'removed' => $plan['removed'], 'details' => $plan['details'],
+        'place' => $plan['place']);
+}
+
+/**
+ * What an editor tab hands its Apply and its preview: the tab's tree and
+ * what its settings hold now, read, never written.
+ *
+ * @param string $tree_json    the tab's tree
+ * @param string $details_json page => the page's fields, design => the design's
+ * @return array to, tree (or null when unreadable), details
+ */
+function pg_design_ai_apply_target_editor($tree_json, $details_json)
+{
+    $current = json_decode((string) $details_json, true);
+
+    return array('to' => 'editor', 'tree' => pg_design_ai_tree((string) $tree_json), 'details' => is_array($current) ? $current : array());
+}
+
+/**
+ * What Apply to the saved page reads before it writes: the page (or the
+ * shared component), its details now where the proposal changes them, and
+ * whether somebody holds it open in the editor. Reads only.
+ *
+ * @param array|null $row design_proposals row
+ * @return array to, page (or null), missing (why there is none), fields
+ *               (the page's fields now, or null), free
+ */
+function pg_design_ai_apply_target_page($row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
+
+    $target = array('to' => 'page', 'page' => null, 'missing' => '', 'fields' => null, 'free' => true);
+
+    if (!$row) {
+        return $target;
+    }
+
+    $component_id = pg_design_ai_proposal_component_id($row);
+    $target['page'] = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page($row['page_id']);
+
+    if (!$target['page']) {
+        $target['missing'] = ($component_id > 0) ? lang('The shared component was not found.') : pg_design_ai_page_problem_text(pg_design_ai_page_problem($row['page_id']));
+
+        return $target;
+    }
+
+    if ($component_id === 0) {
+        $target['free'] = pg_collab_may_edit_page('', $target['page']['page_id']);
+
+        if (pg_design_ai_details_kinds(pg_design_ai_ops_in($row['ops']))['page']) {
+            $target['fields'] = pg_design_ai_page_fields($target['page']);
+        }
+    }
+
+    return $target;
+}
+
+/**
+ * What applying a proposal would give, worked out without writing anything.
+ * Apply (pg_design_ai_apply_to_editor(), pg_design_ai_apply_to_page()), its
+ * preview (the panel's ai_preview and ai_preview_page) and the API's dry run
+ * all go through it, so a preview shows the tree Apply writes and a refusal
+ * reads the same in both.
+ *
+ * @param array      $user
+ * @param array|null $row    design_proposals row
+ * @param array      $target pg_design_ai_apply_target_editor() or
+ *                           pg_design_ai_apply_target_page()
+ * @return array ok, error, code ('' when it applies; refused, closed, gone,
+ *               failed, stale, held), stale (what Apply to the page keeps on
+ *               the row as it marks it stale, or ''), before (the tree now),
+ *               tree (after), steps, dropped, removed, place, details (editor:
+ *               page => fields, design => fields for the tab; page: the
+ *               page's fields written), details_before (page: those fields
+ *               now), page (the page or component read), unchanged
+ */
+function pg_design_ai_apply_plan($user, $row, $target)
+{
+    $editor = (($target['to'] ?? '') === 'editor');
+    $fail = function ($error, $code, $stale = '') {
+        return array('ok' => false, 'error' => $error, 'code' => $code, 'stale' => $stale, 'before' => null, 'tree' => null, 'steps' => array(), 'dropped' => array(),
+            'removed' => array(), 'place' => array(), 'details' => null, 'details_before' => array(), 'page' => null, 'unchanged' => false);
+    };
+
+    if (!pg_design_ai_user_may($user)) {
+        return $fail(lang('Only designers can apply a page change an assistant proposes.'), 'refused');
+    }
+
+    if (!$row) {
+        return $fail(lang('The proposal was not found.'), 'closed');
+    }
+
+    $component_id = pg_design_ai_proposal_component_id($row);
+    $ops = pg_design_ai_ops_in($row['ops']);
+    $page = null;
+
+    if ($editor) {
+        if (!in_array($row['status'], array('pending', 'applied'), true) || (($row['status'] === 'applied') && ($row['applied_to'] !== 'editor'))) {
+            return $fail(lang('This proposal is closed.'), 'closed');
+        }
+
+        // An editor tab holds a page; a shared component's change is
+        // written to the component (pg_design_ai_apply_to_page()).
+        if ($component_id > 0) {
+            return $fail(lang('This change is for a shared component: apply it from its card.'), 'refused');
+        }
+
+        $tree = $target['tree'];
+    } else {
+        // Written to the live page, like a record change: by the person who
+        // asked, with their own rights.
+        if ((int) $row['requested_by'] !== (int) $user['id']) {
+            return $fail(lang('Only the person who asked can apply this change to the page. Anybody who designs pages can preview it in the editor.'), 'refused');
+        }
+
+        if ($row['status'] !== 'pending') {
+            return $fail(lang('This proposal is closed.'), 'closed');
+        }
+
+        $page = $target['page'];
+
+        if (!$page) {
+            return $fail($target['missing'], 'gone');
+        }
+
+        $tree = pg_design_ai_tree((string) ($page['tree_json'] ?? ''));
+    }
+
+    if (!$tree) {
+        return $fail(lang('The page could not be read.'), 'failed');
+    }
+
+    if (!$editor) {
+        // The design's row is written by the Studio's Save alone, which
+        // holds every field of it; a page's details go through the page's
+        // save.
+        if (pg_design_ai_details_kinds($ops)['design']) {
+            return $fail(lang('This change has design details: open the page in the Page Design Studio and apply it there.'), 'refused');
+        }
+
+        // A palette block and a My library entry are built by the Studio.
+        if (pg_design_ai_place_in_studio($ops)) {
+            return $fail(lang('This change places a palette block or a My library entry: open the page in the Page Design Studio and apply it there.'), 'refused');
+        }
+
+        foreach ((array) $ops as $op) {
+            // A whole-page rewrite is only applied to the page it was made
+            // against.
+            if (is_array($op) && (($op['op'] ?? '') === 'page') && (pg_design_ai_hash($tree) !== (string) $row['base_hash'])) {
+                return $fail(lang('The page was changed after this proposal was made. Open it in the editor, or ask again.'), 'stale', 'page changed');
+            }
+        }
+    }
+
+    $result = pg_design_ai_apply_ops($tree, $ops);
+
+    if (!$result['ok']) {
+        return $editor ? $fail(lang('The proposal no longer fits the page as it is now; ask again.') . ' (' . $result['error'] . ')', 'stale')
+            : $fail(lang('The proposal no longer fits the page as it is now; ask again.'), 'stale', (string) $result['error']);
+    }
+
+    $details_before = array();
+
+    if ($editor) {
+        $details = pg_design_ai_details_merge($ops, $target['details']);
+        $unchanged = empty($details['page']) && empty($details['design']);
+    } else {
+        // Its last word before writing: an open tab's next save would put
+        // its tree back over the page.
+        if (($component_id === 0) && empty($target['free'])) {
+            return $fail(lang('Somebody has this page open in the Page Design Studio. Open the proposal in the Studio instead, or try again when they are done.'), 'held');
+        }
+
+        $loop = (($component_id > 0) && function_exists('pg_shared_component_cycle')) ? pg_shared_component_cycle(array($component_id), array($component_id => $result['tree'])) : array();
+
+        if (!empty($loop)) {
+            return $fail(pg_shared_component_loop_message($loop), 'refused');
+        }
+
+        $now = (($component_id === 0) && is_array($target['fields'])) ? $target['fields'] : null;
+        $details = $now ? pg_design_ai_details_merge($ops, array('page' => $now))['page'] : array();
+        $details_before = $details ? array_intersect_key($now, $details) : array();
+        $unchanged = empty($details);
+    }
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'stale' => '', 'before' => $tree, 'tree' => $result['tree'], 'steps' => $result['lines'], 'dropped' => $result['dropped'],
+        'removed' => $result['removed'], 'place' => $result['place'], 'details' => $details, 'details_before' => $details_before, 'page' => $page,
+        'unchanged' => $unchanged && empty($result['place']) && (pg_design_ai_hash($tree) === pg_design_ai_hash($result['tree'])));
+}
+
+/**
+ * The panel's answer to a preview (ai_preview, ai_preview_page): the tree
+ * Apply would give with its details, or the refusal Apply would give, as
+ * outcome and message. Nothing is written; the proposal stays as it is.
+ *
+ * @param array $plan   pg_design_ai_apply_plan()
+ * @param bool  $editor the tab's own page (its details go back as the tab's
+ *                      settings) rather than a saved page
+ * @return array
+ */
+function pg_design_ai_preview_answer($plan, $editor)
+{
+    if (!$plan['ok']) {
+        return array('status' => 'success', 'outcome' => $plan['code'], 'message' => $plan['error']);
+    }
+
+    $answer = array(
+        'status'    => 'success',
+        'outcome'   => 'would_apply',
+        'message'   => '',
+        'unchanged' => $plan['unchanged'],
+        'tree'      => pg_designer_tree_encode($plan['tree']),
+        'steps'     => $plan['steps'],
+        'dropped'   => $plan['dropped'],
+        'removed'   => $plan['removed'],
+        'place'     => $plan['place'],
+    );
+
+    // Objects, never empty lists, so the editor reads keys.
+    if ($editor) {
+        $answer['details'] = array('page' => (object) $plan['details']['page'], 'design' => (object) $plan['details']['design']);
+    } else {
+        // The saved page is Now; its details before and after.
+        $answer['before'] = pg_designer_tree_encode($plan['before']);
+        $answer['details'] = array('page' => (object) $plan['details'], 'design' => (object) array());
+        $answer['details_before'] = (object) $plan['details_before'];
+    }
+
+    return $answer;
 }
 
 /**
@@ -4716,90 +4911,36 @@ function pg_design_ai_apply_to_page($user, $id)
         return array('ok' => false, 'error' => $error, 'code' => $code, 'proposal' => null);
     };
 
-    if (!pg_design_ai_user_may($user)) {
-        return $fail(lang('Only designers can apply a page change an assistant proposes.'));
-    }
-
     $row = pg_design_ai_proposal($id);
+    $plan = pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_page($row));
 
-    if (!$row) {
-        return $fail(lang('The proposal was not found.'), 'closed');
-    }
-
-    // Written to the live page, like a record change: by the person who
-    // asked, with their own rights.
-    if ((int) $row['requested_by'] !== (int) $user['id']) {
-        return $fail(lang('Only the person who asked can apply this change to the page. Anybody who designs pages can preview it in the editor.'));
-    }
-
-    if ($row['status'] !== 'pending') {
-        return $fail(lang('This proposal is closed.'), 'closed');
-    }
-
-    $component_id = pg_design_ai_proposal_component_id($row);
-    $page = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page($row['page_id']);
-
-    if (!$page) {
-        return $fail(($component_id > 0) ? lang('The shared component was not found.') : pg_design_ai_page_problem_text(pg_design_ai_page_problem($row['page_id'])), 'gone');
-    }
-
-    $tree = pg_design_ai_tree($page['tree_json']);
-
-    if (!$tree) {
-        return $fail(lang('The page could not be read.'), 'failed');
-    }
-
-    $ops = pg_design_ai_ops_in($row['ops']);
-    $whole = false;
-
-    // The design's row is written by the Studio's Save alone, which holds
-    // every field of it; a page's details go through the page's save.
-    if (pg_design_ai_details_kinds($ops)['design']) {
-        return $fail(lang('This change has design details: open the page in the Page Design Studio and apply it there.'), 'refused');
-    }
-
-    // A palette block and a My library entry are built by the Studio.
-    if (pg_design_ai_place_in_studio($ops)) {
-        return $fail(lang('This change places a palette block or a My library entry: open the page in the Page Design Studio and apply it there.'), 'refused');
-    }
-
-    foreach ((array) $ops as $op) {
-        if (is_array($op) && (($op['op'] ?? '') === 'page')) {
-            $whole = true;
+    if (!$plan['ok']) {
+        // The verdict is kept on the row: the operations no longer find
+        // what they name on the page as it is now.
+        if ($plan['stale'] !== '') {
+            pg_design_ai_mark_stale($row['id'], $plan['stale']);
         }
+
+        return $fail($plan['error'], $plan['code']);
     }
 
-    if ($whole && (pg_design_ai_hash($tree) !== (string) $row['base_hash'])) {
-        db("UPDATE design_proposals SET status = 'stale', error = 'page changed' WHERE id = '" . (int) $row['id'] . "'");
-        return $fail(lang('The page was changed after this proposal was made. Open it in the editor, or ask again.'), 'stale');
-    }
-
-    $result = pg_design_ai_apply_ops($tree, $ops);
-
-    if (!$result['ok']) {
-        pg_design_ai_mark_stale($row['id'], $result['error']);
-        return $fail(lang('The proposal no longer fits the page as it is now; ask again.'), 'stale');
-    }
-
-    // The page's details as they are now, kept for Take back.
-    $kinds = pg_design_ai_details_kinds($ops);
-    $now = ($kinds['page'] && ($component_id === 0)) ? pg_design_ai_page_fields($page) : null;
-    $details = $now ? pg_design_ai_details_merge($ops, array('page' => $now))['page'] : array();
-
-    $written = ($component_id > 0) ? pg_design_ai_write_component($user, $page, $result['tree']) : pg_design_ai_write_page($user, $page, $result['tree'], $details);
+    $page = $plan['page'];
+    $details = $plan['details'];
+    $written = !empty($page['component_id']) ? pg_design_ai_write_component($user, $page, $plan['tree']) : pg_design_ai_write_page($user, $page, $plan['tree'], $details);
 
     if (!$written['ok']) {
         return $fail($written['error'], $written['code']);
     }
 
+    // The page's details as they were, kept for Take back.
     if ($details) {
         $steps = json_decode((string) $row['steps'], true);
         $steps = is_array($steps) ? $steps : array();
-        $steps['details_before'] = array_intersect_key($now, $details);
+        $steps['details_before'] = $plan['details_before'];
         db("UPDATE design_proposals SET steps = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "'");
     }
 
-    db("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = '" . e(pg_designer_tree_encode($tree)) . "',
+    db("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = '" . e(pg_designer_tree_encode($plan['before'])) . "',
             after_hash = '" . e($written['hash']) . "', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
 
@@ -5301,7 +5442,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
 /**
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
- * @param string $sub     ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_dismiss |
+ * @param string $sub     ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
  * @param array  $request the decoded request body
  * @param array  $user
@@ -5479,6 +5620,19 @@ function pg_design_ai_panel($sub, $request, $user)
             }
 
             return array('status' => 'success', 'outcome' => $applied['ok'] ? 'applied' : $applied['code'], 'message' => $applied['error'], 'proposal' => $item);
+
+        // Apply's preview, for Compare's After side: the tree and details
+        // the same apply would give, or the refusal it would give. Nothing
+        // is written and the proposal stays as it is.
+        case 'ai_preview':
+            $row = pg_design_ai_proposal((int) ($request['proposal_id'] ?? 0));
+
+            return pg_design_ai_preview_answer(pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_editor((string) ($request['tree_json'] ?? ''), (string) ($request['details_json'] ?? ''))), true);
+
+        case 'ai_preview_page':
+            $row = pg_design_ai_proposal((int) ($request['proposal_id'] ?? 0));
+
+            return pg_design_ai_preview_answer(pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_page($row)), false);
 
         // The browser check (designer_ai_check.js): the tree the Preview
         // frame draws, then the runner's result kept on the proposal.
