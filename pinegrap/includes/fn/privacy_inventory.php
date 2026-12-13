@@ -566,5 +566,13 @@ function pg_privacy_transfers_live($site_country)
         $transfers['problem_report'] = $problem_report;
     }
 
+    // Send feedback goes to Kodpen only when a panel user presses Send:
+    // listed wherever the account menu offers it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
+
+    if (pg_vendor_feedback_shown(defined('PRIVATE_LABEL') && PRIVATE_LABEL, pg_demo())) {
+        $transfers['vendor_feedback'] = pg_vendor_feedback_transfer($site_country);
+    }
+
     return $transfers;
 }

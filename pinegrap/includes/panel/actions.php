@@ -295,6 +295,9 @@ function pg_panel_actions()
         // Send now on Site Settings' Problem report card: Manager and above,
         // as the card; the handler checks the role and the token.
         'problem_report_send' => array('file' => 'system.php', 'handler' => 'pg_panel_problem_report_send', 'exempt' => true, 'token' => true, 'write' => true),
+        // The account menu's Send feedback window: any signed-in panel user;
+        // the handler checks the token.
+        'feedback_send' => array('file' => 'system.php', 'handler' => 'pg_panel_feedback_send', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         // The Security Scan section of Site Settings > Firewall and HTTPS:
         // Manager and above; the handlers check the role and the token.
         'security_scan_step' => array('file' => 'security.php', 'handler' => 'pg_panel_security_scan_step', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),

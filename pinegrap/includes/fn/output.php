@@ -3238,6 +3238,9 @@ function output_header($properties = false)
         $output_tour_head = pg_tour_assets() . $output_tour_of_frame;
     }
 
+    // The Feedback row and its window (pg_vendor_feedback_shown()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
+
     // No tour of the frame here means no entry to play it with either: a menu
     // item that answers nothing is worse than one that is not there.
     $output_account_menu = pg_account_menu($user, array(
@@ -3250,6 +3253,12 @@ function output_header($properties = false)
     // The sheet of keyboard shortcuts, opened with the ? key and from the
     // search box rather than from a row of any menu.
     $output_shortcuts_dialog = pg_shortcuts_dialog();
+
+    // The Send feedback window the account menu's Feedback row opens; none
+    // under a private label or in demo mode, where the row is not drawn.
+    if (pg_vendor_feedback_shown(defined('PRIVATE_LABEL') && PRIVATE_LABEL, pg_demo())) {
+        $output_shortcuts_dialog .= pg_vendor_feedback_dialog();
+    }
 
     // The search button and the bell, in the bar or in the drawer.
     $output_search_button = '
@@ -3734,13 +3743,12 @@ function pg_account_menu($user, $options = array())
 
         $help .= $row('https://kodpen.com/iletisim', 'bi-headset', lang('Developer Customer Support'), $new_tab, true);
 
-        // The feedback form, English for any language without one of its own.
-        $feedback_url = (lang(array('info' => '')) === 'tr')
-            ? 'https://forms.office.com/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAN__hpULwNUN05TSEo4UENETFJFMzhXQTVHTlhFVDVIOS4u'
-            : 'https://forms.office.com/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAN__hpULwNUMDE3UktZR01OQkg4V0JBNTc4U1RXWFExOC4u';
-
-        // A new tab like the other outside rows, not a popup window.
-        $help .= str_replace('<a ', '<a id="feedback_link" ', $row($feedback_url, 'bi-chat-square-heart', lang('Feedback'), $new_tab, true));
+        // Send feedback: a window of the panel (pg_vendor_feedback_dialog(),
+        // printed with the page), never in demo mode.
+        if (pg_vendor_feedback_shown(false, pg_demo())) {
+            $help .= '
+                            <li><a id="feedback_link" class="menu-item" href="#" role="button" aria-haspopup="dialog" aria-controls="pg_feedback"><i class="bi bi-chat-square-heart" aria-hidden="true"></i><span class="pg-um-text">' . lang('Feedback') . '</span></a></li>';
+        }
     } else {
         // A private label brings its own links in place of the software's.
         for ($i = 1; $i <= 5; $i++) {

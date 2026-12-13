@@ -224,6 +224,8 @@ function pg_problem_report_state_path()
  * last_status the HTTP status of the last answer, 0 for none
  * next_try    the daily pass sends nothing before it
  * hold_until  a 429's wait: nothing is sent before it, Send now included
+ * feedback_hold_until  a 429's wait for Send feedback (vendor_feedback.php),
+ *             apart from the report's own
  *
  * @param mixed $state
  * @return array
@@ -239,7 +241,7 @@ function pg_problem_report_state_normalize($state)
         'last_result' => $result,
     );
 
-    foreach (array('last_sent', 'last_try', 'last_status', 'next_try', 'hold_until') as $key) {
+    foreach (array('last_sent', 'last_try', 'last_status', 'next_try', 'hold_until', 'feedback_hold_until') as $key) {
         $out[$key] = (isset($state[$key]) && is_numeric($state[$key])) ? max(0, (int) $state[$key]) : 0;
     }
 
