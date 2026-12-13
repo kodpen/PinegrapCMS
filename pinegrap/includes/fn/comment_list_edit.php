@@ -149,8 +149,8 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
  * The fields a comment's row offers: the cancel switch only while the
  * comment is scheduled (the screen shows it only then), the rating only
  * while its page rates comments and the comment is no product question or
- * answer (pg_comment_form_rates(), as the screen draws the stars).
- * Pure.
+ * answer (pg_comment_form_rates(), as the screen draws the stars), and
+ * neither the message nor the rating of a verified review. Pure.
  *
  * @param array $comment    pg_comment_list_sql() row
  * @param array $quick_edit field => definition, empty for none
@@ -164,6 +164,11 @@ function pg_comment_quick_row_fields(array $comment, array $quick_edit)
 
     if (!pg_comment_form_rates($comment['comments_rating'] ?? null, $comment['kind'] ?? null)) {
         unset($quick_edit['rating']);
+    }
+
+    // A verified buyer's stars and words are theirs (pg_comment_review_locked()).
+    if (pg_comment_review_locked($comment['verified_order_id'] ?? 0)) {
+        unset($quick_edit['message'], $quick_edit['rating']);
     }
 
     return $quick_edit;
@@ -406,7 +411,7 @@ function pg_comment_quick_update($id, $field, $value, array $user, array $quick_
         $form->assign_field_value($form_field, $form_value);
     }
 
-    pg_comment_form_validate($form);
+    pg_comment_form_validate($form, pg_comment_review_locked($comment['verified_order_id'] ?? 0));
 
     if ($form->check_form_errors()) {
         $messages = array_values(array_filter($form->field_error_texts(), 'strlen'));

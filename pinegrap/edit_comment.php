@@ -157,6 +157,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');
 $liveform = new liveform('edit_comment', $_REQUEST['id']);
 
+// A verified buyer's review keeps their stars and words: drawn as text and
+// never written (includes/forms/comment_form.php).
+$review_locked = pg_comment_review_locked($verified_order_id);
+
 // if the form has not been submitted
 if (!$_POST) {
 
@@ -307,9 +311,30 @@ if (!$_POST) {
     $publish_options[lang('At a Scheduled Time')] = 'schedule';
     $publish_options[lang('Not Published')] = 'not_published';
 
+    $output_message_field = '
+        <div class="col-12 my-3">
+            <label for="message" class="form-label">' . lang('Comment') . '</label>
+            ' . $liveform->output_field(array('type'=>'textarea', 'name'=>'message', 'id'=>'message', 'rows'=>'10', 'class'=>'form-control', 'required'=>'required')) . '
+        </div>';
+
+    if ($review_locked) {
+        $output_message_field = '
+        <div class="col-12 my-3">
+            <div class="form-label">' . lang('Comment') . '</div>
+            <div id="message">' . convert_text_to_html($message) . '</div>
+            <div class="form-text">' . h(lang('A verified buyer\'s review keeps their own words and stars. Answer it in Reply from the store.')) . '</div>
+        </div>';
+    }
+
     $output_rating_field = '';
-                       
-    if (pg_comment_form_rates($comments_rating, $comment_kind)) {
+
+    if ($review_locked && pg_comment_form_rates($comments_rating, $comment_kind)) {
+        $output_rating_field = '
+        <div class="col-12 my-3">
+            <div class="form-label">' . lang('Rating') . '</div>
+            <div>' . h(((int) $rating > 0) ? lang(array('string' => 'Rated {var:1} out of 5', 'vars' => array((string) (int) $rating))) : lang('None')) . '</div>
+        </div>';
+    } elseif (pg_comment_form_rates($comments_rating, $comment_kind)) {
         $output_rating_field = '
         <style>@layer custom {
             /* The star is a mask painted with the text colour, so it follows
@@ -423,10 +448,7 @@ if (!$_POST) {
                                             <label for="name" class="form-label">' . lang('Display Name') . '</label>
                                             ' . $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'name', 'class'=>'form-control', 'maxlength'=>'100')) . '
                                         </div>
-                                        <div class="col-12 my-3">
-                                            <label for="message" class="form-label">' . lang('Comment') . '</label>
-                                            ' . $liveform->output_field(array('type'=>'textarea', 'name'=>'message', 'id'=>'message', 'rows'=>'10', 'class'=>'form-control', 'required'=>'required')) . '
-                                        </div>
+                                        ' . $output_message_field . '
                                         ' . $output_seller_reply_field . '
                                         ' . $output_rating_field . '
                                         ' . $output_file_attachment . '
@@ -591,7 +613,7 @@ if (!$_POST) {
     // else the comment was edited, so update the comment
     } else {
         // The message and the schedule (includes/forms/comment_form.php).
-        pg_comment_form_validate($liveform);
+        pg_comment_form_validate($liveform, $review_locked);
 
         // if there is an error, forward user back to edit comment screen
         if ($liveform->check_form_errors() == true) {
