@@ -1342,6 +1342,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/collections-decisions.md: Typed collections over designer forms: why a form with a flag, the approved schema (#2393, #3051), why items have no schedule columns (#3746), what C1–C7 built and where it is described
 - designer/comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept
 - designer/comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept
+- designer/comments-watcher-mail-record-view.md: How a form record's record view limits the watcher e-mail: no mail for a record the view answers 404, a logged_in view needs an active user, submitter_only keeps its folder's rule
 - designer/comments-watcher-mail.md: Who gets the watcher e-mail about a new comment: only watchers who may open the page now, each address once, never the comment's own writer, on every path that publishes it
 - designer/comments-widget-open-slots.md: Comments widget slots opened (CB2, #9716): Pagination as page links a designer builds, shared with Search results; CAPTCHA, star rating, publish options drawn true
 - designer/common-region-component-usage.md: A converted common region's shared component counts as used on every page printing the region's tag; the delete confirmations and delete_many read it
