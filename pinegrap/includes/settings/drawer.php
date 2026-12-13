@@ -70,7 +70,7 @@ function pg_settings_drawer($id, $title, $body, $in_dialog, $foot = '', $line = 
 
     return '
                 <dialog class="drawer drawer-end pg-set-drawer" id="' . h($id) . '" aria-labelledby="' . h($id . '_title') . '">
-                    <div class="drawer-header border-bottom' . (($tile !== '') ? ' gap-3' : '') . '">
+                    <div class="drawer-header' . (($tile !== '') ? ' gap-3' : '') . '">
                         ' . $tile . (($under !== '') ? '<div class="flex-grow-1 min-w-0">' : '') . '<h5 class="drawer-title" id="' . h($id . '_title') . '">' . $title . '</h5>' . (($under !== '') ? $under . '</div>' : '') . '
                         <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h($close) . '"></button>
                     </div>' . (($bar !== '') ? '

@@ -102,15 +102,15 @@ foreach (pg_feedback_touchpoints() as $key => $point) {
 
 $add_button = '<button type="button" class="pg-button pg-button-fill" data-survey-drawer="survey_add"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add survey')) . '</button>';
 $start_drawer = '
-    <dialog class="drawer drawer-end" id="survey_add" aria-labelledby="survey_add_title" style="width:min(760px,100%)"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
+    <dialog class="drawer drawer-end" id="survey_add" aria-labelledby="survey_add_title" style="width:min(760px,100%);--pg-drawer-height:88vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="get" action="edit_feedback_survey.php" class="d-flex flex-column h-100">
-            <div class="drawer-header p-5 pb-1 d-block"><div class="d-flex align-items-start gap-3">
+            <div class="drawer-header d-block"><div class="d-flex align-items-start gap-3">
                 <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-emoji-smile"></i></span>
                 <div class="flex-grow-1 min-w-0"><h5 class="drawer-title mb-0" id="survey_add_title">' . h(lang('Add survey')) . '</h5>
                 <p class="small fg-2 mb-0 mt-1">' . h(lang('What should it follow? Pick one and the rest is prepared for it.')) . '</p></div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button></div></div>
-            <div class="drawer-body p-5 flex-grow-1 overflow-auto"><fieldset><legend class="visually-hidden">' . h(lang('What should it follow?')) . '</legend><div class="pg-start">' . $start_cards . '</div></fieldset></div>
-            <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">
+            <div class="drawer-body flex-grow-1 overflow-auto"><fieldset><legend class="visually-hidden">' . h(lang('What should it follow?')) . '</legend><div class="pg-start">' . $start_cards . '</div></fieldset></div>
+            <div class="drawer-footer d-flex align-items-center gap-3">
                 <span class="small fg-2">' . h(lang('It starts switched off; nothing is sent before you switch it on.')) . '</span><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-ghost" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>
                 <button type="submit" class="pg-button pg-button-fill">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>

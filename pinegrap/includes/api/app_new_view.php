@@ -117,7 +117,7 @@ function api_app_new_view($cards, $permission_rows, $start_note, $connect = null
 		<input type="hidden" name="api_action" value="create">
 		<input type="hidden" name="kind" id="n_kind" value="">
 
-		<div class="drawer-header pb-1 d-block">
+		<div class="drawer-header d-block">
 			<div class="d-flex align-items-start gap-3">
 				<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" id="n_head_tile" aria-hidden="true"><i class="bi bi-plug" id="n_head_icon"></i></span>
 				<div class="flex-grow-1 min-w-0" id="n_head_main">
@@ -187,7 +187,7 @@ function api_app_new_view($cards, $permission_rows, $start_note, $connect = null
 ' . ($done ? $connect['html'] : '') . '
 		</div>
 
-		<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">
+		<div class="drawer-footer d-flex align-items-center gap-3">
 			<button type="button" class="pg-button pg-button-ghost" id="n_back" hidden><i class="bi bi-arrow-left" aria-hidden="true"></i>' . lang('Back') . '</button>
 			<span class="small fg-2" id="n_hint_1"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>' . lang('The choice is only a start; the permissions can be changed in the next step.') . '</span>
 			<span class="flex-grow-1"></span>

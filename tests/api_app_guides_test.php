@@ -199,7 +199,7 @@ function test_api_app_drawer_head_and_tabs()
 	pg_assert_contains('id="d_tile"', $view, 'the head has the kind\'s icon tile');
 	pg_assert_contains('<span class="pg-pill pg-tone-teal" id="d_state"></span>', $view, 'and the state pill');
 	pg_assert_contains('<div class="drawer-body tab-content flex-grow-1 overflow-auto">', $view);
-	pg_assert_contains('<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">', $view);
+	pg_assert_contains('<div class="drawer-footer d-flex align-items-center gap-3">', $view);
 
 	$tabs = substr($view, strpos($view, 'role="tablist"'), 3000);
 	$order = array('#d_general', '#d_connect', '#d_perms', '#d_hooks', '#d_devices', '#d_log');
@@ -237,7 +237,7 @@ function test_api_app_drawer_overview_parts()
 function test_api_app_drawer_footer_ends_with_the_fill()
 {
 	$view = api_app_guides_test_view();
-	$foot = substr($view, strpos($view, '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">'));
+	$foot = substr($view, strpos($view, '<div class="drawer-footer d-flex align-items-center gap-3">'));
 	$foot = substr($foot, 0, strpos($foot, '</div>'));
 
 	pg_assert_contains('href="connections.php"', $foot, 'the foot links Connections');
