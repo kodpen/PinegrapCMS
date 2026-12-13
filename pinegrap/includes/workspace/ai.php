@@ -4186,6 +4186,22 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         if ($request_text === '') {
             $request_text = (string) $task['title'] . ' ' . (string) $task['description'];
         }
+    } elseif ($claude && function_exists('ws_claude_is_summary_request') && ws_claude_is_summary_request($row)) {
+        // Claude's daily summary (claude.php): no message asked, the site
+        // does, in the digest's channel.
+        $channel = ws_channel($row['channel_id']);
+
+        if (!$channel) {
+            return $fail(lang('The channel could not be found.'));
+        }
+
+        if (!$allowed($channel)) {
+            return $fail(lang('Claude may not be asked in this channel.'));
+        }
+
+        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel));
+        // The instruction is English; the summary is in the site's language.
+        $request_text = '';
     } else {
         $channel = ws_channel($row['channel_id']);
 

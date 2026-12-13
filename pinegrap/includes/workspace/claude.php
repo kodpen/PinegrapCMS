@@ -61,6 +61,11 @@ define('WS_CLAUDE_SUMMARY_OFF', 255);
  */
 define('WS_CLAUDE_SUMMARY_MARK', 'daily_summary');
 
+// How many summary requests may fail in a day before the next is left to
+// the next day: a brief, the hold or a run that ended may fail one, and a
+// fault that stays is not asked about every hour.
+define('WS_CLAUDE_SUMMARY_TRIES', 3);
+
 /**
  * The most requests one person may have waiting at once.
  */
@@ -1132,20 +1137,23 @@ function ws_claude_summary_config($fresh = false)
 }
 
 /**
- * Is today's summary due? On, its hour reached in the site's zone, and none
- * asked for yet today. Pure.
+ * Is today's summary due? On, its hour reached in the site's zone, none
+ * waiting or answered today, and fewer than WS_CLAUDE_SUMMARY_TRIES failed
+ * today. Pure.
  *
- * @param int  $hour       config.ws_claude_summary_hour
- * @param int  $channel_id config.ws_claude_summary_channel_id
+ * @param int  $hour       the digest's hour, WS_CLAUDE_SUMMARY_OFF when off
+ * @param int  $channel_id the digest's channel
  * @param int  $now_hour   the hour now, 0-23
- * @param bool $asked      a summary request was made today
+ * @param bool $asked      a summary request is waiting or was answered today
+ * @param int  $failed     summary requests that failed today
  * @return bool
  */
-function ws_claude_summary_due($hour, $channel_id, $now_hour, $asked)
+function ws_claude_summary_due($hour, $channel_id, $now_hour, $asked, $failed = 0)
 {
     $hour = (int) $hour;
 
-    return ($hour >= 0) && ($hour <= 23) && ((int) $channel_id > 0) && ((int) $now_hour >= $hour) && !$asked;
+    return ($hour >= 0) && ($hour <= 23) && ((int) $channel_id > 0) && ((int) $now_hour >= $hour) && !$asked
+        && ((int) $failed < WS_CLAUDE_SUMMARY_TRIES);
 }
 
 /**
@@ -1181,6 +1189,29 @@ function ws_claude_summary_instruction()
 }
 
 /**
+ * The place part of the summary's brief: no message asked, so the channel's
+ * words, the people and the channel's memory, then the summary's
+ * instruction as the request. Pure.
+ *
+ * @param string   $context      ws_ai_channel_context() of the channel
+ * @param string   $people       ws_ai_team_text()
+ * @param string[] $memory_parts ws_ai_memory_parts() of the channel
+ * @return string[]
+ */
+function ws_claude_summary_brief_parts($context, $people, $memory_parts)
+{
+    $parts = array(pg_ai_data_block('channel', (string) $context), '');
+    $parts[] = 'People in the workspace:';
+    $parts[] = pg_ai_data_block('people', (string) $people);
+    $parts[] = '';
+    $parts = array_merge($parts, (array) $memory_parts);
+    $parts[] = 'Nobody asked in a message: the site asks for its daily summary, posted in this channel. The request:';
+    $parts[] = pg_ai_data_block('request', ws_claude_summary_instruction());
+
+    return $parts;
+}
+
+/**
  * Queues today's summary when it is due: one request in the chosen channel,
  * asked in the name of the owner of Claude's application, answered by the
  * next run like any other, so the daily allowance and the hold apply.
@@ -1200,11 +1231,15 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    // Today's summary requests: one waiting or answered stops it, the
+    // failed ones are tries.
     $midnight = strtotime(date('Y-m-d', (int) $now));
-    $asked = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
-        WHERE message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "' AND created_at >= '" . (int) $midnight . "'" . ws_claude_only()) > 0;
+    $today = (array) db_item("SELECT COUNT(*) AS asked, SUM(status IN ('failed', 'cancelled')) AS failed FROM ws_ai_requests
+        WHERE message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "' AND created_at >= '" . (int) $midnight . "'" . ws_claude_only());
+    $failed = (int) ($today['failed'] ?? 0);
+    $asked = ((int) ($today['asked'] ?? 0) - $failed) > 0;
 
-    if (!ws_claude_summary_due($summary['hour'], $summary['channel_id'], (int) date('G', (int) $now), $asked)) {
+    if (!ws_claude_summary_due($summary['hour'], $summary['channel_id'], (int) date('G', (int) $now), $asked, $failed)) {
         return false;
     }
 
@@ -2026,7 +2061,7 @@ Work through the queue:
       Read more only when the request needs it:
       GET /workspace/channels/{channel_id}/context, GET /workspace/tasks/{id},
       GET /workspace/refs?type=...&id=..., and the site's record endpoints the
-      key may read (GET /meta shows what the site has).
+      key may read.
    c. POST /workspace/claude/requests/{id}/answer with {"text": "..."}. Write in the
       language of the request, short and concrete, to the person who asked.
       {$writing_rule} Mention
