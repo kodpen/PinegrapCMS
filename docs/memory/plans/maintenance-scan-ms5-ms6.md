@@ -12,7 +12,7 @@ priority: 6
 ## What does a scheduled run report?
 - Owner (2026-12-13): "Yalnız tarasın ve bildirsin". It writes the lines to the state and fixes nothing.
 - One operations alert, code `maintenance_scan` (`platform/ops-alerts.md`, the once-a-day rule): sent when the run ends with a line that was not there at the run before; its text names the counts by severity and links to the section. Nothing new, nothing sent.
-- The alert `security_finding` stays as it is; a finding it already told is not told a second time by the new one.
+- The alert `security_finding` tells a new finding once (`workflow/decisions-made-product-231.md`); what it told is not told again by the new one.
 - Development mode silences it as it silences the security alerts (`workflow/decisions-made-product-180.md`).
 
 ## What must MS5 not skip?
