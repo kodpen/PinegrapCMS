@@ -829,6 +829,8 @@
     "Design files in this folder can only be deleted by a designer or administrator.": "Bu klasördeki tasarım dosyalarını yalnızca tasarımcı veya yönetici silebilir.",
     "Design for phone, tablet and desktop": "Telefon, tablet ve masaüstü için tasarım",
     "Design menu": "Tasarım menüsü",
+    "Design meta tags": "Tasarım meta etiketleri",
+    "Design name": "Tasarım adı",
     "Design not found.": "Tasarım bulunamadı.",
     "Design the detail template on the canvas. The product that arrives through the <strong>?pid=</strong> URL parameter is rendered once; the loop_area content is processed a single time. When a product group is chosen, ?pid= only shows products in that group.": "Detay şablonunu tuvalde tasarlayın. <strong>?pid=</strong> URL parametresi ile gelen ürün bir kez çizilir; tekrar alanının içeriği bir kez işlenir. Ürün grubu seçilirse ?pid= yalnızca o gruba ait ürünleri gösterir.",
     "Design the detail template on the canvas. The record that arrives through the <strong>?r=</strong> URL parameter is rendered once; the loop_area content is processed a single time.": "Detay şablonunu tuvalde tasarlayın. <strong>?r=</strong> URL parametresi ile gelen kayıt bir kez çizilir; tekrar alanının içeriği bir kez işlenir.",

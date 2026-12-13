@@ -92537,7 +92537,9 @@ const StyleDesigner = (function () {
     // handed to it, { tree, name, detail, widgets } (an Assistant proposal);
     // such a pair takes title, and foot { text, action: { label, run, off } }
     // (text a string or worded from the reader's state and count, off the
-    // reason the action cannot run), and has no choosers and no "Load this
+    // reason the action cannot run), fields [{ name, before, after }] (the
+    // details rows, first in "What changed") and refused (the reason it
+    // cannot be applied: Now alone), and has no choosers and no "Load this
     // revision".
     function _sdCompareOpen(opts) {
         _sdPartCall('compare', 'open', [opts]).catch(_sdPartFailed);
@@ -106820,6 +106822,14 @@ const StyleDesigner = (function () {
             design: function () { var n = document.getElementById('sd-design-menu-name'); return n ? String(n.textContent || '').trim() : ''; },
             narrow: function () { var c = document.getElementById('sd-panel-right'); return !!(c && c.classList.contains('sd-rcol-narrow')); },
             pane: function () { return document.getElementById('sd-rcol-assistant'); },
+            // Compare for a proposal: the window, its words and the system
+            // widgets the tab's page is drawn with.
+            compare: _sdCompareOpen,
+            sdT: _sdT,
+            widgets: function (t) {
+                var p = _pgActivePage();
+                return p ? (_sdSeoCheckBody(p, t).widgets || []) : [];
+            },
             // "Build the site from a description": a designer's, with
             // Pinegrap AI writing; asks first when the design has pages
             // (a saved one, or a tab with something on it).

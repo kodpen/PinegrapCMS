@@ -52,9 +52,9 @@ $skip_directories = array(
 $language_file = 'includes/local/tr.json';
 
 $designer_file = 'assets/js/style_designer.src.js';
-
+// Its block family files, the parts cut out of it (style_designer_<name>.js) and the Assistant part.
 // Its block family files and the parts cut out of it (style_designer_<name>.js).
-$designer_family_pattern = '~^assets/js/style_designer_[a-z0-9_]+\.js$~';
+$designer_family_pattern = '~^assets/js/(style_designer_[a-z0-9_]+|designer_ai)\.js$~';
 
 $root = isset($argv[1]) ? rtrim($argv[1], '/\\') : dirname(__DIR__) . '/pinegrap';
 

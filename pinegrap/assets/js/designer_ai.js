@@ -145,6 +145,84 @@
             .sort(function (a, b) { return a.id - b.id; });
     }
 
+    /* A proposal card's Compare (window.PgDesignerAICompare). */
+
+    // Compare is on every card that has Apply or Apply again: an open
+    // proposal, or one applied on the canvas outside a set. A picture's
+    // card (Place) has none.
+    function compareOffered(p, set) {
+        if (!p || p.picture) return false;
+        return p.status === 'pending' || (p.status === 'applied' && p.applied_to === 'editor' && !set);
+    }
+
+    // The preview follows the card's own Apply: 'canvas' for the tab's page
+    // (ai_preview with the tab's tree), 'page' for another page of a set
+    // (ai_preview_page, the page as saved), 'other' for any other page,
+    // whose Apply refuses.
+    function comparePath(p, pageId, set) {
+        if (set && p.page_id !== pageId) return 'page';
+        return (p.page_id === pageId) ? 'canvas' : 'other';
+    }
+
+    // The window's state from the preview's answer.
+    function compareState(resp) {
+        if (!resp || resp.outcome !== 'would_apply') return 'refused';
+        return resp.unchanged ? 'unchanged' : 'apply';
+    }
+
+    var COMPARE_FIELDS = {
+        page: ['page_title', 'page_meta_description', 'page_name', 'page_search', 'page_search_keywords',
+            'page_sitemap', 'page_noindex', 'page_nofollow', 'page_meta_tags'],
+        design: ['name', 'style_meta_tags']
+    };
+    var COMPARE_FLAGS = { page_search: true, page_sitemap: true, page_noindex: true, page_nofollow: true };
+    var COMPARE_TAGS = { page_meta_tags: true, style_meta_tags: true };
+
+    // A field's value in words: a flag On or Off, a meta tag list as
+    // "name = content", nothing as Empty.
+    function compareValue(key, v, labels) {
+        if (COMPARE_FLAGS[key]) {
+            return (v === true || v === 1 || v === '1') ? labels.on : labels.off;
+        }
+
+        var text = (v === null || v === undefined) ? '' : String(v);
+
+        if (COMPARE_TAGS[key] && text !== '') {
+            try {
+                var list = JSON.parse(text);
+
+                if (Array.isArray(list)) {
+                    text = list.map(function (row) { return (row && row.name) ? row.name + ' = ' + (row.content || '') : ''; })
+                        .filter(Boolean).join(', ');
+                }
+            } catch (e) { /* kept as written */ }
+        }
+
+        return text === '' ? labels.empty : text;
+    }
+
+    // The details rows of "What changed": each field the proposal writes, in
+    // the settings' order, the page's before the design's, with its name
+    // (labels by key), before and after.
+    function compareFields(details, before, labels) {
+        var out = [];
+
+        ['page', 'design'].forEach(function (kind) {
+            var after = (details && details[kind] && typeof details[kind] === 'object') ? details[kind] : {};
+            var was = (before && before[kind] && typeof before[kind] === 'object') ? before[kind] : {};
+
+            COMPARE_FIELDS[kind].forEach(function (key) {
+                if (Object.prototype.hasOwnProperty.call(after, key)) {
+                    out.push({ name: labels[key] || key, before: compareValue(key, was[key], labels), after: compareValue(key, after[key], labels) });
+                }
+            });
+        });
+
+        return out;
+    }
+
+    window.PgDesignerAICompare = { offered: compareOffered, path: comparePath, state: compareState, fields: compareFields };
+
     window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
@@ -1323,6 +1401,118 @@
         });
     }
 
+    // A card's own Apply: a set's other page is written as saved, every
+    // other card applies on the canvas.
+    function applyCard(proposal) {
+        return (inSet(proposal) && proposal.page_id !== state.pageId) ? applyToPage(proposal) : apply(proposal);
+    }
+
+    // The editor's translated words (sdDesign.i18n, collected from the
+    // _sdT('...') calls of this file).
+    function _sdT(key, vars) {
+        var b = bridge();
+
+        return (b && typeof b.sdT === 'function') ? b.sdT(key, vars) : String(key);
+    }
+
+    function compareLabels() {
+        return {
+            page_title: _sdT('Title'), page_meta_description: _sdT('Description'), page_name: _sdT('Address'),
+            page_search: _sdT('Site search'), page_search_keywords: _sdT('Search keywords'), page_sitemap: _sdT('Site map'),
+            page_noindex: _sdT('Hidden from search engines'), page_nofollow: _sdT('Links not followed'), page_meta_tags: _sdT('Meta tags'),
+            name: _sdT('Design name'), style_meta_tags: _sdT('Design meta tags'),
+            on: _sdT('On'), off: _sdT('Off'), empty: _sdT('Empty')
+        };
+    }
+
+    function parseTree(json) {
+        try {
+            var tree = JSON.parse(json);
+
+            return (tree && typeof tree === 'object') ? tree : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // Compare on a card: the page now against the tree the server's own
+    // Apply would give, asked for without writing; the window's Apply is
+    // the card's Apply. Nothing is written by opening it.
+    function compare(proposal, btn) {
+        var b = bridge();
+
+        if (!b || typeof b.compare !== 'function') {
+            return Promise.resolve(false);
+        }
+
+        var C = window.PgDesignerAICompare;
+        var path = C.path(proposal, state.pageId, inSet(proposal));
+        var canvas = (path === 'canvas');
+        var fields = { proposal_id: proposal.id };
+        var nowTree = null;
+        var nowDetails = null;
+
+        // The tab as it is when Compare is pressed.
+        if (canvas) {
+            fields.tree_json = b.treeJSON();
+            nowTree = parseTree(fields.tree_json);
+
+            if (typeof b.details === 'function') {
+                nowDetails = b.details();
+                fields.details_json = JSON.stringify(nowDetails);
+            }
+        }
+
+        if (btn) {
+            btn.disabled = true;
+        }
+
+        return (canvas ? post('ai_preview', fields) : post('ai_preview_page', fields)).then(function (resp) {
+            var st = C.state(resp);
+            var after = (st === 'refused') ? null : parseTree(resp.tree);
+            var before = canvas ? nowTree : parseTree(resp.before);
+            var reason = (st === 'refused') ? ((resp && resp.message) || _sdT('The proposal cannot be applied to the page as it is.')) : '';
+            var off = !b.mayEdit() ? t('view_only')
+                : (path === 'other' ? t('other_page')
+                : (reason || (st === 'unchanged' ? _sdT('The proposal changes nothing on this page.') : '')));
+
+            b.compare({
+                pageId: proposal.page_id,
+                title: _sdT('Compare the proposal'),
+                left: { tree: before, name: _sdT('Now'), detail: canvas ? _sdT('as it is in the designer') : _sdT('as it is saved'), widgets: (canvas && before) ? b.widgets(before) : [] },
+                right: { tree: after, name: _sdT('After'), detail: _sdT('with the proposal applied'), widgets: (canvas && after) ? b.widgets(after) : [] },
+                fields: (st === 'refused') ? [] : C.fields(resp.details, canvas ? nowDetails : { page: resp.details_before || {} }, compareLabels()),
+                refused: reason,
+                foot: {
+                    text: function (read, n) {
+                        if (st === 'refused') return _sdT('The proposal cannot be applied to the page as it is.');
+                        if (st === 'unchanged') return _sdT('The proposal changes nothing on this page.');
+                        return (n === 1) ? _sdT('1 change between the page now and the proposal.') : _sdT('{var} changes between the page now and the proposal.', n);
+                    },
+                    action: { label: _sdT('Apply'), run: function () { applyCard(proposal); }, off: off }
+                }
+            });
+
+            return true;
+        }).catch(function (err) {
+            toast(esc(problem(err)), 'error', 8000);
+            return false;
+        }).then(function (done) {
+            if (btn) {
+                btn.disabled = false;
+            }
+
+            return done;
+        });
+    }
+
+    // The card's Compare button, beside its Apply.
+    function compareButton(p) {
+        return window.PgDesignerAICompare.offered(p, inSet(p))
+            ? '<button type="button" class="sd-ai-btn-ghost" data-act="compare"><span class="bi bi-arrow-left-right" aria-hidden="true"></span> ' + esc(_sdT('Compare')) + '</button>'
+            : '';
+    }
+
     function dismiss(proposal) {
         post('ai_dismiss', { proposal_id: proposal.id }).then(function (resp) {
             proposal.status = resp.proposal ? resp.proposal.status : 'dismissed';
@@ -2461,13 +2651,14 @@
             html += '<div class="sd-ai-card-foot">' +
                 (untried ? '<button type="button" class="sd-ai-btn-primary" data-act="check"' + (state.checking[p.id] ? ' disabled' : '') + '>' + esc(t('check_now')) + '</button>' : '') +
                 '<button type="button" class="' + (untried ? 'sd-ai-btn-ghost' : 'sd-ai-btn-primary') + '" data-act="apply">' + esc(t('apply')) + '</button>' +
+                compareButton(p) +
                 '<button type="button" class="sd-ai-quiet" data-act="dismiss">' + esc(t('dismiss')) + '</button>' +
                 '</div>';
         } else if (p.status === 'applied') {
             html += '<div class="sd-ai-ok"><span class="bi bi-check2-circle" aria-hidden="true"></span> ' + esc(p.applied_to === 'page' ? t('applied_page') : t((p.details && p.details.length) ? 'applied_details' : 'applied')) + '</div>';
 
             if (p.applied_to === 'editor') {
-                html += '<div class="sd-ai-card-foot"><button type="button" class="sd-ai-btn-ghost" data-act="apply">' + esc(t('reapply')) + '</button></div>';
+                html += '<div class="sd-ai-card-foot"><button type="button" class="sd-ai-btn-ghost" data-act="apply">' + esc(t('reapply')) + '</button>' + compareButton(p) + '</div>';
             }
         } else {
             html += '<div class="sd-ai-muted">' + esc(p.status === 'dismissed' ? t('dismissed') : (p.status === 'stale' ? t('stale') : (p.status === 'reverted' ? t('reverted') : p.status))) + '</div>';
@@ -2589,6 +2780,7 @@
             // The set's head holds the one filled button, Apply all.
             html += '<div class="sd-ai-prop-btns">' + open +
                 '<button type="button" class="sd-ai-btn-ghost" data-act="apply"><span class="bi bi-magic" aria-hidden="true"></span> ' + esc(t('apply')) + '</button>' +
+                compareButton(p) +
                 '<button type="button" class="sd-ai-btn-ghost" data-act="dismiss">' + esc(t('dismiss')) + '</button>' +
                 '</div>';
         } else if (p.status === 'applied') {
@@ -2688,7 +2880,7 @@
         }
         var reqEl = btn.closest('[data-request]');
 
-        if (propEl && (act === 'apply' || act === 'dismiss' || act === 'open' || act === 'show-all' || act === 'check' || act === 'picture-edit' || act === 'picture-again')) {
+        if (propEl && (act === 'apply' || act === 'compare' || act === 'dismiss' || act === 'open' || act === 'show-all' || act === 'check' || act === 'picture-edit' || act === 'picture-again')) {
             var proposal = findProposal(parseInt(propEl.getAttribute('data-proposal'), 10));
 
             if (!proposal) {
@@ -2706,9 +2898,11 @@
                 editPicture(proposal);
             } else if (act === 'picture-again') {
                 pictureAgain();
+            } else if (act === 'compare') {
+                compare(proposal, btn);
             } else if (act === 'apply') {
                 btn.disabled = true;
-                (inSet(proposal) && proposal.page_id !== state.pageId ? applyToPage(proposal) : apply(proposal)).then(function () { btn.disabled = false; });
+                applyCard(proposal).then(function () { btn.disabled = false; });
             } else {
                 dismiss(proposal);
             }

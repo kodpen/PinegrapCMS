@@ -27,7 +27,9 @@
  *
  * A side may be a tree handed to the window (an Assistant proposal): it
  * brings its name, its second line and the system widgets it is drawn
- * with, and the pair brings its foot's sentence and one action button.
+ * with, and the pair brings its foot's sentence and one action button,
+ * the details rows drawn first in "What changed" (opts.fields) and, when
+ * the proposal cannot be applied, the reason (opts.refused: Now alone).
  * Such a pair has no side choosers and no "Load this revision".
  *
  * Not needed to open a page: the core runs this file the first time
@@ -149,8 +151,13 @@ StyleDesigner.definePart('compare', function (K) {
         return _sdT('Revision #{var} could not be drawn.', s.no);
     }
 
+    // The rows of "What changed": a given pair's details rows and the tree's.
+    function total() {
+        return w.rows.length + w.fields.length;
+    }
+
     function footText(read) {
-        var own = L.footOf(w.opts.foot, read.state, w.rows.length).text;
+        var own = L.footOf(w.opts.foot, read.state, total()).text;
         if (own) return own;
         var live = w.sides.before.kind === 'live' && w.sides.after.kind === 'now';
         var count = w.rows.length;
@@ -166,6 +173,8 @@ StyleDesigner.definePart('compare', function (K) {
     }
 
     function noteText(note) {
+        if (note === 'refused') return w.refused;
+        if (note === 'same' && w.fields.length) return _sdT('The page looks the same; only its details change.');
         if (note === 'new' && w.given) return _sdT('There is no other version to compare it with.');
         if (note === 'new') return _sdT('This page is not on the site yet. This is the draft alone.');
         if (note !== 'same') return '';
@@ -246,6 +255,10 @@ StyleDesigner.definePart('compare', function (K) {
         };
         w.rows = [];
         w.given = L.hasGiven(w.sides);
+        // A given pair's details rows, and the reason it cannot be applied
+        // (Now alone, no rows of the tree).
+        w.fields = w.given ? L.fields(opts.fields) : [];
+        w.refused = (w.given && typeof opts.refused === 'string') ? opts.refused : '';
         build();
         var revisionsOf = function (id) {
             return id > 0
@@ -453,6 +466,8 @@ StyleDesigner.definePart('compare', function (K) {
             w.html = {};
             w.code = false;
             w.read = C.read(trees[0], trees[1], texts());
+            // A proposal that cannot be applied has no After to read.
+            if (w.refused) w.read = { state: 'refused', changes: [] };
             w.rows = (w.read.state === 'changed') ? C.rows(w.read.changes, texts()) : [];
             w.chosen = null;
             w.q('.sd-cmp-foot').textContent = footText(w.read);
@@ -461,7 +476,10 @@ StyleDesigner.definePart('compare', function (K) {
             layout();
             var first = (w.look.only || 'before');
             SIDES.forEach(function (k) { reset(k, k === first ? '' : nextText(w.sides[k])); });
-            draw(first);
+            // A refused proposal of a page not on the canvas has no Now
+            // tree: the reason stands alone.
+            w.q('.sd-cmp-stage').hidden = !w.got[first] && !!w.refused;
+            if (w.got[first] || !w.refused) draw(first);
         });
     }
 
@@ -625,7 +643,7 @@ StyleDesigner.definePart('compare', function (K) {
         el.classList.toggle('sd-cmp-is-list', w.list);
         var swap = w.q('[data-cmp="list"]');
         swap.hidden = !narrow;
-        swap.textContent = w.list ? _sdT('The pictures') : _sdT('What changed') + ' \u00b7 ' + w.rows.length;
+        swap.textContent = w.list ? _sdT('The pictures') : _sdT('What changed') + ' \u00b7 ' + total();
         el.querySelectorAll('.sd-cmp-seg').forEach(function (seg) {
             var name = seg.dataset.seg;
             seg.hidden = (name === 'form') ? !look.forms : !look.widths;
@@ -730,17 +748,29 @@ StyleDesigner.definePart('compare', function (K) {
     // ── What changed ──
     function drawList() {
         var box = w.q('.sd-cmp-rows');
-        w.q('.sd-cmp-list-head em').textContent = w.rows.length ? String(w.rows.length) : '';
+        w.q('.sd-cmp-list-head em').textContent = total() ? String(total()) : '';
         var st = w.read.state;
+        // The details rows come first, always open: the field, before, after.
+        var fields = w.fields.map(function (f) {
+            return '<div class="sd-cmp-row sd-cmp-field is-on"><div class="sd-cmp-row-btn">' +
+                    '<span class="bi bi-card-text" aria-hidden="true"></span><span class="sd-cmp-row-text">' + esc(f.name) + '</span></div>' +
+                '<div class="sd-cmp-words"><i>' + esc(_sdT('Before')) + '</i><span>' + esc(f.before) + '</span>' +
+                    '<i>' + esc(_sdT('After')) + '</i><span>' + esc(f.after) + '</span></div></div>';
+        }).join('');
+        if (st !== 'changed' && fields && st !== 'refused') {
+            box.innerHTML = fields;
+            return;
+        }
         if (st !== 'changed') {
-            var msg = (st === 'new') ? _sdT('The whole page is new.')
+            var msg = (st === 'refused') ? w.refused
+                : (st === 'new') ? _sdT('The whole page is new.')
                 : (st === 'same') ? _sdT('Nothing has changed.')
                 : _sdT('The changes could not be listed. The two pictures are still the two pages.');
             box.innerHTML = '<p class="sd-cmp-empty">' + esc(msg) + '</p>';
             return;
         }
         var at = w.chosen ? w.chosen.i : -1;
-        box.innerHTML = w.rows.map(function (r, i) {
+        box.innerHTML = fields + w.rows.map(function (r, i) {
             var on = (i === at);
             var words = L.wordsOf(r);
             var many = r.changes.length > 1 || r.code === 'other_rows' || r.code === 'look_rows';
