@@ -610,7 +610,10 @@ function optimize_this_image($file_path)
  * under the site's path ("/photo.jpg", "/site/photo.jpg"), and the same as a
  * full address on one of this site's host names. A file has no folder in its
  * address, so a second path segment is somewhere else. A query string is
- * allowed (a cache buster), a fragment is ignored.
+ * allowed (a cache buster), a fragment is ignored. An address whose query
+ * asks for a derivative (w or f, get_file.php) is that copy, not the file:
+ * the file's widths would make a picture chosen at 480 px as wide as the
+ * window.
  *
  * @param string $src   the address as the node holds it
  * @param string $path  the site's path, PATH ('/' or '/site/')
@@ -635,6 +638,10 @@ function pg_img_local_file_name($src, $path, $hosts)
 
     $question = strpos($src, '?');
     $address = ($question !== false) ? substr($src, 0, $question) : $src;
+
+    if (($question !== false) && preg_match('/(?:^|&|&amp;)(?:w|f)=/i', substr($src, $question + 1))) {
+        return '';
+    }
 
     $path = '/' . trim((string) $path, '/') . '/';
     $path = ($path === '//') ? '/' : $path;
