@@ -202,3 +202,18 @@ function test_api_product_review_created()
 	pg_assert_contains('if ($is_product_review && ($comment_id > 0)) {', $source, 'only for a product review');
 	pg_assert_contains('$is_product_review = pg_review_gate_applies($item_type, $item_id);', $source, 'the review gate decides what is a review');
 }
+
+// The catalogue says the reviews' default, and that a verified review's
+// words and stars are not taken by the comment update (architect,
+// 2026-12-13, #15330, #15331): the router refuses a field the route does
+// not declare with 422 unknown_field.
+function test_api_reviews_catalogue_lines()
+{
+	$reviews = api_reviews_wishlist_test_route('products.reviews');
+	pg_assert_contains('by default (verified absent or true)', $reviews['description']);
+	pg_assert_contains('never comes back here', $reviews['description']);
+
+	$update = api_reviews_wishlist_test_route('comments.update');
+	pg_assert_same(array('id', 'published', 'featured'), api_reviews_wishlist_test_params($update), 'no message or rating field');
+	pg_assert_contains('422, unknown_field', $update['description']);
+}
