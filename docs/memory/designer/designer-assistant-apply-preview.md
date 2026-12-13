@@ -4,7 +4,7 @@ description: A proposal's After tree without writing (#15369): pg_design_ai_appl
 ---
 
 ## What is it for?
-- Compare's After side for a proposal (plan designer-proposal-compare, step AC1): the tree the server's own Apply would give, asked for without writing, so After is never built in the browser.
+- Compare's After side for a proposal (#15369, `designer-proposal-compare.md`): the tree the server's own Apply would give, asked for without writing, so After is never built in the browser.
 
 ## Which function decides?
 - `pg_design_ai_apply_plan($user, $row, $target)` in `includes/designer_ai.php` works out the apply and writes nothing. `pg_design_ai_apply_to_editor()`, `pg_design_ai_apply_to_page()`, the panel's previews and `POST /design/proposals/{id}/apply` (dry run and real call) all go through it, so a preview cannot differ from Apply.

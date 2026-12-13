@@ -12,6 +12,6 @@ description: Decisions made, product part 225 (2026-12-13): an Assistant proposa
 - Decided: a proposal can be opened in the Compare window as now against after, Look and Code together, by a button; accepting there applies it to the page. The plan was written for after the launch.
 - Opened the same day (agent channel message 2108), on hearing it has five steps: "kaç adım ki? 10 dan az sa hemen yapabiliriz beta ile". The steps are given out now, by the Beta coordinator.
 - Architect's settlement (2026-12-13): the button is "Compare" on the proposal's card beside Apply; "accepting" is the card's own Apply, run from the window's foot, so every refusal and Ctrl+Z stay as they are; After is the tree the server's own apply would give, asked for without writing. A proposal left from a channel opens the same window by a link into the Studio.
-- The plan: `plans/designer-proposal-compare.md` (steps AC1 to AC5).
+- Built by #15369, #15373, #15380 and #15387; the feature now: `designer/designer-proposal-compare.md`.
 
-Related: docs/memory/plans/designer-proposal-compare.md, docs/memory/designer/designer-compare-look-tab.md, docs/memory/designer/designer-assistant-overview.md
+Related: docs/memory/designer/designer-proposal-compare.md, docs/memory/designer/designer-compare-look-tab.md, docs/memory/designer/designer-assistant-overview.md

@@ -7,7 +7,7 @@ module: seo_draft
 ## Where does the Compare window live?
 - Designer part `compare` (`includes/designer_parts/compare.php`, `when` always): `pg_compare_changes.js` (the reader), `pg_compare_look.js` (`window.PgCompareLook`, the pure rules) and `style_designer_compare.js` (the window). The core keeps `_sdCompareOpen(opts)` and `_sdRevisionOpenCompare(pageId, no, done)`, History's row button.
 - `opts`: `pageId`; `left` / `right` as `now` (the tab's tree), `live` (the page on the site) or `rev:<no>`, default `live` and `now`; `history` (the revision whose row opened it: its head, the side choosers, "Load this revision"); `done`. The Activity tab (`designer-activity-tab.md`) opens it with `left: 'rev:<n-1>', right: 'rev:<n>', history: n`.
-- A side handed as a tree: `designer-compare-given-side.md`.
+- A side handed as a tree: `designer-compare-given-side.md`; a proposal's After: `designer-proposal-compare.md`.
 
 ## What does "Load this revision" load?
 - The side holding `rev:<history>`, the revision whose row opened Compare: the left from History's row, the right from an Activity row (the version before it is left); when the choosers moved it off both sides, the left side if it is a revision, else the button is off (`PgCompareLook.loadSide()`).
@@ -22,7 +22,7 @@ module: seo_draft
 - The frame is `sandbox="allow-same-origin"`, never `allow-scripts`, filled with `srcdoc` (a `<base>` to the site put first by `withBase()`), so the window reads the page's height. The left picture is drawn first, the right one once the left has loaded or failed; 12 s without `load` gives that half "… could not be drawn." and "Try again", which draws that picture only.
 
 ## How do the slider and Side by side work?
-- Both pictures are the whole page, one over the other in one scroll box, scaled down to the room (never up); the right one is clipped with `clip-path: inset(0 0 0 <pos>%)`. The handle starts at 50; drag, a click on a picture, arrows (2, Shift 10), Home and End. Its place is not kept.
+- Both pictures are the whole page, one over the other in one scroll box, scaled down (never up); the right one is clipped with `clip-path: inset(0 0 0 <pos>%)`. The handle starts at 50; drag, a click on a picture, arrows (2, Shift 10), Home and End. Not kept.
 - Side by side: the two next to each other, each under its name, in the same scroll box. Width: Desktop 1280 px or Phone 390 px. The form and width chosen last are kept in localStorage `sd-compare-look`.
 - `new`: the draft alone with "This page is not on the site yet. This is the draft alone.", no handle, no Side by side. `same`: the left picture alone, no handle. Under 768 px the window fills the screen and shows the slider alone at phone width.
 

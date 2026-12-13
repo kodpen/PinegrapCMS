@@ -1,12 +1,12 @@
 ---
 name: designer-proposal-compare-channel
-description: "Compare in the designer" on a proposal line in a Workspace channel (AC4): the link, the Studio opening on the card with Compare open, a page somebody else has open
+description: "Compare in the designer" on a proposal line in a Workspace channel (#15387): the link, the Studio opening on the card with Compare open, a page somebody else has open
 ---
 
 ## What does "Compare in the designer" do?
-- On a page change an agent proposes in a Workspace channel (the "Page change Claude proposes" box), it opens the Page Design Studio on that page in a new window, with the Assistant tab on the proposal's card and the Compare window open (plan `designer-proposal-compare`, step AC4, PR #15387). Opening it applies nothing; Apply is the window's or the card's.
+- On a page change an agent proposes in a Workspace channel (the "Page change Claude proposes" box), it opens the Page Design Studio on that page in a new window, with the Assistant tab on the proposal's card and the Compare window open (#15387; the feature as a whole: `designer-proposal-compare.md`). Opening it applies nothing; Apply is the window's or the card's.
 - It stands beside "Preview in the editor" as a ghost button; Apply to the page stays the box's one filled button.
-- No picture in the channel and no apply from the channel: the window lives in the Studio (plan, "What is not built").
+- No picture in the channel and no apply from the channel: the window lives in the Studio (`designer-proposal-compare.md`, "What was left out?").
 
 ## Which lines have it?
 - An open (`pending`) page proposal the viewer may open (`can_open`): no shared component (it opens alone), no picture (Place), nothing applied, dismissed or stale. One rule: `pg_design_ai_ws_compare_url()`, sent as `compare_url` by `pg_design_ai_proposals_map()`; the line draws it in `designNode()` (`assets/js/workspace.js`).
@@ -26,4 +26,4 @@ description: "Compare in the designer" on a proposal line in a Workspace channel
 ## Where are the tests?
 - `tests/designer_ai_compare_channel_test.php`: the link rule, the linked request's place, "Show earlier" leaving it out, `off()`, and the channel button, the server's words and the Studio's compare path in the source.
 
-Related: docs/memory/designer/designer-proposal-compare-card.md, docs/memory/designer/designer-compare-given-side.md, docs/memory/designer/designer-collab-locking.md
+Related: docs/memory/designer/designer-proposal-compare.md, docs/memory/designer/designer-proposal-compare-card.md, docs/memory/designer/designer-compare-given-side.md, docs/memory/designer/designer-collab-locking.md
