@@ -27764,7 +27764,10 @@ const StyleDesigner = (function () {
                         createNode('semantic', { tag: 'div', cssClass: 'modal-dialog', customName: _sdT('Dialog') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'modal-content', customName: _sdT('Modal Content') }, [
                                 createNode('semantic', { tag: 'div', cssClass: 'modal-header', customName: _sdT('Modal Header') }, [
-                                    createNode('content', { contentType: 'heading', tag: 'h5', text: _sdT('Modal Title'), cssClass: 'modal-title', id: mdId + '_title' }),
+                                    // Not a heading element, as the offcanvas title: a
+                                    // modal sits anywhere on the page, and an <h5>
+                                    // there skips levels in the page's outline.
+                                    createNode('content', { contentType: 'heading', tag: 'p', text: _sdT('Modal Title'), cssClass: 'modal-title h5', id: mdId + '_title' }),
                                     createNode('semantic', { tag: 'button', cssClass: 'btn-close ms-auto', text: '', customName: _sdT('Close Button'),
                                         _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-dismiss', value: 'modal' }, { name: 'aria-label', value: _sdT('Close') }] })
                                 ]),

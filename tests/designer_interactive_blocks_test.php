@@ -414,3 +414,23 @@ function test_designer_delete_wiring()
 	pg_assert_true($from !== false, 'the multi-delete is found');
 	pg_assert_contains('_sdAfterChildRemoved(', substr($source, (int) $from, 1500), 'the multi-delete repairs the pair');
 }
+
+// The Components-tab modal's title is no heading element: the modal sits
+// anywhere on the page, and an <h5> there broke the page's outline (the
+// designer's audit: "heading level skipped, h2 -> h5"). Like the offcanvas,
+// a `p` with the h5 class keeps the look; aria-labelledby names the dialog.
+function test_designer_palette_modal_title_not_a_heading()
+{
+	$answer = designer_interactive_palette_run(
+		'var res = {};'
+		. '["modal", "offcanvas"].forEach(function (t) { var title = byCls(createFromPalette("component", { componentType: t }), t + "-title")[0]; res[t] = title.props.tag + "|" + title.props.cssClass; });'
+		. 'out(res);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('p|modal-title h5', $answer['modal'], 'the modal title is a p with the h5 look');
+	pg_assert_same('p|offcanvas-title h5', $answer['offcanvas'], 'the offcanvas title is a p with the h5 look');
+}
