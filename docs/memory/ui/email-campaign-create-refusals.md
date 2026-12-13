@@ -1,6 +1,6 @@
 ---
 name: email-campaign-create-refusals
-description: New campaign (add_email_campaign.php): a refusal stays on the form with what was written (#10086, PR #10096); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109)
+description: New campaign and Edit Campaign: a refusal stays on the form with what was written (#10086, PR #10096; Edit PR #15301); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109)
 ---
 
 ## What does Create do?
@@ -20,6 +20,10 @@ description: New campaign (add_email_campaign.php): a refusal stays on the form 
 
 ## What did it fix?
 - Before #10096 every refusal called `output_error()`: a bare page whose only button, "Back to the control panel", lost the written campaign (#10086).
-- Edit Campaign (`edit_email_campaign.php`) still refuses with `output_error(pg_email_campaign_field_errors_html(…))`.
 
-Tests: `tests/email_campaign_form_test.php` (`test_email_campaign_refusals_alert`, `test_email_campaign_create_refuses_on_the_form`, `test_email_campaign_create_stores_it_paused`).
+## How does Edit Campaign show a refusal?
+- The same way since PR #15301: the checks (subject, sender, reply-to, BCC, status, purpose, send time, test addresses) run before the form is drawn; a refused save sets `$refusals`, draws the form with what was posted (`if (!$_POST || $refusals)`), lists them with `pg_email_campaign_refusals_alert()` and stores nothing. `pg_email_campaign_field_errors_html()` is gone.
+- Symptom before: a bare error page; every change typed on the form was lost.
+- Still the bare error page on Edit: a pasted HTML that cleans to nothing, a design page the user may not view, a completed campaign.
+
+Tests: `tests/email_campaign_form_test.php` (`test_email_campaign_refusals_alert`, `test_email_campaign_create_refuses_on_the_form`, `test_email_campaign_edit_refuses_on_the_form`, `test_email_campaign_create_stores_it_paused`).
