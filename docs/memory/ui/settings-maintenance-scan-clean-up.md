@@ -5,7 +5,7 @@ module: clean_up_tool
 ---
 
 ## Where is Clean Up now?
-- In Site Settings › Maintenance scan, never on a screen of its own. Owner (2026-12-13): clean in place and show the list in place (`workflow/decisions-made-product-228.md`). Built in the maintenance-scan plan's MS4.
+- In Site Settings › Maintenance scan, never on a screen of its own. Owner (2026-12-13): clean in place and show the list in place (`workflow/decisions-made-product-228.md`). Built in the maintenance-scan plan's MS4 (#15413).
 - Two doors, one list: the Clean Up line of the Tools row (box `pgset_clean_up_box`) and the Problems row's "Clean Up: N retired items" line (box `pg_mscan_clean_up_box`). Both buttons come from `pg_clean_up_open_button()`, the list from `pg_clean_up_list_html()` (`includes/fn/clean_up_tool.php`). Test: `tests/clean_up_in_place_test.php`.
 - `clean_up.php` only redirects to `pg_settings_link('maintenance_scan', 'pgset-tools')`; the System tools entry, the old dashboard widget's line and a retired file finding's "Open Clean Up" point at the row too.
 
