@@ -1628,6 +1628,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/place-map-hunt.md: Bug hunt of the place map (architect 2026-11-20, agent channel message 10779): three faults fixed in #10770, two issues opened (#10779, #10780), both fixed in #10838, what was read clean
 - platform/problem-report-question.md: The problem report's question under Update Channel (SR3b): switch and Send it as opening on Anonymous, the consent words, the one place of the choice, the Privacy centre row
 - platform/problem-report-send.md: Problem report send (SR3a): the choice in config_text problem_report (not a config column), data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer
+- platform/problem-report.md: Start file of the site problem report and Send feedback: what the owner decided, what a report holds and never holds, the rules every part keeps, which file holds what, what is still open
 - platform/proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which.
 - platform/record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439)
 - platform/search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, the job switch, Run now, where it is linked

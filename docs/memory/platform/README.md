@@ -38,6 +38,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `office-formula-*`: 6 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 21 files; start at `office-sheets.md`.
+- `problem-report-*`: 6 files; start at `problem-report.md`.
 - `vendor-api-*`: 6 files.
 - `visitor-push-*`: 12 files; start at `visitor-push.md`.
 - `whatsapp-template-*`: 7 files; start at `whatsapp-templates.md`.
