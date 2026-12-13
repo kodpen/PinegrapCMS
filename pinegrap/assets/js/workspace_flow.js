@@ -357,7 +357,7 @@
     var PLUS_REST = 250;
 
     // The box whose line icon stands for a way to start in the flow list.
-    var START_BOXES = { time: 'schedule', manual: 'manual', event: 'event', join: 'join' };
+    var START_BOXES = { time: 'schedule', manual: 'manual', event: 'event', join: 'join', web: 'web' };
 
     var K = null;
     var CFG = {};
