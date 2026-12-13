@@ -1396,6 +1396,7 @@
     "Missing for the e-document: {var:1}": "e-Belge için eksik: {var:1}",
     "Missing medicines ordered the same day": "Eksik ilaçlar aynı gün sipariş edilir",
     "Missing or wrong": "Eksik veya hatalı",
+    "Missing: #{var}": "Bulunamadı: #{var}",
     "Missing: {var:1}": "Eksik: {var:1}",
     "Missing: {var:1}.": "Eksik: {var:1}.",
     "Mist Blue": "Sis Mavisi",

@@ -1078,6 +1078,70 @@ const StyleDesigner = (function () {
         if (next) _sdSyncActivePair(root, next);
     }
 
+    // ── "Opens" row of a button or link ──────────────────────────────────────
+    // The modals and offcanvases a button or link can open, in page order:
+    // [{ id, kind: 'modal'|'offcanvas', name: customName or '' }]. Only a
+    // dialog with an element id can be a target. A shared component
+    // reference is not walked (its tree is drawn per request); its loaded
+    // tree is passed as a root of its own.
+    function _sdDialogTargets(roots) {
+        var list = [], seen = {};
+        (roots || []).forEach(function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            var c = ' ' + String((n.props && n.props.cssClass) || '') + ' ';
+            var kind = c.indexOf(' modal ') !== -1 ? 'modal' : (c.indexOf(' offcanvas ') !== -1 ? 'offcanvas' : '');
+            var id = kind ? _sdNodeElementId(n) : '';
+            if (id && !seen[id]) {
+                seen[id] = true;
+                list.push({ id: id, kind: kind, name: String(n.props.customName || '') });
+            }
+            if (n.type !== 'shared_ref' && Array.isArray(n.children)) n.children.forEach(walk);
+        });
+        return list;
+    }
+
+    // What a button or link opens: { id, missing }. A modal or offcanvas
+    // toggle names its dialog with data-bs-target, or a link with its href
+    // "#id"; missing is true when no dialog of `targets` has that id (it was
+    // deleted). Any other node, a collapse or dropdown toggle too, opens
+    // nothing: { id: '', missing: false }.
+    function _sdOpensState(node, targets) {
+        var p = (node && node.props) || {};
+        var attrs = Array.isArray(p._attrs) ? p._attrs : [];
+        var toggle = '', target = '';
+        attrs.forEach(function (a) {
+            if (!a) return;
+            if (a.name === 'data-bs-toggle') toggle = String(a.value || '').trim();
+            else if (a.name === 'data-bs-target') target = String(a.value || '').trim();
+        });
+        if (toggle !== 'modal' && toggle !== 'offcanvas') return { id: '', missing: false };
+        if (!target && typeof p.href === 'string') target = p.href.trim();
+        var id = target.charAt(0) === '#' ? target.slice(1) : '';
+        if (!id) return { id: '', missing: false };
+        var found = (targets || []).some(function (t) { return t.id === id; });
+        return { id: id, missing: !found };
+    }
+
+    // Writes what a button or link opens: data-bs-toggle with the dialog's
+    // kind and data-bs-target "#id". An empty id removes a modal or
+    // offcanvas pair and leaves every other attribute (a collapse toggle).
+    function _sdSetOpens(node, id, kind) {
+        var p = node.props;
+        var attrs = Array.isArray(p._attrs) ? p._attrs : [];
+        var toggle = attrs.filter(function (a) { return a && a.name === 'data-bs-toggle'; })[0];
+        var isDialog = toggle && /^(modal|offcanvas)$/.test(String(toggle.value || '').trim());
+        if (!id) {
+            if (isDialog) {
+                p._attrs = attrs.filter(function (a) { return !(a && (a.name === 'data-bs-toggle' || a.name === 'data-bs-target')); });
+            }
+            return;
+        }
+        attrs = attrs.filter(function (a) { return !(a && (a.name === 'data-bs-toggle' || a.name === 'data-bs-target')); });
+        attrs.push({ name: 'data-bs-toggle', value: kind });
+        attrs.push({ name: 'data-bs-target', value: '#' + id });
+        p._attrs = attrs;
+    }
+
     // ========================= IDS =========================
     function gid() { return 'sd_' + (++nodeIdCounter); }
 
@@ -57829,6 +57893,33 @@ const StyleDesigner = (function () {
                 }).join('') + '</select>');
     }
 
+    // "Opens" row of a button's and a link's Options: "Nothing" and the
+    // modals and offcanvases of the page and of the shared components loaded
+    // with it, by name (the id added where two share one). A target no
+    // longer on the page is shown as missing, not as "Nothing".
+    function _sdOpensRow(n) {
+        var roots = [tree];
+        Object.keys(_sharedCache || {}).forEach(function (sid) {
+            if (_sharedCache[sid] && _sharedCache[sid].tree) roots.push(_sharedCache[sid].tree);
+        });
+        var targets = _sdDialogTargets(roots);
+        var st = _sdOpensState(n, targets);
+        var label = function (t) { return t.name || (t.kind === 'modal' ? _sdT('Modal') : _sdT('Offcanvas')); };
+        var count = {};
+        targets.forEach(function (t) { count[label(t)] = (count[label(t)] || 0) + 1; });
+        var opts = '<option value=""' + (st.id ? '' : ' selected') + '>' + esc(_sdT('Nothing')) + '</option>';
+        if (st.missing) {
+            opts += '<option value="" data-opens-missing selected>' + esc(_sdT('Missing: #{var}', st.id)) + '</option>';
+        }
+        targets.forEach(function (t) {
+            var l = label(t) + (count[label(t)] > 1 ? ' (#' + t.id + ')' : '');
+            opts += '<option value="' + esc(t.id) + '" data-kind="' + t.kind + '"' + (t.id === st.id ? ' selected' : '') + '>' + esc(l) + '</option>';
+        });
+        return row(_sdT('Opens on click'), '<select class="form-control form-control-sm" data-opens>' + opts + '</select>' +
+            (st.missing ? '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' +
+                esc(_sdT('The modal or offcanvas this opens is no longer on the page.')) + '</div>' : ''));
+    }
+
     function propsLinkOptions(n) {
         var href = n.props.href || '';
         var target = n.props.target || '';
@@ -57859,6 +57950,7 @@ const StyleDesigner = (function () {
             row(_sdT('URL'), urlRowLO) +
             row(_sdT('Target'), sel('target', [['',_sdT('Default')],['_blank',_sdT('New Tab (_blank)')],['_self',_sdT('Same Window')],['_parent',_sdT('Parent')],['_top', _sdT('Top Window')]], target)) +
             row(_sdT('Relationship'), sel('rel', relOpts, rel)) +
+            _sdOpensRow(n) +
             row(_sdT('Style'), linkStyleSel) +
             (lsVal === 'btn' ? _sdBtnClassRows(cls) : '') +
             row(_sdT('Stretch'), swAttr('data-util-toggle="stretched-link"', isStretched) + _sdStretchHint(isStretched))
@@ -58037,6 +58129,7 @@ const StyleDesigner = (function () {
                   '</div>');
             h += row(_sdT('Target'), sel('target', [['',_sdT('Default')],['_blank',_sdT('New Tab')],['_self',_sdT('Same Window')]], n.props.target || ''));
             h += row(_sdT('Relationship'), sel('rel', relOpts, n.props.rel || ''));
+            h += _sdOpensRow(n);
 
             // Bootstrap link color utilities (link-primary, link-danger, etc.)
             var _linkColors = ['link-primary','link-secondary','link-success','link-danger','link-warning','link-info','link-light','link-dark','link-body-emphasis'];
@@ -58059,6 +58152,7 @@ const StyleDesigner = (function () {
                 [['button',_sdT('Button')],['submit',_sdT('Submit')],['reset',_sdT('Reset')]].map(function(o) {
                     return '<option value="' + o[0] + '"' + (o[0] === btnTypeVal ? ' selected' : '') + '>' + o[1] + '</option>';
                 }).join('') + '</select>');
+            h += _sdOpensRow(n);
             h += row('onclick', '<input type="text" class="form-control form-control-sm" data-btn-attr="onclick" value="' + esc(getAttr('onclick')) + '" placeholder="' + esc(_sdT('JavaScript code…')) + '">');
 
             // NOTE: the "Action" (action binding) select used to live here.
@@ -66253,6 +66347,19 @@ const StyleDesigner = (function () {
                     selectedNode.props._attrs.push({ name: attrName, value: attrValue });
                 }
                 renderCanvas(); renderAttrsPanel(); renderHtmlTree();
+            });
+        });
+
+        // data-opens: the modal or offcanvas a button or link opens
+        // (_sdSetOpens()); the missing target's option changes nothing.
+        document.querySelectorAll('#sd-properties select[data-opens]').forEach(function(el) {
+            el.addEventListener('change', function() {
+                if (!selectedNode) return;
+                var opt = this.options[this.selectedIndex];
+                if (opt && opt.hasAttribute('data-opens-missing')) return;
+                saveState();
+                _sdSetOpens(selectedNode, this.value, (opt && opt.getAttribute('data-kind')) || '');
+                renderCanvas(); renderProperties(); renderAttrsPanel(); renderHtmlTree();
             });
         });
 
