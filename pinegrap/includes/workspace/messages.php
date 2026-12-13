@@ -2678,7 +2678,7 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     if (function_exists('ws_blocks_index')) {
         ws_blocks_index('message', (int) $message['id'], '');
     }
-    ws_inbox_delete("message_id = '" . (int) $message['id'] . "' AND kind = 'mention'");
+    ws_inbox_delete(ws_message_deleted_inbox_where($message['id']));
 
     // Its readers' highlights go with its text (highlights.php).
     if (function_exists('ws_highlights_message_deleted')) {
@@ -2706,6 +2706,21 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     }
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * The inbox lines a message deleted for everyone takes with it: every line
+ * about it, a mention, a read receipt's reminder, an agent's answer or a
+ * question, which ws_inbox_row_visible() hides once it is deleted, so the
+ * menu's count and an application's inbox sync drop them too; a held mail's
+ * line stays, as the inbox shows it. Pure.
+ *
+ * @param int $message_id
+ * @return string the WHERE of ws_inbox_delete()
+ */
+function ws_message_deleted_inbox_where($message_id)
+{
+    return "message_id = '" . (int) $message_id . "' AND kind <> 'mail_held'";
 }
 
 /**
