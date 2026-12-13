@@ -4,7 +4,7 @@ description: Mail over the API since GO8 (#14550): send_at on a reply or new mai
 ---
 
 ## How is a mail sent later?
-- `send_at` (datetime) on `POST /workspace/mail/conversations/{id}/reply` and `POST /workspace/mail/messages`. `ws_api_mail_send_at()` (pure) writes the moment in the person's zone (`ws_mail_remind_local()`) and reads it with the form's `ws_mail_later_parse()`: 5 minutes to 60 days ahead, seconds dropped, else 422 on send_at; 503 before step 11.0.207.
+- `send_at` (datetime) on `POST /workspace/mail/conversations/{id}/reply` and `POST /workspace/mail/messages`. `ws_api_mail_send_at()` (pure) keeps the moment itself, seconds dropped, within the form's limits (5 minutes to 60 days ahead), else 422 on send_at; 503 before step 11.0.207. It is never written out in the person's zone and read back: that read took the second 01:30 of the hour a zone repeats for the first and sent the mail an hour early (#15322).
 - A reply with a time takes the queue's way (`ws_api_mail_reply_queued()` with `send_at`), as the Reply by e-mail drawer; a WhatsApp answer with a time is 422. `WorkspaceMail.send_at` is the time while `send_state` is `later`, else null. The API has no Undo send's ten seconds.
 - `POST /workspace/mail/items/{id}/cancel-send` (`workspace.mail_items.cancel_send`, tool): `ws_mail_later_cancel()`, as "Cancel sending"; 404 outside the channels read, 409 `not_waiting`, 403 for who may not answer there (`ws_mail_later_reached()`). Cancel is open to keys and connections, as cancelling the owner's scheduled messages is.
 
