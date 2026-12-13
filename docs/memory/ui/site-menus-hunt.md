@@ -14,7 +14,7 @@ description: Bug hunt of site menus (2026-12-13, #15326): menu and item screens,
 
 ## What became an issue?
 - #15324: in an Accordion menu in edit mode, the pencil of an item with sub-items toggles the sub-items (`li:has(ul) > a` takes the pencil). `frontend.src.js` was held by #15321, which fixes it.
-- Renaming a menu empties every `<menu>` tag, region node and widget that names it, with no warning: owner decision, stays as it is (#15325 closed, `workflow/decisions-made-product-222.md`). Not a fault for a later hunt.
+- Renaming a menu empties every `<menu>` tag, region node and widget that names it, with no warning: owner decision, stays as it is (#15325 closed; recorded by #15335). Not a fault for a later hunt.
 
 ## What read clean?
 - Rights: designer gate on the menu screens, role 3 per menu (`users_menus_xref`) on items, Sort Items and the widget's edit chip. Name rule, 100 characters and uniqueness on create, edit and quick edit; classes 255.
