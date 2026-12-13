@@ -410,11 +410,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-221.md: How long is a problem report kept, and what is stored with it? (owner, 2026-12-13, agent channel message 1969)
 - decisions-made-product-221.md: Is the site's side built before the intake is open? (owner, 2026-12-13, the same message)
 - decisions-made-product-222.md: What happens to the places that show a menu or a region when it is renamed? (owner, 2026-12-13, agent channel poll 119, message 2036)
-- decisions-made-product-222.md: What does this mean for a bug hunt or an audit?
 - decisions-made-product-223.md: Which currencies does a new site start with? (owner, 2026-12-13, agent channel poll 118, message 1992)
 - decisions-made-product-224.md: Is an error reported by hand, and where does feedback go? (owner, 2026-12-13, agent channel message 2098)
 - decisions-made-product-224.md: What was passed on about the call? (owner, 2026-12-13, agent channel message 2102)
 - decisions-made-product-225.md: Is an Assistant's change seen before it is applied? (owner, 2026-12-13, agent channel message 2105)
+- decisions-made-product-226.md: What does deleting a contact group do to an offer that names it? (owner, 2026-12-13, agent channel poll 121, message 2118)
+- decisions-made-product-227.md: What happens to the places that show a region when it is deleted? (owner, 2026-12-13, agent channel poll 122, message 2119)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
 - decisions-made-product-23.md: Designer page links by id outside widgets (#6233, architect, 2026-11-03)
 - decisions-made-product-23.md: LD2: where the bulk conversion of classic styles runs (#6251, architect, 2026-11-03)

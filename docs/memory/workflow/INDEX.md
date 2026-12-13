@@ -209,6 +209,8 @@
 - decisions-made-product-223.md: Decisions made, product part 223 (2026-12-13): a new site starts with its base currency only; no rates fetched at install, no daily rate job switched on; running sites untouched
 - decisions-made-product-224.md: Decisions made, product part 224 (2026-12-13): no Report this error button; the account menu's Feedback row opens a Send feedback window in the panel and the Microsoft form goes
 - decisions-made-product-225.md: Decisions made, product part 225 (2026-12-13): an Assistant proposal is compared as Now against After in the Compare window before it is applied; planned and opened the same day
+- decisions-made-product-226.md: Decisions made, product part 226 (2026-12-13): an offer whose contact group condition names a deleted group applies to nobody; Edit Contact Group's Delete confirmation names the offers it stops
+- decisions-made-product-227.md: Decisions made, product part 227 (2026-12-13): deleting a region that pages place by its name stays as it is, with no count of the places, no warning and no refusal; not filed as a bug
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
