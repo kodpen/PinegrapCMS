@@ -34,4 +34,4 @@ priority: 6
 - Every other sentence through `lang()` with its Turkish by `tools/tr_add.php`; no inner term ("line", "kind", "state row") reaches the screen.
 
 ## What does every screen step show in "Screen check"?
-- 1440 and 390 px, light and dark; the states it added, each named; one picture with nothing wrong.
+- Pictures at 1440 and 390 px, light and dark; the states it added, each named; one picture with nothing wrong.
