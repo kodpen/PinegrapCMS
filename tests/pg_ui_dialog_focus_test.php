@@ -92,6 +92,9 @@ function page(bootstrap, touch) {
         return false;
     };
     El.prototype.getClientRects = function () { for (var n = this; n; n = n.parentNode) { if (n.hidden) { return []; } } return [{}]; };
+    // A closed <details>' content keeps its boxes in Chromium (its slot is
+    // content-visibility: hidden) but cannot take focus.
+    El.prototype.checkVisibility = function () { for (var n = this.parentNode; n; n = n.parentNode) { if (n.shut) { return false; } } return true; };
     El.prototype.querySelectorAll = function (sel) {
         var found = [], auto = sel === '[autofocus]';
         (function walk(n) {
@@ -140,6 +143,16 @@ var body = p.el('div');
 var d = dialog(p, [body]);
 p.doc.fire('shown.bs.dialog', d);
 out.firstField = [focused(p), !!(p.doc.activeElement.focusOptions && p.doc.activeElement.focusOptions.preventScroll)];
+
+// A field inside a closed <details> is passed over: it has boxes but
+// cannot take focus, which left focus on <body>.
+p = page(six);
+var folded = p.el('details');
+folded.shut = true;
+folded.add(p.el('input', { id: 'folded' }));
+d = dialog(p, [p.el('button', { id: 'close' }), folded, p.el('input', { id: 'name' })]);
+p.doc.fire('shown.bs.drawer', d);
+out.closedDetails = focused(p);
 
 // [autofocus] comes before the first field.
 p = page(six);
@@ -224,6 +237,7 @@ function test_pg_ui_focus_goes_into_a_shown_dialog()
 	pg_assert_same(null, isset($r['error']) ? $r['error'] : null, 'the harness runs');
 	pg_assert_same(array('name', true), $r['firstField'], 'the first drawn, enabled field in the tab order takes focus, without scrolling');
 	pg_assert_same('note', $r['autofocus'], 'an [autofocus] element comes first');
+	pg_assert_same('name', isset($r['closedDetails']) ? $r['closedDetails'] : null, 'a field in a closed details is passed over');
 	pg_assert_same('note', $r['drawer'], 'a drawer gets focus too');
 	pg_assert_same(array('confirm', '-1'), $r['noField'], 'with no field the dialog itself takes focus, never a button');
 	pg_assert_same('own', $r['ownFocus'], 'focus already inside the dialog stays');

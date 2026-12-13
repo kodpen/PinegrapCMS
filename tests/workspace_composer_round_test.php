@@ -156,5 +156,5 @@ function test_workspace_composer_round_plus_opens_a_bottom_sheet_of_worded_lines
 	pg_assert_contains('shownTool(attach)', $composer, 'the paperclip\'s menu stands by "+" while the paperclip waits in the sheet');
 
 	$sheet = workspace_composer_round_test_rule($css, '.ws-tools-sheet.drawer-bottom');
-	pg_assert_true($sheet !== null && strpos($sheet, 'var(--pg-radius-bottom-sheet) var(--pg-radius-bottom-sheet) 0 0') !== false, 'the sheet is rounded at its top only');
+	pg_assert_true($sheet !== null && strpos($sheet, 'border-radius') === false, 'the sheet floats with the drawer default\'s four corners, no radius of its own');
 }

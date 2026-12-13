@@ -535,6 +535,11 @@
         if (el.getClientRects && !el.getClientRects().length) {
             return false;
         }
+        // Inside a closed <details> a field keeps its boxes in Chromium (the
+        // content is content-visibility: hidden) yet cannot take focus.
+        if (el.checkVisibility && !el.checkVisibility()) {
+            return false;
+        }
         var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
         return !style || style.visibility !== 'hidden';
     }

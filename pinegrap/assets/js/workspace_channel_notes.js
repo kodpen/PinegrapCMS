@@ -752,7 +752,7 @@
 
         node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title text-truncate"></h5><button type="button" class="btn-close" data-bs-dismiss="drawer"></button></div>'
             + '<div class="drawer-body flex-grow-1 overflow-auto"></div>'
-            + '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3"></div>';
+            + '<div class="drawer-footer d-flex align-items-center gap-3"></div>';
 
         var heading = node.querySelector('.drawer-title');
 

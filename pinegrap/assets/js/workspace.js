@@ -7153,10 +7153,12 @@
         var node = el('dialog', 'drawer drawer-end');
         node.id = id;
         node.tabIndex = -1;
-        node.style.width = 'min(34rem, 100vw)';
-        node.innerHTML = '<div class="drawer-header border-bottom"><h5 class="drawer-title"></h5>'
+        // The width goes through the panel's variable: Bootstrap caps it at
+        // the screen less the drawer's two gaps.
+        node.style.setProperty('--pg-drawer-width', '34rem');
+        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title"></h5>'
             + '<button type="button" class="btn-close" data-bs-dismiss="drawer"></button></div>'
-            + '<div class="drawer-body"></div><div class="drawer-footer d-none p-5 border-top d-flex gap-3 justify-content-end"></div>';
+            + '<div class="drawer-body"></div><div class="drawer-footer d-none d-flex gap-3 justify-content-end"></div>';
         node.querySelector('.drawer-title').textContent = title || '';
         node.querySelector('.btn-close').setAttribute('aria-label', t('close'));
         document.body.appendChild(node);
@@ -13180,7 +13182,7 @@
             var node = offcanvas('ws-memory-general', t('mem_general'));
             var body = clear(node.querySelector('.drawer-body'));
             // Wide enough for a row's tags and date beside its name.
-            node.style.width = 'min(48rem, 100vw)';
+            node.style.setProperty('--pg-drawer-width', '48rem');
             node.querySelector('.drawer-footer').classList.add('d-none');
             window.PGWsMemory.mount(body, { general: true });
             showOffcanvas(node);

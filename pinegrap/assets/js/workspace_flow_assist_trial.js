@@ -310,7 +310,7 @@
         var K = h.K;
         var drawer = K.drawer.make('ws-assist-trial-diff', '');
 
-        drawer.style.width = 'min(60rem, 100vw)';
+        drawer.style.setProperty('--pg-drawer-width', '60rem');
 
         if (!drawer.getAttribute('data-ws-diff-bound')) {
             drawer.setAttribute('data-ws-diff-bound', '1');
