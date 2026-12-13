@@ -118,6 +118,26 @@ function test_panel_header_phone_quick_note_gives_way()
 	pg_assert_true(strpos($notes, '<ul class="navbar-nav pg-quick-note-nav">') !== false, 'the quick note list carries the class');
 }
 
+// "Ask the assistant" gives way below sm too; the account menu's item
+// opens its drawer there (includes/fn/panel_ask.php).
+function test_panel_header_phone_ask_button_gives_way()
+{
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$hidden = false;
+
+	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 575.98px)') as $body) {
+		if (preg_match('/#header \.pg-ask-nav\s*\{\s*display: none;\s*\}/', $body)) {
+			$hidden = true;
+		}
+	}
+
+	pg_assert_true($hidden, 'below sm the button is hidden');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+	pg_assert_contains('<ul class="navbar-nav pg-ask-nav">', pg_panel_ask_button(), 'the button\'s list carries the class');
+	pg_assert_contains('<li class="sm:d-none pg-ask-menu-row">', pg_panel_ask_menu_row(), 'the account menu\'s item shows there instead');
+}
+
 // On Page Design Studio the bar's controls stand in the main menu's drawer
 // (pg_menu_drawer_bar()): the phone rules that make room in the bar do not
 // reach them there.
