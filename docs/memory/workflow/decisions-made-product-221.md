@@ -10,7 +10,8 @@ description: Decisions made, product part 221 (2026-12-13), the problem report: 
 - How it came up: the plan left open how long the vendor keeps a report, whether the sender's address is stored with an anonymous one, and whether switching the report off erases what was sent. The consent text of step SR3b has to say all three.
 - Passed on by the owner with the call's paths, as settled on the vendor's side: "rapor 90 gün saklanır, IP kaydedilmez, rapor kapatılınca eskiler silinmez (süresi dolunca gider). Hata kaydını şimdilik kimse açmayacak."
 - So: a report is kept 90 days; the sender's IP address is not stored; switching the report off erases nothing sent earlier. The consent text and the Privacy centre's row say these.
-- Nobody opens a `bug` issue from a report for now: step SR5 waits for a new word of his.
+- These are the rules of the vendor's side, written by the agent that builds the Kodpen platform; he passed them on. Owner (2026-12-13, said to the Beta coordinator, relayed in agent channel message 2090): "bugün söylediğimi kodpen platformu yapan ajan söyledi onlar platformun kurallarıydı, mimar api yollarını istemişti asıl mesaj oydu planı bitirmek için".
+- So "nobody opens a `bug` issue for now" says how the vendor's side works today; it holds no step back here. Step SR5 writes the reader's rule with it, and the plan is finished.
 
 ## Is the site's side built before the intake is open? (owner, 2026-12-13, the same message)
 - His words: the intake is "henüz canlıda değil"; "Şimdilik yolları PinegrapCMS tarafına aynen iletebilirsin"; he tells the channel when it answers ("uç açık").
