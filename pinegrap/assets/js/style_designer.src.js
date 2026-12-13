@@ -891,6 +891,87 @@ const StyleDesigner = (function () {
         return copy;
     }
 
+    // After the Options panel's "Active" switch turned `node` on (its
+    // siblings already off): the other half of its pair follows, as a click
+    // on the page would leave it. A tab pane: the tab buttons naming the
+    // panes of its tab content turn active and aria-selected only for it,
+    // and a fading pane gets `show` (without it the pane stayed at opacity
+    // 0). A tab button (data-bs-toggle tab or pill): its pane turns active
+    // and the rest as above. A slide: the indicator of its index turns
+    // active with aria-current="true", the others lose both. Before, only
+    // the switched element changed: the page opened on one pane under
+    // another tab, or with the first indicator current.
+    function _sdSyncActivePair(root, node) {
+        if (!root || !node || !node.props) return;
+        var parents = new Map();
+        (function index(n) {
+            if (!n || !Array.isArray(n.children)) return;
+            n.children.forEach(function (c) { parents.set(c, n); index(c); });
+        })(root);
+        function clsOf(n) { return String((n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); }
+        function attr(n, name) {
+            var list = Array.isArray(n.props._attrs) ? n.props._attrs : [];
+            for (var i = 0; i < list.length; i++) if (list[i] && list[i].name === name) return String(list[i].value || '');
+            return null;
+        }
+        function setAttr(n, name, value) {
+            if (!Array.isArray(n.props._attrs)) n.props._attrs = [];
+            n.props._attrs = n.props._attrs.filter(function (a) { return !a || a.name !== name; });
+            if (value !== null) n.props._attrs.push({ name: name, value: value });
+        }
+        function targetOf(n) {
+            var t = attr(n, 'data-bs-target');
+            if (t === null) t = (typeof n.props.href === 'string') ? n.props.href : attr(n, 'href');
+            return (t && t.charAt(0) === '#') ? t.slice(1) : '';
+        }
+        function each(fn) {
+            (function walk(n) { fn(n); if (Array.isArray(n.children)) n.children.forEach(walk); })(root);
+        }
+        var cls = clsOf(node);
+        var pane = null;
+        if (cls.indexOf('tab-pane') !== -1) {
+            pane = node;
+        } else if (cls.indexOf('nav-link') !== -1 && /^(tab|pill)$/.test(attr(node, 'data-bs-toggle') || '')) {
+            var want = targetOf(node);
+            if (want) each(function (n) { if (!pane && n.props && clsOf(n).indexOf('tab-pane') !== -1 && _sdNodeElementId(n) === want) pane = n; });
+        }
+        if (pane) {
+            var box = parents.get(pane);
+            var panes = (box && box.children ? box.children : [pane]).filter(function (p) { return p.props && clsOf(p).indexOf('tab-pane') !== -1; });
+            var ids = {};
+            panes.forEach(function (p) {
+                var on = (p === pane), pc = clsOf(p).filter(function (c) { return c !== 'active' && c !== 'show'; });
+                if (on) { pc.push('active'); if (pc.indexOf('fade') !== -1) pc.push('show'); }
+                p.props.cssClass = pc.join(' ');
+                var id = _sdNodeElementId(p);
+                if (id) ids[id] = on;
+            });
+            each(function (n) {
+                if (!n.props || !/^(tab|pill)$/.test(attr(n, 'data-bs-toggle') || '')) return;
+                var t = targetOf(n);
+                if (!t || !Object.prototype.hasOwnProperty.call(ids, t)) return;
+                n.props.cssClass = _sdClassToggled(n.props.cssClass, 'active', ids[t]);
+                setAttr(n, 'aria-selected', ids[t] ? 'true' : 'false');
+            });
+            return;
+        }
+        if (cls.indexOf('carousel-item') !== -1) {
+            var inner = parents.get(node), car = inner ? parents.get(inner) : null;
+            if (!inner || !car) return;
+            var idx = inner.children.filter(function (c) { return c.props && clsOf(c).indexOf('carousel-item') !== -1; }).indexOf(node);
+            (car.children || []).forEach(function (c) {
+                if (!c.props || clsOf(c).indexOf('carousel-indicators') === -1) return;
+                (c.children || []).forEach(function (d, i) {
+                    if (!d.props) return;
+                    var to = attr(d, 'data-bs-slide-to');
+                    var on = (to !== null ? parseInt(to, 10) : i) === idx;
+                    d.props.cssClass = _sdClassToggled(d.props.cssClass, 'active', on);
+                    setAttr(d, 'aria-current', on ? 'true' : null);
+                });
+            });
+        }
+    }
+
     // ========================= IDS =========================
     function gid() { return 'sd_' + (++nodeIdCounter); }
 
@@ -65726,6 +65807,9 @@ const StyleDesigner = (function () {
                             }
                         });
                     }
+                    // The tab button, pane or indicator paired with it follows.
+                    var _actSid = _resolveSharedSid(tgt);
+                    _sdSyncActivePair(_actSid > 0 ? _sharedCache[_actSid].tree : tree, tgt);
                 }
                 renderCanvas(); renderProperties(); renderAttrsPanel(); renderHtmlTree();
             });

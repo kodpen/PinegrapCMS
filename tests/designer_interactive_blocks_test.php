@@ -271,3 +271,77 @@ function test_designer_palette_tabs_paired()
 	}
 }
 
+// Builds a tab set (two tabs, fading panes, the first active) and a carousel
+// (three slides, three indicators, the first current) for the active-state
+// tests.
+function designer_interactive_sets_js()
+{
+	return 'function tab(i, on) { return sem("li", "nav-item", [], [con("button", "nav-link" + (on ? " active" : ""), [{ name: "data-bs-toggle", value: "tab" }, { name: "data-bs-target", value: "#p" + i }, { name: "aria-selected", value: on ? "true" : "false" }])]); }'
+		. 'function pane(i, on) { return sem("div", "tab-pane fade" + (on ? " show active" : ""), [], [], { id: "p" + i }); }'
+		. 'var nav = sem("ul", "nav nav-tabs", [], [tab(1, true), tab(2, false)]);'
+		. 'var content = sem("div", "tab-content", [], [pane(1, true), pane(2, false)]);'
+		. 'function slide(on) { return sem("div", "carousel-item" + (on ? " active" : "")); }'
+		. 'function dot(i, on) { return con("button", on ? "active" : "", [{ name: "data-bs-target", value: "#cr" }, { name: "data-bs-slide-to", value: String(i) }].concat(on ? [{ name: "aria-current", value: "true" }] : [])); }'
+		. 'var inner = sem("div", "carousel-inner", [], [slide(true), slide(false), slide(false)]);'
+		. 'var dots = sem("div", "carousel-indicators", [], [dot(0, true), dot(1, false), dot(2, false)]);'
+		. 'var root = N("root", {}, [sem("div", "", [], [nav, content]), sem("div", "carousel slide", [], [dots, inner], { id: "cr" })]);'
+		. 'function btn(i) { return nav.children[i].children[0]; }'
+		. 'function state() { return { tabs: [0, 1].map(function (i) { return cls(btn(i)) + "|" + at(btn(i), "aria-selected"); }),'
+		. ' panes: content.children.map(cls), dots: dots.children.map(function (d) { return cls(d) + "|" + at(d, "aria-current"); }) }; }';
+}
+
+// "Active" on a tab pane in the Options panel: its tab button turns active
+// and selected, the other button not, and a fading pane is shown (without
+// `show` it stayed at opacity 0). "Active" on a tab button: its pane opens,
+// the other pane and button close. Before, only the switched element
+// changed: the page opened on pane 2 under a highlighted tab 1, and two tab
+// buttons could be active at once.
+function test_designer_active_tab_moves_its_pair()
+{
+	$answer = designer_collapse_state_run(
+		designer_interactive_sets_js()
+		. 'var res = {};'
+		. 'content.children[0].props.cssClass = "tab-pane fade"; content.children[1].props.cssClass = "tab-pane fade active";'
+		. '_sdSyncActivePair(root, content.children[1]); res.pane = state();'
+		. 'btn(0).props.cssClass = "nav-link active";'
+		. '_sdSyncActivePair(root, btn(0)); res.tab = state();'
+		. 'out(res);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('nav-link|false', 'nav-link active|true'), $answer['pane']['tabs'], 'the second pane\'s button turns active');
+	pg_assert_same(array('tab-pane fade', 'tab-pane fade active show'), $answer['pane']['panes'], 'the active fading pane is shown');
+	pg_assert_same(array('nav-link active|true', 'nav-link|false'), $answer['tab']['tabs'], 'one tab button is active');
+	pg_assert_same(array('tab-pane fade active show', 'tab-pane fade'), $answer['tab']['panes'], 'the first button\'s pane opens, the other closes');
+}
+
+// "Active" on a slide: the indicator of that slide turns current
+// (aria-current="true"), the others lose it.
+function test_designer_active_slide_moves_its_indicator()
+{
+	$answer = designer_collapse_state_run(
+		designer_interactive_sets_js()
+		. 'inner.children[0].props.cssClass = "carousel-item"; inner.children[2].props.cssClass = "carousel-item active";'
+		. '_sdSyncActivePair(root, inner.children[2]);'
+		. 'out(state().dots);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('|null', '|null', 'active|true'), $answer, 'the third indicator is the current one');
+}
+
+// The switch's change handler calls it after the siblings are switched off.
+function test_designer_active_pair_wiring()
+{
+	$source = _test_blocks_js();
+	$from = strpos($source, "document.querySelectorAll('#sd-properties input[data-ctx-state-cls]')");
+	pg_assert_true($from !== false, 'the state switch handler is found');
+	$body = substr($source, (int) $from, 4500);
+	pg_assert_contains('_sdSyncActivePair(', $body, 'the handler moves the pair');
+}
