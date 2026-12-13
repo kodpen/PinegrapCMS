@@ -357,7 +357,7 @@
     var PLUS_REST = 250;
 
     // The box whose line icon stands for a way to start in the flow list.
-    var START_BOXES = { time: 'schedule', manual: 'manual', event: 'event', join: 'join' };
+    var START_BOXES = { time: 'schedule', manual: 'manual', event: 'event', join: 'join', web: 'web' };
 
     var K = null;
     var CFG = {};
@@ -3437,6 +3437,12 @@
         var flow = state.flow;
 
         if (!flow || (flow.status !== 'live') || !(flow.version > 0)) {
+            return false;
+        }
+
+        // An event, a channel join or the flow's web address starts it, not
+        // a person: the server refuses Run for it ("not started by hand").
+        if (flow.start && (flow.start !== 'manual') && (flow.start !== 'time')) {
             return false;
         }
 
@@ -11652,8 +11658,10 @@
 
         config.fields.forEach(function (item, index) {
             var line = el('div', 'wsf-constant');
+            // A name the server keeps: no digit first (ws_flow_web_normalize()
+            // drops such a field when the flow is saved).
             var name = textInput(item.key, 32, function (value) {
-                var clean = value.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 32);
+                var clean = value.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').replace(/^[0-9]+/, '').slice(0, 32);
 
                 item.key = clean;
 
@@ -11681,6 +11689,10 @@
                 redraw();
             });
 
+            // A name, a type and its remove button: the constants' row has
+            // a value column besides, which would leave the name a third of
+            // the side panel and cut it after a few letters.
+            line.style.gridTemplateColumns = 'minmax(0, 1fr) 6.5rem auto';
             line.appendChild(name);
             line.appendChild(type);
             line.appendChild(remove);
@@ -11705,16 +11717,30 @@
     }
 
     // The flow's web address (ws_flow_web_address action): only to whoever
-    // may edit the flow, read when the box is drawn; making it again ends
-    // the old one, after a confirmation.
+    // may edit the flow, read when the box is drawn; Copy puts it on the
+    // clipboard (a phone selects a read-only field badly), and making it
+    // again ends the old one, after a question in the workspace's dialog.
     function webAddressField(box) {
         var flow = state.flow;
         var url = el('input', 'pg-input pg-input-sm font-monospace');
-        var renew = K.lookButton('pg-button pg-button-quiet pg-button-sm mt-2', t('fl_web_address_make'), 'bi-arrow-repeat');
+        var tools = el('div', 'd-flex flex-wrap gap-2 mt-2');
+        var copy = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_copy'), 'bi-clipboard');
+        var renew = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_web_address_make'), 'bi-arrow-repeat');
         var show = function (address) {
             url.value = address || '';
             url.placeholder = t('fl_web_address_none');
+            copy.hidden = !address;
             renew.lastChild.textContent = address ? t('fl_web_address_renew') : t('fl_web_address_make');
+        };
+        var make = function () {
+            renew.disabled = true;
+            K.api('ws_flow_web_address', { flow_id: flow.id, renew: 1 }).then(function (data) {
+                renew.disabled = false;
+                show(data.url);
+            }).catch(function (error) {
+                renew.disabled = false;
+                K.fail(error);
+            });
         };
 
         if (!state.edit || !flow || !flow.id) {
@@ -11724,23 +11750,29 @@
         url.readOnly = true;
         url.setAttribute('aria-label', t('fl_web_address'));
         url.addEventListener('focus', function () { url.select(); });
+        copy.addEventListener('click', function () {
+            if (url.value) {
+                K.copyText(url.value);
+            }
+        });
         renew.addEventListener('click', function () {
-            if (url.value && !window.confirm(t('fl_web_address_renew_confirm'))) {
+            if (!url.value) {
+                make();
+
                 return;
             }
 
-            renew.disabled = true;
-            K.api('ws_flow_web_address', { flow_id: flow.id, renew: 1 }).then(function (data) {
-                renew.disabled = false;
-                show(data.url);
-            }).catch(function (error) {
-                renew.disabled = false;
-                K.fail(error);
+            K.ask(t('fl_web_address_renew_confirm'), t('fl_web_address_renew'), true).then(function (yes) {
+                if (yes) {
+                    make();
+                }
             });
         });
         var holder = field(t('fl_web_address'), url, t('fl_web_address_help'));
 
-        holder.appendChild(renew);
+        tools.appendChild(copy);
+        tools.appendChild(renew);
+        holder.appendChild(tools);
         box.appendChild(holder);
         show('');
         K.api('ws_flow_web_address', { flow_id: flow.id }).then(function (data) {

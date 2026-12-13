@@ -10,14 +10,16 @@ description: The web address start box (kind web, B7): flow_start.php?flow=&key=
 ## Where is the secret?
 - 32 random bytes as 64 hex characters, sealed with the site's key (`encrypt_string_with_iv()`, "cipher:iv") in `config_text` row `ws_flow_web_<flow id>`: no schema change, never in the graph, so versions, templates, copies and API reads never carry it. In `pg_reseal_registry()` (kind iv, key name). No encryption key: no address.
 - Compared with `hash_equals()` after a shape check (`ws_flow_web_secret_matches()`).
-- Shown and renewed only through the panel action `ws_flow_web_address` (`ws_flow_for(..., 'edit')`, `renew: 1` makes a new one, the old stops at once; activity log line). The canvas box draws it with a Make / Renew button (`webAddressField()`). The API reads and renews it from the team devices session only, no tool (`workspace-api-flow-web-address.md`).
+- Shown and renewed only through the panel action `ws_flow_web_address` (`ws_flow_for(..., 'edit')`, `renew: 1` makes a new one, the old stops at once; activity log line). The canvas box draws it with Copy (`K.copyText()`, shown while there is an address) and Make / Renew, whose question is the workspace's `K.ask()` dialog, never `confirm()` (`webAddressField()`, #15328). The API reads and renews it from the team devices session only, no tool (`workspace-api-flow-web-address.md`).
 
 ## What does a run read?
-- The box declares `fields` (key `^[a-z_][a-z0-9_]{0,31}$`, type text or number, at most 20: `ws_flow_web_normalize()`); `ws_flow_trigger_outputs('web', $config)` gives them as `{{trigger.<key>}}`.
-- `ws_flow_web_body()`: a JSON object's top-level values (a body starting with `{` is JSON whatever its type), else `$_POST`; a JSON list or bad JSON is 400. `ws_flow_web_values()` keeps the declared fields only: number a finite number as sent, else ''; text cut to 2,000 characters, not UTF-8 ''; a list or object ''. Kept in the run context as `web`; `ws_step_trigger_values()` reads it back (`ws_flow_web_context_values()`), no record right is asked.
+- The box declares `fields` (key `^[a-z_][a-z0-9_]{0,31}$`, type text or number, at most 20: `ws_flow_web_normalize()`; the canvas takes a leading digit off as it is typed, as the server would drop the field); `ws_flow_trigger_outputs('web', $config)` gives them as `{{trigger.<key>}}`.
+- `ws_flow_web_body()`: a JSON object's top-level values (a body starting with `{` is JSON whatever its type; a UTF-8 byte order mark in front is dropped, as PowerShell and .NET send one), else `$_POST`; a JSON list or bad JSON is 400.
+- An integer past PHP's range is decoded as its digits (`JSON_BIGINT_AS_STRING`) and a decimal reaches the run in its shortest exact form (`ws_flow_web_float_text()`), not cut to the host's 14-digit precision (#15328).
+- `ws_flow_web_values()` keeps the declared fields only: number a finite number as sent, else ''; text cut to 2,000 characters, not UTF-8 ''; a list or object ''. Kept in the run context as `web`; `ws_step_trigger_values()` reads it back (`ws_flow_web_context_values()`), no record right is asked.
 
 ## What limits it?
 - 60 calls a minute per address subject (`waf_rate_exceeded(waf_ip_subject($ip), 'flow_web', 60, 60)`, only `waf_ip_is_counted()` addresses), counted before the key is read; a refusal is logged (`rate-flow-web`) and registered with the burst flag. `flow_start.php` is in `waf_is_api_request()` and `waf_country_api_scripts()` like the other webhooks.
 
 ## Where else is it named?
-- `ws_flow_start_names()` web → web (API `start` filter value `web`), the start sentence "When a web address is called", the AI catalogue hint, canvas KINDS/PALETTE and the globe icon. Tests `tests/workspace_flow_web_start_test.php`.
+- `ws_flow_start_names()` web → web (API `start` filter value `web`), the start sentence "When a web address is called", the AI catalogue hint, canvas KINDS/PALETTE and the globe icon, in the flow list's start column too (`START_BOXES`). The canvas offers no Run for it: the server starts by hand only a By hand start. Tests `tests/workspace_flow_web_start_test.php`.

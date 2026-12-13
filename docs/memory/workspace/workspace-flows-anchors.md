@@ -24,4 +24,4 @@ description: Flow start boxes at a time, on an event, on a join (F4d, #2006, flo
 - Every step box gets the event, payload, newcomer and channel joined (`ws_step_trigger_context()`, #2205): `{{record}}`, `{{newcomer}}` and the rest fill as in an action (`workspace-flows-steps.md`).
 
 ## Can it be started by hand?
-- A flow that starts at a time: Run now on its canvas, through its anchor by hand (`workspace-flows-run-now.md`, #8443). Any other anchored start has no hand start; Run refuses it ("not started by hand"). A converted action also starts by its card's Run now (`workspace-flows-converted-anchor.md`).
+- A flow that starts at a time: Run now on its canvas, through its anchor by hand (`workspace-flows-run-now.md`, #8443). Any other anchored start has no hand start: the canvas draws no Run for an event, join or web start (`runnable()`, #15328), and the server refuses one ("not started by hand"). A converted action also starts by its card's Run now (`workspace-flows-converted-anchor.md`).
