@@ -289,3 +289,35 @@ function test_menu_item_form_create_screen_reads_parent_after_clearing()
 
 	pg_assert_true(($remove !== false) && ($options !== false) && ($remove < $options), 'the parent options are built after the form is cleared');
 }
+
+// Two siblings of the same name each get their own Position option: keyed
+// by label, the second overwrote the first, so an item printed below the
+// first one matched no option, the select fell back to Top and a plain Save
+// moved the item to the top of its level.
+function test_menu_item_form_position_options_keep_same_names()
+{
+	$options = pg_menu_item_form_position_options(array(
+		array('id' => '4', 'name' => 'News'),
+		array('id' => '7', 'name' => 'Shop & Co'),
+		array('id' => '9', 'name' => 'News'),
+	));
+
+	$values = array();
+	$labels = array();
+	foreach ($options as $key => $option) {
+		$values[] = is_array($option) ? $option['value'] : $option;
+		$labels[] = is_array($option) ? $option['label'] : $key;
+	}
+
+	pg_assert_same(array('top', '4', '7', '9'), $values, 'Top, then every sibling once, in order');
+	pg_assert_same(lang(array('string' => 'Below {var:1}', 'vars' => 'News')), $labels[1], 'the first News is offered');
+	pg_assert_same(lang(array('string' => 'Below {var:1}', 'vars' => 'News')), $labels[3], 'the second News is offered');
+	pg_assert_same(lang(array('string' => 'Below {var:1}', 'vars' => 'Shop &amp; Co')), $labels[2], 'the name is escaped once');
+}
+
+function test_menu_item_form_edit_screen_uses_position_options()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+
+	pg_assert_contains('pg_menu_item_form_position_options(', $source, 'the Position select is built by the shared helper');
+}

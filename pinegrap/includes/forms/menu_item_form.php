@@ -333,6 +333,30 @@ function pg_menu_item_form_level_order($sibling_ids, $item_id, $position, $paren
 }
 
 /**
+ * The edit screen's Position options: Top, then "Below <name>" for each
+ * other item of the level, in order. Each option carries its label, so two
+ * siblings of the same name are both offered: keyed by label, the second
+ * replaced the first, and an item printed below the first matched no option
+ * and was saved at the top. Pure but for lang().
+ *
+ * @param array $rows  The level's other items (id, name), in order
+ * @return array  liveform select options
+ */
+function pg_menu_item_form_position_options($rows)
+{
+    $options = array(lang('Top') => 'top');
+
+    foreach ($rows as $row) {
+        $options['item_' . (int) $row['id']] = array(
+            'value' => (string) $row['id'],
+            'label' => lang(array('string' => 'Below {var:1}', 'vars' => h((string) $row['name']))),
+        );
+    }
+
+    return $options;
+}
+
+/**
  * The Position value of an item: the id of the sibling printed just above
  * it, or '' (Top) when it is first or not on the level. The level is read
  * in the site's order (sort order, then id), so items that share a sort
