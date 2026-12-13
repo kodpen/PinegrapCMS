@@ -3104,6 +3104,29 @@ function output_header($properties = false)
         $menu_drawer_class .= ' pg-bar-in-drawer';
     }
 
+    // "Ask the assistant" before the bell, its drawer beside the bell's and
+    // its script (the pg_ask bundle, once a page: the dashboard asks for it
+    // too). Not in the toolbar over a site page, nor where the bar's
+    // controls stand in the main menu's drawer: that is the Page Design
+    // Studio, which has an Assistant of its own. Read from the rights and
+    // the config row the header already holds; a registered agent is asked
+    // once a session in a while (pg_panel_ask_agents()).
+    $output_ask_button = '';
+    $output_ask_drawer = '';
+    $output_ask_script = '';
+    $output_ask_shown = false;
+    if (($toolbar != true) && !$bar_in_drawer && $output_workspace_rights && !empty($output_workspace_rights['member'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+        $output_ask_config = function_exists('waf_config_row') ? waf_config_row() : null;
+        $output_ask_shown = pg_panel_ask_shown($output_workspace_rights, $output_ask_config, false)
+            || pg_panel_ask_agents();
+    }
+    if ($output_ask_shown) {
+        $output_ask_button = pg_panel_ask_button();
+        $output_ask_drawer = pg_panel_ask_drawer();
+        $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_ask.min.js');
+    }
+
 
     $output_toolbar_toggle_button = '';
     if ($toolbar != false) {
@@ -3248,6 +3271,7 @@ function output_header($properties = false)
         'help_url' => $help_url,
         'tour' => ($output_tour_of_frame !== ''),
         'workspace' => $output_workspace_rights,
+        'ask' => $output_ask_shown,
     ));
 
     // The sheet of keyboard shortcuts, opened with the ? key and from the
@@ -3351,6 +3375,7 @@ function output_header($properties = false)
                 ' . $output_quick_note . '
                 ' . $output_help_button . '
                 ' . $output_settings_button . '
+                ' . $output_ask_button . '
                 ' . $output_bell_button . '
                 <ul class="navbar-nav">
                     ' . $output_account_menu . '
@@ -3381,6 +3406,7 @@ function output_header($properties = false)
         <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
         ' . output_control_panel_header_includes(true, $help_topic) . '
         ' . $output_tour_head . '
+        ' . $output_ask_script . '
         ' . (isset($properties['head']) ? $properties['head'] : '') . '
     </head>
     <body class="' . $output_body_class . '">
@@ -3389,7 +3415,7 @@ function output_header($properties = false)
     <a class="pg-skip-link" href="#content">' . lang('Skip to main content') . '</a>
     <div class="software-container ' . $menu_expanded_class . $menu_hidden_class . $menu_drawer_class . '"' . $menu_navigator_attribute . '>
         ' . $output_navbar . '
-        ' . $output_bell_drawer . $output_software_sidebar . $output_settings_modal . '
+        ' . $output_bell_drawer . $output_software_sidebar . $output_settings_modal . $output_ask_drawer . '
         <dialog class="dialog dialog-lg pg-dialog-centered shadow" id="SearchBox" aria-label="' . h(lang('Search')) . '">
               <div class="dialog-header border-0 px-5 py-3 gap-3 ">
                 <span class="bi bi-search fs-lg fg-secondary flex-shrink-0"></span>
@@ -3504,6 +3530,8 @@ function pg_agent_guide_url($topic = '')
  *   help_url       the documentation of the screen on view, or ''
  *   tour           true when the tour of the frame can be played here
  *   workspace      ws_rights() of the signed-in user, or null
+ *   ask            true when the top bar draws "Ask the assistant": below
+ *                  576 px its item stands here (pg_panel_ask_menu_row())
  *
  * @param array $user    the signed-in user (validate_user())
  * @param array $options
@@ -3669,6 +3697,11 @@ function pg_account_menu($user, $options = array())
     }
 
     $output .= $row($software_url . '/my_account_link.php', 'bi-person', lang('My Account'), $parent_target);
+
+    // "Ask the assistant" on a phone, where the bar has no room for it.
+    if (!empty($options['ask']) && function_exists('pg_panel_ask_menu_row')) {
+        $output .= pg_panel_ask_menu_row();
+    }
 
     // Connected applications (connected_apps.php), offered while the site has
     // an OAuth application switched on: that is when a person can have one.
@@ -8622,6 +8655,28 @@ function pg_js_bundle_tags($bundle, $defer = true)
     }
 
     return $tags;
+}
+
+/**
+ * pg_js_bundle_tags() for a bundle two parts of one page may ask for (the
+ * top bar and the dashboard ask for pg_ask): the first call prints it, a
+ * later one prints nothing, so the page carries one copy.
+ *
+ * @param string $bundle a key of pg_js_bundles()
+ * @param bool   $defer  run after the document is parsed, in order
+ * @return string
+ */
+function pg_js_bundle_tags_once($bundle, $defer = true)
+{
+    static $printed = array();
+
+    if (isset($printed[$bundle])) {
+        return '';
+    }
+
+    $printed[$bundle] = true;
+
+    return pg_js_bundle_tags($bundle, $defer);
 }
 
 /**

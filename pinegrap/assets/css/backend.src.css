@@ -5892,6 +5892,128 @@ body.toolbar {
   z-index: 99;
 }
 
+/* ══ Ask the assistant ════════════════════════════════════════════════════ */
+/* The top bar's drawer (pg_panel_ask_drawer(), includes/fn/panel_ask.php),
+   drawn by pgAskTalk.mount() (pg_ask_talk.js) with the panel look's parts:
+   30rem wide like the bell's, the whole width on a phone. The head holds the
+   title, "New chat" and Close; in the body only the talk scrolls; the field
+   and the note stand in the foot, always in reach. The dashboard card's own
+   rules (pg_dash.src.css) are not loaded here. */
+#ask_assistant.pg-ask-drawer {
+  --pg-drawer-width: min(30rem, 100vw);
+}
+#ask_assistant .pg-ask-head {
+  gap: 8px;
+}
+#ask_assistant .pg-ask-head .drawer-title {
+  margin: 0;
+}
+#ask_assistant .pg-ask-tools {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+#ask_assistant .pg-ask-tools [hidden],
+#ask_assistant .pg-ask-foot[hidden],
+#ask_assistant .pg-dash-ai-log[hidden] {
+  display: none;
+}
+#ask_assistant .pg-ask-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+#ask_assistant .pg-ask-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+#ask_assistant .pg-dash-card-note,
+#ask_assistant .pg-ask-failed {
+  margin: 0;
+  color: var(--pg-fg-2);
+}
+#ask_assistant .pg-dash-ai-talk {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+#ask_assistant .pg-dash-ai-pick {
+  display: flex;
+  flex-direction: column;
+}
+/* The talk: the newest line at the foot, the person's lines at the right. */
+#ask_assistant .pg-dash-ai-log {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+#ask_assistant .pg-dash-ai-line {
+  align-self: flex-start;
+  max-width: 90%;
+  padding: 6px 10px;
+  border-radius: var(--pg-radius-bubble);
+  background: var(--pg-surface-2);
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+#ask_assistant .pg-dash-ai-line[data-mine="1"] {
+  align-self: flex-end;
+  background: var(--pg-tint-soft);
+}
+#ask_assistant .pg-dash-ai-line-who {
+  display: block;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  color: var(--pg-fg-2);
+}
+#ask_assistant .pg-dash-ai-line-open {
+  margin-inline-start: 8px;
+  font-size: var(--pg-text-meta);
+  white-space: nowrap;
+}
+#ask_assistant .pg-ask-foot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+#ask_assistant .pg-dash-ai-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+#ask_assistant .pg-dash-ai-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#ask_assistant .pg-dash-ai-status {
+  margin: 0;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-2);
+}
+#ask_assistant .pg-dash-ai-status[data-tone="bad"] {
+  color: var(--pg-danger-ink);
+}
+/* Below sm the bar is full (ui/panel-top-bar-phone.md): the button gives
+   way, as the quick note does, and the account menu's item opens the drawer. */
+@media (max-width: 575.98px) {
+  #header .pg-ask-nav {
+    display: none;
+  }
+}
+
 /* ══ Selected-row action bar ═══════════════════════════════════════════════
    The strip that appears under a list once rows are ticked, on 140 screens.
    Same mistake as the page action bar and worse here: a .btn-group welds its

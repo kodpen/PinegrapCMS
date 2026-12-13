@@ -747,3 +747,24 @@ function pg_panel_contact_quick_save($request, $action)
 
     respond($result['ok'] ? array('status' => 'success') : array('status' => 'error', 'message' => $result['error']));
 }
+
+function pg_panel_ask_assistant_open($request, $action)
+{
+    // Exempt from the general gate: every panel role with a seat in the
+    // Workspace may ask an assistant. The session, the token and the
+    // Workspace gate (pg_dashboard_workspace_rights()) are checked here.
+    global $user;
+
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+
+    validate_token();
+
+    $user = validate_user();
+    session_write_close();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+
+    respond(pg_panel_ask_open($user));
+}

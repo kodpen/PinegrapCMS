@@ -109,6 +109,10 @@ function pg_panel_actions()
         // own gate by its function.
         'dashboard_cards' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_cards', 'exempt' => true, 'token' => false, 'write' => false),
         'dashboard_switch' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_switch', 'exempt' => true, 'token' => true, 'write' => true),
+        // The top bar's "Ask the assistant" drawer, on its first opening:
+        // the dashboard card's chat for every role with a seat in the
+        // Workspace; the handler checks the session, the token and that gate.
+        'ask_assistant_open' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_ask_assistant_open', 'exempt' => true, 'token' => true, 'write' => false),
         // The caller's own layout of the new dashboard, every backend role;
         // the handler checks the session, the token and the role's lock.
         'dashboard_layout_save' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_layout_save', 'exempt' => true, 'token' => true, 'write' => true),
