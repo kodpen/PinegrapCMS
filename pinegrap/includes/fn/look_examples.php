@@ -218,8 +218,8 @@ function pg_look_examples($prefix = 'light')
 }
 
 /**
- * The panel's drawer as every screen gets it (plans/panel-drawer-inset,
- * board C): a real dialog.drawer from the right and a sheet from the
+ * The panel's drawer as every screen gets it (ui/panel-drawer-default.md):
+ * a real dialog.drawer from the right and a sheet from the
  * bottom, each opened by its button, 12 px off the screen's edge (8 px on
  * a phone) with the dialog's corner and the card's surface. The head
  * carries the title and the close icon button, the body the form, the foot
