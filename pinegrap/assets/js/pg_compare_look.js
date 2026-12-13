@@ -16,6 +16,10 @@
  * - key(), clamp(), width(), scale(): the handle and the picture's size.
  * - side(), sideValue(), sideValues(), sameSide(): a side of the compare
  *   ("now", "live" or "rev:<no>") and the values of its chooser.
+ * - given(), hasGiven(), pictureKey(), footOf(): a side handed to the
+ *   window as a tree (an Assistant proposal), with its name, second line
+ *   and widgets; whether a pair holds one; the key a side's picture is kept
+ *   under; such a pair's foot sentence and its one action button.
  * - foot(state, count, live): the code of the foot's sentence.
  * - withBase(html, base): a server-drawn page's addresses resolved against
  *   the site.
@@ -125,6 +129,7 @@
     }
 
     function side(v) {
+        if (v && typeof v === 'object' && (v.kind === 'given' || Object.prototype.hasOwnProperty.call(v, 'tree'))) return given(v);
         if (v && typeof v === 'object') v = sideValue(v);
         if (v === 'now' || v === 'live') return { kind: v, no: 0 };
         var m = /^rev:(\d+)$/.exec(String(v || ''));
@@ -137,6 +142,48 @@
         if (s.kind === 'now' || s.kind === 'live') return s.kind;
         if (s.kind === 'rev' && (parseInt(s.no, 10) || 0) > 0) return 'rev:' + parseInt(s.no, 10);
         return '';
+    }
+
+    // A side that is a tree handed to the window, not stored anywhere: no
+    // chooser value, its own name and second line, the system widgets its
+    // picture is drawn with. A side without a tree has no picture.
+    function given(v) {
+        v = (v && typeof v === 'object') ? v : {};
+        var t = v.tree;
+        return {
+            kind: 'given', no: 0,
+            tree: (t && typeof t === 'object' && !Array.isArray(t)) ? t : null,
+            name: (v.name === null || v.name === undefined) ? '' : String(v.name),
+            detail: (v.detail === null || v.detail === undefined) ? '' : String(v.detail),
+            widgets: Array.isArray(v.widgets) ? v.widgets : []
+        };
+    }
+
+    // A pair with a given side has no choosers and no "Load this revision".
+    function hasGiven(sides) {
+        return !!(sides && ((sides.before && sides.before.kind === 'given') || (sides.after && sides.after.kind === 'given')));
+    }
+
+    // Two given sides share no chooser value: each picture is kept by its side.
+    function pictureKey(s, k) {
+        return (s && s.kind === 'given') ? 'given:' + k : sideValue(s);
+    }
+
+    // The foot a given pair brings: its sentence, a text or worded from the
+    // reader's state and count ('' leaves the window's own), and one action
+    // button, off with its reason when `off` is a text. A button with no
+    // label or nothing to run is none.
+    function footOf(foot, state, count) {
+        var out = { text: '', action: null };
+        if (!foot || typeof foot !== 'object') return out;
+        var t = foot.text;
+        if (typeof t === 'function') t = t(state, count);
+        out.text = (typeof t === 'string') ? t : '';
+        var a = foot.action;
+        if (a && typeof a === 'object' && typeof a.run === 'function' && typeof a.label === 'string' && a.label !== '') {
+            out.action = { label: a.label, off: !!a.off, title: (typeof a.off === 'string') ? a.off : '' };
+        }
+        return out;
     }
 
     // The page now while it is open in a tab, the page on the site while it
@@ -161,7 +208,7 @@
     // the version before it left), else the left side when it is a
     // revision; '' when neither.
     function loadSide(sides, history) {
-        if (!sides) return '';
+        if (!sides || hasGiven(sides)) return '';
         var want = sideValue({ kind: 'rev', no: history });
         if (want && sideValue(sides.before) === want) return 'before';
         if (want && sideValue(sides.after) === want) return 'after';
@@ -280,6 +327,10 @@
         sideValue: sideValue,
         sideValues: sideValues,
         sameSide: sameSide,
+        given: given,
+        hasGiven: hasGiven,
+        pictureKey: pictureKey,
+        footOf: footOf,
         loadSide: loadSide,
         foot: foot,
         withBase: withBase,

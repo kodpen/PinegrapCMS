@@ -25,6 +25,11 @@
  * For a live page's new version (opts.livePageId) the page on the site is
  * the page the version replaces.
  *
+ * A side may be a tree handed to the window (an Assistant proposal): it
+ * brings its name, its second line and the system widgets it is drawn
+ * with, and the pair brings its foot's sentence and one action button.
+ * Such a pair has no side choosers and no "Load this revision".
+ *
  * Not needed to open a page: the core runs this file the first time
  * Compare is opened (_sdCompareOpen(), pg_designer_parts()).
  *
@@ -99,6 +104,7 @@ StyleDesigner.definePart('compare', function (K) {
     // ── Names ──
     function sideName(s) {
         if (!s) return '';
+        if (s.kind === 'given') return s.name;
         if (s.kind === 'now') return _sdT('Draft');
         if (s.kind === 'live') return _sdT('On the site');
         return _sdT('Revision #{var}', s.no);
@@ -106,6 +112,7 @@ StyleDesigner.definePart('compare', function (K) {
 
     function sideDetail(s) {
         if (!s) return '';
+        if (s.kind === 'given') return s.detail;
         if (s.kind === 'now') return _sdT('as it is in the designer now');
         var r = (s.kind === 'live') ? (liveRevisions()[0] || null) : revRow(s.no);
         if (!r) return '';
@@ -122,24 +129,29 @@ StyleDesigner.definePart('compare', function (K) {
     }
 
     function drawingText(s) {
+        if (s.kind === 'given') return _sdT('Drawing {var}…', s.name);
         if (s.kind === 'now') return _sdT('Drawing the draft…');
         if (s.kind === 'live') return _sdT('Drawing the page on the site…');
         return _sdT('Drawing revision #{var}…', s.no);
     }
 
     function nextText(s) {
+        if (s.kind === 'given') return _sdT('{var} is drawn next', s.name);
         if (s.kind === 'now') return _sdT('The draft is drawn next');
         if (s.kind === 'live') return _sdT('The page on the site is drawn next');
         return _sdT('Revision #{var} is drawn next', s.no);
     }
 
     function failedText(s) {
+        if (s.kind === 'given') return _sdT('{var} could not be drawn.', s.name);
         if (s.kind === 'now') return _sdT('The draft could not be drawn.');
         if (s.kind === 'live') return _sdT('The page on the site could not be drawn.');
         return _sdT('Revision #{var} could not be drawn.', s.no);
     }
 
     function footText(read) {
+        var own = L.footOf(w.opts.foot, read.state, w.rows.length).text;
+        if (own) return own;
         var live = w.sides.before.kind === 'live' && w.sides.after.kind === 'now';
         var count = w.rows.length;
         switch (L.foot(read.state, count, live)) {
@@ -154,6 +166,7 @@ StyleDesigner.definePart('compare', function (K) {
     }
 
     function noteText(note) {
+        if (note === 'new' && w.given) return _sdT('There is no other version to compare it with.');
         if (note === 'new') return _sdT('This page is not on the site yet. This is the draft alone.');
         if (note !== 'same') return '';
         return (w.sides.before.kind === 'live' && w.sides.after.kind === 'now')
@@ -184,6 +197,7 @@ StyleDesigner.definePart('compare', function (K) {
 
     // ── Trees ──
     function treeOf(s) {
+        if (s.kind === 'given') return Promise.resolve(s.tree);
         if (s.kind === 'now') return Promise.resolve(nowTree());
         if (s.kind === 'live') {
             if (!hasLive()) return Promise.resolve(null);
@@ -231,6 +245,7 @@ StyleDesigner.definePart('compare', function (K) {
             chosen: null, list: false, back: document.activeElement, host: modalHost()
         };
         w.rows = [];
+        w.given = L.hasGiven(w.sides);
         build();
         var revisionsOf = function (id) {
             return id > 0
@@ -263,10 +278,11 @@ StyleDesigner.definePart('compare', function (K) {
         var overlay = document.createElement('div');
         overlay.id = 'sd-rev-overlay';
         overlay.className = 'sd-fr-overlay sd-rev-overlay';
-        var title = o.history
+        var title = (o.history && !w.given)
             ? esc(_sdT('Revision #{var}', o.history)) + ' <span class="sd-rev-who sd-cmp-who"></span>'
-            : esc(_sdT('Compare with the live page')) + ' <span class="sd-rev-who">' + esc((w.page && w.page.page_name) || '') + '</span>';
+            : esc((w.given && typeof o.title === 'string' && o.title) ? o.title : (w.given ? _sdT('Compare') : _sdT('Compare with the live page'))) + ' <span class="sd-rev-who">' + esc((w.page && w.page.page_name) || '') + '</span>';
         var refusal = K._sdRevisionLoadRefusal();
+        var act = w.given ? L.footOf(o.foot, '', 0).action : null;
         overlay.innerHTML =
             '<div class="sd-fr-modal sd-rev-modal" role="dialog" aria-modal="true" aria-label="' + esc(_sdT('Compare')) + '">' +
                 '<div class="sd-fr-header">' +
@@ -314,7 +330,9 @@ StyleDesigner.definePart('compare', function (K) {
                     '<span class="sd-rev-summary sd-cmp-foot">' + esc(_sdT('Reading the two versions…')) + '</span>' +
                     '<button type="button" class="sd-fr-btn sd-cmp-swap" data-cmp="list" hidden></button>' +
                     '<button type="button" class="sd-fr-btn" data-cmp="close">' + esc(_sdT('Close')) + '</button>' +
-                    (o.history ? '<button type="button" class="sd-fr-btn sd-fr-btn-primary" data-cmp="load"' + (refusal ? ' disabled title="' + esc(refusal) + '"' : '') + '>' +
+                    (act ? '<button type="button" class="sd-fr-btn sd-fr-btn-primary" data-cmp="act"' +
+                        (act.off ? ' disabled' + (act.title ? ' title="' + esc(act.title) + '"' : '') : '') + '>' + esc(act.label) + '</button>' : '') +
+                    ((o.history && !w.given) ? '<button type="button" class="sd-fr-btn sd-fr-btn-primary" data-cmp="load"' + (refusal ? ' disabled title="' + esc(refusal) + '"' : '') + '>' +
                         esc(_sdT('Load this revision')) + '</button>' : '') +
                 '</div>' +
             '</div>';
@@ -378,6 +396,15 @@ StyleDesigner.definePart('compare', function (K) {
             var pageId = w.pageId, done = w.opts.done;
             close();
             K._sdRevisionRestore(pageId, s.no, done);
+        });
+        // A given pair's one action: the window closes, then the caller's
+        // own action runs (an Assistant proposal's Apply).
+        var actBtn = w.q('[data-cmp="act"]');
+        if (actBtn) actBtn.addEventListener('click', function () {
+            var a = w.opts.foot && w.opts.foot.action;
+            if (actBtn.disabled || !a || typeof a.run !== 'function') return;
+            close();
+            a.run();
         });
         wireHandle();
         // The window takes the focus, on its open tab, as a dialog does.
@@ -444,7 +471,7 @@ StyleDesigner.definePart('compare', function (K) {
             var s = w.sides[k];
             var box = w.q('.sd-cmp-side[data-side="' + k + '"]');
             var html;
-            if (o.history) {
+            if (o.history && !w.given) {
                 var values = L.sideValues(w.revisions, !!nowTree(), hasLive());
                 if (values.indexOf(L.sideValue(s)) === -1) values.unshift(L.sideValue(s));
                 html = '<select class="sd-cmp-choose" aria-label="' + esc(k === 'before' ? _sdT('Left side') : _sdT('Right side')) + '">' +
@@ -465,7 +492,7 @@ StyleDesigner.definePart('compare', function (K) {
             });
         });
         var who = w.q('.sd-cmp-who');
-        if (who && o.history) who.textContent = sideDetail({ kind: 'rev', no: o.history });
+        if (who && o.history && !w.given) who.textContent = sideDetail({ kind: 'rev', no: o.history });
         var loadBtn = w.q('[data-cmp="load"]');
         if (loadBtn && !K._sdRevisionLoadRefusal()) loadBtn.disabled = !L.loadSide(w.sides, o.history);
     }
@@ -506,7 +533,7 @@ StyleDesigner.definePart('compare', function (K) {
         pic.status = 'loading';
         state(k, 'is-loading', esc(drawingText(s)));
         pic.timer = setTimeout(function () { fail(k, seq); }, WAIT_MS);
-        var key = L.sideValue(s);
+        var key = L.pictureKey(s, k);
         var got = w.html[key] ? Promise.resolve(w.html[key]) : serverHtml(s, t).then(function (html) {
             return html ? L.withBase(html, siteBase()) : clientHtml(t);
         });
@@ -557,6 +584,8 @@ StyleDesigner.definePart('compare', function (K) {
         if (s.kind === 'now' && w.page) {
             var seo = K._sdSeoCheckBody(w.page, t);
             body.widgets = seo.widgets || [];
+        } else if (s.kind === 'given') {
+            body.widgets = s.widgets;
         }
         return K._pgApiPost('compare_render', body).then(function (res) {
             return (res && res.status === 'success' && typeof res.html === 'string') ? res.html : '';
@@ -658,6 +687,7 @@ StyleDesigner.definePart('compare', function (K) {
         var grip = w.q('.sd-cmp-grip');
         grip.setAttribute('aria-valuenow', String(Math.round(w.pos)));
         if (w.sides.after.kind === 'now') grip.setAttribute('aria-valuetext', _sdT('{var}% of the draft shows', Math.round(100 - w.pos)));
+        else if (w.sides.after.kind === 'given') grip.setAttribute('aria-valuetext', _sdT('{var:1}% of {var:2} shows', [Math.round(100 - w.pos), w.sides.after.name]));
         else grip.removeAttribute('aria-valuetext');
     }
 
