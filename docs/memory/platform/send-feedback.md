@@ -30,7 +30,7 @@ module: vendor_feedback
 - `tests/vendor_feedback_test.php` with a stand-in transport; the gate test is `test_vendor_feedback_unchecked_sends_no_site`.
 
 ## Has a feedback gone end to end?
-- Yes, 2026-12-13 (PR #PRNUM): one real feedback from a sandbox (Help & Support › Feedback on Pages), marked as a test, the site switch off. No code change.
+- Yes, 2026-12-13 (PR #15381): one real feedback from a sandbox (Help & Support › Feedback on Pages), marked as a test, the site switch off. No code change.
 - Sent: `format` 1, `text`, `screen` `view_pages.php`, `version`, `language`; `X-Pinegrap-Install`, `User-Agent: Pinegrap/<version>`, no `X-Pinegrap-Site`. Answer 202, read as sent; only the status is read.
 - The drawer closed, form reset, toast "Thank you, your feedback was sent."; clean at 1440 and 390 px, light and dark (the other three with a stubbed answer), no console error.
 
