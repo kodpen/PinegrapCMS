@@ -100,6 +100,18 @@ function test_workspace_flow_web_start_body_byte_order_mark()
 	pg_assert_same(array(), ws_flow_web_body('application/json', "\xEF\xBB\xBF", array()));
 }
 
+// A JSON number reaches the run as it was sent: an integer past PHP's own
+// range and a decimal with more than 14 digits are not rounded.
+function test_workspace_flow_web_start_numbers_as_sent()
+{
+	$config = array('fields' => array(array('key' => 'ref', 'type' => 'text'), array('key' => 'amount', 'type' => 'number')));
+	$body = ws_flow_web_body('application/json', '{"ref":12345678901234567890,"amount":1234567.891234567}', array());
+
+	pg_assert_same(array('ref' => '12345678901234567890', 'amount' => '1234567.891234567'), ws_flow_web_values($config, $body));
+	pg_assert_same(array('ref' => '0.1', 'amount' => '12.5'), ws_flow_web_values($config, ws_flow_web_body('application/json', '{"ref":0.1,"amount":12.5}', array())));
+	pg_assert_same(array('ref' => '7', 'amount' => '-3'), ws_flow_web_values($config, ws_flow_web_body('application/json', '{"ref":7,"amount":-3}', array())));
+}
+
 // Only the declared fields: a number field reads a number or stays empty,
 // a text field one line of text cut to its length; a list, an object or a
 // missing key is empty.

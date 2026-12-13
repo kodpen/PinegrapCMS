@@ -117,7 +117,8 @@ function ws_flow_web_body($content_type, $raw, $form)
         return array();
     }
 
-    $data = json_decode($raw, true);
+    // An integer past PHP's range stays the digits sent, not a rounded float.
+    $data = json_decode($raw, true, 512, JSON_BIGINT_AS_STRING);
 
     if (!is_array($data) || (!empty($data) && (array_keys($data) === range(0, count($data) - 1))) || (substr(ltrim($raw), 0, 1) !== '{')) {
         return null;
@@ -153,7 +154,9 @@ function ws_flow_web_values($config, $body)
             continue;
         }
 
-        $value = (string) $value;
+        // A JSON decimal as its shortest exact form (serialize_precision),
+        // not cut to the 14 digits a string cast keeps.
+        $value = is_float($value) ? ws_flow_web_float_text($value) : (string) $value;
 
         if ($field['type'] === 'number') {
             $out[$field['key']] = (is_numeric($value) && is_finite((float) $value)) ? trim($value) : '';
@@ -165,6 +168,32 @@ function ws_flow_web_values($config, $body)
     }
 
     return $out;
+}
+
+/**
+ * A decimal of a JSON body as text, every digit it was sent with: the
+ * shortest form that reads back as the same number (12.5,
+ * 1234567.891234567), whatever the host's precision settings; '' for one
+ * that is not finite. Pure.
+ *
+ * @param float $value
+ * @return string
+ */
+function ws_flow_web_float_text($value)
+{
+    if (!is_finite($value)) {
+        return '';
+    }
+
+    for ($digits = 1; $digits < 17; $digits++) {
+        $text = sprintf('%.' . $digits . 'G', $value);
+
+        if ((float) $text === $value) {
+            return $text;
+        }
+    }
+
+    return sprintf('%.17G', $value);
 }
 
 /**
