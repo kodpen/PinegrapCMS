@@ -1040,7 +1040,7 @@ function api_customer_rhythm_customer_present($row, $names_shown, $now) {
 		'last_order_number'     => ((int)$row['order_number'] > 0) ? (int)$row['order_number'] : null,
 		'days_since_last_order' => pg_customer_rhythm_days_since($row, $now),
 		'interval_days'         => (int)$row['interval_days'],
-		'own_interval'          => ((int)$row['orders'] > 1),
+		'own_interval'          => pg_customer_rhythm_own_interval($row),
 		'chance'                => (int)$row['chance'],
 		'expected_value'        => (int)$row['expected_value'],
 		'average_order'         => (int)$row['avg_order'],

@@ -1068,6 +1068,20 @@ function pg_customer_rhythm_contact_due($row, $summary, $settings, $now)
 }
 
 /**
+ * Whether a row's interval is the customer's own rather than the store's
+ * median: orders less than a day apart are one visit and make no gap
+ * (pg_customer_rhythm_customer()), so two orders on one day still leave the
+ * store's median standing for it. Pure.
+ *
+ * @param array $row  orders, first_order_at, last_order_at
+ * @return bool
+ */
+function pg_customer_rhythm_own_interval($row)
+{
+    return ((int) $row['orders'] > 1) && (((int) $row['last_order_at'] - (int) ($row['first_order_at'] ?? 0)) >= 86400);
+}
+
+/**
  * The contact card's figures from the customer's row. Pure.
  *
  * @param array $row  a customer_rhythm row
@@ -1080,10 +1094,7 @@ function pg_customer_rhythm_card_view($row, $now)
     return array(
         'stage' => pg_customer_rhythm_stage_name($row['stage']),
         'interval' => (int) $row['interval_days'],
-        // Orders less than a day apart are one visit and make no gap
-        // (pg_customer_rhythm_customer()), so two orders on one day still
-        // leave the store's median standing for the interval.
-        'own' => ((int) $row['orders'] > 1) && (((int) $row['last_order_at'] - (int) ($row['first_order_at'] ?? 0)) >= 86400),
+        'own' => pg_customer_rhythm_own_interval($row),
         'next_due' => (int) $row['next_due_at'],
         'chance' => (int) $row['chance'],
         'expected' => (int) $row['expected_value'],
