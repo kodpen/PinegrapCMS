@@ -806,18 +806,26 @@ function pg_img_responsive_sets($src, $source_width, $source_extension, $formats
  * a CSS width it is 300 px wide, without a height 150 px tall, so auto is
  * never used there.
  *
+ * A pixel width on an image that shrinks to its box (pg_img_shrinks():
+ * img-fluid, the Image element's default) is drawn at most that wide and
+ * at most as wide as the window: a phone draws it at the column's width,
+ * and "Npx" alone sent it the file for N px at its pixel density.
+ *
  * @param string $width         the node's width ('48', '48px', '50%', '')
  * @param int    $natural_width the file's displayed width
  * @param bool   $auto          lazy, its CSS width fills its box, and its
  *                              height is given
+ * @param bool   $shrinks       its CSS max-width is its box (pg_img_shrinks())
  * @return string
  */
-function pg_img_sizes($width, $natural_width, $auto = false)
+function pg_img_sizes($width, $natural_width, $auto = false, $shrinks = false)
 {
     $width = trim((string) $width);
 
     if (preg_match('/^([0-9]{1,5})(?:px)?$/i', $width, $match) && ((int) $match[1] > 0)) {
-        return ((int) $match[1]) . 'px';
+        $pixels = (int) $match[1];
+
+        return $shrinks ? '(max-width: ' . $pixels . 'px) 100vw, ' . $pixels . 'px' : $pixels . 'px';
     }
 
     $natural_width = (int) $natural_width;
@@ -934,6 +942,19 @@ function pg_img_fallback_handler($responsive)
     }
 
     return $code . 'this.src=f';
+}
+
+
+/**
+ * Whether an image's classes keep it no wider than its box: Bootstrap's
+ * img-fluid and img-thumbnail (max-width: 100%) and mw-100.
+ *
+ * @param string $class the class attribute
+ * @return bool
+ */
+function pg_img_shrinks($class)
+{
+    return (bool) preg_match('/(?:^|\s)(?:img-fluid|img-thumbnail|mw-100)(?:\s|$)/', (string) $class);
 }
 
 
@@ -1467,7 +1488,7 @@ function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
 
         if (!preg_match('~\ssizes\s*=~i', $tag)) {
             $auto = (strtolower(pg_img_tag_attr($tag, 'loading')) === 'lazy') && pg_img_fills_width(pg_img_tag_attr($tag, 'class')) && pg_img_height_given($tag);
-            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), $sets['width'], $auto)) . '"';
+            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), $sets['width'], $auto, pg_img_shrinks(pg_img_tag_attr($tag, 'class')))) . '"';
         }
 
         // Before the closing > or />, keeping the space a self-closing tag
