@@ -55,8 +55,6 @@
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - panel-ask-assistant.md: Plan (owner 2026-12-10), not given out before the launch: "Ask the assistant" on every panel screen, a drawer that asks Pinegrap AI or Claude about the screen's record or list; steps PA1-PA4
-- panel-drawer-inset-steps.md: Steps PD1 to PD5 of the floating drawer plan: the default in backend.src.css and Design examples, then the drawers of the store, of settings and of the Workspace checked against the drawing
-- panel-drawer-inset.md: Plan (owner 2026-12-12): every drawer of the panel and the Workspace floats off the screen's edge as Bootstrap 6 builds one, with the dialog's corner and surface; steps PD1-PD5
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
