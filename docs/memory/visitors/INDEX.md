@@ -46,6 +46,7 @@
 - search-console-hunt.md: Bug hunt of the Google Search Console connection (2026-12-02): what was fixed, what read clean, the issue it opened
 - search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, the average position's change in places, and the messages its link, download and sitemap buttons leave [decision: decisions-made-product-199.md]
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.
+- seo-issues-speed-hunt.md: Bug hunt of the SEO issues list and the page speed reports (2026-12-13): duplicate counts from live pages only, a JSON-LD @type list read; what read clean
 - seo-link-graph-self-links.md: SEO link graph: a page's link to itself is neither an incoming link nor a click-path step, so a page only its own menu item links to is an orphan
 - seo-link-router-parity.md: SEO link graph beyond the name lookup: short links the router skips, * patterns, archived or binned pages and files, a path after a custom-layout page, the home page never orphan
 - seo-links-hunt.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
