@@ -8,9 +8,11 @@
  * Tools row is the maintenance tools' own markup
  * (pg_maintenance_tools_row_html()).
  *
- * The Problems row is read only: nothing here fixes a line. A finding's own
- * Quarantine, Ignore, Turn it off, Restore and Reopen stay its buttons, run
- * by the Security Scan's handler (api.php security_scan_act).
+ * The Problems row draws a tick box on every line the person may fix, the
+ * bar above the list and the confirm; the fixes run in
+ * includes/fn/maintenance_scan_fix.php (api.php maintenance_scan_fix). A
+ * finding's own Quarantine, Ignore, Turn it off, Restore and Reopen stay
+ * its buttons, run by the Security Scan's handler (api.php security_scan_act).
  *
  * Everything above the "Disk and database" line is pure but for lang(),
  * h() and the relative time words.
@@ -27,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');
 
 // The names a grouped line gives before "and N more".
 define('PG_MAINTENANCE_SCAN_GROUP_NAMED', 4);
@@ -403,21 +406,83 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
         $under = $own['note'];
     }
 
+    // The tick box: safe ticked, asks unticked; kind none, a fix above the
+    // role and Clean Up's delete (not run from here yet) have a dash.
+    $tickable = pg_maintenance_scan_tickable($line);
+
     if ($line['fix']['kind'] === 'none') {
         $text .= '
                     <div class="pg-list-row-text">' . h($line['where']['text']) . '</div>';
         $actions .= pg_maintenance_scan_where_button($line['where']);
+    } elseif ($tickable) {
+        $text .= '
+                    <div class="pg-list-row-text" data-pg-mscan-says>' . h($line['fix']['sentence']) . '</div>';
+    } elseif ($line['fix']['action'] === 'clean_up') {
+        $text .= '
+                    <div class="pg-list-row-text">' . h(lang('Clean Up deletes these from its own list.')) . '</div>';
+    }
+
+    $title_id = 'pg_mscan_title_' . $slug;
+
+    if ($tickable) {
+        $effects = function_exists('pg_maintenance_scan_fix_effects') ? pg_maintenance_scan_fix_effects($line) : array();
+        $box = '<input type="checkbox" class="form-check-input" id="pg_mscan_tick_' . h($slug) . '" aria-labelledby="' . h($title_id) . '"'
+            . ($effects ? ' data-pg-mscan-effects="' . h(json_encode(array_column($effects, 'text'))) . '"' : '')
+            . (($line['fix']['action'] === 'ignore') ? ' data-pg-mscan-ignore' : '')
+            . (($line['fix']['action'] === 'quarantine') ? ' data-pg-mscan-moves' : '')
+            . ' data-pg-mscan-tick="' . h($line['id']) . '" data-pg-mscan-kind="' . h($line['fix']['kind']) . '"'
+            . (($line['fix']['kind'] === 'safe') ? ' checked' : '') . '>';
+    } else {
+        $box = '<span class="fg-secondary" aria-hidden="true">–</span>';
     }
 
     return '
-            <li class="pg-list-row" data-pg-mscan-line="' . h($line['id']) . '" data-pg-mscan-severity="' . h($line['severity']) . '">
+            <li class="d-flex align-items-start" data-pg-mscan-line="' . h($line['id']) . '" data-pg-mscan-severity="' . h($line['severity']) . '">
+                <span class="pg-mscan-tick">' . $box . '</span>
+                <div class="pg-list-row flex-grow-1 min-w-0">
                 <span class="pg-icon-tile ' . h($face[1]) . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>
                 <div class="pg-list-row-main">
-                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($line['title']) . '</span><span class="pg-pill ' . h($face[1]) . '">' . h($face[0]) . '</span></div>' . $text
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title" id="' . h($title_id) . '">' . h($line['title']) . '</span><span class="pg-pill ' . h($face[1]) . '">' . h($face[0]) . '</span></div>' . $text
         . (($actions !== '') ? '
                     <div class="pg-list-row-actions flex-wrap">' . $actions . '</div>' : '') . $under . '
                 </div>
+                </div>
             </li>';
+}
+
+/**
+ * Does a line carry a tick box: a safe or asking fix the person may run,
+ * but Clean Up's delete, which is not run from here yet.
+ *
+ * @param array $line a line of pg_maintenance_scan_list() for one person
+ * @return bool
+ */
+function pg_maintenance_scan_tickable(array $line)
+{
+    return in_array($line['fix']['kind'], array('safe', 'asks'), true) && ($line['fix']['action'] !== 'clean_up');
+}
+
+/**
+ * The bar above the list: "4 selected", Select all, Select none and Fix the
+ * selected, off at 0. The words the client swaps are on the bar.
+ *
+ * @param int $ticked the boxes ticked when the list is drawn
+ * @return string HTML
+ */
+function pg_maintenance_scan_fix_bar_html($ticked)
+{
+    $ticked = (int) $ticked;
+
+    return '
+                <span class="d-flex flex-wrap align-items-center gap-3 ms-auto" id="pg_mscan_bar"'
+        . ' data-pg-count-text="' . h(lang('{var:1} selected')) . '" data-pg-fix-one="' . h(lang('Fix the selected one')) . '" data-pg-fix-many="' . h(lang('Fix the selected')) . '"'
+        . ' data-pg-word-fixing="' . h(lang('Fixing')) . '" data-pg-word-fixed="' . h(lang('Fixed')) . '" data-pg-word-failed="' . h(lang('Could not be fixed')) . '">
+                    <span class="pg-text-meta" id="pg_mscan_count">' . h(lang(array('string' => '{var:1} selected', 'vars' => $ticked))) . '</span>
+                    <button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-mscan-select="all">' . h(lang('Select all')) . '</button>
+                    <button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-mscan-select="none">' . h(lang('Select none')) . '</button>
+                    <button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" id="pg_mscan_fix"' . (($ticked === 0) ? ' disabled' : '') . '>'
+        . '<i class="bi bi-wrench-adjustable" aria-hidden="true"></i><span class="pg-btn-label">' . h(($ticked === 1) ? lang('Fix the selected one') : lang('Fix the selected')) . '</span></button>
+                </span>';
 }
 
 /**
@@ -451,17 +516,25 @@ function pg_maintenance_scan_problems_html(array $lines, array $findings, $scann
     }
 
     $rows = '';
+    $ticked = 0;
+    $boxes = 0;
 
     foreach ($lines as $line) {
         $rows .= pg_maintenance_scan_problem_row($line, $findings);
+
+        if (pg_maintenance_scan_tickable($line)) {
+            $boxes++;
+            $ticked += ($line['fix']['kind'] === 'safe') ? 1 : 0;
+        }
     }
 
     return '
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-                <span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">' . $seg . '</span>
+                <span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">' . $seg . '</span>' . (($boxes > 0) ? pg_maintenance_scan_fix_bar_html($ticked) : '') . '
             </div>
+            <div id="pg_mscan_result" role="status" aria-live="polite"></div>
             <ul class="list-unstyled mb-0" id="pg_mscan_rows">' . $rows . '
-            </ul>';
+            </ul>' . (($boxes > 0) && function_exists('pg_maintenance_scan_fix_confirm_html') ? pg_maintenance_scan_fix_confirm_html() : '');
 }
 
 /**

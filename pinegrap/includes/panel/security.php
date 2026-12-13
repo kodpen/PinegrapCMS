@@ -7,6 +7,9 @@
  *   maintenance_scan_step  Scan now: works on the joined scan for a few
  *                          seconds a request; the pane asks again until the
  *                          answer says done, then draws what it returns.
+ *   maintenance_scan_fix   Fix the selected: runs the fix of each ticked
+ *                          line, a few seconds a request; what it did not
+ *                          reach is answered "Not run yet" and sent again.
  *   security_scan_step     The Security Scan alone, a few seconds a request.
  *   security_scan_act      Quarantine, Restore, Ignore, Reopen or Turn it off
  *                          on one finding; answers with the pane's head and
@@ -155,5 +158,48 @@ function pg_panel_maintenance_scan_step($request, $action)
         'problems' => $view['problems'],
         'list'     => $view['list'],
         'faces'    => $view['faces'],
+    );
+}
+
+function pg_panel_maintenance_scan_fix($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    $user = pg_panel_security_scan_user();
+
+    // A fix changes files and records: a GET changes nothing.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
+
+    // The operator's next page must not queue behind the fixes.
+    session_write_close();
+
+    // The ticks come from the request alone, never from a stored state.
+    $run = pg_maintenance_scan_fix_run($request['ids'] ?? array(), $request['note'] ?? '', $user, PG_MAINTENANCE_SCAN_FIX_SECONDS);
+
+    if ($run['busy']) {
+        return array('status' => 'success', 'busy' => true, 'results' => array());
+    }
+
+    $view = pg_maintenance_scan_view((int) $user['role']);
+
+    return array(
+        'status'    => 'success',
+        'busy'      => false,
+        'results'   => $run['results'],
+        'counts'    => $run['counts'],
+        'unchecked' => $run['unchecked'],
+        'head'      => $view['head'],
+        'list'      => $view['list'],
+        'faces'     => $view['faces'],
     );
 }
