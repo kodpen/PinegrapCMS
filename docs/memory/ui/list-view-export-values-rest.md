@@ -10,7 +10,7 @@ module: list_view_export
 - `pg_list_table_when_cell()` types its moment itself, so every list printed whole that shows a moment with it (Visitor Reports, Campaign Profiles, Contact Groups, zones, boxes, 404 log, …) writes the moment without "by <user>".
 
 ## Which server lists are typed?
-- All Pages: Impact, Last Modified. All Users: Last Modified, Last Online ("[Never]" stays). All Contacts: Score, Last Modified; Hot Contacts: Score, Last visit.
+- All Pages: SEO (the score; not scored keeps "—"), Impact, Last Modified. All Users: Last Modified, Last Online ("[Never]" stays). All Contacts: Score, Last Modified; Hot Contacts: Score, Last visit.
 - Submitted Forms: Submitted, Last Modified, Helpful: Yes and No (none is an empty cell). Content Review: Review by (a date; with none the state's words stay), Last published, Views in 30 days.
 - Site Log: Time. Audit Trail: Date. Firewall log: Time (the first hit), Hits, Score.
 - Mail and SMS queues: Attempts, Created, Next attempt or sent (a moment; "On the next run" and "Expired" stay), #. Message sends: Date.

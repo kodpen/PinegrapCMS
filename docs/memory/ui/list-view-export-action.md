@@ -13,7 +13,7 @@ module: list_view_export
 ## What does the browser send?
 - `exportView()` posts a hidden multipart form (api.php reads multipart fields as the request) into a hidden iframe, so the list stays: `action=list_table_export`, `token`, `list`, `params` (JSON, the filters included), `search`, `sort`, `columns` (JSON, the shown keys in their shown order, `exportColumns()`), `selection` (the payload as JSON, or empty) and `title` (the table's `aria-label`, the sheet's name).
 - It drops the `pg_download` cookie, says "Preparing the Excel file…" in the foot's status and the live region, then polls the cookie every 400 ms: `pg_download_marker_hook()` sets it on the attachment answer, and the wait ends with "The Excel file is ready.".
-- A refusal is JSON loaded in the frame: its `message` goes to the foot's status line, as a failed batch does. The frame and form are removed a second after the end.
+- A refusal is JSON loaded in the frame: its `message` goes to the foot's status line, as a failed batch does. An empty answer (a PHP fatal) or an HTML page fails too (`exportFrameAnswer()`, #15319). The frame and form are removed a second after the end.
 
 ## What does the action do?
 - `pg_panel_list_table_export()` (`includes/panel/lists.php`, any_role + token, `write => false`): `validate_user()`, `validate_token()`, the list's definition, its source function as the gate (403 on null), `pg_list_table_apply_sort()` without keeping the sort.
