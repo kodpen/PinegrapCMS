@@ -50,6 +50,15 @@
 - integrations-census-today-2.md: Census (2026-11-17) of the outside services the product connects to today, the rest: mail, SMS, chat, accounts, files, analytics, maps, AI, and what the market's lists hold that is absent here
 - integrations-census-today.md: Census (2026-11-17) of the outside services the product connects to today, the selling side: how they were counted, payments, shipping, marketplaces, e-documents, how a new one is added
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
+- maintenance-scan-ms1.md: Plan maintenance-scan, step MS1 in detail: the module maintenance_scan, the problem lines built from checks, tools and findings, the joined run, the state row, the tests; no screen
+- maintenance-scan-ms2.md: Plan maintenance-scan, step MS2 in detail: the Site Settings category Maintenance scan, its head and Scan now, the Problems row read only, the Tools and Security Scan cards moved in
+- maintenance-scan-ms3.md: Plan maintenance-scan, step MS3 in detail: the tick boxes, Fix the selected, the confirm with its effects, the panel action that runs each ticked fix, results, refusals, tests
+- maintenance-scan-ms4.md: Plan maintenance-scan, step MS4 in detail: Clean Up shows its list and deletes inside the Tools row and the Problems line, clean_up.php becomes a redirect, what stays of the tool
+- maintenance-scan-ms5-ms6.md: Plan maintenance-scan, steps MS5 and MS6 in detail: the schedule and the report of a scheduled scan; then every maintenance line that still leaves the section, and the dashboard's links
+- maintenance-scan-problem-rule.md: Plan maintenance-scan, the rule every step keeps: what counts as a problem line (only what a check found wrong, never a tool with nothing wrong), its fields, its fix kind, what is one line
+- maintenance-scan-screens-rows.md: Plan maintenance-scan, the screen in words, part 2: a row at work and its result, the confirm, the Tools row with Clean Up in place, Quarantine and ignored, Schedule, the old places, the Turkish names
+- maintenance-scan-screens.md: Plan maintenance-scan, the screen in words, part 1: the pane, its head, the Problems row with its bar, its list rows, the tick boxes and each row's states; the markup each part is copied from
+- maintenance-scan.md: Plan (owner 2026-12-13): a Site Settings section "Maintenance scan" that runs the System Status checks, the maintenance tools and the Security Scan as one scan and fixes what is ticked; steps MS1-MS7
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
