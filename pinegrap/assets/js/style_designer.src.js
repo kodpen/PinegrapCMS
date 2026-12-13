@@ -96111,7 +96111,8 @@ const StyleDesigner = (function () {
         ready: false,
         warned: false,      // the modal is shown once per page, not once per beat
         notesAt: {},        // page_id => when a note was last written there
-        notesSeeded: false  // the first beat records, it does not fetch
+        notesSeeded: false, // the first beat records, it does not fetch
+        answered: false     // the first beat has had its answer
     };
 
     // One key per TAB. sessionStorage is per-tab by definition, which is
@@ -96155,6 +96156,7 @@ const StyleDesigner = (function () {
         };
         if (takeover === true) body.takeover = 1;
         return _pgApiPost('presence', body).then(function (res) {
+            _collab.answered = true;
             if (!res || res.status !== 'success') return null;
             _collab.ready = !!res.ready;
             if (!_collab.ready) return null;           // schema not upgraded — feature absent
@@ -96166,7 +96168,7 @@ const StyleDesigner = (function () {
             _collabSyncNotes(res.notes);
             if (typeof res.proto_comments === 'number' && (res.proto_comments > 0 || _sdPartLoaded('comments')) && _sdPartUrls('comments')) _sdPartCall('comments', 'beat', [res.proto_comments]).catch(function () { /* the next beat asks again */ });
             return res;
-        }).catch(function () { return null; });
+        }).catch(function () { _collab.answered = true; return null; });
     }
 
     function _collabStart() {
@@ -106792,6 +106794,10 @@ const StyleDesigner = (function () {
                 return p ? { key: p.key, page_id: p.page_id || 0, page_name: p.page_name || '' } : null;
             },
             mayEdit: function () { return !!_collab.mayEdit; },
+            // The page lock's first answer has come (or the feature is
+            // absent), and whether another person's editor holds the page.
+            lockKnown: function () { return !!_collab.answered; },
+            heldElsewhere: function () { return !_collab.mayEdit && !!_collab.holder && !_collabHolderIsMe(_collab.holder); },
             full: function () { return _sdAccess() === 'full'; },
             // A saved page this editor has a tab for comes to the front;
             // false when it has none (a page of another design).
