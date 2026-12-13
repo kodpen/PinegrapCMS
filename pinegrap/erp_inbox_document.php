@@ -385,6 +385,10 @@ if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
     $output_workspace_button = ws_record_button($user, 'edoc', (int) $id, lang('Incoming e-invoice') . ' ' . $row['gib_number']);
 }
 
+// The record this screen shows, named to the top bar's "Ask the assistant".
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_subject('edoc', $id);
+
 echo
 pg_page_shell([
         'title' => lang('Incoming e-invoice'),

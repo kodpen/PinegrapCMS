@@ -412,6 +412,10 @@ if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
     $output_workspace_button = ws_record_button($user, 'receipt', (int) $cash_id, $title . ' #' . $cash_id);
 }
 
+// The record this screen shows, named to the top bar's "Ask the assistant".
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_subject('receipt', $cash_id);
+
 echo
 pg_page_shell([
     'title' => $title,

@@ -257,6 +257,10 @@ if (!$_POST) {
     // before the save bar, so the form opens with a hidden nameless submit:
     // it reaches the save branch (the final else, which reads no button
     // name), as on Edit User.
+    // The record this screen shows, named to the top bar's "Ask the assistant".
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_subject('contact', $id);
+
     print
     pg_page_shell(
         array(

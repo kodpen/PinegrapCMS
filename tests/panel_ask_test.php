@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 
 function test_panel_ask_bundles()
 {
@@ -147,7 +148,7 @@ function test_panel_ask_action_gate()
 	$body = implode('', array_slice($lines, $handler->getStartLine() - 1, $handler->getEndLine() - $handler->getStartLine() + 1));
 
 	pg_assert_true(strpos($body, 'respond(panel_login_refusal());') < strpos($body, 'validate_token();'), 'the session, then the token');
-	pg_assert_true(strpos($body, 'validate_token();') < strpos($body, 'pg_panel_ask_open($user)'), 'the token before anything is read');
+	pg_assert_true(strpos($body, 'validate_token();') < strpos($body, 'pg_panel_ask_open($user, '), 'the token before anything is read');
 
 	$open = new ReflectionFunction('pg_panel_ask_open');
 	$lines = file($open->getFileName());
@@ -172,7 +173,8 @@ function test_panel_ask_drawer_script()
 	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
 
 	// Asked on the first show only; polled only while open.
-	pg_assert_contains('pgAskTalk.send({action: "ask_assistant_open"})', $drawer, 'one action');
+	pg_assert_contains('pgAskTalk.send(opening()).done(', $drawer, 'one action');
+	pg_assert_contains('var request = {action: "ask_assistant_open"};', $drawer, 'ask_assistant_open');
 	pg_assert_contains('if (state === null || state === "failed") {', $drawer, 'only before it is drawn');
 	pg_assert_contains("pgUI.drawer.on(drawer, \"hidden\", function () {\n            if (talk) {\n                talk.pause();", $drawer, 'closing stops the timer');
 	pg_assert_contains("} else if (talk) {\n                talk.resume();", $drawer, 'opening reads the talk again');
@@ -183,4 +185,197 @@ function test_panel_ask_drawer_script()
 
 	pg_assert_contains("if (!live) {\n                return;\n            }", $talk, 'a paused box polls nothing');
 	pg_assert_contains('if ((talk === asked) && !timer && live) {', $talk, 'nor sets its timer again');
+}
+
+/**
+ * The record kinds of ws_ref_types() no panel screen names, each with why.
+ */
+function panel_ask_test_kinds_left_out()
+{
+	return array(
+		'file'    => 'no screen of its own in the panel',
+		'task'    => 'a kind of the Workspace, asked in the Workspace',
+		'plan'    => 'a kind of the Workspace, asked in the Workspace',
+		'channel' => 'a kind of the Workspace, asked in the Workspace',
+	);
+}
+
+// A Workspace member holding every right a tag asks.
+function panel_ask_test_viewer($rights = true)
+{
+	$viewer = array('id' => 1, 'role' => 3, 'member' => true);
+
+	foreach (array('ecommerce', 'contacts', 'users', 'erp', 'erp_cash', 'forms', 'calendars') as $right) {
+		$viewer[$right] = $rights;
+	}
+
+	return $viewer;
+}
+
+function test_panel_ask_every_record_kind_is_named_or_left_out()
+{
+	$kinds = pg_panel_ask_kinds();
+	$out = panel_ask_test_kinds_left_out();
+
+	foreach (ws_ref_types(panel_ask_test_viewer()) as $kind => $type) {
+		pg_assert_true(isset($kinds[$kind]) !== isset($out[$kind]), $kind . ': named by a screen (pg_panel_ask_kinds()) or left out with its reason (panel_ask_test_kinds_left_out()), not both');
+
+		if (isset($kinds[$kind])) {
+			pg_assert_true(!empty($type['record']), $kind . ': a screen names a record kind only');
+		}
+	}
+
+	foreach ($kinds as $kind => $screen) {
+		pg_assert_true(isset(ws_ref_types(panel_ask_test_viewer())[$kind]), $kind . ' is a kind of ws_ref_types()');
+
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$call = strpos($source, "pg_panel_ask_subject('" . $kind . "', ");
+		$shell = ($call === false) ? false : strpos($source, 'pg_page_shell(', $call);
+
+		pg_assert_true($call !== false, $screen . ' names its ' . $kind);
+		pg_assert_true($call === false || strpos($source, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');") < $call, $screen . ' loads the module first');
+		pg_assert_true(($shell !== false) || ($screen === 'edit_product.php' && strpos($source, 'pg_pb_render_product_screen(', $call) !== false), $screen . ' names it before the header is printed');
+	}
+
+	pg_assert_same(false, strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/add_product.php'), 'pg_panel_ask_subject('), 'a new product names nothing');
+}
+
+function test_panel_ask_subject_pair()
+{
+	pg_assert_same(array('kind' => 'order', 'id' => 1042), pg_panel_ask_subject_of('order', '1042'), 'a record kind and its id');
+	pg_assert_same(null, pg_panel_ask_subject_of('product', 0), 'a record not yet saved names nothing');
+	pg_assert_same(null, pg_panel_ask_subject_of('product', ''), 'nor an empty id');
+	pg_assert_same(null, pg_panel_ask_subject_of('order', '12abc'), 'nor a mangled one');
+	pg_assert_same(null, pg_panel_ask_subject_of('order', array(5)), 'nor a list');
+	pg_assert_same(null, pg_panel_ask_subject_of('task', 5), 'a Workspace kind is asked in the Workspace');
+	pg_assert_same(null, pg_panel_ask_subject_of('file', 5), 'a file has no screen');
+	pg_assert_same(null, pg_panel_ask_subject_of(array('order'), 5), 'nor a kind sent as a list');
+
+	pg_panel_ask_subject('product', 0);
+	pg_assert_same(false, strpos(pg_panel_ask_button(), 'data-pg-ask-'), 'a new record\'s screen puts nothing on the button');
+
+	pg_panel_ask_subject('order', 1042);
+	pg_assert_contains('aria-haspopup="dialog" data-pg-ask-kind="order" data-pg-ask-id="1042">', pg_panel_ask_button(), 'the pair on the button, nothing else');
+
+	pg_panel_ask_subject('task', 3);
+	pg_assert_same(null, pg_panel_ask_subject_pair(), 'another kind names nothing');
+	pg_assert_same('', pg_panel_ask_subject_attributes(null), 'and adds no attribute');
+}
+
+function test_panel_ask_about_only_what_the_person_may_open()
+{
+	$resolved = array('order:1042' => array('type' => 'order', 'id' => 1042, 'label' => 'Order #1042', 'known' => true, 'icon' => 'bi-bag-check'));
+	$about = pg_panel_ask_about(ws_ref_types(panel_ask_test_viewer()), 'order', 1042, $resolved);
+
+	pg_assert_same('<#order:1042>', $about['tag'] ?? null, 'the tag is what a line carries');
+	pg_assert_same('About: Order #1042', $about['text'] ?? null, 'the chip\'s text');
+	pg_assert_same('bi-bag-check', $about['icon'] ?? null, 'the kind\'s icon');
+	pg_assert_same('Remove', $about['remove'] ?? null, 'its close button');
+	pg_assert_same('The assistant reads what is saved, not what you are typing.', $about['note'] ?? null, 'the quiet line');
+	$keys = array_keys((array) $about);
+	sort($keys);
+	pg_assert_same(array('icon', 'id', 'kind', 'label', 'note', 'remove', 'tag', 'text'), $keys, 'nothing of the record but its label');
+
+	// View Order opened by a person without the store's right: no order tag
+	// is theirs, so no chip and no tag, whatever the screen named.
+	pg_assert_same(null, pg_panel_ask_about(ws_ref_types(panel_ask_test_viewer(false)), 'order', 1042, $resolved), 'no store right, no chip');
+	pg_assert_same(null, pg_panel_ask_about(ws_ref_types(panel_ask_test_viewer()), 'order', 1042, array('order:1042' => array('label' => 'Order', 'known' => false))), 'a record they may not open');
+	pg_assert_same(null, pg_panel_ask_about(ws_ref_types(panel_ask_test_viewer()), 'order', 1042, array('order:1042' => array('label' => 'Order #1042', 'known' => true, 'gone' => true))), 'a deleted record');
+	pg_assert_same(null, pg_panel_ask_about(ws_ref_types(panel_ask_test_viewer()), 'order', 1042, array()), 'a record not resolved');
+	pg_assert_same(null, pg_panel_ask_about(ws_ref_types(panel_ask_test_viewer()), 'order', 0, $resolved), 'a new record');
+
+	$open = new ReflectionFunction('pg_panel_ask_open');
+	$lines = file($open->getFileName());
+	$body = implode('', array_slice($lines, $open->getStartLine() - 1, $open->getEndLine() - $open->getStartLine() + 1));
+
+	pg_assert_contains('ws_refs_resolve($viewer, array(array(\'sigil\' => \'#\', \'type\' => $pair[\'kind\'], \'id\' => $pair[\'id\'])))', $body, 'resolved for the asker, with their rights');
+	pg_assert_contains('isset($types[$pair[\'kind\']])', $body, 'only a kind the asker may tag is resolved');
+}
+
+function test_panel_ask_only_the_tag_leaves_the_screen()
+{
+	// The action reads the kind and the id of the request, nothing else.
+	if (!defined('PG_PANEL_ACTIONS')) {
+		define('PG_PANEL_ACTIONS', true);
+	}
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/dashboard.php');
+
+	foreach (array('pg_panel_ask_assistant_open', 'pg_panel_ask_open', 'pg_panel_ask_about') as $name) {
+		$function = new ReflectionFunction($name);
+		$lines = file($function->getFileName());
+		$body = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+		preg_match_all('/\$request\[\'([a-z_]+)\'\]/', $body, $keys);
+		pg_assert_same(array(), array_values(array_diff(array_unique($keys[1]), array('kind', 'id'))), $name . ' reads only the kind and the id of the request');
+		pg_assert_same(0, preg_match('/\$_(GET|POST|REQUEST|SERVER|COOKIE)\b/', $body), $name . ' reads nothing else of the request');
+	}
+
+	// The drawer script sends the button's two attributes and nothing of the
+	// screen: no field, no form, no address, no markup.
+	$drawer = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_drawer.js');
+
+	preg_match_all('/request\.([a-z_]+) =/', $drawer, $keys);
+	pg_assert_same(array('kind', 'id'), array_values(array_unique($keys[1])), 'the request carries the kind and the id');
+	pg_assert_same(0, preg_match('/\.value\b|FormData|serialize|document\.forms|location\.|innerHTML|outerHTML|innerText|querySelectorAll/', $drawer), 'the drawer script reads no field, form, address or markup of the screen');
+
+	// The talk sends the person's words and, while the chip shows, the tag.
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
+
+	pg_assert_contains('body: option.prefix + (carry ? subject.tag + " " : "") + text}', $talk, 'the assistant\'s tag, the record\'s tag once, the words');
+	pg_assert_same(0, preg_match('/document\.forms|location\.search|FormData|serialize/', $talk), 'the talk reads nothing of the screen');
+}
+
+function test_panel_ask_talk_remembers_the_record()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgaskrec');
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js') . <<<'JS'
+
+var T = window.pgAskTalk;
+var options = [{key: 'ai', channel_id: 3, prefix: '@ai '}];
+var now = 1800000000000;
+var base = {key: 'ai', channel_id: 3, root: 40, ids: [40], at: now - 1000, sent: now - 1000};
+var talk = Object.assign({subject: 'order:1042'}, base);
+process.stdout.write(JSON.stringify({
+  kept: T.pack(talk).subject,
+  back: T.unpack(JSON.parse(JSON.stringify(T.pack(talk))), now, options).talk.subject,
+  plain: Object.keys(T.pack(base)).indexOf('subject'),
+  junk: T.unpack(Object.assign({subject: 'order:1042 <b>'}, base), now, options).talk.subject,
+  none: T.unpack(base, now, options).talk.subject,
+  own: [T.ownText('@ai <#order:1042> Where is it?', '@ai '), T.ownText('@ai Where is it?', '@ai '), T.ownText('<#order:1042> mine', '@ai ')]
+}));
+JS
+	);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	$result = json_decode(implode("\n", $out), true);
+
+	pg_assert_same('order:1042', $result['kept'], 'the kept talk remembers the record named last');
+	pg_assert_same('order:1042', $result['back'], 'and reads it back');
+	pg_assert_same(-1, $result['plain'], 'a talk about no record keeps the card\'s shape');
+	pg_assert_same('', $result['junk'], 'a mangled value is no record');
+	pg_assert_same('', $result['none'], 'a talk kept before is about none');
+	pg_assert_same(array('Where is it?', 'Where is it?', '<#order:1042> mine'), $result['own'], 'the person sees their own words, without the tags the drawer added');
+
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
+
+	pg_assert_contains("fresh.addEventListener(\"click\", function () {\n            removed = false;\n            forget();", $talk, '"New chat" forgets the record: the chip is back');
+	pg_assert_contains("if (carry) {\n                    talk.subject = subjectKey;\n                }", $talk, 'a line that carried the tag makes the talk about the record');
+	pg_assert_contains('return Math.max(0, option.max - (subjectOn() ? subject.tag.length + 1 : 0));', $talk, 'the field\'s limit is lessened by the tag');
+	pg_assert_contains('var subject = (data.about && data.about.tag', $talk, 'only the drawer\'s answer carries a record; the card\'s has none');
 }

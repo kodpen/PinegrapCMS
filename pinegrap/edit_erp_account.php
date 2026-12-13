@@ -207,6 +207,10 @@ if (!$_POST) {
     $show_purchase_orders = $can_order || ($purchase_orders_on
         && ((int) db_value("SELECT COUNT(*) FROM erp_purchase_orders WHERE account_id = '" . (int) $account_id . "'") > 0));
 
+    // The record this screen shows, named to the top bar's "Ask the assistant".
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_subject('erp_account', $account_id);
+
     echo
     pg_page_shell([
         'title' => lang('Edit Account'),

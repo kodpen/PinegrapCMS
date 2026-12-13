@@ -316,7 +316,8 @@ function pg_panel_ask_agents()
 /**
  * The top bar's button, a navbar-nav list printed just before the bell's.
  * Below 576 px it is hidden (backend.src.css) and the account menu's item
- * (pg_panel_ask_menu_row()) opens the same drawer.
+ * (pg_panel_ask_menu_row()) opens the same drawer. It carries the record the
+ * screen named (pg_panel_ask_subject()), which the drawer script reads.
  *
  * @return string HTML
  */
@@ -327,7 +328,7 @@ function pg_panel_ask_button()
     return '
                 <ul class="navbar-nav pg-ask-nav">
                     <li class="nav-item no-popover" title="' . $label . '">
-                        <button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" data-bs-toggle="drawer" data-bs-target="#ask_assistant" aria-controls="ask_assistant" aria-haspopup="dialog">
+                        <button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" data-bs-toggle="drawer" data-bs-target="#ask_assistant" aria-controls="ask_assistant" aria-haspopup="dialog"' . pg_panel_ask_subject_attributes(pg_panel_ask_subject_pair()) . '>
                             <span class="visually-hidden">' . $label . '</span>
                             <span class="bi bi-stars" aria-hidden="true"></span>
                         </button>
@@ -380,10 +381,17 @@ function pg_panel_ask_drawer()
  * the same chat the dashboard's Assistant card gets, for the person signed
  * in, under the card's gate.
  *
- * @param array $user validate_user()
+ * The record the screen named comes as its kind and id alone; it is
+ * resolved for the asker (pg_panel_ask_about()) and answered as about, or
+ * not at all when the person may not open it. Nothing is asked about a
+ * record while there is nobody to ask.
+ *
+ * @param array  $user validate_user()
+ * @param string $kind the record's kind (data-pg-ask-kind), '' for none
+ * @param int    $id   its id (data-pg-ask-id)
  * @return array a respond() answer
  */
-function pg_panel_ask_open($user)
+function pg_panel_ask_open($user, $kind = '', $id = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
@@ -394,14 +402,162 @@ function pg_panel_ask_open($user)
     $viewer = ws_viewer($user);
     $assistants = ws_assistants();
     $channels = pg_dashboard_v2_ai_channels($viewer);
+    $chat = pg_dashboard_v2_ai_chat(
+        pg_dashboard_v2_ai_chat_options($assistants, $channels, pg_dashboard_v2_ai_chat_askable($assistants, $channels), defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000),
+        pg_dashboard_v2_ai_chat_store(defined('PATH') ? PATH : '/', (int) $user['id'])
+    );
+    $data = array('chat' => $chat);
+    $pair = pg_panel_ask_subject_of($kind, $id);
+
+    if ($pair && !empty($chat['options'])) {
+        $types = ws_ref_types($viewer);
+        $resolved = isset($types[$pair['kind']])
+            ? ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => $pair['kind'], 'id' => $pair['id'])))
+            : array();
+        $about = pg_panel_ask_about($types, $pair['kind'], $pair['id'], $resolved);
+
+        if ($about) {
+            $data['about'] = $about;
+        }
+    }
+
+    return array('status' => 'success', 'data' => $data);
+}
+
+/**
+ * The record kinds a panel screen names to the drawer, each with the screen
+ * that names it: the screen its tag opens (ws_refs_resolve()), and for a
+ * page the panel's editor of it. A file (no screen of its own in the panel)
+ * and the Workspace's own kinds (asked in the Workspace) are not here;
+ * tests/panel_ask_test.php holds those with their reasons. Pure.
+ *
+ * @return array kind => screen file
+ */
+function pg_panel_ask_kinds()
+{
+    return array(
+        'order'          => 'view_order.php',
+        'product'        => 'edit_product.php',
+        'product_group'  => 'edit_product_group.php',
+        'offer'          => 'edit_offer.php',
+        'cart_quote'     => 'view_cart_quotes.php',
+        'contact'        => 'edit_contact.php',
+        'user_account'   => 'edit_user.php',
+        'erp_account'    => 'edit_erp_account.php',
+        'invoice'        => 'edit_erp_invoice.php',
+        'waybill'        => 'edit_erp_waybill.php',
+        'receipt'        => 'erp_receipt.php',
+        'edoc'           => 'erp_inbox_document.php',
+        'erp_quote'      => 'edit_erp_quote.php',
+        'form'           => 'edit_submitted_form.php',
+        'calendar_event' => 'edit_calendar_event.php',
+        'booking'        => 'edit_booking.php',
+        'page'           => 'edit_page.php',
+    );
+}
+
+/**
+ * A kind and an id as a record a screen may name, or null: a kind of
+ * pg_panel_ask_kinds() and an id above 0 (a record not yet saved has none).
+ * Pure.
+ *
+ * @param mixed $kind
+ * @param mixed $id
+ * @return array|null kind, id
+ */
+function pg_panel_ask_subject_of($kind, $id)
+{
+    if (!is_string($kind) || !isset(pg_panel_ask_kinds()[$kind]) || !is_scalar($id) || !preg_match('/^[1-9][0-9]{0,9}$/', (string) $id)) {
+        return null;
+    }
+
+    return array('kind' => $kind, 'id' => (int) $id);
+}
+
+/**
+ * Names the record a screen shows, called before pg_page_shell() prints the
+ * header: the top bar's button then carries its kind and id, and nothing
+ * else of the screen. Another kind, or an id of 0, names nothing.
+ *
+ * @param string $kind a key of pg_panel_ask_kinds()
+ * @param int    $id
+ * @return void
+ */
+function pg_panel_ask_subject($kind, $id)
+{
+    pg_panel_ask_subject_pair(pg_panel_ask_subject_of($kind, $id), true);
+}
+
+/**
+ * The record this request's screen named, or null; with $set, it is
+ * replaced by $pair first.
+ *
+ * @param array|null $pair pg_panel_ask_subject_of()
+ * @param bool       $set
+ * @return array|null kind, id
+ */
+function pg_panel_ask_subject_pair($pair = null, $set = false)
+{
+    static $named = null;
+
+    if ($set) {
+        $named = $pair;
+    }
+
+    return $named;
+}
+
+/**
+ * The button's attributes for a named record, '' for none. Pure.
+ *
+ * @param array|null $pair pg_panel_ask_subject_of()
+ * @return string HTML
+ */
+function pg_panel_ask_subject_attributes($pair)
+{
+    if (!$pair) {
+        return '';
+    }
+
+    return ' data-pg-ask-kind="' . h($pair['kind']) . '" data-pg-ask-id="' . (int) $pair['id'] . '"';
+}
+
+/**
+ * What the drawer shows of the record a screen named, or null when it shows
+ * nothing: the kind must be one the person may tag (ws_ref_types()) and the
+ * record one ws_refs_resolve() resolved for them, still there. The tag is all
+ * a line carries of it. Pure.
+ *
+ * @param array $types    ws_ref_types() of the asker
+ * @param string $kind
+ * @param int    $id
+ * @param array  $resolved ws_refs_resolve() of the asker for that tag
+ * @return array|null kind, id, tag, label, text, icon, note, remove
+ */
+function pg_panel_ask_about($types, $kind, $id, $resolved)
+{
+    $pair = pg_panel_ask_subject_of($kind, $id);
+
+    if (!$pair || empty($types[$pair['kind']]['record'])) {
+        return null;
+    }
+
+    $row = $resolved[$pair['kind'] . ':' . $pair['id']] ?? null;
+
+    if (!is_array($row) || empty($row['known']) || !empty($row['gone']) || (trim((string) ($row['label'] ?? '')) === '')) {
+        return null;
+    }
+
+    $label = trim((string) $row['label']);
 
     return array(
-        'status' => 'success',
-        'data'   => array(
-            'chat' => pg_dashboard_v2_ai_chat(
-                pg_dashboard_v2_ai_chat_options($assistants, $channels, pg_dashboard_v2_ai_chat_askable($assistants, $channels), defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000),
-                pg_dashboard_v2_ai_chat_store(defined('PATH') ? PATH : '/', (int) $user['id'])
-            ),
-        ),
+        'kind'   => $pair['kind'],
+        'id'     => $pair['id'],
+        'tag'    => '<#' . $pair['kind'] . ':' . $pair['id'] . '>',
+        'label'  => $label,
+        'text'   => lang(array('string' => 'About: {var:1}', 'vars' => $label)),
+        'icon'   => (string) ($types[$pair['kind']]['icon'] ?? ''),
+        'note'   => lang('The assistant reads what is saved, not what you are typing.'),
+        'remove' => lang('Remove'),
     );
 }

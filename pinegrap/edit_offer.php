@@ -196,6 +196,10 @@ if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
     $output_workspace_button = ws_record_button($user, 'offer', $offer_id, (string) db_value("SELECT code FROM offers WHERE id = '" . (int) $offer_id . "'"), 'btn btn-sm btn-outline theme-secondary');
 }
 
+// The record this screen shows, named to the top bar's "Ask the assistant".
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_subject('offer', $offer_id);
+
 echo pg_page_shell(array(
     'title'               => $heading,
     'extra classes'       => 'products',

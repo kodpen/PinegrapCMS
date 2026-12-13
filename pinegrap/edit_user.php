@@ -1209,6 +1209,10 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'user_account', (int) $_GET['id'], (string) $username, 'btn btn-sm btn-outline theme-secondary rounded-pill px-5');
     }
 
+    // The record this screen shows, named to the top bar's "Ask the assistant".
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_subject('user_account', $_GET['id'] ?? 0);
+
     $output_page_shell =
     pg_page_shell(
         array(
