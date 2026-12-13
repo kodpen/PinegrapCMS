@@ -234,6 +234,20 @@ function ws_channel_agents_addable($agents, $in)
 }
 
 /**
+ * Whether the viewer may add a new agent to the channel: they may post
+ * there, and in a private channel or a discussion of one they manage it
+ * (ws_channel_agent_enter_problem()). The panel and the API read it.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @return bool
+ */
+function ws_channel_agents_can_add($viewer, $channel)
+{
+    return (ws_channel_agent_add_problem($viewer, $channel) === '') && (ws_channel_agent_enter_problem($viewer, $channel, null) === '');
+}
+
+/**
  * What the settings section needs about one channel.
  *
  * @param array $viewer
@@ -280,7 +294,7 @@ function ws_channel_agents_panel_state($viewer, $channel)
         // A new agent: in a private channel, and in a discussion of one,
         // only from its manager (ws_channel_agent_enter_problem()), so
         // nobody else is offered the list.
-        'can_add'  => $can_edit && (ws_channel_agent_enter_problem($viewer, $channel, null) === ''),
+        'can_add'  => $can_edit && ws_channel_agents_can_add($viewer, $channel),
         'can_tier' => ws_can_manage_channel($viewer, $channel),
     );
 }
