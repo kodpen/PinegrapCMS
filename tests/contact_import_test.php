@@ -173,3 +173,19 @@ function test_contact_import_list_opt_outs_kept()
 	pg_assert_same(array(), pg_contact_import_list_opt_outs(array(8), array()), 'no list left');
 	pg_assert_same(array(8), pg_contact_import_list_opt_outs(array('8'), array('8', '8')), 'ids as strings, once');
 }
+
+// Import Users makes a new contact for each account and puts it into the
+// groups ticked for the contact: a mailing list its address left stays left,
+// as on Import Contacts, or the new contact (no opt_in row, read as
+// subscribed) got the list's mail again.
+function test_user_import_list_opt_outs_kept()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
+	$join = strpos($source, 'foreach ($contact_groups_for_contact as $contact_group)');
+	$keep = strpos($source, 'pg_contact_import_keep_list_opt_outs(');
+	pg_assert_true($join !== false, 'the user importer puts the contact into its groups');
+	pg_assert_true(($keep !== false) && ($keep > $join), 'the user importer keeps the lists the address left, after the joins');
+
+	$contacts = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	pg_assert_contains('pg_contact_import_list_opt_outs(', $contacts, 'the shared writer picks the left lists with the pure rule');
+}

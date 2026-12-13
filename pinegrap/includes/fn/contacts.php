@@ -547,6 +547,40 @@ function pg_contact_import_list_opt_outs(array $imported_group_ids, array $left_
 }
 
 /**
+ * Writes an opt_in row of 0 for each group an imported contact was just
+ * put into that another contact with its address left
+ * (pg_contact_import_list_opt_outs()). Used by Import Users, whose new
+ * contact has no opt_in rows.
+ *
+ * @param int    $contact_id    the new contact
+ * @param string $email_address its address
+ * @param array  $group_ids     the groups it was put into
+ * @return void
+ */
+function pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array $group_ids)
+{
+    $contact_id = (int) $contact_id;
+    $email_address = trim((string) $email_address);
+
+    if (($contact_id <= 0) || ($email_address === '') || !$group_ids) {
+        return;
+    }
+
+    $left_group_ids = array_column((array) db_items(
+        "SELECT DISTINCT opt_in.contact_group_id
+        FROM opt_in
+        INNER JOIN contacts ON contacts.id = opt_in.contact_id
+        WHERE
+            (contacts.email_address = '" . e($email_address) . "')
+            AND (contacts.id != '" . $contact_id . "')
+            AND (opt_in.opt_in = 0)"), 'contact_group_id');
+
+    foreach (pg_contact_import_list_opt_outs($group_ids, $left_group_ids) as $left_group_id) {
+        db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (?, ?, '0')", array((string) $contact_id, (string) $left_group_id)) or output_error('Query failed.');
+    }
+}
+
+/**
  * Which of the merge's optional columns this site's contacts table has.
  *
  * @return array  column => bool
@@ -2191,6 +2225,22 @@ function pg_contact_group_reference_columns()
 }
 
 /**
+ * The columns that name a contact group only in rows of one kind: a
+ * "joined a contact group" campaign profile and an offer's "The customer is
+ * in the contact group" condition. 0 there is no group: the profile hears
+ * no join and the condition is never met. Pure.
+ *
+ * @return array[] table, column, kind_column, kind
+ */
+function pg_contact_group_kind_reference_rows()
+{
+    return array(
+        array('table' => 'email_campaign_profiles', 'column' => 'action_item_id', 'kind_column' => 'action', 'kind' => 'contact_group_joined'),
+        array('table' => 'offer_conditions', 'column' => 'int_value', 'kind_column' => 'type', 'kind' => 'contact group'),
+    );
+}
+
+/**
  * Sets every reference to a deleted contact group back to none. Left in
  * place, sign-ups and purchases were linked to an id no group has, and a
  * server that hands the freed id to the next group (InnoDB before MySQL 8)
@@ -2212,6 +2262,18 @@ function pg_contact_group_release_references($id)
             if (db_q('UPDATE `' . $table . '` SET `' . $column . '` = 0 WHERE `' . $column . '` = ?', array($id)) === false) {
                 return false;
             }
+        }
+    }
+
+    // The campaign profiles and offer conditions that name it by their kind;
+    // a table an older site has not created yet is skipped.
+    foreach (pg_contact_group_kind_reference_rows() as $row) {
+        if (!pg_schema_has($row['table'])) {
+            continue;
+        }
+
+        if (db_q('UPDATE `' . $row['table'] . '` SET `' . $row['column'] . '` = 0 WHERE (`' . $row['column'] . '` = ?) AND (`' . $row['kind_column'] . '` = ?)', array($id, $row['kind'])) === false) {
+            return false;
         }
     }
 

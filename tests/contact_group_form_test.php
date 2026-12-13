@@ -208,3 +208,19 @@ function test_contact_group_references_cover_the_schema()
 	pg_assert_contains('pg_contact_group_release_references($id)', $edit, 'the screen clears them on delete');
 	pg_assert_contains('pg_contact_group_release_references($id)', $api, 'the API clears them on delete');
 }
+
+// The rows that name a group only by their kind: a "joined a contact group"
+// campaign profile (action_item_id) and an offer's "The customer is in the
+// contact group" condition (int_value). Left on a deleted group's id, a
+// server that hands the id to the next group gave that group the old one's
+// welcome mail and discount.
+function test_contact_group_kind_references_released()
+{
+	$rows = pg_contact_group_kind_reference_rows();
+	pg_assert_same(array('table' => 'email_campaign_profiles', 'column' => 'action_item_id', 'kind_column' => 'action', 'kind' => 'contact_group_joined'), $rows[0], 'the joined-a-group profile');
+	pg_assert_same(array('table' => 'offer_conditions', 'column' => 'int_value', 'kind_column' => 'type', 'kind' => 'contact group'), $rows[1], 'the offer group condition');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	preg_match('/^function pg_contact_group_release_references\(.*?^\}/ms', $source, $match);
+	pg_assert_contains('pg_contact_group_kind_reference_rows()', $match[0] ?? '', 'the delete releases them');
+}

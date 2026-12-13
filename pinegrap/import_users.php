@@ -1005,6 +1005,9 @@ if (!$_POST) {
                     '" . $contact_group['id'] . "')");
         }
 
+        // A mailing list the address left stays left for the new contact.
+        pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array_column($contact_groups_for_contact, 'id'));
+
         // If the user checked to notify the user, then send email to user.
         if (($_POST['notify_user'] ?? '') == 1) {
             $login = '';
