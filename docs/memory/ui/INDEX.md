@@ -976,6 +976,7 @@
 - settings-mail.md: Site Settings › E-mail as a whole (plan mail-settings-one, EM1 to EM6): the two tabs, what each holds, the architect's eight answers, the approved drawing, which file holds each part [decision: decisions-made-panel-14.md]
 - settings-maintenance-cron.md: Site Settings › Updates and maintenance, the Scheduled jobs row opened: the general job's command line, one row a job with its switch, a numbered steps drawer a job
 - settings-maintenance-open-rows.md: Updates and maintenance, the rows but Scheduled jobs opened (SM3): pg-switch rows, channel and Sensitivity as pg-seg, group labels, thresholds two a row, Move files, radio ids
+- settings-maintenance-scan.md: Maintenance scan model (Site Settings "Maintenance scan"): problem lines from checks, tools and findings, the fix-kind map, the joined run, the config_text row maintenance_scan
 - settings-maintenance-tools-after-job.md: After a job the Tools row is read again (pgSettingsModal.refresh()) and shows fresh facts; not with an unsaved change; a Fix that worked answers in the dialog's toast
 - settings-maintenance-tools.md: The maintenance tools as one list read by the old System Status widget, Site Settings' Tools row and the new dashboard card's Fix and Tools link; who may press what, the ids [decision: decisions-made-product-228.md]
 - settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the rows in order, each row's line and pill, the Sales watch card of its own, what stayed (ids, names, the save) [decision: here]

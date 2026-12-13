@@ -350,6 +350,7 @@ description: Generated from the module field of the memory files: each includes/
 - `mailchimp_settings`: [[connections-mailchimp-page]]
 - `mailchimp_sync`: [[mailchimp-sync-lists-and-orders]]
 - `maintenance_cron_list`: [[maintenance-cron-list-hunt]], [[settings-maintenance-cron]]
+- `maintenance_scan`: [[settings-maintenance-scan]]
 - `maintenance_settings_fold`: [[settings-folds-hunt-2]], [[settings-maintenance]]
 - `maintenance_settings_open`: [[settings-maintenance-open-rows]]
 - `maintenance_tools`: [[maintenance-tools-hunt]], [[settings-maintenance-tools]], [[settings-maintenance-tools-after-job]]
