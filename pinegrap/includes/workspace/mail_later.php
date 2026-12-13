@@ -381,6 +381,11 @@ function ws_mail_later_send_now($viewer, $item_id)
 
     $state = ws_mail_later_release($item);
 
+    // Remind me if no answer comes counts from now, not from its old time.
+    if (($state !== '') && function_exists('ws_mail_no_answer_sent_now')) {
+        ws_mail_no_answer_sent_now($item, time());
+    }
+
     return ($state === '')
         ? array('ok' => false, 'error' => lang('This e-mail no longer waits to be sent.'), 'state' => '')
         : array('ok' => true, 'error' => '', 'state' => $state);

@@ -422,6 +422,44 @@ function ws_mail_no_answer_due($days, $send_at, $now)
 }
 
 /**
+ * A no-answer reminder's due time once its mail, set to leave later, is
+ * sent now: the days counted from now instead of from the time it was set
+ * to leave. A time already passed changes nothing. Pure.
+ *
+ * @param int $due     the reminder's due_at
+ * @param int $send_at the time the mail was set to leave
+ * @param int $now
+ * @return int
+ */
+function ws_mail_no_answer_due_now($due, $send_at, $now)
+{
+    return (int) $due - max(0, (int) $send_at - (int) $now);
+}
+
+/**
+ * Send now on a mail set for later: the no-answer reminders waiting on it
+ * count from now (ws_mail_no_answer_due_now()).
+ *
+ * @param array $item ws_mail_items row as it waited, with send_at
+ * @param int   $now
+ * @return void
+ */
+function ws_mail_no_answer_sent_now($item, $now)
+{
+    $send_at = (int) ($item['send_at'] ?? 0);
+
+    if (($send_at <= (int) $now) || !ws_mail_remind_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, due_at FROM ws_mail_reminders WHERE item_id = '" . (int) $item['id'] . "'
+        AND kind = '" . WS_MAIL_REMIND_NO_ANSWER . "' AND woken_at = 0") as $row) {
+        db("UPDATE ws_mail_reminders SET due_at = '" . ws_mail_no_answer_due_now((int) $row['due_at'], $send_at, (int) $now) . "'
+            WHERE id = '" . (int) $row['id'] . "' AND woken_at = 0");
+    }
+}
+
+/**
  * Whether the mail a no-answer reminder waits on still left or is leaving:
  * one undone into a draft, cancelled before its time, or whose row is gone
  * (null: the undone draft was deleted or sent again) is not. '' is a mail

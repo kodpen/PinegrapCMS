@@ -229,3 +229,16 @@ function test_workspace_mail_remind_line()
 	pg_assert_same(array('subject' => lang('(no subject)'), 'body' => ''), ws_mail_remind_line(null), 'the conversation gone');
 	pg_assert_same(array('subject' => lang('(no subject)'), 'body' => ''), ws_mail_remind_line(array('subject' => '', 'customer_name' => '', 'customer_email' => '')), 'before the phone column');
 }
+
+// Send now on a mail set for later: its no-answer reminder counts from now,
+// not from the time it was set to leave; one that came due already stays.
+function test_workspace_mail_no_answer_due_after_send_now()
+{
+	$now = 1767225600;
+	$send_at = $now + 30 * 86400;
+	$due = ws_mail_no_answer_due(3, $send_at, $now - 60);
+
+	pg_assert_same($now + 3 * 86400, ws_mail_no_answer_due_now($due, $send_at, $now), 'three days from the moment it left');
+	pg_assert_same($due, ws_mail_no_answer_due_now($due, $now - 5, $now), 'a time already passed changes nothing');
+	pg_assert_contains('ws_mail_no_answer_sent_now(', pg_test_function_source('ws_mail_later_send_now'), 'Send now moves it');
+}
