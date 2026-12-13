@@ -22,5 +22,5 @@ description: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, wh
 
 ## What is left?
 - The widget's carousel keeps autoplaying under reduced motion and has no pause button (Bootstrap pauses on hover only); a fix needs a site script, not decided.
-- Renaming or deleting an ad region leaves widgets and `<ad>` tags that name it showing nothing; no region kind warns about placements, so this is a product question.
+- Renaming an ad region leaves widgets and `<ad>` tags that name it showing nothing, and that stays: nothing is built for a rename of a menu or a region (owner, `workflow/decisions-made-product-222.md`). Deleting one does the same; no region kind warns about placements, and that was not asked.
 - A renamed file is not rewritten in any content (ads included), as `file-manager-where-used.md` says.
