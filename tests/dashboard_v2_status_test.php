@@ -410,7 +410,7 @@ function dashboard_v2_status_tools($role)
 		'storage'        => array(),
 		'image_formats'  => array(),
 		'software_dir'   => 'pinegrap',
-		'clean_up_href'  => '/pinegrap/clean_up.php',
+		'clean_up_href'  => '/pinegrap/settings_maintenance_scan.php#pgset-tools',
 	), $role);
 }
 

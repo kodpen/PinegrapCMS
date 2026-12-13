@@ -21,7 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //
 // Deleting from the explorer moves items into a dedicated, private, archived
 // "Recycle Bin" folder instead of destroying them. Rows stay in their own
-// tables, which keeps clean_up.php honest: that screen deletes disk files
+// tables, which keeps Clean Up honest: the tool deletes disk files
 // with no matching files row, so a binned file keeps its row and its bytes.
 // A small recycle_bin table remembers where each top-level item came from
 // and when it was binned; entries older than the retention window are

@@ -528,8 +528,8 @@ function pg_upload_neutralize_name($file_name)
 }
 
 /**
- * One line of the Cleanup tool's list (clean_up.php): a Material icon and a
- * name. The name is a path on disk; a file left in data/files outside the
+ * One line of the Cleanup tool's list (includes/fn/clean_up_tool.php): a
+ * Material icon and a name. The name is a path on disk; a file left in data/files outside the
  * uploader (FTP, an unpacked archive) keeps whatever name it was given, so it
  * is printed as text.
  *
@@ -543,7 +543,7 @@ function pg_clean_up_list_row($icon, $name)
 }
 
 /**
- * The Summary card of the Cleanup tool's status column (clean_up.php, the
+ * The Summary card of the Cleanup tool's old status column (the
  * product_builder layout of ui/edit-screen-wide-layout.md), a .pg-kv label
  * and value list (ui/look-kv-list.md): how many folders,
  * files and expired payment records the delete removes, and that it cannot
@@ -587,7 +587,7 @@ function pg_clean_up_summary($folders, $files, $records = null)
 
 /**
  * The places, relative to the software folder, that earlier releases carried
- * and this one no longer uses: what the Cleanup tool (clean_up.php) deletes
+ * and this one no longer uses: what the Cleanup tool deletes
  * besides the sweep of data/temp, and what the Security Scan reports as
  * file_php_retired (includes/fn/security_scan_files.php). A folder dropped as
  * a whole is listed as the folder. One list: both read it here.
@@ -848,7 +848,7 @@ function pg_clean_up_place_listed($place, $list = null)
 }
 
 /**
- * The names under data/temp that the Cleanup tool (clean_up.php) never lists:
+ * The names under data/temp that the Cleanup tool never lists:
  * the directory guard and the records nothing writes again as the same file.
  * hash_reference.json is this installation's own integrity baseline;
  * hash_reference_github.json is the release tree of this version the

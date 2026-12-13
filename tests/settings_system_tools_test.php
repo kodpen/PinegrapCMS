@@ -125,7 +125,7 @@ function test_settings_system_tools_palette_lists_missing_tools()
 
 	pg_assert_contains('/pinegrap/system_tools.php', implode(' ', $urls), 'the screen itself is listed');
 
-	foreach (array('api_settings.php', 'database_engine.php', 'mail_queue.php', 'clean_up.php', 'view_sessions.php', 'view_audit_log.php') as $script) {
+	foreach (array('api_settings.php', 'database_engine.php', 'mail_queue.php', 'settings_maintenance_scan.php#pgset-tools', 'view_sessions.php', 'view_audit_log.php') as $script) {
 		pg_assert_true(in_array('/pinegrap/' . $script, $urls, true), $script . ' is listed');
 	}
 
@@ -210,7 +210,7 @@ function test_settings_system_tools_menu_row()
 	pg_assert_contains("\$menu_items[25]['data-bs-content'] = \$menu_tools;", $source, 'its panel is the one list of tools');
 	pg_assert_false(strpos($source, '$menu_tools[\'panels\']') !== false, 'no second-level panels');
 
-	$tools = array('system_tools.php', 'view_log.php', 'view_audit_log.php', 'api_settings.php', 'connections.php', 'marketplace_settings.php', 'software_update.php', 'software_repair.php', 'view_performance_log.php', 'clean_up.php', 'database_engine.php', 'mail_queue.php', 'backups.php', 'cloudflare.php');
+	$tools = array('system_tools.php', 'view_log.php', 'view_audit_log.php', 'api_settings.php', 'connections.php', 'marketplace_settings.php', 'software_update.php', 'software_repair.php', 'view_performance_log.php', 'database_engine.php', 'mail_queue.php', 'backups.php', 'cloudflare.php');
 
 	foreach ($tools as $script) {
 		pg_assert_same('25', settings_system_tools_menu_case_slot($source, $script), $script . ' marks the System tools row');

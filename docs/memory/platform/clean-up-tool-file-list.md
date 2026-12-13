@@ -7,7 +7,7 @@ description: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp swe
 - `pg_clean_up_file_list()` (`includes/fn/files.php`) means "safe to delete": the Cleanup tool applies it literally and the Security Scan reports a PHP file at a listed place as `file_php_retired` (`waf/security-scan-retired-files.md`).
 - `image_editor_save.php` sat there as a LiveSite leftover while the same name served the previous image editor's endpoint. An operator who ran Cleanup deleted a live endpoint, and every save in that editor then returned 404. That editor was removed in #4609; its endpoint, modal script and library folder are listed now.
 - `tests/clean_up_list_test.php` fails when a listed place exists in the tree.
-- The symptom links to no cause anywhere: the tool says "cleaned", the editor says "Görsel kaydedilemedi. (404)", `error.log` has no line (there is no error, the file is gone).
+- The symptom links to no cause: the tool says "cleaned", the editor "Görsel kaydedilemedi. (404)", `error.log` nothing.
 
 ## What do I check before touching the list?
 - Before adding a name verify nothing calls it: `grep -rn "<name>" --include=*.php --include=*.js .`
@@ -22,10 +22,11 @@ description: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp swe
 ## How does the delete report what happened?
 - The button asks first (`data-confirm-content` with the listed count) and is `theme-danger` (#5871).
 - Each path goes through `pg_clean_up_delete_path()`, true only when it is gone; a path still there (no right, held open) is not counted or logged as deleted and is named in a warning (#5873). The counts sentence comes from `pg_clean_up_count_text()`, '' for 0/0, so an emptied list says "not found" instead of " that deleted.".
-- It returns to `system_tools.php` (`liveform('system_tools')`), as Clear Cache does (#5872).
+- The result is said under the list it was run from; the Tools row, the Problems row and the head are drawn again (`ui/settings-maintenance-scan-clean-up.md`).
 
 ## How is the list of what Cleanup deletes printed?
 - Each line comes from `pg_clean_up_list_row($icon, $name)` (`includes/fn/files.php`), which escapes the name. An orphan in `data/files` arrived outside the uploader (FTP, an unpacked archive) and keeps any name; before #5142 a name holding markup ran in the panel when the screen was opened.
 
 ## How is the screen laid out?
-- The product_builder layout (`ui/edit-screen-wide-layout.md`, #6839): the list in an Items to Delete card, a sticky Summary (`pg_clean_up_summary()`: folders, files, and the expired `iyzipay_3ds_state` rows only with e-commerce on) and the sticky bar with the delete button.
+- There is no Clean Up screen. The list opens in place in Site Settings › Maintenance scan, from the Tools row and the Problems row (`ui/settings-maintenance-scan-clean-up.md`).
+- `clean_up.php` stays at the root only to send a stored link, the old widget's line or a bookmark to the Tools row (`pg_settings_link('maintenance_scan', 'pgset-tools')`). It is not on `pg_clean_up_file_list()`.

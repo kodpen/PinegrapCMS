@@ -49,7 +49,7 @@ function maintenance_tools_test_facts($overrides = array())
 		'storage'        => array('database' => 1048576, 'files' => null, 'images' => 0, 'backups' => 2048, 'total' => 1050624),
 		'image_formats'  => array('WebP'),
 		'software_dir'   => 'pinegrap',
-		'clean_up_href'  => '/pinegrap/clean_up.php',
+		'clean_up_href'  => '/pinegrap/settings_maintenance_scan.php#pgset-tools',
 	);
 }
 
@@ -102,7 +102,7 @@ function test_maintenance_tools_who_may()
 		pg_assert_same($key, maintenance_tools_test_line($manager, $key)['action']['action'], $key . ': a manager\'s too');
 	}
 
-	pg_assert_same('link', maintenance_tools_test_line($manager, 'clean_up')['action']['kind'], 'Clean Up opens its screen');
+	pg_assert_same('list', maintenance_tools_test_line($manager, 'clean_up')['action']['kind'], 'Clean Up opens its list in place');
 
 	// No rules to write: no Fix, whoever looks.
 	$done = pg_maintenance_tools_list(maintenance_tools_test_facts(array('server_rules' => array('todo' => 0, 'valid' => true))), 0);
