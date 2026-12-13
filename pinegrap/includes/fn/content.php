@@ -233,6 +233,30 @@ function pg_menu_item_shown(array $item, $can_view = null, $offline = null)
 }
 
 /**
+ * Why the site leaves out a menu item for its page, for the menu items
+ * screen: "Page deleted" when the linked page is gone, "Page not published"
+ * when it is offline (Recycle Bin, drafts), '' otherwise. The site leaves
+ * out the items under it too (pg_menu_item_shown()).
+ *
+ * @param array    $item     link_page_id, link_page_exists (the page's id
+ *                           or null), link_page_folder_id
+ * @param callable $offline  folder id => bool
+ * @return string  translated note or ''
+ */
+function pg_menu_item_link_note(array $item, $offline)
+{
+    if (empty($item['link_page_id'])) {
+        return '';
+    }
+
+    if (empty($item['link_page_exists'])) {
+        return lang('Page deleted');
+    }
+
+    return call_user_func($offline, $item['link_page_folder_id']) ? lang('Page not published') : '';
+}
+
+/**
  * Whether the pages of a folder are offline: the Recycle Bin or below it,
  * or the drafts folder.
  *
