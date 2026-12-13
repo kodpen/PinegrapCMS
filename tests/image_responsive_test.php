@@ -208,6 +208,27 @@ function test_img_responsive_html_adds_srcset_and_sizes()
 // An apostrophe inside a double-quoted value, or a double quote inside a
 // single-quoted one, is part of the value: the tag still gets its srcset.
 // Only a tag whose match ended inside a value is left as written.
+// A script's text, a textarea's value, a style and a comment are no markup:
+// a srcset written into a script's double-quoted string ended the string
+// (a custom HTML block's script stopped with a syntax error).
+function test_img_responsive_html_leaves_script_and_textarea_text()
+{
+	$resolve = function ($src) {
+		return ($src === '/p.jpg') ? array('srcset' => '/p.jpg?w=480 480w, /p.jpg 1200w', 'sources' => array(), 'width' => 1200) : null;
+	};
+
+	$script = '<script>el.innerHTML = "<img src=\'/p.jpg\'>";</script>';
+	pg_assert_same($script, pg_img_responsive_html($script, $resolve), 'script text');
+
+	$text = '<textarea><img src="/p.jpg"></textarea><!-- <img src="/p.jpg"> --><style>/* <img src="/p.jpg"> */</style>';
+	pg_assert_same($text, pg_img_responsive_html($text, $resolve), 'textarea, comment, style');
+
+	pg_assert_same(
+		'<script src="/a.js"></script><img src="/p.jpg" srcset="/p.jpg?w=480 480w, /p.jpg 1200w" sizes="(max-width: 1200px) 100vw, 1200px"><SCRIPT type="text/x">"<img src=\'/p.jpg\'>"</SCRIPT>',
+		pg_img_responsive_html('<script src="/a.js"></script><img src="/p.jpg"><SCRIPT type="text/x">"<img src=\'/p.jpg\'>"</SCRIPT>', $resolve),
+		'an image between scripts');
+}
+
 function test_img_responsive_html_quotes_inside_values()
 {
 	$resolve = function ($src) {
