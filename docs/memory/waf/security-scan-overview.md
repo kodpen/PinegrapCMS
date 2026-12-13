@@ -10,7 +10,7 @@ module: security_scan, security_scan_files, security_scan_content, security_scan
 - It finds PHP2Shell-like files and older faults the release file check (`core/file-integrity-check.md`) misses: an added file, the upload folders, `data/`, stored markup, new staff accounts and keys, risky PHP settings.
 
 ## Which decisions bind it?
-- Owner (2026-11-24): a protection beside the firewall that a connected assistant can read, joined to the firewall and bot blocking, a manual run and the existing security card, and tested so it never harms SEO or use; no screen of its own (`workflow/decisions-made-product-102.md`).
+- Owner (2026-11-24): a protection beside the firewall that a connected assistant can read, joined to the firewall and bot blocking, a manual run and the existing security card, and tested so it never harms SEO or use; no screen of its own (`workflow/decisions-made-product-102.md`). Owner (2026-12-13): it moves into the Maintenance scan section with the tools (`workflow/decisions-made-product-228.md`, `plans/maintenance-scan.md`).
 - Owner (2026-11-24): table `security_finding`, the last run in a `config_text` row, no column (`workflow/decisions-made-schema-51.md`).
 - The scan only reads: it never deletes, moves or blocks by itself. Quarantine and Ignore are a person's clicks in the panel; neither the API nor MCP may make them (`security-scan-api.md`).
 - No visitor or crawler request is slowed or refused by it: it runs in the scheduled task (heavy lane) or Scan now inside a time budget and resumes (`platform/scheduled-job-resume.md`).
