@@ -325,10 +325,12 @@ function pg_ad_conversion_payment_step_plan($notice_on, array $choices, array $s
  * - Meta never sends one without the person, whatever is stored
  *   (pg_ad_conversion_without_person_offered())
  * - a row already due, sent or given up: nothing (a second completion)
+ * - a status 0 row of a service disconnected, or whose purchase was
+ *   switched off, since the payment step: stopped (given up)
  *
  * @param array $rows     service => the purchase row (status, person)
  * @param array $settings service => pg_ad_conversion_settings_parse()
- * @return array service => due | give_up | insert
+ * @return array service => due | give_up | insert | stopped
  */
 function pg_ad_conversion_completion_plan(array $rows, array $settings)
 {
@@ -336,6 +338,12 @@ function pg_ad_conversion_completion_plan(array $rows, array $settings)
 
     foreach ($settings as $service => $one) {
         if (empty($one['connected']) || !in_array('purchase', $one['events'], true)) {
+            // Disconnected, or the purchase switched off, since the payment
+            // step: its waiting row is given up and drops the buyer's ids.
+            if (isset($rows[$service]) && ((int) $rows[$service]['status'] === 0)) {
+                $plan[$service] = 'stopped';
+            }
+
             continue;
         }
 
@@ -987,8 +995,10 @@ function pg_ad_conversion_order_completed($order_id, $total, $order_number)
             db_q("UPDATE ad_conversion_events SET status = 1, detail = ?, next_attempt_at = ? WHERE service = ? AND event_id = ? AND status = 0",
                 array($detail, $now, $service, $event_id));
         } else {
+            $reason = ($action === 'stopped') ? 'The service is not connected or does not send the purchase.' : 'No consent';
+
             db_q("UPDATE ad_conversion_events SET status = 3, ids = NULL, last_error = ? WHERE service = ? AND event_id = ? AND status = 0",
-                array('No consent', $service, $event_id));
+                array($reason, $service, $event_id));
         }
     }
 }
