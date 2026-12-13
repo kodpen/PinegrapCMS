@@ -3011,7 +3011,7 @@ var software = {
 
             // Loop through all the menu items in order to add click handler to ones
             // that contain a submenu.
-            software_$('#software_menu_' + name + ' li:has(ul) > a').click(function(e) {
+            software_$('#software_menu_' + name + ' li:has(ul) > a:not(.software_pinegrap_inline_edit_button)').click(function(e) {
                 // Disable link in case menu item has a link to another page,
                 // because this menu item has a sub menu that needs to be shown when clicked.
                 e.preventDefault();
