@@ -30,4 +30,4 @@ module: problem_report_send
 ## How is it tested?
 - `tests/problem_report_send_test.php` with a stand-in transport. The live intake answered 202 to one anonymous and one With domain send on 2026-12-13 (`problem-report-send-check.md`).
 
-Related: docs/memory/platform/problem-report-question.md, docs/memory/platform/problem-report-summary.md, docs/memory/plans/site-problem-report.md, docs/memory/platform/vendor-api-client.md
+Related: docs/memory/platform/problem-report-question.md, docs/memory/platform/problem-report-summary.md, docs/memory/platform/problem-report.md, docs/memory/platform/vendor-api-client.md

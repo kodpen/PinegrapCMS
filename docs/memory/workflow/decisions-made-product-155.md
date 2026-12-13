@@ -23,4 +23,4 @@ description: Decisions made, product part 155 (2026-12-04), the site problem rep
 - Decided: the question is asked on every site, the stable channel's too; the report stays off until the site's owner says yes. Hosted and demo mode keep it off, as the plan binds.
 - How long a report is kept and who opens the `bug` issue were answered on 2026-12-13: `decisions-made-product-221.md`.
 
-Related: docs/memory/workflow/decisions-made-product-154.md, docs/memory/plans/site-problem-report.md, docs/memory/plans/site-problem-report-steps.md
+Related: docs/memory/workflow/decisions-made-product-154.md, docs/memory/platform/problem-report.md

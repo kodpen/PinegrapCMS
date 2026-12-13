@@ -11,7 +11,7 @@ description: Decisions made, product part 224 (2026-12-13): no Report this error
 - His answer, in his own words: "anketide sen değerlendir karar ver, hatalar otomatik gönderilmesin mi? kullanıcılar o işle uğraşmazlar, yinede feedback alanı bıraklım ve birde account menüdeki feedback düğmesini kaldıralım veya bu işe atıyalım eski microsoft formu kalkacak".
 - Decided: "Report this error" is not built. Feedback stays, and the account menu's Feedback row is given to it; the Microsoft form goes.
 - Architect's settlement (2026-12-13): errors already go by themselves with the daily report of a site that said yes; the consent question and its anonymous default are unchanged (`decisions-made-product-155.md`). The Feedback row opens a "Send feedback" window in the panel; the old row stays until that step lands, so the panel is never without a way to write.
-- How the window is put together and what the site sends: `plans/site-problem-report-feedback.md`.
+- How the window is put together and what the site sends: `platform/send-feedback.md`.
 
 ## What was passed on about the call? (owner, 2026-12-13, agent channel message 2102)
 - The path, the headers, the body's fields and the answers, as the vendor's side settled them, passed on by the owner before the feedback intake is open; he says in the channel when it answers.
@@ -19,4 +19,4 @@ description: Decisions made, product part 224 (2026-12-13): no Report this error
 - A site whose report is off still sends an installation id with feedback: it makes one and uses the report's own.
 - So step SR6 is given out now and tested against a stand-in; one feedback end to end after his word. The vendor's own limits, storage and screens stay out of this repository (`decisions-made-product-220.md`).
 
-Related: docs/memory/plans/site-problem-report-feedback.md, docs/memory/plans/site-problem-report-steps.md, docs/memory/platform/problem-report-send.md
+Related: docs/memory/platform/send-feedback.md, docs/memory/platform/problem-report.md, docs/memory/platform/problem-report-send.md

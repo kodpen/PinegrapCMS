@@ -25,4 +25,4 @@ module: problem_report_send
 ## How is it tested?
 - `tests/problem_report_send_test.php` (opens, saves, markup, the transfer), `tests/privacy_centre_test.php` (a listed row without personal data).
 
-Related: docs/memory/platform/problem-report-send.md, docs/memory/platform/problem-report-summary.md, docs/memory/core/privacy-inventory.md, docs/memory/plans/site-problem-report.md
+Related: docs/memory/platform/problem-report-send.md, docs/memory/platform/problem-report-summary.md, docs/memory/core/privacy-inventory.md, docs/memory/platform/problem-report.md

@@ -7,11 +7,11 @@ description: Decisions made, product part 154 (2026-12-04): the site problem rep
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. An earlier part: `decisions-made-product-153.md`.
 
 ## Is the site problem report built before the launch? (owner, 2026-12-04, agent channel message 298)
-- Before: the plan waited until after the launch, SR1 apart (his words of 2026-12-02, `plans/site-problem-report.md`).
+- Before: the plan waited until after the launch, SR1 apart (his words of 2026-12-02, `platform/problem-report.md`).
 - Asked how many steps are left, the architect listed those put after the launch: add-on hooks (AH4 to AH8), the site problem report (SR1 to SR6), the Claude plugin bundle (CB3, CB5), GitHub's acting part. His answer: "Eklenti kanca ve Claude kanca ve github disindakilere hemen yapalım".
 - Decided: the site problem report is built now. The add-on hooks, the Claude plugin bundle and GitHub's acting part stay after the launch (`after-launch-roadmap.md`).
 - Architect (2026-12-04): the roadmap's two entries without steps, the house's own rich text editor and the split of the designer's core, were not in the list he answered and stay after the launch.
-- Not decided by it: SR3's `config` column and the plan's open questions, each asked of him before its step is freed (`plans/site-problem-report-steps.md`).
+- Not decided by it: SR3's `config` column and the plan's open questions, each asked of him before its step is freed (`platform/problem-report.md`).
 
 ## Which design template work runs? (owner, 2026-12-04, agent channel messages 298 and 302)
 - His words: "tasarım şablonları ekleme işi beklesin ama bir yandan tasarım şablonları cilalamaya girelim, sen bir ön inceleme yap çünkü sablonlarda eksikler var mesela randevu sistemi var, randevu sistemi hiçbir gerekli şablonda yok, seçilen şablona göre bazı site özellikleri otomatik açılsa ve o şablona girse iyi olur".
@@ -23,4 +23,4 @@ description: Decisions made, product part 154 (2026-12-04): the site problem rep
 - Architect (2026-12-04): his "süper" answers the review's proposal (message 299), which had a template switch its features on and a booking template made with sample services, staff and hours; built as TF1 and TF2 (`designer/design-template-features.md`, `designer/design-template-booking.md`).
 - What a second template does to the first one's pages and what a deleted design leaves: `decisions-made-product-157.md`. The new palettes and looks: `decisions-made-product-156.md`.
 
-Related: docs/memory/workflow/decisions-made-product-153.md, docs/memory/plans/site-problem-report.md, docs/memory/workflow/after-launch-roadmap.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/designer/design-template-install-gaps.md
+Related: docs/memory/workflow/decisions-made-product-153.md, docs/memory/platform/problem-report.md, docs/memory/workflow/after-launch-roadmap.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/designer/design-template-install-gaps.md
