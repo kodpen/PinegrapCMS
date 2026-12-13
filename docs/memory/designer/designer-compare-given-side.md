@@ -4,7 +4,7 @@ description: Compare's given side (AC2): a side that is a tree handed to _sdComp
 ---
 
 ## What is a given side?
-- A side of the Compare window that is a tree handed to it, not stored anywhere: an Assistant proposal's After (plan `designer-proposal-compare`). `left` / `right` as `{ tree, name, detail, widgets }` instead of `now` / `live` / `rev:<no>`.
+- A side of the Compare window that is a tree handed to it, not stored anywhere: an Assistant proposal's After (plan `designer-proposal-compare`). Added by #15373 so a proposal can be seen before Apply. `left` / `right` as `{ tree, name, detail, widgets }` instead of `now` / `live` / `rev:<no>`.
 - `PgCompareLook.given()` reads it (kind `given`); `side()` gives it for an object with `tree`. A missing or non-object tree is a side with no picture; `name` and `detail` become texts, `widgets` an array.
 - Its name is the caption and the side's head; `detail` is the second line. "Drawing …", "… is drawn next" and "… could not be drawn." use the name.
 
