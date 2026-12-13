@@ -3440,6 +3440,12 @@
             return false;
         }
 
+        // An event, a channel join or the flow's web address starts it, not
+        // a person: the server refuses Run for it ("not started by hand").
+        if (flow.start && (flow.start !== 'manual') && (flow.start !== 'time')) {
+            return false;
+        }
+
         return timeStarted() ? !!flow.run_now : ((flow.access === 'edit') || (flow.access === 'run'));
     }
 

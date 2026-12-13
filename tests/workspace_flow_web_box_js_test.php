@@ -1,0 +1,44 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the web address start box on the flow canvas
+ * (assets/js/workspace_flow.js): the fields it reads, its address with
+ * Copy and Renew, the Run button of a flow it starts and its icon in the
+ * flow list.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The source of a function of the canvas script, up to its closing brace at
+// the module's indentation.
+function workspace_flow_web_box_js($name)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'));
+	$start = strpos($source, "\n    function " . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($source, "\n    }\n", $start);
+
+	return ($end === false) ? '' : substr($source, $start, $end - $start + 6);
+}
+
+// Run starts a flow by hand: a flow its web address, an event or a channel
+// join starts is refused it by the server ("This flow is not started by
+// hand"), so the button is not offered for it.
+function test_workspace_flow_web_box_no_run_button()
+{
+	$src = workspace_flow_web_box_js('runnable');
+
+	pg_assert_contains("(flow.start !== 'manual') && (flow.start !== 'time')", $src);
+}
