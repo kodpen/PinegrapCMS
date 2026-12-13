@@ -12025,7 +12025,7 @@
             var close = button('pg-icon-button pg-icon-button-sm ws-pin-close', '', 'bi-x-lg', t('pin_close'));
             close.addEventListener('click', function () {
                 if (self.channel.joined) {
-                    api('ws_pin_hide', { channel_id: self.channel.id }).catch(function () {});
+                    api('ws_pin_hide', { channel_id: self.channel.id, message_id: pin.id }).catch(function () {});
                     pin.hidden = true;
                 } else {
                     try {
@@ -12125,12 +12125,14 @@
             holder.appendChild(bar);
         },
 
-        // message null takes the pin off.
+        // message null takes the pin off: the one the screen shows, so a
+        // newer pin it had not drawn yet stays.
         pinMessage: function (message) {
             var self = this;
             var channel = self.channel;
             var run = function () {
-                api('ws_pin', { channel_id: channel.id, message_id: message ? message.id : 0 }).then(function (data) {
+                api('ws_pin', { channel_id: channel.id, message_id: message ? message.id : 0,
+                    shown: (!message && channel.pin) ? channel.pin.id : 0 }).then(function (data) {
                     channel.pin = data.pin;
                     self.drawPinBar();
                     self.sync();

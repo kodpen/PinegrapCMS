@@ -11143,6 +11143,7 @@
     "This member has not set up a profile yet.": "Bu üye henüz profilini oluşturmadı.",
     "This message already carries as many different reactions as it can.": "Bu mesajda olabilecek kadar farklı tepki var.",
     "This message already carries {var:1} highlights, as many as it can.": "Bu mesajda zaten {var:1} vurgulama var, daha fazlası eklenemez.",
+    "This message follows its original in a discussion: change it there.": "Bu mesaj bir tartışmadaki aslını izler: onu orada değiştirin.",
     "This message has no text to translate.": "Bu mesajda çevrilecek metin yok.",
     "This message is already in your notes.": "Bu mesaj zaten notlarınızda.",
     "This message is already in {var:1}.": "Bu mesaj zaten {var:1}.",

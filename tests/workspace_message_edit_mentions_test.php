@@ -1,0 +1,47 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the people a Workspace message mentions as an edit weighs them
+ * (messages.php): somebody an edit no longer mentions loses their unread
+ * mention line; somebody still mentioned another way keeps it.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+
+function test_workspace_message_edit_mentions_people_of_each_tag()
+{
+	$tokens = array(
+		array('type' => 'user', 'id' => 3),
+		array('type' => 'dept', 'id' => 8),
+		array('type' => 'channel', 'id' => 4),
+		array('type' => 'user', 'id' => 3),
+	);
+
+	pg_assert_same(array(3, 5, 6), ws_message_mention_people($tokens, false, array(8 => array(5, 6)), array(3, 5, 6, 9)), 'a person, a department\'s people, each once');
+	pg_assert_same(array(3, 5, 6, 9), ws_message_mention_people($tokens, true, array(8 => array(5, 6)), array(9, 3)), '@herkes adds the room\'s members');
+	pg_assert_same(array(), ws_message_mention_people(array(), false, array(), array(3, 9)), 'no tag mentions nobody');
+}
+
+function test_workspace_message_edit_mentions_dropped()
+{
+	pg_assert_same(array(3), ws_message_mentions_dropped(array(3, 5), array(5, 7)), 'the person the edit no longer mentions');
+	pg_assert_same(array(), ws_message_mentions_dropped(array(3), array(3)), 'still mentioned: nothing dropped');
+	pg_assert_same(array(), ws_message_mentions_dropped(array(), array(3)), 'a new mention drops nothing');
+}
+
+function test_workspace_message_edit_takes_the_dropped_lines()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+
+	pg_assert_true(strpos($source, "ws_inbox_delete(\"message_id = '\" . (int) \$message['id'] . \"' AND kind = 'mention' AND read_at = 0 AND user_id IN (\"") !== false, 'the edit takes the unread mention lines of the people it dropped');
+}

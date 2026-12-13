@@ -1284,7 +1284,9 @@ function ws_template_apply_check($viewer, $channel, $template, $options = array(
     $result['write_summary'] = (trim($template['summary']) !== '') && $summary_empty;
     $result['summary_kept'] = (trim($template['summary']) !== '') && !$summary_empty;
 
-    $pin_free = ((int) ($channel['pinned_message_id'] ?? 0) === 0);
+    // A pinned message deleted since leaves the channel with none, as its
+    // screen shows (ws_channel_pinned_message()).
+    $pin_free = (ws_channel_pinned_message($channel) === null);
     $result['write_pin'] = (trim($template['pinned']) !== '') && $pin_free && ws_can_pin($viewer, $channel);
     $result['pinned_kept'] = (trim($template['pinned']) !== '') && !$pin_free;
 

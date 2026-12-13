@@ -1403,7 +1403,8 @@ function ws_inbox_deleted_ready()
 
 /**
  * Takes inbox rows away for good, because what they said went: a mention in
- * a message deleted, a note deleted or no longer shared, a discussion purged.
+ * a message deleted, a note deleted or no longer shared, a discussion purged;
+ * their rows in the bell go with them.
  * Which ones went is kept for WS_INBOX_DELETED_KEEP, so an app holding them
  * learns it from the changed lines of GET /workspace/inbox, as it learns of a
  * deleted message; older such marks go at the same time.
@@ -1412,6 +1413,13 @@ function ws_inbox_deleted_ready()
  */
 function ws_inbox_delete($where)
 {
+    // The bell's copies of the lines go with them: a copy whose line is gone
+    // is drawn from its kept title (pg_notification_ws_line_open()), unread,
+    // about what is no longer there.
+    $bell = ws_bell_ready()
+        ? (array) db_values("SELECT id FROM notifications WHERE action = 'workspace' AND reference_id IN (SELECT id FROM ws_inbox WHERE " . $where . ")")
+        : array();
+
     if (ws_inbox_deleted_ready()) {
         $now = time();
 
@@ -1425,6 +1433,10 @@ function ws_inbox_delete($where)
     }
 
     db("DELETE FROM ws_inbox WHERE " . $where);
+
+    if (!empty($bell) && function_exists('pg_notification_delete')) {
+        pg_notification_delete($bell);
+    }
 }
 
 /**

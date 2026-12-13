@@ -1761,6 +1761,81 @@ function ws_message_mention_invite_check($viewer, $message, $user_ids = null)
 }
 
 /**
+ * The people a message's tags mention, as ws_message_notify_mentions() rings
+ * them: a person, a department's people, with @herkes the room's members;
+ * each once, by id. Pure.
+ *
+ * @param array $tokens       ws_tokens() rows
+ * @param bool  $everyone     the text says @herkes (ws_message_everyone())
+ * @param array $dept_members department id => its people's ids
+ * @param int[] $member_ids   the room's members, read with @herkes
+ * @return int[] ascending
+ */
+function ws_message_mention_people($tokens, $everyone, $dept_members, $member_ids)
+{
+    $people = array();
+
+    foreach ((array) $tokens as $token) {
+        if (($token['type'] ?? '') === 'user') {
+            $people[(int) $token['id']] = true;
+        } elseif (($token['type'] ?? '') === 'dept') {
+            foreach ((array) ($dept_members[(int) $token['id']] ?? array()) as $user_id) {
+                $people[(int) $user_id] = true;
+            }
+        }
+    }
+
+    if ($everyone) {
+        foreach ((array) $member_ids as $user_id) {
+            $people[(int) $user_id] = true;
+        }
+    }
+
+    unset($people[0]);
+    $ids = array_keys($people);
+    sort($ids);
+
+    return $ids;
+}
+
+/**
+ * The people an edit no longer mentions. Pure.
+ *
+ * @param int[] $before ws_message_mention_people() of the old text
+ * @param int[] $after  of the new text
+ * @return int[]
+ */
+function ws_message_mentions_dropped($before, $after)
+{
+    return array_values(array_diff(array_map('intval', (array) $before), array_map('intval', (array) $after)));
+}
+
+/**
+ * The people a text mentions in a channel (ws_message_mention_people()),
+ * with the departments and the room's members read for it.
+ *
+ * @param array  $tokens ws_tokens() rows
+ * @param string $text
+ * @param array  $channel
+ * @return int[]
+ */
+function ws_message_mention_people_of($tokens, $text, $channel)
+{
+    $depts = array();
+
+    foreach ((array) $tokens as $token) {
+        if (($token['type'] ?? '') === 'dept') {
+            $depts[(int) $token['id']] = ws_department_member_ids($token['id']);
+        }
+    }
+
+    $everyone = ws_message_everyone($text);
+    $members = $everyone ? (array) db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "'") : array();
+
+    return ws_message_mention_people($tokens, $everyone, $depts, $members);
+}
+
+/**
  * Brings the people a message mentions into its channel, and hands them the
  * mention they could not have had while they were outside it.
  *
@@ -2377,6 +2452,17 @@ function ws_message_edit_check($viewer, $message, $body, $as_app = 0)
         return array('ok' => false, 'error' => lang('You can only change your own messages.'));
     }
 
+    // An earlier version of the conversation is kept as it was (eras.php).
+    if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
+        return array('ok' => false, 'error' => lang('This message is in an earlier version of the conversation, which is kept as it was.'));
+    }
+
+    // A copy of a discussion's decision follows its original (threads.php):
+    // an edit here would be written over by the next one there.
+    if (!empty(ws_thread_copies_map(array((int) $message['id'])))) {
+        return array('ok' => false, 'error' => lang('This message follows its original in a discussion: change it there.'));
+    }
+
     if (!empty($message['locked'])) {
         return array('ok' => false, 'error' => lang('This decision records a change to a record and cannot be edited.'));
     }
@@ -2439,9 +2525,13 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
 
     // The old text read as it would be written now: a person it named by a
     // typed username is not told again.
-    foreach (ws_tokens(ws_mentions_typed_channel((string) $message['body'], $channel)) as $token) {
+    $old_tokens = ws_tokens(ws_mentions_typed_channel((string) $message['body'], $channel));
+
+    foreach ($old_tokens as $token) {
         $before[$token['type'] . ':' . $token['id']] = true;
     }
+
+    $mentioned_before = ws_message_mention_people_of($old_tokens, (string) $message['body'], $channel);
 
     db("UPDATE ws_messages SET body = '" . e($body) . "', edited_at = '" . time() . "' WHERE id = '" . (int) $message['id'] . "'");
 
@@ -2470,6 +2560,14 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
     // Another first web address is read again; none takes the preview away.
     if (function_exists('ws_link_preview_message_edited')) {
         ws_link_preview_message_edited($message['id'], $message['channel_id'], $body);
+    }
+
+    // Somebody the edit no longer mentions loses the mention line they have
+    // not read yet, as a delete takes it; one read stays as it was.
+    $dropped = ws_message_mentions_dropped($mentioned_before, ws_message_mention_people_of($tokens, $body, $channel));
+
+    if (!empty($dropped)) {
+        ws_inbox_delete("message_id = '" . (int) $message['id'] . "' AND kind = 'mention' AND read_at = 0 AND user_id IN (" . implode(',', array_map('intval', $dropped)) . ")");
     }
 
     // Only the people the edit newly mentions are told.
@@ -2511,6 +2609,17 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
 function ws_message_delete_check($viewer, $message, $as_app = 0)
 {
     $mine = ws_message_is_own($message, $viewer['id'], $as_app);
+
+    // Deleted already: a second delete would move its moment and so the
+    // trace it leaves. An earlier version of the conversation is kept as it
+    // was (eras.php).
+    if ((int) $message['deleted_at'] > 0) {
+        return array('ok' => false, 'error' => lang('That message could not be found.'), 'mine' => $mine);
+    }
+
+    if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
+        return array('ok' => false, 'error' => lang('This message is in an earlier version of the conversation, which is kept as it was.'), 'mine' => $mine);
+    }
 
     // An agent deletes only its own messages, and no locked decision.
     if ((int) $as_app > 0) {
@@ -2591,7 +2700,7 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     if (function_exists('ws_blocks_index')) {
         ws_blocks_index('message', (int) $message['id'], '');
     }
-    ws_inbox_delete("message_id = '" . (int) $message['id'] . "' AND kind = 'mention'");
+    ws_inbox_delete(ws_message_deleted_inbox_where($message['id']));
 
     // Its readers' highlights go with its text (highlights.php).
     if (function_exists('ws_highlights_message_deleted')) {
@@ -2619,6 +2728,21 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     }
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * The inbox lines a message deleted for everyone takes with it: every line
+ * about it, a mention, a read receipt's reminder, an agent's answer or a
+ * question, which ws_inbox_row_visible() hides once it is deleted, so the
+ * menu's count and an application's inbox sync drop them too; a held mail's
+ * line stays, as the inbox shows it. Pure.
+ *
+ * @param int $message_id
+ * @return string the WHERE of ws_inbox_delete()
+ */
+function ws_message_deleted_inbox_where($message_id)
+{
+    return "message_id = '" . (int) $message_id . "' AND kind <> 'mail_held'";
 }
 
 /**
