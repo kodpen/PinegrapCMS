@@ -1,0 +1,32 @@
+---
+name: send-feedback
+description: Send feedback (SR6, #15363): the Feedback row opens a panel drawer; the /feedback body, headers by the check, each answer, the shared installation id
+module: vendor_feedback
+---
+
+## What does the Feedback row do?
+- Help & Support › Feedback (`#feedback_link`, `pg_account_menu()` in `includes/fn/output.php`) opens the "Send feedback" drawer (`#pg_feedback`, `pg_vendor_feedback_dialog()`, printed beside the shortcuts dialog by `output_header()`). The two Microsoft forms (`forms.office.com`) are gone (#15363). Owner (2026-12-13): decisions made, product part 224.
+- Not drawn under a private label (that branch draws its own links) nor in demo mode (`pg_vendor_feedback_shown()`); hosted sites keep it.
+
+## How is the window put together?
+- Copied from the Design examples drawer (`pg_look_examples_drawer_section()`): "Your feedback" text area, required, `maxlength` 2,000 with a live count; "E-mail for an answer", optional; switch "Include this site's address", off by default; one meta line saying the screen, the software version and the panel's language go with it, kept 90 days, no IP address.
+- Foot: Cancel, then Send feedback (the filled button). Sent: the drawer closes, form reset, a success toast thanks the person. Not sent: the drawer stays, the text is kept, a red line says why.
+
+## What does the site send?
+- Panel action `feedback_send` (`includes/panel/system.php`, `any_role`, token): `POST pg_vendor_api_url('/feedback')`, body by `pg_vendor_feedback_body()`: `format` 1, `text` (trimmed, at most 2,000 letters), and when known `screen` (`pg_vendor_feedback_screen()`: `[a-z0-9_]+\.php`, at most 64), `version`, `language`, `reply_email` (valid, at most 190). Body at most 16 KB.
+- Headers by `pg_vendor_feedback_request_options()`: `X-Pinegrap-Install` always, `User-Agent: Pinegrap/<version>`, `X-Pinegrap-Site` only when the switch is on. Never `X-Pinegrap-Env`, `Authorization` or a cookie; no redirect followed.
+- The text is stored nowhere on the site.
+
+## Which installation id?
+- The problem report's own `install_id` in `data/problem_report.json` (`platform/problem-report-send.md`). A site with none makes one at its first feedback and leaves the report off (`id_mode` 0); switching the report on later makes the report's fresh id as before.
+
+## What does each answer do?
+- `pg_vendor_feedback_answer()`: 202 sent. 400, 403, 413, 422 refused: "could not be accepted", text kept. 429: `feedback_hold_until` in the state file (Retry-After, a day when absent, 30 days at most), Send answers with the time until it passes, without a call. 500, 503, any other, no answer: "could not be sent now"; nothing is retried by itself, the person sends again.
+
+## Privacy centre?
+- `pg_vendor_feedback_transfer()` adds "Pinegrap feedback" (Contact, Messages and notes, TR) to `pg_privacy_transfers_live()` wherever the row is shown.
+
+## How is it tested?
+- `tests/vendor_feedback_test.php` with a stand-in transport; the gate test is `test_vendor_feedback_unchecked_sends_no_site`. The intake was not live when it was built: no feedback has gone end to end yet.
+
+Related: docs/memory/platform/problem-report-send.md, docs/memory/core/privacy-inventory.md

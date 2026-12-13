@@ -1679,6 +1679,7 @@
     "Pinegrap Content Management System": "Pinegrap İçerik Yönetim Sistemi",
     "Pinegrap Premium™": "Pinegrap Premium™",
     "Pinegrap did not see the conversion finish: the e-document failed, was rejected or was still being processed. Check the invoice in Paraşüt.": "Pinegrap dönüşümün tamamlandığını görmedi: e-belge başarısız oldu, reddedildi ya da hâlâ işleniyordu. Faturayı Paraşüt'te kontrol edin.",
+    "Pinegrap feedback": "Pinegrap geri bildirimi",
     "Pinegrap installation": "Pinegrap kurulumu",
     "Pinegrap is not connected to Paraşüt. On Paraşüt's page of Connections, authorize it with the code Paraşüt shows (Connect), or enter the Paraşüt user name and password.": "Pinegrap, Paraşüt'e bağlı değil. Bağlantılar'daki Paraşüt sayfasında Paraşüt'ün gösterdiği kodla yetki verin (Bağlan) ya da Paraşüt kullanıcı adını ve parolasını girin.",
     "Pinegrap is not connected to Paraşüt. On the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration), authorize it with the code Paraşüt shows (Connect), or enter the Paraşüt user name and password.": "Pinegrap Paraşüt'e bağlı değil. E-Ticaret ayarlarının E-Fatura kartında (Paraşüt Yapılandırmasını Etkinleştir) Paraşüt'ün gösterdiği kodla yetkilendirin (Bağla) ya da Paraşüt kullanıcı adı ve parolasını girin.",

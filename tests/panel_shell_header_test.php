@@ -58,5 +58,6 @@ function test_panel_shell_legacy_layers_gone()
 	$menu = pg_test_function_source('pg_account_menu');
 
 	pg_assert_false(strpos($menu, 'window.open(') !== false, 'the feedback row opens no popup window');
-	pg_assert_contains("\$row(\$feedback_url, 'bi-chat-square-heart', lang('Feedback'), \$new_tab, true)", $menu, 'it opens a new tab like the other outside rows');
+	pg_assert_contains('<a id="feedback_link" class="menu-item" href="#" role="button" aria-haspopup="dialog" aria-controls="pg_feedback">', $menu, 'it opens the Send feedback window of the panel');
+	pg_assert_false(strpos($menu, 'forms.office.com') !== false, 'no outside form');
 }

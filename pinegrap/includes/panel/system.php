@@ -11,6 +11,7 @@
  *   purge_cache               clears the caches without leaving the dashboard
  *   ca_bundle_update          replaces data/cacert.pem with the current list
  *   problem_report_send       sends the problem report now (Site Settings)
+ *   feedback_send             sends the account menu's Send feedback window
  *
  * Called by pg_panel_dispatch() (includes/panel/actions.php); see that file
  * for the contract.
@@ -367,4 +368,37 @@ function pg_panel_problem_report_send($request, $action)
     $problem_report_sent = pg_problem_report_send(false);
 
     respond(pg_problem_report_send_message($problem_report_sent['result']));
+}
+
+function pg_panel_feedback_send($request, $action)
+{
+    // The account menu's Send feedback window, for every signed-in panel
+    // user (the gate checks the session); the token is checked as for every
+    // write. Never in demo mode or under a private label, where the row is
+    // not drawn. The send is tried once: on any failure the window keeps the
+    // text and the person sends again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
+
+    validate_token();
+
+    if (!pg_vendor_feedback_shown(defined('PRIVATE_LABEL') && PRIVATE_LABEL, pg_demo())) {
+        respond(array(
+            'status' => 'error',
+            'message' => lang('Access denied.'),
+        ));
+    }
+
+    // The call may take a while; the person's next page load should not
+    // queue behind it.
+    session_write_close();
+
+    $now = time();
+    $sent = pg_vendor_feedback_send(array(
+        'text'         => isset($request['text']) ? $request['text'] : '',
+        'screen'       => isset($request['screen']) ? $request['screen'] : '',
+        'reply_email'  => isset($request['reply_email']) ? $request['reply_email'] : '',
+        'include_site' => !empty($request['include_site']),
+    ), array('now' => $now));
+
+    respond(pg_vendor_feedback_message($sent['result'], $sent['hold_until'], $now));
 }
