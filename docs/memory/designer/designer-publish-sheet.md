@@ -23,7 +23,7 @@ description: The visual designer's Publish sheet: which pages it lists and check
 ## What does the sheet show during and after the save?
 - Publish keeps the sheet open: the button shows a spinner and "Publishing…", the rows and other actions are disabled (`busy()`). The bridge call is `publish(keys, hold, report)`.
 - The editor hands the reply to `report` through `opts.reportSaved` of `saveAjax()` (from `_pgSetDraft(keys, false, hold, report)` or the plain save), after `_pgTabsAfterSave()`. It returns whether the sheet was open to show it; only when it was not does the success toast appear. Warnings and notes stay toasts.
-- `PgDesignerPublish.outcome(rows, reply.pages, hold)` groups the pages: on the site now, stayed drafts, not saved (held by the sheet, or another user's page, which comes back without `draft`). The result view lists them (`designer-publish-sheet-view-page.md`); Done closes it.
+- `PgDesignerPublish.outcome(rows, reply.pages, hold)` groups the pages: on the site now, stayed drafts, not saved (held by the sheet, or another user's page, which comes back without `draft`). Listed (and what is left out): `designer-publish-sheet-view-page.md`.
 - A save that did not run (components loading, view mode, nothing to publish, a server or network error) calls `report(null)`: the pick view comes back.
 - Take off the site closes the sheet first, so its confirm is not under it.
 

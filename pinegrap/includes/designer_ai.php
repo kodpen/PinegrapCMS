@@ -5051,6 +5051,23 @@ function pg_design_ai_set_run($rows, $statuses, $run)
 }
 
 /**
+ * The proposals of a set in the order an action runs them. Apply all goes
+ * in the order they were made; Take all back goes newest first, as a page
+ * that took two proposals of the set holds the second on top of the first
+ * and only the newest still finds the page as it left it.
+ *
+ * @param array[] $rows   design_proposals rows, oldest first
+ * @param string  $action 'apply' or 'revert'
+ * @return array[]
+ */
+function pg_design_ai_set_order($rows, $action)
+{
+    $rows = array_values((array) $rows);
+
+    return ($action === 'revert') ? array_reverse($rows) : $rows;
+}
+
+/**
  * Runs pg_design_ai_set_run() over a request's set for a person and answers
  * the set as it is after, each page with what happened to it.
  *
@@ -5058,9 +5075,10 @@ function pg_design_ai_set_run($rows, $statuses, $run)
  * @param int      $request_id
  * @param string[] $statuses
  * @param callable $run
+ * @param string   $action 'apply' or 'revert' (pg_design_ai_set_order())
  * @return array ok, error, request_id, pages, counts
  */
-function _pg_dai_set_action($user, $request_id, $statuses, $run)
+function _pg_dai_set_action($user, $request_id, $statuses, $run, $action = 'apply')
 {
     $fail = function ($error) use ($request_id) {
         return array('ok' => false, 'error' => $error, 'request_id' => (int) $request_id, 'pages' => array(), 'counts' => array());
@@ -5076,7 +5094,7 @@ function _pg_dai_set_action($user, $request_id, $statuses, $run)
         return $fail(lang('This request proposed no page changes.'));
     }
 
-    $ran = pg_design_ai_set_run($rows, $statuses, $run);
+    $ran = pg_design_ai_set_run(pg_design_ai_set_order($rows, $action), $statuses, $run);
     $by_id = array();
 
     foreach ($ran['pages'] as $item) {
@@ -5143,7 +5161,7 @@ function pg_design_ai_set_revert($user, $request_id)
         }
 
         return pg_design_ai_revert($user, $row['id']);
-    });
+    }, 'revert');
 }
 
 /**
@@ -6870,7 +6888,7 @@ function pg_design_ai_site_list_present($pages, $open, $components, $counts, $ba
         $out['limit'] = 'Only the first ' . (int) $limit . ' pages by name are listed; the site has more. Find the others with find_text.';
     }
 
-    $out['note'] = 'A page that is open may still be proposed a change; it is applied when the page is free. A shared component is written once and shown on every page that places it.';
+    $out['note'] = 'A page that is open may still be proposed a change; it can be applied once the page is free. A shared component is written once and shown on every page that places it.';
 
     return $out;
 }
@@ -7946,7 +7964,7 @@ function pg_design_ai_editor_config($user)
             'open_component' => lang('Open the component'),
             'show_all'       => lang('Show all'),
             'set_applied'    => lang('Applied'),
-            'held'           => lang('Open in another editor: applies when it is free'),
+            'held'           => lang('Open in another editor: apply it once it is free'),
             'words_added'    => lang('New text'),
             'words_removed'  => lang('Taken away'),
             'whole'          => lang('Rewrites the whole page'),

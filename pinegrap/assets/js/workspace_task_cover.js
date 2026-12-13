@@ -191,11 +191,25 @@
     }
 
     // What "Undo" stores: the choice the task held before the drop, a
-    // chosen picture, 0 (the first picture shows) or -1 (none).
+    // chosen picture, 0 (the first picture shows) or -1 (none). The task
+    // read before the drop (ws_task_get) also says what its card showed:
+    // with no cover shown, 0 would show the dropped picture as the first
+    // one, so -1 hides it; a stored picture that no longer showed (untagged)
+    // gives 0, since the check refuses a picture the task does not tag.
     function undoValue(before) {
         var value = parseInt(before && before.cover_file_id, 10);
 
-        return isNaN(value) ? 0 : value;
+        value = isNaN(value) ? 0 : value;
+
+        if (!before || (before.cover === undefined) || (value < 0)) {
+            return value;
+        }
+
+        if (!before.cover) {
+            return -1;
+        }
+
+        return ((value > 0) && (parseInt(before.cover.file_id, 10) !== value)) ? 0 : value;
     }
 
     // ── The floating box ─────────────────────────────────────────────────
@@ -515,6 +529,7 @@
         var total = list.reduce(function (sum, file) { return sum + (file.size || 0); }, 0);
         var sent = 0;
         var before = null;
+        var refused = null;
 
         view.start(plan.cover >= 0 ? list[plan.cover] : null);
 
@@ -529,8 +544,10 @@
 
             before = current;
 
-            // One after another, so the bar reads the whole drop.
-            return list.reduce(function (chain, file, index) {
+            // One after another, so the bar reads the whole drop. A file
+            // the store refuses leaves the others going: each one sent is
+            // posted in the channel already and must be tagged on the task.
+            return list.reduce(function (chain, file) {
                 return chain.then(function () {
                     return attach(h, current, task.id, file, function (loaded) {
                         view.progress(sent + loaded, total);
@@ -540,9 +557,15 @@
                         if (fileId) {
                             ids.push(fileId);
 
-                            if (index === plan.cover) {
+                            if (!coverId && isPicture(file.name)) {
                                 coverId = fileId;
                             }
+                        }
+                    }, function (error) {
+                        sent += file.size || 0;
+
+                        if (!refused) {
+                            refused = new Error(file.name + ': ' + ((error && error.message) ? error.message : h.t('error_generic')));
                         }
                     });
                 });
@@ -556,6 +579,10 @@
                 });
             });
         }).then(function (done) {
+            if (refused) {
+                h.fail(refused);
+            }
+
             if (!done) {
                 view.end();
                 return null;

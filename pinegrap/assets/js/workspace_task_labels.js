@@ -169,17 +169,25 @@
     }
 
     // Makes the given labels of the first set in the channel one after
-    // another; resolves to the last label made.
+    // another; resolves to the last label made. The labels are read afresh
+    // first and a name the channel already holds is skipped: after a press
+    // that failed part way the made ones would be refused as taken.
     function makeStarter(h, channelId, items) {
         var made = null;
 
-        return items.reduce(function (chain, item) {
-            return chain.then(function () {
-                return h.api('ws_label_save', { name: item.name, tone: item.tone, channel_id: channelId, scope: 'channel' }).then(function (answer) {
-                    made = answer.label || made;
+        return read(h.api, channelId, true).then(function (data) {
+            return starterLeft(items, data);
+        }, function () {
+            return items;
+        }).then(function (left) {
+            return left.reduce(function (chain, item) {
+                return chain.then(function () {
+                    return h.api('ws_label_save', { name: item.name, tone: item.tone, channel_id: channelId, scope: 'channel' }).then(function (answer) {
+                        made = answer.label || made;
+                    });
                 });
-            });
-        }, Promise.resolve()).then(function () {
+            }, Promise.resolve());
+        }).then(function () {
             return read(h.api, channelId, true).then(function () {
                 return made;
             }, function () {
@@ -737,6 +745,6 @@
 
     window.PGWsTaskLabels = {
         chips: chips, dots: dots, row: row, float: float, filter: filter, makeButton: makeButton,
-        toneClass: toneClass, ids: ids, starterLeft: starterLeft, emptyLine: emptyLine
+        toneClass: toneClass, ids: ids, starterLeft: starterLeft, emptyLine: emptyLine, makeStarter: makeStarter
     };
 }());

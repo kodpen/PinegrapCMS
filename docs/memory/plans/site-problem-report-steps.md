@@ -11,7 +11,7 @@ description: Steps SR1 to SR6 of the site problem report plan: the summary and i
 
 - SR2. The Kodpen API's intake, in the vendor's private repository. Nothing of it is written here (`workflow/decisions-made-product-220.md`).
 
-- SR3a (`free`). The switch and the send: column `config.problem_report` TINYINT, 0 off (the default), 1 anonymous, 2 with the Hostname, approved by the owner (2026-12-04); the choice on the Problem report card; the installation id; the general job's daily pass and its waits; "Last sent" and "Send now". The call: `site-problem-report-send.md`. Gate: every answer of that file under test with a stand-in. Screen step.
+- SR3a (`free`). The switch and the send: the choice in the `config_text` row `problem_report` (none or 0 off, 1 anonymous, 2 with the Hostname), no column (`workflow/decisions-made-product-155.md`); the choice on the Problem report card; the installation id; the general job's daily pass and its waits; "Last sent" and "Send now". The call: `site-problem-report-send.md`. Gate: every answer of that file under test with a stand-in. Screen step.
 
 - SR3b. The question and the words, after SR3a: the question and the identity choice where the Update channel is set, opening on anonymous; the consent text (90 days, no IP address, nothing erased on switching off); the transfer's row for the Privacy centre (`core/privacy-inventory.md`). Screen step.
 

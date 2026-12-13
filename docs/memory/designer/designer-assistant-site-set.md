@@ -16,7 +16,7 @@ description: The set of a site request to the designer Assistant (SW2): one prop
 
 ## How is a set reviewed and applied?
 - `pg_design_ai_set($request_id, $viewer)`: each proposal presented, plus `changes` (count of operations) and `held` (pending on a page open now).
-- `pg_design_ai_set_apply()` runs `pg_design_ai_apply_to_page()` on each pending proposal; `pg_design_ai_set_revert()` runs `pg_design_ai_revert()` on each applied to the page. Each page answers `outcome`: applied / reverted, held, stale (no longer fits), changed (saved since, revert), refused, failed, unchanged (not in a state the action takes). Never all or nothing: `pg_design_ai_set_run()`.
+- `pg_design_ai_set_apply()` runs `pg_design_ai_apply_to_page()` on each pending proposal; `pg_design_ai_set_revert()` runs `pg_design_ai_revert()` on each applied to the page, newest first (`pg_design_ai_set_order()`). Each page answers `outcome`: applied / reverted, held, stale (no longer fits), changed (saved since, revert), refused, failed, unchanged (not in a state the action takes). Never all or nothing: `pg_design_ai_set_run()`.
 - Apply and revert answer a `code` beside `error` for this.
 - The editor's door: `designer` sub_actions `ai_set`, `ai_set_apply`, `ai_set_revert` with `request_id` (`pg_design_ai_panel()`). The panel draws it in SW3.
 

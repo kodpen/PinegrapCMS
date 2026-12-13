@@ -10,7 +10,7 @@ module: install_region
 ## What does a region file hold?
 - One array: `country` (the `default_selected` code), `transit_days` (all 240 codes in the baseline's order), `states` (country code, code, name, optional `plate_code`), `currencies` (one `base`), `tax_zones` (name, `tax_rate`, country codes, state codes by country), `zones`, `shipping_methods` (`install-region-shipping.md`), `config` (timezone, date and time format, the sample address, `ecommerce_tax_exempt`).
 - Currency, tax zone and zone names and a shipping method's name and description are `array('string' => English)`: written through `lang()` in the site's language, Turkish added with `tr_add.php`. Codes, state names and the sample address are written as the file has them.
-- `default.php` is `english_default`'s rows after every version, `tr.php` `turkish_default`'s (US states and the Texas zone kept, Kaliforniya as the dump spells it), measured on a sandbox 2026-12-11.
+- `default.php` is `english_default`'s rows after every version, `tr.php` `turkish_default`'s (US states and the Texas zone kept, Kaliforniya as the dump spells it), measured on a sandbox 2026-12-11. The US territory MP reads Northern Mariana Islands in both (the dumps had "Northern Ariana Is"; bug hunt 2026-12-12).
 
 ## Which VAT rate does tr.php carry, and from where?
 - 20 %, the general KDV rate since 2023-07-10 (Presidential Decision 7346), read on 2026-12-11 from GİB's own rate table (cdn.gib.gov.tr "kdv-oranlari.pdf", article 1 (1) a). The Turkish dump had 18 %, the rate of 2021.
