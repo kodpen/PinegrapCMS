@@ -49,15 +49,51 @@ function ws_can_pin($viewer, $channel)
 }
 
 /**
+ * Does a pin or a take-off change what is pinned: pinning the message pinned
+ * already does not, nor taking off a pin other than the one the person saw
+ * (a newer pin their screen had not drawn yet). Pure.
+ *
+ * @param int $pinned_id  the message pinned now (ws_channel_pinned_message()), 0 for none
+ * @param int $message_id the message to pin, 0 to take the pin off
+ * @param int $shown_id   with a take-off, the pin the person saw; 0 takes off any
+ * @return bool
+ */
+function ws_pin_change_due($pinned_id, $message_id, $shown_id)
+{
+    $pinned_id = (int) $pinned_id;
+
+    if ((int) $message_id > 0) {
+        return $pinned_id !== (int) $message_id;
+    }
+
+    return ($pinned_id > 0) && (((int) $shown_id <= 0) || ((int) $shown_id === $pinned_id));
+}
+
+/**
+ * Does closing the pin the person saw close the one pinned now: a newer pin
+ * is not closed unseen. Pure.
+ *
+ * @param int $pinned_id the message pinned now, 0 for none
+ * @param int $shown_id  the pin the person closed; 0 closes the one there
+ * @return bool
+ */
+function ws_pin_close_due($pinned_id, $shown_id)
+{
+    return ((int) $shown_id <= 0) || ((int) $shown_id === (int) $pinned_id);
+}
+
+/**
  * Pins a message to the top of its channel, in place of the one before; 0
- * takes the pin off.
+ * takes the pin off. Asking for what already is changes nothing and writes
+ * no line (ws_pin_change_due()).
  *
  * @param array $viewer
  * @param array $channel
  * @param int   $message_id
+ * @param int   $shown_id with a take-off, the pin the person saw; 0 for any
  * @return array ok, error
  */
-function ws_channel_pin_message($viewer, $channel, $message_id)
+function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0)
 {
     if (!ws_can_pin($viewer, $channel)) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
@@ -65,9 +101,11 @@ function ws_channel_pin_message($viewer, $channel, $message_id)
 
     $message_id = (int) $message_id;
     $actor = '<@user:' . (int) $viewer['id'] . '>';
+    $current = ws_channel_pinned_message($channel);
+    $pinned_id = $current ? (int) $current['id'] : 0;
 
     if ($message_id <= 0) {
-        if ((int) ($channel['pinned_message_id'] ?? 0) === 0) {
+        if (!ws_pin_change_due($pinned_id, 0, $shown_id)) {
             return array('ok' => true, 'error' => '');
         }
 
@@ -91,6 +129,10 @@ function ws_channel_pin_message($viewer, $channel, $message_id)
         return array('ok' => false, 'error' => lang('That message could not be found.'));
     }
 
+    if (!ws_pin_change_due($pinned_id, $message_id, 0)) {
+        return array('ok' => true, 'error' => '');
+    }
+
     db("UPDATE ws_channels SET pinned_message_id = '" . $message_id . "', pinned_by = '" . (int) $viewer['id'] . "', pinned_at = '" . time() . "' WHERE id = '" . (int) $channel['id'] . "'");
     ws_message_system($channel['id'], lang(array('string' => '{var:1} pinned a message to the top of the channel.', 'vars' => $actor)));
 
@@ -104,12 +146,17 @@ function ws_channel_pin_message($viewer, $channel, $message_id)
  *
  * @param array $viewer
  * @param array $channel
+ * @param int   $shown_id the pin the reader closed: a newer one stays open; 0 closes the one there
  * @return array ok, error
  */
-function ws_channel_pin_hide($viewer, $channel)
+function ws_channel_pin_hide($viewer, $channel, $shown_id = 0)
 {
     if (!ws_pins_ready()) {
         return array('ok' => false, 'error' => lang('The workspace is not installed yet: the database has to be updated first.'));
+    }
+
+    if (!ws_pin_close_due((int) ($channel['pinned_message_id'] ?? 0), $shown_id)) {
+        return array('ok' => true, 'error' => '');
     }
 
     db("UPDATE ws_channel_members SET pin_hidden = '" . (int) ($channel['pinned_message_id'] ?? 0) . "'

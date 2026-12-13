@@ -4707,7 +4707,9 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
-            $result = ws_channel_pin_message($viewer, $channel, (int) ($request['message_id'] ?? 0));
+            // shown: with a take-off, the pin the person saw, so a newer
+            // pin their screen had not drawn yet stays.
+            $result = ws_channel_pin_message($viewer, $channel, (int) ($request['message_id'] ?? 0), (int) ($request['shown'] ?? 0));
 
             return $result['ok'] ? ws_action_ok(array('pin' => ws_channel_pin_present($viewer, ws_channel($channel['id']), ws_channel_membership($channel['id'], $viewer['id'])))) : ws_action_error($result['error']);
 
@@ -4718,7 +4720,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
-            $result = ws_channel_pin_hide($viewer, $channel);
+            $result = ws_channel_pin_hide($viewer, $channel, (int) ($request['message_id'] ?? 0));
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
