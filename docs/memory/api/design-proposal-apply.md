@@ -19,6 +19,7 @@ description: POST /design/proposals/{id}/apply: an application applies its own w
 
 ## What does the dry run show?
 - After every check: `would` applied, `detail.id`, `detail.page_id` and `detail.steps`, the operations' step lines against the page as it is now.
+- The check is `pg_design_ai_apply_plan()`, the one a designer's Apply and its preview read (#15369, `designer/designer-assistant-apply-preview.md`): `held` answers `page_open_in_editor`, every other refusal `proposal_stale`.
 
 ## How is it written?
 - Through `pg_design_ai_apply_to_page()` with the owner as the user, the session's username set to the owner's for the design save's log lines: one publish with revision source `ai`, `before_tree` and `after_hash` kept, `decided_by` the owner.

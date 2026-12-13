@@ -80,13 +80,24 @@ function _designer_ai_preview_ops()
 	return array(array('op' => 'update', 'node' => 'sd_3', 'text' => 'Meet the team'));
 }
 
-// The source of a function, to show what it never calls.
+// The source of a function without its comments, to show what it never
+// calls.
 function _designer_ai_preview_source($name)
 {
 	$fn = new ReflectionFunction($name);
 	$lines = file($fn->getFileName());
+	$code = implode('', array_slice($lines, $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+	$out = '';
 
-	return implode('', array_slice($lines, $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+	foreach (token_get_all('<?php ' . $code) as $token) {
+		if (is_array($token) && in_array($token[0], array(T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG), true)) {
+			continue;
+		}
+
+		$out .= is_array($token) ? $token[1] : $token;
+	}
+
+	return $out;
 }
 
 // The text of one case of pg_design_ai_panel()'s switch.
@@ -136,11 +147,11 @@ function test_designer_ai_preview_page_details_before_and_after()
 {
 	$ops = array(array('op' => 'page_details', 'title' => 'Our people'));
 	$row = _designer_ai_preview_row($ops);
-	$plan = pg_design_ai_apply_plan(_designer_ai_preview_designer(), $row, _designer_ai_preview_page_target(array('fields' => array('page_id' => 12, 'title' => 'Our team'))));
+	$plan = pg_design_ai_apply_plan(_designer_ai_preview_designer(), $row, _designer_ai_preview_page_target(array('fields' => array('page_id' => 12, 'page_title' => 'Our team'))));
 
 	pg_assert_true($plan['ok'], $plan['error']);
-	pg_assert_same(array('title' => 'Our people'), $plan['details']);
-	pg_assert_same(array('title' => 'Our team'), $plan['details_before']);
+	pg_assert_same(array('page_title' => 'Our people'), $plan['details']);
+	pg_assert_same(array('page_title' => 'Our team'), $plan['details_before']);
 	pg_assert_false($plan['unchanged'], 'the details change');
 }
 
