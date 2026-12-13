@@ -11658,8 +11658,10 @@
 
         config.fields.forEach(function (item, index) {
             var line = el('div', 'wsf-constant');
+            // A name the server keeps: no digit first (ws_flow_web_normalize()
+            // drops such a field when the flow is saved).
             var name = textInput(item.key, 32, function (value) {
-                var clean = value.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 32);
+                var clean = value.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').replace(/^[0-9]+/, '').slice(0, 32);
 
                 item.key = clean;
 

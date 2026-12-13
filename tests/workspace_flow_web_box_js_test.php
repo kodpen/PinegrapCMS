@@ -42,3 +42,15 @@ function test_workspace_flow_web_box_no_run_button()
 
 	pg_assert_contains("(flow.start !== 'manual') && (flow.start !== 'time')", $src);
 }
+
+// A field name keeps the shape the server keeps (ws_flow_web_normalize()):
+// a digit first is taken off as it is typed, not dropped with the field on
+// save.
+function test_workspace_flow_web_box_field_name_no_digit_first()
+{
+	$src = workspace_flow_web_box_js('webFields');
+
+	pg_assert_contains(".replace(/^[0-9]+/, '')", $src);
+	pg_assert_same(0, preg_match('/^[0-9]/', 'order_no'));
+	pg_assert_same(array(), ws_flow_web_normalize(array('fields' => array(array('key' => '2nd', 'type' => 'text'))))['fields'], 'the server drops a digit first');
+}
