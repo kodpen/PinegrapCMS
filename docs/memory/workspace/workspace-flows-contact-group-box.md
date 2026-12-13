@@ -18,6 +18,10 @@ description: Flow box Add to or take out of a contact group (contact_group, #929
 - The canvas's list (`ws_step_contact_group_choices()`, `steps.groups`; none, and the palette has no such box) stops at 300 names; the check as the box runs reads its one group, so a group past them still runs (before, it failed with "Choose a contact group filled by hand…"). A group switched to rules after publish is refused as the box runs (`pg_audience_group_is_dynamic()`), as every hand door is (`core/audiences-doors.md`).
 - Owner needs the contacts right (`ws_change_allowed($viewer, 'contact')`).
 
+## What if its group is deleted?
+- The flow keeps the group's id in its JSON config: deleting a group neither cleans the flow nor stops it; the box then fails as it runs ("Choose a contact group filled by hand that you may change."). An event rule on that group hears no join.
+- Architect (2026-12-13): a flow that names a deleted group is neither cleaned nor stopped; do not change that.
+
 ## What does it never write?
 - Only the `contacts_contact_groups_xref` row. Adding never sets `contacts.opt_in` nor an `opt_in` row of the group: a contact who never agreed to marketing stays so (architect, 2026-11-13).
 
