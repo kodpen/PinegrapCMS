@@ -702,7 +702,13 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
             // A Product entry without an offer is the half that shopping
             // results actually read: no price and no availability means the
             // listing carries a name and nothing to act on.
-            if (strtolower((string) $entry['@type']) !== 'product') {
+            // @type may be one name or a list of them ("@type": ["Product",
+            // "Thing"]); a list read as one string never named a product.
+            $entry_types = array_map(function ($type) {
+                return is_scalar($type) ? strtolower((string) $type) : '';
+            }, (array) $entry['@type']);
+
+            if (!in_array('product', $entry_types, true)) {
                 continue;
             }
 
