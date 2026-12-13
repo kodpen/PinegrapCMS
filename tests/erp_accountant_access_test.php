@@ -46,6 +46,10 @@ function test_erp_accountant_access_invite_problem()
 	pg_assert_same('name_taken', erp_accountant_access_invite_problem('ayse', 'a@example.com', true, null, $holder));
 	pg_assert_same('', erp_accountant_access_invite_problem('', 'a@example.com', true, null, $holder), 'no name, no name holder asked');
 	pg_assert_same('name_long', erp_accountant_access_invite_problem(str_repeat('n', 101), 'a@example.com', true, null, null));
+	// The column holds 100 characters, not bytes: a name of 90 Turkish
+	// letters (180 bytes) fits, as the box's maxlength lets it be typed.
+	pg_assert_same('', erp_accountant_access_invite_problem(str_repeat('ş', 90), 'a@example.com', true, null, null), '90 characters of two bytes');
+	pg_assert_same('name_long', erp_accountant_access_invite_problem(str_repeat('ş', 101), 'a@example.com', true, null, null), '101 characters of two bytes');
 }
 
 // A user (role 3) with the ERP and its read-only right and nothing else;
@@ -135,4 +139,15 @@ function test_erp_accountant_access_address_is_accountant()
 	pg_assert_false(erp_accountant_access_address_is_accountant('office@example.com', $people), 'an address of no accountant');
 	pg_assert_false(erp_accountant_access_address_is_accountant('', $people), 'blank');
 	pg_assert_false(erp_accountant_access_address_is_accountant('ayse@example.com', array()), 'nobody invited');
+}
+
+// The invitation sent again is the first one's mail: its fields carry the
+// read-only right, so its Login line names the Accountant screen too.
+function test_erp_accountant_access_again_fields()
+{
+	$fields = erp_accountant_access_again_fields(array('user_username' => 'ayse', 'user_email' => 'a@example.com'));
+
+	pg_assert_same('a@example.com', $fields['email']);
+	pg_assert_same('1', $fields['manage_erp_readonly']);
+	pg_assert_true(erp_accountant_access_lands_on_screen($fields, false, true), 'the mail sends the accountant to the Accountant screen');
 }

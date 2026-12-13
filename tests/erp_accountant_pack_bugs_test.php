@@ -65,7 +65,8 @@ function test_erp_accountant_screen_guards()
 {
 	$screen = erp_accountant_pack_bugs_source('erp_accountant.php');
 
-	pg_assert_true(substr_count($screen, 'erp_accountant_package_has_cash(') >= 4, 'download, link, send and the rows ask about the till sheets');
+	pg_assert_true(substr_count($screen, 'erp_accountant_package_has_cash(') >= 3, 'link, send and the rows\' send button ask about the till sheets');
+	pg_assert_true(substr_count($screen, 'erp_accountant_package_may_download(') >= 2, 'the download and the rows ask who may download');
 	pg_assert_contains("'with_cash'", erp_accountant_pack_bugs_source('includes/erp/accountant.php'), 'the build records the flag');
 	pg_assert_contains("'Accountant pack for {var:1} built", $screen, 'building is logged');
 	pg_assert_contains("'Accountant pack for {var:1} downloaded.'", $screen, 'a panel download is logged');
@@ -83,4 +84,26 @@ function test_erp_audit_long_words_break()
 {
 	$screen = erp_accountant_pack_bugs_source('erp_audit.php');
 	pg_assert_contains('text-break', $screen, 'long words break inside a cell');
+}
+
+// Who may download a pack on the Packs tab: anyone when it has no till
+// sheets or they see the tills; without the till right, only the monthly
+// pack, and only for the person its link was mailed to (the "Monthly, by
+// itself" address). An old row without the monthly mark has its link.
+function test_erp_accountant_package_may_download()
+{
+	$monthly = array('summary' => json_encode(array('with_cash' => true, 'monthly' => true)));
+	$manual = array('summary' => json_encode(array('with_cash' => true)));
+	$old = array('summary' => json_encode(array('output_vat' => 5)));
+	$no_till = array('summary' => json_encode(array('with_cash' => false)));
+
+	pg_assert_true(erp_accountant_package_may_download($no_till, false, 'x@example.com', 'acc@example.com'), 'no till sheets');
+	pg_assert_true(erp_accountant_package_may_download($manual, true, '', ''), 'sees the tills');
+	pg_assert_true(erp_accountant_package_may_download($monthly, false, ' Acc@Example.com ', 'acc@example.com'), 'the monthly address');
+	pg_assert_false(erp_accountant_package_may_download($monthly, false, 'other@example.com', 'acc@example.com'), 'another address');
+	pg_assert_false(erp_accountant_package_may_download($monthly, false, '', ''), 'no address on either side');
+	pg_assert_false(erp_accountant_package_may_download($manual, false, 'acc@example.com', 'acc@example.com'), 'a pack built on the screen');
+	pg_assert_false(erp_accountant_package_may_download($old, false, 'acc@example.com', 'acc@example.com'), 'an old row without the mark');
+	pg_assert_true(erp_accountant_package_is_monthly($monthly), 'marked monthly');
+	pg_assert_false(erp_accountant_package_is_monthly($old), 'old row');
 }

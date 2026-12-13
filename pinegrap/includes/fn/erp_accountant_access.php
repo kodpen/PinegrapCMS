@@ -39,7 +39,7 @@ function erp_accountant_access_may_invite($role, $can_settings, $has_column)
 /**
  * What stops an invitation, or '': email_invalid, email_taken (a user already
  * has the address, as e-mail or username), name_long (over the column's 100
- * characters), name_taken (the name is another user's username or address).
+ * characters, counted as characters), name_taken (the name is another user's username or address).
  * The name is the account's username; left
  * blank, the address is.
  *
@@ -60,7 +60,9 @@ function erp_accountant_access_invite_problem($name, $email, $email_valid, $emai
         return 'email_taken';
     }
 
-    if (strlen((string) $name) > 100) {
+    // The column counts characters: a name with Turkish letters takes more
+    // bytes than characters.
+    if (mb_strlen((string) $name, 'UTF-8') > 100) {
         return 'name_long';
     }
 
@@ -89,6 +91,19 @@ function erp_accountant_access_invite_fields($name, $email)
         'manage_erp' => '1',
         'manage_erp_readonly' => '1',
     );
+}
+
+/**
+ * The fields the invitation sent again is mailed with: those of the first
+ * invitation, so the mail's Login line names the Accountant screen
+ * (pg_user_new_account_mail() asks erp_accountant_access_lands_on_screen()).
+ *
+ * @param array $row  user_username, user_email
+ * @return array
+ */
+function erp_accountant_access_again_fields($row)
+{
+    return erp_accountant_access_invite_fields((string) ($row['user_username'] ?? ''), (string) ($row['user_email'] ?? ''));
 }
 
 /**
