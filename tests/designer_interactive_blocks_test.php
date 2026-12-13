@@ -345,3 +345,72 @@ function test_designer_active_pair_wiring()
 	$body = substr($source, (int) $from, 4500);
 	pg_assert_contains('_sdSyncActivePair(', $body, 'the handler moves the pair');
 }
+
+// Delete (key, toolbar, context menu) of the current slide: the next slide
+// left in front of it is not chosen by Bootstrap, so the page showed an empty
+// carousel; its indicator stayed, pointing past the last slide. Now the
+// slide's indicator goes, the others are renumbered, and the first slide is
+// the current one with its indicator.
+function test_designer_delete_current_slide()
+{
+	$answer = designer_collapse_state_run(
+		designer_interactive_sets_js()
+		. 'var gone = inner.children[0]; inner.children = inner.children.filter(function (c) { return c !== gone; });'
+		. '_sdAfterChildRemoved(root, inner, gone, 0);'
+		. 'var a = { slides: inner.children.map(cls), dots: dots.children.map(function (d) { return cls(d) + "|" + at(d, "data-bs-slide-to") + "|" + at(d, "aria-current"); }) };'
+		. 'out(a);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('carousel-item active', 'carousel-item'), $answer['slides'], 'the first slide left is the current one');
+	pg_assert_same(array('active|0|true', '|1|null'), $answer['dots'], 'one indicator a slide, numbered from 0, the first current');
+}
+
+// Delete of the open tab pane, or of the active tab's item: the first tab
+// left opens with its pane, so the tab set never shows nothing.
+function test_designer_delete_open_tab()
+{
+	$answer = designer_collapse_state_run(
+		designer_interactive_sets_js()
+		. 'var res = {};'
+		. 'var gone = content.children[0]; content.children = content.children.filter(function (c) { return c !== gone; });'
+		. '_sdAfterChildRemoved(root, content, gone, 0); res.pane = state();'
+		. 'out(res);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('tab-pane fade active show'), $answer['pane']['panes'], 'the pane left opens');
+	pg_assert_same(array('nav-link|false', 'nav-link active|true'), $answer['pane']['tabs'], 'its tab button turns active');
+
+	$answer = designer_collapse_state_run(
+		designer_interactive_sets_js()
+		. 'var gone = nav.children[0]; nav.children = nav.children.filter(function (c) { return c !== gone; });'
+		. '_sdAfterChildRemoved(root, nav, gone, 0);'
+		. 'out({ tab: cls(btn(0)) + "|" + at(btn(0), "aria-selected"), panes: content.children.map(cls) });'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('nav-link active|true', $answer['tab'], 'the tab left turns active');
+	pg_assert_same(array('tab-pane fade', 'tab-pane fade active show'), $answer['panes'], 'its pane opens');
+}
+
+// Every delete path runs it: one element and a selection of several.
+function test_designer_delete_wiring()
+{
+	$source = _test_blocks_js();
+	$from = strpos($source, '    function onDelete(node) {');
+	pg_assert_true($from !== false, 'onDelete() is found');
+	pg_assert_contains('_sdAfterChildRemoved(', substr($source, (int) $from, 1500), 'onDelete() repairs the pair');
+	$from = strpos($source, "var _had_protected = selectedNodes.some(_isDeleteProtected);");
+	pg_assert_true($from !== false, 'the multi-delete is found');
+	pg_assert_contains('_sdAfterChildRemoved(', substr($source, (int) $from, 1500), 'the multi-delete repairs the pair');
+}

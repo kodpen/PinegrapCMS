@@ -946,12 +946,25 @@ const StyleDesigner = (function () {
                 var id = _sdNodeElementId(p);
                 if (id) ids[id] = on;
             });
+            // The tab buttons naming these panes, and every other tab button
+            // of the lists they sit in (one naming a pane that is gone).
+            var navs = [];
+            var isToggle = function (n) { return n.props && /^(tab|pill)$/.test(attr(n, 'data-bs-toggle') || ''); };
+            var has = function (t) { return Object.prototype.hasOwnProperty.call(ids, t); };
             each(function (n) {
-                if (!n.props || !/^(tab|pill)$/.test(attr(n, 'data-bs-toggle') || '')) return;
-                var t = targetOf(n);
-                if (!t || !Object.prototype.hasOwnProperty.call(ids, t)) return;
-                n.props.cssClass = _sdClassToggled(n.props.cssClass, 'active', ids[t]);
-                setAttr(n, 'aria-selected', ids[t] ? 'true' : 'false');
+                if (!isToggle(n) || !has(targetOf(n))) return;
+                for (var up = parents.get(n); up; up = parents.get(up)) {
+                    if (clsOf(up).indexOf('nav') !== -1) { if (navs.indexOf(up) === -1) navs.push(up); break; }
+                }
+            });
+            each(function (n) {
+                if (!isToggle(n)) return;
+                var t = targetOf(n), mine = has(t);
+                for (var up = parents.get(n); up && !mine; up = parents.get(up)) mine = navs.indexOf(up) !== -1;
+                if (!mine) return;
+                var on = ids[t] === true;
+                n.props.cssClass = _sdClassToggled(n.props.cssClass, 'active', on);
+                setAttr(n, 'aria-selected', on ? 'true' : 'false');
             });
             return;
         }
@@ -970,6 +983,86 @@ const StyleDesigner = (function () {
                 });
             });
         }
+    }
+
+    // After `removed` was taken out of `parent` (it stood at `index`), in the
+    // tree `root`. A slide: its indicator goes, the others are renumbered
+    // (data-bs-slide-to, a "Slide N" name), and when no slide is current the
+    // first one is, with its indicator; Bootstrap shows nothing for a
+    // carousel without an active slide. The open tab pane, or the item of
+    // the active tab button: the first tab left opens with its pane.
+    function _sdAfterChildRemoved(root, parent, removed, index) {
+        if (!root || !parent || !removed || !removed.props) return;
+        function clsOf(n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); }
+        function attrOf(n, name) {
+            var list = Array.isArray(n.props._attrs) ? n.props._attrs : [];
+            for (var i = 0; i < list.length; i++) if (list[i] && list[i].name === name) return list[i];
+            return null;
+        }
+        function find(test) {
+            var hit = null;
+            (function walk(n) {
+                if (hit || !n) return;
+                if (n.props && test(n)) { hit = n; return; }
+                if (Array.isArray(n.children)) n.children.forEach(walk);
+            })(root);
+            return hit;
+        }
+        function isTabToggle(n) {
+            var t = attrOf(n, 'data-bs-toggle');
+            return !!t && /^(tab|pill)$/.test(String(t.value || ''));
+        }
+        var cls = clsOf(removed);
+        if (cls.indexOf('carousel-item') !== -1) {
+            var car = find(function (n) { return (n.children || []).indexOf(parent) !== -1; });
+            var slides = (parent.children || []).filter(function (c) { return clsOf(c).indexOf('carousel-item') !== -1; });
+            (car && car.children ? car.children : []).forEach(function (c) {
+                if (clsOf(c).indexOf('carousel-indicators') === -1 || !Array.isArray(c.children)) return;
+                var at = -1;
+                c.children.forEach(function (d, i) {
+                    var to = d.props ? attrOf(d, 'data-bs-slide-to') : null;
+                    if (at === -1 && (to ? parseInt(to.value, 10) : i) === index) at = i;
+                });
+                if (at !== -1 && c.children.length > slides.length) c.children.splice(at, 1);
+                c.children.forEach(function (d, i) {
+                    if (!d.props) return;
+                    var to = attrOf(d, 'data-bs-slide-to'), label = attrOf(d, 'aria-label');
+                    var old = to ? parseInt(to.value, 10) : i;
+                    if (to) to.value = String(i);
+                    if (label && label.value === _sdT('Slide {var}', old + 1)) label.value = _sdT('Slide {var}', i + 1);
+                });
+            });
+            if (!slides.length) return;
+            var current = slides.filter(function (s) { return clsOf(s).indexOf('active') !== -1; })[0];
+            if (!current) { current = slides[0]; current.props.cssClass = _sdClassToggled(current.props.cssClass, 'active', true); }
+            _sdSyncActivePair(root, current);
+            return;
+        }
+        // Only a pane of a tab content or an item of a tab list: a whole
+        // tab set removed from a section leaves the section's others alone.
+        var inNav = clsOf(parent).indexOf('nav') !== -1;
+        if (cls.indexOf('tab-pane') === -1 && !inNav) return;
+        var wasOpen = false;
+        (function walk(n) {
+            if (!n || !n.props) return;
+            var c = clsOf(n);
+            if (c.indexOf('tab-pane') !== -1) { if (c.indexOf('active') !== -1) wasOpen = true; }
+            else if (isTabToggle(n) && c.indexOf('active') !== -1) wasOpen = true;
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(removed);
+        if (!wasOpen) return;
+        var next = null;
+        if (cls.indexOf('tab-pane') !== -1) {
+            next = (parent.children || []).filter(function (c) { return clsOf(c).indexOf('tab-pane') !== -1; })[0] || null;
+        } else {
+            (function walk(n) {
+                if (next || !n || !n.props) return;
+                if (isTabToggle(n)) { next = n; return; }
+                if (Array.isArray(n.children)) n.children.forEach(walk);
+            })(parent);
+            if (next) next.props.cssClass = _sdClassToggled(next.props.cssClass, 'active', true);
+        }
+        if (next) _sdSyncActivePair(root, next);
     }
 
     // ========================= IDS =========================
@@ -6532,7 +6625,9 @@ const StyleDesigner = (function () {
                     }).forEach(function(n) {
                         var owner = _sdAnyParent(n);
                         if (!owner) return;
+                        var at = owner.parent.children.indexOf(n);
                         owner.parent.children = owner.parent.children.filter(function(c) { return c !== n; });
+                        _sdAfterChildRemoved(owner.sid ? _sharedCache[owner.sid].tree : tree, owner.parent, n, at);
                         if (owner.sid) _sharedDirty[owner.sid] = true;
                     });
                     selectedNodes = [];
@@ -28096,11 +28191,15 @@ const StyleDesigner = (function () {
         saveState();
         var p = findParent(node, tree);
         if (p) {
+            var _at = p.children.indexOf(node);
             p.children = p.children.filter(function (c) { return c._id !== node._id; });
+            _sdAfterChildRemoved(tree, p, node, _at);
         } else {
             var _sc = _findParentInShared(node);
             if (_sc) {
+                var _scAt = _sc.parent.children.indexOf(node);
                 _sc.parent.children = _sc.parent.children.filter(function (c) { return c._id !== node._id; });
+                _sdAfterChildRemoved(_sharedCache[_sc.sid].tree, _sc.parent, node, _scAt);
                 _sharedDirty[_sc.sid] = true;
             }
         }
@@ -104729,7 +104828,9 @@ const StyleDesigner = (function () {
                         if (_blockDeleteWithToast(n)) return;
                         var owner = _sdAnyParent(n);
                         if (!owner) return;
+                        var at = owner.parent.children.indexOf(n);
                         owner.parent.children = owner.parent.children.filter(function(c) { return c !== n; });
+                        _sdAfterChildRemoved(owner.sid ? _sharedCache[owner.sid].tree : tree, owner.parent, n, at);
                         if (owner.sid) _sharedDirty[owner.sid] = true;
                     });
                     selectedNodes = [];
