@@ -18123,7 +18123,25 @@ window.pgSubmitConfirmed = function (form, submitter) {
         }
 
         if (problems && (typeof answer.problems === 'string')) {
+            // A redraw after a scan keeps the person's own ticks for the
+            // lines still there; a new line comes with its own default.
+            var ticks = {};
+
+            Array.prototype.forEach.call(problems.querySelectorAll('[data-pg-mscan-tick]'), function (box) {
+                ticks[box.getAttribute('data-pg-mscan-tick')] = box.checked;
+            });
+
             problems.innerHTML = answer.problems;
+
+            Array.prototype.forEach.call(problems.querySelectorAll('[data-pg-mscan-tick]'), function (box) {
+                var id = box.getAttribute('data-pg-mscan-tick');
+
+                if (Object.prototype.hasOwnProperty.call(ticks, id)) {
+                    box.checked = ticks[id];
+                }
+            });
+
+            selected();
         }
 
         if (list && (typeof answer.list === 'string')) {
@@ -18180,6 +18198,306 @@ window.pgSubmitConfirmed = function (form, submitter) {
             say(failed(), false);
         });
     }
+
+    // ── Fix the selected ──
+
+    function boxes(ticked) {
+        var rows = document.getElementById('pg_mscan_rows');
+
+        return Array.prototype.filter.call(rows ? rows.querySelectorAll('[data-pg-mscan-tick]') : [], function (box) {
+            return !box.disabled && (!ticked || box.checked);
+        });
+    }
+
+    function word(name) {
+        var bar = document.getElementById('pg_mscan_bar');
+
+        return bar ? (bar.getAttribute('data-pg-' + name) || '') : '';
+    }
+
+    function counted(text, count) {
+        return text.replace('{var:1}', String(count));
+    }
+
+    // The count and the button follow every change; at 0 the button is off.
+    function selected() {
+        var count = boxes(true).length;
+        var label = document.getElementById('pg_mscan_count');
+        var fix = document.getElementById('pg_mscan_fix');
+
+        if (label) {
+            label.textContent = counted(word('count-text'), count);
+        }
+
+        if (fix) {
+            fix.disabled = fixing || (count === 0);
+            fix.querySelector('.pg-btn-label').textContent = word(count === 1 ? 'fix-one' : 'fix-many');
+        }
+    }
+
+    // A row's sentence while it is fixed, then its result in the same place.
+    function says(id, kind, message) {
+        var box = document.querySelector('[data-pg-mscan-tick="' + CSS.escape(id) + '"]');
+        var row = box ? box.closest('[data-pg-mscan-line]') : null;
+        var place = row ? row.querySelector('[data-pg-mscan-says]') : null;
+
+        if (!place) {
+            return;
+        }
+
+        place.textContent = '';
+
+        if (kind === 'fixing') {
+            var spin = document.createElement('span');
+
+            spin.className = 'spinner-border spinner-sm me-2';
+            spin.setAttribute('aria-hidden', 'true');
+            place.appendChild(spin);
+            place.appendChild(document.createTextNode(word('word-fixing')));
+            box.disabled = true;
+            return;
+        }
+
+        var head = document.createElement('span');
+
+        head.className = (kind === 'fixed') ? 'fg-success fw-semibold' : ((kind === 'settled') ? 'fg-secondary' : 'fg-danger fw-semibold');
+        head.textContent = (kind === 'fixed') ? word('word-fixed') : ((kind === 'settled') ? message : word('word-failed'));
+        place.appendChild(head);
+
+        if ((kind !== 'fixed') && (kind !== 'settled') && message) {
+            place.appendChild(document.createElement('br'));
+            place.appendChild(document.createTextNode(message));
+        }
+
+        // A fixed or settled line leaves the list at the next draw; one that
+        // failed or was refused keeps its box.
+        box.checked = false;
+        box.disabled = (kind === 'fixed') || (kind === 'settled');
+    }
+
+    var fixing = false;
+
+    function fixRun(ids, note, totals) {
+        api({ action: 'maintenance_scan_fix', ids: ids, note: note, before: totals }).then(function (answer) {
+            if (!answer || (answer.status !== 'success')) {
+                ids.forEach(function (id) {
+                    says(id, 'failed', (answer && answer.message) || failed());
+                });
+                fixDone(totals, null);
+                return;
+            }
+
+            // A scan holds the list: ask again shortly.
+            if (answer.busy) {
+                window.setTimeout(function () {
+                    fixRun(ids, note, totals);
+                }, 3000);
+                return;
+            }
+
+            var later = [];
+
+            Object.keys(answer.results || {}).forEach(function (id) {
+                var result = answer.results[id];
+
+                if (result.state === 'later') {
+                    later.push(id);
+                    return;
+                }
+
+                if (Object.prototype.hasOwnProperty.call(totals, result.state)) {
+                    totals[result.state]++;
+                }
+                says(id, result.state, result.message);
+            });
+
+            var unchecked = (typeof answer.unchecked === 'string' && answer.unchecked !== '') ? document.getElementById(answer.unchecked) : null;
+
+            if (unchecked) {
+                unchecked.checked = false;
+            }
+
+            // The head and the rows' faces follow at once; the list itself
+            // keeps the results in place until the next draw.
+            draw({ head: answer.head, list: answer.list, faces: answer.faces });
+
+            // What the time budget did not reach is sent again.
+            if (later.length) {
+                fixRun(later, note, totals);
+                return;
+            }
+
+            fixDone(totals, answer.summary);
+        }, function () {
+            ids.forEach(function (id) {
+                says(id, 'failed', failed());
+            });
+            fixDone(totals, null);
+        });
+    }
+
+    function fixDone(totals, summary) {
+        var place = document.getElementById('pg_mscan_result');
+
+        fixing = false;
+        selected();
+
+        if (place && summary) {
+            place.innerHTML = summary;
+        }
+    }
+
+    function fixStart(ids, note) {
+        var place = document.getElementById('pg_mscan_result');
+
+        if (place) {
+            place.innerHTML = '';
+        }
+
+        fixing = true;
+        ids.forEach(function (id) {
+            says(id, 'fixing', '');
+        });
+        selected();
+        fixRun(ids, note, { fixed: 0, failed: 0, refused: 0 });
+    }
+
+    // The confirm opens only when a ticked line asks: a red line for each
+    // file it moves, green for the safe fixes, blue for Restore, the note
+    // for an Ignore. Only safe lines ticked: no confirm.
+    function fixAsk() {
+        var ticked = boxes(true);
+        var ids = ticked.map(function (box) {
+            return box.getAttribute('data-pg-mscan-tick');
+        });
+        var asks = ticked.filter(function (box) {
+            return box.getAttribute('data-pg-mscan-kind') === 'asks';
+        });
+        var dialog = document.getElementById('pg_mscan_confirm');
+
+        if (!ids.length) {
+            return;
+        }
+
+        if (!asks.length || !dialog || !window.pgUI) {
+            fixStart(ids, '');
+            return;
+        }
+
+        var list = dialog.querySelector('#pg_mscan_effects');
+        var go = dialog.querySelector('#pg_mscan_effect_go');
+        var keep = dialog.querySelector('[data-pg-mscan-effect="keep"]');
+        var info = dialog.querySelector('[data-pg-mscan-effect="info"]');
+        var noteBox = dialog.querySelector('#pg_mscan_note_box');
+        var note = dialog.querySelector('#pg_mscan_note');
+        var button = dialog.querySelector('[data-pg-mscan-go]');
+        var ignores = asks.some(function (box) {
+            return box.hasAttribute('data-pg-mscan-ignore');
+        });
+
+        list.innerHTML = '';
+
+        asks.forEach(function (box) {
+            JSON.parse(box.getAttribute('data-pg-mscan-effects') || '[]').forEach(function (text) {
+                var line = go.content.firstElementChild.cloneNode(true);
+
+                line.querySelector('div').textContent = text;
+                list.appendChild(line);
+            });
+        });
+
+        if (ticked.length > asks.length) {
+            list.appendChild(keep.cloneNode(true));
+        }
+
+        if (asks.some(function (box) { return box.hasAttribute('data-pg-mscan-moves'); })) {
+            list.appendChild(info.cloneNode(true));
+        }
+
+        list.hidden = !list.children.length;
+        dialog.querySelector('#pg_mscan_confirm_title').textContent = (ids.length === 1) ? dialog.getAttribute('data-pg-title-one') : counted(dialog.getAttribute('data-pg-title-many'), ids.length);
+        button.textContent = (ids.length === 1) ? dialog.getAttribute('data-pg-button-one') : counted(dialog.getAttribute('data-pg-button-many'), ids.length);
+        noteBox.hidden = !ignores;
+        note.value = '';
+
+        // Without a note nothing is ignored.
+        var check = function () {
+            button.disabled = ignores && (note.value.trim() === '');
+        };
+
+        note.oninput = check;
+        check();
+
+        var chosen = false;
+
+        button.onclick = function () {
+            chosen = true;
+            pgUI.dialog.hide(dialog);
+        };
+        dialog.querySelector('[data-pg-mscan-cancel]').onclick = function () {
+            pgUI.dialog.hide(dialog);
+        };
+
+        // The dialog is drawn again with the list, so its listeners are
+        // bound once per drawing; the run waits for it to close.
+        dialog.pgMscanClosed = function () {
+            if (chosen) {
+                fixStart(ids, note.value);
+                return;
+            }
+
+            var fix = document.getElementById('pg_mscan_fix');
+
+            if (fix) {
+                fix.focus();
+            }
+        };
+
+        if (!dialog.pgMscanBound) {
+            dialog.pgMscanBound = true;
+            pgUI.dialog.on(dialog, 'hidden', function () {
+                dialog.pgMscanClosed();
+            });
+            pgUI.dialog.on(dialog, 'shown', function () {
+                (dialog.querySelector('#pg_mscan_note_box').hidden ? dialog.querySelector('[data-pg-mscan-cancel]') : dialog.querySelector('#pg_mscan_note')).focus();
+            });
+        }
+
+        pgUI.dialog.get(dialog, { backdrop: 'static', keyboard: true }).show();
+    }
+
+    document.addEventListener('change', function (event) {
+        if (event.target.closest && event.target.closest('[data-pg-mscan-tick]')) {
+            selected();
+        }
+    });
+
+    document.addEventListener('click', function (event) {
+        var target = event.target.closest ? event.target : null;
+        var select = target ? target.closest('[data-pg-mscan-select]') : null;
+
+        // Select all ticks only the lines that have a box; Select none
+        // clears them.
+        if (select) {
+            event.preventDefault();
+
+            var all = select.getAttribute('data-pg-mscan-select') === 'all';
+
+            boxes(false).forEach(function (box) {
+                box.checked = all;
+            });
+            selected();
+            return;
+        }
+
+        if (target && target.closest('#pg_mscan_fix')) {
+            event.preventDefault();
+
+            if (!fixing) {
+                fixAsk();
+            }
+        }
+    });
 
     // A pane that arrives while a scan runs (its button off) goes on.
     window.pgMaintenanceScanResume = function (scope) {
