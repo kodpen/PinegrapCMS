@@ -1462,6 +1462,43 @@ function pg_comment_record_view_state($page_id, $form_id)
 }
 
 /**
+ * Whether the watcher e-mail may go to every watcher of a thread, as on a
+ * public page: the page's folder is public and, for a form record, its
+ * record view does not need a signed-in visitor. A `logged_in` record view
+ * counts as a page that needs a login, so only a watcher tied to an active
+ * user gets the mail. A `submitter_only` view keeps its folder's rule: its
+ * own rule (pg_sw_submitted_form_visible()) lets the record's watcher in,
+ * and a bare address there is the guest who sent the form. Pure.
+ *
+ * @param string      $folder_type   get_access_control_type() of the page's folder
+ * @param string|null $record_access the record view's access_control, null without one
+ * @return bool
+ */
+function pg_comment_watcher_page_public($folder_type, $record_access)
+{
+    return ((string) $folder_type === 'public') && ($record_access !== 'logged_in');
+}
+
+/**
+ * The access_control of the record view on a page ('public', 'logged_in',
+ * 'submitter_only'), or null when the page carries no record view.
+ *
+ * @param int $page_id the page the thread belongs to
+ * @return string|null
+ */
+function pg_comment_record_view_access($page_id)
+{
+    $widget = pg_sw_page_widget($page_id, 'form_item_view');
+    if (!$widget) {
+        return null;
+    }
+
+    $access = isset($widget['cfg']['access_control']) ? (string) $widget['cfg']['access_control'] : 'public';
+
+    return in_array($access, array('public', 'submitter_only', 'logged_in'), true) ? $access : 'public';
+}
+
+/**
  * The watchers of a thread who may get the e-mail about a new comment: on a
  * public page every one; on a page that needs a login or folder access only
  * a watcher tied to a user for whom $can_view says yes right now, so a

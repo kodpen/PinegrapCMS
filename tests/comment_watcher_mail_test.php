@@ -102,6 +102,41 @@ function test_comment_watchers_with_access()
 	pg_assert_same(array(), pg_comment_watchers_with_access(array('x', array('user_id' => array())), false, $can_view), 'what is no row or no user');
 }
 
+// A record view that only signed-in visitors may open makes the page one
+// that needs a login for the mail, even in a public folder; a record view
+// open to the record's submitter keeps its folder's rule, since that view
+// lets the record's watcher in by its own rule (a bare address there is the
+// guest who sent the form in that session).
+function test_comment_watcher_page_public()
+{
+	pg_assert_true(pg_comment_watcher_page_public('public', null), 'a public page without a record view');
+	pg_assert_true(pg_comment_watcher_page_public('public', 'public'), 'a public record view');
+	pg_assert_true(!pg_comment_watcher_page_public('public', 'logged_in'), 'a record view for signed-in visitors needs a login');
+	pg_assert_true(pg_comment_watcher_page_public('public', 'submitter_only'), 'a record view for its submitter keeps its folder\'s rule');
+	pg_assert_true(!pg_comment_watcher_page_public('private', null), 'a private folder');
+	pg_assert_true(!pg_comment_watcher_page_public('registration', 'submitter_only'), 'a registration folder');
+	pg_assert_true(!pg_comment_watcher_page_public('membership', 'logged_in'), 'a membership folder');
+}
+
+// Under a record view for signed-in visitors only a watcher tied to an
+// active user gets the mail: a bare address none, a disabled account none
+// (pg_comment_watcher_can_view() refuses it). Under a record view for its
+// submitter every watcher of a public folder gets it, as before.
+function test_comment_watchers_under_record_view_access()
+{
+	$active = comment_watcher_mail_test_row('5', 'ann@example.com', '');
+	$disabled = comment_watcher_mail_test_row('6', 'bob@example.com', '');
+	$bare = comment_watcher_mail_test_row('0', '', 'guest@example.com');
+	$watchers = array($active, $disabled, $bare);
+	$can_view = function ($user_id) {
+		return $user_id === 5;
+	};
+
+	pg_assert_same(array($active), pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public('public', 'logged_in'), $can_view), 'logged_in: only the active user');
+	pg_assert_same($watchers, pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public('public', 'submitter_only'), $can_view), 'submitter_only: every watcher, as before');
+	pg_assert_same($watchers, pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public('public', null), $can_view), 'no record view: every watcher, as before');
+}
+
 // The sender holds the watchers to the page's own view access before it
 // chooses the addresses, on every kind of thread (page, form record,
 // product review).
@@ -116,7 +151,8 @@ function test_comment_watcher_mail_sender_access()
 	$filter = strpos($body, 'pg_comment_watchers_with_access($watchers, ');
 	pg_assert_true($filter !== false, 'the watchers are held to the page\'s access');
 	pg_assert_true(($filter !== false) && ($filter < strpos($body, 'foreach (pg_comment_watcher_addresses(')), 'before the addresses are chosen');
-	pg_assert_contains("get_access_control_type(\$page_folder) === 'public'", $body, 'a public page needs nobody asked');
+	pg_assert_contains('pg_comment_watcher_page_public(get_access_control_type($page_folder), ', $body, 'a public page needs nobody asked');
+	pg_assert_contains("(\$item_type == 'submitted_form') ? pg_comment_record_view_access(\$page_id) : null", $body, 'a form record asks the record view of the thread\'s own page');
 	pg_assert_contains('pg_comment_watcher_can_view($page_folder, $user_id)', $body, 'each watcher\'s user through the page\'s own access');
 
 	$comments = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
