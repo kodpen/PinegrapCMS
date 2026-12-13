@@ -87,8 +87,9 @@ function ws_api_task_checklist_items($items, $ticks, $subtasks)
         $sub = $subtasks[$index] ?? null;
         $tick = $ticks[$index] ?? null;
 
-        if ($sub) {
-            // A sub-task's item follows the sub-task and takes no tick.
+        if ($sub && ws_subtask_follows($sub)) {
+            // A sub-task's item follows the sub-task and takes no tick; a
+            // cancelled one's item counts by its own tick.
             $checked = ((string) $sub['status'] === 'done');
             $tick = null;
         } else {
