@@ -305,6 +305,10 @@ function pg_panel_actions()
         // Scan now in Site Settings > Maintenance scan: Manager and above;
         // the handler checks the role and the token.
         'maintenance_scan_step' => array('file' => 'security.php', 'handler' => 'pg_panel_maintenance_scan_step', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        // Fix the selected in the same pane: POST only, Manager and above; the
+        // handler checks the method, the role and the token, and each fix
+        // its own role.
+        'maintenance_scan_fix' => array('file' => 'security.php', 'handler' => 'pg_panel_maintenance_scan_fix', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
     );
 
     // Live chat in the panel is open to every backend role, role 3 included;
