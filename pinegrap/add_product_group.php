@@ -30,6 +30,7 @@ include_once('liveform.class.php');
 // used to live here was a second implementation that quietly fell behind.
 include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
 $liveform = new liveform('add_product_group');
 
 if (!$_POST) {
@@ -43,6 +44,32 @@ if (!$_POST) {
 
     // Products in the Recycle Bin are not offered for the new group.
     $live_products_sql = pg_catalog_bin_live_sql('products');
+
+    // A refused save comes back with what was typed: the fields, the
+    // products ticked, drawn first and ticked, and their places.
+    $posted = pg_product_group_form_posted($liveform);
+    $group_values = pg_product_group_form_redraw_values(array('code' => $code), $posted);
+    $redraw_members = pg_product_group_form_redraw_members($posted);
+    $ticked_ids = ($redraw_members !== null) ? $redraw_members['ticked'] : array();
+
+    if ($ticked_ids) {
+        $ticked_items = array();
+        foreach (db_items("SELECT id, name, enabled, short_description, image_name, price FROM products WHERE id IN (" . implode(',', $ticked_ids) . ")" . $live_products_sql) as $ticked) {
+            $ticked['price'] = $ticked['price'] / 100;
+            $ticked['type'] = 'product';
+            $ticked['sort_order'] = '';
+            $ticked_items[] = pg_product_group_form_redraw_item($ticked, $redraw_members);
+        }
+        $ticked_items = pg_list_sort_by_order_and_name($ticked_items);
+        $more_images = $show_image ? pg_product_more_images(array_column($ticked_items, 'id')) : array();
+        foreach ($ticked_items as $ticked) {
+            $output_rows .= pg_product_group_form_row($ticked, true, $show_image
+                ? pg_product_image_cell('product-' . (int) $ticked['id'], $ticked['image_name'], $ticked['name'], $ticked['short_description'],
+                    isset($more_images[(int) $ticked['id']]) ? $more_images[(int) $ticked['id']] : array())
+                : '');
+        }
+        $live_products_sql .= " AND id NOT IN (" . implode(',', $ticked_ids) . ")";
+    }
 
     $total_unselected = (int) db_value("SELECT COUNT(*) FROM products WHERE 1 = 1" . $live_products_sql);
 
@@ -61,7 +88,7 @@ if (!$_POST) {
 
     // Determine if any product groups exist to control the parent selector behavior.
     $any_product_groups = (bool)db_value("SELECT COUNT(*) FROM product_groups");
-    $default_parent_id = $any_product_groups ? (int)db_value("SELECT id FROM product_groups WHERE parent_id = 0 ORDER BY sort_order, name LIMIT 1") : 0;
+    $default_parent_id = ($any_product_groups && $posted && !empty($group_values['parent_id'])) ? (int) $group_values['parent_id'] : ($any_product_groups ? (int)db_value("SELECT id FROM product_groups WHERE parent_id = 0 ORDER BY sort_order, name LIMIT 1") : 0);
     if ($any_product_groups) {
         $output_parent_group_select_block =
             '<div class="col-12 my-3">' .
@@ -96,8 +123,8 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" id="submitted_button_field" name="submitted_button_field" value="submit" />
                     ' . pg_product_group_form_layout(array(
-                        'form' => pg_product_group_form_cards($liveform, array('code' => $code), array('is_new' => true)),
-                        'status' => pg_product_group_form_status_card(array(), $output_parent_group_select_block),
+                        'form' => pg_product_group_form_cards($liveform, $group_values, array('is_new' => true)),
+                        'status' => pg_product_group_form_status_card($posted ? $group_values : array(), $output_parent_group_select_block),
                         'wide' => pg_product_group_form_products_card(array(
                             'table_id' => 'add_product_group_products_table',
                             'title' => lang('Products to Include'),
@@ -136,6 +163,7 @@ $liveform->remove_form();
     // that is no whole number sends the user back to the form.
     if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.')) {
         
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_product_group.php');
         exit();
     }
@@ -145,6 +173,7 @@ $liveform->remove_form();
     // If product groups exist, parent_id is required
     if (db_value("SELECT COUNT(*) FROM product_groups") && !$_POST['parent_id']) {
         $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_product_group.php');
         exit();
     }
@@ -162,6 +191,7 @@ $liveform->remove_form();
 
     if (!pg_product_group_form_parent_ok(pg_catalog_group_map(), 0, $_POST['parent_id'], 0)) {
         $liveform->mark_error('parent_id', lang('The selected parent product group no longer exists.'));
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_product_group.php');
         exit();
     }
@@ -176,6 +206,7 @@ $liveform->remove_form();
 
     if ($variant_set_refusal !== '') {
         $liveform->mark_error('display_type', h($variant_set_refusal));
+        $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_product_group.php');
         exit();
     }
