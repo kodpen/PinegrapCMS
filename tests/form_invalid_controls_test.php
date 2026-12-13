@@ -154,6 +154,35 @@ function test_fic_picture_other_feedback_last()
 	pg_assert_same('p1-feedback', $other[3]['props']['id'], 'the error last');
 }
 
+// A table question's row: the text goes last in the row's statement cell,
+// never into an answer's cell, where it pushes that radio off the row's
+// line and widens its column.
+function test_fic_table_row_feedback_in_statement()
+{
+	$cell = function ($value, $id) {
+		return _test_fic_node('td', array(), '', array(
+			_test_fic_node('input', array('type' => 'radio', 'name' => '7', 'value' => $value), $id),
+			_test_fic_node('label', array('for' => $id)),
+		));
+	};
+	$row = _test_fic_node('tr', array(), '', array(
+		_test_fic_node('th', array('scope' => 'row')),
+		$cell('Disagree', 't1'),
+		$cell('Agree', 't2'),
+	));
+	$row['children'][0]['props']['text'] = 'Service speed';
+	$tree = _test_fic_node('table', array('data-pg-table' => 'tq1'), '', array(_test_fic_node('tbody', array(), '', array($row))));
+
+	pg_assert_same(1, pg_form_mark_invalid_controls($tree, array('7' => 'Our service · Service speed is required.')));
+
+	$cells = $tree['children'][0]['children'][0]['children'];
+	pg_assert_same(3, count($cells), 'no cell added to the row');
+	pg_assert_same(1, count($cells[0]['children']), 'the text joins the statement cell');
+	pg_assert_same('t1-feedback', $cells[0]['children'][0]['props']['id']);
+	pg_assert_same(2, count($cells[2]['children']), 'the last answer\'s cell keeps its radio and label only');
+	pg_assert_same('t1-feedback', _pg_cf_node_attrs($cells[2]['children'][0])['aria-describedby'], 'every radio names the text');
+}
+
 // Two fields in one parent: both texts land after their own control.
 function test_fic_two_fields_same_parent()
 {
