@@ -409,6 +409,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-220.md: Is the Kodpen API's side of a feature written into this repository? (owner, 2026-12-12, agent channel poll 117, message 1934)
 - decisions-made-product-221.md: How long is a problem report kept, and what is stored with it? (owner, 2026-12-13, agent channel message 1969)
 - decisions-made-product-221.md: Is the site's side built before the intake is open? (owner, 2026-12-13, the same message)
+- decisions-made-product-222.md: What happens to the places that show a menu or a region when it is renamed? (owner, 2026-12-13, agent channel poll 119, message 2036)
+- decisions-made-product-222.md: What does this mean for a bug hunt or an audit?
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
 - decisions-made-product-23.md: Designer page links by id outside widgets (#6233, architect, 2026-11-03)
 - decisions-made-product-23.md: LD2: where the bulk conversion of classic styles runs (#6251, architect, 2026-11-03)
@@ -2205,6 +2207,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what
 - workspace/workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children
 - workspace/workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast
+- workspace/workspace-task-due-clears-reminder.md: Clearing a Workspace task's due date clears its reminder, due time and "Remind on every repeat"; a new reminder without a date is still refused; the line the task page and the drawer show
 - workspace/workspace-task-fields.md: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md
 - workspace/workspace-task-files-card.md: The task page's "Files" tiles (BD7, TL2): the binned file left out, the name as sent, "Cover" on the cover's tile, the "⋯" menu with its tick at the right, "Add", a message deleted for everyone
 - workspace/workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", from the card, the clip, the API

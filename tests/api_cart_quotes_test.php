@@ -199,7 +199,10 @@ function test_api_cart_quotes_last_day()
 // and each API write stops a rehearsal after the check and before the write.
 function test_api_cart_quotes_share_the_checks_and_stop_before_the_write()
 {
-	pg_assert_contains('$checked = pg_cart_quote_create_check($contact_id, $lines, $valid_until);', api_cart_quotes_test_code('pg_cart_quote_create'), 'a new quote is checked first');
+	pg_assert_contains('$checked = pg_cart_quote_create_check($contact_id, $lines, $valid_until, null, $owner);', api_cart_quotes_test_code('pg_cart_quote_create'), 'a new quote is checked first, with its maker');
+	pg_assert_contains('pg_cart_quote_contact_scope_sql(', api_cart_quotes_test_code('pg_cart_quote_create_check'), 'the contact is looked up within the maker\'s reach');
+	pg_assert_contains("\$app['owner']);", api_cart_quotes_test_code('api_cart_quotes_create'), 'the API names the application\'s owner as the maker');
+	pg_assert_contains("(int) \$user['id'], \$user);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_cart_quote.php'), 'the screen names the signed-in person as the maker');
 	pg_assert_contains("pg_cart_quote_open_check(\$quote_id, 'cancel')", api_cart_quotes_test_code('pg_cart_quote_cancel'), 'a cancel is checked first');
 	pg_assert_contains("pg_cart_quote_open_check(\$quote_id, 'link')", api_cart_quotes_test_code('pg_cart_quote_new_link'), 'a new link is checked first');
 

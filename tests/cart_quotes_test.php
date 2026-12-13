@@ -422,3 +422,14 @@ function test_cart_quote_form_names_product_and_quantity_columns()
 	pg_assert_contains('<div class="col-4 md:col-3">', $source, 'quantity box beside its product');
 	pg_assert_false(strpos($source, '<div class="col-12 md:col-3">') !== false, 'no quantity on a line of its own');
 }
+
+function test_cart_quote_contact_scope_keeps_a_user_role_to_their_contact_groups()
+{
+	pg_assert_same('', pg_cart_quote_contact_scope_sql(0, 7, 'c.id'), 'an administrator sees every contact');
+	pg_assert_same('', pg_cart_quote_contact_scope_sql(2, 7, 'c.id'), 'a manager sees every contact');
+
+	$scope = pg_cart_quote_contact_scope_sql(3, 7, 'c.id');
+
+	pg_assert_same(' AND (' . pg_contact_owner_sql(7, 'c.id') . ')', $scope, 'the user role only their contact groups');
+	pg_assert_true(strpos($scope, "user_id = '7'") !== false, 'the groups given to that person');
+}

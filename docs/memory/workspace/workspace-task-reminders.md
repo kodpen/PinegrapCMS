@@ -21,6 +21,7 @@ description: Task reminders, overdue and meeting notices (reminders.php): who is
 
 ## Is there a snooze?
 - No. A changed date, time or lead time re-arms the reminder (`ws_task_reminder_sync()`); a repeating task's copy takes the newest copy's time, and its reminder when the series says so (`remind_each`).
+- A cleared due date clears it: `workspace-task-due-clears-reminder.md`.
 
 ## Does a reminder at the due time, or one reached late, still go?
 - Yes. A claimed reminder goes while the task is open and the run is at most `WS_TASK_REMIND_LATE` (one hour) past the due moment (`ws_task_reminder_still_worth_sending()`); later it is skipped, as the overdue notice has spoken.
