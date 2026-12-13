@@ -26,6 +26,8 @@ if (!defined('PG_PANEL_ACTIONS')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');
+
 function pg_panel_database_deep_check($request, $action)
 {
     // The full CHECK TABLE sweep, on request instead of on every dashboard
@@ -60,51 +62,17 @@ function pg_panel_database_deep_check($request, $action)
     // report it was building unwritten.
     session_write_close();
 
-    if (function_exists('set_time_limit')) { // disable_functions on some hosts
-        @set_time_limit(0);
-    }
-
-    $deep_report = check_and_repair_database_tables(true);
-
-    $deep_issues = 0;
-    $deep_repairs = 0;
-
-    foreach ($deep_report as $deep_messages) {
-        foreach ($deep_messages as $deep_message) {
-            if ($deep_message === 'error') {
-                $deep_issues++;
-            }
-            if ($deep_message === 'repaired') {
-                $deep_repairs++;
-            }
-        }
-    }
-
-    // The status widget renders from a cache of its own, and would keep
-    // showing what the routine sweep found until it expired.
-    $deep_status_cache = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
-
-    if (file_exists($deep_status_cache)) {
-        @unlink($deep_status_cache);
-    }
+    // The sweep and its sentence are shared with a ticked line of the
+    // Maintenance scan (includes/fn/maintenance_scan_fix.php).
+    $deep = pg_maintenance_job_database_deep();
 
     respond(array(
         'status' => 'success',
-        'message' => lang(array(
-            'string' => '{var:1} table(s) checked, {var:2} issue(s) found, {var:3} repaired.',
-            'vars' => array(
-                pg_format_number(count($deep_report), 0),
-                pg_format_number($deep_issues, 0),
-                pg_format_number($deep_repairs, 0),
-            ),
-        )),
+        'message' => $deep['message'],
         // The tile that starts this is one of the health tiles and has a
         // health tile's room -- a couple of words. The sentence above goes
         // in the row beneath it; this is what fits on the tile itself.
-        'summary' => lang(array(
-            'string' => '{var:1} issue(s)',
-            'vars' => array(pg_format_number($deep_issues, 0)),
-        )),
+        'summary' => $deep['summary'],
     ));
 }
 
@@ -139,47 +107,14 @@ function pg_panel_server_config_repair($request, $action)
     // validate_token().
     validate_token();
 
-    $server_config_result = pg_server_config_repair(true);
-
-    // The status widget renders from a ten-minute cache and would keep
-    // reporting the rules as missing until it expired -- which reads as
-    // the button having done nothing.
-    $server_config_cache = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
-
-    if (file_exists($server_config_cache)) {
-        @unlink($server_config_cache);
-    }
-
-    if ($server_config_result['status'] !== 'success') {
-        respond(array(
-            'status' => 'error',
-            'message' => $server_config_result['message'],
-            'summary' => lang('Failed'),
-        ));
-    }
-
-    // Shown relative to the web root: an absolute path names the account and
-    // the folder the site lives in, and the operator going after the file
-    // over FTP starts at the web root anyway. Separators are normalised
-    // first -- on Windows dirname() answers in backslashes while the backup
-    // path was built with forward ones, and the two never match.
-    $server_config_backup = str_replace('\\', '/', $server_config_result['backup']);
-    $server_config_root   = rtrim(str_replace('\\', '/', dirname(PG_FUNCTIONS_DIR)), '/') . '/';
-
-    if (strpos($server_config_backup, $server_config_root) === 0) {
-        $server_config_backup = substr($server_config_backup, strlen($server_config_root));
-    }
+    // The write, the cache and the sentence are shared with a ticked line
+    // of the Maintenance scan (includes/fn/maintenance_scan_fix.php).
+    $server_config = pg_maintenance_job_server_config();
 
     respond(array(
-        'status' => 'success',
-        'message' => $server_config_result['message']
-            . ($server_config_result['backup'] !== ''
-                ? ' ' . lang(array(
-                    'string' => 'The previous file was kept as {var:1}.',
-                    'vars'   => $server_config_backup,
-                ))
-                : ''),
-        'summary' => lang('Done'),
+        'status' => $server_config['status'],
+        'message' => $server_config['message'],
+        'summary' => $server_config['summary'],
     ));
 }
 
@@ -212,26 +147,14 @@ function pg_panel_write_permissions_repair($request, $action)
     // validate_token().
     validate_token();
 
-    $permissions_result = pg_write_permission_repair();
-
-    log_activity(
-        lang(array('string' => 'Write permissions repaired from the dashboard ({var:1}).', 'vars' => array($permissions_result['message']))),
-        $_SESSION['sessionusername']
-    );
-
-    // The widget renders from a ten-minute cache and would keep reporting
-    // the folders as closed until it expired -- which reads as the button
-    // having done nothing.
-    $permissions_cache = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
-
-    if (file_exists($permissions_cache)) {
-        @unlink($permissions_cache);
-    }
+    // The repair, its Site Log line and the cache are shared with a ticked
+    // line of the Maintenance scan (includes/fn/maintenance_scan_fix.php).
+    $permissions = pg_maintenance_job_write_permissions();
 
     respond(array(
-        'status' => ($permissions_result['status'] === 'error') ? 'error' : 'success',
-        'message' => $permissions_result['message'],
-        'summary' => ($permissions_result['status'] === 'success') ? lang('Done') : (($permissions_result['status'] === 'partial') ? lang('Partly') : lang('Failed')),
+        'status' => ($permissions['status'] === 'error') ? 'error' : 'success',
+        'message' => $permissions['message'],
+        'summary' => $permissions['summary'],
     ));
 }
 
@@ -314,27 +237,16 @@ function pg_panel_ca_bundle_update($request, $action)
     // next page load should not queue behind it.
     session_write_close();
 
-    $ca_bundle_result = pg_ca_bundle_update();
-
-    log_activity(
-        lang(array('string' => 'CA bundle update from the dashboard ({var:1}).', 'vars' => array($ca_bundle_result['message']))),
-        $_SESSION['sessionusername']
-    );
-
-    if ($ca_bundle_result['status'] === 'error') {
-        respond(array(
-            'status'  => 'error',
-            'message' => $ca_bundle_result['message'],
-            'summary' => lang('Failed'),
-        ));
-    }
+    // The download, its Site Log line and the sentence are shared with a
+    // ticked line of the Maintenance scan (includes/fn/maintenance_scan_fix.php).
+    $ca_bundle = pg_maintenance_job_ca_bundle();
 
     respond(array(
-        'status'  => 'success',
-        'message' => $ca_bundle_result['message'],
+        'status'  => ($ca_bundle['status'] === 'error') ? 'error' : 'success',
+        'message' => $ca_bundle['message'],
         // Two words for the row's own state line; the sentence above goes
         // in the panel that opens under it.
-        'summary' => ($ca_bundle_result['status'] === 'unchanged') ? lang('Already current') : lang('Updated'),
+        'summary' => $ca_bundle['summary'],
     ));
 }
 

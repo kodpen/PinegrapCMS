@@ -977,6 +977,7 @@
 - settings-mail.md: Site Settings › E-mail as a whole (plan mail-settings-one, EM1 to EM6): the two tabs, what each holds, the architect's eight answers, the approved drawing, which file holds each part [decision: decisions-made-panel-14.md]
 - settings-maintenance-cron.md: Site Settings › Updates and maintenance, the Scheduled jobs row opened: the general job's command line, one row a job with its switch, a numbered steps drawer a job
 - settings-maintenance-open-rows.md: Updates and maintenance, the rows but Scheduled jobs opened (SM3): pg-switch rows, channel and Sensitivity as pg-seg, group labels, thresholds two a row, Move files, radio ids
+- settings-maintenance-scan-fix.md: Site Settings › Maintenance scan, Fix the selected: tick boxes, the bar, the confirm with its effects, api.php maintenance_scan_fix, each line's result, refusals, the time budget, the shared fix jobs
 - settings-maintenance-scan-pane.md: Site Settings › Maintenance scan pane: head and Scan now, the Problems row (read only), Tools and Quarantine and ignored moved in, the old places, anchors, api.php maintenance_scan_step
 - settings-maintenance-scan.md: Maintenance scan model (Site Settings "Maintenance scan"): problem lines from checks, tools and findings, the fix-kind map, the joined run, the config_text row maintenance_scan
 - settings-maintenance-tools-after-job.md: After a job the Tools row is read again (pgSettingsModal.refresh()) and shows fresh facts; not with an unsaved change; a Fix that worked answers in the dialog's toast

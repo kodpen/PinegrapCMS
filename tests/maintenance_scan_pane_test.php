@@ -126,7 +126,7 @@ function test_maintenance_scan_pane_one_count_everywhere()
 	pg_assert_contains('data-pg-mscan-filter="">' . h(lang('All')) . ' <span class="pg-seg-count">2</span>', $html, 'the filter counts the same lines');
 	pg_assert_same(2, substr_count($html, 'data-pg-mscan-line='), 'one row a line');
 	pg_assert_same(false, strpos($html, 'data-pg-mscan-filter="critical"'), 'a severity with no line is left out');
-	pg_assert_same(false, strpos($html, 'type="checkbox"'), 'no tick box yet');
+	pg_assert_same(1, substr_count($html, 'type="checkbox"'), 'a box on the safe line only');
 }
 
 function test_maintenance_scan_pane_line_without_fix_names_where()
