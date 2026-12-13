@@ -61,10 +61,10 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                     <tr>
                                         <th class="align-middle">' . lang('Product Code') . '</th>
                                         <th class="align-middle">' . lang('Product Name') . '</th>
-                                        <th class="align-middle text-center">' . lang('Inventory Quantity') . '</th>
+                                        <th class="align-middle text-center d-none md:d-table-cell">' . lang('Inventory Quantity') . '</th>
                                         <th class="align-middle text-center">' . lang('Deducted Quantity') . '</th>
                                         <th class="align-middle text-center">' . lang('New Inventory Quantity') . '</th>
-                                        <th class="align-middle text-center">' . lang('Transaction Time') . '</th>
+                                        <th class="align-middle text-center d-none md:d-table-cell">' . lang('Transaction Time') . '</th>
                                     </tr>
                                 </thead>
                                 <tbody><tr class="remove_this_first_scan"><td colspan="6" class="text-center">' . lang('No action yet') . '</td></tr></tbody>
@@ -169,77 +169,117 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                     request_barcode(barcode,quantity,read_button);
                 });
 
-                function request_barcode(barcode,quantity,button){
-                    //we reset quantity to 1 if its not.
-                    if($("input#scanner_quantity_input") != 1){
-                        $("input#scanner_quantity_input").val(1);
+                // Enter in the Manual Read or Quantity box (the Go key of a phone
+                // keyboard) reads the code as the Read button does, busy state included.
+                $("input#scanner_input, input#scanner_quantity_input").on("keydown", function(event){
+                    if (event.key === "Enter" && !event.isComposing) {
+                        event.preventDefault();
+                        read_button.click();
                     }
-                    
-                    if(barcode != "" && quantity != "" && quantity >= 1){
-                        if(button){
-                            read_button.disabled = true;
-                        }
-                        $.ajax({
-                            contentType: "application/json",
-                            url: "barcode_decrease_inventory.php?request=action",
-                            data: JSON.stringify({
-                                action: "update_inventory_quantity",
-                                token: software_token,
-                                barcode: barcode,
-                                quantity: quantity,
-                                location_id: $("#scanner_location_input").length ? $("#scanner_location_input").val() : 0
-                            }),
-                            type: "POST",
-                            success: function(response) {
-                                if(response.status == "success"){
-                                    if( $(".remove_this_first_scan").length > 0){
-                                        $(".remove_this_first_scan").remove();
-                                    }
-                                    // Name and description are stored text: written with .text() so markup in
-                                    // them shows as typed. scanned_at is a server-built <time> element.
-                                    var row = $("<tr>");
-                                    $("<td class=\'align-middle\'>").text(response.data.name).appendTo(row);
-                                    $("<td class=\'align-middle\'>").text(response.data.short_description).appendTo(row);
-                                    $("<td class=\'align-middle text-center\'>").text(response.data.inventory_quantity).appendTo(row);
-                                    $("<td class=\'align-middle text-center fg-danger fw-bolder\'>").text(response.data.quantity).appendTo(row);
-                                    $("<td class=\'align-middle text-center h5 fw-bolder\'>").text(response.data.new_inventory_quantity).appendTo(row);
-                                    $("<td class=\'align-middle\'>").html(response.data.scanned_at).appendTo(row);
-                                    $("#action_logs tbody").prepend(row);
-                                    // The Summary counts the scans and units of this visit.
-                                    var scan_count = document.getElementById("barcode_scan_count");
-                                    var scan_units = document.getElementById("barcode_scan_units");
-                                    scan_count.textContent = String((parseInt(scan_count.textContent, 10) || 0) + 1);
-                                    scan_units.textContent = String((parseInt(scan_units.textContent, 10) || 0) + Math.abs(parseInt(response.data.quantity, 10) || 0));
-                                    document.getElementById("barcode_last_product").textContent = String(response.data.name) + " \u2192 " + String(response.data.new_inventory_quantity);
-                                    // Said to screen readers too: the table row is not announced.
-                                    document.getElementById("barcode_status").textContent = "' . escape_javascript(lang('{var:1}: the inventory quantity is now {var:2}.')) . '".replace("{var:1}", function(){ return String(response.data.name); }).replace("{var:2}", function(){ return String(response.data.new_inventory_quantity); });
-                                    // A product with stock tracking off keeps the count for when
-                                    // tracking is turned on; the row and the status line say so.
-                                    if (String(response.data.inventory) !== "1") {
-                                        var untracked = "' . escape_javascript(lang('Stock tracking is off for this product; the count is used when tracking is turned on.')) . '";
-                                        $("<div class=\'small fg-warning\'>").text(untracked).appendTo(row.children().first());
-                                        document.getElementById("barcode_status").textContent += " " + untracked;
-                                        $("#barcode_untracked").text(untracked).removeClass("d-none");
-                                    } else {
-                                        $("#barcode_untracked").addClass("d-none").text("");
-                                    }
+                });
+
+                // A refused scan moved nothing: its quantity comes back for the
+                // retry, unless another was typed meanwhile.
+                function restore_quantity(quantity){
+                    var field = $("input#scanner_quantity_input");
+                    if (String(field.val()) === "1") {
+                        field.val(quantity);
+                    }
+                }
+
+                function request_barcode(barcode,quantity,button){
+                    // Nothing is sent without a code or with a quantity the server
+                    // refuses, and the operator is told why instead of nothing happening.
+                    barcode = String(barcode).trim();
+                    if (barcode === "") {
+                        alert("' . escape_javascript(lang('Scan or type a barcode.')) . '");
+                        return;
+                    }
+                    if (!/^\\d+$/.test(String(quantity).trim()) || parseInt(quantity, 10) < 1 || parseInt(quantity, 10) > 1000000) {
+                        alert("' . escape_javascript(lang('The quantity must be a whole number from 1 to 1,000,000.')) . '");
+                        return;
+                    }
+
+                    // The quantity is for this scan only: the next one counts 1
+                    // unless another is typed.
+                    $("input#scanner_quantity_input").val(1);
+
+                    if(button){
+                        read_button.disabled = true;
+                    }
+                    $.ajax({
+                        contentType: "application/json",
+                        url: "barcode_decrease_inventory.php?request=action",
+                        data: JSON.stringify({
+                            action: "update_inventory_quantity",
+                            token: software_token,
+                            barcode: barcode,
+                            quantity: quantity,
+                            location_id: $("#scanner_location_input").length ? $("#scanner_location_input").val() : 0
+                        }),
+                        type: "POST",
+                        success: function(response) {
+                            if(response.status == "success"){
+                                if( $(".remove_this_first_scan").length > 0){
+                                    $(".remove_this_first_scan").remove();
                                 }
-                                if(response.status == "error"){
-                                    alert(response.message);
+                                // Name and description are stored text: written with .text() so markup in
+                                // them shows as typed. scanned_at is a server-built <time> element.
+                                var row = $("<tr>");
+                                $("<td class=\'align-middle\'>").text(response.data.name).appendTo(row);
+                                $("<td class=\'align-middle\'>").text(response.data.short_description).appendTo(row);
+                                $("<td class=\'align-middle text-center d-none md:d-table-cell\'>").text(response.data.inventory_quantity).appendTo(row);
+                                $("<td class=\'align-middle text-center fg-danger fw-bolder\'>").text(response.data.quantity).appendTo(row);
+                                $("<td class=\'align-middle text-center h5 fw-bolder\'>").text(response.data.new_inventory_quantity).appendTo(row);
+                                $("<td class=\'align-middle d-none md:d-table-cell\'>").html(response.data.scanned_at).appendTo(row);
+                                // With stock locations the columns stay the total of the product;
+                                // the row names the location it counted at and what is left there.
+                                if (response.data.location) {
+                                    var at_location = "' . escape_javascript(lang('{var:1}: {var:2} here.')) . '".replace("{var:1}", function(){ return String(response.data.location); }).replace("{var:2}", function(){ return String(response.data.location_quantity); });
+                                    $("<div class=\'small pg-text-2\'>").text(at_location).appendTo(row.children().eq(1));
                                 }
-                            },
-                            error: function() {
-                                // A dropped connection or a failed page can come after the
-                                // stock was written, so scanning again blindly may count twice.
-                                alert("' . escape_javascript(lang('No answer came, so the inventory quantity may or may not have changed. Check the inventory of the product before scanning again.')) . '");
-                            },
-                            complete: function() {
-                                if(button){
-                                    read_button.disabled = false;
+                                $("#action_logs tbody").prepend(row);
+                                // The Summary counts the scans and units of this visit.
+                                var scan_count = document.getElementById("barcode_scan_count");
+                                var scan_units = document.getElementById("barcode_scan_units");
+                                scan_count.textContent = String((parseInt(scan_count.textContent, 10) || 0) + 1);
+                                scan_units.textContent = String((parseInt(scan_units.textContent, 10) || 0) + Math.abs(parseInt(response.data.quantity, 10) || 0));
+                                document.getElementById("barcode_last_product").textContent = String(response.data.name) + " \u2192 " + String(response.data.new_inventory_quantity);
+                                // Said to screen readers too: the table row is not announced.
+                                document.getElementById("barcode_status").textContent = "' . escape_javascript(lang('{var:1}: the inventory quantity is now {var:2}.')) . '".replace("{var:1}", function(){ return String(response.data.name); }).replace("{var:2}", function(){ return String(response.data.new_inventory_quantity); });
+                                // Fewer units taken than scanned (the stock stopped at 0):
+                                // the row and the status line say how many.
+                                if (response.data.short) {
+                                    $("<div class=\'small fw-normal fg-warning\'>").text(response.data.short).appendTo(row.children().eq(3));
+                                    document.getElementById("barcode_status").textContent += " " + response.data.short;
+                                }
+                                // A product with stock tracking off keeps the count for when
+                                // tracking is turned on; the row and the status line say so.
+                                if (String(response.data.inventory) !== "1") {
+                                    var untracked = "' . escape_javascript(lang('Stock tracking is off for this product; the count is used when tracking is turned on.')) . '";
+                                    $("<div class=\'small fg-warning\'>").text(untracked).appendTo(row.children().first());
+                                    document.getElementById("barcode_status").textContent += " " + untracked;
+                                    $("#barcode_untracked").text(untracked).removeClass("d-none");
+                                } else {
+                                    $("#barcode_untracked").addClass("d-none").text("");
                                 }
                             }
-                        });
-                    }
+                            if(response.status == "error"){
+                                restore_quantity(quantity);
+                                alert(response.message);
+                            }
+                        },
+                        error: function() {
+                            // A dropped connection or a failed page can come after the
+                            // stock was written, so scanning again blindly may count twice.
+                            alert("' . escape_javascript(lang('No answer came, so the inventory quantity may or may not have changed. Check the inventory of the product before scanning again.')) . '");
+                        },
+                        complete: function() {
+                            if(button){
+                                read_button.disabled = false;
+                            }
+                        }
+                    });
                 }
             </script>
         </main>
@@ -327,6 +367,15 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
     switch ($action) {
         case 'update_inventory_quantity':
             $barcode = trim((string) ($request['barcode'] ?? ''));
+
+            // A blank code is no scan: looked up, it matched a product whose
+            // product code is empty.
+            if ($barcode === '') {
+                echo encode_json(array(
+                    'status' => 'error',
+                    'message' => lang('Scan or type a barcode.')));
+                exit();
+            }
 
             // A whole count of 1 or more: the stock column is an integer, so
             // 1.5 would be stored as 2 while the screen says 1.5.
@@ -499,6 +548,10 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                 pg_marketplace_product_changed((int) $id);
             }
 
+            // A decrease stops at 0, so it can take fewer units than were
+            // scanned: the row and the Summary count what was taken.
+            $taken = pg_barcode_scan_taken($inventory_quantity, $new_inventory_quantity);
+
             // we get data to use
             $data = array(
                 'id' => $id,
@@ -508,7 +561,9 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                 'inventory_quantity' => $inventory_quantity,
                 'new_inventory_quantity'=> $new_inventory_quantity,
                 'location' => ($scan === null) ? '' : $scan['location']['name'],
-                'quantity'=> '-' . $quantity,
+                'location_quantity' => ($scan === null) ? '' : $scan['location']['quantity'],
+                'quantity'=> ($taken > 0) ? '-' . $taken : '0',
+                'short' => pg_barcode_scan_short_text($quantity, $taken, ($scan === null) ? '' : $scan['location']['name']),
                 // The scan time in the site's date order and clock.
                 'scanned_at' => get_absolute_time(array('timestamp' => time())),
             );

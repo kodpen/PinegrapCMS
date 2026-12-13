@@ -8,7 +8,12 @@ description: A task's due time and e-mail reminder over the Workspace API and MC
 - Before #1742 only the task drawer set them: an application could give a task a date but no time, and no reminder.
 
 ## How are they checked?
-- `ws_api_task_input()` hands them to `ws_task_validate()`, which runs the drawer's `ws_task_reminder_validate()`: a time the drawer refuses, a reminder over 60 days or a reminder without a due date answers 422 on that field. The reminder moment is set again by `ws_task_reminder_sync()`, as from the drawer.
+- `ws_api_task_input()` hands them to `ws_task_validate()`, which runs the drawer's `ws_task_reminder_validate()`: a time the drawer refuses, a reminder over 60 days or a new reminder without a due date answers 422 on that field. The reminder moment is set again by `ws_task_reminder_sync()`, as from the drawer.
+
+## What does clearing the due date do?
+- `due_date` empty on `workspace.tasks.update` clears `due_time` and `remind_minutes` too when the write leaves the reminder out, empties it or repeats the stored value; the answer gives both as null. The `due_date` and `remind_minutes` route rows say so.
+- A different filled reminder in the same write is refused with "A reminder needs a due date." (422 on `remind_minutes`), as is a create with a reminder and no date.
+- Rule and test: `workspace-task-due-clears-reminder.md`.
 - null or an empty value clears either (the router turns null into ''; `ws_task_time_or_null()` and `ws_task_remind_minutes_or_null()` read '' as none). Left out, they are left alone.
 
 ## Why are the limits written out in the route row?

@@ -50,10 +50,14 @@ if ($request !== '') {
                 $results[] = array('id' => (int) $row['id'], 'text' => trim((string) $row['short_description'] . ' (' . (string) $row['name'] . ')'));
             }
         } elseif ($request === 'contacts') {
+            // A person with the user role finds only the contacts of their
+            // contact groups: each hit shows a name and an e-mail address.
+            $scope = pg_cart_quote_contact_scope_sql(defined('USER_ROLE') ? (int) USER_ROLE : 3, defined('USER_ID') ? (int) USER_ID : 0, 'contacts.id');
+
             foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts
-                WHERE first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
+                WHERE (first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
                     OR CONCAT(first_name, ' ', last_name) LIKE '%" . $like . "%'
-                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'
+                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%')" . $scope . "
                 ORDER BY last_name, first_name LIMIT 20") as $row) {
                 $results[] = array('id' => (int) $row['id'], 'text' => add_cart_quote_contact_text($row));
             }
@@ -146,7 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // The contact, the last day and the products meet the checks the API's
     // POST /cart-quotes meets too (pg_cart_quote_create_check()).
     if (!$liveform->check_form_errors()) {
-        $result = pg_cart_quote_create($contact, $lines, (int) $until, (int) $user['id']);
+        $result = pg_cart_quote_create($contact, $lines, (int) $until, (int) $user['id'], $user);
 
         if ($result['ok']) {
             log_activity(lang(array('string' => 'cart quote {var:1} was created', 'vars' => '#' . $result['id'])));
@@ -189,7 +193,7 @@ $selected = function ($value, $text) {
 };
 
 $contact_value = (int) $liveform->get_field_value('contact_id');
-$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_value . "'") : null;
+$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE contacts.id = '" . $contact_value . "'" . pg_cart_quote_contact_scope_sql($user['role'], $user['id'], 'contacts.id')) : null;
 
 // The back arrow, Cancel and the breadcrumb go where Save goes: the list of
 // the chosen contact's quotes.

@@ -1138,3 +1138,47 @@ function pg_stock_scan_location_field()
             <select class="form-ghost" id="scanner_location_input" aria-label="' . h(lang('Stock Location')) . '">' . $options . '</select>
         </label>';
 }
+
+/**
+ * The units a barcode decrease really took: what the stock went down by,
+ * never below 0. A decrease stops at 0 (the scan screens' rule), so it can
+ * take fewer units than were scanned.
+ *
+ * @param int|string $before the stock before the scan
+ * @param int|string $after  the stock after it
+ * @return int
+ */
+function pg_barcode_scan_taken($before, $after)
+{
+    return max(0, (int) $before - (int) $after);
+}
+
+/**
+ * The note under a barcode decrease that took fewer units than were
+ * scanned, '' when it took them all. Plain text: the screen writes it
+ * with .text().
+ *
+ * @param int    $scanned  the units scanned
+ * @param int    $taken    the units taken (pg_barcode_scan_taken())
+ * @param string $location the stock location's name, '' without locations
+ * @return string
+ */
+function pg_barcode_scan_short_text($scanned, $taken, $location)
+{
+    $scanned = (int) $scanned;
+    $taken = (int) $taken;
+
+    if ($taken >= $scanned) {
+        return '';
+    }
+
+    if ((string) $location !== '') {
+        return lang(array(
+            'string' => '{var:1} scanned, {var:2} taken: {var:3} had no more.',
+            'vars' => array($scanned, $taken, (string) $location)));
+    }
+
+    return lang(array(
+        'string' => '{var:1} scanned, {var:2} taken: there was no more in stock.',
+        'vars' => array($scanned, $taken)));
+}

@@ -363,7 +363,7 @@ function api_cart_quotes_create($params) {
 
 	$until = api_cart_quote_until_in($params, $now);
 
-	$checked = pg_cart_quote_create_check($contact_id, $params['lines'], $until, $now);
+	$checked = pg_cart_quote_create_check($contact_id, $params['lines'], $until, $now, $app['owner']);
 
 	if (!$checked['ok']) {
 
@@ -377,7 +377,7 @@ function api_cart_quotes_create($params) {
 		'lines'       => $checked['lines']
 	));
 
-	$result = pg_cart_quote_create($checked['contact_id'], $checked['lines'], $checked['valid_until'], (int)$app['owner']['id']);
+	$result = pg_cart_quote_create($checked['contact_id'], $checked['lines'], $checked['valid_until'], (int)$app['owner']['id'], $app['owner']);
 
 	if (!$result['ok']) {
 
