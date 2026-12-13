@@ -7,7 +7,7 @@ module: custom_form, custom_form_steps
 ## What does a visitor see when the browser refuses a field?
 - The custom form widget and the member widgets draw `<form novalidate class="needs-validation pg-cf-form">`: the browser shows none of its own messages.
 - On submit `pg_cf_validation_script()` writes, for each refused field, what the server writes for a refused submission ([[form-field-errors]]): one `div.invalid-feedback.d-block.pg-inline-feedback` (`data-pg-source="check"`), id `<first control id>-feedback` (else `pg-field-<name>-feedback`), named in every control's `aria-describedby`, and `aria-invalid="true"`. Then it focuses the first refused control.
-- Place: after the field's last control (after a label right behind it), last in a `form-check` row, last in an `input-group` (which gets `has-validation`, so the text wraps under the box and its button). The server's marking places an input group's text the same way now.
+- Place: after the field's last control (after a label right behind it), last in a `form-check` row, last in a table question row's statement `th`, after a ranking's list, last in an `input-group` (which gets `has-validation`, so the text wraps under the box and its button). The server's marking places an input group's text the same way now.
 - Symptom before (#9054): `/bulten` with "abc" in the e-mail box turned three fields red with an icon and gave no text anywhere.
 
 ## Which words?

@@ -6,6 +6,7 @@ module: custom_form
 
 ## What does a refused submission mark on a designed form?
 - Every control of a failed field gets `is-invalid` and `aria-invalid="true"`; one `div.invalid-feedback.d-block.pg-inline-feedback` with the message as plain text and an id is added after the field's last control (after a `<label>` right behind it, so a check box keeps its label; a check box or radio inside a `form-check` row gets it last in that row, after a privacy link, PR #4567 for #4544), and every control names it in `aria-describedby` (an existing hint id is kept first).
+- A table question row's radio gets the text last in the row's statement `th`, a ranking's pick list right after its `ol` (never inside a row whose line it would break).
 - Feedback id: `<first control id>-feedback`, else `pg-field-<name>-<n>-feedback`. A message `''` marks without a text.
 - Before #4458 only the alert box listed the errors; the fields carried nothing (accessibility report rule `a11y_error_association`).
 

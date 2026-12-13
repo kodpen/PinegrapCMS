@@ -7,6 +7,7 @@ module: custom_form_kind
 ## What does a "Table question" store?
 - Each body row is a radio group and a form field of its own, named after its statement; the columns are every row's options and the stored answer is the column's text. Drawing: board N3 of `form-new-fields-drawing.md`; built by FF3 (`custom-form-surveys.md`).
 - The row's first radio carries the kind `{"is": "table", "table": <id>, "row": <statement>}` in `form_fields.rules`, on a radio group only (type stays `radio button`). The id is the table's `data-pg-table` (`pg_cf_table_id_clean()`: letters, digits, `_`, `-`, at most 40; without it there is no kind); the statement is plain, one line, at most 200 characters (`pg_cf_table_row_clean()`, twin `_cfTableRowClean()`).
+- A refused row's error text goes last in the row's statement `th`, on the server and in the browser, never into an answer's cell; the browser's message names the row "Table · Row" as the server does.
 - A required table asks every row: the "Required field" switch of any row sets `required` on every radio of the table. The site's option check of `custom_form.php` refuses an answer that is not a column, as for any radio group.
 
 ## How is a row named and listed?
