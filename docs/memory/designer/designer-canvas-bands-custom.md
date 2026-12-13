@@ -9,7 +9,8 @@ description: The canvas spacing bands in a design without Bootstrap (CD2 #15237)
 
 ## What does a drag or an arrow write there?
 - The host's `css` (`_sdSpCssHost()`, from `_sdSpBoxHost()`): the part calls `PGSpacingCss.change()` and `host.css.commit()`, one undo step, as the Spacing box does (`designer-spacing-css.md`).
-- The step is Bootstrap's scale as a length (`PGSpacingCss.stepValue()`: 0, 0.25rem, 0.5rem, 1rem, 1.5rem, 3rem, auto), on the `pgs-` rule for the size the canvas width stands for (`PGCanvasBands.sizeFor()`), not the box's chooser. A custom style off: the style attribute, every size.
+- The step is Bootstrap's scale as a length (`PGSpacingCss.stepValue()`: 0, 0.25rem, 0.5rem, 1rem, 1.5rem, 3rem, auto), on the `pgs-` rule for the size the canvas width stands for (`PGCanvasBands.sizeFor()`), not the box's chooser.
+- That width is the canvas window's `innerWidth`, the one `@media (min-width: …)` matches; the `<html>` box's `clientWidth` left a classic scrollbar out (753 at a 768 px canvas), so a band at MD wrote SM, which the MD rule beat (fixed in the bug hunt of the area). A custom style off: the style attribute, every size.
 - A start of auto is read from the CSS (`PGSpacingCss.readEl()`, the attribute over the rules).
 
 ## What does the label show?

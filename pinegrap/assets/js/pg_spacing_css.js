@@ -361,17 +361,25 @@
 
     // The value `delta` steps from `from`: from the nearest step of a typed
     // length, auto above 3rem on margins; none and a length the scale
-    // cannot place start below 0.
+    // cannot place start below 0. A length past the scale's end stays
+    // when there is no step that way.
     function step(from, delta, kind) {
         var scale = kind === 'm' ? SCALE.concat(['auto']) : SCALE;
         var last = scale.length - 1;
         var f = String(from == null ? '' : from).trim();
+        // No step of travel (a drag back where it began) keeps the value
+        // as typed, off the scale or not.
+        if (!delta) return f;
         var i;
         if (f === 'auto' && kind === 'm') i = last;
         else {
             var n = pxOf(f);
             if (n === null) i = delta > 0 ? -1 : 0;
             else {
+                // Past the scale's end there is no step that way: above
+                // 3rem on padding (margins have auto there), below 0.
+                if (delta > 0 && kind !== 'm' && n > SCALE_PX[SCALE_PX.length - 1]) return f;
+                if (delta < 0 && n < 0) return f;
                 i = SCALE_PX.indexOf(n);
                 if (i === -1) {
                     // Between two steps: the first move reaches the nearer

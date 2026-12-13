@@ -12,7 +12,7 @@
  *   PgCustomStyle.find(text, cls)              // its base rule or null
  *   PgCustomStyle.body(text, cls)              // the base rule's declarations as text
  *   PgCustomStyle.write(text, cls, body)       // the new User Styles text
- *   PgCustomStyle.split(text, cls, next)       // a copy of the rule for next
+ *   PgCustomStyle.split(text, cls, next)       // a copy of the rules for next
  *   PgCustomStyle.users(classLists, cls)       // how many elements carry cls
  *   PgCustomStyle.warnings(body)               // codes: 'important', 'brace'
  *
@@ -167,10 +167,22 @@
         return (kept ? kept + '\n\n' : '') + block;
     }
 
-    // A copy of cls's base rule for next, so an element that shared the
-    // style gets its own.
+    // A copy of cls's rules for next, so an element that shared the style
+    // gets its own: the base rule and each rule of an @media alone (a
+    // screen size's, assets/js/pg_size_style.js), added after it.
     function split(text, cls, next) {
-        return write(text, next, body(text, cls));
+        text = String(text || '');
+        var copies = CLASS_RE.test(next) ? rules(text).filter(function (r) {
+            return r.media && /^@media\b[^@]*$/.test(r.media) && r.selector.trim() === '.' + cls;
+        }).map(function (r) {
+            var lines = format(text.slice(r.bodyFrom, r.bodyTo).split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n'))
+                .replace(/^\n|\n$/g, '').split('\n');
+            return r.media + ' {\n' + INDENT + '.' + next + ' {\n' + lines.map(function (l) { return INDENT + l; }).join('\n') + '\n' + INDENT + '}\n}\n';
+        }) : [];
+        var out = write(text, next, body(text, cls));
+        if (!copies.length) return out;
+        var kept = out.replace(/\s+$/, '');
+        return (kept ? kept + '\n\n' : '') + copies.join('\n');
     }
 
     function users(classLists, cls) {
