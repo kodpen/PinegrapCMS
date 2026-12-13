@@ -25,7 +25,7 @@ module: supplier_feed_sync
 - Under half or over ten times the item's last `buy_price` (`pg_supplier_feed_price_held()`, in `supplier_feed.php`): kept in `held_price`, the last buy price and the product's price stay, stock still follows, counted `held`. A later pull in range lets it go; Accept and Reject: the price card file.
 
 ## What are the brakes? (F13)
-- A failed download, an unreadable file, no records, a mapped field no record of the first step has, or more than half the active matched products dropped (missing, or stock now 0 where the item had stock): nothing written to products.
+- A failed download, an unreadable file, no records, a mapped field no record of the first step has, or more than half the active matched products dropped (missing or at stock 0, where the item had stock): nothing written to products.
 - The feed gets `status` 2 and `pause_reason`, the run `status` 2 with the reason, the activity log a line, and the `supplier_feed` operations alert (once a day, subject `feed:<id>`).
 - Saving the feed's Fields switches a paused feed on again (`edit_supplier_feed.php`). A mass drop a person wants: `$drop_ok`, Pull now on a paused feed.
 

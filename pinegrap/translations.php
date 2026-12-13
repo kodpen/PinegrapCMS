@@ -1561,7 +1561,7 @@ echo pg_page_shell(array(
                     <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
                 </div>
                 <div class="drawer-body flex-grow-1 overflow-auto pg-tr-job-body" aria-live="polite"></div>
-                <div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">
+                <div class="drawer-footer d-flex align-items-center gap-3">
                     <div class="pg-menu-wrap d-inline-flex pg-tr-job-retry-wrap" hidden>
                         <button type="button" class="pg-button pg-button-fill pg-tr-job-retry"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Try again with the failed ones') . '</button>' . ((($fallback_key !== '') && isset($engines[$fallback_key])) ? '
                         <button type="button" class="pg-button pg-button-fill pg-tr-job-retry-more" data-bs-toggle="menu" data-bs-placement="top-start" aria-expanded="false" aria-label="' . h(lang('More')) . '"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>

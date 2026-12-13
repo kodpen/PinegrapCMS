@@ -150,6 +150,7 @@
 - connections-shipping-services-page.md: The shipping services on Connections (CX11g3): the label services' keys and UPS's, FedEx's, USPS's client ID and secret on their pages; the Shipping card keeps switches, choices, environment
 - connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection [decision: here]
 - connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode [decision: here]
+- contact-campaign-hunt.md: Bug hunt of Create/Edit Contact, the user rights rows on a phone and Create/Edit Campaign (PR #15301): what was fixed, what read clean, what was left
 - contact-delete-notice-groups.md: The contact list's Delete All Contacts notice names the groups through pg_contact_list_deleted_groups_label(): escaped, only the user's groups.
 - contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left [decision: here]
 - contact-filter-keyboards.md: Contacts Advanced Filters: no address autofill, phone and web address keyboards, an unmasked e-mail box; the panel's permissive Inputmask email alias; Submitted Forms Referring URL keyboard
@@ -287,7 +288,7 @@
 - edit-user-return-key.md: Return in an Edit User field saves through a hidden nameless first submit; the Create Contact button saves the form first, then creates and opens the contact
 - editor-edit-file-save-guards.md: The design file text editor (editor_edit_file.php) refuses a stale save, leaves Recycle Bin files out and names an unreadable file, as Edit JS and Edit CSS do (issue #14859)
 - editor-save-keeps-window.md: Save in the Word, Excel and image editors (file window, a channel's Preview, Artifact Canvas) only saves: the window stays open, the unsaved mark clears, a notice says so (#12607) [decision: here]
-- email-campaign-create-refusals.md: New campaign (add_email_campaign.php): a refusal stays on the form with what was written (#10086, PR #10096); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109) [decision: here]
+- email-campaign-create-refusals.md: New campaign and Edit Campaign: a refusal stays on the form with what was written (#10086, PR #10096; Edit PR #15301); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109) [decision: here]
 - email-campaign-overview.md: Start file of the e-mail campaign screen notes: campaigns (create, edit, recipients, the send window) and campaign profiles (shared form, rules, import, follow ring); which note holds what
 - email-campaign-profile-edit-hunt.md: Bug hunt of Edit Campaign Profile and Duplicate (edit_, duplicate_, add_email_campaign_profile.php and their shared form, 2026-12-10): four faults fixed, what read clean
 - email-campaign-profile-follow-ring.md: A campaign profile may not follow itself or a profile that follows it, on the edit screen and in the import
@@ -780,6 +781,7 @@
 - panel-date-field-opt-in.md: Panel date, date-and-time and time fields open our calendar, never the browser's: the hook a new field needs, the scripts its screen prints, the help tie, the guard test [decision: decisions-made-panel.md]
 - panel-dates-site-order.md: Application Access, Connected applications, Connections, the chat window and the barcode scan logs show dates in the site's date order and 12/24-hour clock; chat times in the panel's zone
 - panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, head/body/foot paddings, the bottom sheet's safe area; where the rules sit [decision: here]
+- panel-drawer-settings-drawers.md: Settings, accounts and tools drawers (settings pages, API, privacy, user panels, ERP, surveys, translations, folders, reports) on the floating default: faults fixed, what stays
 - panel-drawer-store-drawers.md: Store and operations drawers (sale, pack, pick waves, queues, volunteers, delivery problems, markets, marketplaces, feeds, programmes) on the floating default: faults fixed, what stays
 - panel-ease-round-rules.md: Ease round rules: a panel screen made easier with nothing saved changing; used first for a job, cards named by content, lists searched, long help in a drawer, posted names pinned [decision: decisions-made-product-209.md, decisions-made-product-211.md, decisions-made-product-217.md]
 - panel-field-title-override.md: A labelled panel field carries no title: Bootstrap 6 copies a popover title into aria-label, replacing the label as its name; what replaces the title, the scan test, what is left
@@ -866,6 +868,7 @@
 - product-list-paging.md: The products list (view_products.php): views and their columns, the list table driver source, quick edit columns, bulk actions, search, barcode button, export
 - product-list-stock-views.md: Products list stock views: Inventory Quantity on out of stock, the "Running low" view and its threshold, "Add stock" opening them with quick edit on (?quick=1)
 - product-modify-dialog.md: Products list and product group Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the page form, edit_products.php only takes the post
+- product-page-screens-hunt.md: Bug hunt of the Product, Product group and Page screens after the second ease round (#15292): refused group save keeps what was typed, Chosen count, product search by name; what read clean
 - product-quantity-groups.md: Product screen: the Product Form's and the Submit Form/Add Comment quantity choices, two settings each in its own group (ES6) [decision: here]
 - progressbar-names.md: Names of panel progress bars (role="progressbar"): the sentence goes on the bar as aria-label, the hover title is only for the mouse; which Workspace bars are named, which are not yet
 - range-value-bubble.md: Panel sliders as the Bootstrap 6 Range with a value bubble (step B9e, #2207): markup, pgUI.range.bubble(), data-pg-range, where it is used, the site Range that stays v5

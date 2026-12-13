@@ -136,7 +136,8 @@ function pg_campaign_content_preview($src, $empty)
  *   changed     the design changed after the body was stored (edit)
  *   test        "Send a test to me" (edit): own (the user's address),
  *               samples (sample photos left in the stored body,
- *               pg_campaign_test_sample_photos()); null for none
+ *               pg_campaign_test_sample_photos()), addresses (the field's
+ *               text, as typed before a refused save); null for none
  *
  * @param array $o
  * @return string
@@ -191,7 +192,9 @@ function pg_campaign_content_card($o)
     }
 
     // Right: how the body is made.
-    $side = '<div class="pg-field-label">' . h(lang('Body')) . '</div>'
+    // Once stored, the kind is a value headed "Format": headed "Body", a
+    // plain-text campaign read "Body" twice, over the kind and its text area.
+    $side = '<div class="pg-field-label">' . h(($mode === 'add') ? lang('Body') : lang('Format')) . '</div>'
         . (($mode === 'add') ? '<div class="pg-seg pg-campaign-kinds" role="radiogroup" aria-label="' . h(lang('Body')) . '">' . $segments . '</div>' : '<p class="pg-text-2 mb-3">' . h(lang($kinds[$kind])) . '</p>');
 
     if (in_array('design', $offered, true)) {
@@ -260,7 +263,7 @@ function pg_campaign_content_card($o)
         $own = (string) ($o['test']['own'] ?? '');
         $side .= '<div class="pg-campaign-test">'
             . '<label class="pg-field-label" for="test_addresses">' . h(lang('Test e-mail')) . '</label>'
-            . '<input class="pg-input" type="text" name="test_addresses" id="test_addresses" autocomplete="off" placeholder="' . h(lang('Up to five more addresses, separated by commas')) . '">'
+            . '<input class="pg-input" type="text" name="test_addresses" id="test_addresses" value="' . h((string) ($o['test']['addresses'] ?? '')) . '" autocomplete="off" placeholder="' . h(lang('Up to five more addresses, separated by commas')) . '">'
             . '<p class="pg-campaign-hint">' . h(($own !== '')
                 ? lang(array('string' => 'Goes to you ({var:1}) and the addresses above; the campaign is saved first. A test is never counted in the campaign.', 'vars' => array($own)))
                 : lang('Goes to the addresses above; the campaign is saved first. A test is never counted in the campaign.')) . '</p>'

@@ -22,6 +22,7 @@
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
 - assistant-page-conversation.md: The Studio Assistant remembers the page's conversation (#15123): 6 turns in full, 20 as lines, the 12,000-character block, Context's Conversation, "New conversation" [decision: decisions-made-product-215.md]
 - assistant-recipes.md: The recipes (SA12, #15257): six sub-topics of the guide's designer topic, read over guide_read and by the Assistant's read_recipe; the start's link lists them
+- assistant-tab-hunt.md: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab (SA9c): the quiet row above the oldest card, ai_earlier loads the 10 requests before it, the row stays while more are left, dividers drawn in place [decision: decisions-made-product-215.md]
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
@@ -629,6 +630,7 @@
 - designer-content-roles-ui-guards.md: Designer content-role UI guards: _sdCanEditNode vs _sdMayEdit, every guarded mutation path, WeakSet perf rule, _sdGuardItem, content images, revision load, content chrome. [decision: here]
 - designer-content-translation.md: Which texts of a designer node enter the site translation (pg_tr_node_fields()), visible text kept in an underscore prop such as _labelDetail, and form records translated through translate_records.
 - designer-corner-box.md: Style › Border and corner's corners as one drawing (DP7b, #10633): sides, all corners, each corner as the browser rounds it, Shift and Alt, what it writes (today's radius classes) and reads
+- designer-custom-spacing-hunt.md: Bug hunt of the designer's spacing in a design without Bootstrap (Spacing box, canvas bands, layout lines, Measure): what was fixed, what read clean, what was left
 - designer-document-to-page-drawing.md: The drawing of the "From a document" start (`document-to-page.md`): boards F1 what opens it, F2 the form, F3 the sections as rows
 - designer-document-to-page-rows-drawing.md: The "From a document" drawing, boards F4 to F6: a row's kind list, opened words, left out, moved; "Sort it for me" proposals (FD4); busy, refusals, cut short, 390 px
 - designer-find-node-for-el.md: Resolve a canvas element to a node with _sdFindNodeForEl(id, el) and _sdAnyParent(node), not findNodeById, because shared component trees are separate.

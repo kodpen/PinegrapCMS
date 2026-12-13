@@ -147,8 +147,9 @@ function pg_supplier_feed_drop_brake($matched, $dropped)
  * @param array      $item    buy_price
  * @param array|null $product tax_rate; null when the item has no live product
  * @param array      $values  buy (null when not read), vat
- * @param array      $context vat_included
- * @return array buy (net, null for none), item (columns to write), held (bool)
+ * @param array      $context vat_included, currency (the feed's)
+ * @return array buy (net, null for none), item (columns to write, the
+ *               currency with a new buy price), held (bool)
  */
 function pg_supplier_feed_item_buy($item, $product, $values, $context)
 {
@@ -173,12 +174,21 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
 
     $out['buy'] = (int) $buy;
 
-    if (pg_supplier_feed_price_held((int) $item['buy_price'], $buy)) {
+    // The last buy price is in the item's currency: after the feed's
+    // currency changed it is no measure for the new one.
+    $currency = isset($context['currency']) ? strtoupper((string) $context['currency']) : '';
+    $moved = ($currency !== '') && isset($item['currency']) && (strtoupper((string) $item['currency']) !== $currency);
+
+    if (!$moved && pg_supplier_feed_price_held((int) $item['buy_price'], $buy)) {
         $out['held'] = true;
         $out['item']['held_price'] = (int) $buy;
     } else {
         $out['item']['buy_price'] = (int) $buy;
         $out['item']['held_price'] = 0;
+
+        if ($currency !== '') {
+            $out['item']['currency'] = $currency;
+        }
     }
 
     return $out;
@@ -651,9 +661,9 @@ function pg_supplier_feed_scan_end($feed, $state)
         return '';
     }
 
-    $where = "feed_id = '" . (int) $feed['id'] . "' AND product_id > 0 AND active = 1 AND dismissed = 0";
-    $matched = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $where . " AND created_at < '" . (int) $state['started'] . "'");
-    $missing = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $where . " AND created_at < '" . (int) $state['started'] . "' AND seen_at < '" . (int) $state['started'] . "'");
+    $sql = pg_supplier_feed_drop_sql($feed['id'], $state['started']);
+    $matched = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $sql['matched']);
+    $missing = (int) db_value("SELECT COUNT(*) FROM supplier_feed_items WHERE " . $sql['missing']);
     $dropped = $missing + (int) $state['dropping'];
 
     if (pg_supplier_feed_drop_brake($matched, $dropped)) {
@@ -661,6 +671,26 @@ function pg_supplier_feed_scan_end($feed, $state)
     }
 
     return '';
+}
+
+/**
+ * The conditions the mass-drop brake counts with: the products the feed
+ * follows, and of them those missing from the pull that still had stock. A
+ * product the feed closed in an earlier pull has its item's stock at 0 and
+ * is no new drop, or every later pull would count it again.
+ *
+ * @param int $feed_id
+ * @param int $started the pull's start
+ * @return array 'matched', 'missing' (WHERE conditions on supplier_feed_items)
+ */
+function pg_supplier_feed_drop_sql($feed_id, $started)
+{
+    $matched = "feed_id = '" . (int) $feed_id . "' AND product_id > 0 AND active = 1 AND dismissed = 0 AND created_at < '" . (int) $started . "'";
+
+    return array(
+        'matched' => $matched,
+        'missing' => $matched . " AND seen_at < '" . (int) $started . "' AND stock > 0",
+    );
 }
 
 /**
@@ -988,7 +1018,7 @@ function pg_supplier_feed_item_write($feed, &$state, $context, $item, $products,
         $kept = pg_supplier_feed_item_buy($item, $product, $value, $context);
 
         if ($kept['held'] && ($product === null)) {
-            $kept['item'] = array('buy_price' => $kept['buy'], 'held_price' => 0);
+            $kept['item'] = array('buy_price' => $kept['buy'], 'held_price' => 0, 'currency' => $context['currency']);
         } elseif ($kept['held']) {
             $state['count']['held']++;
         }

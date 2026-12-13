@@ -474,3 +474,35 @@ function test_supplier_feed_screen_pull_button_and_product_card()
 	));
 	pg_assert_false(strpos($off, ' checked') !== false, 'Price from the feed off');
 }
+
+// A feed set to be pulled more often is pulled by the new interval from its
+// last pull, not at the time the old interval had planned.
+function test_supplier_feed_next_run_after_interval_change()
+{
+	$now = 1700000000;
+	$feed = array('interval_hours' => 24, 'last_run_at' => $now - 7200, 'next_run_at' => $now + 79200);
+
+	pg_assert_same($now - 3600, pg_supplier_feed_next_run($feed, 1, $now), 'every hour: due at once');
+	pg_assert_same($now + 3600, pg_supplier_feed_next_run($feed, 3, $now), 'every three hours from the last pull');
+	pg_assert_same(null, pg_supplier_feed_next_run($feed, 24, $now), 'the same interval keeps the plan');
+	pg_assert_same(null, pg_supplier_feed_next_run(array('interval_hours' => 3) + $feed, 24, $now), 'a longer interval waits for the planned pull');
+	pg_assert_same(null, pg_supplier_feed_next_run(array('last_run_at' => 0) + $feed, 1, $now), 'never pulled: the plan stays');
+}
+
+// A buy price of 0 is no buy price for the pull ("No buy price", the last one
+// kept); the test pull says the same instead of "Held: the price stays".
+function test_supplier_feed_test_diff_zero_buy_price_is_none()
+{
+	$fields = array('supplier_key' => 'code', 'stock' => 'qty', 'buy_price' => 'cost');
+	$products = array(1 => array('id' => 1, 'name' => 'A-1', 'enabled' => 1, 'inventory' => 1, 'inventory_quantity' => 5, 'price' => 15000, 'tax_rate' => ''));
+	$items = array(array('product_id' => 1, 'closed_by_feed' => 0, 'follow_price' => 1, 'buy_price' => 10000));
+	$pricing = array('rules' => array('margin' => 50, 'rounding' => 'none'), 'rate' => 1, 'vat_included' => false);
+	$records = array(array('code' => 'A-1', 'qty' => '3', 'cost' => '0,00'), array('code' => 'NEW', 'qty' => '1', 'cost' => '0'));
+
+	$diff = pg_supplier_feed_test_diff($records, $fields, array('a-1' => 1), array(), $products, $items, $pricing);
+	$row = $diff['changed']['rows'][0];
+
+	pg_assert_same(null, $row['buy'], 'no buy price on the row');
+	pg_assert_false(isset($row['held']), 'not held');
+	pg_assert_same(null, $diff['added']['rows'][0]['buy'], 'a new record: no buy price either');
+}

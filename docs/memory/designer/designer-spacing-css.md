@@ -23,6 +23,7 @@ description: The Spacing box in a design without Bootstrap: margin and padding a
 ## Which values?
 - Any CSS length, `auto` on margins ("oto" read too), `var(--…)`, `calc()`, `min()`, `max()`, `clamp()`; a bare number is px (`0` stays `0`). Refused: `;`, `{`, `}`, a word, several values, auto or a negative value on padding.
 - Drag and arrows step 0, 0.25rem, 0.5rem, 1rem, 1.5rem, 3rem (auto above on margins), from the nearest step of a typed length; the drag shows px.
+- A drag back to its start keeps the value as typed; a length past the scale stays with no step that way (`designer-custom-spacing-hunt.md`).
 
 ## What does a side show?
 - Its length as written ("24px", "1.5rem"), accent when set at the chosen size, grey when inherited. With one element, the canvas at the chosen size and a px or rem value, a side whose drawn length differs (a rule of the design's stylesheet wins) is grey with "Set by the design's stylesheet".

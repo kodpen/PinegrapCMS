@@ -768,7 +768,7 @@ function pg_accounting_guide_drawer($row, $name, $body)
 
     return '
     <dialog class="drawer drawer-end pg-set-drawer" id="' . h($id) . '" aria-labelledby="' . h($id . '_title') . '">
-        <div class="drawer-header border-bottom">
+        <div class="drawer-header">
             <div class="flex-grow-1 min-w-0"><h5 class="drawer-title" id="' . h($id . '_title') . '">' . h(lang('How does this work?')) . '</h5><p class="small fg-2 mb-0 mt-1">' . h($name) . '</p></div>
             <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h($close) . '"></button>
         </div>

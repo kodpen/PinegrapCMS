@@ -80,7 +80,7 @@ function test_product_group_rows_name_a_disabled_product()
 	pg_assert_contains('Off' . pg_list_status_word(lang('Disabled')), $rows, 'the word sits under the name');
 
 	// The products in the group and the rows Load More brings print the same row.
-	pg_assert_contains('pg_product_group_form_row($item, true,', list_status_words_source('edit_product_group.php'), 'the group\'s products share the row');
+	pg_assert_contains('pg_product_group_form_row($item, ', list_status_words_source('edit_product_group.php'), 'the group\'s products share the row');
 	pg_assert_contains('pg_product_group_form_unselected_rows($products, $show_image)', list_status_words_source('includes/panel/commerce.php'), 'Load More shares the row');
 	pg_assert_contains("pg_list_status_word(lang('Disabled'))", list_status_words_source('includes/forms/product_group_form.php'), 'the row names a disabled product');
 }

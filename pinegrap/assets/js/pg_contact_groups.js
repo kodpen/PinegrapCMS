@@ -18,6 +18,20 @@
 (function () {
     'use strict';
 
+    // The cell carries the name lower-cased by PHP (mb_strtolower turns İ
+    // into i + U+0307, I into i); the panel's Turkish fold on both sides
+    // lets "ist" find "İstanbul" and "ışık" find "Işıklar".
+    function fold(text) {
+        return (typeof window.pgFoldTR === 'function') ? window.pgFoldTR(text) : String(text).toLowerCase();
+    }
+
+    // Whether a group's name holds the typed words; blank words match all.
+    window.pgContactGroupMatches = function (name, typed) {
+        var words = fold(typed).trim();
+
+        return (words === '') || (fold(name).indexOf(words) !== -1);
+    };
+
     function setUp(card) {
         var search = card.querySelector('#contact_groups_search');
         var count = card.querySelector('[data-pg-contact-groups-count]');
@@ -46,11 +60,11 @@
         }
 
         function filter() {
-            var words = (search ? search.value : '').toLocaleLowerCase().trim();
+            var typed = search ? search.value : '';
             var shown = 0;
 
             Array.prototype.forEach.call(cells, function (cell) {
-                var match = (words === '') || (cell.getAttribute('data-pg-contact-group').indexOf(words) !== -1);
+                var match = window.pgContactGroupMatches(cell.getAttribute('data-pg-contact-group'), typed);
 
                 cell.hidden = !match;
 

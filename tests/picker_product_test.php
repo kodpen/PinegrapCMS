@@ -114,7 +114,7 @@ function test_picker_product_answers_are_routed()
 
 	$products = picker_product_test_source('includes/fn/picker_products.php');
 	pg_assert_contains("pg_catalog_bin_live_sql('products')", $products, 'a binned product is never offered');
-	pg_assert_contains('pg_picker_matches(', $products, 'the picker\'s folded match: "isik" finds "Işık"');
+	pg_assert_contains('pg_picker_product_matches(', $products, 'the picker\'s folded match: "isik" finds "Işık"');
 }
 
 function test_product_group_card_searches_through_the_picker()

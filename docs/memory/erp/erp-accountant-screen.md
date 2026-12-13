@@ -23,7 +23,7 @@ description: Accounting › Accountant (erp_accountant.php), the accountant's ow
 - The number opens the document (`edit_erp_invoice.php`), for the accountant too. No bulk action. Under the list a Totals card in the base currency. #15074.
 
 ## What are Packs and Settings?
-- Packs: the pack table with Download and Send link (`erp-accountant-pack.md`).
+- Packs: the pack table with Download and Send link (`erp-accountant-pack.md`). A pack with till sheets shows "Needs the right to see the tills." to a user without that right, except the monthly pack for the "Monthly, by itself" address (Architect (2026-12-13), #15290).
 - Settings: folded rows (`pg_settings_fold()`): "The accountant" (`erp-accountant-access-row.md`), "Monthly, by itself" (pill On/Off), "Period lock" (pill Locked/Open). A refused field opens its row.
 
 ## Who lands here?

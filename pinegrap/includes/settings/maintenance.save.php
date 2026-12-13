@@ -383,6 +383,19 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // ── Problem report ───────────────────────────────────────────────────
+    // The settings text problem_report (includes/fn/problem_report_send.php);
+    // in hosted and demo mode, where the choice is not drawn, nothing is
+    // written. Written after the config row, with the installation id a
+    // change needs (data/problem_report.json).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
+
+    $problem_report_saved = null;
+
+    if ((post_value('problem_report') !== null) && pg_problem_report_allowed() && pg_problem_report_store_ready()) {
+        $problem_report_saved = pg_problem_report_mode_value(post_value('problem_report'));
+    }
+
     // ── Backup before updating ───────────────────────────────────────────
     // The 2026.11.0 column (11.0.6); before the upgrade nothing is written.
     $sql_update_backup = array_key_exists('update_backup', $row)
@@ -401,6 +414,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             " . $sql_maintenance_settings . "
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    if (($problem_report_saved !== null) && ($problem_report_saved !== pg_problem_report_mode())) {
+        pg_problem_report_mode_save($problem_report_saved);
+        pg_problem_report_choice_saved($problem_report_saved);
+
+        log_activity(lang(array('string' => 'The problem report was set to {var:1}.', 'vars' => array(
+            ($problem_report_saved === 0) ? lang('Off') : (($problem_report_saved === 1) ? lang('Anonymous') : lang('With domain'))))), $_SESSION['sessionusername']);
+    }
 
     if ($sales_watch_save !== null) {
         pg_config_text_save('sales_watch', $sales_watch_save);
