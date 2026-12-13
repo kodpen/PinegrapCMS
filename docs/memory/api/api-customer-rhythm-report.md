@@ -6,7 +6,7 @@ description: GET /reports/customer-rhythm (RY5, orders:read, an MCP tool): custo
 ## What does it answer?
 - `api_reports_customer_rhythm()` in `includes/api/resources/reports.php`, route `reports.customer_rhythm`, scope `orders:read`, returns `array('list' => 'CustomerRhythmCustomer', 'rhythm' => 'CustomerRhythmReport')` through `api_ok_list()`'s extra. Offered as an MCP tool by the route rule.
 - `rhythm` (`api_customer_rhythm_present()`): `ready`, `as_of` (the summary's `at`), `progress` (as the Customers Report's), `names_shown`, `currency` (`BASE_CURRENCY_CODE`), `store_median_days`, `customers`, `stages` (the screen's `pg_customer_rhythm_stage_rows()`: six stages, `none` last only when any), `due`.
-- `data` (`api_customer_rhythm_customer_present()`): the row's figures, `stage` and `stage_before` as words (`none` for 0), `last_order_number`, `own_interval` (orders > 1), `reminded_at`, `held_back`, `came_back_order_id`. Never `customer_key`.
+- `data` (`api_customer_rhythm_customer_present()`): the row's figures, `stage` and `stage_before` as words (`none` for 0), `last_order_number`, `own_interval` (`pg_customer_rhythm_own_interval()`: orders > 1 and the first and last a day or more apart, as the contact card; before, two orders on one day answered true with the store's median as the interval), `reminded_at`, `held_back`, `came_back_order_id`. Never `customer_key`.
 
 ## How is it paged and filtered?
 - Most expected value first, then id, both descending; the cursor carries `expected_value` and the id (`api_customer_rhythm_page_query()`, pure, tested). `stage` takes the six words and `none` (`api_customer_rhythm_stage_keys()`).

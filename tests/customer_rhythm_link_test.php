@@ -175,3 +175,33 @@ function test_customer_rhythm_link_page()
 	$start = strpos($waf, 'function waf_sensitive_scripts()');
 	pg_assert_true(strpos(substr($waf, $start, strpos($waf, "\n}\n", $start) - $start), "'reorder.php'") !== false);
 }
+
+// A cart that took none of the products is not remembered: before, the
+// next press read it as the same cart again, added nothing and sent the
+// visitor to an empty cart. A cart that took a line is kept as the last of
+// at most 20.
+function test_customer_rhythm_link_remember()
+{
+	$sig = str_repeat('a', 32);
+
+	pg_assert_same(array(), pg_customer_rhythm_link_remember(array(), $sig, 41, 0), 'nothing added, nothing kept');
+	pg_assert_same(array('x' => 7), pg_customer_rhythm_link_remember(array('x' => 7), $sig, 41, 0), 'the earlier links stay');
+	pg_assert_same(array('x' => 7, $sig => 41), pg_customer_rhythm_link_remember(array($sig => 3, 'x' => 7), $sig, 41, 2), 'moved last with the new cart');
+
+	$many = array();
+
+	for ($i = 0; $i < 25; $i++) {
+		$many['s' . $i] = $i;
+	}
+
+	$kept = pg_customer_rhythm_link_remember($many, $sig, 41, 1);
+	pg_assert_same(20, count($kept));
+	pg_assert_same(41, $kept[$sig]);
+
+	// The apply refuses a cart that took no line, as the cart quote's does.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_link.php');
+	$start = strpos($source, 'function pg_customer_rhythm_link_apply(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	pg_assert_true(strpos($body, 'if ($added === 0)') !== false, 'an empty add is refused');
+	pg_assert_true(strpos($body, 'pg_gift_card_quantity_refusal_take()') !== false, 'a refused gift card line says why');
+}

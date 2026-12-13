@@ -190,6 +190,11 @@ function test_api_customer_rhythm_customer_present()
 	pg_assert_same(null, $bare['stage_changed_at']);
 	pg_assert_same(null, $bare['last_order_number']);
 	pg_assert_false($bare['own_interval'], 'the store\'s median until a second order');
+
+	// Two orders under a day apart are one visit and make no gap, so the
+	// store's median still stands for the interval, as the contact card says.
+	$same_day = api_customer_rhythm_customer_present(_api_rhythm_test_row(array('orders' => 2, 'first_order_at' => 1795000000, 'last_order_at' => 1795000000 + 3600)), false, $now);
+	pg_assert_false($same_day['own_interval'], 'two orders on one day are no own interval');
 	pg_assert_same(api_time(1796000000), $bare['reminded_at']);
 	pg_assert_true($bare['held_back']);
 	pg_assert_same(912, $bare['came_back_order_id']);
