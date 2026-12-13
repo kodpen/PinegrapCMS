@@ -250,7 +250,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                 // Fewer units taken than scanned (the stock stopped at 0):
                                 // the row and the status line say how many.
                                 if (response.data.short) {
-                                    $("<div class=\'small fg-warning\'>").text(response.data.short).appendTo(row.children().eq(3));
+                                    $("<div class=\'small fw-normal fg-warning\'>").text(response.data.short).appendTo(row.children().eq(3));
                                     document.getElementById("barcode_status").textContent += " " + response.data.short;
                                 }
                                 // A product with stock tracking off keeps the count for when
