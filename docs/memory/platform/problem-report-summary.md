@@ -5,7 +5,7 @@ module: problem_report
 ---
 
 ## What does it build?
-- `pg_problem_report_build($now)` (`includes/fn/problem_report.php`): a JSON of the last 24 hours (`pg_problem_report_hours()`): `format`, `generated`, `period`, then one section a source. Nothing in the module sends it; consent and the daily send are SR3.
+- `pg_problem_report_build($now)` (`includes/fn/problem_report.php`): a JSON of the last 24 hours (`pg_problem_report_hours()`): `format`, `generated`, `period`, then one section a source. The choice and the daily send: `problem-report-send.md`.
 - Sources: `pg_problem_report_sources()`, key => function taking `($since, $now)`: environment, php_errors, js_errors (`problem-report-js-errors.md`), slow_screens, stopped_jobs, upgrade, alerts, integrity. A new record is one line there. A source that throws leaves `{"unreadable": true}` and the rest run.
 
 ## What does each source read?
@@ -31,6 +31,6 @@ module: problem_report
 - Built on each opening of the pane: two tail reads, three small queries.
 
 ## What is left for later steps?
-- SR3: the `config.problem_report` column, the identity choice (anonymous id or Hostname), the daily send, Last sent and Send now, the Privacy centre row.
+- SR3b: the question where the Update channel is set, the consent text, the Privacy centre row.
 
-Related: docs/memory/plans/site-problem-report.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md
+Related: docs/memory/plans/site-problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md

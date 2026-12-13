@@ -30,8 +30,8 @@ function test_email_campaign_form_editable_fields()
 		'reply_email_address' => 'b@example.com',
 	));
 	pg_assert_contains(lang('Sender'), $html, 'from card title');
-	pg_assert_contains('value="Shop &lt;A&gt;" type="text" class="form-control" id="from_name" name="from_name"', $html, 'from name input');
-	pg_assert_contains('value="a@example.com" type="text" class="form-control" id="from_email_address" name="from_email_address"', $html, 'from address input');
+	pg_assert_contains('value="Shop &lt;A&gt;" type="text" class="pg-input" id="from_name" name="from_name"', $html, 'from name input');
+	pg_assert_contains('value="a@example.com" type="text" class="pg-input" id="from_email_address" name="from_email_address"', $html, 'from address input');
 	pg_assert_contains('id="reply_email_address" name="reply_email_address"', $html, 'reply-to input');
 
 	$html = pg_email_campaign_purpose_card('commercial');
@@ -73,8 +73,13 @@ function test_email_campaign_form_schedule_card_gate()
 
 	$html = pg_email_campaign_schedule_card('0000-00-00 00:00:00', false, true);
 	pg_assert_contains(lang('When to send'), $html, 'card title');
-	pg_assert_contains('<input value="" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />', $html, 'zero start time is blank');
+	pg_assert_contains('<input value="" type="text" maxlength="19" class="pg-input" id="start_time" name="start_time" data-pg-datetime aria-describedby="start_time_help" />', $html, 'zero start time is blank');
 	pg_assert_contains('datetimepicker_options', $html, 'picker options printed');
+
+	// The column's default and the API's and flows' "no time" marker.
+	$html = pg_email_campaign_schedule_card('1000-01-01 00:00:00', false, true);
+	pg_assert_contains('<input value="" type="text" maxlength="19" class="pg-input" id="start_time"', $html, 'the no-time marker is blank');
+	pg_assert_contains('<p>' . lang('Immediately') . '</p>', pg_email_campaign_schedule_card('1000-01-01 00:00:00', true, true), 'read-only, the no-time marker reads Immediately');
 }
 
 function test_email_campaign_form_used_by_both_screens()
@@ -129,7 +134,7 @@ function test_email_campaign_form_screens_use_the_layout()
 	}
 
 	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
-	pg_assert_contains('<label class="form-label" for="status">', $edit, 'the status select has a visible label');
+	pg_assert_contains('<label class="form-label pg-field-label" for="status">', $edit, 'the status select has a visible label');
 }
 
 // New campaign refuses on its own form (#10086): the refusals are listed
@@ -167,6 +172,40 @@ function test_email_campaign_create_refuses_on_the_form()
 	pg_assert_contains('pg_email_campaign_refusals_alert($errors)', $add, 'the refusals are shown on the form');
 	pg_assert_contains("\$errors['recipients'] = lang('Please select at least one recipient.');", $add, 'the recipient check keeps its wording');
 	pg_assert_contains('validate_token_field();', $add, 'the token check stays');
+}
+
+// Edit Campaign draws a refused save again with what was posted, as New
+// campaign does: the bare error page lost every typed change.
+function test_email_campaign_edit_refuses_on_the_form()
+{
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+
+	pg_assert_false(strpos($edit, 'output_error(pg_email_campaign_field_errors_html(') !== false, 'no bare error page for a refused field');
+	pg_assert_false(strpos($edit, 'output_error(h($test_check[\'error\'])') !== false, 'no bare error page for a refused test address');
+	pg_assert_contains('pg_email_campaign_refusals_alert($refusals)', $edit, 'the refusals are shown above the form');
+	pg_assert_contains('if (!$_POST || $refusals) {', $edit, 'a refused save draws the form');
+	pg_assert_true(strpos($edit, '$refusals = $field_errors;') < strpos($edit, 'if (!$_POST || $refusals) {'), 'the checks run before the form is drawn');
+
+	// What was posted is what the form shows again.
+	foreach (array(
+		"\$subject = pg_email_campaign_posted_text(\$_POST, 'subject');",
+		"\$body = \$_POST['body'];",
+		"\$from_name = \$_POST['from_name'];",
+		"\$from_email_address = pg_email_campaign_posted_text(\$_POST, 'from_email_address');",
+		"\$reply_email_address = pg_email_campaign_posted_text(\$_POST, 'reply_email_address');",
+		"\$bcc_email_address = pg_email_campaign_posted_text(\$_POST, 'bcc_email_address');",
+		"\$content['html'] = pg_email_campaign_posted_text(\$_POST, 'html_body');",
+	) as $kept) {
+		pg_assert_contains($kept, $edit, 'kept on a refusal: ' . $kept);
+	}
+
+	pg_assert_contains("'addresses' => \$refusals ? pg_email_campaign_posted_text(\$_POST, 'test_addresses') : '',", $edit, 'a refused test address is shown again');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+	$card = pg_campaign_content_card(array('mode' => 'edit', 'kind' => 'text', 'test' => array('own' => 'me@example.test', 'addresses' => 'a@x, "b')));
+	pg_assert_contains('id="test_addresses" value="a@x, &quot;b"', $card, 'the test field holds the typed addresses, escaped');
+
+	pg_assert_contains('validate_token_field();', $edit, 'the token check stays');
 }
 
 // New campaign stores the campaign paused and opens Edit Campaign (#10085,
@@ -220,7 +259,7 @@ function test_edit_email_campaign_start_time_is_checked()
 	pg_assert_true(strpos($edit, "prepare_form_data_for_input(\$_POST['start_time']") === false, 'the raw posted text is never written');
 
 	$check = strpos($edit, "\$field_errors['start_time']");
-	$refuse = strpos($edit, 'output_error(pg_email_campaign_field_errors_html($field_errors));');
+	$refuse = strpos($edit, '$refusals = $field_errors;');
 	pg_assert_true(($check !== false) && ($refuse !== false) && ($check < $refuse), 'the send time is checked before the refusal');
 }
 

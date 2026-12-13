@@ -81,7 +81,12 @@ if (!$_POST) {
     $row = mysqli_fetch_assoc($result);
     
     $parent_id = $row['parent_id'];
-    $group_values = $row;
+
+    // A refused save comes back with what was typed: the fields, the
+    // products ticked and the places they were moved to.
+    $posted = pg_product_group_form_posted($liveform, (int) $_GET['id']);
+    $group_values = pg_product_group_form_redraw_values($row, $posted);
+    $redraw_members = pg_product_group_form_redraw_members($posted);
 
     // The picker takes raw names and escapes them itself.
     $group_values['images'] = array();
@@ -164,6 +169,32 @@ if (!$_POST) {
         $items[] = $row;
     }
 
+    // After a refused save: each row at its posted place, and the products
+    // ticked then that were not in the group drawn ticked as well.
+    $in_group = array();
+    $redraw_extra_ids = array();
+
+    if ($redraw_members !== null) {
+        foreach ($items as $index => $item) {
+            $items[$index] = pg_product_group_form_redraw_item($item, $redraw_members);
+            if ($item['type'] === 'product') {
+                $in_group[(int) $item['id']] = in_array((int) $item['id'], $redraw_members['ticked'], true);
+            }
+        }
+
+        $redraw_extra_ids = array_values(array_diff($redraw_members['ticked'], array_map('intval', $selected_products)));
+
+        if ($redraw_extra_ids) {
+            foreach (db_items("SELECT id, name, enabled, short_description, image_name, price FROM products WHERE id IN (" . implode(',', $redraw_extra_ids) . ")" . pg_catalog_bin_live_sql('products')) as $extra) {
+                $extra['price'] = $extra['price'] / 100;
+                $extra['type'] = 'product';
+                $extra['sort_order'] = '';
+                $items[] = pg_product_group_form_redraw_item($extra, $redraw_members);
+                $in_group[(int) $extra['id']] = true;
+            }
+        }
+    }
+
     // sort the items by sort order and then by name
     $items = pg_list_sort_by_order_and_name($items);
 
@@ -179,12 +210,13 @@ if (!$_POST) {
                 : pg_product_image_cell('product-group-' . (int) $item['id'], $item['image_name'], $item['name'], $item['short_description']);
         }
 
-        $output_rows .= pg_product_group_form_row($item, true, $output_image_column);
+        $output_rows .= pg_product_group_form_row($item, ($item['type'] === 'product') && isset($in_group[(int) $item['id']]) ? $in_group[(int) $item['id']] : true, $output_image_column);
     }
     
     // Build the exclusion clause once (reused for count and initial batch).
+    $listed_ids = array_merge(array_map('intval', $selected_products), $redraw_extra_ids);
     $unselected_exclude_sql = " WHERE 1 = 1"
-        . ($selected_products ? " AND id NOT IN (" . implode(',', array_map('intval', $selected_products)) . ")" : "")
+        . ($listed_ids ? " AND id NOT IN (" . implode(',', $listed_ids) . ")" : "")
         . pg_catalog_bin_live_sql('products');
 
     $total_unselected = (int) db_value("SELECT COUNT(*) FROM products" . $unselected_exclude_sql);
@@ -392,7 +424,7 @@ if (!$_POST) {
     // its own): it stays on the list, marked, because left off it the select
     // would fall to its first option and the next save would move this group
     // there.
-    $_parent_options_html = get_product_group_options($parent_id, 0, $_GET['id'], 0, array(), FALSE, 'text', false, true, false);
+    $_parent_options_html = get_product_group_options(($posted && ($group_values['parent_id'] !== '')) ? $group_values['parent_id'] : $parent_id, 0, $_GET['id'], 0, array(), FALSE, 'text', false, true, false);
     if ($_parent_options_html !== '') {
         $output_parent_product_group_row =
             '<div class="col-12 my-3">
@@ -669,6 +701,7 @@ if (!$_POST) {
         // that is no whole number sends the user back to the form.
         if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang('Name is required.'))) {
             
+            $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $_POST['id']);
             exit();
         }
@@ -680,6 +713,7 @@ if (!$_POST) {
             $available_parent_options = get_product_group_options(0, 0, $_POST['id'], 0, array(), FALSE, 'text', false, true, false);
             if ($available_parent_options !== '') {
                 $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
+                $liveform->add_fields_to_session();
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $_POST['id']);
                 exit();
             }
@@ -695,6 +729,7 @@ if (!$_POST) {
 
         if (!pg_product_group_form_parent_ok(pg_catalog_group_map(), (int) $_POST['id'], $_POST['parent_id'], (int) $parent_id)) {
             $liveform->mark_error('parent_id', lang('A product group cannot be moved into itself.'));
+            $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $_POST['id']);
             exit();
         }
@@ -717,6 +752,7 @@ if (!$_POST) {
 
         if ($variant_set_refusal !== '') {
             $liveform->mark_error('display_type', h($variant_set_refusal));
+            $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $_POST['id']);
             exit();
         }

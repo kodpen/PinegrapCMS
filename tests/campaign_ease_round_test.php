@@ -171,7 +171,7 @@ function test_campaign_ease_edit_recipients_take_the_look()
 	pg_assert_false(strpos($src, 'alert theme-warning') !== false, 'no warning box round the excluded groups');
 	pg_assert_false(strpos($src, 'alert theme-secondary') !== false, 'no grey box round an address');
 	pg_assert_contains('<div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>', $src, 'one alert in the look');
-	pg_assert_contains('<label class="form-label" for="bcc_email_address">', $src, 'the BCC field has a visible label');
+	pg_assert_contains('<label class="form-label pg-field-label" for="bcc_email_address">', $src, 'the BCC field has a visible label');
 
 	$row = pg_email_campaign_value_row('teal', 'bi-people', 'Include & more', 'A, B');
 	pg_assert_contains('<span class="pg-value-row-name">Include &amp; more</span>', $row, 'the name is escaped');

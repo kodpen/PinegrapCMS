@@ -9,9 +9,9 @@ description: Ease round ER6 of Create and Edit Product Group: "Products to Inclu
 - Select All ticked every loaded row, not the ones a person looked at.
 
 ## How is the card laid out now?
-- Head: title, one line of help, a search box (`pg-input pg-input-sm` with the search icon, no `name`, so nothing new is posted) and the segmented control All / Chosen with the count (`pg-seg`, `pg-seg-count`).
+- Head: title, one line of help, a search box (`pg-input pg-input-sm` with the search icon, no `name`, so nothing new is posted) and the segmented control All / Chosen with the count of the rows Chosen shows, child groups included (`pg-seg`, `pg-seg-count`).
 - Under it the chosen products as tags (`ws-bar-tags` / `ws-bar-tag` from Design examples' "Screen bar with filters"), the first twelve with an "x" that unticks; "n more" opens Chosen. A long name is cut with an ellipsis, its title the full name.
-- Typing filters the rows by name at once; while products are still unloaded, the picker's product kind is searched after 300 ms and `get_unselected_products` with `ids` brings the rows the table lacks, deduped by the tick box like Load More (ES11, `picker-product-kind.md`). Enter searches and never submits; Escape empties it.
+- Typing filters the rows by the ID / SKU and the short description (the Product screen's "Product Name") at once; while products are still unloaded, the picker's product kind is searched after 300 ms and `get_unselected_products` with `ids` brings the rows the table lacks, deduped by the tick box like Load More (ES11, `picker-product-kind.md`). Enter searches and never submits; Escape empties it.
 - Select All ticks only the rows shown (search and Chosen). A child group row counts as chosen. Load More is hidden while a search or Chosen is on. A hidden status line announces the count found.
 - Classes of its own only place things: `.pg-group-pick-*` in `backend.src.css`.
 

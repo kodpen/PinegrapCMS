@@ -157,6 +157,25 @@ function erp_accountant_period($input)
 }
 
 /**
+ * The value of the Settings tab's lock date box: the date a refused Lock was
+ * sent with, so the reason under the box speaks of what was typed; else the
+ * stored lock, else the end of last month.
+ *
+ * @param string      $lock_date       the stored lock, '' for none
+ * @param string      $last_month_end  Y-m-d
+ * @param string|null $refused         the refused date, null when no Lock was refused
+ * @return string
+ */
+function erp_accountant_lock_field_value($lock_date, $last_month_end, $refused)
+{
+    if ($refused !== null) {
+        return (string) $refused;
+    }
+
+    return ((string) $lock_date !== '') ? (string) $lock_date : (string) $last_month_end;
+}
+
+/**
  * A period as the pack and its file names write it: "2026-09" for a whole
  * month, "2026-09-01_2026-09-15" otherwise.
  *
@@ -1354,6 +1373,11 @@ function erp_accountant_build($from, $to, $options = array())
     // Whether the till sheets went in: a user without the cash right may not
     // download, link or send a pack that carries them.
     $collected['summary']['with_cash'] = $with_cash;
+    // The monthly job's pack: the person its link is mailed to may download
+    // it on the Packs tab without the till right.
+    if (($options['source'] ?? 'manual') === 'monthly') {
+        $collected['summary']['monthly'] = true;
+    }
     $label = erp_accountant_period_label($from, $to);
     $token = bin2hex(random_bytes(8));
     $workbook_path = $directory . '/book_' . $token . '.xlsx';
@@ -1520,6 +1544,44 @@ function erp_accountant_package_has_cash($package)
     }
 
     return !empty($summary['with_cash']);
+}
+
+/**
+ * Whether a pack is the monthly job's, by the mark the build writes into the
+ * summary. A row from before the mark does not count: it has its link.
+ *
+ * @param array $package  an erp_accountant_packages row
+ * @return bool
+ */
+function erp_accountant_package_is_monthly($package)
+{
+    $summary = json_decode((string) ($package['summary'] ?? ''), true);
+
+    return is_array($summary) && !empty($summary['monthly']);
+}
+
+/**
+ * Whether a user may download a pack on the Packs tab: a pack without the
+ * till sheets, or a user who sees the tills; without the till right only the
+ * monthly pack, for the person its link is mailed to (the "Monthly, by
+ * itself" address), the file that link already opens.
+ *
+ * @param array  $package        an erp_accountant_packages row
+ * @param bool   $can_cash       the user sees the tills
+ * @param string $user_email     the signed-in user's address
+ * @param string $monthly_email  the "Monthly, by itself" address
+ * @return bool
+ */
+function erp_accountant_package_may_download($package, $can_cash, $user_email, $monthly_email)
+{
+    if ($can_cash || !erp_accountant_package_has_cash($package)) {
+        return true;
+    }
+
+    $user_email = mb_strtolower(trim((string) $user_email));
+
+    return ($user_email !== '') && erp_accountant_package_is_monthly($package)
+        && ($user_email === mb_strtolower(trim((string) $monthly_email)));
 }
 
 /**
@@ -1924,11 +1986,7 @@ function erp_accountant_access_invite_again($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
-    $mail = pg_user_new_account_mail((int) $person['user_id'], array(
-        'email' => (string) $person['user_email'],
-        'role' => 3,
-        'manage_erp' => '1',
-    ));
+    $mail = pg_user_new_account_mail((int) $person['user_id'], erp_accountant_access_again_fields($person));
 
     return array('success' => true, 'username' => (string) $person['user_username'], 'email' => (string) $person['user_email'],
         'sent' => (bool) $mail['sent']);
