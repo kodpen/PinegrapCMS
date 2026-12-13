@@ -7,7 +7,7 @@ description: Working rule (2026-10-25) for the merging session: one merger, one 
 - A CI run takes about ten minutes: one PR at a time caps the queue at a few an hour, and each merge makes the PRs behind it conflict. A train tests a batch once, and `development` moves once per window.
 
 ## Who merges?
-- One merging session. A backup merges only when the owner says so, and then the first one stops. Two mergers waste each other's train tests. An open `merge-train/*` PR is the lock: only the merger builds trains, the next one on the open train's tip ([[merger-wake]]).
+- One merging session. A backup merges only on the owner's word or by `merger-takeover.md`; the first one then stops. Two mergers waste each other's train tests. An open `merge-train/*` PR is the lock: only the merger builds trains, the next one on the open train's tip ([[merger-wake]]).
 - The merging session need not live long: the open train PR, the `ready` labels and this file carry its state.
 
 ## When does the merging session merge?
