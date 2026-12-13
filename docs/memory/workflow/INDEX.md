@@ -539,5 +539,6 @@
 - user-docs-pages.md: User documentation on pinegrap.com: the 32 pages by address, the PR each is written up to (#500 plus the 2026.11.0 round), how a mark moves, the site pages, where coverage is listed
 - user-docs-publish-sheet.md: Publishing pinegrap.com documentation pages with the editor's Save and Publish sheet (2026-12-08): rows never ticked, the check that takes an example address in a code sample for a dead link
 - user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog [decision: here]
+- windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file [decision: here]
 - workflow-lint-and-dependabot.md: The actionlint job (pinned, SHA-256, shellcheck, what its data lacks) and Dependabot for github-actions (read from main, PRs to development, one per major bump)
 - working-mode.md: Working rules (2026-10-25) for every session: why, one open PR, no stacked branches, issues for decisions and bugs, PR size, queue limit, changelog through the PR body, docs-only PRs alone
