@@ -48,3 +48,11 @@ function test_workspace_pin_panel_screen_names_the_pin()
 	pg_assert_true(strpos($source, "api('ws_pin_hide', { channel_id: self.channel.id, message_id: pin.id })") !== false, 'the close button names the pin it closes');
 	pg_assert_true(strpos($source, "shown: (!message && channel.pin) ? channel.pin.id : 0") !== false, 'Take the pin off names the pin it takes off');
 }
+
+function test_workspace_pin_panel_template_sees_a_deleted_pin_as_none()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
+
+	pg_assert_true(strpos($source, '$pin_free = (ws_channel_pinned_message($channel) === null);') !== false, 'a channel whose pinned message was deleted takes the template\'s pin');
+	pg_assert_false(strpos($source, "\$pin_free = ((int) (\$channel['pinned_message_id'] ?? 0) === 0);") !== false, 'not the bare column');
+}
