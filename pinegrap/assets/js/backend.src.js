@@ -18629,6 +18629,159 @@ window.pgSubmitConfirmed = function (form, submitter) {
         act(button);
     });
 
+    // Clean Up in place (includes/fn/clean_up_tool.php): two doors, the Tools
+    // row's line and the Problems row's line, open the same list in the box
+    // under them. The list is read on the click, never with the pane; a
+    // failed read says so and the door offers "Try again".
+    function cleanUpLabel(door, name) {
+        door.querySelector('.pg-btn-label').textContent = door.getAttribute(name) || '';
+    }
+
+    function cleanUpOpen(door) {
+        var box = document.getElementById(door.getAttribute('data-pg-clean-up-open'));
+
+        if (!box) {
+            return;
+        }
+
+        if (door.getAttribute('aria-expanded') === 'true') {
+            box.hidden = true;
+            door.setAttribute('aria-expanded', 'false');
+            cleanUpLabel(door, 'data-pg-open-label');
+            return;
+        }
+
+        door.disabled = true;
+        cleanUpLabel(door, 'data-pg-reading');
+
+        api({ action: 'clean_up_list' }).then(function (answer) {
+            if (!answer || (answer.status !== 'success') || (typeof answer.html !== 'string')) {
+                throw new Error('clean_up_list');
+            }
+
+            box.innerHTML = answer.html;
+            box.hidden = false;
+            door.setAttribute('aria-expanded', 'true');
+            cleanUpLabel(door, 'data-pg-close-label');
+        }).catch(function () {
+            var said = document.createElement('p');
+
+            said.className = 'pg-text-2 fg-danger mt-3 mb-0';
+            said.setAttribute('role', 'alert');
+            said.textContent = door.getAttribute('data-pg-read-failed') || '';
+            box.textContent = '';
+            box.appendChild(said);
+            box.hidden = false;
+            door.setAttribute('aria-expanded', 'false');
+            cleanUpLabel(door, 'data-pg-try-again');
+        }).then(function () {
+            door.disabled = false;
+        });
+    }
+
+    // What a delete said, under the list it was run from: the counts, and in
+    // rose the paths that stay. Server words, printed as text.
+    function cleanUpSaid(box, answer) {
+        var place = box ? box.querySelector('[data-pg-clean-up-said]') : null;
+
+        if (!place) {
+            say(answer.warning || answer.message, !answer.warning);
+            return;
+        }
+
+        place.textContent = '';
+
+        [[answer.message, ''], [answer.warning, 'fg-danger']].forEach(function (part) {
+            if (part[0]) {
+                var line = document.createElement('div');
+
+                line.className = part[1];
+                line.textContent = part[0];
+                place.appendChild(line);
+            }
+        });
+
+        place.hidden = !place.firstChild;
+    }
+
+    function cleanUpRun(button) {
+        var from = button.closest('[data-pg-clean-up-box]');
+        var fromId = from ? from.id : '';
+
+        button.disabled = true;
+
+        api({ action: 'clean_up_run' }).then(function (answer) {
+            if (!answer || (answer.status !== 'success')) {
+                throw new Error('clean_up_run');
+            }
+
+            if (answer.busy) {
+                button.disabled = false;
+                say(answer.message, false);
+                return;
+            }
+
+            // The head, the Problems row and the rows' faces first: the
+            // Problems door's box is drawn again with its row.
+            draw(answer);
+
+            Array.prototype.forEach.call(document.querySelectorAll('[data-pg-clean-up-box]'), function (box) {
+                var door = document.querySelector('[data-pg-clean-up-open="' + CSS.escape(box.id) + '"]');
+
+                if ((box.id !== fromId) && box.hidden) {
+                    return;
+                }
+
+                box.innerHTML = answer.html;
+                box.hidden = false;
+
+                if (door) {
+                    door.setAttribute('aria-expanded', 'true');
+                    cleanUpLabel(door, 'data-pg-close-label');
+                }
+            });
+
+            cleanUpSaid(fromId ? document.getElementById(fromId) : null, answer);
+        }).catch(function () {
+            button.disabled = false;
+            say(failed(), false);
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        var target = event.target.closest ? event.target : null;
+        var door = target ? target.closest('[data-pg-clean-up-open]') : null;
+
+        if (door) {
+            event.preventDefault();
+            cleanUpOpen(door);
+            return;
+        }
+
+        var run = target ? target.closest('[data-pg-clean-up-run]') : null;
+
+        if (!run || run.disabled) {
+            return;
+        }
+
+        event.preventDefault();
+
+        var label = run.textContent.trim();
+
+        if (typeof window.pgConfirm !== 'function') {
+            if (window.confirm(run.getAttribute('data-confirm-content') || label)) {
+                cleanUpRun(run);
+            }
+            return;
+        }
+
+        window.pgConfirm({ title: label, message: run.getAttribute('data-confirm-content') || '', confirmText: label, variant: 'danger', look: 'a' }).then(function (ok) {
+            if (ok) {
+                cleanUpRun(run);
+            }
+        });
+    });
+
     // Return in the note field sends the note instead of the settings form.
     document.addEventListener('keydown', function (event) {
         var box = (event.key === 'Enter') && event.target.closest ? event.target.closest('[data-pg-scan-note]') : null;

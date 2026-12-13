@@ -788,7 +788,7 @@ function pg_default_upload_folder($setting)
 /**
  * The Recycle Bin folder's id, or 0 when there is no bin.
  *
- * The bin is an ordinary folder row (that is what keeps clean_up.php from
+ * The bin is an ordinary folder row (that is what keeps Clean Up from
  * deleting the files inside it), which means every folder picker on the site
  * would list it and offer to file new content there or grant a user rights
  * over it. It is not a place anybody chooses; it is where deleted things wait.

@@ -8372,6 +8372,20 @@ button.pg-job-open {
   justify-content: center;
   padding-top: 14px;
 }
+/* Maintenance scan, Clean Up's list opened in place: a long list scrolls in
+   its own box, about ten rows high, so the settings dialog never grows past
+   its foot. Placement only. */
+.pg-clean-up-box {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+/* Its rows (pg_clean_up_list_row()): the icon beside the path, which wraps
+   beside it, and a tight line so about ten rows fit. */
+.pg-clean-up-box .list-group-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 4px 0;
+}
 /* Whatever opens takes the whole width and lands on the next line of the same
    row. flex-basis 100% rather than a block outside the row, so the panel
    belongs to its line and cannot drift away from it. */

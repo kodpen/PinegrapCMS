@@ -109,6 +109,7 @@ description: Generated from the module field of the memory files: each includes/
 - `checkout_next_page`: [[checkout-step-next-page]]
 - `classic_style_design`: [[classic-style-design-files]], [[classic-style-design-save]], [[classic-style-folder-pages]], [[classic-style-to-design]], [[legacy-frame-split]]
 - `classic_style_door`: [[classic-style-editor-door]]
+- `clean_up_tool`: [[settings-maintenance-scan-clean-up]]
 - `cloud_file_picker`: [[cloud-file-picker]], [[cloud-file-picker-onedrive]]
 - `cloudflare_connection`: [[cloudflare-account-token]], [[cloudflare-connection]], [[cloudflare-purge-together]]
 - `cloudflare_tools`: [[cloudflare-dns-dialog]], [[cloudflare-image-vary-rule]], [[cloudflare-image-vary-rule-plan]], [[cloudflare-tools-failed-reads]], [[cloudflare-tools-page]], [[cloudflare-tools-read-dates]], [[cloudflare-tools-token-refused]], [[panel-turkish-terms-2]]

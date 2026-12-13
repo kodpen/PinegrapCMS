@@ -5,7 +5,7 @@ description: The system tools in look A (S6a of panel-old-screens, #10533; Clean
 
 ## Which screens moved?
 - Database Engine (`database_engine.php`), Find and Replace, Mass Edit, Repair Software (`software_repair.php`), Backups, Experiments, Import (`import.php`), Migration, API Documentation (`api_docs.php`), Developer Lock (step S6a of the plan panel-old-screens).
-- Translations went with S6c (`look-translations-screen.md`). Clean Up (`clean_up.php`) went with the plan's close-out: its two titles `pg-title-section`, the Summary (`pg_clean_up_summary()`) a `dl.pg-kv` with its warning `pg-text-meta fg-danger`, the bar `pg_save_bar()`; the delete button, the red list rows and the list's 500 px `max-height` stayed.
+- Translations went with S6c (`look-translations-screen.md`). Clean Up has no screen since #15413: its list opens in the Maintenance scan (`settings-maintenance-scan-clean-up.md`); `pg_clean_up_summary()` is left from the old screen, pinned by `tests/clean_up_list_test.php`.
 - Software Updater (`software_update.php`) needed nothing: it opens in the settings dialog, and what it draws its own way is the update's hero (glyph, the two version figures), a figure outside the report block (`look-sheet-silent.md`).
 
 ## What changed on them?

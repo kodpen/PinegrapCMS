@@ -209,7 +209,7 @@ function pg_settings_search_tool_rows($groups, $base_url)
 
         foreach ($group['items'] as $item) {
 
-            $script = (string) strtok((string) $item['url'], '?');
+            $script = (string) strtok((string) $item['url'], '?#');
             $words = isset($keys[$script]) ? $keys[$script] : array();
 
             $rows[] = array(

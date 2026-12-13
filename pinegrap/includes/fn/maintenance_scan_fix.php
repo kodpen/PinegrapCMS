@@ -61,9 +61,8 @@ function pg_maintenance_scan_fix_findings(array $line)
  * their reason. Only the ids sent are looked at, never the rest of the list.
  *
  * Reasons: settled (the id is no longer a line), none (no fix with one
- * click), role (the fix is above the person's role), clean_up (its delete is
- * not run from here yet), protected (a server settings file is never
- * quarantined), note (Ignore without its note).
+ * click), role (the fix is above the person's role), protected (a server
+ * settings file is never quarantined), note (Ignore without its note).
  *
  * @param mixed   $ids   the ticked ids of the request
  * @param array[] $lines the scan's current lines as an administrator sees them
@@ -103,8 +102,6 @@ function pg_maintenance_scan_fix_plan($ids, array $lines, $role, $note)
             $refused[$id] = 'none';
         } elseif ((int) $role > (int) $fix['role']) {
             $refused[$id] = 'role';
-        } elseif ($fix['action'] === 'clean_up') {
-            $refused[$id] = 'clean_up';
         } elseif (($fix['action'] === 'quarantine') && ($by_id[$id]['key'] === 'file_server_config')) {
             $refused[$id] = 'protected';
         } elseif (($fix['action'] === 'ignore') && !$has_note) {
@@ -150,8 +147,6 @@ function pg_maintenance_scan_fix_refusal($reason, array $line)
             return lang('Already settled');
         case 'role':
             return pg_maintenance_scan_who_can(isset($line['fix']['role']) ? (int) $line['fix']['role'] : 0);
-        case 'clean_up':
-            return lang('Clean Up deletes these from its own list.');
         case 'protected':
             return lang('A server settings file is never moved to quarantine.');
         case 'note':
@@ -202,8 +197,8 @@ function pg_maintenance_scan_fix_result_html(array $counts)
 
 /**
  * What a ticked line moves, for the confirm: a red line for each file that
- * goes to quarantine and for a setting that is turned off. A safe fix and
- * an Ignore move nothing.
+ * goes to quarantine or is deleted and for a setting that is turned off. A
+ * safe fix and an Ignore move nothing.
  *
  * @param array $line
  * @return array[] kind (go), text
@@ -227,6 +222,16 @@ function pg_maintenance_scan_fix_effects(array $line)
         }
     } elseif ($action === 'turn_off') {
         $effects[] = array('kind' => 'go', 'text' => lang('The System Info page is closed to all but Administrators'));
+    } elseif ($action === 'clean_up') {
+        // Clean Up deletes its whole list, as its own button does: the
+        // retired places by name, the rest in one line.
+        foreach (isset($line['items']) ? (array) $line['items'] : array() as $item) {
+            if (is_string($item) && ($item !== '')) {
+                $effects[] = array('kind' => 'go', 'text' => lang(array('string' => '{var:1} is deleted', 'vars' => $item)));
+            }
+        }
+
+        $effects[] = array('kind' => 'go', 'text' => lang('The rest of the Clean Up list is deleted too: cache files and files with no record in the file library'));
     }
 
     return $effects;
@@ -441,6 +446,15 @@ function pg_maintenance_scan_fix_one(array $line, $note, $user_id)
         $result = call_user_func($jobs[$action]);
 
         return array('ok' => in_array($result['status'], array('success', 'unchanged'), true), 'message' => (string) $result['message'], 'unchecked' => '');
+    }
+
+    // Clean Up's delete, as its own button runs it: fixed only when no path
+    // stays. The caller holds the scan's lock.
+    if ($action === 'clean_up') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
+        $said = pg_clean_up_run_answer(pg_clean_up_delete());
+
+        return array('ok' => $said['ok'], 'message' => trim($said['message'] . ' ' . $said['warning']), 'unchecked' => '');
     }
 
     // A finding, or each finding of a group, one by one. One that is no

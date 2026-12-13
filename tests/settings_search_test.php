@@ -421,7 +421,7 @@ function settings_search_test_tool_groups()
 		array('label' => 'Empty', 'icon' => 'bi-x', 'items' => array()),
 		array('label' => 'Jobs', 'icon' => 'bi-tools', 'items' => array(
 			array('label' => 'System Informations', 'icon' => 'bi-info-circle', 'url' => 'si.php', 'target' => '_blank'),
-			array('label' => 'Clean Up', 'icon' => 'bi-eraser', 'url' => 'clean_up.php'),
+			array('label' => 'Clean Up', 'icon' => 'bi-eraser', 'url' => 'settings_maintenance_scan.php#pgset-tools'),
 			array('label' => 'Purge Cache', 'icon' => 'bi-trash3', 'url' => 'purge_cache.php?token=x', 'confirm' => 'Sure?'),
 		)),
 	);

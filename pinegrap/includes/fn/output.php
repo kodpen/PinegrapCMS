@@ -5754,7 +5754,6 @@ function output_menu($properties = false)
         case 'software_update.php':
         case 'software_repair.php':
         case 'view_performance_log.php':
-        case 'clean_up.php':
         case 'database_engine.php':
         case 'mail_queue.php':
         case 'backups.php':

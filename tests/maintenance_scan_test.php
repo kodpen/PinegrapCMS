@@ -367,7 +367,7 @@ function test_maintenance_scan_map_covers_every_check_tool_and_kind()
 		'storage'        => array('database' => 1048576, 'files' => 1, 'images' => 0, 'backups' => 2048, 'total' => 1050625),
 		'image_formats'  => array(),
 		'software_dir'   => 'pinegrap',
-		'clean_up_href'  => '/pinegrap/clean_up.php',
+		'clean_up_href'  => '/pinegrap/settings_maintenance_scan.php#pgset-tools',
 	), 0);
 	$tool_keys = array();
 

@@ -8,7 +8,7 @@ module: maintenance_scan_fix
 - `includes/fn/maintenance_scan_fix.php` (plan, confirm, run, the fix jobs); the boxes and the bar in `maintenance_scan_pane.php`; client in `backend.src.js`. Built in #15407 (plan maintenance-scan, MS3). Test `tests/maintenance_scan_fix_test.php`.
 
 ## Which lines have a box?
-- `pg_maintenance_scan_tickable()`: kind `safe` (drawn ticked) or `asks` (unticked) for this person. Kind `none`, a fix above the role and Clean Up (its delete is MS4's; the line says "Clean Up deletes these from its own list.") show a dash in the box's slot (`.pg-mscan-tick`, placement only).
+- `pg_maintenance_scan_tickable()`: kind `safe` (drawn ticked) or `asks` (unticked) for this person. Kind `none` and a fix above the role show a dash in the box's slot (`.pg-mscan-tick`, placement only). Clean Up is `asks` since #15413: its delete runs from the box (`settings-maintenance-scan-clean-up.md`).
 - A redraw after Scan now keeps the person's ticks for lines still there (client).
 - The bar (`pg_maintenance_scan_fix_bar_html()`): "4 selected", Select all / Select none (only boxed lines), "Fix the selected" ("Fix the selected one" at 1), off at 0. No bar when no line has a box.
 

@@ -264,8 +264,8 @@ function pg_security_rule_text($kind, $detail)
 
 /**
  * The screen a finding's "What to do" links to, as url and label, or null.
- * A retired release file goes to Clean Up, which deletes every file of the
- * list at once.
+ * A retired release file goes to Clean Up in the Tools row of the
+ * Maintenance scan, which deletes every file of the list at once.
  *
  * @param string $kind
  * @return array|null url, label
@@ -275,7 +275,7 @@ function pg_security_rule_link($kind)
     if ((string) $kind === 'file_php_retired') {
         $base = (defined('PATH') && defined('SOFTWARE_DIRECTORY')) ? PATH . SOFTWARE_DIRECTORY . '/' : '';
 
-        return array('url' => $base . 'clean_up.php', 'label' => lang('Open Clean Up'));
+        return array('url' => $base . pg_settings_link('maintenance_scan', 'pgset-tools'), 'label' => lang('Open Clean Up'));
     }
 
     return null;
