@@ -104,7 +104,7 @@ foreach (pg_application_program_forms($user) as $page_id => $form) {
 }
 
 $programs_drawer = '
-    <dialog class="drawer drawer-end" id="aprog_add" aria-labelledby="aprog_add_title" style="width:min(480px,100%)"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
+    <dialog class="drawer drawer-end" id="aprog_add" aria-labelledby="aprog_add_title" style="width:min(480px,100%);--pg-drawer-height:88vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '
             <div class="drawer-header">

@@ -30,4 +30,4 @@ description: Workspace drawers and the ones PD1-PD3 left (Designer components) o
 - A user's rights drawer (Edit User › Content and Forms, Private Content): a sub-folder's wrapped name started at the label's left, not under its indent (four `&nbsp;` per level in the text). `get_acl_folder_tree()` sets `--pg-acl-depth` on the label and `.pg-perm-list` turns it into a start padding (1.125rem a level).
 - Issue #15327: the mail card's "Sends at …" badge ran past the card at 390 px; `.ws-mail-card-head .badge` wraps (`white-space: normal`, `max-width: 100%`).
 
-Related: docs/memory/ui/panel-drawer-default.md, docs/memory/ui/panel-drawer-store-drawers.md, docs/memory/ui/panel-drawer-settings-drawers.md, docs/memory/ui/drawer-inset-drawing.md
+Related: docs/memory/ui/panel-drawer-default.md, docs/memory/ui/panel-drawer-store-drawers.md, docs/memory/ui/panel-drawer-settings-drawers.md

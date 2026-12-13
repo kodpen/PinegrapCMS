@@ -26,4 +26,4 @@ description: Settings, accounts and tools drawers (settings pages, API, privacy,
 ## Which card fault was met beside them?
 - Site Settings › Updates and maintenance › Problem report, and every card folded in a settings row: the row drops the card's side padding, so its `.row` pulled half a gutter (12 px) past the card. `.pg-set-fold-body > .pg-set-card` stands `.75rem` out and its header and body keep `.75rem` in (`backend.src.css`, the fold rules): the fields stay where they were and the row ends inside the card.
 
-Related: docs/memory/ui/panel-drawer-default.md, docs/memory/ui/panel-drawer-store-drawers.md, docs/memory/ui/drawer-inset-drawing.md
+Related: docs/memory/ui/panel-drawer-default.md, docs/memory/ui/panel-drawer-store-drawers.md

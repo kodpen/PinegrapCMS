@@ -19,6 +19,6 @@ description: Store and operations drawers (sale, pack, pick waves, queues, volun
 ## What was checked and stays?
 - Board D: no fill in a head or foot, no fixed save bar, nothing sized `100vh`; the marketplace drawer's cards keep 14 px at 20 px from the line.
 - On a phone most open as a sheet from the bottom (their scripts set `drawer-bottom`); the queue desk's Transfer, the marketplace, the supplier feed and Recent local sales stay side drawers 8 px from every edge.
-- A market's and a programme's Add sheet sets no height, so it is Bootstrap's 30vh and the body scrolls. Left as it is: the plan changes no drawer's height.
+- A market's drawer (Add and Edit, `pg_market_drawer_html()`) and Add programme (`#aprog_add`) set no height, so their phone sheet was Bootstrap's 30vh with two fields in sight. They set `--pg-drawer-height: 88vh` (`tests/panel_drawer_sheet_height_test.php`).
 
-Related: docs/memory/ui/panel-drawer-default.md, docs/memory/ui/drawer-inset-drawing.md
+Related: docs/memory/ui/panel-drawer-default.md

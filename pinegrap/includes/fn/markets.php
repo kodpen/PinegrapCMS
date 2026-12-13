@@ -515,7 +515,7 @@ function pg_market_drawer_html(array $args)
         : '';
 
     return '
-    <dialog class="drawer drawer-end" id="' . h($id) . '" aria-labelledby="' . h($id) . '_title" style="width:min(520px,100%)"' . (!empty($args['open']) ? ' data-pg-market-open="1"' : '') . '>
+    <dialog class="drawer drawer-end" id="' . h($id) . '" aria-labelledby="' . h($id) . '_title" style="width:min(520px,100%);--pg-drawer-height:88vh"' . (!empty($args['open']) ? ' data-pg-market-open="1"' : '') . '>
         <form method="post" action="view_markets.php" class="d-flex flex-column h-100">
             ' . get_token_field() . '
             <input type="hidden" name="id" value="' . $market_id . '">
