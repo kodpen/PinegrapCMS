@@ -208,25 +208,25 @@
             amount.type = 'text';
             amount.placeholder = h.t('tt_placeholder');
             amount.maxLength = 20;
-            cell('col-4', h.t('tt_time'), amount);
+            cell('col-6 md:col-4', h.t('tt_time'), amount);
 
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = time.today;
             day.max = time.today;
-            cell('col-4', h.t('tt_day'), day);
+            cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var person = null;
 
             if (time.for_others) {
                 var people = ((h.boot() || {}).people || []).map(function (member) { return [member.id, member.name]; });
-                person = cell('col-4', h.t('tt_person'), h.select(people, h.boot().me.id));
+                person = cell('col-12 md:col-4', h.t('tt_person'), h.select(people, h.boot().me.id));
             }
 
             var note = h.el('input', 'pg-input pg-input-sm');
             note.type = 'text';
             note.maxLength = 255;
-            cell(person ? 'col-12' : 'col-4', h.t('tt_note'), note);
+            cell(person ? 'col-12' : 'col-12 md:col-4', h.t('tt_note'), note);
 
             var foot = h.el('div', 'col-12 d-flex align-items-center gap-3');
             var check = h.el('div', 'form-field mb-0');
@@ -339,19 +339,19 @@
             amount.placeholder = h.t('tt_placeholder');
             amount.maxLength = 20;
             amount.value = String(entry.minutes);
-            cell('col-4', h.t('tt_time'), amount);
+            cell('col-6 md:col-4', h.t('tt_time'), amount);
 
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = entry.worked_on;
             day.max = time.today;
-            cell('col-4', h.t('tt_day'), day);
+            cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var note = h.el('input', 'pg-input pg-input-sm');
             note.type = 'text';
             note.maxLength = 255;
             note.value = entry.note || '';
-            cell('col-4', h.t('tt_note'), note);
+            cell('col-12 md:col-4', h.t('tt_note'), note);
 
             var foot = h.el('div', 'col-12 d-flex align-items-center gap-3');
             var check = h.el('div', 'form-field mb-0');

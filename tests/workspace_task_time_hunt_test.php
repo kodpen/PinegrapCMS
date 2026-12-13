@@ -84,3 +84,16 @@ function test_task_time_my_time_running_line_offers_no_start()
 	pg_assert_true(strpos($body, "'tt_running_on'") !== false, 'My time uses it');
 	pg_assert_true(strpos($body, "'tt_running_other'") === false, 'not the drawer\'s sentence');
 }
+
+// The time forms of the drawer: on a phone the duration and the day share a
+// line and the note takes its own, so the duration's hint ("1s 30d, 90,
+// 1:30") is not cut; a third of the drawer each from md up.
+function test_task_time_forms_share_a_phone_line_by_two()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
+	$start = strpos($source, 'function addForm(');
+	$body = substr($source, $start, strpos($source, 'function entryList(') - $start);
+
+	pg_assert_true(strpos($body, "cell('col-4'") === false, 'no bare third on a phone');
+	pg_assert_same(4, substr_count($body, "cell('col-6 md:col-4'"), 'duration and day, in both forms');
+}
