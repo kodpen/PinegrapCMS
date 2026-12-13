@@ -1992,8 +1992,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $current_menu_item_id = 0;
             }
             
-            $menu_item_edit_context = ($mode == 'edit') ? array('from' => 'pages', 'send_to' => get_request_uri()) : array();
-            $menu_content .= get_menu_content($menu_id, 0, $current_menu_item_id, ($mode == 'edit'), $menu_item_edit_context);
+            // Only a manager or a user granted this menu edits its items: the
+            // pencils and the edit frame open screens that refuse anyone else.
+            $menu_editable = ($mode == 'edit') && (($user['role'] < 3) || in_array($menu_id, get_items_user_can_edit('menus', $user['id'])));
+            $menu_item_edit_context = $menu_editable ? array('from' => 'pages', 'send_to' => get_request_uri()) : array();
+            $menu_content .= get_menu_content($menu_id, 0, $current_menu_item_id, $menu_editable, $menu_item_edit_context);
 
             // If this page is not being e-mailed and it is a pop-up menu, then initialize pop-up menu.
             if ($email == FALSE) {
@@ -2006,7 +2009,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
             
             // if mode is edit, and user is at least a manager or if they have access to edit this menu, then add edit container
-            if (($mode == 'edit') && (($user['role'] < 3) || (in_array($menu_id, get_items_user_can_edit('menus', $user['id'])) == true))) {
+            if ($menu_editable) {
                 $menu_content =
                     '<div class="edit_mode" style="position: relative; outline: 1px dashed #c2185b;">
                         <a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $menu_id . '&from=pages&send_to=' . h(urlencode(get_request_uri())) . '"class="software_pinegrap_inline_edit_button design" title="' . lang('Menu') . ': ' . h($menu_name) . '">' . $edit_label . '</a>

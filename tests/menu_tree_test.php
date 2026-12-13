@@ -210,3 +210,15 @@ function test_menu_classic_uses_item_shown()
 
 	pg_assert_contains('WHERE (link_page_id = ?) AND (menu_id = ?) ORDER BY id LIMIT 1', $page, 'the current item is the first by id');
 }
+
+// The pencil on each item of a classic menu opens Edit Menu Item, which
+// refuses a user not granted the menu: the menu is drawn in edit mode only
+// for a user who may edit it, as its own edit frame already was.
+function test_menu_classic_item_pencils_follow_menu_rights()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	pg_assert_contains("\$menu_editable = (\$mode == 'edit') && ((\$user['role'] < 3) || in_array(\$menu_id, get_items_user_can_edit('menus', \$user['id'])));", $page, 'the rights are read once');
+	pg_assert_contains('get_menu_content($menu_id, 0, $current_menu_item_id, $menu_editable, $menu_item_edit_context)', $page, 'the items get pencils only with the rights');
+	pg_assert_contains('if ($menu_editable) {', $page, 'the edit frame asks the same');
+}
