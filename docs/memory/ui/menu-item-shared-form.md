@@ -25,7 +25,7 @@ description: The menu item create and edit screens share includes/forms/menu_ite
 
 ## What stays in the screens?
 - Create: the menu lookup and role-3 check, the INSERT, redirects.
-- Edit: the not-found guard, the record load and position prefill, the Position options, delete (recursive), the UPDATE and the reorder of the level.
+- Edit: the not-found guard, the record load and position prefill, delete (recursive), the UPDATE and the reorder of the level. The Position options come from `pg_menu_item_form_position_options()` (shared file): one option per sibling, keyed by id with its label in the option, because two siblings of the same name shared one label key and the item below the first one was saved at Top (#15326).
 
 ## Why this pair?
 - PR #2539. Measured: add 273 and edit 446 lines, about 198 shared, the largest one no open PR touched (product group, arrival date and zone were held). Tests: `tests/menu_item_form_test.php`.
