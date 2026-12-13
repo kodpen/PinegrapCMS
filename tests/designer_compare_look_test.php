@@ -353,3 +353,35 @@ function test_compare_look_given_foot()
 	pg_assert_same(array('text' => '', 'action' => null), $res[3], 'a button that runs nothing is none');
 	pg_assert_same(array('text' => '', 'action' => null), $res[4], 'no foot: the window words its own');
 }
+
+// A proposal that cannot be applied: the Now picture alone, with the
+// reason as the note; narrow the same.
+function test_compare_look_refused_layout()
+{
+	$res = compare_look_test_node('var p = { form: "side", width: "desktop" };'
+		. ' out = { wide: L.layout("refused", p, false), narrow: L.layout("refused", p, true) };');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('form' => 'slider', 'width' => 'desktop', 'only' => 'before', 'handle' => false, 'forms' => false, 'widths' => true, 'note' => 'refused'), $res['wide'], 'refused: Now alone, the reason over it');
+	pg_assert_same(array('form' => 'slider', 'width' => 'phone', 'only' => 'before', 'handle' => false, 'forms' => false, 'widths' => false, 'note' => 'refused'), $res['narrow'], 'refused and narrow: Now alone at a phone width');
+}
+
+// The details rows handed to the window: a field's name, before and after,
+// as texts; a row without a name is left out.
+function test_compare_look_fields()
+{
+	$res = compare_look_test_node('out = [L.fields([{ name: "Title", before: "Old", after: "New" }, { name: "", before: "x", after: "y" }, null, { name: "Site map", before: 1, after: null }, "x"]),'
+		. ' L.fields(null), L.fields("nope")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('name' => 'Title', 'before' => 'Old', 'after' => 'New'), array('name' => 'Site map', 'before' => '1', 'after' => '')), $res[0], 'named rows, as texts');
+	pg_assert_same(array(), $res[1], 'no rows');
+	pg_assert_same(array(), $res[2], 'not a list: no rows');
+}
+

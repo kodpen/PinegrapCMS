@@ -11,7 +11,8 @@
  * - prefs(text) / prefsText(prefs): the form and the width chosen last, as
  *   the browser keeps them; the handle's place is not kept.
  * - layout(state, prefs, narrow): what the window shows for a state of the
- *   change reader (PgCompareChanges.read()): one picture or two, the handle,
+ *   change reader (PgCompareChanges.read()), or 'refused' (a proposal that
+ *   cannot be applied: Now alone): one picture or two, the handle,
  *   which choosers are offered and the note over the picture.
  * - key(), clamp(), width(), scale(): the handle and the picture's size.
  * - side(), sideValue(), sideValues(), sameSide(): a side of the compare
@@ -20,6 +21,8 @@
  *   window as a tree (an Assistant proposal), with its name, second line
  *   and widgets; whether a pair holds one; the key a side's picture is kept
  *   under; such a pair's foot sentence and its one action button.
+ * - fields(): the details rows a given pair brings (a field's name, before
+ *   and after), drawn first in "What changed".
  * - foot(state, count, live): the code of the foot's sentence.
  * - withBase(html, base): a server-drawn page's addresses resolved against
  *   the site.
@@ -90,7 +93,8 @@
             out.forms = false;
             out.widths = false;
         }
-        if (state === 'new' || state === 'same') {
+        // A proposal that cannot be applied has no After: Now alone.
+        if (state === 'new' || state === 'same' || state === 'refused') {
             out.only = (state === 'new') ? 'after' : 'before';
             out.form = 'slider';
             out.forms = false;
@@ -188,6 +192,17 @@
 
     // The page now while it is open in a tab, the page on the site while it
     // is there, then every revision the list holds, newest first.
+    // The details rows a given pair brings, ahead of the tree's rows: a
+    // field's name, before and after, as texts; an unnamed row is dropped.
+    function fields(list) {
+        var text = function (v) { return (v === null || v === undefined) ? '' : String(v); };
+        return (Array.isArray(list) ? list : []).filter(function (f) {
+            return f && typeof f === 'object' && text(f.name) !== '';
+        }).map(function (f) {
+            return { name: text(f.name), before: text(f.before), after: text(f.after) };
+        });
+    }
+
     function sideValues(revisions, hasNow, hasLive) {
         var out = [];
         if (hasNow) out.push('now');
@@ -331,6 +346,7 @@
         hasGiven: hasGiven,
         pictureKey: pictureKey,
         footOf: footOf,
+        fields: fields,
         loadSide: loadSide,
         foot: foot,
         withBase: withBase,

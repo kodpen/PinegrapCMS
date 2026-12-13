@@ -1313,6 +1313,7 @@
     "Links bound to \"{var}\" open the page chosen here.": "\"{var}\" alanına bağlanan linkler burada seçilen sayfayı açar.",
     "Links in": "Gelen bağlantılar",
     "Links in the text": "Metindeki bağlantılar",
+    "Links not followed": "Bağlantılar izlenmez",
     "Links of the selected page": "Seçili sayfanın bağlantıları",
     "Links open": "Bağlantılar şurada açılır",
     "Links out": "Giden bağlantılar",
