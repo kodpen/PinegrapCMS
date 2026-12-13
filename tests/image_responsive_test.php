@@ -119,6 +119,28 @@ function test_img_sizes_auto_only_when_asked()
 	pg_assert_false(pg_img_fills_width('w-100x mw-100'), 'not a word of it');
 }
 
+// img-fluid (max-width: 100%) draws an image with a pixel width narrower
+// on a phone: sizes names the window there, or a phone fetched the largest
+// file for a picture drawn at the column's width.
+function test_img_sizes_pixel_width_that_shrinks()
+{
+	pg_assert_same('(max-width: 600px) 100vw, 600px', pg_img_sizes('600', 1600, false, true), 'img-fluid with a pixel width');
+	pg_assert_same('(max-width: 600px) 100vw, 600px', pg_img_sizes('600px', 1600, true, true), 'with its unit, auto not used');
+	pg_assert_same('600px', pg_img_sizes('600', 1600, false, false), 'a fixed width stays exact');
+	pg_assert_true(pg_img_shrinks('img-fluid rounded'), 'img-fluid');
+	pg_assert_true(pg_img_shrinks('img-thumbnail'), 'img-thumbnail');
+	pg_assert_true(pg_img_shrinks('mw-100'), 'mw-100');
+	pg_assert_false(pg_img_shrinks('img-fluidx w-100'), 'not a word of it');
+
+	$resolve = function ($src) {
+		return array('srcset' => '/p.jpg?w=480 480w, /p.jpg 1600w', 'sources' => array(), 'width' => 1600);
+	};
+	pg_assert_same(
+		'<img src="/p.jpg" width="600" class="img-fluid" srcset="/p.jpg?w=480 480w, /p.jpg 1600w" sizes="(max-width: 600px) 100vw, 600px">',
+		pg_img_responsive_html('<img src="/p.jpg" width="600" class="img-fluid">', $resolve),
+		'the pass reads the class');
+}
+
 function test_img_height_given()
 {
 	pg_assert_true(pg_img_height_given('<img src="/p.jpg" height="300">'), 'a whole-number height attribute');
