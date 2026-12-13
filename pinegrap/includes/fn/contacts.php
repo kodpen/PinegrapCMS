@@ -547,6 +547,40 @@ function pg_contact_import_list_opt_outs(array $imported_group_ids, array $left_
 }
 
 /**
+ * Writes an opt_in row of 0 for each group an imported contact was just
+ * put into that another contact with its address left
+ * (pg_contact_import_list_opt_outs()). Used by Import Users, whose new
+ * contact has no opt_in rows.
+ *
+ * @param int    $contact_id    the new contact
+ * @param string $email_address its address
+ * @param array  $group_ids     the groups it was put into
+ * @return void
+ */
+function pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array $group_ids)
+{
+    $contact_id = (int) $contact_id;
+    $email_address = trim((string) $email_address);
+
+    if (($contact_id <= 0) || ($email_address === '') || !$group_ids) {
+        return;
+    }
+
+    $left_group_ids = array_column((array) db_items(
+        "SELECT DISTINCT opt_in.contact_group_id
+        FROM opt_in
+        INNER JOIN contacts ON contacts.id = opt_in.contact_id
+        WHERE
+            (contacts.email_address = '" . e($email_address) . "')
+            AND (contacts.id != '" . $contact_id . "')
+            AND (opt_in.opt_in = 0)"), 'contact_group_id');
+
+    foreach (pg_contact_import_list_opt_outs($group_ids, $left_group_ids) as $left_group_id) {
+        db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (?, ?, '0')", array((string) $contact_id, (string) $left_group_id)) or output_error('Query failed.');
+    }
+}
+
+/**
  * Which of the merge's optional columns this site's contacts table has.
  *
  * @return array  column => bool
