@@ -3744,6 +3744,7 @@
     "The contact {var:1} was in the contact group {var:2} already.": "{var:1} numaralı kişi zaten {var:2} rehber grubundaydı.",
     "The contact {var:1} was not in the contact group {var:2}.": "{var:1} numaralı kişi {var:2} rehber grubunda değildi.",
     "The contacts could not be counted.": "Kişiler sayılamadı.",
+    "The contacts put into a group start the campaign profiles and Workspace flows that follow joining it.": "Bir gruba eklenen kişiler, o gruba katılmayı izleyen kampanya profillerini ve Workspace akışlarını başlatır.",
     "The container has been created.": "Konteyner oluşturuldu.",
     "The container has been deleted.": "Konteyner silindi.",
     "The container has been saved.": "Konteyner kaydedildi.",

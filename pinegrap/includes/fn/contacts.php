@@ -581,6 +581,62 @@ function pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array
 }
 
 /**
+ * Adds an imported contact's written group rows to the joins the import
+ * announces after the file: group id => contact ids, each contact once a
+ * group, in file order. A group may be given as its id or as a row with
+ * an id. Pure.
+ *
+ * @param array $joins      the joins so far
+ * @param int   $contact_id the new contact
+ * @param array $groups     the groups it was put into
+ * @return array
+ */
+function pg_contact_import_joins_add(array $joins, $contact_id, array $groups)
+{
+    $contact_id = (int) $contact_id;
+
+    if ($contact_id <= 0) {
+        return $joins;
+    }
+
+    foreach ($groups as $group) {
+        $group_id = (int) (is_array($group) ? ($group['id'] ?? 0) : $group);
+
+        if ($group_id <= 0) {
+            continue;
+        }
+
+        if (!isset($joins[$group_id])) {
+            $joins[$group_id] = array();
+        }
+
+        if (!in_array($contact_id, $joins[$group_id], true)) {
+            $joins[$group_id][] = $contact_id;
+        }
+    }
+
+    return $joins;
+}
+
+/**
+ * Announces an import's joins once per group, through the seam every door
+ * uses (pg_announce_contact_group_members()): one members_changed webhook a
+ * group, one contact_group.joined flow event a contact, and the "joined a
+ * group" campaign profiles, which skip a contact opted out of the list
+ * (the import's opt_in rows are written before this runs). Called after
+ * the whole file, as the rule recompute announces a pass.
+ *
+ * @param array $joins group id => contact ids (pg_contact_import_joins_add())
+ * @return void
+ */
+function pg_contact_import_announce_joins(array $joins)
+{
+    foreach ($joins as $group_id => $contact_ids) {
+        pg_announce_contact_group_members((int) $group_id, $contact_ids);
+    }
+}
+
+/**
  * Which of the merge's optional columns this site's contacts table has.
  *
  * @return array  column => bool

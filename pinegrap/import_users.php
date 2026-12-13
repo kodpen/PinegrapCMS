@@ -155,6 +155,7 @@ if (!$_POST) {
                             <h2 class="pg-title-section mb-0">' . lang('Select Contact Groups to Import into') . '</h2>
                         </div>
                         <div class="card-body">
+                            <div class="form-text mt-0 mb-3">' . h(lang('The contacts put into a group start the campaign profiles and Workspace flows that follow joining it.')) . '</div>
                             <div class="row">
                                 ' . $output_contact_groups_for_contact . '
                             </div>
@@ -625,6 +626,9 @@ if (!$_POST) {
     // Rows skipped because an earlier row of the file took their e-mail
     // address or user name, as array(line, reason).
     $skipped_lines = array();
+
+    // The contact group rows written, announced once a group after the file.
+    $joins = array();
     
     // Loop through the valid users and import them
     foreach ($users_to_be_imported as $line => $user_to_be_imported) {
@@ -1008,6 +1012,8 @@ if (!$_POST) {
         // A mailing list the address left stays left for the new contact.
         pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array_column($contact_groups_for_contact, 'id'));
 
+        $joins = pg_contact_import_joins_add($joins, $contact_id, $contact_groups_for_contact);
+
         // If the user checked to notify the user, then send email to user.
         if (($_POST['notify_user'] ?? '') == 1) {
             $login = '';
@@ -1065,6 +1071,10 @@ if (!$_POST) {
         
         $imported_users ++;
     }
+
+    // After every row and its opt_in rows: "joined a group" campaign profiles
+    // and flows start for the imported contacts, as for every other door.
+    pg_contact_import_announce_joins($joins);
     
     log_activity(lang(array('string'=>'{var:1} users were imported','vars'=>$imported_users)), $_SESSION['sessionusername']);
     
