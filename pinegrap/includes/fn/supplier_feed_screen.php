@@ -499,7 +499,8 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         $text = $field($record, 'buy_price');
         $buy = (($pricing === null) || ($text === '')) ? null : pg_supplier_feed_parse_amount($text, 2);
 
-        if ($buy === null) {
+        // 0 is a supplier's placeholder, no buy price, as the pull reads it.
+        if (($buy === null) || ($buy === 0)) {
             return $unpriced;
         }
 
@@ -1257,6 +1258,29 @@ function pg_supplier_feed_erp_accounts($keep_id = 0)
     }
 
     return $accounts;
+}
+
+/**
+ * The next pull after a save changed how often the feed is pulled, pure: a
+ * shorter interval counts from the last pull, so the feed is not left
+ * waiting for the time the old interval planned. A longer one, or a feed
+ * never pulled, keeps its plan.
+ *
+ * @param array $feed     interval_hours, last_run_at, next_run_at (as saved)
+ * @param int   $interval the hours saved now
+ * @param int   $now
+ * @return int|null the new next_run_at, null to keep it
+ */
+function pg_supplier_feed_next_run($feed, $interval, $now)
+{
+    $last = (int) $feed['last_run_at'];
+    $next = $last + max(1, (int) $interval) * 3600;
+
+    if (((int) $interval >= (int) $feed['interval_hours']) || ($last <= 0) || ($next >= (int) $feed['next_run_at'])) {
+        return null;
+    }
+
+    return $next;
 }
 
 /**

@@ -143,6 +143,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $columns = $feed_input['feed'];
             $columns['secret'] = pg_supplier_feed_secret_encode($feed_input['secret']);
 
+            // A shorter interval is pulled by it from the last pull.
+            $next_run = ($feed !== null) ? pg_supplier_feed_next_run($feed, $columns['interval_hours'], time()) : null;
+
+            if ($next_run !== null) {
+                $columns['next_run_at'] = $next_run;
+            }
+
             // The prices card is drawn only once the feed was read.
             if (!$has_keys) {
                 unset($columns['currency'], $columns['vat_included'], $columns['erp_account_id']);
