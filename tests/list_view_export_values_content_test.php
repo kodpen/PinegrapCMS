@@ -67,3 +67,21 @@ function test_list_view_export_values_content_review()
 	pg_assert_false(isset($cells['last']['export']), 'never published: the shown dash');
 	pg_assert_false(isset($cells['views']['export']), 'no views read: the shown dash');
 }
+
+// The SEO column (All Pages, All Products) is a badge holding a score from
+// 0 to 100: a number in the file, never "55" as text; a record not scored
+// yet keeps its dash.
+function test_list_view_export_values_seo_score()
+{
+	$cell = pg_list_table_seo_cell('page', 7, array('seo_score' => '55', 'seo_flags' => '0', 'seo_checked_at' => '1700000000'));
+
+	pg_assert_same(array('t' => 'n', 'v' => '55'), pg_list_view_export_cell($cell, array('kind' => 'badge')), 'a score is a number');
+
+	$cell = pg_list_table_seo_cell('product', 7, array('seo_score' => '0', 'seo_flags' => '0', 'seo_checked_at' => '1700000000'));
+
+	pg_assert_same(array('t' => 'n', 'v' => '0'), pg_list_view_export_cell($cell, array('kind' => 'badge')), 'a score of 0 is a number too');
+
+	$cell = pg_list_table_seo_cell('page', 7, array('seo_score' => '0', 'seo_flags' => '0', 'seo_checked_at' => '0'));
+
+	pg_assert_same(array('t' => 's', 'v' => '—'), pg_list_view_export_cell($cell, array('kind' => 'badge')), 'not scored yet: the dash stays');
+}

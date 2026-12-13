@@ -6,7 +6,7 @@ module: list_view_export
 
 ## Which commerce cells are typed values?
 - Each row function gives the value from the record with `pg_list_cell_export()` (`list-view-export-core.md`); the cell's HTML, sort and quick edit are unchanged. Tests: `tests/list_view_export_values_<family>_test.php`.
-- All Products (`pg_product_list_row()`): Price, Compare-at Price, Extra Ship as money; Inventory Quantity, Default Quantity, PWP, SWP, Prep, Number of Payments, Impact as numbers; Last Modified and Out of Stock Date as a date and time.
+- All Products (`pg_product_list_row()`): Price, Compare-at Price, Extra Ship as money; Inventory Quantity, Default Quantity, PWP, SWP, Prep, Number of Payments, Impact as numbers; Last Modified and Out of Stock Date as a date and time; SEO as a number (`pg_list_table_seo_cell()`, not scored keeps "—"); the tick columns (Enabled, Taxable, Shippable, Container Required, Free Shipping, Recurring Payment, Allow to Schedule, Order Receipt Message) as "Yes" or empty: their icon has no text.
 - Commissions and Recurring Commission Profiles (`commission_list.php`): Amount as money; Created, Last Modified as a date and time; Start Date as a date; the profile's Commissions as a number when it is a count.
 - Stock Moves (`pg_stock_move_row()`): Date as a date and time; Change (signed, no "+") and Quantity after as numbers.
 - All Gift Cards (`pg_gift_card_list_row_cells()`): Balance, Original Amt as money; Expiration Date, Delivery Date as dates; Created, Last Modified as a date and time.
