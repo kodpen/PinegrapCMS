@@ -831,8 +831,8 @@ const StyleDesigner = (function () {
     // interactive part (modal, offcanvas, collapse, carousel, accordion,
     // tab pane); the copy's references follow. Other ids (a section anchor,
     // a form field) and ids the tree does not hold stay as they are.
-    var _SD_COPY_ID_KINDS = ['modal', 'offcanvas', 'collapse', 'carousel', 'accordion', 'tab-pane'];
     function _sdCopyFreshIds(copy, taken) {
+        var KINDS = ['modal', 'offcanvas', 'collapse', 'carousel', 'accordion', 'tab-pane'];
         taken = taken || {};
         var named = {}, owners = [];
         function refIds(name, value) {
@@ -860,7 +860,7 @@ const StyleDesigner = (function () {
             var id = _sdNodeElementId(n);
             if (!taken[id] || map[id]) return;
             var cls = String(n.props.cssClass || '').split(/\s+/);
-            var kind = _SD_COPY_ID_KINDS.some(function (k) { return cls.indexOf(k) !== -1; });
+            var kind = KINDS.some(function (k) { return cls.indexOf(k) !== -1; });
             if (!named[id] && !kind) return;
             var k = 2, base = id.replace(/_\d+$/, '');
             while (taken[base + '_' + k] || map[base + '_' + k]) k++;
@@ -11085,15 +11085,17 @@ const StyleDesigner = (function () {
             var tabN = (navNode && navNode.children ? navNode.children.length : 0) + 1;
             var tabId = 'tp_' + gid().replace('sd_', '');
             var tabLabel = _sdT('Tab {var}', tabN);
+            // The pair named both ways, as the palette's tabs: the button
+            // controls its pane, the pane is labelled by its button.
             var tabNavItem = createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: tabLabel,
                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                createNode('content', { contentType: 'heading', tag: 'button', text: tabLabel, cssClass: 'nav-link',
+                createNode('content', { contentType: 'heading', tag: 'button', text: tabLabel, cssClass: 'nav-link', id: tabId + '_tab',
                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' },
                              { name: 'data-bs-target', value: '#' + tabId }, { name: 'role', value: 'tab' },
-                             { name: 'aria-selected', value: 'false' }] })
+                             { name: 'aria-controls', value: tabId }, { name: 'aria-selected', value: 'false' }] })
             ]);
             var tabPane = createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade', id: tabId, customName: tabLabel,
-                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabId + '_tab' }, { name: 'tabindex', value: '0' }] }, [
                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of {var}.', tabLabel), cssClass: '' })
             ]);
             if (navNode) { if (!navNode.children) navNode.children = []; navNode.children.push(tabNavItem); newNode = tabNavItem; }
@@ -27462,31 +27464,31 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'role', value: 'tablist' }] }, [
                             createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Tab {var}', 1),
                                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 1), cssClass: 'nav-link active',
+                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 1), cssClass: 'nav-link active', id: tabPfx + '_0_tab',
                                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' }, { name: 'data-bs-target', value: '#' + tabPfx + '_0' }, { name: 'role', value: 'tab' }, { name: 'aria-controls', value: tabPfx + '_0' }, { name: 'aria-selected', value: 'true' }] })
                             ]),
                             createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Tab {var}', 2),
                                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 2), cssClass: 'nav-link',
+                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 2), cssClass: 'nav-link', id: tabPfx + '_1_tab',
                                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' }, { name: 'data-bs-target', value: '#' + tabPfx + '_1' }, { name: 'role', value: 'tab' }, { name: 'aria-controls', value: tabPfx + '_1' }, { name: 'aria-selected', value: 'false' }] })
                             ]),
                             createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Tab {var}', 3),
                                 _attrs: [{ name: 'role', value: 'presentation' }] }, [
-                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 3), cssClass: 'nav-link',
+                                createNode('content', { contentType: 'heading', tag: 'button', text: _sdT('Tab {var}', 3), cssClass: 'nav-link', id: tabPfx + '_2_tab',
                                     _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: 'tab' }, { name: 'data-bs-target', value: '#' + tabPfx + '_2' }, { name: 'role', value: 'tab' }, { name: 'aria-controls', value: tabPfx + '_2' }, { name: 'aria-selected', value: 'false' }] })
                             ])
                         ]),
                         createNode('semantic', { tag: 'div', cssClass: 'tab-content p-3 border border-top-0', customName: _sdT('Tab Content') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade show active', id: tabPfx + '_0', customName: _sdT('Tab Pane {var}', 1),
-                                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabPfx + '_0_tab' }, { name: 'tabindex', value: '0' }] }, [
                                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of tab {var}. Replace it with your own text.', 1), cssClass: '' })
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade', id: tabPfx + '_1', customName: _sdT('Tab Pane {var}', 2),
-                                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabPfx + '_1_tab' }, { name: 'tabindex', value: '0' }] }, [
                                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of tab {var}. Replace it with your own text.', 2), cssClass: '' })
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade', id: tabPfx + '_2', customName: _sdT('Tab Pane {var}', 3),
-                                _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
+                                _attrs: [{ name: 'role', value: 'tabpanel' }, { name: 'aria-labelledby', value: tabPfx + '_2_tab' }, { name: 'tabindex', value: '0' }] }, [
                                 createNode('content', { contentType: 'paragraph', text: _sdT('The content of tab {var}. Replace it with your own text.', 3), cssClass: '' })
                             ])
                         ])
@@ -27579,12 +27581,14 @@ const StyleDesigner = (function () {
 
                 if (ctype === 'modal') {
                     var mdId = 'md_' + Math.random().toString(36).substr(2, 6);
+                    // Named by its title, as Bootstrap writes it: a dialog
+                    // without aria-labelledby is announced with no name.
                     return createNode('semantic', { tag: 'div', cssClass: 'modal fade', id: mdId, customName: 'Modal',
-                        _attrs: [{ name: 'tabindex', value: '-1' }] }, [
+                        _attrs: [{ name: 'tabindex', value: '-1' }, { name: 'aria-labelledby', value: mdId + '_title' }] }, [
                         createNode('semantic', { tag: 'div', cssClass: 'modal-dialog', customName: _sdT('Dialog') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'modal-content', customName: _sdT('Modal Content') }, [
                                 createNode('semantic', { tag: 'div', cssClass: 'modal-header', customName: _sdT('Modal Header') }, [
-                                    createNode('content', { contentType: 'heading', tag: 'h5', text: _sdT('Modal Title'), cssClass: 'modal-title' }),
+                                    createNode('content', { contentType: 'heading', tag: 'h5', text: _sdT('Modal Title'), cssClass: 'modal-title', id: mdId + '_title' }),
                                     createNode('semantic', { tag: 'button', cssClass: 'btn-close ms-auto', text: '', customName: _sdT('Close Button'),
                                         _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-dismiss', value: 'modal' }, { name: 'aria-label', value: _sdT('Close') }] })
                                 ]),
@@ -27670,13 +27674,13 @@ const StyleDesigner = (function () {
                 if (ctype === 'offcanvas') {
                     var ocId = 'oc_' + Math.random().toString(36).substr(2, 6);
                     return createNode('semantic', { tag: 'div', cssClass: 'offcanvas offcanvas-start show', id: ocId, customName: 'Offcanvas',
-                        _attrs: [{ name: 'tabindex', value: '-1' }] }, [
+                        _attrs: [{ name: 'tabindex', value: '-1' }, { name: 'aria-labelledby', value: ocId + '_title' }] }, [
                         createNode('semantic', { tag: 'div', cssClass: 'offcanvas-header', customName: _sdT('Offcanvas Header') }, [
                             // Not a heading element: a drawer usually sits in the
                             // header, ahead of the page's H1, and an <h5> there
                             // makes every page's outline start at H5. The h5
                             // class keeps the look.
-                            createNode('content', { contentType: 'heading', tag: 'p', text: _sdT('Menu'), cssClass: 'offcanvas-title h5' }),
+                            createNode('content', { contentType: 'heading', tag: 'p', text: _sdT('Menu'), cssClass: 'offcanvas-title h5', id: ocId + '_title' }),
                             createNode('semantic', { tag: 'button', cssClass: 'btn-close ms-auto', text: '', customName: _sdT('Close Button'),
                                 _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-dismiss', value: 'offcanvas' }, { name: 'aria-label', value: _sdT('Close') }] })
                         ]),

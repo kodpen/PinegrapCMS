@@ -104,7 +104,7 @@ function test_designer_copy_fresh_ids_wiring()
 }
 
 // Runs $script after the source cut between each pair of $cuts (start
-// marker, end marker) of assets/js/style_designer.src.js, with createNode(),
+// marker, end marker, optional text put after the cut) of assets/js/style_designer.src.js, with createNode(),
 // gid(), cloneTree() and `_sdT()`; returns the JSON out() prints, null
 // without Node.
 function designer_interactive_run(array $cuts, $script)
@@ -127,7 +127,7 @@ function designer_interactive_run(array $cuts, $script)
 		$from = strpos($source, $cut[0]);
 		$to = ($from === false) ? false : strpos($source, $cut[1], $from);
 		pg_assert_true(($from !== false) && ($to !== false), 'the designer has ' . trim($cut[0]));
-		$js .= substr($source, (int) $from, (int) $to - (int) $from) . "\n";
+		$js .= substr($source, (int) $from, (int) $to - (int) $from) . (isset($cut[2]) ? $cut[2] : '') . "\n";
 	}
 
 	$js .= 'function at(n, name) { var a = (n.props._attrs || []).filter(function (x) { return x.name === name; })[0]; return a ? a.value : null; }'
@@ -187,3 +187,87 @@ function test_designer_carousel_new_slide_bar_uses_the_copy()
 	pg_assert_contains('_sdCarouselAppendSlide(', $body, 'New Slide appends through _sdCarouselAppendSlide()');
 	pg_assert_false(strpos($body, "cssClass: 'carousel-item'") !== false, 'New Slide builds no bare slide of its own');
 }
+
+// Runs $script with createFromPalette() of the designer loaded (see
+// designer_block_sketch_test.php); null without Node.
+function designer_interactive_palette_run($script)
+{
+	require_once __DIR__ . '/designer_block_sketch_test.php';
+
+	return designer_interactive_run(
+		array(
+			array('    function makeCarouselSlide(', '    function _sdCopyCarouselNode('),
+			array('    function createFromPalette(type, extra)', "\n    }\n", "\n    }\n"),
+		),
+		'function _sdBlockFamilyOf() { return null; } var _sdPaletteDry = true, _SD_BLOCK_CSS_NEEDS = {};'
+		. 'function _sdFlat(n, acc) { acc = acc || []; acc.push(n); (n.children || []).forEach(function (c) { _sdFlat(c, acc); }); return acc; }'
+		. 'function idOf(n) { return n.props.id || at(n, "id"); }'
+		. 'function byCls(root, c) { return _sdFlat(root).filter(function (n) { return String(n.props.cssClass || "").split(/\\s+/).indexOf(c) !== -1; }); }'
+		. 'function byId(root, id) { return _sdFlat(root).filter(function (n) { return idOf(n) === id; })[0] || null; }'
+		. $script
+	);
+}
+
+// The Components-tab modal and offcanvas are named by their title
+// (aria-labelledby to the title's id), as Bootstrap writes them: without it
+// a screen reader announced a dialog with no name.
+function test_designer_palette_dialogs_named_by_title()
+{
+	$answer = designer_interactive_palette_run(
+		'var res = {};'
+		. '["modal", "offcanvas"].forEach(function (t) {'
+		. ' var root = createFromPalette("component", { componentType: t });'
+		. ' var title = byCls(root, t + "-title")[0];'
+		. ' var lab = at(root, "aria-labelledby");'
+		. ' res[t] = { lab: lab, title: idOf(title), text: title.props.text };'
+		. '});'
+		. 'out(res);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	foreach (array('modal', 'offcanvas') as $kind) {
+		pg_assert_true(is_string($answer[$kind]['title']) && $answer[$kind]['title'] !== '', $kind . ' title has an id');
+		pg_assert_same($answer[$kind]['title'], $answer[$kind]['lab'], $kind . ' is labelled by its title');
+	}
+}
+
+// The Components-tab tabs: every tab button has an id and names its pane in
+// aria-controls; every pane is labelled by its tab and can take focus
+// (tabindex 0), as Bootstrap writes them. New Tab adds a pair of the same
+// shape.
+function test_designer_palette_tabs_paired()
+{
+	$answer = designer_interactive_palette_run(
+		'var root = createFromPalette("component", { componentType: "tabs" });'
+		. 'var pairs = byCls(root, "nav-link").map(function (b) {'
+		. ' var paneId = String(at(b, "data-bs-target") || "").slice(1), pane = byId(root, paneId);'
+		. ' return { id: idOf(b), controls: at(b, "aria-controls"), pane: paneId, lab: pane ? at(pane, "aria-labelledby") : null, tabindex: pane ? at(pane, "tabindex") : null };'
+		. '});'
+		. 'out(pairs);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(3, count($answer), 'three tabs');
+	foreach ($answer as $i => $pair) {
+		pg_assert_true(is_string($pair['id']) && $pair['id'] !== '', 'tab ' . $i . ' has an id');
+		pg_assert_same($pair['pane'], $pair['controls'], 'tab ' . $i . ' controls its pane');
+		pg_assert_same($pair['id'], $pair['lab'], 'pane ' . $i . ' is labelled by its tab');
+		pg_assert_same('0', $pair['tabindex'], 'pane ' . $i . ' can take focus');
+	}
+
+	$source = _test_blocks_js();
+	$from = strpos($source, "} else if (type === 'tab') {");
+	$to = strpos($source, "} else if (type === 'list-item') {", (int) $from);
+	pg_assert_true(($from !== false) && ($to !== false), 'the New Tab branch is found');
+	$body = substr($source, (int) $from, (int) $to - (int) $from);
+	foreach (array("name: 'aria-controls'", "name: 'aria-labelledby'", "name: 'tabindex', value: '0'") as $part) {
+		pg_assert_contains($part, $body, 'New Tab writes ' . $part);
+	}
+}
+
