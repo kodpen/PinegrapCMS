@@ -301,3 +301,16 @@ function test_workspace_mail_later_cancel_and_release_redraw_the_card()
 	pg_assert_contains("ws_message_touch((int) \$item['message_id'])", pg_test_function_source('ws_mail_later_release'), 'Send now and the job draw it again');
 }
 
+// The E-mails screen's list rows say "Sends later"; after Send now, Cancel
+// sending or an answer sent from the pane the list is read again with it.
+function test_workspace_mail_later_pane_reads_the_list_again()
+{
+	$js = workspace_mail_later_test_source('assets/js/workspace_mail.js');
+	$start = strpos($js, "var later = event.target.closest('[data-ws-mail-later-send], [data-ws-mail-later-cancel]');");
+	$buttons = substr($js, $start, strpos($js, '});', strpos($js, "h.toast(h.t(now ? 'mail_later_now' : 'mail_later_cancel'), 'success');")) - $start);
+	pg_assert_contains('refresh();', $buttons, 'Send now and Cancel sending read the list again');
+
+	$tools = substr($js, strpos($js, 'function tools(data) {'), 1200);
+	pg_assert_contains("sync: function () {\n                    open(data.reply);\n                    refresh();", $tools, 'an answer sent from the pane reads the list again');
+	pg_assert_contains('compose(h, { sent: function (data) { open(data.conversation_id); refresh(); } });', $js, 'a new mail from the toolbar is a row of the list');
+}
