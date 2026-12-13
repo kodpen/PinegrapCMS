@@ -63,3 +63,36 @@ function test_offer_ladder_without_a_percent_order_discount_is_not_given()
 	pg_assert_same($actions, _pg_offer_actions_with_tiers($actions, array(array('min' => 0, 'percent' => 5))));
 	pg_assert_same($actions, _pg_offer_actions_with_tiers($actions, array()));
 }
+
+// The editor's script as text: its rows are drawn in the browser, so a test
+// reads the source the way the other screen tests do.
+function _offer_screens_editor_js()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
+}
+
+// "The customer is new" counts days back from today (registered in the last
+// N days, pg_offer_customer_conditions_met()); the row said "at least N
+// days", which reads as registered N days ago or longer.
+function test_offer_new_customer_days_read_as_the_last_days()
+{
+	$js = _offer_screens_editor_js();
+	pg_assert_true((bool) preg_match('/data-days-label>\' \+ esc\(L\.inTheLast\)/', $js), 'the days box is labelled "in the last"');
+	pg_assert_contains("'inTheLast'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php'), 'the label is handed to the script');
+}
+
+// The tier button draws a plus icon before its label; a label that starts
+// with "+" as well read "+ + tier".
+function test_offer_tier_button_shows_one_plus()
+{
+	pg_assert_contains("icon('bi-plus-lg') + ' ' + esc(L.addTier)", _offer_screens_editor_js(), 'the button keeps its icon');
+	pg_assert_true((bool) preg_match("/'addTier'\s*=> lang\('Add tier'\)/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php')), 'the label has no plus of its own');
+}
+
+// Array.map() hands the index as a second argument, which groupLabel() reads
+// as "full": the summary named the first group short and every later one by
+// its whole path ("Donations / All Product Groups › Downloads").
+function test_offer_summary_names_every_group_short()
+{
+	pg_assert_true(strpos(_offer_screens_editor_js(), '.map(groupLabel)') === false, 'groupLabel is not handed to map() as it is');
+}

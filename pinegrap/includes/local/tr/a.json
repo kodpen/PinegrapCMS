@@ -5490,6 +5490,7 @@
     "Add this address to the service as a webhook for bounces, complaints and deliveries.": "Bu adresi hizmete geri dönen e-postalar, şikâyetler ve teslimler için webhook olarak ekleyin.",
     "Add this command": "Bu komutu ekleyin",
     "Add this proxy to Trusted Proxies": "Bu vekil sunucuyu Güvenilen Vekil Sunuculara ekle",
+    "Add tier": "Kademe ekle",
     "Add time": "Süre ekle",
     "Add to \"Do not touch\"": "Dokunma listesine ekle",
     "Add to / remove from the selection (multi-select)": "Elemana ekle / çıkar (çoklu seçim)",
