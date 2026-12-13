@@ -821,6 +821,76 @@ const StyleDesigner = (function () {
         return list.join(' ');
     }
 
+    // A copy put into a tree (Duplicate, Paste) keeps its element ids, so a
+    // duplicated accordion, carousel, tab set, modal or offcanvas printed
+    // each id twice and the copy's toggles, indicators and controls drove
+    // the original. `taken` ({ id: true }) holds the ids already in the tree
+    // the copy goes into. An id found there takes a free one when the copy
+    // names it (data-bs-target, data-bs-parent, aria-controls,
+    // aria-labelledby, aria-describedby, a "#id" href) or it is an
+    // interactive part (modal, offcanvas, collapse, carousel, accordion,
+    // tab pane); the copy's references follow. Other ids (a section anchor,
+    // a form field) and ids the tree does not hold stay as they are.
+    var _SD_COPY_ID_KINDS = ['modal', 'offcanvas', 'collapse', 'carousel', 'accordion', 'tab-pane'];
+    function _sdCopyFreshIds(copy, taken) {
+        taken = taken || {};
+        var named = {}, owners = [];
+        function refIds(name, value) {
+            value = String(value || '');
+            if (name === 'aria-controls' || name === 'aria-labelledby' || name === 'aria-describedby') return value.split(/\s+/).filter(Boolean);
+            return (/^#[A-Za-z][\w:.-]*$/.test(value)) ? [value.slice(1)] : [];
+        }
+        function isRef(name) {
+            return name === 'data-bs-target' || name === 'data-bs-parent' || name === 'href' ||
+                name === 'aria-controls' || name === 'aria-labelledby' || name === 'aria-describedby';
+        }
+        (function scan(n) {
+            if (!n || typeof n !== 'object') return;
+            var p = n.props || {};
+            var id = _sdNodeElementId(n);
+            if (id) owners.push(n);
+            if (typeof p.href === 'string') refIds('href', p.href).forEach(function (r) { named[r] = true; });
+            (Array.isArray(p._attrs) ? p._attrs : []).forEach(function (a) {
+                if (a && isRef(a.name)) refIds(a.name, a.value).forEach(function (r) { named[r] = true; });
+            });
+            if (n.type !== 'shared_ref' && Array.isArray(n.children)) n.children.forEach(scan);
+        })(copy);
+        var map = {}, changed = false;
+        owners.forEach(function (n) {
+            var id = _sdNodeElementId(n);
+            if (!taken[id] || map[id]) return;
+            var cls = String(n.props.cssClass || '').split(/\s+/);
+            var kind = _SD_COPY_ID_KINDS.some(function (k) { return cls.indexOf(k) !== -1; });
+            if (!named[id] && !kind) return;
+            var k = 2, base = id.replace(/_\d+$/, '');
+            while (taken[base + '_' + k] || map[base + '_' + k]) k++;
+            map[id] = base + '_' + k;
+            taken[map[id]] = true;
+            changed = true;
+        });
+        if (!changed) return copy;
+        function swap(name, value) {
+            value = String(value || '');
+            if (name === 'aria-controls' || name === 'aria-labelledby' || name === 'aria-describedby') {
+                return value.split(/(\s+)/).map(function (t) { return map[t] || t; }).join('');
+            }
+            return (value.charAt(0) === '#' && map[value.slice(1)]) ? '#' + map[value.slice(1)] : value;
+        }
+        (function rewrite(n) {
+            if (!n || typeof n !== 'object') return;
+            var p = n.props || {};
+            if (typeof p.id === 'string' && map[p.id.trim()]) p.id = map[p.id.trim()];
+            if (typeof p.href === 'string') p.href = swap('href', p.href);
+            (Array.isArray(p._attrs) ? p._attrs : []).forEach(function (a) {
+                if (!a) return;
+                if (a.name === 'id' && map[String(a.value || '').trim()]) a.value = map[String(a.value).trim()];
+                else if (isRef(a.name)) a.value = swap(a.name, a.value);
+            });
+            if (n.type !== 'shared_ref' && Array.isArray(n.children)) n.children.forEach(rewrite);
+        })(copy);
+        return copy;
+    }
+
     // ========================= IDS =========================
     function gid() { return 'sd_' + (++nodeIdCounter); }
 
@@ -5830,10 +5900,11 @@ const StyleDesigner = (function () {
         if (!nodes || !nodes.length) return;
         saveState();
         var spot = _sdPasteSpot(nodes);
-        var last = null, copies = [];
+        var last = null, copies = [], inUse = _sdIdsInUse();
         nodes.forEach(function (n, i) {
             var clone = cloneTree(n);
             (function reId(nd) { nd._id = gid(); if (Array.isArray(nd.children)) nd.children.forEach(reId); })(clone);
+            _sdCopyFreshIds(clone, inUse);
             spot.parent.children.splice(spot.index + i, 0, clone);
             copies.push(clone);
             last = clone;
@@ -27931,6 +28002,23 @@ const StyleDesigner = (function () {
         render();
     }
 
+    // The element ids the page and the shared components loaded with it
+    // hold ({ id: true }), for _sdCopyFreshIds().
+    function _sdIdsInUse() {
+        var ids = {};
+        function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            var id = _sdNodeElementId(n);
+            if (id) ids[id] = true;
+            if (n.type !== 'shared_ref' && Array.isArray(n.children)) n.children.forEach(walk);
+        }
+        walk(tree);
+        Object.keys(_sharedCache || {}).forEach(function (sid) {
+            if (_sharedCache[sid] && _sharedCache[sid].tree) walk(_sharedCache[sid].tree);
+        });
+        return ids;
+    }
+
     function onDuplicate(node) {
         // Duplicating is adding: it belongs with delete and drag, not with
         // text. Ctrl+D and the toolbar button reached it without asking.
@@ -27955,6 +28043,7 @@ const StyleDesigner = (function () {
         // Re-id all nodes in clone so canvas selection / undo state work
         // independently of the original.
         (function reId(n) { n._id = gid(); if (n.children) n.children.forEach(reId); })(clone);
+        _sdCopyFreshIds(clone, _sdIdsInUse());
         var idx = p.children.indexOf(node);
         p.children.splice(idx + 1, 0, clone);
         _sdCoCopyFields(clone, sharedHit ? sharedHit.sid : 0);
