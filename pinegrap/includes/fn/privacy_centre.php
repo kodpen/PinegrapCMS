@@ -160,7 +160,8 @@ function pg_privacy_centre_transfer_rows(array $transfers, $translate)
         }
 
         $rows[] = array(
-            'name'    => (string) $transfer['name'],
+            // A brand keeps its name; a listed row's name is the site's own words.
+            'name'    => empty($transfer['listed']) ? (string) $transfer['name'] : call_user_func($translate, (string) $transfer['name']),
             'country' => ($transfer['country'] === '*') ? call_user_func($translate, 'Several countries') : (string) $transfer['country'],
             'data'    => implode(', ', $data),
             'abroad'  => !empty($transfer['abroad']),

@@ -159,6 +159,7 @@ function pg_problem_report_question_html($mode, $allowed, $ready)
 
     return '
                     <input type="hidden" name="problem_report_question" value="1"/>'
+        . pg_maintenance_settings_group(lang('Problem report'))
         . pg_maintenance_settings_switch('problem_report_on', $open['on'], lang('Send a problem report to Kodpen'),
             lang('Once a day: the site\'s errors of the last day, counted, with no address, name, path or value in them. Off until you switch it on.'))
         . pg_maintenance_settings_seg(lang('Send it as'), 'problem_report_identity', array(

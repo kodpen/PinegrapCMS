@@ -95,7 +95,11 @@ function test_privacy_centre_lists_a_listed_transfer_without_personal_data()
 {
 	$transfers = array('problem_report' => array('name' => 'Pinegrap problem report', 'group' => 'other', 'uses' => 'x', 'country' => 'TR', 'data' => array(), 'personal' => false, 'abroad' => false, 'unknown' => false, 'listed' => true, 'note' => 'Kept 90 days'));
 	$rows = pg_privacy_centre_transfer_rows($transfers, 'privacy_centre_test_same');
+	$translated = pg_privacy_centre_transfer_rows($transfers, function ($text) {
+		return 'T:' . $text;
+	});
 
+	pg_assert_same('T:Pinegrap problem report', $translated[0]['name'], 'its name is translated, a brand\'s is not');
 	pg_assert_same(1, count($rows));
 	pg_assert_same('Pinegrap problem report', $rows[0]['name']);
 	pg_assert_same('No personal data', $rows[0]['data']);
