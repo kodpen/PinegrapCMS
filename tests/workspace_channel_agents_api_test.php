@@ -221,3 +221,50 @@ function test_workspace_channel_agents_api_tier_named_for_a_manager()
 	pg_assert_contains('a manager of the channel', $tier['description']);
 	pg_assert_true(strpos($tier['description'], 'owner') === false, 'not the owner alone');
 }
+
+// In a discussion the list is the panel's (ws_channel_member_agent_list()):
+// the discussion's own agents, then the channel's agents that answer there
+// when named, each with reach_from and following, so it matches the
+// channel detail's agent_count; can_add sits beside addable.
+function test_workspace_channel_agents_api_discussion_rows()
+{
+	$route = workspace_channel_agents_api_test_route('workspace.channels.agents.list');
+
+	pg_assert_same('boolean', $route['returns']['can_add'] ?? null, 'can_add is declared beside addable');
+
+	$source = workspace_channel_agents_api_test_source('ws_api_channel_agents_list');
+
+	pg_assert_contains('ws_channel_member_agent_list(', $source, 'the rows the panel draws');
+	pg_assert_contains('can_add', $source);
+	pg_assert_contains('ws_channel_member_agent_list(', workspace_channel_agents_api_test_source('ws_api_channel_agents_set'), 'the answer of a write reads following the same way');
+
+	$now = 1700000000;
+	$own = ws_channel_agent_shape(
+		array('wake_rule' => 'all', 'tier' => 2, 'loop_guard' => 0),
+		ws_agent_shape(array('id' => 7, 'kind' => 'model', 'handle' => 'helper', 'name' => 'Helper', 'status' => 'active'))
+	);
+	$parent_row = ws_channel_agent_shape(
+		array('wake_rule' => 'all', 'tier' => 3, 'loop_guard' => 0),
+		ws_agent_shape(array('id' => 9, 'kind' => 'app', 'handle' => 'ci', 'name' => 'CI', 'status' => 'active'))
+	);
+	$rows = ws_channel_member_agent_rows(array($own), array('id' => 40, 'archived_at' => 0), array($parent_row), 'agent:9');
+	$out = array();
+
+	foreach ($rows as $row) {
+		$out[] = ws_api_channel_agent_present(41, $row, array(), $now);
+	}
+
+	pg_assert_same(2, count($out), 'the own agent and the channel\'s');
+	pg_assert_same(0, $out[0]['reach_from'], 'the discussion\'s own agent');
+	pg_assert_same(false, $out[0]['following']);
+	pg_assert_same(40, $out[1]['reach_from'], 'the channel it answers from');
+	pg_assert_same(true, $out[1]['following'], 'the agent the discussion follows');
+	pg_assert_same('mention', $out[1]['wake_rule'], 'asked there by name only');
+	pg_assert_same(1, $out[1]['tier']);
+	pg_assert_same(array_keys(ws_api_channel_agent_schema()), array_keys($out[0]), 'every field declared, nothing more');
+
+	$plain = ws_api_channel_agent_present(41, $own, array(), $now);
+
+	pg_assert_same(0, $plain['reach_from'], 'a channel\'s row reads 0');
+	pg_assert_same(false, $plain['following']);
+}
