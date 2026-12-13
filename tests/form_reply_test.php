@@ -130,6 +130,7 @@ function form_reply_test_classes()
 		'includes/fn/widgets.php'                        => 'site',
 		'includes/fn/widgets_comments.php'               => 'site',
 		'includes/fn/widgets_comments_recent.php'        => 'site',
+		'includes/forms/comment_form.php'                => 'reviews',
 		'includes/import/write_comment.php'              => 'site',
 		'includes/migrations/2026.11.0.php'              => 'recount',
 		'includes/notifications.php'                     => 'by_id',

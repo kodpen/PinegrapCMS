@@ -138,14 +138,35 @@ function ws_assist_up_reply_step($wanted, $newest, $previous)
 }
 
 /**
- * A comment's replies, newest first: a question's staff answer, else the
- * comments whose parent_id names it.
+ * Whether a comment is answered in the store's reply under it
+ * (comments.seller_reply), as Comment Moderation answers a product review:
+ * a review is no question or answer, and a reply comment under it would be
+ * a staff comment, which the product's review thread hides. Pure.
+ *
+ * @param string $kind   comments.kind ('' before the column)
+ * @param bool   $review a product review on a site with the reply columns
+ * @return bool
+ */
+function ws_assist_up_store_reply($kind, $review)
+{
+    return (bool) $review && in_array((string) $kind, array('', 'comment'), true);
+}
+
+/**
+ * A comment's replies, newest first: a product review's store reply, a
+ * question's staff answer, else the comments whose parent_id names it.
  *
  * @param array $row comments
  * @return array[] id, message, at most two
  */
 function ws_assist_up_replies($row)
 {
+    if (!empty($row['__store_reply'])) {
+        $reply = trim((string) ($row['seller_reply'] ?? ''));
+
+        return ($reply !== '') ? array(array('id' => (int) $row['id'], 'message' => $reply)) : array();
+    }
+
     if ((string) ($row['kind'] ?? '') === 'question') {
         $state = pg_product_question_state((int) $row['id']);
 
@@ -172,6 +193,9 @@ function ws_assist_up_record($type, $row)
 {
     if ($type === 'comment') {
         ws_assist_up_load();
+        $row['__store_reply'] = ws_assist_up_store_reply((string) ($row['kind'] ?? ''),
+            function_exists('pg_review_replies_ready') && pg_review_replies_ready()
+            && pg_review_gate_applies((string) ($row['item_type'] ?? ''), (int) ($row['item_id'] ?? 0)));
         $replies = ws_assist_up_replies($row);
         $row['__reply'] = isset($replies[0]) ? trim(str_replace("\r\n", "\n", (string) $replies[0]['message'])) : '';
         $row['__reply_before'] = isset($replies[1]) ? trim(str_replace("\r\n", "\n", (string) $replies[1]['message'])) : '';
@@ -277,7 +301,7 @@ function ws_assist_up_check($type, $record, $values)
 
         $question = ((string) ($record['kind'] ?? '') === 'question');
 
-        return (array_key_exists('reply', (array) $values) && !$question && !pg_comment_replies_ready()) ? lang('Comments on this site take no replies yet.') : '';
+        return (array_key_exists('reply', (array) $values) && !$question && empty($record['__store_reply']) && !pg_comment_replies_ready()) ? lang('Comments on this site take no replies yet.') : '';
     }
 
     if (!array_key_exists('page', (array) $values)) {
@@ -411,8 +435,9 @@ function ws_assist_up_in_hand($change = null)
 }
 
 /**
- * Writes a comment's reply: a question's staff answer, else a published
- * reply under it; the text it had before takes the newest reply away.
+ * Writes a comment's reply: a product review's store reply, a question's
+ * staff answer, else a published reply under it; the text it had before
+ * takes the newest reply away.
  *
  * @param array  $record ws_change_record() of the comment
  * @param string $text
@@ -431,6 +456,22 @@ function ws_assist_up_reply_write($record, $text, $author)
         ws_assist_up_reply_follow($record, ws_assist_up_reply_effects($record, $saved, (int) $author['id'], 0), 0);
 
         return '';
+    }
+
+    // A product review: the store's reply, dated as the moderation screen
+    // dates it; writing the old text back (the undo) restores it. No mail,
+    // as the moderation screen sends none.
+    if (!empty($record['__store_reply'])) {
+        $reply = pg_review_reply_text($text);
+
+        if ($reply === trim((string) $record['__reply'])) {
+            return '';
+        }
+
+        $done = db_q("UPDATE comments SET seller_reply = ?, seller_reply_at = ?, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+            array($reply, (string) pg_review_reply_time($record['seller_reply'] ?? '', $reply, $record['seller_reply_at'] ?? 0, time()), (int) $author['id'], (int) $record['id']));
+
+        return $done ? '' : lang('The reply could not be saved.');
     }
 
     $step = ws_assist_up_reply_step($text, (string) $record['__reply'], (string) $record['__reply_before']);

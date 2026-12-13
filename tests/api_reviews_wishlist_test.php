@@ -120,9 +120,24 @@ function test_api_products_reviews()
 
 	$handler = pg_test_function_source('api_products_reviews');
 	pg_assert_contains("api_fail_not_found(lang('Product'))", $handler, '404 for a product that is not there');
-	pg_assert_contains("'item_type' => 'product'", $handler, 'the product\'s own');
-	pg_assert_contains("'status'    => 'published'", $handler, 'published only');
-	pg_assert_contains('api_comments_list($list);', $handler, 'one list for both routes');
+	pg_assert_contains('api_comments_list(api_products_reviews_list_params($id, $params));', $handler, 'one list for both routes');
+}
+
+// What the reviews of a product are filtered by (architect, 2026-12-13,
+// #15331): the set the site's review thread shows. Of a product with a
+// verified review, a staff comment and a review whose order was cancelled,
+// only the first comes back without verified: true reads
+// pg_review_verified_filter_sql('yes'), the purchase that still stands.
+function test_api_products_reviews_list_params()
+{
+	$base = array('item_type' => 'product', 'item_id' => 7, 'status' => 'published', 'kind' => 'comment');
+
+	pg_assert_same($base + array('verified' => true, 'limit' => 50), api_products_reviews_list_params(7, array('id' => 7)), 'verified purchases by default');
+	pg_assert_same($base + array('verified' => true, 'limit' => 10, 'cursor' => 'abc'), api_products_reviews_list_params('7', array('verified' => true, 'limit' => 10, 'cursor' => 'abc')));
+	pg_assert_same($base + array('verified' => false, 'limit' => 50), api_products_reviews_list_params(7, array('verified' => false)), 'false: the comments that are no review');
+
+	pg_assert_contains("pg_review_verified_filter_sql(\$params['verified'] ? 'yes' : 'no')", pg_test_function_source('api_comments_list'), 'true is the purchase that still stands');
+	pg_assert_contains('pg_review_purchase_stands_sql(', pg_test_function_source('pg_review_verified_filter_sql'));
 }
 
 // GET /customers/{id}/wishlist: the favourites of the customer's accounts,
@@ -186,4 +201,19 @@ function test_api_product_review_created()
 	pg_assert_true(($insert !== false) && ($announce !== false) && ($insert < $announce), 'after the comment is saved');
 	pg_assert_contains('if ($is_product_review && ($comment_id > 0)) {', $source, 'only for a product review');
 	pg_assert_contains('$is_product_review = pg_review_gate_applies($item_type, $item_id);', $source, 'the review gate decides what is a review');
+}
+
+// The catalogue says the reviews' default, and that a verified review's
+// words and stars are not taken by the comment update (architect,
+// 2026-12-13, #15330, #15331): the router refuses a field the route does
+// not declare with 422 unknown_field.
+function test_api_reviews_catalogue_lines()
+{
+	$reviews = api_reviews_wishlist_test_route('products.reviews');
+	pg_assert_contains('by default (verified absent or true)', $reviews['description']);
+	pg_assert_contains('never comes back here', $reviews['details']);
+
+	$update = api_reviews_wishlist_test_route('comments.update');
+	pg_assert_same(array('id', 'published', 'featured'), api_reviews_wishlist_test_params($update), 'no message or rating field');
+	pg_assert_contains('422, unknown_field', $update['description']);
 }

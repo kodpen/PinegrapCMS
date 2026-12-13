@@ -564,10 +564,11 @@ function api_schema() {
 			'handler' => 'api_products_reviews',
 			'returns' => array('list' => 'Comment'),
 			'summary' => 'The reviews of a product',
-			'description' => 'The published comments written about the product, newest first and cursor paged, as GET /comments?item_type=product&item_id={id}&status=published lists them. verified true: written by a customer who bought the product; only those with stars count in the product\'s rating (rating on GET /products/{id}). store_reply is the store\'s answer under a review. Reviews of a group of options are kept under the group: GET /comments?item_type=product_group&item_id=<group id>. A product in the Recycle Bin still answers. Announced as product.review.created when written.',
+			'description' => 'What the product\'s review list on the site shows, newest first and cursor paged: by default (verified absent or true) the published reviews of customers who bought the product, whose purchase still stands, the reviews its rating counts. verified false: the other published comments about it.',
+			'details' => 'A review whose order was cancelled or whose item was refunded in whole never comes back here; GET /comments still lists it. Only reviews with stars count in the rating (rating on GET /products/{id}). store_reply is the store\'s answer under a review. Reviews of a group of options are kept under the group: GET /comments?item_type=product_group&item_id=<group id>. A product in the Recycle Bin still answers. Announced as product.review.created when written.',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'verified', 'in' => 'query', 'type' => 'bool', 'description' => 'true: verified purchases only; false: the other comments.'),
+				array('name' => 'verified', 'in' => 'query', 'type' => 'bool', 'description' => 'Absent or true: verified purchases that still stand (the default); false: the comments that are no review.'),
 				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')
 			)
@@ -5366,7 +5367,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Comment',
 			'summary' => 'Moderate a comment',
-			'description' => 'Publish it or hold it (published), feature it or not (featured). Either value of published ends a schedule. Publishing a comment that was not published sends what the comments screen sends: the e-mail to the people watching the page and, on a form record, to the person who submitted it; the dry run says whether it would (emails). The visitor\'s words are not changed here. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Publish it or hold it (published), feature it or not (featured). Either value of published ends a schedule. Publishing a comment that was not published sends what the comments screen sends: the e-mail to the people watching the page and, on a form record, to the person who submitted it; the dry run says whether it would (emails). The visitor\'s words are not changed here: a verified buyer\'s review keeps its own words and stars everywhere, so message or rating sent here is refused (422, unknown_field). PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'published', 'in' => 'body', 'type' => 'bool'),

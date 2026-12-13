@@ -61,14 +61,50 @@ function pg_comment_form_rates($comments_rating, $kind)
 }
 
 /**
- * The edit screen's checks: a message is required; a scheduled comment
- * needs a valid date and time in the future. Errors are marked on the form.
+ * Whether a comment is a verified buyer's review (comments.verified_order_id),
+ * whose stars and words stay the buyer's: the store answers in its reply
+ * and may hide the review, never rewrite it (Ticari Reklam Yönetmeliği 28/B).
+ * Pure.
+ *
+ * @param mixed $verified_order_id
+ * @return bool
+ */
+function pg_comment_review_locked($verified_order_id)
+{
+    return is_scalar($verified_order_id) && ((int) $verified_order_id > 0);
+}
+
+/**
+ * The columns a save may write for a comment: a verified review loses its
+ * message and rating, whatever was posted (pg_comment_review_locked()).
+ * Pure.
+ *
+ * @param array $columns           column => value
+ * @param mixed $verified_order_id comments.verified_order_id
+ * @return array
+ */
+function pg_comment_review_locked_columns(array $columns, $verified_order_id)
+{
+    if (pg_comment_review_locked($verified_order_id)) {
+        unset($columns['message'], $columns['rating']);
+    }
+
+    return $columns;
+}
+
+/**
+ * The edit screen's checks: a message is required, unless it is a verified
+ * review's, which is not a field; a scheduled comment needs a valid date and
+ * time in the future. Errors are marked on the form.
  *
  * @param liveform $liveform
+ * @param bool     $review_locked pg_comment_review_locked() of the comment
  */
-function pg_comment_form_validate($liveform)
+function pg_comment_form_validate($liveform, $review_locked = false)
 {
-    $liveform->validate_required_field('message', lang('A comment is required.'));
+    if (!$review_locked) {
+        $liveform->validate_required_field('message', lang('A comment is required.'));
+    }
 
     if ($liveform->get_field_value('publish') != 'schedule') {
         return;
@@ -123,7 +159,9 @@ function pg_comment_form_publish_columns($liveform)
 
 /**
  * Writes a comment's changed columns and stamps the change. Only the
- * columns the edit screen writes are taken; any other key is left out.
+ * columns the edit screen writes are taken; any other key is left out, and
+ * so are a verified review's message and rating
+ * (pg_comment_review_locked_columns()).
  *
  * @param int $id
  * @param array $columns column => value
@@ -134,6 +172,10 @@ function pg_comment_form_save($id, array $columns, $user_id)
 {
     $allowed = array('name', 'message', 'rating', 'file_id', 'seller_reply', 'seller_reply_at', 'published', 'publish_date_and_time', 'publish_cancel', 'featured');
     $set = array();
+
+    if (pg_reviews_ready()) {
+        $columns = pg_comment_review_locked_columns($columns, db_value("SELECT verified_order_id FROM comments WHERE id = '" . (int) $id . "'"));
+    }
     $params = array();
 
     foreach ($allowed as $column) {
