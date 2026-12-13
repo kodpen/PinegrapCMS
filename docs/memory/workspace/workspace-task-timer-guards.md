@@ -7,6 +7,7 @@ description: The task timer's guards (PR #11413): a drawer's Stop stops only its
 - Only a timer running on the drawer's task: the panel action `ws_task_time_stop` passes `task_id` to `ws_task_time_stop()`, which refuses with "Your timer runs on another task now." when it runs elsewhere (`ws_task_time_stops_here()`).
 - `/timer stop` (`/süre dur`) names no task and stops it wherever it runs.
 - **Why:** a tab drawn before the timer moved to another task stopped that one with a "saved" toast (hunt 28).
+- The drawer's Stop shows for whoever's timer runs on the task, even once they may no longer write time there (taken off it while it ran): `timer_offer` from `ws_task_time_timer_offer()`; Start only for one who may log (#15338).
 
 ## Can a person have two running timers?
 - No. `ws_task_time_start()` stops one running elsewhere first, and after its insert stops and keeps any other running row of the person (`ws_task_time_extra_running()`): two tabs starting at the same moment both read none and both inserted.

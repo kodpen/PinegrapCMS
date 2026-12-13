@@ -125,8 +125,13 @@
                 wrap.appendChild(shareBar(h, time.share, time.compare));
             }
 
-            if (time.can_log) {
+            // A timer running here keeps its Stop for a person taken off
+            // the task while it ran (timer_offer, task_time.php).
+            if (time.timer_offer) {
                 wrap.appendChild(timerRow(time));
+            }
+
+            if (time.can_log) {
                 wrap.appendChild(addForm(time));
             }
 
@@ -137,7 +142,7 @@
             var row = h.el('div', 'ws-task-time-timer');
             var timer = time.timer;
 
-            if (timer && timer.here) {
+            if (time.timer_offer === 'stop') {
                 var counter = h.el('span', 'ws-task-time-clock');
                 row.appendChild(h.icon('bi-record-circle', 'fg-danger me-1'));
                 row.appendChild(h.el('span', 'me-3', h.t('tt_running_here')));
@@ -203,25 +208,25 @@
             amount.type = 'text';
             amount.placeholder = h.t('tt_placeholder');
             amount.maxLength = 20;
-            cell('col-4', h.t('tt_time'), amount);
+            cell('col-6 md:col-4', h.t('tt_time'), amount);
 
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = time.today;
             day.max = time.today;
-            cell('col-4', h.t('tt_day'), day);
+            cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var person = null;
 
             if (time.for_others) {
                 var people = ((h.boot() || {}).people || []).map(function (member) { return [member.id, member.name]; });
-                person = cell('col-4', h.t('tt_person'), h.select(people, h.boot().me.id));
+                person = cell('col-12 md:col-4', h.t('tt_person'), h.select(people, h.boot().me.id));
             }
 
             var note = h.el('input', 'pg-input pg-input-sm');
             note.type = 'text';
             note.maxLength = 255;
-            cell(person ? 'col-12' : 'col-4', h.t('tt_note'), note);
+            cell(person ? 'col-12' : 'col-12 md:col-4', h.t('tt_note'), note);
 
             var foot = h.el('div', 'col-12 d-flex align-items-center gap-3');
             var check = h.el('div', 'form-field mb-0');
@@ -334,19 +339,19 @@
             amount.placeholder = h.t('tt_placeholder');
             amount.maxLength = 20;
             amount.value = String(entry.minutes);
-            cell('col-4', h.t('tt_time'), amount);
+            cell('col-6 md:col-4', h.t('tt_time'), amount);
 
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = entry.worked_on;
             day.max = time.today;
-            cell('col-4', h.t('tt_day'), day);
+            cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var note = h.el('input', 'pg-input pg-input-sm');
             note.type = 'text';
             note.maxLength = 255;
             note.value = entry.note || '';
-            cell('col-4', h.t('tt_note'), note);
+            cell('col-12 md:col-4', h.t('tt_note'), note);
 
             var foot = h.el('div', 'col-12 d-flex align-items-center gap-3');
             var check = h.el('div', 'form-field mb-0');
@@ -689,7 +694,7 @@
                 var counter = h.el('span', 'ws-task-time-clock ms-3');
 
                 running.appendChild(h.icon('bi-record-circle', 'fg-danger'));
-                running.appendChild(h.el('span', 'ws-grow', h.t('tt_running_other', mine.running.number)));
+                running.appendChild(h.el('span', 'ws-grow', h.t('tt_running_on', mine.running.number)));
                 running.appendChild(counter);
                 ticker(counter, mine.running.started_at, mine.now);
                 var openRunning = function () { h.openTask(mine.running.task_id); };

@@ -52,3 +52,48 @@ function test_recurrence_attach_where_guards_the_read_series()
 	pg_assert_same("id = '5' AND COALESCE(recurrence_id, 0) = '0'", ws_recurrence_attach_where(5, null));
 	pg_assert_same("id = '5' AND COALESCE(recurrence_id, 0) = '12'", ws_recurrence_attach_where('5', '12'));
 }
+
+// The drawer's timer row: Stop for a timer running on this task even when
+// its person may no longer write time here (taken off the task), Start only
+// for one who may.
+function test_task_time_timer_offer_keeps_stop_for_a_timer_here()
+{
+	pg_assert_same('stop', ws_task_time_timer_offer(false, array('here' => true)), 'taken off the task, timer still here');
+	pg_assert_same('stop', ws_task_time_timer_offer(true, array('here' => true)));
+	pg_assert_same('start', ws_task_time_timer_offer(true, array('here' => false)), 'running elsewhere');
+	pg_assert_same('start', ws_task_time_timer_offer(true, null));
+	pg_assert_same('', ws_task_time_timer_offer(false, array('here' => false)));
+	pg_assert_same('', ws_task_time_timer_offer(false, null));
+}
+
+// My time's running line says where the timer runs; the drawer's "Starting it
+// here stops that one" belongs to a screen with a Start button.
+function test_task_time_my_time_running_line_offers_no_start()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+
+	$strings = ws_task_time_js_strings();
+
+	pg_assert_true(isset($strings['tt_running_on']), 'a sentence of its own');
+	pg_assert_true(strpos($strings['tt_running_on'], '{1}') !== false);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
+	$start = strpos($source, 'function myTime(');
+	$body = substr($source, $start, strpos($source, 'function boardTag(') - $start);
+
+	pg_assert_true(strpos($body, "'tt_running_on'") !== false, 'My time uses it');
+	pg_assert_true(strpos($body, "'tt_running_other'") === false, 'not the drawer\'s sentence');
+}
+
+// The time forms of the drawer: on a phone the duration and the day share a
+// line and the note takes its own, so the duration's hint ("1s 30d, 90,
+// 1:30") is not cut; a third of the drawer each from md up.
+function test_task_time_forms_share_a_phone_line_by_two()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
+	$start = strpos($source, 'function addForm(');
+	$body = substr($source, $start, strpos($source, 'function entryList(') - $start);
+
+	pg_assert_true(strpos($body, "cell('col-4'") === false, 'no bare third on a phone');
+	pg_assert_same(4, substr_count($body, "cell('col-6 md:col-4'"), 'duration and day, in both forms');
+}
