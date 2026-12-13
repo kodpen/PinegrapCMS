@@ -1265,13 +1265,9 @@ function pg_seo_build_context($type, $ids = null)
                 );
             }
         }
-
-        $query = "SELECT page_title AS title, page_meta_description AS description FROM page";
-    } elseif ($type == 'product') {
-        $query = "SELECT title, meta_description AS description FROM products";
-    } else {
-        $query = "SELECT title, meta_description AS description FROM product_groups";
     }
+
+    $query = pg_seo_duplicate_source_sql($type, (($type == 'page') && function_exists('pg_recycle_bin_folder_ids')) ? pg_recycle_bin_folder_ids() : array());
 
     $title_counts = array();
     $description_counts = array();
@@ -1305,6 +1301,23 @@ function pg_seo_build_context($type, $ids = null)
     }
 
     return $context;
+}
+
+// The titles and descriptions the duplicate counts of a record type are
+// taken from. For pages only the live ones: a page in an archived folder or
+// the Recycle Bin is no copy anybody sees, and counting it told a page that
+// replaced it that its title was used twice, with no second page to find.
+// The same set as the SEO summary (pg_seo_pages_summary_rows()). Pure.
+function pg_seo_duplicate_source_sql($type, $bin_folder_ids)
+{
+    if ($type == 'page') {
+        return "SELECT page.page_title AS title, page.page_meta_description AS description
+            FROM page
+            LEFT JOIN folder ON page.page_folder = folder.folder_id
+            WHERE ((folder.folder_archived = '0') OR (folder.folder_archived IS NULL))" . pg_pages_bin_sql($bin_folder_ids, false);
+    }
+
+    return 'SELECT title, meta_description AS description FROM ' . (($type == 'product') ? 'products' : 'product_groups');
 }
 
 // Whether the impact figure can be computed at all.
