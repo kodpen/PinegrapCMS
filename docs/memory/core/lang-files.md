@@ -1,15 +1,15 @@
 ---
 name: lang-files
-description: Turkish wording as sorted shards in includes/local/tr/: why, layout, pg_lang_map() the one reader, old tr.json on updated sites, tr_add.php, tr_resolve.php, check_lang.php, speed
+description: Turkish wording as sorted shards in includes/local/tr/: why, layout, pg_lang_map() the one reader, old tr.json on updated sites, tr_add.php (adding, removing), tr_resolve.php, check_lang.php, speed
 module: lang_files
 ---
 
 ## Why shards?
-- The Turkish wording was one `includes/local/tr.json` (28,674 keys) that every PR appended to, so any two PRs adding keys conflicted: 94 commits in three days, each conflicted PR merged again by hand. Since the conversion (2026-10-25) it is 28 shards, each sorted by key: a new key lands among its alphabetical neighbours, so two PRs adding different keys touch different lines and git merges them.
-- Not by module: a key such as "Save" belongs to no module, and appending to a module file conflicts all the same.
+- The Turkish wording was one `includes/local/tr.json` that every PR appended to, so any two PRs adding keys conflicted. Since 2026-10-25 it is 28 shards, each sorted by key: two PRs adding different keys touch different lines and git merges them.
+- Not by module: "Save" belongs to no module, and a module file conflicts all the same.
 
 ## What does a language folder look like?
-- `includes/local/<code>/`: `a.json` … `z.json` for keys starting with that letter (either case), `0.json` for a digit, `_.json` for anything else (`{var:1} …`, quotes, non-ASCII). `pg_lang_shard_of()` decides.
+- `includes/local/<code>/`: `a.json` … `z.json` for keys starting with that letter (either case), `0.json` a digit, `_.json` for anything else (`{var:1} …`, quotes, non-ASCII). `pg_lang_shard_of()` decides.
 - Each shard: a JSON object, keys in `strcmp` order (capitals first), 4-space indent, raw Unicode, slashes and line separators, a final newline, as `pg_lang_file_encode($map)` writes it; `JSON_FORCE_OBJECT` keeps a numeric key ("10001") an object.
 - `en.json` (English overrides) stays one small file; a new language may take either form.
 
@@ -19,6 +19,9 @@ module: lang_files
 
 ## How do I add a key?
 - `php tools/tr_add.php "English" "Türkçe" [...]` or `--from=<file.json>`; `--lang=<code>`; never by hand. Each key goes into its shard at its sorted place. Same value already there: skipped; another value: refused unless `--replace`. `--normalize` rewrites a language in its exact form. Files are written through a temporary file and `rename()` (`pg_lang_write_file()`).
+
+## How do I remove a key?
+- A key `lang()` no longer uses: `php tools/tr_add.php [--lang=<code>] --remove "English" [...]` in each language holding it, never by hand (`pg_lang_remove()`); a shard left empty is deleted; a missing key exits 1 (#15398).
 
 ## How do I settle a conflict in a language file?
 - `php tools/tr_resolve.php` (merging `development` into a branch) or `--development=ours` (a branch into `development` or a train): each conflicted shard becomes development's plus the branch's own edits (`pg_lang_merge3()`; the branch's value wins when both changed a key), written and staged.
@@ -30,6 +33,6 @@ module: lang_files
 - Other languages: [[lang-pack-translating]].
 
 ## Is reading 28 files slower?
-- Measured at the conversion (PHP 8.4, Windows, 100 runs): 20 ms for the folder against 16 ms for the single file, mostly the 28 file opens. A compiled cache removes the cost for either form: [[lang-compiled-cache]].
+- 20 ms against 16 ms for the single file (PHP 8.4, 100 runs), the file opens; a compiled cache removes it: [[lang-compiled-cache]].
 
 Related: docs/memory/core/translation-rules.md

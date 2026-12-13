@@ -141,6 +141,26 @@ function pg_lang_add(array $map, array $pairs, $replace = false)
     return $result;
 }
 
+// Removes $keys from $map. Returns array('map', 'removed', 'missing'), the
+// last two lists of keys: those taken out and those that were not there.
+function pg_lang_remove(array $map, array $keys)
+{
+    $result = array('map' => $map, 'removed' => array(), 'missing' => array());
+
+    foreach ($keys as $key) {
+        $key = (string) $key;
+
+        if (array_key_exists($key, $result['map'])) {
+            unset($result['map'][$key]);
+            $result['removed'][] = $key;
+        } else {
+            $result['missing'][] = $key;
+        }
+    }
+
+    return $result;
+}
+
 // Three-way merge of a language file: $base is the common ancestor, $dev the
 // development side and $branch the branch being merged. The result starts
 // from $dev and takes the branch's own edits: the keys it added, the values
