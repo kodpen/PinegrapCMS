@@ -138,6 +138,10 @@ function test_panel_ask_action_gate()
 	pg_assert_true(is_array($row), 'api.php answers ask_assistant_open');
 	pg_assert_same(array('dashboard.php', 'pg_panel_ask_assistant_open', true, true, false), array($row['file'], $row['handler'], $row['exempt'], $row['token'], $row['write']), 'every role past the general gate, the token checked, nothing written');
 
+	if (!defined('PG_PANEL_ACTIONS')) {
+		define('PG_PANEL_ACTIONS', true);
+	}
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/' . $row['file']);
 	$handler = new ReflectionFunction('pg_panel_ask_assistant_open');
 	$lines = file($handler->getFileName());
 	$body = implode('', array_slice($lines, $handler->getStartLine() - 1, $handler->getEndLine() - $handler->getStartLine() + 1));
