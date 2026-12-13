@@ -91,6 +91,15 @@ function test_workspace_flow_web_start_body()
 	pg_assert_same(array(), ws_flow_web_body('', '', array()));
 }
 
+// A JSON body that starts with the UTF-8 byte order mark (PowerShell and
+// .NET clients send one) is read as the object after it.
+function test_workspace_flow_web_start_body_byte_order_mark()
+{
+	pg_assert_same(array('a' => 'x'), ws_flow_web_body('application/json', "\xEF\xBB\xBF{\"a\":\"x\"}", array()));
+	pg_assert_same(array('a' => 'x'), ws_flow_web_body('', "\xEF\xBB\xBF {\"a\":\"x\"}", array()), 'read as JSON without its type too');
+	pg_assert_same(array(), ws_flow_web_body('application/json', "\xEF\xBB\xBF", array()));
+}
+
 // Only the declared fields: a number field reads a number or stays empty,
 // a text field one line of text cut to its length; a list, an object or a
 // missing key is empty.

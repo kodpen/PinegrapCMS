@@ -100,6 +100,13 @@ function ws_flow_web_outputs($config)
 function ws_flow_web_body($content_type, $raw, $form)
 {
     $raw = (string) $raw;
+
+    // The UTF-8 byte order mark some clients put in front (PowerShell,
+    // .NET): json_decode() refuses a body that starts with it.
+    if (substr($raw, 0, 3) === "\xEF\xBB\xBF") {
+        $raw = (string) substr($raw, 3);
+    }
+
     $json = (stripos((string) $content_type, 'json') !== false) || (substr(ltrim($raw), 0, 1) === '{');
 
     if (!$json) {
