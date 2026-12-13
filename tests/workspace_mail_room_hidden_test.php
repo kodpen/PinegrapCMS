@@ -56,7 +56,7 @@ function workspace_mail_room_hidden_test_readers()
 		// the team; a channel's own note's channel; a shared note's public
 		// channel; an old file's channel.
 		'get_file.php::(file)'                                             => array('key:folder_id', 'id', 'kinds', 'id'),
-		'includes/dashboard/v2/cards/ai.php::pg_dashboard_v2_ai_channels'  => array('kinds'),
+		'includes/fn/panel_ask.php::pg_dashboard_v2_ai_channels'           => array('kinds'),
 		// Every channel's folder is one, the room's as well.
 		'includes/fn/image.php::pg_image_warmup_fetch'                     => array('key:folder_id'),
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),
