@@ -9,7 +9,7 @@ description: Flow event contact_group.joined: one ws_events_in row per contact a
 - Owner decision #6599/#6625 (`workflow/decisions-made-product-27.md`): once per contact, never one run per change.
 - Added in #6651.
 - A confirmed double opt-in (`pg_fs_confirm()`) announces the contact when its membership insert wrote a row (`pg_fs_confirm_joined()`, pure); a second press and a dynamic group announce nothing. Before, a confirmed sign-up never started a "joined a group" profile or flow.
-- Import Contacts and Import Users announce the joins they wrote once a group after the file (`pg_contact_import_announce_joins()`, `core/contact-import-group-joins.md`).
+- Import Contacts and Import Users announce the joins they wrote once a group after the file (`pg_contact_import_announce_joins()`, #15372, `core/contact-import-group-joins.md`).
 - A custom form's group and membership group announce the contacts their insert added (`custom_form.php`, its group loop, `pg_fs_confirm_joined()` on the written row, #8547); a contact already in the group is not announced. Before, a form sign-up never started a "joined a group" profile or flow, nor the members_changed webhook.
 
 ## What does it carry?

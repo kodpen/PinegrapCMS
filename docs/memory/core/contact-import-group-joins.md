@@ -17,7 +17,7 @@ module: contacts
 - Both import screens show under "Select Contact Groups to Import into": "The contacts put into a group start the campaign profiles and Workspace flows that follow joining it."
 
 ## Why?
-- The contact groups bug hunt (#15332) found that neither importer announced its joins, unlike every other door (`audiences-door-join.md`).
+- The contact groups bug hunt (#15332) found that neither importer announced its joins, unlike every other door (`audiences-door-join.md`). Fixed in #15372.
 
 ## What is left?
 - The platform importers' contact writer (`includes/import/write_contact.php`, Shopify and others) writes group rows without an announce.
