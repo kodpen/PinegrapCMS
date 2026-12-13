@@ -622,6 +622,38 @@ function pg_notification_stock_plan_sentence($count, $name, $days, $day)
 // dropdown and the push sender have to agree on it. They agree by asking the
 // same function.
 //
+// The bell's title, short title and description of a new comment, as HTML.
+// The page's own label for its comments names them; a page that keeps the
+// default (an empty label, or the English word Edit Page once saved) reads
+// "Comment" in the panel language, as get_comment_label() reads it on the
+// site, instead of leaving a gap ("There is a new  exist."). A question
+// about a product (includes/fn/product_questions.php) waits for staff to
+// answer it on the comment's screen. $comment is the comment's row
+// (comments_label, kind), null when it is gone. Pure but for lang().
+function pg_notification_comment_texts($comment, $message)
+{
+	$label = is_array($comment) && isset($comment['comments_label']) && is_scalar($comment['comments_label'])
+		? pg_comment_label_stored((string) $comment['comments_label'])
+		: '';
+
+	if (trim($label) === '') {
+		$label = lang('Comment');
+	}
+
+	$texts = array(
+		'title'       => lang(array('string' => 'There is a new {var:1} exist.', 'vars' => array(h($label)))),
+		'short'       => lang('New comment'),
+		'description' => h($label) . ': ' . h(is_scalar($message) ? (string) $message : '')
+	);
+
+	if (is_array($comment) && isset($comment['kind']) && ($comment['kind'] === 'question')) {
+		$texts['title'] = lang('A product question is waiting for an answer.');
+		$texts['short'] = lang('New product question');
+	}
+
+	return $texts;
+}
+
 // title, description and details are returned as HTML: the dropdown inserts
 // them as markup (details carries a <br/>), so every value that came from the
 // row is escaped here. The row's title is whatever the creator passed - a
@@ -778,20 +810,8 @@ function pg_notification_display($notification, $reader_role = null)
 			LEFT JOIN page ON page.page_id = comments.page_id
 			WHERE comments.id = '" . escape($notification['comment_id']) . "'");
 
-		$comments_label = ($comment) ? $comment['comments_label'] : '';
+		$display = pg_notification_comment_texts($comment, isset($notification['title']) ? $notification['title'] : '') + $display;
 
-		$display['title']       = lang(array('string' => 'There is a new {var:1} exist.', 'vars' => array(h($comments_label))));
-
-		// A question about a product (includes/fn/product_questions.php)
-		// waits for staff to answer it on the comment's screen.
-		$display['short'] = lang('New comment');
-
-		if ($comment && ($comment['kind'] === 'question')) {
-			$display['title'] = lang('A product question is waiting for an answer.');
-			$display['short'] = lang('New product question');
-		}
-
-		$display['description'] = h($comments_label) . ': ' . h($notification['title']);
 		$display['url']         = 'edit_comment.php?id=' . (($comment) ? (int) $comment['id'] : '');
 		$display['icon']     = 'assets/images/notification-comment.png';
 		$display['badge']    = 'assets/images/notification-comment-badge.png';
