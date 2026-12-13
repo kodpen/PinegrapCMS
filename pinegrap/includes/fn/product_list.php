@@ -1098,6 +1098,23 @@ function pg_product_list_row($product, $view, $context)
         'out_of_stock_date' => array('datetime', (int) ($product['out_of_stock_timestamp'] ?? 0) ?: null),
     );
 
+    // A check column's icon has no text: "Yes" when ticked, else an empty
+    // cell, as pg_list_table_check_cell() gives on the other lists.
+    $ticked = array(
+        'enabled' => (string) ($product['enabled'] ?? '') === '1',
+        'taxable' => ($product['taxable'] ?? 0) == 1,
+        'shippable' => ($product['shippable'] ?? 0) == 1,
+        'cont_req' => !empty($product['container_required']),
+        'free_ship' => ($product['free_shipping'] ?? 0) == 1,
+        'recurring_payment' => ($product['recurring'] ?? 0) == 1,
+        'allow_to_schedule' => ($product['recurring_schedule_editable_by_customer'] ?? 0) == 1,
+        'order_receipt_message' => (string) ($product['order_receipt_message'] ?? '') !== '',
+    );
+
+    foreach ($ticked as $code => $on) {
+        $figures[$code] = array('text', $on ? lang('Yes') : '');
+    }
+
     foreach ($figures as $code => $figure) {
         if (isset($cells[$code]) && ($figure[1] !== false)) {
             $cells[$code] = pg_list_cell_export($cells[$code], $figure[0], $figure[1]);

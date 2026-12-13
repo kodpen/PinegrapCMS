@@ -97,3 +97,23 @@ function test_list_view_export_values_products_without_a_figure_keep_their_text(
 	pg_assert_false(isset($cells['impact']['export']), 'no impact measured: the shown dash');
 	pg_assert_same(array('type' => 'text', 'value' => ''), $cells['compare_at_price']['export'] ?? null, 'no "was" price: an empty cell');
 }
+
+// A check column (Enabled, Taxable, Shippable, ...) shows an icon with no
+// text: the file writes "Yes" for a ticked one and leaves the cell empty
+// otherwise, as pg_list_table_check_cell() does on the other lists.
+function test_list_view_export_values_products_check_columns()
+{
+	$view = pg_product_list_view('all_products', true, true, false, array(1 => '', 2 => '', 3 => '', 4 => ''), true);
+	$codes = array('enabled', 'taxable', 'shippable', 'cont_req', 'free_ship', 'recurring_payment', 'allow_to_schedule', 'order_receipt_message');
+	$on = array('enabled' => '1', 'taxable' => '1', 'shippable' => '1', 'container_required' => '1', 'free_shipping' => '1', 'recurring' => '1', 'recurring_schedule_editable_by_customer' => '1', 'order_receipt_message' => 'Thanks');
+	$off = array('enabled' => '0', 'taxable' => '0', 'shippable' => '0', 'container_required' => '0', 'free_shipping' => '0', 'recurring' => '0', 'recurring_schedule_editable_by_customer' => '0', 'order_receipt_message' => '');
+	$view['columns'] = array_values(array_unique(array_merge($view['columns'], $codes)));
+	$context = array('quick_edit' => pg_pb_quick_edit_columns(), 'more_images' => array(), 'zones' => array());
+	$ticked = pg_product_list_row(list_view_export_values_products_record($on), $view, $context)['cells'];
+	$clear = pg_product_list_row(list_view_export_values_products_record($off), $view, $context)['cells'];
+
+	foreach ($codes as $code) {
+		pg_assert_same(array('t' => 's', 'v' => 'Yes'), pg_list_view_export_cell($ticked[$code], array('kind' => 'check')), $code . ' ticked: "Yes"');
+		pg_assert_same(null, pg_list_view_export_cell($clear[$code], array('kind' => 'check')), $code . ' not ticked: an empty cell');
+	}
+}
