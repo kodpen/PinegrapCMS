@@ -728,6 +728,12 @@ function send_comment_email_to_watchers($comment_id)
     if (($page_type != 'form item view') && ($item_type == 'submitted_form')) {
         $page_type = 'form item view';
     }
+    // A form record its page would answer with 404 (a draft under the record
+    // view's filters) is mailed to no watcher: the e-mail page draws it by
+    // id, past those filters.
+    if (($email_page_id != '') && !pg_comment_watcher_record_live($item_type, ($item_type == 'submitted_form') ? pg_comment_record_view_state($page_id, $item_id) : null)) {
+        return;
+    }
     // if the page to be e-mailed still exists, then continue to e-mail watchers
     if ($email_page_id != '') {
         // get all watchers for this page and etc.

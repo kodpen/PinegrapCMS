@@ -127,3 +127,43 @@ function test_comment_watcher_mail_sender_access()
 	pg_assert_contains('pg_user_id_is_disabled(', $check, 'a disabled account opens nothing');
 	pg_assert_contains('pg_load_user_row(', $check, 'the watcher\'s own role and membership');
 }
+
+// A form record's watchers get no mail while the record view on its page
+// would answer the record with 404: the e-mail page shows a record by id,
+// past the record view's filters, so the mail would carry a draft. Any
+// other thread, a page without a record view and a live record send it.
+function test_comment_watcher_record_live()
+{
+	pg_assert_true(pg_comment_watcher_record_live('submitted_form', 'pass'), 'a live record: mail');
+	pg_assert_true(!pg_comment_watcher_record_live('submitted_form', 'rows'), 'a record the filters hide (a draft): no mail');
+	pg_assert_true(!pg_comment_watcher_record_live('submitted_form', 'closed'), 'a record view closed by its filters: no mail');
+	pg_assert_true(!pg_comment_watcher_record_live('submitted_form', 'error'), 'a failed filter query: no mail');
+	pg_assert_true(!pg_comment_watcher_record_live('submitted_form', 'none'), 'no record of the view\'s form: no mail');
+	pg_assert_true(pg_comment_watcher_record_live('submitted_form', null), 'a page without a record view (a form item view page): mail');
+	pg_assert_true(pg_comment_watcher_record_live('', 'rows'), 'a page thread: mail');
+	pg_assert_true(pg_comment_watcher_record_live('product', 'rows'), 'a product review: mail');
+}
+
+// The sender asks the record view on the thread's own page before it reads
+// the watchers; the sender's and the staff mails are other functions and
+// keep the e-mail page's bypass.
+function test_comment_watcher_mail_sender_record_live()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$start = strpos($source, 'function send_comment_email_to_watchers(');
+	$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 1);
+	$body = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
+
+	$live = strpos($body, 'pg_comment_watcher_record_live($item_type, ');
+	pg_assert_true($live !== false, 'the record is asked about');
+	pg_assert_true(($live !== false) && ($live < strpos($body, 'FROM watchers')), 'before the watchers are read');
+	pg_assert_contains('pg_comment_record_view_state($page_id, $item_id)', $body, 'the record view of the thread\'s own page');
+
+	$comments = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
+	$start = strpos($comments, 'function pg_comment_record_view_state(');
+	$end = ($start === false) ? false : strpos($comments, "\nfunction ", $start + 1);
+	$check = (($start === false) || ($end === false)) ? '' : substr($comments, $start, $end - $start);
+	pg_assert_contains("pg_sw_page_widget(\$page_id, 'form_item_view')", $check, 'the page\'s record view');
+	pg_assert_contains('pg_sw_record_filter_state(', $check, 'the rule the page answers with');
+	pg_assert_true(strpos($check, 'pg_sw_record_filter_bypass(') === false, 'no e-mail bypass');
+}
