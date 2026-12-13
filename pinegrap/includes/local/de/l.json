@@ -958,7 +958,7 @@
     "Licence {var}": "Führerschein {var}",
     "Licences": "Führerscheine",
     "Licences and Ceremonies": "Genehmigungen und Trauungen",
-    "License and update checks send Kodpen this site's Hostname, the server's IP address and the versions of the software, PHP, the database and the web server.": "Lizenz- und Update-Prüfungen senden Kodpen den Hostnamen dieser Website, die IP-Adresse des Servers und die Versionen der Software, von PHP, der Datenbank und des Webservers.",
+    "License and update checks send Kodpen only this: the site's Hostname, the server's IP address, the license key, the edition, the update channel and four version numbers (the software, PHP, the database server, the web server). Apart from these, nothing from your database or your files is sent.": "Lizenz- und Update-Prüfungen senden Kodpen nur Folgendes: den Hostnamen der Website, die IP-Adresse des Servers, den Lizenzschlüssel, die Edition, den Update-Kanal und vier Versionsnummern (Software, PHP, Datenbankserver, Webserver). Darüber hinaus wird nichts aus Ihrer Datenbank oder Ihren Dateien gesendet.",
     "License verification failed due to technical reason. You cannot benefit from some features.": "Die Lizenzprüfung ist aus technischen Gründen fehlgeschlagen. Einige Funktionen stehen Ihnen nicht zur Verfügung.",
     "Licensed contractor": "Zugelassener Fachbetrieb",
     "Licensed school": "Zugelassene Fahrschule",

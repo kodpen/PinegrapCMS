@@ -122,6 +122,15 @@ function test_lang_files_add()
 	pg_assert_same(array('Bold'), $replaced['replaced']);
 }
 
+function test_lang_files_remove()
+{
+	$result = pg_lang_remove(array('Save' => 'Kaydet', 'Bold' => 'Kalın', 'Cancel' => 'İptal'), array('Bold', 'Italic'));
+
+	pg_assert_same(array('Save' => 'Kaydet', 'Cancel' => 'İptal'), $result['map'], 'the key is gone, the others keep their order');
+	pg_assert_same(array('Bold'), $result['removed']);
+	pg_assert_same(array('Italic'), $result['missing']);
+}
+
 // Development's file plus the branch's own edits.
 function test_lang_files_merge3()
 {

@@ -11,13 +11,18 @@
  * another value it is refused unless --replace.
  *
  * Usage:  php tools/tr_add.php [--lang=tr] [--replace] "English" "Türkçe" ["English" "Türkçe" ...]
+ *         php tools/tr_add.php [--lang=tr] --remove "English" ["English" ...]
  *         php tools/tr_add.php [--lang=tr] [--replace] --from=<file.json>
  *         php tools/tr_add.php [--lang=tr] --normalize
  *
  * --from reads a JSON object of key => value pairs. --normalize rewrites the
  * language in its exact form: every key in its own shard, in order.
+ * --remove takes keys alone and removes them from the language: a key no
+ * longer used by lang() leaves every language this way, never by hand. A
+ * shard left empty is deleted.
  *
- * Exit:   0 when every key was added, replaced or already there; 1 otherwise.
+ * Exit:   0 when every key was added, replaced or already there (with
+ *         --remove: every key was removed); 1 otherwise.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,6 +40,7 @@ require_once(dirname(__DIR__) . '/pinegrap/functions.php');
 $lang = 'tr';
 $replace = false;
 $normalize = false;
+$remove = false;
 $from = '';
 $words = array();
 
@@ -45,6 +51,8 @@ foreach (array_slice($argv, 1) as $argument) {
 		$replace = true;
 	} elseif ($argument === '--normalize') {
 		$normalize = true;
+	} elseif ($argument === '--remove') {
+		$remove = true;
 	} elseif (strpos($argument, '--from=') === 0) {
 		$from = substr($argument, 7);
 	} elseif (strpos($argument, '--') === 0) {
@@ -60,15 +68,27 @@ if (!preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $lang)) {
 	exit(1);
 }
 
-if ((count($words) % 2) !== 0) {
+if ($remove && ($normalize || $replace || ($from !== '') || (count($words) === 0))) {
+	fwrite(STDERR, "--remove takes keys alone: php tools/tr_add.php [--lang=tr] --remove \"English\" [\"English\" ...]\n");
+	exit(1);
+}
+
+if (!$remove && ((count($words) % 2) !== 0)) {
 	fwrite(STDERR, "Keys and values come in pairs: \"English\" \"Translation\".\n");
 	exit(1);
 }
 
 $pairs = array();
 
-for ($i = 0; $i < count($words); $i += 2) {
+for ($i = 0; !$remove && ($i < count($words)); $i += 2) {
 	$pairs[$words[$i]] = $words[$i + 1];
+}
+
+foreach ($remove ? $words : array() as $key) {
+	if (!preg_match('//u', (string) $key)) {
+		fwrite(STDERR, "Not UTF-8 text: $key\n");
+		exit(1);
+	}
 }
 
 if ($from !== '') {
@@ -91,7 +111,7 @@ foreach ($pairs as $key => $value) {
 	}
 }
 
-if (!$normalize && (count($pairs) === 0)) {
+if (!$normalize && !$remove && (count($pairs) === 0)) {
 	fwrite(STDERR, "Nothing to add. Usage: php tools/tr_add.php [--lang=tr] [--replace] \"English\" \"Translation\"\n");
 	exit(1);
 }
@@ -100,7 +120,15 @@ $local = dirname(__DIR__) . '/pinegrap/includes/local';
 $folder = $local . '/' . $lang;
 $file = $local . '/' . $lang . '.json';
 
-$report = array('added' => array(), 'replaced' => array(), 'skipped' => array(), 'refused' => array());
+$report = array('added' => array(), 'replaced' => array(), 'skipped' => array(), 'refused' => array(), 'removed' => array(), 'missing' => array());
+
+// The map after this run: the keys added, or with --remove taken out.
+function tr_add_apply(array $map, array $pairs, $replace, $remove, array $words)
+{
+	$result = $remove ? pg_lang_remove($map, $words) : pg_lang_add($map, $pairs, $replace);
+
+	return $result + array('added' => array(), 'replaced' => array(), 'skipped' => array(), 'refused' => array(), 'removed' => array(), 'missing' => array());
+}
 
 if (is_dir($folder)) {
 
@@ -108,7 +136,7 @@ if (is_dir($folder)) {
 	$all = pg_lang_read_folder($folder);
 	$all = is_array($all) ? $all : array();
 
-	$result = pg_lang_add($all, $pairs, $replace);
+	$result = tr_add_apply($all, $pairs, $replace, $remove, $words);
 
 	foreach ($report as $kind => $keys) {
 		$report[$kind] = $result[$kind];
@@ -130,9 +158,10 @@ if (is_dir($folder)) {
 		}
 	}
 
-	if ($normalize) {
+	if ($normalize || $remove) {
 		foreach ($existing as $path) {
-			if (!isset($shards[basename($path, '.json')])) {
+			if (!isset($shards[basename($path, '.json')])
+				&& ($normalize || (array_diff(array_keys((array) json_decode((string) file_get_contents($path), true)), $result['removed']) === array()))) {
 				unlink($path);
 			}
 		}
@@ -154,7 +183,7 @@ if (is_dir($folder)) {
 		exit(1);
 	}
 
-	$result = pg_lang_add($map, $pairs, $replace);
+	$result = tr_add_apply($map, $pairs, $replace, $remove, $words);
 
 	foreach ($report as $kind => $keys) {
 		$report[$kind] = $result[$kind];
@@ -172,6 +201,16 @@ if (is_dir($folder)) {
 } else {
 	fwrite(STDERR, "No language file: neither $folder/ nor $file\n");
 	exit(1);
+}
+
+if ($remove) {
+	echo count($report['removed']) . ' removed.' . "\n";
+
+	foreach ($report['missing'] as $key) {
+		echo 'MISSING  not in the language: ' . $key . "\n";
+	}
+
+	exit(count($report['missing']) > 0 ? 1 : 0);
 }
 
 echo count($report['added']) . ' added, ' . count($report['replaced']) . ' replaced, ' . count($report['skipped']) . ' already there.' . "\n";

@@ -46,7 +46,7 @@ $maintenance_parts['channel'] = array('html' => '
                 <div class="row gy-5">' . pg_maintenance_settings_seg(lang('Update channel'), 'software_update_channel', array('stable' => lang('Stable'), 'beta' => lang('Beta')), $software_update_channel, lang('Beta gets new versions earlier, for a test site, and the stable releases too. Switching back to Stable keeps the installed beta until the stable release of its version comes as an update.'))
                     . '
                     <div class="col-12">
-                        <p class="pg-text-meta fg-secondary mb-0">' . lang('License and update checks send Kodpen this site\'s Hostname, the server\'s IP address and the versions of the software, PHP, the database and the web server.') . '</p>
+                        <p class="pg-text-meta fg-secondary mb-0">' . lang('License and update checks send Kodpen only this: the site\'s Hostname, the server\'s IP address, the license key, the edition, the update channel and four version numbers (the software, PHP, the database server, the web server). Apart from these, nothing from your database or your files is sent.') . '</p>
                     </div>'
                     . pg_problem_report_question_html(pg_problem_report_mode(), pg_problem_report_allowed(), pg_problem_report_store_ready())
                     . ($update_backup_ready ? pg_maintenance_settings_switch('update_backup', (bool) $update_backup, lang('Back up before updating'), lang('The files an update replaces and the database go to data/backups first; the three newest are kept.')) : '') . '
