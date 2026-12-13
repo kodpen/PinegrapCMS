@@ -11717,16 +11717,30 @@
     }
 
     // The flow's web address (ws_flow_web_address action): only to whoever
-    // may edit the flow, read when the box is drawn; making it again ends
-    // the old one, after a confirmation.
+    // may edit the flow, read when the box is drawn; Copy puts it on the
+    // clipboard (a phone selects a read-only field badly), and making it
+    // again ends the old one, after a confirmation.
     function webAddressField(box) {
         var flow = state.flow;
         var url = el('input', 'pg-input pg-input-sm font-monospace');
-        var renew = K.lookButton('pg-button pg-button-quiet pg-button-sm mt-2', t('fl_web_address_make'), 'bi-arrow-repeat');
+        var tools = el('div', 'd-flex flex-wrap gap-2 mt-2');
+        var copy = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_copy'), 'bi-clipboard');
+        var renew = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_web_address_make'), 'bi-arrow-repeat');
         var show = function (address) {
             url.value = address || '';
             url.placeholder = t('fl_web_address_none');
+            copy.hidden = !address;
             renew.lastChild.textContent = address ? t('fl_web_address_renew') : t('fl_web_address_make');
+        };
+        var make = function () {
+            renew.disabled = true;
+            K.api('ws_flow_web_address', { flow_id: flow.id, renew: 1 }).then(function (data) {
+                renew.disabled = false;
+                show(data.url);
+            }).catch(function (error) {
+                renew.disabled = false;
+                K.fail(error);
+            });
         };
 
         if (!state.edit || !flow || !flow.id) {
@@ -11736,23 +11750,23 @@
         url.readOnly = true;
         url.setAttribute('aria-label', t('fl_web_address'));
         url.addEventListener('focus', function () { url.select(); });
+        copy.addEventListener('click', function () {
+            if (url.value) {
+                K.copyText(url.value);
+            }
+        });
         renew.addEventListener('click', function () {
             if (url.value && !window.confirm(t('fl_web_address_renew_confirm'))) {
                 return;
             }
 
-            renew.disabled = true;
-            K.api('ws_flow_web_address', { flow_id: flow.id, renew: 1 }).then(function (data) {
-                renew.disabled = false;
-                show(data.url);
-            }).catch(function (error) {
-                renew.disabled = false;
-                K.fail(error);
-            });
+            make();
         });
         var holder = field(t('fl_web_address'), url, t('fl_web_address_help'));
 
-        holder.appendChild(renew);
+        tools.appendChild(copy);
+        tools.appendChild(renew);
+        holder.appendChild(tools);
         box.appendChild(holder);
         show('');
         K.api('ws_flow_web_address', { flow_id: flow.id }).then(function (data) {

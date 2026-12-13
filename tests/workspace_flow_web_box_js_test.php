@@ -69,3 +69,12 @@ function test_workspace_flow_web_box_list_icon()
 
 	pg_assert_same(1, preg_match("/var START_BOXES = \\{[^}]*\\bweb: 'web'/", $source));
 }
+
+// The address has a Copy button, shown while there is an address.
+function test_workspace_flow_web_box_address_copy()
+{
+	$src = workspace_flow_web_box_js('webAddressField');
+
+	pg_assert_contains('K.copyText(url.value)', $src);
+	pg_assert_contains('copy.hidden = !address;', $src, 'Copy only while there is an address');
+}
