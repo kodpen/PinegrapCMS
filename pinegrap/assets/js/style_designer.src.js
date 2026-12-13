@@ -92533,7 +92533,12 @@ const StyleDesigner = (function () {
     // opts: pageId; left and right as "now", "live" or "rev:<no>" (the page
     // on the site and the page now by default); history, the revision whose
     // row opened it (its head, the side choosers and "Load this revision");
-    // done, run after a revision is loaded.
+    // done, run after a revision is loaded. A side may instead be a tree
+    // handed to it, { tree, name, detail, widgets } (an Assistant proposal);
+    // such a pair takes title, and foot { text, action: { label, run, off } }
+    // (text a string or worded from the reader's state and count, off the
+    // reason the action cannot run), and has no choosers and no "Load this
+    // revision".
     function _sdCompareOpen(opts) {
         _sdPartCall('compare', 'open', [opts]).catch(_sdPartFailed);
     }

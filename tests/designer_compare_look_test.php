@@ -306,3 +306,50 @@ function test_compare_look_next_chosen()
 	pg_assert_same(array('i' => 2, 'node' => 'h1'), $res[4], 'the same name stays chosen');
 	pg_assert_same(array('i' => 3, 'node' => ''), $res[5], 'another row opens');
 }
+
+// A side handed to the window as a tree (an Assistant proposal): its name,
+// its second line and its widgets; no chooser value; a missing tree is a
+// side with no picture.
+function test_compare_look_given_side()
+{
+	$res = compare_look_test_node('var t = { _id: "r", type: "root", children: [] };'
+		. ' var g = L.side({ tree: t, name: "After", detail: "with the proposal applied", widgets: [{ a: 1 }] });'
+		. ' out = { given: g, bare: L.side({ tree: null }), odd: L.side({ tree: 5, name: 7, widgets: "x" }),'
+		. ' value: L.sideValue(g), again: L.side(g) === null ? null : L.side(g).name,'
+		. ' has: [L.hasGiven({ before: L.side("now"), after: g }), L.hasGiven({ before: L.side("live"), after: L.side("now") }), L.hasGiven(null)],'
+		. ' keys: [L.pictureKey(g, "after"), L.pictureKey(L.side({ tree: t }), "before"), L.pictureKey(L.side("rev:4"), "before")],'
+		. ' load: L.loadSide({ before: L.side("rev:4"), after: g }, 4) };');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('kind' => 'given', 'no' => 0, 'tree' => array('_id' => 'r', 'type' => 'root', 'children' => array()),
+		'name' => 'After', 'detail' => 'with the proposal applied', 'widgets' => array(array('a' => 1))), $res['given'], 'a given side');
+	pg_assert_same(array('kind' => 'given', 'no' => 0, 'tree' => null, 'name' => '', 'detail' => '', 'widgets' => array()), $res['bare'], 'a given side without a tree');
+	pg_assert_same(array('kind' => 'given', 'no' => 0, 'tree' => null, 'name' => '7', 'detail' => '', 'widgets' => array()), $res['odd'], 'what is not a tree or a list is dropped');
+	pg_assert_same('', $res['value'], 'a given side has no chooser value');
+	pg_assert_same('After', $res['again'], 'a given side read again stays itself');
+	pg_assert_same(array(true, false, false), $res['has'], 'a pair with a given side');
+	pg_assert_same(array('given:after', 'given:before', 'rev:4'), $res['keys'], 'a picture is kept per side');
+	pg_assert_same('', $res['load'], 'no revision is loaded from a pair with a given side');
+}
+
+// The foot of a pair with a given side: its own sentence (a text, or one
+// worded from the reader's state and count) and its one action button.
+function test_compare_look_given_foot()
+{
+	$res = compare_look_test_node('var f = { text: function (state, count) { return state + ":" + count; }, action: { label: "Apply", run: function () {}, off: "Not on this page" } };'
+		. ' out = [L.footOf(f, "changed", 3), L.footOf({ text: "Fixed.", action: { label: "Apply", run: function () {} } }, "same", 0),'
+		. ' L.footOf({ action: { label: "", run: function () {} } }, "changed", 1), L.footOf({ action: { label: "Go" } }, "changed", 1), L.footOf(null, "new", 0)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('text' => 'changed:3', 'action' => array('label' => 'Apply', 'off' => true, 'title' => 'Not on this page')), $res[0], 'a worded sentence; the button off with its reason');
+	pg_assert_same(array('text' => 'Fixed.', 'action' => array('label' => 'Apply', 'off' => false, 'title' => '')), $res[1], 'a plain sentence; the button on');
+	pg_assert_same(array('text' => '', 'action' => null), $res[2], 'a button without a label is none');
+	pg_assert_same(array('text' => '', 'action' => null), $res[3], 'a button that runs nothing is none');
+	pg_assert_same(array('text' => '', 'action' => null), $res[4], 'no foot: the window words its own');
+}
