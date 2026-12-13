@@ -384,16 +384,17 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     }
 
     // ── Problem report ───────────────────────────────────────────────────
-    // The settings text problem_report (includes/fn/problem_report_send.php);
-    // in hosted and demo mode, where the choice is not drawn, nothing is
-    // written. Written after the config row, with the installation id a
-    // change needs (data/problem_report.json).
+    // The settings text problem_report (includes/fn/problem_report_send.php),
+    // from the question under Update Channel: its marker says it was drawn,
+    // since an unticked switch posts nothing. In hosted and demo mode, where
+    // it is not drawn, nothing is written. Written after the config row, with
+    // the installation id a change needs (data/problem_report.json).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 
     $problem_report_saved = null;
 
-    if ((post_value('problem_report') !== null) && pg_problem_report_allowed() && pg_problem_report_store_ready()) {
-        $problem_report_saved = pg_problem_report_mode_value(post_value('problem_report'));
+    if ((post_value('problem_report_question') !== null) && pg_problem_report_allowed() && pg_problem_report_store_ready()) {
+        $problem_report_saved = pg_problem_report_question_mode(post_value('problem_report_on'), post_value('problem_report_identity'));
     }
 
     // ── Backup before updating ───────────────────────────────────────────

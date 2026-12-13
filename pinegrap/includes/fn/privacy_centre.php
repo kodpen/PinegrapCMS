@@ -132,7 +132,8 @@ function pg_privacy_centre_rows(array $inventory, array $counts, array $transfer
 /**
  * The transfers as rows for the screen and the PDF: service, country, the
  * data it receives, abroad or not, and whether its state could be told.
- * Services receiving no personal data are left out. Pure.
+ * Services receiving no personal data are left out, but for one marked
+ * listed (the problem report), which says it receives none. Pure.
  *
  * @param array    $transfers  id => transfer (pg_privacy_transfers())
  * @param callable $translate
@@ -144,18 +145,23 @@ function pg_privacy_centre_transfer_rows(array $transfers, $translate)
     $rows = array();
 
     foreach ($transfers as $transfer) {
-        if (empty($transfer['personal'])) {
+        if (empty($transfer['personal']) && empty($transfer['listed'])) {
             continue;
         }
 
         $data = array();
 
-        foreach ((array) $transfer['data'] as $key) {
+        foreach (empty($transfer['personal']) ? array() : (array) $transfer['data'] as $key) {
             $data[] = isset($categories[$key]) ? call_user_func($translate, $categories[$key]) : (string) $key;
         }
 
+        if (!$data) {
+            $data[] = call_user_func($translate, 'No personal data');
+        }
+
         $rows[] = array(
-            'name'    => (string) $transfer['name'],
+            // A brand keeps its name; a listed row's name is the site's own words.
+            'name'    => empty($transfer['listed']) ? (string) $transfer['name'] : call_user_func($translate, (string) $transfer['name']),
             'country' => ($transfer['country'] === '*') ? call_user_func($translate, 'Several countries') : (string) $transfer['country'],
             'data'    => implode(', ', $data),
             'abroad'  => !empty($transfer['abroad']),

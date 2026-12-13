@@ -104,6 +104,105 @@ function pg_problem_report_mode_save($mode)
     return pg_config_text_save('problem_report', ($mode === 0) ? '' : (string) $mode);
 }
 
+// ── The question ─────────────────────────────────────────────────────────────
+
+/**
+ * What the question under Update Channel opens on: the switch, and the
+ * identity, which opens on Anonymous while the report is off. Pure.
+ *
+ * @param mixed $mode the stored choice
+ * @return array on (bool), identity ('1' anonymous, '2' with the Hostname)
+ */
+function pg_problem_report_question_open($mode)
+{
+    $mode = pg_problem_report_mode_value($mode);
+
+    return array('on' => ($mode !== 0), 'identity' => ($mode === 2) ? '2' : '1');
+}
+
+/**
+ * The choice the question saves: off while the switch is not ticked (an
+ * unticked box posts nothing), else 2 for With domain and 1 for anything
+ * else. Pure.
+ *
+ * @param mixed $on       the switch's posted value, null when not ticked
+ * @param mixed $identity the identity's posted value
+ * @return int 0, 1 or 2
+ */
+function pg_problem_report_question_mode($on, $identity)
+{
+    if (!is_scalar($on) || ((string) $on !== '1')) {
+        return 0;
+    }
+
+    return (is_scalar($identity) && ((string) $identity === '2')) ? 2 : 1;
+}
+
+/**
+ * The question under Update Channel: whether the site sends the report, as
+ * whom, and what happens to what is sent. The hidden marker tells the save
+ * the question was drawn, since an unticked switch posts nothing. Nothing in
+ * hosted or demo mode, nor before the upgrade.
+ *
+ * @param int  $mode    the stored choice
+ * @param bool $allowed pg_problem_report_allowed()
+ * @param bool $ready   pg_problem_report_store_ready()
+ * @return string HTML, columns of the card's row
+ */
+function pg_problem_report_question_html($mode, $allowed, $ready)
+{
+    if (!$allowed || !$ready) {
+        return '';
+    }
+
+    $open = pg_problem_report_question_open($mode);
+
+    return '
+                    <input type="hidden" name="problem_report_question" value="1"/>'
+        . pg_maintenance_settings_group(lang('Problem report'))
+        . pg_maintenance_settings_switch('problem_report_on', $open['on'], lang('Send a problem report to Kodpen'),
+            lang('Once a day: the site\'s errors of the last day, counted, with no address, name, path or value in them. Off until you switch it on.'))
+        . pg_maintenance_settings_seg(lang('Send it as'), 'problem_report_identity', array(
+            '1' => lang('Anonymous'),
+            '2' => lang('With domain'),
+        ), $open['identity'], lang('Anonymous: a random installation id, no domain and no licence key. With domain: the site\'s Hostname goes with it. A new id is made when this changes.')) . '
+                    <div class="col-12">
+                        <p class="pg-text-meta fg-secondary mb-0">' . h(lang('Kodpen keeps each report for 90 days and stores no IP address with it. Switching the report off stops the sending; reports already sent are not erased and are deleted when their 90 days end.')) . '</p>
+                    </div>';
+}
+
+/**
+ * The report as a transfer of the Privacy centre (pg_privacy_transfers()
+ * shape): to Kodpen, once a day, no personal data, listed while it is on.
+ * The words are English source text the Privacy centre translates. Pure.
+ *
+ * @param mixed $mode the choice: 0 off, 1 anonymous, 2 with the Hostname
+ * @return array|null null while off
+ */
+function pg_problem_report_transfer($mode)
+{
+    $mode = pg_problem_report_mode_value($mode);
+
+    if ($mode === 0) {
+        return null;
+    }
+
+    return array(
+        'name'     => 'Pinegrap problem report',
+        'group'    => 'other',
+        'uses'     => 'A counted summary of the site\'s errors',
+        'country'  => 'TR',
+        'data'     => array(),
+        'personal' => false,
+        'abroad'   => false,
+        'unknown'  => false,
+        'listed'   => true,
+        'note'     => ($mode === 2)
+            ? 'Sent to Kodpen once a day: the site\'s errors, counted, with the site\'s Hostname. Kept 90 days; no IP address is stored.'
+            : 'Sent to Kodpen once a day: the site\'s errors, counted, with a random installation id and no domain. Kept 90 days; no IP address is stored.',
+    );
+}
+
 // ── The state file ───────────────────────────────────────────────────────────
 
 /**
@@ -577,8 +676,9 @@ function pg_problem_report_send_message($result)
 }
 
 /**
- * The choice and the send on the Problem report card: Off, Anonymous or With
- * domain (saved with the pane), the Last sent line and Send now while the
+ * The send on the Problem report card: how the report is sent, with a link
+ * to the question under Update Channel (the one place the choice is made, so
+ * the two never disagree), and the Last sent line and Send now while the
  * report is on. In hosted and demo mode a line says nothing is sent, and
  * before the upgrade nothing is drawn. Pure but for lang().
  *
@@ -603,11 +703,13 @@ function pg_problem_report_send_html($mode, array $state, $now, $allowed, $ready
     }
 
     $mode = pg_problem_report_mode_value($mode);
-    $html = pg_maintenance_settings_seg(lang('Send the report to Kodpen'), 'problem_report', array(
-        '0' => lang('Off'),
-        '1' => lang('Anonymous'),
-        '2' => lang('With domain'),
-    ), (string) $mode, lang('Once a day. Anonymous: with a random installation id and no domain. With domain: the site\'s Hostname goes with it. A new id is made when this choice changes.'));
+    $link = '<a href="#settings/maintenance/pgset-channel">' . h(lang('Update Channel')) . '</a>';
+    $html = '
+                    <div class="col-12">
+                        <p class="pg-text-meta mb-0">' . (($mode === 0)
+                            ? lang(array('string' => 'Not sent. It is switched on under {var:1}.', 'vars' => $link))
+                            : lang(array('string' => 'Sent as {var:1}, once a day. It is changed under {var:2}.', 'vars' => array(h(($mode === 2) ? lang('With domain') : lang('Anonymous')), $link)))) . '</p>
+                    </div>';
 
     if ($mode === 0) {
         return $html;

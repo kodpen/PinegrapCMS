@@ -24,8 +24,9 @@ module: privacy_inventory
 - Every registry row carries `country` (two letters, or `*` for a network with no one country) and `data` (category keys, or `array('none')`) from `pg_connections_transfer_fields()` in `includes/fn/connections_registry.php`; `pg_connections_row_problems()` names a row without them (`api/connections-registry.md`).
 - `country` is the contracting company's seat as known when written; the shop checks it for its own notice.
 - `pg_privacy_transfers($registry, $states, $site_country)`: rows connected, needing attention, or with no state (may be in use); `personal` unless data is `none`; `abroad` when personal and the country is not the site's (`*` is abroad). `pg_privacy_transfers_live()` reads the states as the Connections screen does (`pg_connections_screen_facts()`), calling no service.
+- `pg_privacy_transfers_live()` adds the problem report while on, `listed`: shown with "No personal data" (`platform/problem-report-question.md`).
 
 ## Who checks that its labels are translated?
-- Privacy centre passes each purpose, category, subject, ground and retention through `lang()` from the catalogue's strings, which `check_lang.php` cannot see. `test_privacy_inventory_labels_translated` (`tests/privacy_inventory_test.php`) fails on any of them with no Turkish key: a new catalogue line adds its purpose with `tr_add.php`. Four purposes had stayed English on the Turkish screen until #13080 (ad conversions, customer rhythm, prototype verdicts and links).
+- Privacy centre passes each purpose, category, subject, ground and retention through `lang()` from the catalogue's strings, which `check_lang.php` cannot see. `test_privacy_inventory_labels_translated` (`tests/privacy_inventory_test.php`) fails on any of them with no Turkish key: a new catalogue line adds its purpose with `tr_add.php`. Four purposes stayed English on the Turkish screen until #13080.
 
 Related: [[personal-data-erasure]], [[privacy-log-retention]]

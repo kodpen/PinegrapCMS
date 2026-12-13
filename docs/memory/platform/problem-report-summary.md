@@ -1,6 +1,6 @@
 ---
 name: problem-report-summary
-description: The problem report's summary (SR1 of plans/site-problem-report.md): sources, signatures, folding, the last scrub, the Problem report row under Updates and maintenance with Download JSON; nothing sent
+description: The problem report's summary (SR1 of plans/site-problem-report.md): sources, signatures, folding, the last scrub, the Problem report card with Download JSON
 module: problem_report
 ---
 
@@ -30,7 +30,6 @@ module: problem_report
 - The card (`pg_problem_report_card_html()`): a purpose line, value rows a section (`pg_problem_report_rows()`), the JSON in a folded sub-row with its size, Download JSON as a `data:` link with `download`, so the file is the JSON shown and no endpoint serves it.
 - Built on each opening of the pane: two tail reads, three small queries.
 
-## What is left for later steps?
-- SR3b: the question where the Update channel is set, the consent text, the Privacy centre row.
+- Under the purpose line: how it is sent, linking to Update Channel, where the choice is asked (`problem-report-question.md`); Last sent and Send now while on.
 
-Related: docs/memory/plans/site-problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md
+Related: docs/memory/platform/problem-report-question.md, docs/memory/plans/site-problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md

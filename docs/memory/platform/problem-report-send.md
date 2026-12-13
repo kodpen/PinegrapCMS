@@ -7,7 +7,7 @@ module: problem_report_send
 ## Where is the choice?
 - The `config_text` row `problem_report` (`pg_problem_report_mode()`, `pg_problem_report_mode_save()`): none or 0 Off (the default), 1 Anonymous, 2 With domain. No schema step.
 - Why not a `config` column? Since 11.0.145 `config` takes no new column (`data/config-table-no-varchar.md`): the rule keeps running sites safe from "Row size too large" on upgrade, and a TINYINT took the row 1 byte past the room `tests/innodb_test.php` keeps. Architect (2026-12-13): the choice is kept in `config_text`, no column (PR #15304).
-- Site Settings › Updates and maintenance › Problem report: a pg-seg Off / Anonymous / With domain, saved with the pane's Save (`maintenance.save.php`, the screen's token), roles 0-2 as the screen. A change is logged and, through `pg_problem_report_choice_saved()`, makes the id below.
+- Asked only under Site Settings › Updates and maintenance › Update Channel (`problem-report-question.md`), saved with the pane's Save (`maintenance.save.php`, the screen's token), roles 0-2 as the screen. A change is logged and, through `pg_problem_report_choice_saved()`, makes the id below.
 - Hosted and demo mode (`pg_hosted()`): no choice drawn, nothing saved, nothing sent (`pg_problem_report_allowed()`).
 
 ## What is in data/problem_report.json?
@@ -30,4 +30,4 @@ module: problem_report_send
 ## How is it tested?
 - `tests/problem_report_send_test.php` with a stand-in transport; the intake was not live when it was built, so no report has gone end to end yet.
 
-Related: docs/memory/platform/problem-report-summary.md, docs/memory/plans/site-problem-report.md, docs/memory/platform/vendor-api-client.md
+Related: docs/memory/platform/problem-report-question.md, docs/memory/platform/problem-report-summary.md, docs/memory/plans/site-problem-report.md, docs/memory/platform/vendor-api-client.md
