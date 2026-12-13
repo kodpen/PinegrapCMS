@@ -38,6 +38,59 @@ function test_workspace_claude_summary_due()
 	pg_assert_false(ws_claude_summary_due(0, 0, 12, false), 'no channel');
 }
 
+// A summary that failed is asked again the same day, a bounded number of
+// times; one waiting or answered is not asked twice.
+function test_workspace_claude_summary_due_after_a_failure()
+{
+	pg_assert_true(ws_claude_summary_due(9, 4, 10, false, 1), 'one failed today: asked again');
+	pg_assert_true(ws_claude_summary_due(9, 4, 10, false, WS_CLAUDE_SUMMARY_TRIES - 1), 'the last try');
+	pg_assert_false(ws_claude_summary_due(9, 4, 10, false, WS_CLAUDE_SUMMARY_TRIES), 'every try failed: the next day');
+	pg_assert_false(ws_claude_summary_due(9, 4, 10, true, 1), 'a later one waits or was answered');
+
+	$queue = workspace_claude_summary_test_source('ws_claude_summary_queue');
+
+	pg_assert_contains("status IN ('failed', 'cancelled')", $queue, 'the failed ones are counted apart');
+}
+
+// The brief of the summary (GET /workspace/claude/requests/{id}/brief):
+// no message asked, so the channel's words and the summary's instruction.
+function test_workspace_claude_summary_brief()
+{
+	$parts = ws_claude_summary_brief_parts('the channel lines', 'the people', array('the memory', ''));
+	$text = implode("\n", $parts);
+
+	pg_assert_contains(pg_ai_data_block('channel', 'the channel lines'), $text, 'the channel\'s words');
+	pg_assert_contains(pg_ai_data_block('people', 'the people'), $text);
+	pg_assert_contains('the memory', $text);
+	pg_assert_contains(pg_ai_data_block('request', ws_claude_summary_instruction()), $text, 'the instruction is the request');
+	pg_assert_false(strpos($text, 'The request (message') !== false, 'no message asked');
+
+	// ws_ai_briefing() takes the summary before it reads a message.
+	$briefing = workspace_claude_summary_test_source('ws_ai_briefing');
+	$branch = strpos($briefing, 'ws_claude_is_summary_request($row)');
+
+	pg_assert_true($branch !== false, 'the summary has a branch of its own');
+	pg_assert_true($branch < strpos($briefing, "ws_message(\$row['message_id'])"), 'before the message is read');
+	pg_assert_contains('ws_claude_summary_brief_parts(', $briefing);
+}
+
+// The routine is told only of calls its key may make.
+function test_workspace_claude_summary_routine_scopes()
+{
+	$prompt = ws_claude_routine_prompt('https://shop.example/pinegrap/integration.php');
+
+	pg_assert_false(strpos($prompt, 'GET /meta') !== false, 'the key holds no meta:read');
+	pg_assert_false(in_array('meta:read', ws_claude_required_scopes(), true));
+}
+
+function workspace_claude_summary_test_source($function)
+{
+	$reflection = new ReflectionFunction($function);
+	$lines = file($reflection->getFileName());
+
+	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
+}
+
 function test_workspace_claude_is_summary_request()
 {
 	$row = array('channel_id' => 4, 'message_id' => 0, 'note_id' => 0, 'task_id' => 0, 'note_text' => WS_CLAUDE_SUMMARY_MARK);
