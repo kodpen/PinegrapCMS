@@ -54,3 +54,10 @@ function test_workspace_flow_web_box_field_name_no_digit_first()
 	pg_assert_same(0, preg_match('/^[0-9]/', 'order_no'));
 	pg_assert_same(array(), ws_flow_web_normalize(array('fields' => array(array('key' => '2nd', 'type' => 'text'))))['fields'], 'the server drops a digit first');
 }
+
+// The row of a field has three parts, not the constants' four: the name
+// takes the room the value column would leave empty.
+function test_workspace_flow_web_box_field_row_columns()
+{
+	pg_assert_contains("line.style.gridTemplateColumns = 'minmax(0, 1fr) 6.5rem auto';", workspace_flow_web_box_js('webFields'));
+}

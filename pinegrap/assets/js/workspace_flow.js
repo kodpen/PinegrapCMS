@@ -11689,6 +11689,10 @@
                 redraw();
             });
 
+            // A name, a type and its remove button: the constants' row has
+            // a value column besides, which would leave the name a third of
+            // the side panel and cut it after a few letters.
+            line.style.gridTemplateColumns = 'minmax(0, 1fr) 6.5rem auto';
             line.appendChild(name);
             line.appendChild(type);
             line.appendChild(remove);
