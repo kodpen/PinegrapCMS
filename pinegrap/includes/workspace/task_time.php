@@ -335,6 +335,8 @@ function ws_task_time_detail($viewer, $task, $assignees)
 
     $running = ws_task_time_running($viewer['id']);
     $manager = ws_task_time_is_manager($viewer);
+    $can_log = ws_task_time_may_log($viewer, $task, $assignees);
+    $here = $running ? array('here' => ((int) $running['task_id'] === (int) $task['id'])) : null;
 
     return array(
         'entries'     => $entries,
@@ -345,7 +347,9 @@ function ws_task_time_detail($viewer, $task, $assignees)
             ? lang(array('string' => '{var:1} spent of {var:2}', 'vars' => array(ws_task_time_label($total), ws_task_time_label($task['estimate_minutes']))))
             : ws_task_time_label($total),
         'share'       => ws_task_time_share($total, $task['estimate_minutes']),
-        'can_log'     => ws_task_time_may_log($viewer, $task, $assignees),
+        'can_log'     => $can_log,
+        // The timer row's button (ws_task_time_timer_offer()).
+        'timer_offer' => ws_task_time_timer_offer($can_log, $here),
         'for_others'  => $manager,
         // The timer of the reader: running here, or on another task.
         'timer'       => $running ? array(
@@ -358,6 +362,25 @@ function ws_task_time_detail($viewer, $task, $assignees)
         'now'         => time(),
         'today'       => date('Y-m-d'),
     );
+}
+
+/**
+ * The button of the drawer's timer row: Stop while the reader's timer runs
+ * on this task, even once they may no longer write time on it (taken off the
+ * task while it ran, the Stop being theirs to press), Start for one who may
+ * write time, nothing otherwise. Pure.
+ *
+ * @param bool       $can_log ws_task_time_may_log() for the reader
+ * @param array|null $timer   the reader's running timer: here (on this task)
+ * @return string stop, start or ''
+ */
+function ws_task_time_timer_offer($can_log, $timer)
+{
+    if (is_array($timer) && !empty($timer['here'])) {
+        return 'stop';
+    }
+
+    return $can_log ? 'start' : '';
 }
 
 // ─── Writing ────────────────────────────────────────────────────────────

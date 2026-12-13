@@ -52,3 +52,16 @@ function test_recurrence_attach_where_guards_the_read_series()
 	pg_assert_same("id = '5' AND COALESCE(recurrence_id, 0) = '0'", ws_recurrence_attach_where(5, null));
 	pg_assert_same("id = '5' AND COALESCE(recurrence_id, 0) = '12'", ws_recurrence_attach_where('5', '12'));
 }
+
+// The drawer's timer row: Stop for a timer running on this task even when
+// its person may no longer write time here (taken off the task), Start only
+// for one who may.
+function test_task_time_timer_offer_keeps_stop_for_a_timer_here()
+{
+	pg_assert_same('stop', ws_task_time_timer_offer(false, array('here' => true)), 'taken off the task, timer still here');
+	pg_assert_same('stop', ws_task_time_timer_offer(true, array('here' => true)));
+	pg_assert_same('start', ws_task_time_timer_offer(true, array('here' => false)), 'running elsewhere');
+	pg_assert_same('start', ws_task_time_timer_offer(true, null));
+	pg_assert_same('', ws_task_time_timer_offer(false, array('here' => false)));
+	pg_assert_same('', ws_task_time_timer_offer(false, null));
+}

@@ -125,8 +125,13 @@
                 wrap.appendChild(shareBar(h, time.share, time.compare));
             }
 
-            if (time.can_log) {
+            // A timer running here keeps its Stop for a person taken off
+            // the task while it ran (timer_offer, task_time.php).
+            if (time.timer_offer) {
                 wrap.appendChild(timerRow(time));
+            }
+
+            if (time.can_log) {
                 wrap.appendChild(addForm(time));
             }
 
@@ -137,7 +142,7 @@
             var row = h.el('div', 'ws-task-time-timer');
             var timer = time.timer;
 
-            if (timer && timer.here) {
+            if (time.timer_offer === 'stop') {
                 var counter = h.el('span', 'ws-task-time-clock');
                 row.appendChild(h.icon('bi-record-circle', 'fg-danger me-1'));
                 row.appendChild(h.el('span', 'me-3', h.t('tt_running_here')));
