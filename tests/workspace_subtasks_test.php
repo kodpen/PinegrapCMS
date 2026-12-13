@@ -54,7 +54,51 @@ function test_workspace_subtasks_ticks_follow_the_subtask()
 	);
 
 	pg_assert_same(array(0 => false, 1 => true, 2 => true), ws_subtask_ticks($ticks, $items), 'a hand tick gives way to the sub-task\'s state');
-	pg_assert_same(0, ws_checklist_done_count(ws_checklist_items("- [ ] a\n- [x] b\n- [ ] c"), ws_subtask_ticks(array(), array(1 => array('status' => 'cancelled')))), 'a cancelled sub-task\'s item counts as open, whatever was written');
+}
+
+// A cancelled sub-task unties its item: the item counts by its own tick. A
+// reopened one is followed again; a done one ticks it.
+function test_workspace_subtasks_cancelled_unties_the_item()
+{
+	$list = ws_checklist_items("- [ ] a\n- [x] b\n- [ ] c");
+
+	pg_assert_same(1, ws_checklist_done_count($list, ws_subtask_ticks(array(), array(1 => array('status' => 'cancelled')))), 'as written, when nobody ticked it');
+	pg_assert_same(array(0 => true, 1 => false), ws_subtask_ticks(array(0 => true, 1 => false), array(0 => array('status' => 'cancelled'))), 'the hand tick stands');
+	pg_assert_same(array(0 => false), ws_subtask_ticks(array(0 => true), array(0 => array('status' => 'todo'))), 'reopened: follows again');
+	pg_assert_same(array(0 => true), ws_subtask_ticks(array(0 => false), array(0 => array('status' => 'done'))), 'done: ticked');
+	pg_assert_true(ws_subtask_follows(array('status' => 'waiting')));
+	pg_assert_false(ws_subtask_follows(array('status' => 'cancelled')));
+}
+
+function test_workspace_subtasks_list_checks_of_a_cancelled_subtask()
+{
+	$own = array('checked' => true, 'name' => 'Ayşe', 'at' => 'now', 'user_id' => 7);
+	$items = array(
+		0 => array('id' => 151, 'status' => 'cancelled'),
+		1 => array('id' => 152, 'status' => 'doing'),
+		2 => array('id' => 153, 'status' => 'cancelled'),
+	);
+	$checks = ws_subtask_list_checks(array(0 => $own, 1 => $own), $items, array(151 => true, 152 => true, 153 => false));
+
+	pg_assert_same($own, $checks[0], 'cancelled: its own tick, not locked');
+	pg_assert_false(isset($checks[2]), 'cancelled and never ticked: drawn as written');
+	pg_assert_true($checks[1]['locked'], 'open: locked');
+	pg_assert_false($checks[1]['checked'], 'open: follows, the hand tick gives way');
+	pg_assert_same('Follows T-152', $checks[1]['title']);
+
+	$checks = ws_subtask_list_checks(array(0 => $own), array(0 => array('id' => 151, 'status' => 'todo')), array(151 => true));
+
+	pg_assert_true($checks[0]['locked'], 'reopened: locked again');
+	pg_assert_false($checks[0]['checked'], 'reopened: the tick comes from the status');
+
+	// The tag stays beside the untied item, and the box takes a press.
+	$tag = ws_subtask_tag_html(array('id' => 151, 'title' => 'Book the hall', 'status' => 'cancelled', 'due_date' => null), null, true);
+	$html = ws_render_body("- [ ] Book the hall", array(), array(), true, null, array('tasks' => array(), 'html' => array(0 => $tag), 'make' => true, 'pill' => true));
+
+	pg_assert_contains('ws-subtask-state is-cancelled', $html, 'the "Cancelled" tag stays');
+	pg_assert_contains('data-ws-subtask="151"', $html, 'the T-n link stays');
+	pg_assert_same(0, substr_count($html, ' disabled'), 'the box takes a press');
+	pg_assert_same(0, substr_count($html, 'is-followed'), 'not drawn as followed');
 }
 
 function test_workspace_subtasks_all_closed()
