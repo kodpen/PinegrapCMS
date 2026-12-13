@@ -10,7 +10,9 @@
  * knows its task (ws_checklist_item_tasks_pair()).
  *
  * From then on the item follows the sub-task: it is ticked while that task
- * is done, worked out on every read, and its own tick is not taken. One
+ * is done, worked out on every read, and its own tick is not taken. A
+ * cancelled sub-task unties its item, which keeps the tag and counts by its
+ * own tick; reopened, the sub-task is followed again. One
  * level only: an item of a sub-task makes no sub-task. A parent that is no
  * longer there leaves its sub-tasks as tasks without a parent.
  *
@@ -91,8 +93,22 @@ function ws_subtask_items($description, $rows)
 }
 
 /**
+ * Whether an item follows its sub-task: every status but cancelled. A
+ * cancelled sub-task would hold its item open for good, so the item is
+ * untied and counts by its own tick until the sub-task is reopened. Pure.
+ *
+ * @param array $row the sub-task
+ * @return bool
+ */
+function ws_subtask_follows($row)
+{
+    return ((string) ($row['status'] ?? '') !== 'cancelled');
+}
+
+/**
  * A list's ticks with the items made into sub-tasks following them: ticked
- * while the sub-task is done, whatever was ticked by hand. Pure.
+ * while the sub-task is done, whatever was ticked by hand; an item of a
+ * cancelled sub-task keeps its own tick. Pure.
  *
  * @param array $ticks item => checked (bool)
  * @param array $items item => sub-task row (ws_subtask_items())
@@ -101,7 +117,9 @@ function ws_subtask_items($description, $rows)
 function ws_subtask_ticks($ticks, $items)
 {
     foreach ((array) $items as $item => $row) {
-        $ticks[(int) $item] = ((string) $row['status'] === 'done');
+        if (ws_subtask_follows($row)) {
+            $ticks[(int) $item] = ((string) $row['status'] === 'done');
+        }
     }
 
     return $ticks;
@@ -372,8 +390,39 @@ function ws_subtask_tag_html($row, $person, $seen, $today = '')
 }
 
 /**
+ * The drawer's checks with the followed items in them: ticked while the
+ * sub-task is done, closed to a press. An item of a cancelled sub-task keeps
+ * its own check (or none), so it takes a press. Pure.
+ *
+ * @param array $checks item => [checked, name, at] (ws_task_checks_map())
+ * @param array $items  item => sub-task row (ws_subtask_items())
+ * @param array $seen   sub-task id => ws_can_see_task() for the reader
+ * @return array
+ */
+function ws_subtask_list_checks($checks, $items, $seen)
+{
+    foreach ((array) $items as $item => $row) {
+        if (!ws_subtask_follows($row)) {
+            continue;
+        }
+
+        $id = (int) $row['id'];
+
+        $checks[$item] = array(
+            'checked' => ((string) $row['status'] === 'done'),
+            'name'    => '',
+            'at'      => '',
+            'locked'  => true,
+            'title'   => !empty($seen[$id]) ? lang(array('string' => 'Follows {var:1}', 'vars' => ws_task_number($id))) : lang('Follows a task'),
+        );
+    }
+
+    return $checks;
+}
+
+/**
  * What the drawer's own checklist draws about sub-tasks: each followed
- * item's state (ticked while its task is done, closed to a press) and tag,
+ * item's state (ws_subtask_list_checks()) and every made item's tag,
  * and whether "Make a task" is offered on the other items.
  *
  * @param array $viewer
@@ -396,23 +445,16 @@ function ws_subtask_list_parts($viewer, $task, $can_edit, $checks)
 
     $people = ws_people(array_values($first));
     $html = array();
+    $seen = array();
 
     foreach ($items as $item => $row) {
         $id = (int) $row['id'];
-        $seen = ws_can_see_task($viewer, $row, $assignees[$id] ?? array());
-
-        $checks[$item] = array(
-            'checked' => ((string) $row['status'] === 'done'),
-            'name'    => '',
-            'at'      => '',
-            'locked'  => true,
-            'title'   => $seen ? lang(array('string' => 'Follows {var:1}', 'vars' => ws_task_number($id))) : lang('Follows a task'),
-        );
-        $html[$item] = ws_subtask_tag_html($row, isset($first[$id]) ? ($people[$first[$id]] ?? null) : null, $seen);
+        $seen[$id] = ws_can_see_task($viewer, $row, $assignees[$id] ?? array());
+        $html[$item] = ws_subtask_tag_html($row, isset($first[$id]) ? ($people[$first[$id]] ?? null) : null, $seen[$id]);
     }
 
     return array(
-        'checks'     => $checks,
+        'checks'     => ws_subtask_list_checks($checks, $items, $seen),
         'item_tasks' => array('tasks' => array(), 'html' => $html, 'make' => ws_subtask_offered($task, $can_edit), 'pill' => true),
     );
 }

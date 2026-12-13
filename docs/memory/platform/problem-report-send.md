@@ -28,6 +28,6 @@ module: problem_report_send
 - The card's Last sent line says refused, the wait, or that the last try failed.
 
 ## How is it tested?
-- `tests/problem_report_send_test.php` with a stand-in transport; the intake was not live when it was built, so no report has gone end to end yet.
+- `tests/problem_report_send_test.php` with a stand-in transport. The live intake answered 202 to one anonymous and one With domain send on 2026-12-13 (`problem-report-send-check.md`).
 
 Related: docs/memory/platform/problem-report-question.md, docs/memory/platform/problem-report-summary.md, docs/memory/plans/site-problem-report.md, docs/memory/platform/vendor-api-client.md

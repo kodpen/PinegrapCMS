@@ -159,7 +159,8 @@ function ws_task_progress_refresh($task_id)
             $ticks[(int) $row['item']] = ((int) $row['checked'] === 1);
         }
 
-        // An item made into a sub-task counts as done while that task is.
+        // An item made into a sub-task counts as done while that task is;
+        // a cancelled one's item counts by its own tick.
         $ticks = ws_subtask_ticks($ticks, ws_subtask_items_of($task));
 
         $total += count($items);
@@ -268,7 +269,10 @@ function ws_task_check_set_check($viewer, $task, $item)
         return $fail(lang('That item is no longer in the list.'));
     }
 
-    if (isset(ws_subtask_items_of($task)[$item])) {
+    $subtasks = ws_subtask_items_of($task);
+
+    // A cancelled sub-task's item is untied and takes a tick again.
+    if (isset($subtasks[$item]) && ws_subtask_follows($subtasks[$item])) {
         return $fail(lang('That item follows its sub-task.'));
     }
 
