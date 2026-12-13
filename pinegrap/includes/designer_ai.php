@@ -5359,11 +5359,101 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
         $item['can_dismiss'] = $designer && $asker && in_array($item['status'], array('pending', 'stale'), true);
         $item['can_revert'] = !$item['gone'] && $designer && ($item['status'] === 'applied') && ($item['applied_to'] === 'page') && ((int) $row['decided_by'] === (int) $viewer['id']);
         $item['edit_url'] = ($item['edit_url'] !== '') ? $base . $item['edit_url'] : '';
+        $item['compare_url'] = pg_design_ai_ws_compare_url($item);
 
         $out[(int) $row['message_id']][] = $item;
     }
 
     return $out;
+}
+
+/**
+ * The link of "Compare in the designer" on a channel's proposal line: the
+ * Studio opened on the page with the Assistant tab on the card and the
+ * Compare window open. Only an open page proposal the viewer may open has
+ * it; a shared component opens alone and a picture has Place.
+ *
+ * @param array $item a proposal as pg_design_ai_proposals_map() gives it
+ * @return string '' when the line has no Compare
+ */
+function pg_design_ai_ws_compare_url($item)
+{
+    if (empty($item['can_open']) || (($item['status'] ?? '') !== 'pending') || ((string) ($item['edit_url'] ?? '') === '')
+        || ((int) ($item['component_id'] ?? 0) > 0) || !empty($item['picture'])) {
+        return '';
+    }
+
+    return (string) $item['edit_url'] . '&ai_compare=1';
+}
+
+/**
+ * The tab's list with the request a channel's proposal was made in: added
+ * once, in its place by id (newest first), marked `linked` so "Show
+ * earlier" does not count it.
+ *
+ * @param array      $requests the tab's list, newest first
+ * @param array|null $linked   the request, null when there is none
+ * @return array
+ */
+function pg_design_ai_with_linked($requests, $linked)
+{
+    $requests = array_values((array) $requests);
+
+    if (!is_array($linked) || ((int) ($linked['id'] ?? 0) <= 0)) {
+        return $requests;
+    }
+
+    foreach ($requests as $r) {
+        if ((int) $r['id'] === (int) $linked['id']) {
+            return $requests;
+        }
+    }
+
+    $linked['linked'] = true;
+    $at = count($requests);
+
+    foreach ($requests as $i => $r) {
+        if ((int) $r['id'] < (int) $linked['id']) {
+            $at = $i;
+            break;
+        }
+    }
+
+    array_splice($requests, $at, 0, array($linked));
+
+    return $requests;
+}
+
+/**
+ * The request a proposal left in a channel was made in, as the tab draws
+ * it, for the Studio opened from the channel's line: a channel's request
+ * is not among the tab's own. Only a designer, and only on the proposal's
+ * page or with a request for the whole site.
+ *
+ * @param array $viewer
+ * @param int   $proposal_id
+ * @param int   $page_id the page on the Studio's canvas
+ * @return array|null
+ */
+function pg_design_ai_linked_request($viewer, $proposal_id, $page_id)
+{
+    if (((int) $proposal_id <= 0) || !pg_design_ai_user_may($viewer)) {
+        return null;
+    }
+
+    $row = pg_design_ai_proposal((int) $proposal_id);
+
+    if (!$row || ((int) $row['request_id'] <= 0) || ((int) $row['message_id'] <= 0)) {
+        return null;
+    }
+
+    $request = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $row['request_id'] . "' LIMIT 1");
+
+    if (!$request || (((int) $row['page_id'] !== (int) $page_id) && !pg_design_ai_is_site_request($request))) {
+        return null;
+    }
+
+    return pg_design_ai_request_present($request, (int) $viewer['id']);
 }
 
 /**
@@ -5382,6 +5472,7 @@ function pg_design_ai_ws_strings()
         'design_removes'        => lang('Takes away: {1}'),
         'design_dropped'        => lang('Left out for safety: {1}'),
         'design_open'           => lang('Preview in the editor'),
+        'design_compare'        => lang('Compare in the designer'),
         'design_apply'          => lang('Apply to the page'),
         'design_apply_ask'      => lang('The change is written to the saved page and is live at once. The page as it was is kept, so it can be taken back from here while nobody saves over it. Apply it?'),
         'design_applied_page'   => lang('Applied to the page by {1}.'),
@@ -5463,6 +5554,10 @@ function pg_design_ai_panel($sub, $request, $user)
             $page_id = (int) ($request['page_id'] ?? 0);
             $problem = ($page_id > 0) ? pg_design_ai_page_problem($page_id) : '';
             $list = ($page_id > 0) ? pg_design_ai_requests_page($page_id, 10, (int) $user['id']) : array('requests' => array(), 'more' => false);
+            // Opened from a channel's proposal line: the request it was
+            // made in joins the list, so its card is there.
+            $linked = ($page_id > 0) ? pg_design_ai_linked_request($user, (int) ($request['proposal_id'] ?? 0), $page_id) : null;
+            $list['requests'] = pg_design_ai_with_linked($list['requests'], $linked);
 
             return array(
                 'status'   => 'success',
@@ -7949,6 +8044,9 @@ function pg_design_ai_editor_config($user)
         'enabled'     => true,
         'ready'       => pg_design_ai_ready(),
         'proposal'    => isset($_GET['ai_proposal']) ? max(0, (int) $_GET['ai_proposal']) : 0,
+        // "Compare in the designer" on a channel's line: the window opens
+        // on the proposal in place of applying it.
+        'compare'     => !empty($_GET['ai_compare']),
         'settingsUrl' => $base . pg_settings_workspace_link('ws-claude'),
         // Each assistant's own row, for the link of a note naming it.
         'settingsUrls' => array('claude' => $base . pg_settings_workspace_link('ws-claude'), 'ai' => $base . pg_settings_workspace_link('ws-ai')),

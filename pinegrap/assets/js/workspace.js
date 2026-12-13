@@ -20411,6 +20411,18 @@
                     actions.appendChild(preview);
                 }
 
+                // The Studio opens on the page with the Assistant tab on
+                // this card and the Compare window open; nothing is applied.
+                if (proposal.compare_url) {
+                    var compare = el('a', 'pg-button pg-button-ghost pg-button-sm', '');
+                    compare.href = proposal.compare_url;
+                    compare.target = '_blank';
+                    compare.rel = 'noopener';
+                    compare.appendChild(icon('bi-arrow-left-right'));
+                    compare.appendChild(document.createTextNode(t('design_compare')));
+                    actions.appendChild(compare);
+                }
+
                 var buttons = [];
                 var act = function (label, iconName, name, question, done) {
                     var b = button(name === 'apply' ? 'pg-button pg-button-fill pg-button-sm' : 'pg-button pg-button-ghost pg-button-sm', label, iconName);

@@ -81,7 +81,9 @@
 
     // The request "Show earlier" asks before: the oldest shown, 0 for none.
     function listOldest(shown) {
-        return (shown || []).reduce(function (n, r) { return (!n || r.id < n) ? r.id : n; }, 0);
+        // The request a channel's proposal was made in (`linked`) is added
+        // to the list out of its order: "Show earlier" never counts it.
+        return (shown || []).reduce(function (n, r) { return (r.linked || (n && r.id >= n)) ? n : r.id; }, 0);
     }
 
     // Where the list stands once it is drawn again (a status call, an
@@ -170,6 +172,15 @@
         return resp.unchanged ? 'unchanged' : 'apply';
     }
 
+    // Why the window's Apply is off, as a key ('' when it is on): view
+    // mode, where a page somebody else has open says the held card's
+    // sentence, then another page, the preview's refusal, no change.
+    function compareOff(o) {
+        if (!o.mayEdit) return o.held ? 'held' : 'view_only';
+        if (o.path === 'other') return 'other_page';
+        return (o.st === 'refused' || o.st === 'unchanged') ? o.st : '';
+    }
+
     var COMPARE_FIELDS = {
         page: ['page_title', 'page_meta_description', 'page_name', 'page_search', 'page_search_keywords',
             'page_sitemap', 'page_noindex', 'page_nofollow', 'page_meta_tags'],
@@ -221,7 +232,7 @@
         return out;
     }
 
-    window.PgDesignerAICompare = { offered: compareOffered, path: comparePath, state: compareState, fields: compareFields };
+    window.PgDesignerAICompare = { offered: compareOffered, path: comparePath, state: compareState, off: compareOff, fields: compareFields };
 
     window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
 
@@ -1065,7 +1076,7 @@
         state.toEnd = true;
         draw();
 
-        post('ai_state', { page_id: state.pageId }).then(function (resp) {
+        post('ai_state', { page_id: state.pageId, proposal_id: linkedId() }).then(function (resp) {
             state.loaded = true;
             state.loading = false;
             state.agents = resp.agents || [];
@@ -1330,7 +1341,7 @@
         var b = bridge();
 
         if (!b.mayEdit()) {
-            toast(esc(t('view_only')), 'warning', 6000);
+            toast(esc(t(heldElsewhere() ? 'held' : 'view_only')), 'warning', 6000);
             return Promise.resolve(false);
         }
 
@@ -1472,9 +1483,9 @@
             var after = (st === 'refused') ? null : parseTree(resp.tree);
             var before = canvas ? nowTree : parseTree(resp.before);
             var reason = (st === 'refused') ? ((resp && resp.message) || _sdT('The proposal cannot be applied to the page as it is.')) : '';
-            var off = !b.mayEdit() ? t('view_only')
-                : (path === 'other' ? t('other_page')
-                : (reason || (st === 'unchanged' ? _sdT('The proposal changes nothing on this page.') : '')));
+            var why = C.off({ mayEdit: b.mayEdit(), held: heldElsewhere(), path: path, st: st });
+            var off = (why === 'refused') ? reason
+                : (why === 'unchanged' ? _sdT('The proposal changes nothing on this page.') : (why ? t(why) : ''));
 
             b.compare({
                 pageId: proposal.page_id,
@@ -1504,6 +1515,20 @@
 
             return done;
         });
+    }
+
+    // The page is open in another person's editor: the card's and the
+    // window's Apply say the held card's sentence, not "take it over".
+    function heldElsewhere() {
+        var b = bridge();
+
+        return !!(b && typeof b.heldElsewhere === 'function' && b.heldElsewhere());
+    }
+
+    // The proposal a channel's line opened this Studio on: every read of the
+    // list asks for the request it was made in (ai_state's proposal_id).
+    function linkedId() {
+        return parseInt(cfg.proposal, 10) || 0;
     }
 
     // The card's Compare button, beside its Apply.
@@ -3252,10 +3277,33 @@
         }, 500);
     }
 
+    // "Compare in the designer" (…&ai_compare=1): the tab on the card and
+    // the window open, once the page lock is known, so a page somebody else
+    // has open keeps Apply off with the held card's sentence.
+    function compareFromLink(proposal) {
+        var b = bridge();
+        var card = el.list ? el.list.querySelector('[data-proposal="' + proposal.id + '"]') : null;
+        var tries = 0;
+
+        if (card && typeof card.scrollIntoView === 'function') {
+            card.scrollIntoView({ block: 'nearest' });
+        }
+
+        var wait = setInterval(function () {
+            if (b && typeof b.lockKnown === 'function' && !b.lockKnown() && ++tries < 20) {
+                return;
+            }
+
+            clearInterval(wait);
+            compare(proposal);
+        }, 250);
+    }
+
     // Opened from a workspace answer (…&ai_proposal=ID): the proposal goes on
-    // the canvas once the page is there, as one undo step.
+    // the canvas once the page is there, as one undo step; with Compare
+    // asked for, the window opens on it instead and nothing is applied.
     function openProposalFromLink() {
-        var id = parseInt(cfg.proposal, 10) || 0;
+        var id = linkedId();
 
         if (!id) {
             return;
@@ -3273,7 +3321,8 @@
             clearInterval(wait);
             open();
 
-            post('ai_state', { page_id: b.page() ? b.page().page_id : 0 }).then(function (resp) {
+            post('ai_state', { page_id: b.page() ? b.page().page_id : 0, proposal_id: id }).then(function (resp) {
+                state.pageId = b.page() ? b.page().page_id : 0;
                 state.requests = resp.requests || state.requests;
                 state.usage = resp.usage || state.usage;
                 state.marks = resp.marks || state.marks;
@@ -3287,6 +3336,16 @@
                 // A proposal made from a channel is not among the editor's
                 // requests: it is applied by its id alone.
                 var proposal = found || { id: id, page_id: b.page() ? b.page().page_id : 0, node_id: '', status: 'pending' };
+
+                if (cfg.compare) {
+                    draw();
+
+                    if (window.PgDesignerAICompare.offered(proposal, inSet(proposal))) {
+                        compareFromLink(proposal);
+                    }
+
+                    return;
+                }
 
                 if (proposal.status === 'pending' || (proposal.status === 'applied' && proposal.applied_to === 'editor')) {
                     apply(proposal, true).then(function (ok) {
@@ -3315,7 +3374,7 @@
 
                 if (page && page.page_id > 0) {
                     state.pageId = page.page_id;
-                    post('ai_state', { page_id: page.page_id }).then(function (resp) {
+                    post('ai_state', { page_id: page.page_id, proposal_id: linkedId() }).then(function (resp) {
                         state.loaded = true;
                         state.agents = resp.agents || [];
                         state.requests = resp.requests || [];
