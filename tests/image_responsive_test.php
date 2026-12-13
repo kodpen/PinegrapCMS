@@ -31,6 +31,7 @@ function test_img_local_file_name_reads_site_addresses()
 	pg_assert_same('my photo.jpg', pg_img_local_file_name('/my%20photo.jpg', '/', $hosts), 'decoded');
 	pg_assert_same('photo.jpg', pg_img_local_file_name('/site/photo.jpg', '/site/', $hosts), 'site in a folder');
 	pg_assert_same('photo.jpg', pg_img_local_file_name('{path}photo.jpg', '/site/', $hosts), 'placeholder in a folder');
+	pg_assert_same('photo.jpg', pg_img_local_file_name('/photo.jpg?view=1&flag=2', '/', $hosts), 'other parameters starting with w or f');
 }
 
 function test_img_local_file_name_refuses_the_rest()
@@ -48,6 +49,9 @@ function test_img_local_file_name_refuses_the_rest()
 		'/a,b.jpg' => 'a comma, which srcset cannot carry',
 		'/a b.jpg' => 'a space',
 		'/' => 'the site root',
+		'/photo.jpg?w=480' => 'a derivative width: that copy, not the file',
+		'/photo.jpg?v=2&f=webp' => 'a derivative format',
+		'/photo.jpg?a=1&amp;W=960' => 'an escaped ampersand, any case',
 	) as $src => $label) {
 		pg_assert_same('', pg_img_local_file_name($src, '/', $hosts), $label);
 	}
@@ -115,6 +119,28 @@ function test_img_sizes_auto_only_when_asked()
 	pg_assert_false(pg_img_fills_width('w-100x mw-100'), 'not a word of it');
 }
 
+// img-fluid (max-width: 100%) draws an image with a pixel width narrower
+// on a phone: sizes names the window there, or a phone fetched the largest
+// file for a picture drawn at the column's width.
+function test_img_sizes_pixel_width_that_shrinks()
+{
+	pg_assert_same('(max-width: 600px) 100vw, 600px', pg_img_sizes('600', 1600, false, true), 'img-fluid with a pixel width');
+	pg_assert_same('(max-width: 600px) 100vw, 600px', pg_img_sizes('600px', 1600, true, true), 'with its unit, auto not used');
+	pg_assert_same('600px', pg_img_sizes('600', 1600, false, false), 'a fixed width stays exact');
+	pg_assert_true(pg_img_shrinks('img-fluid rounded'), 'img-fluid');
+	pg_assert_true(pg_img_shrinks('img-thumbnail'), 'img-thumbnail');
+	pg_assert_true(pg_img_shrinks('mw-100'), 'mw-100');
+	pg_assert_false(pg_img_shrinks('img-fluidx w-100'), 'not a word of it');
+
+	$resolve = function ($src) {
+		return array('srcset' => '/p.jpg?w=480 480w, /p.jpg 1600w', 'sources' => array(), 'width' => 1600);
+	};
+	pg_assert_same(
+		'<img src="/p.jpg" width="600" class="img-fluid" srcset="/p.jpg?w=480 480w, /p.jpg 1600w" sizes="(max-width: 600px) 100vw, 600px">',
+		pg_img_responsive_html('<img src="/p.jpg" width="600" class="img-fluid">', $resolve),
+		'the pass reads the class');
+}
+
 function test_img_height_given()
 {
 	pg_assert_true(pg_img_height_given('<img src="/p.jpg" height="300">'), 'a whole-number height attribute');
@@ -126,6 +152,17 @@ function test_img_height_given()
 	pg_assert_false(pg_img_height_given('<img src="/p.jpg" style="max-height:300px">'), 'max-height');
 	pg_assert_false(pg_img_height_given('<img src="/p.jpg" style="line-height:2;min-height:10px">'), 'line-height and min-height');
 	pg_assert_false(pg_img_height_given('<img src="/p.jpg" style="height:auto">'), 'height auto');
+}
+
+// Bootstrap's img-fluid and img-thumbnail set height:auto, which outranks a
+// height attribute: under sizes=auto such an image was drawn 150 px tall.
+function test_img_height_given_not_by_an_attribute_img_fluid_overrides()
+{
+	pg_assert_false(pg_img_height_given('<img src="/p.jpg" height="200" class="img-fluid w-100">'), 'img-fluid voids the attribute');
+	pg_assert_false(pg_img_height_given('<img class="img-thumbnail" src="/p.jpg" height="200">'), 'img-thumbnail voids the attribute');
+	pg_assert_true(pg_img_height_given('<img src="/p.jpg" height="200" class="img-fluid" style="height:200px">'), 'an inline height outranks the class');
+	pg_assert_true(pg_img_height_given('<img src="/p.jpg" class="img-fluid" style="aspect-ratio:16/9">'), 'aspect-ratio works with height:auto');
+	pg_assert_true(pg_img_height_given('<img src="/p.jpg" height="200" class="img-fluidx w-100">'), 'not the class');
 }
 
 function test_img_tag_attr()
@@ -172,6 +209,11 @@ function test_img_responsive_html_adds_srcset_and_sizes()
 		'a lazy carousel slide without a height: no auto');
 
 	pg_assert_same(
+		'<img src="/p.jpg" class="img-fluid w-100" height="200" loading="lazy" srcset="/p.jpg?w=480 480w, /p.jpg 1200w" sizes="(max-width: 1200px) 100vw, 1200px">',
+		pg_img_responsive_html('<img src="/p.jpg" class="img-fluid w-100" height="200" loading="lazy">', $resolve),
+		'a height attribute img-fluid overrides: no auto');
+
+	pg_assert_same(
 		'<img src="/p.jpg" width="320" sizes="50vw" srcset="/p.jpg?w=480 480w, /p.jpg 1200w">',
 		pg_img_responsive_html('<img src="/p.jpg" width="320" sizes="50vw">', $resolve),
 		'the author\'s sizes stays');
@@ -192,6 +234,27 @@ function test_img_responsive_html_adds_srcset_and_sizes()
 // An apostrophe inside a double-quoted value, or a double quote inside a
 // single-quoted one, is part of the value: the tag still gets its srcset.
 // Only a tag whose match ended inside a value is left as written.
+// A script's text, a textarea's value, a style and a comment are no markup:
+// a srcset written into a script's double-quoted string ended the string
+// (a custom HTML block's script stopped with a syntax error).
+function test_img_responsive_html_leaves_script_and_textarea_text()
+{
+	$resolve = function ($src) {
+		return ($src === '/p.jpg') ? array('srcset' => '/p.jpg?w=480 480w, /p.jpg 1200w', 'sources' => array(), 'width' => 1200) : null;
+	};
+
+	$script = '<script>el.innerHTML = "<img src=\'/p.jpg\'>";</script>';
+	pg_assert_same($script, pg_img_responsive_html($script, $resolve), 'script text');
+
+	$text = '<textarea><img src="/p.jpg"></textarea><!-- <img src="/p.jpg"> --><style>/* <img src="/p.jpg"> */</style>';
+	pg_assert_same($text, pg_img_responsive_html($text, $resolve), 'textarea, comment, style');
+
+	pg_assert_same(
+		'<script src="/a.js"></script><img src="/p.jpg" srcset="/p.jpg?w=480 480w, /p.jpg 1200w" sizes="(max-width: 1200px) 100vw, 1200px"><SCRIPT type="text/x">"<img src=\'/p.jpg\'>"</SCRIPT>',
+		pg_img_responsive_html('<script src="/a.js"></script><img src="/p.jpg"><SCRIPT type="text/x">"<img src=\'/p.jpg\'>"</SCRIPT>', $resolve),
+		'an image between scripts');
+}
+
 function test_img_responsive_html_quotes_inside_values()
 {
 	$resolve = function ($src) {

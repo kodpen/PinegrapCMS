@@ -610,7 +610,10 @@ function optimize_this_image($file_path)
  * under the site's path ("/photo.jpg", "/site/photo.jpg"), and the same as a
  * full address on one of this site's host names. A file has no folder in its
  * address, so a second path segment is somewhere else. A query string is
- * allowed (a cache buster), a fragment is ignored.
+ * allowed (a cache buster), a fragment is ignored. An address whose query
+ * asks for a derivative (w or f, get_file.php) is that copy, not the file:
+ * the file's widths would make a picture chosen at 480 px as wide as the
+ * window.
  *
  * @param string $src   the address as the node holds it
  * @param string $path  the site's path, PATH ('/' or '/site/')
@@ -635,6 +638,10 @@ function pg_img_local_file_name($src, $path, $hosts)
 
     $question = strpos($src, '?');
     $address = ($question !== false) ? substr($src, 0, $question) : $src;
+
+    if (($question !== false) && preg_match('/(?:^|&|&amp;)(?:w|f)=/i', substr($src, $question + 1))) {
+        return '';
+    }
 
     $path = '/' . trim((string) $path, '/') . '/';
     $path = ($path === '//') ? '/' : $path;
@@ -799,18 +806,26 @@ function pg_img_responsive_sets($src, $source_width, $source_extension, $formats
  * a CSS width it is 300 px wide, without a height 150 px tall, so auto is
  * never used there.
  *
+ * A pixel width on an image that shrinks to its box (pg_img_shrinks():
+ * img-fluid, the Image element's default) is drawn at most that wide and
+ * at most as wide as the window: a phone draws it at the column's width,
+ * and "Npx" alone sent it the file for N px at its pixel density.
+ *
  * @param string $width         the node's width ('48', '48px', '50%', '')
  * @param int    $natural_width the file's displayed width
  * @param bool   $auto          lazy, its CSS width fills its box, and its
  *                              height is given
+ * @param bool   $shrinks       its CSS max-width is its box (pg_img_shrinks())
  * @return string
  */
-function pg_img_sizes($width, $natural_width, $auto = false)
+function pg_img_sizes($width, $natural_width, $auto = false, $shrinks = false)
 {
     $width = trim((string) $width);
 
     if (preg_match('/^([0-9]{1,5})(?:px)?$/i', $width, $match) && ((int) $match[1] > 0)) {
-        return ((int) $match[1]) . 'px';
+        $pixels = (int) $match[1];
+
+        return $shrinks ? '(max-width: ' . $pixels . 'px) 100vw, ' . $pixels . 'px' : $pixels . 'px';
     }
 
     $natural_width = (int) $natural_width;
@@ -931,6 +946,19 @@ function pg_img_fallback_handler($responsive)
 
 
 /**
+ * Whether an image's classes keep it no wider than its box: Bootstrap's
+ * img-fluid and img-thumbnail (max-width: 100%) and mw-100.
+ *
+ * @param string $class the class attribute
+ * @return bool
+ */
+function pg_img_shrinks($class)
+{
+    return (bool) preg_match('/(?:^|\s)(?:img-fluid|img-thumbnail|mw-100)(?:\s|$)/', (string) $class);
+}
+
+
+/**
  * Whether an image's classes give it a CSS width that fills its box:
  * Bootstrap's w-100 and the card image classes (width: 100%). img-fluid is
  * only a max-width, and the image's own size still decides below it.
@@ -954,15 +982,19 @@ function pg_img_fills_width($class)
  * contain: size and contain-intrinsic-size 300px 150px (both !important),
  * so the file's own size and ratio are ignored and an image with no height
  * of its own is drawn 150 px tall. Heights from a stylesheet are not seen.
+ * Bootstrap's img-fluid and img-thumbnail set height: auto, which outranks
+ * the height attribute (a presentational hint), so with one of them in the
+ * tag's class only an inline style gives a height.
  *
- * @param string $tag the <img> tag
+ * @param string $tag the <img> tag, with its class
  * @return bool
  */
 function pg_img_height_given($tag)
 {
     $tag = (string) $tag;
+    $auto_height = (bool) preg_match('/(?:^|\s)(?:img-fluid|img-thumbnail)(?:\s|$)/', pg_img_tag_attr($tag, 'class'));
 
-    if (preg_match('/^[0-9]+$/', trim(pg_img_tag_attr($tag, 'height'))) && ((int) pg_img_tag_attr($tag, 'height') > 0)) {
+    if (!$auto_height && preg_match('/^[0-9]+$/', trim(pg_img_tag_attr($tag, 'height'))) && ((int) pg_img_tag_attr($tag, 'height') > 0)) {
         return true;
     }
 
@@ -1409,7 +1441,10 @@ function pg_img_tag_quotes_closed($tag)
  * keeps everything it has and gains two attributes; no <picture> is put
  * around it, because scripts swap these images (the variant chooser) and
  * CSS may expect the <img> where it is. An <img> that already has a srcset,
- * a ^^token^^ or an address elsewhere is left as it is.
+ * a ^^token^^ or an address elsewhere is left as it is, and so is one in the
+ * text of a script, a style, a textarea or a comment (a custom HTML block's
+ * script building markup in a double-quoted string): that text is no markup,
+ * and a quoted srcset written into it ends the string.
  *
  * @param string   $html
  * @param callable $resolve address => sets or null; pg_img_responsive()
@@ -1417,27 +1452,29 @@ function pg_img_tag_quotes_closed($tag)
  */
 function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
 {
-    if (!is_string($html) || (stripos($html, '<img') === false) || !preg_match_all('~<img\b[^>]*>~i', $html, $tags)) {
+    $pattern = '~<script\b.*?</script\s*>|<style\b.*?</style\s*>|<textarea\b.*?</textarea\s*>|<!--.*?-->|<img\b[^>]*>~is';
+
+    if (!is_string($html) || (stripos($html, '<img') === false) || !preg_match_all($pattern, $html, $tags)) {
         return $html;
     }
 
     $srcs = array();
 
     foreach ($tags[0] as $tag) {
-        if (!preg_match('~\ssrcset\s*=~i', $tag)) {
+        if ((strncasecmp($tag, '<img', 4) === 0) && !preg_match('~\ssrcset\s*=~i', $tag)) {
             $srcs[] = pg_img_tag_attr($tag, 'src');
         }
     }
 
     pg_img_prefetch($srcs);
 
-    return preg_replace_callback('~<img\b[^>]*>~i', function ($match) use ($resolve) {
+    $out = preg_replace_callback($pattern, function ($match) use ($resolve) {
 
         $tag = $match[0];
 
-        // Already described, or a tag whose > sits inside an attribute value
-        // (the match ended early): left as written.
-        if (preg_match('~\ssrcset\s*=~i', $tag) || !pg_img_tag_quotes_closed($tag)) {
+        // Not an image tag, already described, or a tag whose > sits inside
+        // an attribute value (the match ended early): left as written.
+        if ((strncasecmp($tag, '<img', 4) !== 0) || preg_match('~\ssrcset\s*=~i', $tag) || !pg_img_tag_quotes_closed($tag)) {
             return $tag;
         }
 
@@ -1451,7 +1488,7 @@ function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
 
         if (!preg_match('~\ssizes\s*=~i', $tag)) {
             $auto = (strtolower(pg_img_tag_attr($tag, 'loading')) === 'lazy') && pg_img_fills_width(pg_img_tag_attr($tag, 'class')) && pg_img_height_given($tag);
-            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), $sets['width'], $auto)) . '"';
+            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), $sets['width'], $auto, pg_img_shrinks(pg_img_tag_attr($tag, 'class')))) . '"';
         }
 
         // Before the closing > or />, keeping the space a self-closing tag
@@ -1463,6 +1500,9 @@ function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
         return $kept . $add . substr($body, strlen($kept)) . substr($tag, -$close);
 
     }, $html);
+
+    // A body past the regular expression limits is served as written.
+    return is_string($out) ? $out : $html;
 }
 
 
