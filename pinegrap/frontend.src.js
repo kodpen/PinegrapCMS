@@ -584,6 +584,26 @@ function change_quick_add_product_id(product_id)
     }
 }
 
+// The ad an address's fragment names ("#software_ad_<id>" without its #),
+// when it is one of the region's menu links (hrefs); '' for any other
+// fragment, which belongs to the page itself (#contact, #/route).
+function software_ad_region_hash_ad(hash, hrefs)
+{
+    hash = String(hash || '');
+
+    if (!/^#software_ad_[0-9]+$/.test(hash)) {
+        return '';
+    }
+
+    for (var i = 0; i < hrefs.length; i++) {
+        if (hrefs[i] === hash) {
+            return hash.substr(1);
+        }
+    }
+
+    return '';
+}
+
 // this function initializes a dynamic ad region and starts the animation
 function software_initialize_dynamic_ad_region(ad_region_name, transition_type, transition_duration, slideshow, slideshow_interval, slideshow_continuous)
 {
@@ -601,6 +621,12 @@ function software_initialize_dynamic_ad_region(ad_region_name, transition_type, 
         
         // get the items container element and apply the hidden overflow in order to remove scrollbars
         var items_container_element = software_$('#software_ad_region_' + ad_region_name + ' .items_container').css('overflow', 'hidden');
+
+        // The ad the address opens on, when its fragment names one of this
+        // region's ads; '' opens on the first.
+        var hash_ad_id = software_ad_region_hash_ad(window.location.hash, software_$('#software_ad_region_' + ad_region_name + ' .menu a').map(function () {
+            return this.getAttribute('href');
+        }).get());
         
         // get the menu item link element that has this target, select the menu item and it's corresponding ad
         function trigger(data) {
@@ -653,8 +679,8 @@ function software_initialize_dynamic_ad_region(ad_region_name, transition_type, 
             });
 
             // if there is a bookmark in the location, then select the corresponding menu item
-            if (window.location.hash) {
-                trigger({ id : window.location.hash.substr(1) });
+            if (hash_ad_id) {
+                trigger({ id : hash_ad_id });
                 
             // else there is not a bookmark in the location, so select the first menu item
             } else {
@@ -810,9 +836,9 @@ function software_initialize_dynamic_ad_region(ad_region_name, transition_type, 
             });
             
             // if there is a bookmark in the location, then unhide it's ad and select the corresponding menu item
-            if (window.location.hash) {
+            if (hash_ad_id) {
                 // set the corresponding ad to be visable
-                software_$('#software_ad_region_' + ad_region_name + ' .items_container #' + window.location.hash.substr(1)).css({
+                software_$('#software_ad_region_' + ad_region_name + ' .items_container #' + hash_ad_id).css({
                     'filter:alpha' : '(opacity=1)',
                     '-moz-opacity' : '1',
                     '-khtml-opacity' : '1',
@@ -820,7 +846,7 @@ function software_initialize_dynamic_ad_region(ad_region_name, transition_type, 
                 });
                 
                 // trigger the change to update the menu
-                trigger({ id : window.location.hash.substr(1) });
+                trigger({ id : hash_ad_id });
                 
             // else there is not a bookmark in the location, so unhide the first ad and select the first menu item
             } else {
@@ -924,25 +950,6 @@ function software_fade_ads(selected_menu_item, ad_region_name, transition_durati
         opacity: 1
     }, transition_duration, function () {
         software_$('#software_ad_region_' + ad_region_name + ' .items_container #' + selected_ad_id).css('z-index', '1');
-        
-        // if the browser is IE 7 or IE 8
-        // and if there is no background color or background image set (which is another fix for this issue),
-        // then remove filter in order to workaround IE jagged text bug
-        // setting a background color or image if possible is better
-        // because it removes the jagged text, even during the transition,
-        // so that is why we don't want to interfere with it
-        if (
-            (software_$.browser.msie == true)
-            &&
-            (
-                (parseInt(software_$.browser.version, 10) == 7)
-                || (parseInt(software_$.browser.version, 10) == 8)
-            )
-            && (software_$(this).css('background-color') == 'transparent')
-            && (software_$(this).css('background-image') == 'none')
-        ) {
-            software_$(this).css('filter','');
-        }
     });
 
     // If caption exists for new ad then fade it in.
@@ -3004,7 +3011,7 @@ var software = {
 
             // Loop through all the menu items in order to add click handler to ones
             // that contain a submenu.
-            software_$('#software_menu_' + name + ' li:has(ul) > a').click(function(e) {
+            software_$('#software_menu_' + name + ' li:has(ul) > a:not(.software_pinegrap_inline_edit_button)').click(function(e) {
                 // Disable link in case menu item has a link to another page,
                 // because this menu item has a sub menu that needs to be shown when clicked.
                 e.preventDefault();
