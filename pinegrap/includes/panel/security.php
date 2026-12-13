@@ -10,6 +10,10 @@
  *   maintenance_scan_fix   Fix the selected: runs the fix of each ticked
  *                          line, a few seconds a request; what it did not
  *                          reach is answered "Not run yet" and sent again.
+ *   clean_up_list          Clean Up's list, read when a door opens it.
+ *   clean_up_run           Clean Up's delete; answers what went, the paths
+ *                          that stay, the list read again and the pane's
+ *                          head and rows.
  *   security_scan_step     The Security Scan alone, a few seconds a request.
  *   security_scan_act      Quarantine, Restore, Ignore, Reopen or Turn it off
  *                          on one finding; answers with the pane's head and
@@ -211,5 +215,79 @@ function pg_panel_maintenance_scan_fix($request, $action)
         'head'      => $view['head'],
         'list'      => $view['list'],
         'faces'     => $view['faces'],
+    );
+}
+
+function pg_panel_clean_up_list($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    $user = pg_panel_security_scan_user();
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+
+    // The walk of the software folder must not hold the operator's session.
+    session_write_close();
+
+    return pg_clean_up_list_answer(pg_clean_up_read());
+}
+
+function pg_panel_clean_up_run($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    $user = pg_panel_security_scan_user();
+
+    // A delete changes files and records: a GET changes nothing.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_fix.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
+
+    session_write_close();
+
+    // Never while a scan writes its state or a Fix the selected runs: wait
+    // as long as one of their rounds, then say so.
+    if ((int) db_value("SELECT GET_LOCK('pg_maintenance_scan', " . (PG_MAINTENANCE_SCAN_FIX_SECONDS + 2) . ")") !== 1) {
+        return array('status' => 'success', 'busy' => true, 'ok' => false, 'message' => lang('A scan is running. Try again in a moment.'), 'warning' => '');
+    }
+
+    $said = pg_clean_up_run_answer(pg_clean_up_delete());
+
+    // With no retired place left the Problems line is settled at once.
+    if (!pg_maintenance_scan_clean_up_present()) {
+        $state = pg_maintenance_scan_state(json_decode((string) db_value("SELECT value FROM config_text WHERE name = '" . e(PG_MAINTENANCE_SCAN_STATE) . "'"), true));
+        pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode(pg_maintenance_scan_fix_state_after($state, array('tool:clean_up'))));
+    }
+
+    db_value("SELECT RELEASE_LOCK('pg_maintenance_scan')");
+
+    pg_system_status_forget();
+
+    $view = pg_maintenance_scan_view((int) $user['role']);
+    $list = pg_clean_up_list_answer(pg_clean_up_read());
+    $tools = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(pg_maintenance_tools_facts(), (int) $user['role']));
+
+    return array(
+        'status'   => 'success',
+        'busy'     => false,
+        'ok'       => $said['ok'],
+        'message'  => $said['message'],
+        'warning'  => $said['warning'],
+        'html'     => $list['html'],
+        'head'     => $view['head'],
+        'problems' => $view['problems'],
+        'faces'    => $view['faces'] + array('tools' => pg_maintenance_fold_tools($tools)),
     );
 }

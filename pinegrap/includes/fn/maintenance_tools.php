@@ -73,7 +73,9 @@ function pg_maintenance_tools_facts($status = null)
         'storage'        => (isset($status['storage']) && is_array($status['storage'])) ? $status['storage'] : array(),
         'image_formats'  => $image_formats,
         'software_dir'   => SOFTWARE_DIRECTORY,
-        'clean_up_href'  => PATH . SOFTWARE_DIRECTORY . '/clean_up.php',
+        // The Tools row of the Maintenance scan, where Clean Up opens its
+        // list in place; the old dashboard's widget links there.
+        'clean_up_href'  => PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_link('maintenance_scan', 'pgset-tools'),
     );
 }
 
@@ -106,7 +108,8 @@ function pg_maintenance_tool_job($action, $icon, $label, $busy, $failed, $confir
  * (ok, info, warn, fail), icon, color, name, note, hint, detail (a list of
  * rows: label and value, label/state/when of a check, or text alone),
  * action (null, a job of pg_maintenance_tool_job(), a link: kind link, href,
- * label; or kind push for the browser's notification switch).
+ * label; kind list, Clean Up's list opened in place, href its row for the
+ * widget; or kind push for the browser's notification switch).
  *
  * @param array $facts pg_maintenance_tools_facts()
  * @param int   $role  the user's role, 0 administrator ... 3 basic user
@@ -309,8 +312,9 @@ function pg_maintenance_tools_list($facts, $role)
         );
     }
 
-    // Clean-up lists what it found and waits for a second press on its own
-    // screen, so this line asks nothing.
+    // Clean Up opens its list under its line (includes/fn/clean_up.php) and
+    // waits for a second press there; the list is read on the click. Its
+    // actions answer a manager, so below that the line has no button.
     $lines[] = array(
         'key'    => 'clean_up',
         'tool'   => true,
@@ -322,7 +326,7 @@ function pg_maintenance_tools_list($facts, $role)
         'note'   => lang('Obsolete files'),
         'hint'   => lang('Tool to remove obsolete files and folders inside the software folder.'),
         'detail' => array(),
-        'action' => array('kind' => 'link', 'href' => $facts['clean_up_href'], 'label' => lang('Go')),
+        'action' => ($role <= 2) ? array('kind' => 'list', 'href' => $facts['clean_up_href'], 'label' => lang('Show the list')) : null,
     );
 
     // Stable sort by rank: usort() is stable only from PHP 8.0, so the
@@ -511,10 +515,12 @@ function pg_maintenance_tools_widget_html($lines)
                     <div class="pg-job-panel pg-job-result d-none" id="' . h($a['action']) . '_result">
                         <div class="pg-job-panel-row"><span id="' . h($a['action']) . '_message"></span></div>
                     </div>';
-        } elseif (is_array($a) && ($a['kind'] === 'link')) {
+        } elseif (is_array($a) && (($a['kind'] === 'link') || ($a['kind'] === 'list'))) {
+            // A list opens in place in the Maintenance scan: the widget
+            // goes to its row.
             $action = '
                 <a href="' . h($a['href']) . '" class="pg-job-btn">
-                    <span>' . h($a['label']) . '</span><i class="bi bi-arrow-right"></i>
+                    <span>' . h(($a['kind'] === 'list') ? lang('Go') : $a['label']) . '</span><i class="bi bi-arrow-right"></i>
                 </a>';
         }
 
@@ -622,6 +628,11 @@ function pg_maintenance_tools_row_html($tools)
                             <div class="pg-text-2 mt-2 d-none" id="' . h($id) . '_result" role="status"><span id="' . h($id) . '_message"></span></div>';
         } elseif (is_array($a) && ($a['kind'] === 'link')) {
             $button = '<a href="' . h($a['href']) . '" class="pg-button pg-button-ghost pg-button-sm">' . h($a['label']) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>';
+        } elseif (is_array($a) && ($a['kind'] === 'list')) {
+            // Clean Up: the list opens in the box under the line.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+            $button = pg_clean_up_open_button('pgset_clean_up_box');
+            $result = pg_clean_up_box_html('pgset_clean_up_box');
         } elseif (is_array($a) && ($a['kind'] === 'push')) {
             // Hidden until the panel's script knows what this browser says.
             $attrs = ' class="d-none pg-push-row"';

@@ -3062,7 +3062,6 @@
     "experiment \"{var:1}\" on page {var:2}: {var:3}": "Experiment „{var:1}“ auf Seite {var:2}: {var:3}",
     "experiment \"{var:1}\" was set up on page {var:2}": "Experiment „{var:1}“ wurde auf Seite {var:2} eingerichtet",
     "expired": "abgelaufen",
-    "expired record{suffix}": "abgelaufene(r) Datensatz/Datensätze",
     "explore": "entdecken",
     "export": "Export",
     "export, markdown, attachments": "Export, Markdown, Anhänge",

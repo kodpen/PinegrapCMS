@@ -1,0 +1,301 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Clean Up in place, in Site Settings > Maintenance scan: what the tool
+ * deletes, read from the disk when a person opens the list, the list's
+ * markup (one function for both doors: the Clean Up line of the Tools row
+ * and the Problems row's "retired items" line), and the delete itself, run
+ * by api.php clean_up_run and by Fix the selected.
+ *
+ * What may be deleted is not decided here: the retired places are
+ * pg_clean_up_file_list(), the data/temp sweep leaves pg_clean_up_temp_keep(),
+ * and each path goes through pg_clean_up_delete_path() (includes/fn/files.php).
+ *
+ * pg_clean_up_list_answer(), pg_clean_up_list_html(), pg_clean_up_run_answer()
+ * and pg_clean_up_open_button() are pure but for lang() and h().
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Everything the tool would delete now. Paths are relative to the software
+ * folder: the retired places that exist, every name in data/temp but the
+ * kept ones, and the files in the file library's folder that have no files
+ * row (left there by FTP or an unpacked archive). The expired payment state
+ * rows are counted while e-commerce is on.
+ *
+ * Everything the software drops in data/temp is a cache or a scratch file
+ * written again when it is needed, so the sweep reads the directory instead
+ * of naming its files; .htaccess keeps the directory unreachable from the
+ * web, and the records nothing writes again as the same file are kept by
+ * pg_clean_up_temp_keep() with the reason for each.
+ *
+ * @return array items (list of path, folder, orphan), records (int, or null
+ *               with e-commerce off)
+ */
+function pg_clean_up_read()
+{
+    $root = rtrim(PG_FUNCTIONS_DIR, '/\\') . '/';
+    $items = array();
+
+    // Orphans first, as the old screen listed them. A failed query ends the
+    // request (pg_db_run()), so an unread files table never makes every
+    // file of the library an orphan.
+    $known = db_values("SELECT name FROM files");
+    $on_disk = array();
+
+    foreach ((array) glob(FILE_DIRECTORY_PATH . '/*.*') as $directory_file) {
+        $on_disk[] = basename($directory_file);
+    }
+
+    foreach (array_diff($on_disk, $known) as $orphan) {
+        $items[] = array('path' => 'data/files/' . $orphan, 'folder' => false, 'orphan' => true);
+    }
+
+    foreach (pg_clean_up_file_list() as $place) {
+        if (file_exists($root . $place)) {
+            $items[] = array('path' => $place, 'folder' => is_dir($root . $place), 'orphan' => false);
+        }
+    }
+
+    $temp = 'data/temp';
+
+    if (is_dir($root . $temp)) {
+        foreach (array_diff((array) @scandir($root . $temp), pg_clean_up_temp_keep()) as $name) {
+            $items[] = array('path' => $temp . '/' . $name, 'folder' => is_dir($root . $temp . '/' . $name), 'orphan' => false);
+        }
+    }
+
+    $records = null;
+
+    if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+        $records = (int) db_value("SELECT COUNT(*) FROM iyzipay_3ds_state WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)");
+    }
+
+    return array('items' => $items, 'records' => $records);
+}
+
+/**
+ * The answer of api.php clean_up_list, from what pg_clean_up_read() found:
+ * the counts and the list's markup.
+ *
+ * @param array $read pg_clean_up_read()
+ * @return array status, folders, files, records, count, empty, html
+ */
+function pg_clean_up_list_answer(array $read)
+{
+    $folders = 0;
+    $files = 0;
+
+    foreach ($read['items'] as $item) {
+        if (!empty($item['folder'])) {
+            $folders++;
+        } else {
+            $files++;
+        }
+    }
+
+    $records = ($read['records'] === null) ? null : max(0, (int) $read['records']);
+    $count = $folders + $files + ($records ? 1 : 0);
+
+    $answer = array(
+        'status'  => 'success',
+        'folders' => $folders,
+        'files'   => $files,
+        'records' => $records,
+        'count'   => $count,
+        'empty'   => ($count === 0),
+    );
+    $answer['html'] = pg_clean_up_list_html($read['items'], $answer);
+
+    return $answer;
+}
+
+/**
+ * The list opened under a door: "To be deleted" with the count, the items
+ * one a row (pg_clean_up_list_row(), which prints the name as text) in a box
+ * that scrolls past about ten rows, then the counts with "cannot be undone"
+ * on the left and the danger button on the right, which asks first with the
+ * count. Empty: "Nothing to clean up." Copied from the Design examples'
+ * inner card and its list rows.
+ *
+ * @param array[] $items  pg_clean_up_read() items
+ * @param array   $counts folders, files, records, count
+ * @return string HTML
+ */
+function pg_clean_up_list_html(array $items, array $counts)
+{
+    if ((int) $counts['count'] === 0) {
+        return '
+                <div class="pg-card-inner mt-3" data-pg-clean-up-list>
+                    <p class="pg-text-2 mb-0">' . h(lang('Nothing to clean up.')) . '</p>
+                </div>';
+    }
+
+    $rows = '';
+
+    foreach ($items as $item) {
+        $rows .= pg_clean_up_list_row(!empty($item['folder']) ? 'folder' : 'insert_drive_file', (string) $item['path']);
+    }
+
+    if (!empty($counts['records'])) {
+        $rows .= pg_clean_up_list_row('storage', 'iyzipay_3ds_state — ' . lang(array('string' => '{var:1} expired payment records', 'vars' => (int) $counts['records'])));
+    }
+
+    $parts = array();
+
+    if ((int) $counts['files'] > 0) {
+        $parts[] = ((int) $counts['files'] === 1) ? lang('1 file') : lang(array('string' => '{var:1} files', 'vars' => pg_format_number((int) $counts['files'], 0)));
+    }
+
+    if ((int) $counts['folders'] > 0) {
+        $parts[] = ((int) $counts['folders'] === 1) ? lang('1 folder') : lang(array('string' => '{var:1} folders', 'vars' => pg_format_number((int) $counts['folders'], 0)));
+    }
+
+    if (!empty($counts['records'])) {
+        $parts[] = lang(array('string' => '{var:1} expired payment records', 'vars' => pg_format_number((int) $counts['records'], 0)));
+    }
+
+    $count = (int) $counts['count'];
+    $label = ($count === 1) ? lang('Delete 1 item') : lang(array('string' => 'Delete {var:1} items', 'vars' => pg_format_number($count, 0)));
+    $confirm = lang(array('string' => 'Permanently delete everything listed ({var:1})? This cannot be undone.', 'vars' => $count));
+
+    return '
+                <div class="pg-card-inner mt-3" data-pg-clean-up-list>
+                    <div class="d-flex align-items-baseline justify-content-between gap-3 mb-2"><span class="pg-field-label">' . h(lang('To be deleted')) . '</span><span class="pg-text-meta">' . h(implode(', ', $parts)) . '</span></div>
+                    <div class="pg-clean-up-box">
+                        <ul class="list-group bg-reset font-monospace text-break mb-0">' . $rows . '
+                        </ul>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-3">
+                        <span class="pg-text-meta">' . h(implode(', ', $parts) . ' · ' . lang('cannot be undone')) . '</span>
+                        <button type="button" class="pg-button pg-button-danger pg-button-sm no-submit" data-pg-clean-up-run data-confirm-content="' . h($confirm) . '"><i class="bi bi-trash3" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>
+                    </div>
+                    <div class="pg-text-2 mt-3" data-pg-clean-up-said role="status" hidden></div>
+                </div>';
+}
+
+/**
+ * The button that opens the list under its door, with the box it fills. The
+ * list is read on the click, never with the pane: the walk of the software
+ * folder can be long. The words the client swaps sit on the button.
+ *
+ * @param string $box the id of the box under the door
+ * @return string HTML
+ */
+function pg_clean_up_open_button($box)
+{
+    return '<button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-clean-up-open="' . h($box) . '" aria-expanded="false" aria-controls="' . h($box) . '"'
+        . ' data-pg-open-label="' . h(lang('Show the list')) . '" data-pg-close-label="' . h(lang('Hide the list')) . '"'
+        . ' data-pg-reading="' . h(lang('Reading the files')) . '" data-pg-read-failed="' . h(lang('The files could not be read.')) . '" data-pg-try-again="' . h(lang('Try again')) . '">'
+        . '<span class="pg-btn-label">' . h(lang('Show the list')) . '</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>';
+}
+
+/**
+ * The box a door's list opens in, empty until the click.
+ *
+ * @param string $box its id
+ * @return string HTML
+ */
+function pg_clean_up_box_html($box)
+{
+    return '
+                <div id="' . h($box) . '" data-pg-clean-up-box hidden></div>';
+}
+
+/**
+ * Delete what pg_clean_up_read() lists. A path still there afterwards (no
+ * right, held open) is named in failed and never counted or logged as
+ * deleted. A Figma import's work file left in data/temp is stopped first,
+ * as "Stop" in the New design window stops it: the pictures it fetched and
+ * the shared rows it made go with it.
+ *
+ * @return array folders, files (payment records counted with the files),
+ *               deleted (names), failed (names)
+ */
+function pg_clean_up_delete()
+{
+    $read = pg_clean_up_read();
+    $root = rtrim(PG_FUNCTIONS_DIR, '/\\') . '/';
+    $result = array('folders' => 0, 'files' => 0, 'deleted' => array(), 'failed' => array());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php');
+
+    foreach ($read['items'] as $item) {
+        $path = $root . $item['path'];
+
+        if ((dirname($item['path']) === 'data/temp') && pg_figma_is_work_file(basename($item['path']))) {
+            pg_figma_import_stop_path($path);
+
+            if (!file_exists($path)) {
+                $result['files']++;
+                $result['deleted'][] = $item['path'];
+                continue;
+            }
+        }
+
+        // Read again right before: a concurrent request may have taken it.
+        if (!file_exists($path) && !is_link($path)) {
+            continue;
+        }
+
+        if (!pg_clean_up_delete_path($path)) {
+            $result['failed'][] = $item['path'];
+        } else {
+            $result[$item['folder'] ? 'folders' : 'files']++;
+            $result['deleted'][] = $item['path'];
+        }
+    }
+
+    if ($read['records'] !== null) {
+        db_q("DELETE FROM iyzipay_3ds_state WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)");
+        $records = (int) mysqli_affected_rows(db::$con);
+
+        if ($records > 0) {
+            $result['files'] += $records;
+            $result['deleted'][] = 'iyzipay_3ds_state (' . lang(array('string' => '{var:1} expired payment records', 'vars' => $records)) . ')';
+        }
+    }
+
+    if ($result['deleted']) {
+        log_activity(pg_clean_up_count_text('{var:1}{suffix:1}{var:2}{var:3}{suffix:2} that deleted with clean up tool. [{var:4}]', $result['folders'], $result['files'], array(implode(', ', $result['deleted']))), $_SESSION['sessionusername'] ?? '');
+    }
+
+    if ($result['failed']) {
+        log_activity(lang(array('string' => 'The clean up tool could not delete: {var:1}', 'vars' => implode(', ', $result['failed']))), $_SESSION['sessionusername'] ?? '');
+    }
+
+    return $result;
+}
+
+/**
+ * What a delete says: the counts sentence, or "Nothing to clean up." when
+ * the list had emptied (a second tab, another run); and a warning naming
+ * each path that stays.
+ *
+ * @param array $result pg_clean_up_delete()
+ * @return array ok (nothing stays), message, warning ('' for none)
+ */
+function pg_clean_up_run_answer(array $result)
+{
+    $message = pg_clean_up_count_text('{var:1}{suffix:1}{var:2}{var:3}{suffix:2} that deleted.', $result['folders'], $result['files']);
+    $warning = '';
+
+    if ($result['failed']) {
+        $warning = lang(array('string' => 'These could not be deleted (the web server may not remove them, or they are in use): {var:1}', 'vars' => implode(', ', $result['failed'])));
+    }
+
+    if (($message === '') && ($warning === '')) {
+        $message = lang('Nothing to clean up.');
+    }
+
+    return array('ok' => !$result['failed'], 'message' => trim($message), 'warning' => $warning);
+}

@@ -125,7 +125,7 @@ function test_settings_system_tools_palette_lists_missing_tools()
 
 	pg_assert_contains('/pinegrap/system_tools.php', implode(' ', $urls), 'the screen itself is listed');
 
-	foreach (array('api_settings.php', 'database_engine.php', 'mail_queue.php', 'clean_up.php', 'view_sessions.php', 'view_audit_log.php') as $script) {
+	foreach (array('api_settings.php', 'database_engine.php', 'mail_queue.php', 'settings_maintenance_scan.php#pgset-tools', 'view_sessions.php', 'view_audit_log.php') as $script) {
 		pg_assert_true(in_array('/pinegrap/' . $script, $urls, true), $script . ' is listed');
 	}
 

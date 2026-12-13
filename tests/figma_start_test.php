@@ -257,6 +257,6 @@ function test_figma_abandoned_start_stops()
 	pg_assert_true(substr_count($js, 'abandon(s)') >= 3, 'close, a failed finish and Back abandon the import');
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php');
 	pg_assert_contains('pg_figma_stop_targets(', $php);
-	$sweep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/clean_up.php');
+	$sweep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
 	pg_assert_contains('pg_figma_import_stop_path(', $sweep, 'the sweep stops a work file before removing it');
 }

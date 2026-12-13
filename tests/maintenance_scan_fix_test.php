@@ -4,10 +4,10 @@
  *
  * Fix the selected in the Maintenance scan (includes/fn/maintenance_scan_fix.php):
  * the plan of one run (safe fixes first, then the ones that ask; an id that is
- * gone, of kind none, above the person's role, Clean Up before its step, a
- * server settings file and an Ignore without its note refused, each with its
- * reason), the boxes and the bar of the Problems row, the confirm's effects,
- * the run's result line and the api.php action's gate.
+ * gone, of kind none, above the person's role, a server settings file and
+ * an Ignore without its note refused, each with its reason), the boxes and
+ * the bar of the Problems row, the confirm's effects, the run's result line
+ * and the api.php action's gate.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -111,11 +111,12 @@ function test_maintenance_scan_fix_plan_answers_settled_for_a_gone_id()
 	pg_assert_same(array('check:CA Certificate Bundle' => 'settled', 'security:file_php_unknown:gone.php' => 'settled'), $plan['refused'], 'already settled, no error');
 }
 
-function test_maintenance_scan_fix_plan_waits_for_clean_up()
+function test_maintenance_scan_fix_plan_runs_clean_up()
 {
 	$plan = pg_maintenance_scan_fix_plan(array('tool:clean_up'), maintenance_scan_fix_test_lines(), 0, '');
 
-	pg_assert_same(array('tool:clean_up' => 'clean_up'), $plan['refused'], 'Clean Up has no box yet');
+	pg_assert_same(array('tool:clean_up'), $plan['run'], 'Clean Up\'s delete runs');
+	pg_assert_same(array(), $plan['refused'], 'nothing refused');
 }
 
 function test_maintenance_scan_fix_plan_never_quarantines_a_server_config()
@@ -180,7 +181,7 @@ function test_maintenance_scan_fix_boxes_on_the_rows()
 	pg_assert_contains('data-pg-mscan-tick="security:file_php_unknown:shell.php" data-pg-mscan-kind="asks">', $html, 'asks unticked');
 	pg_assert_false(strpos($html, 'data-pg-mscan-tick="check:PHP Version"') !== false, 'none has no box');
 	pg_assert_false(strpos($html, 'data-pg-mscan-tick="check:Web Server Rules"') !== false, 'above the role has no box');
-	pg_assert_false(strpos($html, 'data-pg-mscan-tick="tool:clean_up"') !== false, 'Clean Up waits for its step');
+	pg_assert_contains('data-pg-mscan-tick="tool:clean_up" data-pg-mscan-kind="asks">', $html, 'Clean Up asks: unticked');
 
 	// The bar: the count, the two links, the button with its number.
 	pg_assert_contains('id="pg_mscan_count"', $html, 'the count');

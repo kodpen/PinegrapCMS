@@ -590,7 +590,7 @@ function pg_panel_search_tool_actions($groups, $base_url, $actions)
 
         foreach ($group['items'] as $item) {
 
-            $script = strtok($item['url'], '?');
+            $script = strtok($item['url'], '?#');
             $url = isset($item['confirm']) ? $screen_url : $base_url . '/' . $item['url'];
 
             if (isset($listed[$url]) && !isset($item['confirm'])) {

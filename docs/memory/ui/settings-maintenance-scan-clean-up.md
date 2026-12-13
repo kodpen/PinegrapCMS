@@ -1,6 +1,7 @@
 ---
 name: settings-maintenance-scan-clean-up
 description: Clean Up in place in Site Settings › Maintenance scan: two doors to one list, read on the click, api.php clean_up_list / clean_up_run, the warning for a path that stays, clean_up.php as a redirect
+module: clean_up
 ---
 
 ## Where is Clean Up now?

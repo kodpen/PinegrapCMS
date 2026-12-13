@@ -406,8 +406,8 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
         $under = $own['note'];
     }
 
-    // The tick box: safe ticked, asks unticked; kind none, a fix above the
-    // role and Clean Up's delete (not run from here yet) have a dash.
+    // The tick box: safe ticked, asks unticked; kind none and a fix above
+    // the role have a dash.
     $tickable = pg_maintenance_scan_tickable($line);
 
     if ($line['fix']['kind'] === 'none') {
@@ -417,9 +417,14 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
     } elseif ($tickable) {
         $text .= '
                     <div class="pg-list-row-text" data-pg-mscan-says>' . h($line['fix']['sentence']) . '</div>';
-    } elseif ($line['fix']['action'] === 'clean_up') {
-        $text .= '
-                    <div class="pg-list-row-text">' . h(lang('Clean Up deletes these from its own list.')) . '</div>';
+    }
+
+    // Clean Up opens the same list as its line in the Tools row, under
+    // this line, read on the click (includes/fn/clean_up.php).
+    if ($tickable && ($line['fix']['action'] === 'clean_up')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up.php');
+        $actions .= pg_clean_up_open_button('pg_mscan_clean_up_box');
+        $under .= pg_clean_up_box_html('pg_mscan_clean_up_box');
     }
 
     $title_id = 'pg_mscan_title_' . $slug;
@@ -451,15 +456,14 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
 }
 
 /**
- * Does a line carry a tick box: a safe or asking fix the person may run,
- * but Clean Up's delete, which is not run from here yet.
+ * Does a line carry a tick box: a safe or asking fix the person may run.
  *
  * @param array $line a line of pg_maintenance_scan_list() for one person
  * @return bool
  */
 function pg_maintenance_scan_tickable(array $line)
 {
-    return in_array($line['fix']['kind'], array('safe', 'asks'), true) && ($line['fix']['action'] !== 'clean_up');
+    return in_array($line['fix']['kind'], array('safe', 'asks'), true);
 }
 
 /**
