@@ -2015,8 +2015,11 @@
             var message = { mail_reply: data.reply, sender: { title: data.to }, mail_state: data.state };
             var view = {
                 channel: { id: data.channel_id, members: data.members || [] },
+                // The answer changes its row too (Sends later, the
+                // snippet): the list is read again with the pane.
                 sync: function () {
                     open(data.reply);
+                    refresh();
                 },
                 changed: function (key) {
                     h.toast(w(key), 'success');
@@ -2331,6 +2334,9 @@
                 if (current > 0) {
                     open(current);
                 }
+
+                // Its row leaves "Sends later" too.
+                refresh();
             }).catch(function (error) {
                 later.disabled = false;
                 h.fail(error);
@@ -2413,7 +2419,7 @@
                 menuPin(target);
             } else if (target.hasAttribute('data-ws-mail-new')) {
                 // The new conversation opens in the pane once sent.
-                compose(h, { sent: function (data) { open(data.conversation_id); } });
+                compose(h, { sent: function (data) { open(data.conversation_id); refresh(); } });
             } else if (target.hasAttribute('data-ws-mail-forward')) {
                 // A mail of the pane forwarded; the new conversation opens.
                 forward(h, { kind: 'mail', ids: [parseInt(target.getAttribute('data-ws-mail-forward'), 10)] }, { sent: function (data) { open(data.conversation_id); } });

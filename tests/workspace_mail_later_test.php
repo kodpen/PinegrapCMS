@@ -291,3 +291,26 @@ function test_workspace_mail_later_hold_wiring()
 	pg_assert_contains('mail_held (an e-mail', workspace_mail_later_test_source('includes/workspace/api.php'), 'named for applications');
 	pg_assert_contains("AND i.send_state = '\" . WS_MAIL_DRAFT_STATE . \"'", pg_test_function_source('ws_mail_send_file_reach'), 'a held draft\'s files can be sent again');
 }
+
+// Cancel sending and Send now change what the mail's card in the channel
+// says: every reader's screen draws it again, as Send again and the queue's
+// outcome do, or the card keeps "Sends at …" after the mail was cancelled.
+function test_workspace_mail_later_cancel_and_release_redraw_the_card()
+{
+	pg_assert_contains("ws_message_touch((int) \$item['message_id'])", pg_test_function_source('ws_mail_later_cancel'), 'Cancel sending draws the card again');
+	pg_assert_contains("ws_message_touch((int) \$item['message_id'])", pg_test_function_source('ws_mail_later_release'), 'Send now and the job draw it again');
+}
+
+// The E-mails screen's list rows say "Sends later"; after Send now, Cancel
+// sending or an answer sent from the pane the list is read again with it.
+function test_workspace_mail_later_pane_reads_the_list_again()
+{
+	$js = workspace_mail_later_test_source('assets/js/workspace_mail.js');
+	$start = strpos($js, "var later = event.target.closest('[data-ws-mail-later-send], [data-ws-mail-later-cancel]');");
+	$buttons = substr($js, $start, strpos($js, '});', strpos($js, "h.toast(h.t(now ? 'mail_later_now' : 'mail_later_cancel'), 'success');")) - $start);
+	pg_assert_contains('refresh();', $buttons, 'Send now and Cancel sending read the list again');
+
+	$tools = substr($js, strpos($js, 'function tools(data) {'), 1200);
+	pg_assert_contains("sync: function () {\n                    open(data.reply);\n                    refresh();", $tools, 'an answer sent from the pane reads the list again');
+	pg_assert_contains('compose(h, { sent: function (data) { open(data.conversation_id); refresh(); } });', $js, 'a new mail from the toolbar is a row of the list');
+}

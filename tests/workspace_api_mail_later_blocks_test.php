@@ -103,21 +103,38 @@ function test_ws_api_mail_more_routes()
 	pg_assert_same('datetime?', ws_api_mail_schema()['send_at'] ?? null, 'a mail carries its time');
 }
 
-// The time as the API takes it: a moment read in the person's zone, with
+// The time as the API takes it: the moment itself, seconds dropped, with
 // the form's limits; left out, at once.
 function test_ws_api_mail_send_at()
 {
 	$now = 1767225600;
 
-	pg_assert_same(array('ok' => true, 'error' => '', 'at' => 0), ws_api_mail_send_at(null, 'Europe/Istanbul', $now), 'left out: at once');
-	pg_assert_same(array('ok' => true, 'error' => '', 'at' => 0), ws_api_mail_send_at('', 'Europe/Istanbul', $now), 'empty: at once');
+	pg_assert_same(array('ok' => true, 'error' => '', 'at' => 0), ws_api_mail_send_at(null, $now), 'left out: at once');
+	pg_assert_same(array('ok' => true, 'error' => '', 'at' => 0), ws_api_mail_send_at('', $now), 'empty: at once');
 
-	$later = ws_api_mail_send_at($now + 7200 + 42, 'Europe/Istanbul', $now);
+	$later = ws_api_mail_send_at($now + 7200 + 42, $now);
 	pg_assert_true($later['ok'], 'two hours ahead');
 	pg_assert_same($now + 7200, $later['at'], 'the seconds dropped');
 
-	pg_assert_same('past', ws_api_mail_send_at($now + 60, 'UTC', $now)['error'], 'too soon');
-	pg_assert_same('too_far', ws_api_mail_send_at($now + ((WS_MAIL_LATER_MAX_DAYS + 1) * 86400), 'UTC', $now)['error'], 'too far');
+	pg_assert_same('past', ws_api_mail_send_at($now + 60, $now)['error'], 'too soon');
+	pg_assert_same('too_far', ws_api_mail_send_at($now + ((WS_MAIL_LATER_MAX_DAYS + 1) * 86400), $now)['error'], 'too far');
+	pg_assert_same('format', ws_api_mail_send_at('soon', $now)['error'], 'not a time');
+
+	// The moment given is the moment kept: in the hour a zone repeats when
+	// its clocks go back, the second 01:30 is not read as the first.
+	$second = gmmktime(6, 30, 0, 11, 1, 2026);
+	pg_assert_same($second, ws_api_mail_send_at($second, $second - 86400)['at'], 'the repeated hour leaves at its own time');
+}
+
+// The list's Not sent view holds the mails waiting for their time, as
+// the screen's does; its description says so.
+function test_ws_api_mail_unsent_view_names_later()
+{
+	foreach (workspace_api_mail_more_route('workspace.mail_conversations.list')['params'] as $param) {
+		if ($param['name'] === 'view') {
+			pg_assert_contains('send_state queued, later or failed', $param['description'], 'unsent names the waiting mails');
+		}
+	}
 }
 
 function test_ws_api_mail_present_send_at()

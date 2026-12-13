@@ -62,7 +62,7 @@ function ws_mail_api_routes()
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'open', 'waiting', 'closed'), 'default' => 'all', 'description' => 'open: new mail or the customer wrote again; waiting: answered, waiting for the customer; closed: closed by hand.'),
                 array('name' => 'holder', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'me', 'none'), 'default' => 'all', 'description' => 'me: held by the owner of the application; none: held by nobody.'),
                 array('name' => 'channel_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the conversations of this channel.'),
-                array('name' => 'view', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'incoming', 'sent', 'unsent'), 'default' => 'all', 'description' => 'incoming: with mail that came in; sent: with a mail that went out (send_state sent or external); unsent: with a mail waiting in the mail queue or given up on (send_state queued or failed).'),
+                array('name' => 'view', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'incoming', 'sent', 'unsent'), 'default' => 'all', 'description' => 'incoming: with mail that came in; sent: with a mail that went out (send_state sent or external); unsent: with a mail waiting in the mail queue, waiting for its Send later time or given up on (send_state queued, later or failed).'),
                 array('name' => 'box_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the conversations of this mailbox.'),
                 array('name' => 'transport', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'email', 'whatsapp', 'sms'), 'default' => 'all', 'description' => 'Only the conversations that came by e-mail, by WhatsApp or by SMS.'),
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => WS_MAIL_LIST_QUERY_MAX, 'description' => 'Words in the subject, the customer\'s name or address, or any mail\'s sender, To, Cc or text.'),
@@ -1912,25 +1912,36 @@ function ws_api_mail_send_reach()
 
 /**
  * Send later as the API takes it: left out, at once (at 0); else the moment
- * written in the person's own zone, so the form's limits hold for it
- * (ws_mail_later_parse()). Pure.
+ * itself, seconds dropped, within the form's limits (WS_MAIL_LATER_MIN to
+ * WS_MAIL_LATER_MAX_DAYS ahead). It is never written out in a time zone and
+ * read back: in the hour a zone repeats when its clocks go back, that read
+ * took the second 01:30 for the first and sent the mail an hour early. Pure.
  *
- * @param mixed  $value    send_at, a Unix time; null or '' when not sent
- * @param string $timezone the person's zone
- * @param int    $now
+ * @param mixed $value send_at, a Unix time; null or '' when not sent
+ * @param int   $now
  * @return array ok, error (format | past | too_far), at
  */
-function ws_api_mail_send_at($value, $timezone, $now)
+function ws_api_mail_send_at($value, $now)
 {
     if (($value === null) || ($value === '')) {
         return array('ok' => true, 'error' => '', 'at' => 0);
     }
 
-    if (!is_numeric($value)) {
+    if (!is_numeric($value) || ((int) $value <= 0)) {
         return array('ok' => false, 'error' => 'format', 'at' => 0);
     }
 
-    return ws_mail_later_parse(ws_mail_remind_local((int) $value, (string) $timezone), (string) $timezone, (int) $now);
+    $at = (int) $value - ((int) $value % 60);
+
+    if ($at < ((int) $now + WS_MAIL_LATER_MIN)) {
+        return array('ok' => false, 'error' => 'past', 'at' => 0);
+    }
+
+    if ($at > ((int) $now + (WS_MAIL_LATER_MAX_DAYS * 86400))) {
+        return array('ok' => false, 'error' => 'too_far', 'at' => 0);
+    }
+
+    return array('ok' => true, 'error' => '', 'at' => $at);
 }
 
 /**
@@ -1953,7 +1964,7 @@ function ws_api_mail_send_at_or_fail($viewer, $params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
-    $parsed = ws_api_mail_send_at($value, ws_mail_away_timezone((int) $viewer['id']), time());
+    $parsed = ws_api_mail_send_at($value, time());
 
     if (!$parsed['ok']) {
         api_fail_validation(ws_mail_later_error_text($parsed['error']), 'send_at');
