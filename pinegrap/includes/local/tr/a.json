@@ -7517,6 +7517,7 @@
     "Anonymised": "Anonimleştirildi",
     "Anonymous": "Anonim",
     "Anonymous voting": "Anonim oylama",
+    "Anonymous: a random installation id, no domain and no licence key. With domain: the site's Hostname goes with it. A new id is made when this changes.": "Anonim: rastgele bir kurulum kimliğiyle; alan adı ve lisans anahtarı olmadan. Alan adıyla: sitenin Hostname'i de gider. Bu seçim değişince yeni bir kimlik oluşturulur.",
     "Another Child": "Başka Bir Çocuk",
     "Another MCP server already has that alias.": "Bu takma ad başka bir MCP sunucusunda kullanılıyor.",
     "Another Paraşüt send of this order is running. Nothing was sent; wait a minute, then open the order again to see what it left.": "Bu siparişin başka bir Paraşüt gönderimi sürüyor. Hiçbir şey gönderilmedi; bir dakika bekleyin, sonra ne bıraktığını görmek için siparişi yeniden açın.",

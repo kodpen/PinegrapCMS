@@ -31,8 +31,11 @@ $maintenance_now = time();
 
 // ── Update Channel ──
 //
-// Stable or Beta as a pg-seg, the vendor check's line, the backup before an
-// update as a switch.
+// Stable or Beta as a pg-seg, the vendor check's line, the problem report's
+// question (includes/fn/problem_report_send.php), the backup before an update
+// as a switch.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
+
 $maintenance_parts['channel'] = array('html' => '
     <div id="pgset-channel" class="pg-set-card">
         <div class="card">
@@ -45,6 +48,7 @@ $maintenance_parts['channel'] = array('html' => '
                     <div class="col-12">
                         <p class="pg-text-meta fg-secondary mb-0">' . lang('License and update checks send Kodpen this site\'s Hostname, the server\'s IP address and the versions of the software, PHP, the database and the web server.') . '</p>
                     </div>'
+                    . pg_problem_report_question_html(pg_problem_report_mode(), pg_problem_report_allowed(), pg_problem_report_store_ready())
                     . ($update_backup_ready ? pg_maintenance_settings_switch('update_backup', (bool) $update_backup, lang('Back up before updating'), lang('The files an update replaces and the database go to data/backups first; the three newest are kept.')) : '') . '
                 </div>
             </div>
@@ -887,8 +891,8 @@ if ($maintenance_tools) {
 //
 // The counted summary of the site's own error records
 // (includes/fn/problem_report.php), as it would be sent, and its download;
-// the choice to send it (Off, Anonymous, With domain), saved with the pane,
-// and Send now (includes/fn/problem_report_send.php).
+// how it is sent (the choice is asked under Update Channel) and Send now
+// (includes/fn/problem_report_send.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 

@@ -553,5 +553,18 @@ function pg_privacy_transfers_live($site_country)
         $registry['google_analytics']['note'] = 'Also measures the visitors who refuse cookies, without cookies';
     }
 
-    return pg_privacy_transfers($registry, $states, $site_country);
+    $transfers = pg_privacy_transfers($registry, $states, $site_country);
+
+    // The problem report goes to Kodpen while it is on. It carries no
+    // personal data, yet is listed so the records say what is sent, how
+    // long it is kept and that no IP address is stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
+
+    $problem_report = pg_problem_report_transfer(pg_problem_report_mode());
+
+    if ($problem_report !== null) {
+        $transfers['problem_report'] = $problem_report;
+    }
+
+    return $transfers;
 }

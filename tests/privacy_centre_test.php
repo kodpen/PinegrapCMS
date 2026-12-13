@@ -89,6 +89,24 @@ function test_privacy_centre_transfer_rows_skip_no_personal_data_and_put_abroad_
 	pg_assert_same('Several countries', $many[0]['country'], 'a network of many countries');
 }
 
+// A transfer marked listed (the problem report) is shown although it carries
+// no personal data, saying so, and names no recipient of a catalogue line.
+function test_privacy_centre_lists_a_listed_transfer_without_personal_data()
+{
+	$transfers = array('problem_report' => array('name' => 'Pinegrap problem report', 'group' => 'other', 'uses' => 'x', 'country' => 'TR', 'data' => array(), 'personal' => false, 'abroad' => false, 'unknown' => false, 'listed' => true, 'note' => 'Kept 90 days'));
+	$rows = pg_privacy_centre_transfer_rows($transfers, 'privacy_centre_test_same');
+
+	pg_assert_same(1, count($rows));
+	pg_assert_same('Pinegrap problem report', $rows[0]['name']);
+	pg_assert_same('No personal data', $rows[0]['data']);
+	pg_assert_same('Kept 90 days', $rows[0]['note']);
+	pg_assert_false($rows[0]['abroad']);
+
+	foreach (pg_privacy_centre_rows(pg_privacy_inventory(), array(), $transfers, 'privacy_centre_test_same') as $row) {
+		pg_assert_same('', $row['recipients'], 'no line names it: ' . $row['table']);
+	}
+}
+
 function test_privacy_centre_record_counts_add_up_deleted_and_anonymised()
 {
 	pg_assert_same(array('deleted' => 5, 'anonymised' => 3), pg_privacy_centre_record_counts('{"token":"x","deleted":{"contacts":2,"opt_in":3},"anonymised":{"orders":3}}'), 'an erasure');

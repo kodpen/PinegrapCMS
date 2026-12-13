@@ -286,7 +286,7 @@ function test_problem_report_send_off_hosted_send_nothing()
 
 	// The card offers no choice in hosted mode.
 	$html = pg_problem_report_send_html(2, pg_problem_report_state_normalize(array()), 1000, false, true);
-	pg_assert_false(strpos($html, 'name="problem_report"') !== false, 'no choice');
+	pg_assert_false(strpos($html, 'type="radio"') !== false, 'no choice');
 	pg_assert_false(strpos($html, 'data-pg-tool') !== false, 'no Send now');
 }
 
@@ -317,22 +317,94 @@ function test_problem_report_send_install_id()
 	pg_assert_same('', pg_problem_report_state_normalize(array('install_id' => 'not hex'))['install_id']);
 }
 
-// The card: the choice opens on the stored value; Last sent and Send now
-// only while it is on.
+// The card: no choice of its own (it is asked under Update Channel), the
+// choice's state and a link to it; Last sent and Send now only while it is on.
 function test_problem_report_send_card()
 {
 	$off = pg_problem_report_send_html(0, pg_problem_report_state_normalize(array()), 1000, true, true);
-	pg_assert_contains('name="problem_report"', $off);
-	pg_assert_contains('value="0" class="visually-hidden" type="radio" id="problem_report_0" name="problem_report" checked="checked"', $off);
+	pg_assert_false(strpos($off, 'type="radio"') !== false, 'the choice is asked under Update Channel only');
+	pg_assert_contains('href="#settings/maintenance/pgset-channel"', $off);
 	pg_assert_false(strpos($off, 'data-pg-tool') !== false, 'no Send now while off');
 
 	$on = pg_problem_report_send_html(1, pg_problem_report_state_normalize(array('install_id' => str_repeat('a', 32), 'id_mode' => 1)), 1000, true, true);
+	pg_assert_contains('Anonymous', $on);
 	pg_assert_contains('data-pg-tool="problem_report_send"', $on);
 	pg_assert_contains('id="pgset_tool_problem_report_send_result"', $on);
+	pg_assert_contains('With domain', pg_problem_report_send_html(2, pg_problem_report_state_normalize(array()), 1000, true, true));
 
 	pg_assert_same('', pg_problem_report_send_html(1, pg_problem_report_state_normalize(array()), 1000, true, false), 'nothing before the upgrade');
 
 	pg_assert_same('success', pg_problem_report_send_message('sent')['status']);
 	pg_assert_same('error', pg_problem_report_send_message('hold')['status']);
 	pg_assert_same('error', pg_problem_report_send_message('failed')['status']);
+}
+
+// The question under Update Channel: off until switched on, the identity
+// opening on Anonymous; what it saves is the choice the card and the daily
+// pass read.
+function test_problem_report_question_opens_and_saves()
+{
+	pg_assert_same(array('on' => false, 'identity' => '1'), pg_problem_report_question_open(0), 'off, the identity on Anonymous');
+	pg_assert_same(array('on' => true, 'identity' => '1'), pg_problem_report_question_open(1));
+	pg_assert_same(array('on' => true, 'identity' => '2'), pg_problem_report_question_open(2));
+	pg_assert_same(array('on' => false, 'identity' => '1'), pg_problem_report_question_open('9'), 'an unknown value is off');
+
+	pg_assert_same(0, pg_problem_report_question_mode(null, '1'), 'an unticked switch posts nothing: off');
+	pg_assert_same(0, pg_problem_report_question_mode(null, '2'), 'off whatever the identity');
+	pg_assert_same(1, pg_problem_report_question_mode('1', '1'));
+	pg_assert_same(1, pg_problem_report_question_mode('1', null), 'no identity posted: anonymous');
+	pg_assert_same(1, pg_problem_report_question_mode('1', 'x'), 'an unknown identity: anonymous');
+	pg_assert_same(2, pg_problem_report_question_mode('1', '2'));
+	pg_assert_same(0, pg_problem_report_question_mode(array('1'), '2'), 'an array is no tick');
+
+	foreach (array(0, 1, 2) as $mode) {
+		$open = pg_problem_report_question_open($mode);
+		pg_assert_same($mode, pg_problem_report_question_mode($open['on'] ? '1' : null, $open['identity']), 'what it opens on saves back unchanged: ' . $mode);
+	}
+}
+
+// The question's markup: the switch, the identity on Anonymous, the marker
+// the save reads, and the consent words; nothing in hosted mode or before
+// the upgrade.
+function test_problem_report_question_html()
+{
+	$off = pg_problem_report_question_html(0, true, true);
+	pg_assert_contains('name="problem_report_question"', $off);
+	pg_assert_contains('id="problem_report_on" name="problem_report_on"', $off);
+	pg_assert_false(strpos($off, 'id="problem_report_on" name="problem_report_on" checked') !== false, 'off until switched on');
+	pg_assert_contains('id="problem_report_identity_1" name="problem_report_identity" checked="checked"', $off);
+	pg_assert_contains('90 days', $off);
+	pg_assert_contains('no IP address', $off);
+	pg_assert_contains('not erased', $off);
+
+	$domain = pg_problem_report_question_html(2, true, true);
+	pg_assert_contains('checked="checked" id="problem_report_on"', $domain);
+	pg_assert_contains('id="problem_report_identity_2" name="problem_report_identity" checked="checked"', $domain);
+
+	pg_assert_same('', pg_problem_report_question_html(1, false, true), 'hosted and demo mode: no question');
+	pg_assert_same('', pg_problem_report_question_html(1, true, false), 'before the upgrade: no question');
+}
+
+// The Privacy centre's row: to Kodpen, once a day, what is sent by the
+// choice, 90 days, no IP address; none while off.
+function test_problem_report_privacy_transfer()
+{
+	pg_assert_same(null, pg_problem_report_transfer(0), 'off: not listed');
+
+	foreach (array(1 => 'random installation id', 2 => 'Hostname') as $mode => $what) {
+		$row = pg_problem_report_transfer($mode);
+		pg_assert_same('Pinegrap problem report', $row['name']);
+		pg_assert_same('other', $row['group']);
+		pg_assert_same('TR', $row['country']);
+		pg_assert_same(array(), $row['data'], 'no personal data');
+		pg_assert_false($row['personal']);
+		pg_assert_false($row['abroad']);
+		pg_assert_false($row['unknown']);
+		pg_assert_true($row['listed'], 'listed although no personal data');
+		pg_assert_contains('Kodpen', $row['note']);
+		pg_assert_contains('once a day', $row['note']);
+		pg_assert_contains('90 days', $row['note']);
+		pg_assert_contains('no IP address', $row['note']);
+		pg_assert_contains($what, $row['note']);
+	}
 }
