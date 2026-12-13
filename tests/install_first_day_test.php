@@ -251,3 +251,17 @@ function test_install_url_scheme()
 	pg_assert_contains('url_scheme = ?, hostname = ?, path = ?', $installer, 'written with the host name and the path');
 	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"))', $installer);
 }
+
+// An unfinished run of a new site (the baseline) is continued from the new
+// site with a design template or "later", never by choosing a backup; the
+// alert told it to choose the same backup.
+function test_install_unfinished_restore_hint()
+{
+	$backup = pg_install_unfinished_restore_hint(false);
+	$new_site = pg_install_unfinished_restore_hint(true);
+
+	pg_assert_contains('Choose the same backup', $backup);
+	pg_assert_true(strpos($new_site, 'backup') === false, 'a new site names no backup');
+	pg_assert_contains('with a design template or with the design chosen later', $new_site);
+	pg_assert_contains('pg_install_unfinished_restore_hint($install_unfinished_baseline)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'));
+}

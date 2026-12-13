@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-155
-description: Decisions made, product part 155 (2026-12-04), the site problem report's consent: one config column approved, the identity choice opens on anonymous, the question is asked on every site
+description: Decisions made, product part 155 (2026-12-04), the site problem report's consent: a config column approved, not used, the identity choice opens on anonymous, the question is asked on every site
 ---
 
 ## Where are the rules and the earlier parts?
@@ -9,7 +9,8 @@ description: Decisions made, product part 155 (2026-12-04), the site problem rep
 ## Is the site problem report's column approved? (owner, 2026-12-04, agent channel poll 7, message 303)
 - Asked: one column added to `config` that holds whether the site sends the report and as whom: 0 off (the default), 1 anonymous, 2 with the Hostname; an addition only, every upgraded site starts with the report off.
 - His answer: "A: Onaylıyorum". Not chosen: "B: Şemayı önce konuşalım".
-- Decided: the column is added by step SR3 of `plans/site-problem-report-steps.md` as a step of 2026.11.0. A table or column the plan does not name is asked anew (CLAUDE.md, Fixed rules 5).
+- The leave is not used. Architect (2026-12-13, on PR #15304): the choice is kept in the `config_text` row `problem_report`, same values, and no column is added. `config` takes no new column since 11.0.145: one more, a TINYINT included, breaks the room `tests/innodb_test.php` keeps for upgrades (`data/config-table-no-varchar.md`).
+- The approval was a leave to change the schema, not a behaviour: the site's owner sees no difference. A table or column the plan does not name is asked anew (CLAUDE.md, Fixed rules 5).
 
 ## Which identity is chosen when a site switches the report on? (owner, 2026-12-04, agent channel poll 8, message 304)
 - Asked: the two choices he set on 2026-12-02, anonymous or with the Hostname; which one the form opens on.

@@ -10,11 +10,11 @@ description: The site's side of the problem report's send (steps SR3a, SR3b): th
 
 ## Which headers go with it?
 - Always `X-Pinegrap-Install`: the installation id, 32 hex. `User-Agent` is `Pinegrap/<version>` and nothing more.
-- With the Hostname (`config.problem_report` 2): `X-Pinegrap-Site`, as every call to the vendor carries it.
+- With the Hostname (choice 2): `X-Pinegrap-Site`, as every call to the vendor carries it.
 - Anonymous (1): no `X-Pinegrap-Site`, no `X-Pinegrap-Env`, no `Authorization`, no cookie. `pg_vendor_api_options()` adds the site and the environment to every call today, so the send passes neither; the environment is in the report's own section.
 
 ## What is the installation id?
-- 32 hex from `random_bytes(16)`, made when the report is first switched on. It is kept with the last send's state in a file under `data/`: no column beyond `config.problem_report`.
+- 32 hex from `random_bytes(16)`, made when the report is first switched on. It is kept with the last send's state in a file under `data/`; the choice itself is the `config_text` row `problem_report`. No column and no table.
 - A new one is made whenever the identity choice changes, either way, so an anonymous id is never tied to a Hostname.
 
 ## What does each answer do?

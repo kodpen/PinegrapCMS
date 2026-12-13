@@ -130,7 +130,7 @@
 - decisions-made-product-152.md: Decisions made, product part 152 (2026-12-02): System Status chip rows wrap inside the card; the Alerts chip records what was sent, Still open or Resolved where the site can tell
 - decisions-made-product-153.md: Decisions made, product part 153 (2026-12-02): an SMTP certificate that fails on one port is repaired on the same host's other secure port, stored and told; mail verifies against the chosen CA store
 - decisions-made-product-154.md: Decisions made, product part 154 (2026-12-04): the site problem report is built before the launch; new design templates still wait while the shipped ones are polished for what they lack
-- decisions-made-product-155.md: Decisions made, product part 155 (2026-12-04), the site problem report's consent: one config column approved, the identity choice opens on anonymous, the question is asked on every site
+- decisions-made-product-155.md: Decisions made, product part 155 (2026-12-04), the site problem report's consent: a config column approved, not used, the identity choice opens on anonymous, the question is asked on every site
 - decisions-made-product-156.md: Decisions made, product part 156 (2026-12-04), theme colours: twelve palettes of four colours and three looks as drawn; the 22 palettes of today stay untouched, listed under the new ones
 - decisions-made-product-157.md: Decisions made, product part 157 (2026-12-04), design templates: Publish asks on a site that has pages; a deleted design takes its template's folders, components and menu items to the Recycle Bin
 - decisions-made-product-158.md: Decisions made, product part 158 (2026-12-04), record pages: a content form waits for no reply, a visit lands on the record it opened, every public record gets its own SEO audit

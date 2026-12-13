@@ -107,6 +107,23 @@ function test_install_region_default_is_the_united_states()
 	pg_assert_same(array('US' => array('TX')), $data['tax_zones'][0]['states']);
 }
 
+// The US territory MP is spelt as its name is (the starter dumps had
+// "Northern Ariana Is"), in every region that lists it.
+function test_install_region_us_territory_names_are_spelt_right()
+{
+	foreach (array('default', 'tr') as $region) {
+		$names = array();
+
+		foreach (pg_install_region_data($region)['states'] as $state) {
+			if ($state['country'] === 'US') {
+				$names[$state['code']] = $state['name'];
+			}
+		}
+
+		pg_assert_same('Northern Mariana Islands', $names['MP']);
+	}
+}
+
 function test_install_region_problems_names_a_broken_file()
 {
 	$data = pg_install_region_data('default');

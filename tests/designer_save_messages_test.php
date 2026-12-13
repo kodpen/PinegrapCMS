@@ -44,8 +44,10 @@ function _test_dsm_run($script, $storage = true)
 		: "var store = {}; var window = { sessionStorage: { getItem: function () { throw new Error('denied'); }, setItem: function () { throw new Error('denied'); }, removeItem: function () { throw new Error('denied'); } } };\n")
 		. "var toasts = []; function sdToast(m, t, d) { toasts.push([m, t, d]); }\n"
 		. "function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }\n"
+		. "function _sdT(s) { return s; }\n"
 		. "var SD_CARRIED_SAVE_KEY = 'pg_sd_save_messages';\n"
 		. _test_dsm_cut($source, '    function _sdShowSaveMessages(') . "\n"
+		. _test_dsm_cut($source, '    function _sdSavedToast(') . "\n"
 		. _test_dsm_cut($source, '    function _sdCarrySaveMessages(') . "\n"
 		. _test_dsm_cut($source, '    function _sdShowCarriedSaveMessages(') . "\n"
 		. $script;
@@ -91,4 +93,28 @@ function test_designer_save_messages_first_save_draft_text()
 	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("var _liveToo  = _asDraft && !!(_design && _design.styleId) &&", $source, 'a design never saved says nothing of changes gone live');
 	pg_assert_contains('setTimeout(_sdShowCarriedSaveMessages, 600);', $source, 'the editor shows carried messages once it is drawn');
+}
+
+// The first save of a new design is the Publish sheet's too: the editor
+// moves to the edit address 400 ms later, so the sheet's result would go
+// with the page. Its success line and the page's "View page" are carried
+// to the editor the redirect opens, as the warnings are.
+function test_designer_save_messages_success_carried_over_redirect()
+{
+	$r = _test_dsm_run(
+		"_sdCarrySaveMessages([], [], { text: 'Published <now>', view: '/hunt-page', ms: 2500 });\n"
+		. "var before = toasts.length;\n"
+		. "_sdShowCarriedSaveMessages();\n"
+		. "console.log(JSON.stringify({ before: before, toasts: toasts, left: Object.keys(store) }));\n");
+	if ($r === null) return;
+	pg_assert_same(0, $r['before'], 'nothing is shown on the page the redirect leaves');
+	pg_assert_same(1, count($r['toasts']), 'the next editor shows the success line');
+	pg_assert_contains('Published &lt;now>', $r['toasts'][0][0], 'escaped');
+	pg_assert_contains('href="/hunt-page"', $r['toasts'][0][0], 'with View page');
+	pg_assert_same('success', $r['toasts'][0][1]);
+	pg_assert_same(6000, $r['toasts'][0][2], 'a toast with a link stays six seconds');
+	pg_assert_same(array(), $r['left'], 'the storage is cleared');
+
+	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(res.data)))", $source, 'a save that redirects is not reported to the sheet');
 }

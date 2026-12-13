@@ -293,6 +293,20 @@ function test_workspace_task_cover_drop_undo()
 	pg_assert_same(array(12, 0, -1, 0, 0, 7), $out, 'the stored choice comes back as it was; unknown reads as 0');
 }
 
+// The task read before the drop says what its card showed: with no cover
+// shown, 0 would show the dropped picture as the first one, so Undo hides
+// it; a stored picture no longer tagged comes back as the first picture.
+function test_workspace_task_cover_drop_undo_shown()
+{
+	$out = workspace_task_cover_node("out = [C.undoValue({ cover_file_id: 0, cover: null }), C.undoValue({ cover_file_id: 0, cover: { file_id: 5, chosen: false } }), C.undoValue({ cover_file_id: 9, cover: { file_id: 9, chosen: true } }), C.undoValue({ cover_file_id: 9, cover: { file_id: 5, chosen: false } }), C.undoValue({ cover_file_id: 9, cover: null }), C.undoValue({ cover_file_id: -1, cover: null })];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(-1, 0, 9, 0, -1, -1), $out, 'Undo puts back what the card showed before the drop');
+}
+
 function test_workspace_task_cover_drop_toast_words()
 {
 	$out = workspace_task_cover_node("out = [C.toastText(t, 'file', 'T-139', false), C.toastText(t, 'files', 'T-139', false), C.toastText(t, 'file', 'T-139', true), C.toastText(t, 'added', 'T-139', false)];");
@@ -325,4 +339,33 @@ function test_workspace_task_cover_drop_places()
 	pg_assert_true(strpos($board, 'PGWsTaskCover.dropCard(') !== false, 'the board asks the module which cards take a drop');
 	pg_assert_true(strpos($board, 'PGWsTaskCover.drop(') !== false, 'the board hands the drop to the module');
 	pg_assert_true(strpos($actions, "request['restore']") !== false, 'ws_task_cover can put back the value a task held');
+}
+
+// One refused file of a drop: the files sent before it are still tagged on
+// the task (they are posted in the channel already) and the refusal is
+// said with the file's name.
+function test_workspace_task_cover_drop_one_refused()
+{
+	$out = workspace_task_cover_node(
+		"var saved = [], toasts = [], fails = [];\n"
+		. "var h = { t: t, boot: function () { return { upload: { max: 0 } }; },\n"
+		. "  apiUpload: function (action, data, file) { return { done: (file.name === 'bad.exe') ? Promise.reject(new Error('refused')) : Promise.resolve({ file_id: 11 }) }; },\n"
+		. "  api: function (action, data) {\n"
+		. "    if (action === 'ws_task_get') { return Promise.resolve({ task: { id: 3, channel: { id: 1 }, description: 'Hi', files: [], cover: null, cover_file_id: 0 } }); }\n"
+		. "    saved.push(data.description); return Promise.resolve({});\n"
+		. "  },\n"
+		. "  toast: function (text) { toasts.push(text); }, fail: function (error) { fails.push(error.message); } };\n"
+		. "var view = { start: function () {}, progress: function () {}, end: function () {} };\n"
+		. "var print = console.log; console.log = function () {};\n"
+		. "C.drop(h, { id: 3, number: 'G-3' }, [{ name: 'a.pdf', size: 1 }, { name: 'bad.exe', size: 1 }], view, function () {});\n"
+		. "setTimeout(function () { print(JSON.stringify({ saved: saved, toasts: toasts, fails: fails })); }, 50);"
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array("Hi\n<#file:11>"), $out['saved'], 'the file sent before the refused one is tagged on the task');
+	pg_assert_same(array('cv_file_added(G-3)'), $out['toasts'], 'the toast names the file added');
+	pg_assert_same(array('bad.exe: refused'), $out['fails'], 'the refusal is said with the file\'s name');
 }
