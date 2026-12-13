@@ -6123,13 +6123,17 @@ const StyleDesigner = (function () {
         if (!nodes || !nodes.length) return;
         saveState();
         var spot = _sdPasteSpot(nodes);
-        var last = null, copies = [], inUse = _sdIdsInUse();
-        nodes.forEach(function (n, i) {
+        var last = null, copies = nodes.map(function (n) {
             var clone = cloneTree(n);
             (function reId(nd) { nd._id = gid(); if (Array.isArray(nd.children)) nd.children.forEach(reId); })(clone);
-            _sdCopyFreshIds(clone, inUse);
+            return clone;
+        });
+        // One set, so a button pasted with the dialog it opens (or any
+        // toggle with its target) follows the dialog's new id; a button
+        // pasted alone keeps the id it names.
+        _sdCopyFreshIds({ children: copies }, _sdIdsInUse());
+        copies.forEach(function (clone, i) {
             spot.parent.children.splice(spot.index + i, 0, clone);
-            copies.push(clone);
             last = clone;
         });
         var owner = last ? _sdAnyParent(last) : null;
@@ -22254,6 +22258,9 @@ const StyleDesigner = (function () {
             autoBalanceCols(target);
         }
 
+        // A Components-tab Modal or Offcanvas: its opener goes in before it.
+        if (dragData && dragData.source === 'palette') _sdPlaceDialogOpener(_origDroppedNode);
+
         selectedNode = _origDroppedNode;
         expandAncestors(_origDroppedNode, tree);
         // A form control that lands inside a custom form widget BECOMES a
@@ -22276,6 +22283,39 @@ const StyleDesigner = (function () {
             var _rcl = document.getElementById('sd-comp-list');
             if (_rcl) _renderRecentCompSection(_rcl);
         }
+    }
+
+    // ── Dialog openers ──────────────────────────────────────────────────
+    // A Modal or Offcanvas from the Components tab is hidden on the page
+    // until something opens it, so it comes with a button that does. The
+    // palette builds the dialog alone (one node, as every palette item);
+    // its opener waits here until an insert path has put the dialog in a
+    // tree, then goes in right before it (_sdPlaceDialogOpener()).
+    var _sdPendingOpeners = new WeakMap();
+
+    // The button that opens dialog `id` of `kind` ('modal' or 'offcanvas').
+    /* @pg-site-output */
+    function _sdDialogOpener(kind, id) {
+        var attrs = [{ name: 'type', value: 'button' }, { name: 'data-bs-toggle', value: kind }, { name: 'data-bs-target', value: '#' + id }];
+        if (kind === 'offcanvas') attrs.push({ name: 'aria-controls', value: id });
+        return createNode('semantic', { tag: 'button', cssClass: 'btn btn-primary',
+            text: kind === 'modal' ? _sdT('Open modal') : _sdT('Open menu'),
+            customName: kind === 'modal' ? _sdT('Modal opener') : _sdT('Offcanvas opener'), _attrs: attrs });
+    }
+
+    // Puts the opener createFromPalette() made for `dialog` right before it
+    // in its parent, once; returns the opener, or null when `dialog` has
+    // none waiting or is not in a tree.
+    function _sdPlaceDialogOpener(dialog) {
+        var opener = dialog ? _sdPendingOpeners.get(dialog) : null;
+        if (!opener) return null;
+        var at = _findParentAnywhere(dialog);
+        var list = at && at.parent && Array.isArray(at.parent.children) ? at.parent.children : null;
+        var i = list ? list.indexOf(dialog) : -1;
+        if (i === -1) return null;
+        _sdPendingOpeners.delete(dialog);
+        list.splice(i, 0, opener);
+        return opener;
     }
 
     /* @pg-site-output */
@@ -27772,7 +27812,7 @@ const StyleDesigner = (function () {
                     var mdId = 'md_' + Math.random().toString(36).substr(2, 6);
                     // Named by its title, as Bootstrap writes it: a dialog
                     // without aria-labelledby is announced with no name.
-                    return createNode('semantic', { tag: 'div', cssClass: 'modal fade', id: mdId, customName: 'Modal',
+                    var mdNode = createNode('semantic', { tag: 'div', cssClass: 'modal fade', id: mdId, customName: 'Modal',
                         _attrs: [{ name: 'tabindex', value: '-1' }, { name: 'aria-labelledby', value: mdId + '_title' }] }, [
                         createNode('semantic', { tag: 'div', cssClass: 'modal-dialog', customName: _sdT('Dialog') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'modal-content', customName: _sdT('Modal Content') }, [
@@ -27796,6 +27836,8 @@ const StyleDesigner = (function () {
                             ])
                         ])
                     ]);
+                    _sdPendingOpeners.set(mdNode, _sdDialogOpener('modal', mdId));
+                    return mdNode;
                 }
 
                 if (ctype === 'dropdown') {
@@ -27865,7 +27907,7 @@ const StyleDesigner = (function () {
 
                 if (ctype === 'offcanvas') {
                     var ocId = 'oc_' + Math.random().toString(36).substr(2, 6);
-                    return createNode('semantic', { tag: 'div', cssClass: 'offcanvas offcanvas-start show', id: ocId, customName: 'Offcanvas',
+                    var ocNode = createNode('semantic', { tag: 'div', cssClass: 'offcanvas offcanvas-start show', id: ocId, customName: 'Offcanvas',
                         _attrs: [{ name: 'tabindex', value: '-1' }, { name: 'aria-labelledby', value: ocId + '_title' }] }, [
                         createNode('semantic', { tag: 'div', cssClass: 'offcanvas-header', customName: _sdT('Offcanvas Header') }, [
                             // Not a heading element: a drawer usually sits in the
@@ -27880,6 +27922,8 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'paragraph', text: _sdT('Offcanvas content here.'), cssClass: '' })
                         ])
                     ]);
+                    _sdPendingOpeners.set(ocNode, _sdDialogOpener('offcanvas', ocId));
+                    return ocNode;
                 }
 
                 if (ctype === 'callout') {
@@ -39515,6 +39559,7 @@ const StyleDesigner = (function () {
                         _trackRecentComp(dragData.type, dragData.extra || {}, dragData.label || '', dragData.icon || '');
                         if (!_rfCached2.tree.children) _rfCached2.tree.children = [];
                         _rfCached2.tree.children.push(_nNode);
+                        _sdPlaceDialogOpener(_nNode);
                         _sharedDirty[_rfSid2] = true;
                         selectedNode = _nNode;
                         render();
@@ -99642,6 +99687,7 @@ const StyleDesigner = (function () {
         var n = createFromPalette(type, extra || {});
         if (!n) return;
         _sdInsertAt(spot, n, _pd);
+        _sdPlaceDialogOpener(n);
         selectedNode = n;
         render();
         _trackRecentComp(type, extra || {});
@@ -103078,6 +103124,7 @@ const StyleDesigner = (function () {
                 var n = createFromPalette(type, extra);
                 if (!n) return;
                 _sdInsertAt(spot, n, _pd);
+                _sdPlaceDialogOpener(n);
                 selectedNode = n;
                 // Same rule as a drop: a control that lands inside a custom
                 // form widget is a field of it.
@@ -106781,6 +106828,7 @@ const StyleDesigner = (function () {
                         var put = _sdWrapForParent(parent, d.node, payload);
                         if (at === -1) parent.children.push(put);
                         else parent.children.splice(at, 0, put);
+                        _sdPlaceDialogOpener(d.node);
                     });
                     render();
                     return missed;

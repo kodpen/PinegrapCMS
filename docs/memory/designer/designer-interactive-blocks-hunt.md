@@ -18,8 +18,10 @@ description: Hunt of the designer's carousel, accordion, tabs, dropdown, offcanv
 - Accordion open state (`designer-collapse-open-state.md`), canvas-only open state of modal, offcanvas and menu (`designer-canvas-open-state.md`), Carousel Options > Remove slide, undo of each edit above (each takes `saveState()` first).
 
 ## What was left?
-- The Components-tab Modal and Offcanvas add no button that opens them: on the page nothing opens them until the operator adds one and types `data-bs-toggle` and `data-bs-target` in Attributes. A product question: issue #15350.
 - Deleting a tab's item leaves its pane (and deleting a pane leaves its button); only the current tab is repaired.
+
+## Where is the dialog opener?
+- The Components-tab Modal and Offcanvas come with their opener button: `designer-dialog-opener.md`.
 
 ## What tests cover it?
 - `tests/designer_interactive_blocks_test.php` runs the functions and the palette builders under Node.

@@ -197,6 +197,7 @@ function designer_interactive_palette_run($script)
 	return designer_interactive_run(
 		array(
 			array('    function makeCarouselSlide(', '    function _sdCopyCarouselNode('),
+			array('    // ── Dialog openers', "    /* @pg-site-output */\n    function createFromPalette("),
 			array('    function createFromPalette(type, extra)', "\n    }\n", "\n    }\n"),
 		),
 		'function _sdBlockFamilyOf() { return null; } var _sdPaletteDry = true, _SD_BLOCK_CSS_NEEDS = {};'
@@ -465,14 +466,8 @@ function test_designer_save_pass_lines_up_indicators()
 // palette added the dialog alone and nothing on the published page opened it.
 function test_designer_palette_dialog_comes_with_its_opener()
 {
-	$answer = designer_interactive_run(
-		array(
-			array('    function makeCarouselSlide(', '    function _sdCopyCarouselNode('),
-			array('    // ── Dialog openers', "    /* @pg-site-output */\n    function createFromPalette("),
-			array('    function createFromPalette(type, extra)', "\n    }\n", "\n    }\n"),
-		),
-		'function _sdBlockFamilyOf() { return null; } var _sdPaletteDry = true, _SD_BLOCK_CSS_NEEDS = {};'
-		. 'var page = createNode("semantic", { tag: "section", cssClass: "" }, []);'
+	$answer = designer_interactive_palette_run(
+		'var page = createNode("semantic", { tag: "section", cssClass: "" }, []);'
 		. 'function _findParentAnywhere(n) { return page.children.indexOf(n) !== -1 ? { parent: page, sid: 0 } : null; }'
 		. 'var res = {};'
 		. '["modal", "offcanvas"].forEach(function (t) {'
