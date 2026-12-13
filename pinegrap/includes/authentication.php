@@ -873,9 +873,37 @@ function pg_folder_binned($folder_id)
 // regardless of whether the visitor is logged in or not.
 function check_view_access($folder_id, $always_grant_access_for_registration_and_guest = false)
 {
+    return pg_folder_view_access($folder_id, pg_session_view_person(), $always_grant_access_for_registration_and_guest);
+}
+
+// The request's own visitor in the shape pg_folder_view_access() takes.
+function pg_session_view_person()
+{
+    $signed_in = defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true);
+
+    return array(
+        'signed_in' => $signed_in,
+        'id' => $signed_in ? (int) USER_ID : 0,
+        'role' => $signed_in ? (int) USER_ROLE : 3,
+        'member' => $signed_in && defined('USER_MEMBER') && (USER_MEMBER == true),
+        'guest' => (($_SESSION['software']['guest'] ?? false) == true),
+    );
+}
+
+// Whether one person may view what a folder holds. This is the rule
+// check_view_access() has always applied to the request's visitor; it takes
+// the person as an argument so a mail prepared for somebody else (a comment
+// watcher) is held to that person's access rather than the sender's.
+// $person: signed_in, id, role, member (an active membership), guest (chose
+// to browse as a guest).
+function pg_folder_view_access($folder_id, $person, $always_grant_access_for_registration_and_guest = false)
+{
+    $signed_in = !empty($person['signed_in']);
+    $user_id = isset($person['id']) ? (int) $person['id'] : 0;
+    $user_role = isset($person['role']) ? (int) $person['role'] : 3;
     // If the user is logged in and the user is an administrator, designer, or manager,
     // then they have view access to all folders, so just grant access.
-    if (USER_LOGGED_IN && (USER_ROLE < 3)) {
+    if ($signed_in && ($user_role < 3)) {
         return true;
     }
     // Assume that visitor does not have access until we find out otherwise.
@@ -886,7 +914,7 @@ function check_view_access($folder_id, $always_grant_access_for_registration_and
             $access = true;
             break;
         case 'private':
-            $access_check = check_private_access($folder_id);
+            $access_check = $signed_in ? pg_folder_private_access($folder_id, $user_id, $user_role) : array('access' => false);
             // If the visitor has private access to this folder, then visitor has access.
             if ($access_check['access'] == true) {
                 $access = true;
@@ -896,21 +924,21 @@ function check_view_access($folder_id, $always_grant_access_for_registration_and
             // If the visitor should always be granted access for guest access control,
             // or if the visitor has logged in, or if the visitor has selected to be a guest,
             // then the visitor has access.
-            if (($always_grant_access_for_registration_and_guest == true) || (USER_LOGGED_IN == true) || (($_SESSION['software']['guest'] ?? false) == true)) {
+            if (($always_grant_access_for_registration_and_guest == true) || $signed_in || !empty($person['guest'])) {
                 $access = true;
             }
             break;
         case 'registration':
             // If the visitor should always be granted access for registration access control,
             // or if the visitor has logged in, then the visitor has access.
-            if (($always_grant_access_for_registration_and_guest == true) || (USER_LOGGED_IN == true)) {
+            if (($always_grant_access_for_registration_and_guest == true) || $signed_in) {
                 $access = true;
             }
             break;
         case 'membership':
             // If the visitor is logged in and is a member
             // or has edit access, then the visitor has access.
-            if ((USER_LOGGED_IN == true) && ((USER_MEMBER == true) || (check_edit_access($folder_id) == true))) {
+            if ($signed_in && (!empty($person['member']) || (pg_folder_edit_access($folder_id, $user_id, $user_role) == true))) {
                 $access = true;
             }
             break;
@@ -989,71 +1017,78 @@ function check_edit_access($folder_id)
 // Visitors with edit rights to a folder also have private access to that folder.
 function check_private_access($folder_id)
 {
+    // If the visitor is logged in, then continue to check if the visitor has private access.
+    if (USER_LOGGED_IN == true) {
+        return pg_folder_private_access($folder_id, USER_ID, USER_ROLE);
+    }
+    return array('access' => false, 'expired' => false);
+}
+
+// check_private_access() for one person given by id and role, signed in.
+function pg_folder_private_access($folder_id, $user_id, $user_role)
+{
     $result = array();
     // Assume that the visitor does not have access and access has not expired until we find out otherwise.
     $result['access'] = false;
     $result['expired'] = false;
-    // If the visitor is logged in, then continue to check if the visitor has private access.
-    if (USER_LOGGED_IN == true) {
-        // If the user is a manager or above, then the user has private access.
-        if (USER_ROLE < 3) {
+    // If the user is a manager or above, then the user has private access.
+    if ($user_role < 3) {
+        $result['access'] = true;
+        // Otherwise the user has a user role, so continue to check if user has private access.
+    } else {
+        // Determine what type of access user has to folder.
+        $row = db_item("SELECT
+
+                aclfolder.aclfolder_rights AS rights,
+
+                aclfolder.expiration_date,
+
+                folder.folder_parent AS parent_folder_id
+
+            FROM aclfolder
+
+            LEFT JOIN folder ON aclfolder.aclfolder_folder = folder.folder_id
+
+            WHERE
+
+                (aclfolder.aclfolder_user = '" . (int) $user_id . "')
+
+                AND (aclfolder.aclfolder_folder = '" . escape($folder_id) . "')");
+        // No ACL row for this user and folder is the common case for a
+        // plain member browsing a private folder; the parent walk below
+        // then decides.
+        $rights = isset($row['rights']) ? $row['rights'] : '';
+        $expiration_date = isset($row['expiration_date']) ? $row['expiration_date'] : '';
+        $parent_folder_id = isset($row['parent_folder_id']) ? $row['parent_folder_id'] : '';
+        // If this user has edit rights to this folder, then they also have private access.
+        if ($rights == 2) {
             $result['access'] = true;
-            // Otherwise the user has a user role, so continue to check if user has private access.
-        } else {
-            // Determine what type of access user has to folder.
-            $row = db_item("SELECT
-
-                    aclfolder.aclfolder_rights AS rights,
-
-                    aclfolder.expiration_date,
-
-                    folder.folder_parent AS parent_folder_id
-
-                FROM aclfolder
-
-                LEFT JOIN folder ON aclfolder.aclfolder_folder = folder.folder_id
-
-                WHERE
-
-                    (aclfolder.aclfolder_user = '" . USER_ID . "')
-
-                    AND (aclfolder.aclfolder_folder = '" . escape($folder_id) . "')");
-            // No ACL row for this user and folder is the common case for a
-            // plain member browsing a private folder; the parent walk below
-            // then decides.
-            $rights = isset($row['rights']) ? $row['rights'] : '';
-            $expiration_date = isset($row['expiration_date']) ? $row['expiration_date'] : '';
-            $parent_folder_id = isset($row['parent_folder_id']) ? $row['parent_folder_id'] : '';
-            // If this user has edit rights to this folder, then they also have private access.
-            if ($rights == 2) {
-                $result['access'] = true;
-                // Otherwise if this user has private access, then determine if access has expired.
-            } else if ($rights == 1) {
-                // date() below must use the site's timezone. init.php sets it
-                // up front; get_file.php never runs init.php and sets it
-                // lazily with its own initialize_timezone(), which exists
-                // only there.
-                if (function_exists('initialize_timezone')) {
-                    initialize_timezone();
-                }
-                // If there is an expiration date and it has expired, then remember that.
-                if (($expiration_date != '0000-00-00') && ($expiration_date < date('Y-m-d'))) {
-                    $result['expired'] = true;
-                    // Otherwise the private access has not expired, so user has access.
-                } else {
-                    $result['access'] = true;
-                }
-                // Otherwise we do not know if access has been granted, so if this is not the root folder
-                // then use recursion to check for access in parent folder.
+            // Otherwise if this user has private access, then determine if access has expired.
+        } else if ($rights == 1) {
+            // date() below must use the site's timezone. init.php sets it
+            // up front; get_file.php never runs init.php and sets it
+            // lazily with its own initialize_timezone(), which exists
+            // only there.
+            if (function_exists('initialize_timezone')) {
+                initialize_timezone();
+            }
+            // If there is an expiration date and it has expired, then remember that.
+            if (($expiration_date != '0000-00-00') && ($expiration_date < date('Y-m-d'))) {
+                $result['expired'] = true;
+                // Otherwise the private access has not expired, so user has access.
             } else {
-                // If the parent folder has not been found yet, then get it.
-                if ($parent_folder_id == '') {
-                    $parent_folder_id = db_value("SELECT folder_parent AS parent_folder_id FROM folder WHERE folder_id = '" . escape($folder_id) . "'");
-                }
-                // If this is not the root folder, then use recursion to check parent folder for access.
-                if ($parent_folder_id != 0) {
-                    $result = check_private_access($parent_folder_id);
-                }
+                $result['access'] = true;
+            }
+            // Otherwise we do not know if access has been granted, so if this is not the root folder
+            // then use recursion to check for access in parent folder.
+        } else {
+            // If the parent folder has not been found yet, then get it.
+            if ($parent_folder_id == '') {
+                $parent_folder_id = db_value("SELECT folder_parent AS parent_folder_id FROM folder WHERE folder_id = '" . escape($folder_id) . "'");
+            }
+            // If this is not the root folder, then use recursion to check parent folder for access.
+            if ($parent_folder_id != 0) {
+                $result = pg_folder_private_access($parent_folder_id, $user_id, $user_role);
             }
         }
     }

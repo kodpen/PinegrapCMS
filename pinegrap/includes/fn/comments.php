@@ -1420,6 +1420,78 @@ function pg_comment_watcher_addresses($watchers, $writer_user_id, $writer_email)
 }
 
 /**
+ * The watchers of a thread who may get the e-mail about a new comment: on a
+ * public page every one; on a page that needs a login or folder access only
+ * a watcher tied to a user for whom $can_view says yes right now, so a
+ * watcher whose access was taken away is skipped and a bare address (no
+ * user) gets nothing. The watch rows are not touched: when access comes
+ * back, the e-mails do too. Pure but for $can_view.
+ *
+ * @param mixed    $watchers    rows with user_id (0 or '' for a bare address)
+ * @param bool     $page_public the page's folder is public
+ * @param callable $can_view    function (int $user_id): bool
+ * @return array the rows kept, in their order
+ */
+function pg_comment_watchers_with_access($watchers, $page_public, $can_view)
+{
+    $kept = array();
+
+    foreach (is_array($watchers) ? $watchers : array() as $watcher) {
+        if (!is_array($watcher)) {
+            continue;
+        }
+
+        if ($page_public) {
+            $kept[] = $watcher;
+            continue;
+        }
+
+        $user_id = (isset($watcher['user_id']) && is_scalar($watcher['user_id']) && !is_bool($watcher['user_id'])) ? (int) $watcher['user_id'] : 0;
+
+        if (($user_id > 0) && $can_view($user_id)) {
+            $kept[] = $watcher;
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * Whether a user may open a page of a folder as a visitor right now: the
+ * rule the page's own view applies (check_view_access()), asked for this
+ * user rather than the request's visitor. A disabled or missing account
+ * opens nothing; membership counts while it has not expired by the site's
+ * date, as for a signed-in visitor (init.php).
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ * @return bool
+ */
+function pg_comment_watcher_can_view($folder_id, $user_id)
+{
+    if (((int) $user_id <= 0) || pg_user_id_is_disabled((int) $user_id)) {
+        return false;
+    }
+
+    $user = pg_load_user_row((int) $user_id);
+
+    if (!is_array($user)) {
+        return false;
+    }
+
+    $member_id = (string) $user['member_id'];
+    $expiration_date = (string) $user['expiration_date'];
+
+    return pg_folder_view_access($folder_id, array(
+        'signed_in' => true,
+        'id' => (int) $user['id'],
+        'role' => (int) $user['role'],
+        'member' => ($member_id !== '') && (($expiration_date === '') || ($expiration_date === '0000-00-00') || ($expiration_date >= date('Y-m-d'))),
+        'guest' => false,
+    ));
+}
+
+/**
  * The parent_id a reply gets when its page is copied: the new id of the copy
  * of the comment it answers, or 0 when it answers none or that comment was
  * not copied (deleted, so the reply already reads as a comment of its own).
