@@ -2452,6 +2452,17 @@ function ws_message_edit_check($viewer, $message, $body, $as_app = 0)
         return array('ok' => false, 'error' => lang('You can only change your own messages.'));
     }
 
+    // An earlier version of the conversation is kept as it was (eras.php).
+    if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
+        return array('ok' => false, 'error' => lang('This message is in an earlier version of the conversation, which is kept as it was.'));
+    }
+
+    // A copy of a discussion's decision follows its original (threads.php):
+    // an edit here would be written over by the next one there.
+    if (!empty(ws_thread_copies_map(array((int) $message['id'])))) {
+        return array('ok' => false, 'error' => lang('This message follows its original in a discussion: change it there.'));
+    }
+
     if (!empty($message['locked'])) {
         return array('ok' => false, 'error' => lang('This decision records a change to a record and cannot be edited.'));
     }
@@ -2598,6 +2609,17 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
 function ws_message_delete_check($viewer, $message, $as_app = 0)
 {
     $mine = ws_message_is_own($message, $viewer['id'], $as_app);
+
+    // Deleted already: a second delete would move its moment and so the
+    // trace it leaves. An earlier version of the conversation is kept as it
+    // was (eras.php).
+    if ((int) $message['deleted_at'] > 0) {
+        return array('ok' => false, 'error' => lang('That message could not be found.'), 'mine' => $mine);
+    }
+
+    if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
+        return array('ok' => false, 'error' => lang('This message is in an earlier version of the conversation, which is kept as it was.'), 'mine' => $mine);
+    }
 
     // An agent deletes only its own messages, and no locked decision.
     if ((int) $as_app > 0) {
