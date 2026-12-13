@@ -411,6 +411,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-221.md: Is the site's side built before the intake is open? (owner, 2026-12-13, the same message)
 - decisions-made-product-222.md: What happens to the places that show a menu or a region when it is renamed? (owner, 2026-12-13, agent channel poll 119, message 2036)
 - decisions-made-product-222.md: What does this mean for a bug hunt or an audit?
+- decisions-made-product-223.md: Which currencies does a new site start with? (owner, 2026-12-13, agent channel poll 118, message 1992)
 - decisions-made-product-23.md: Page cache: a page with both an experiment and audience conditions (#6238, architect, 2026-11-03)
 - decisions-made-product-23.md: Designer page links by id outside widgets (#6233, architect, 2026-11-03)
 - decisions-made-product-23.md: LD2: where the bulk conversion of classic styles runs (#6251, architect, 2026-11-03)
@@ -1590,6 +1591,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown
 - platform/install-overview.md: Start file of the installer's memory (install/index.php): five steps, the baseline a new site starts from, Design step, design later, run, owed last steps, command line, decisions
 - platform/install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632)
+- platform/install-region-currencies.md: A new site starts with its base currency only (tr TRY, default USD, the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352)
 - platform/install-region-files.md: IB4a and IB4b: the region files under includes/install/regions/ and their loader install_region.php; tr for Turkish, default otherwise; zones and shipping methods; the 20 % VAT rate and its GİB source
 - platform/install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold
 - platform/install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why

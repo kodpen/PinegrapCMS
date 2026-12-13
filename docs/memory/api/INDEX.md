@@ -286,7 +286,7 @@
 - workspace-canvas-motion-route.md: POST /workspace/messages/{id}/canvas/motion: the canvas animation operations it takes, why it is a route of its own and an MCP tool, the edit route taking the same ones
 - workspace-canvas-versions-api.md: CA15 canvas routes: an older version of a part put back, an agent's edit undone (person only, no MCP tool), the tables a page may bind; checks and dry runs from the panel's writers
 - workspace-channel-agent-wake-api.md: POST /workspace/channels/{id}/agents/{agent_id}/wake (PR #9798): a person sets an application agent's scheduled wakes over the API as /wake does, person only, off MCP, refusals
-- workspace-channel-agents-api-reads.md: The agents a channel can still take (addable on GET /workspace/channels/{id}/agents) and the agent card route over the API and MCP: fields, readers, refusals (PR #9766)
+- workspace-channel-agents-api-reads.md: GET /workspace/channels/{id}/agents (a discussion's rows with reach_from and following, addable, can_add) and the agent card route over the API and MCP: fields, readers, refusals (PR #9766, #15273)
 - workspace-channel-reads-api.md: CA12 (#9790) channel reads (api_channel_reads.php): GET /workspace/channels/{id}, its files, board and eras, the Markdown export (REST only), channel_id on the tables list
 - workspace-mcp-small-file.md: Posting a file into a channel over MCP (workspace_files_create, PR #1830): content_base64 and name only, at most 1 MB measured before decoding, larger files over REST, why
 - workspace-message-file-api.md: The API routes for files in a message (#9769): post a file of the file manager, put an edited file in place of the old one (own words, no tool), list a file's earlier versions
