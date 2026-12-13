@@ -1700,7 +1700,9 @@ function pg_settings_tool_groups($user)
         $tools[] = array('label' => lang('Performance Log'), 'icon' => 'bi-stopwatch', 'url' => 'view_performance_log.php');
     }
 
-    $tools[] = array('label' => lang('Clean Up'), 'icon' => 'bi-eraser', 'url' => 'clean_up.php');
+    // Clean Up opens its list in place, in the Tools row of the
+    // Maintenance scan.
+    $tools[] = array('label' => lang('Clean Up'), 'icon' => 'bi-eraser', 'url' => pg_settings_link('maintenance_scan', 'pgset-tools'));
 
     $tools[] = array('label' => lang('Database Engine'), 'icon' => 'bi-database-gear', 'url' => 'database_engine.php');
 
@@ -1767,7 +1769,7 @@ function pg_settings_tool_keys()
         'software_repair.php'       => array('onar', 'onarim', 'onarım', 'repair', 'yazilim onar', 'ona'),
         'si.php'                    => array('sistem bilgi', 'system info', 'php info', 'phpinfo', 'sunucu bilgi', 'server info'),
         'view_performance_log.php'  => array('performans', 'performance', 'yavas', 'slow', 'per'),
-        'clean_up.php'              => array('temizle', 'temizlik', 'clean', 'clean up', 'eski dosya', 'tem'),
+        'settings_maintenance_scan.php' => array('temizle', 'temizlik', 'clean', 'clean up', 'eski dosya', 'tem'),
         'database_engine.php'       => array('veritabani', 'veritabanı', 'database', 'innodb', 'myisam', 'tablo onar', 'motor', 'vt'),
         'purge_cache.php'           => array('onbellek', 'önbellek', 'cache', 'purge', 'purge cache', 'temizle cache', 'onb'),
         'design_examples.php'       => array('tasarim ornekleri', 'tasarım örnekleri', 'design examples', 'gorunum', 'görünüm', 'look', 'recipe', 'tas'),

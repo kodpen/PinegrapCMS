@@ -165,13 +165,13 @@ function test_security_rule_text_covers_every_kind()
 	pg_assert_same(array('reason' => '', 'advice' => ''), pg_security_rule_text('nothing_known', ''));
 }
 
-// A retired release file's "What to do" links to Clean Up; other kinds link
-// nowhere.
+// A retired release file's "What to do" links to Clean Up in the Tools row
+// of the Maintenance scan; other kinds link nowhere.
 function test_security_rule_link_retired_to_clean_up()
 {
 	$link = pg_security_rule_link('file_php_retired');
 
-	pg_assert_true(is_array($link) && (substr($link['url'], -12) === 'clean_up.php'), 'Clean Up');
+	pg_assert_true(is_array($link) && (substr($link['url'], -42) === 'settings_maintenance_scan.php#pgset-tools'), 'Clean Up in the Tools row');
 	pg_assert_true(strpos(pg_security_file_advice('file_php_retired'), 'Clean Up') !== false, 'the advice names it');
 	pg_assert_same(null, pg_security_rule_link('file_php_unknown'));
 }

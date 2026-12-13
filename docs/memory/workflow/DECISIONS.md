@@ -430,6 +430,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-23.md: LD2: where the bulk conversion of classic styles runs (#6251, architect, 2026-11-03)
 - decisions-made-product-230.md: When is "Ask the assistant" on every panel screen built? (owner, 2026-12-13, agent channel message 2176)
 - decisions-made-product-230.md: What did his word not open?
+- decisions-made-product-231.md: How often does the Security Scan's alert come? (owner, 2026-12-14, agent channel poll 126, message 2201)
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - decisions-made-product-24.md: Image editor: new tools and video editing inside it (2026-11-03)
@@ -1862,6 +1863,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-mail-sending-rows.md: E-mail sending's folded rows (EM2): How e-mail leaves with a sentence a kind of mail, the ways sheet of system e-mail and what its choice saves, each row's line and pill, Send a test's result
 - ui/settings-mail-sending.md: Site Settings › E-mail › E-mail sending tab (#10404, CX3c #10434, EM1, EM2, EM3, EM6): its folded rows, the save writing config.php then the config row, the test e-mail, old anchors
 - ui/settings-mail.md: Site Settings › E-mail as a whole (plan mail-settings-one, EM1 to EM6): the two tabs, what each holds, the architect's eight answers, the approved drawing, which file holds each part
+- ui/settings-maintenance-scan-clean-up.md: Clean Up in place in Site Settings › Maintenance scan: two doors to one list, read on the click, api.php clean_up_list / clean_up_run, the warning for a path that stays, clean_up.php as a redirect
 - ui/settings-maintenance-tools.md: The maintenance tools as one list read by the old System Status widget, Site Settings' Tools row and the new dashboard card's Fix and Tools link; who may press what, the ids
 - ui/settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the rows in order, each row's line and pill, the Sales watch card of its own, what stayed (ids, names, the save)
 - ui/settings-modal-layout.md: Settings modal layout and CSS pitfalls: three sizes, min-height 0 scroll chain, dialog margin height, dvh, phone fullscreen width, drawer visibility.

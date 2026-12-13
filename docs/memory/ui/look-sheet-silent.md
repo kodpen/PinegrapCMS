@@ -12,7 +12,7 @@ description: Look A where the sheet is silent: address parts, paired names, a lo
 
 ## Which values does a move leave as they are?
 - A value the sheet does not name: an icon glyph's size outside an icon tile, and a figure outside the report block (a record's amount in a status card, Database Engine's side figures, Import's Summary values, the update hero). SH4 moved the figure cards it named (`look-figure-cards.md`); the rest stay.
-- Inline values no token names: a sticky column's `top: 3.3rem`, the save bar column's `bottom: 0`, progress widths a script sets, popover arrows, a list's own `max-height` (Clean Up's 500 px).
+- Inline values no token names: a sticky column's `top: 3.3rem`, the save bar column's `bottom: 0`, progress widths a script sets, popover arrows, a list's own `max-height`.
 - The look's section title carries no icon; only `product_builder` keeps its own (`look-kept-screens.md`).
 - The VAT report (`erp_vat_report.php`) is the report screens' (`report-screens-look-review.md`); E3 changed nothing in it.
 
