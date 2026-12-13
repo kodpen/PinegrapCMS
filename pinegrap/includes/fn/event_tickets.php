@@ -880,9 +880,7 @@ function pg_event_tickets_return_places($order_id, array $quantities)
     $freed = array();
 
     foreach (pg_order_event_places(pg_event_tickets_return_place_lines((array) $lines, $quantities), true) as $place) {
-        db(pg_order_event_places_sql('give', $place[0], $place[1], $place[2]));
-
-        if (mysqli_affected_rows(db::$con) > 0) {
+        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
             $freed[] = array($place[0], $place[1]);
         }
     }

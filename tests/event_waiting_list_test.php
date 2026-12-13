@@ -134,11 +134,11 @@ function test_event_waiting_list_places_back_only_with_tickets_on()
 	pg_assert_same(array(), pg_order_event_places($lines, true, false), 'calendars off: nothing returns');
 	pg_assert_same(array(array(12, 4, 3), array(13, 0, 3)), pg_order_event_places($lines, true), 'limited places per date, shared spots on date 0');
 
-	pg_assert_same("UPDATE remaining_reservation_spots SET number_of_remaining_spots = number_of_remaining_spots + 3 WHERE (calendar_event_id = '12') AND (recurrence_number = '4')",
-		pg_order_event_places_sql('give', 12, 4, 3), 'a cancel gives back');
-	pg_assert_contains('IF(number_of_remaining_spots > 3, number_of_remaining_spots - 3, 0)', pg_order_event_places_sql('take', 12, 4, 3), 'a restore takes, never below 0');
-	pg_assert_same('', pg_order_event_places_sql('give', 12, 4, 0), 'no quantity');
-	pg_assert_same('', pg_order_event_places_sql('drop', 12, 4, 3), 'anything else');
+	pg_assert_same(array("UPDATE remaining_reservation_spots SET number_of_remaining_spots = number_of_remaining_spots + 3 WHERE (calendar_event_id = '12') AND (recurrence_number = '4')"),
+		pg_reservation_spots_plan(12, 4, array(1), 'give', 3, 10, null)['sql'], 'a cancel gives back');
+	pg_assert_contains('IF(number_of_remaining_spots > 3, number_of_remaining_spots - 3, 0)', pg_reservation_spots_plan(12, 4, array(1), 'retake', 3, 10, null)['sql'][0], 'a restore takes, never below 0');
+	pg_assert_same(array(), pg_reservation_spots_plan(12, 4, array(1), 'give', 0, 10, null)['sql'], 'no quantity');
+	pg_assert_same(array(), pg_reservation_spots_plan(12, 4, array(1), 'drop', 3, 10, null)['sql'], 'anything else');
 
 	pg_assert_contains('pg_event_tickets_on()', pg_test_function_source('pg_order_event_places_move'), 'the switch is asked');
 }

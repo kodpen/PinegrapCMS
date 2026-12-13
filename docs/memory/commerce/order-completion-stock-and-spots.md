@@ -24,5 +24,5 @@ description: What a completed order or local sale does to stock and event spots:
 - A barcode scan that leaves the stock unchanged (a decrease at 0) calls only `pg_marketplace_product_changed()`, no `inventory.changed` (issue #1163).
 
 ## How are event spots counted?
-- Only with `CALENDARS`, a reservation item and `limit_reservations = 1`. The instance's row in `remaining_reservation_spots` is decremented by the quantity; when the event has no row yet, the first order creates it as `number_of_initial_spots - quantity`.
-- Before PR #1082 (issue #734) the first row was written as initial − 1, so a first booking of 3 seats left 9 of 10 and the event oversold by quantity − 1.
+- Only with `CALENDARS`, a reservation line and `limit_reservations = 1`, through `pg_reservation_spots_write()` (`reservation-spots-write.md`).
+- Architect (2026-12-13, #15309): no unique key; every write of a date runs under one named lock, and a date with several rows is reduced to one.

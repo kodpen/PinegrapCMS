@@ -110,7 +110,7 @@ function test_order_completion_tail_writes_in_order()
 		'order campaigns' => array("'action' => 'order_completed'"),
 		'stock' => array('UPDATE products SET inventory_quantity = (inventory_quantity - ?)'),
 		'stock announced' => array('pg_product_stock_changed('),
-		'reservation spots' => array('"UPDATE remaining_reservation_spots'),
+		'reservation spots' => array("pg_reservation_spots_write(\$calendar_event_id"),
 		'membership extended' => array('UPDATE contacts SET expiration_date = ? WHERE member_id = ?'),
 		'folder access' => array('"INSERT INTO aclfolder ('),
 		'gift cards issued' => array('"INSERT INTO gift_cards ('),
@@ -1052,4 +1052,19 @@ function test_order_completion_from_payment_writes_the_card_type()
 
 	pg_assert_contains('payment_method, card_type,', $text, 'reads the kept card type');
 	pg_assert_contains("pg_order_payment_card_type(\$order['payment_method'], \$order['card_type'], \$paid['card_brand'] ?? '')", $text);
+}
+
+// A reservation that takes more places than are left (the date sold out
+// while the order waited for its payment) stops the count at 0: the column
+// is unsigned, and "number_of_remaining_spots - 3" on a row holding 1 is
+// MySQL error 1690, which ended the completion with "Query failed.".
+function test_order_completion_reservation_spots_never_below_zero()
+{
+	$text = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_line_reservation');
+
+	pg_assert_true($text !== '', 'the reservation stage is there');
+	pg_assert_same(0, substr_count($text, 'remaining_reservation_spots'), 'no write of its own');
+	pg_assert_contains('pg_reservation_spots_write($calendar_event_id, $recurrence_number, \'take\'', $text, 'the places are taken through the locked write');
+	pg_assert_contains('IF(number_of_remaining_spots > 3, number_of_remaining_spots - 3, 0)', pg_reservation_spots_plan(7, 0, array(1), 'take', 3, 10, null)['sql'][0], 'the take stops at 0');
+	pg_assert_contains("VALUES ('7', '0', '0')", pg_reservation_spots_plan(7, 0, array(), 'take', 3, 1, null)['sql'][0], 'a first reservation never stores below 0');
 }

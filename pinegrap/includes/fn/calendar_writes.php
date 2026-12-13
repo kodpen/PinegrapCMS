@@ -252,3 +252,24 @@ function pg_calendar_reserve_occurrence_ok($recurrence_number, $recurrence, $tot
 
     return true;
 }
+
+/**
+ * Whether the date a cart line reserves has gone since it was added: a
+ * repeating event with separate places whose date was removed from the
+ * calendar or lies past a shortened series. Shared places book the series
+ * (line date 0), and a single event its one date, so neither has a date to
+ * lose here; their end is the cart's "event has ended" check. Pure.
+ *
+ * @param array $event             get_calendar_event()'s row
+ * @param mixed $recurrence_number the line's occurrence
+ * @param array $exceptions        the event's removed occurrence numbers
+ * @return bool
+ */
+function pg_calendar_reserved_date_gone(array $event, $recurrence_number, array $exceptions)
+{
+    if (((string) ($event['recurrence'] ?? '') !== '1') || ((string) ($event['separate_reservations'] ?? '') !== '1')) {
+        return false;
+    }
+
+    return !pg_calendar_reserve_occurrence_ok((string) (int) $recurrence_number, 1, $event['total_recurrence_number'] ?? 0, 1, $exceptions);
+}

@@ -1,0 +1,16 @@
+---
+name: reservation-spots-write
+description: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed
+module: reservation_spots
+---
+
+## How does a date's count change?
+- Only with `CALENDARS`, a reservation item and `limit_reservations = 1`. `pg_order_complete_line_reservation()` calls `pg_reservation_spots_write($id, $date, 'take', $quantity, $initial)` (`includes/fn/reservation_spots.php`): the date's row less the quantity, never below 0; with no row yet, one row of `number_of_initial_spots - quantity`, never below 0.
+- Every other insert or update of `remaining_reservation_spots` goes through the same helper: a cancel (`give`) and a restore (`retake`) in `pg_order_event_places_move()`, a refunded return in `pg_event_tickets_return_places()` (`give`), Edit Event's Remaining Spots (`set`). Only deleting an event removes its rows outside it. `tests/reservation_spots_test.php` fails on any other writer.
+- Architect (2026-12-13, #15309): no unique key on the table; each write of a date runs under one named lock, `GET_LOCK(pg_reservation_spots_lock_name(database, event, date), 10)`. A lock not had in 10 seconds stops nothing: the write goes on and one Site Log line says so.
+- Several rows of one date found under the lock are reduced to one: the recount (initial places less the date's lines in placed, non-cancelled orders) unless the smallest row is lower, since Edit Event can set the places by hand and no order records that. `get_calendar_event()` reads unchanged.
+- Before that, two first reservations of one date completing at once each found no row and inserted one, and the reader took whichever came first, so sold places showed free again.
+- Before PR #1082 (issue #734) the first row was written as initial − 1, so a first booking of 3 seats left 9 of 10 and the event oversold by quantity − 1.
+- Before the reservations hunt (2026-12-12) the take was a plain `number_of_remaining_spots - n` on the unsigned column: a date that sold out while the payment was pending hit MySQL error 1690 and the completion stopped with "Query failed.".
+
+Related: docs/memory/commerce/order-completion-stock-and-spots.md, docs/memory/commerce/event-tickets-waiting-list.md

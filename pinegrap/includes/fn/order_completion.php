@@ -2000,37 +2000,11 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
         return;
     }
 
+    // The places are taken under the date's lock, never below 0: the date
+    // may have sold out while the order waited for its payment
+    // (pg_reservation_spots_write()).
     if ($line['limit_reservations'] == 1) {
-        $result = db_q(
-            "SELECT calendar_event_id
-            FROM remaining_reservation_spots
-            WHERE
-                (calendar_event_id = ?)
-                AND (recurrence_number = ?)",
-            array((string) $calendar_event_id, (string) $recurrence_number)) or output_error('Query failed.');
-
-        if (mysqli_num_rows($result) > 0) {
-            db_q(
-                "UPDATE remaining_reservation_spots
-                SET number_of_remaining_spots = (number_of_remaining_spots - ?)
-                WHERE
-                    (calendar_event_id = ?)
-                    AND (recurrence_number = ?)",
-                array((int) $quantity, (string) $calendar_event_id, (string) $recurrence_number)) or output_error('Query failed.');
-
-        // No record yet: the initial spots less the spots this line reserves.
-        } else {
-            db_q(
-                "INSERT INTO remaining_reservation_spots (
-                    calendar_event_id,
-                    recurrence_number,
-                    number_of_remaining_spots)
-                VALUES (
-                    ?,
-                    ?,
-                    ?)",
-                array((string) $calendar_event_id, (string) $recurrence_number, (string) ($line['number_of_initial_spots'] - $quantity))) or output_error('Query failed.');
-        }
+        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots']);
     }
 
     create_auto_email_campaigns(array(
