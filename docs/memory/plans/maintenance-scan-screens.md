@@ -1,39 +1,40 @@
 ---
 name: maintenance-scan-screens
-description: The screens of the plan maintenance-scan in words: the section's head, the Problems row with its tick boxes and Fix the selected, the confirm, the Tools, Security Scan and Schedule rows
+description: Plan maintenance-scan, the screen in words, part 1: the pane, its head, the Problems row with its bar, its list rows, the tick boxes and each row's states; the markup each part is copied from
 priority: 6
 ---
 
-## How is the section put together?
-- Site Settings, heading "Running the site", after "Updates and maintenance": "Maintenance scan". A settings pane by `ui/screen-composition-rules.md` [Settings pane]: a purpose line, the head, then folded rows, one open at a time: Problems, Tools, Security Scan, Schedule.
-- Purpose line: "Checks the site's health, files and security in one scan and lists what needs attention."
-- The dialog's Save stays the pane's one filled button; it saves the Schedule only. Every other button is `type="button"` with `no-submit`.
+## What is the model?
+- The owner refused a hand-drawn sketch (2026-12-13): "gerçek arayüz öğelerinden modernize şekilde tasarım çıkart. design_examples incele". The screen is built only from parts that exist: the Design examples pattern "Settings pane" and the markup of the Security Scan and Tools cards as they are today. The pictures sent to him: agent channel messages 2155 and 2156.
+- No part of a look of its own. A part that seems missing is asked of the architect (`workflow/screen-described-in-plan.md`).
 
-## What does the head show?
-- One line of state [Result line]: "Last scan today 03:00 · 26 checks, 6,515 files · 8 problems"; "Not scanned yet"; "Scanning now: files, 2,140 so far". Beside it the quiet button "Scan now", turned off while a scan runs.
+## How is the pane put together?
+- `.pg-sm-heading`: the title "Maintenance scan" (`.pg-title-section`) and the purpose line (`.pg-sm-desc`): "Checks the site's health, files and security in one scan and lists only what it found wrong."
+- The head, one line: left a `.pg-result` (icon tile, `.pg-result-title`, `.pg-result-line`), right the quiet small button "Scan now" (`pg-button pg-button-quiet pg-button-sm`, `bi-arrow-repeat`).
+- Then one `.pg-set-fold` with the rows in this order: Problems, Tools, "Quarantine and ignored", Schedule. One row open at a time; Problems opens by itself while a line is high or critical.
+- The dialog's Save is the pane's one filled button and saves the Schedule only. Every other button is `type="button"` with `no-submit`.
 
-## What does the Problems row show?
-- Closed: "8 problems · 2 high" with the pill of the worst open severity, or "Nothing to do" with a teal pill. A high or critical problem opens it.
-- Opened: list rows [Settings pane, its MCP servers row], worst first, then the tools' lines. Each row: a tick box, the severity pill (Critical, High, Medium, Warning, Tool), the title, the place in a second line, and at the right what the fix does in a few words ("Cleared", "Rewritten", "Moved to quarantine", "Ignored").
-- A row opens to its detail in place: the reason, "What to do", when it was found, and for a tool its list (the files Clean Up deletes, the rules that are missing, the folders that refuse a write).
-- Safe fixes come ticked; a fix that moves a file, or changes a key, an account or a setting, comes unticked. A row the person may not fix, or with no fix, has no tick box and says who can or where.
-- Above the list: "8 problems · 4 selected", "Select all" and "Select none" as quiet links, and "Fix the selected (4)", turned off at 0.
-- At 390 px a row stacks: tick box and title, the place, the fix's words.
+## What does the head say?
+- Problems found: amber tile, "4 problems found", line "Last scan today 03:00 · 26 checks, 6,515 files, 209 records · 22 checks clean".
+- Nothing wrong: teal tile with a check, "No problem found", the same line.
+- Never scanned: grey tile, "Not scanned yet", line "Run the first scan to see the site's state."
+- Running: the line reads the phase ("Scanning now: files, 2,140 so far") and the button is off with "Scanning".
 
-## What does "Fix the selected" do on screen?
-- When a ticked row moves or deletes a file, or changes a key, an account or a setting, a confirm opens first [Confirm with its effects]: it names each such row and what happens to it, and says a quarantined file can be restored. Its danger button is "Fix 4 problems"; Cancel is quiet. Only safe fixes ticked: no confirm.
-- The rows then run one after another: a spinner on the row at work, then its result in place of the fix's words, "Fixed" teal or "Could not be fixed" rose with the reason under it. A row that was fixed leaves the list at the next draw.
-- At the end one result line above the list: "3 fixed, 1 could not be fixed".
+## What does the Problems row say closed?
+- Icon tile `bi-clipboard2-pulse` in the tone of the worst line; name "Problems"; line "4 problems · 2 high"; the pill of the worst severity.
+- Nothing wrong: grey tile, line "Nothing to do", teal pill "Clean".
 
-## What do the moved rows look like?
-- Tools: the lines it has today (`ui/settings-maintenance-tools.md`), each with its own button. Closed line as today.
-- Security Scan: the findings list with Quarantine, Ignore, Restore and Reopen a row at a time, the quarantined and ignored ones under the open ones (`waf/security-scan-section.md`). Closed line as today.
-- At the old places, in Updates and maintenance and in Firewall and HTTPS, one line each: "The tools moved to Maintenance scan." and "The Security Scan moved to Maintenance scan.", with the quiet button "Open Maintenance scan".
+## What is in the bar above the list?
+- Left a `.pg-seg` filter with counts (`.pg-seg-count`): All, High, Medium, Warning; a severity with no line is left out.
+- Right "1 selected" (`.pg-text-meta`), the links "Select all" and "Select none", then the small button "Fix the selected"; with one line ticked it reads "Fix the selected one". Off at 0.
 
-## What does the Schedule row show?
-- Closed: "Every day", "Every week, on Monday", "Every month, on the 1st" or "By hand only" (amber pill).
-- Opened: the choice as a segmented control [Tabs with a state]: Daily, Weekly, Monthly, By hand only; under it one help line: "A scheduled scan lists what it finds and sends an operations alert. It never fixes anything by itself."
-- With Operations alerts off the line adds "Alerts are off: nobody is told." and the button "Open Operations alerts".
+## What is one row of the list?
+- A flex line: the tick box (`.form-check-input`) in a slot of its own, then the card's own `.pg-list-row`: icon tile in the severity's tone, `.pg-list-row-head` with the title and the severity pill, a `.pg-list-row-text` with the place (a file in `font-monospace`) and "found 2 days ago", a second `.pg-list-row-text` with what the tick does, then `.pg-list-row-actions` when the row has a button.
+- Tones as the scan's today (`pg_security_severity_face()`): critical rose, high amber, medium blue, warning grey.
+- What the tick does, in the person's words: "If ticked it is moved to quarantine; Restore puts it back." "If ticked the missing rules are written again; a copy of the file is kept." "If ticked they are ignored with your note."
+- A line with no fix has a dash in the box's slot, the sentence "Not fixed with one click: you decide whether to trust the proxy." and one quiet small button to where it is settled ("Open trusted proxies").
+- A grouped line names the first four and "and 3 more", and has the ghost button "Show the 7 keys", which opens the single findings under it with their own actions.
+- A line the person may not fix has no box and says who can ("An administrator can fix this.").
 
-## Which Turkish names are given?
-- The section is "Bakım taraması", the button "Seçilenleri çöz".
+## At 390 px?
+- The bar wraps: the filter on its own line, then the count and the button. A row keeps the box left; the pill drops under the title; the actions wrap.

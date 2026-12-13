@@ -20,7 +20,7 @@ description: Decisions made, product part 228 (2026-12-13): a Site Settings sect
 - Asked: only the safe fixes; everything, quarantine included; no fix for several at once.
 - His answer, in his own words: "diğerlerini de bulsun ama kullanıcı checkboxlarını işaretlemezse çözmesin."
 - Decided: the scan finds and lists every problem; each line has a tick box; the button fixes only the ticked lines. Nothing unticked is touched.
-- Architect's reading (2026-12-13), not his words: a fix that can be made again or undone (caches, server rules, write permissions, CA bundle, table repair, retired release files) comes ticked; one that moves a file to quarantine, or changes a key, an account or a setting, comes unticked.
+- Which fixes come ticked when the list is drawn is the architect's reading, not his words: `decisions-made-product-229.md`.
 - Part 102's rule stays: the scan itself only reads, and quarantine is a person's click. A tick and the button are that click. The API and MCP still fix nothing.
 
 ## What does a scheduled scan do? (owner, 2026-12-13, agent channel poll 125, message 2149)
