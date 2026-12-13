@@ -427,6 +427,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_type_pane`: [[page-type-pane-type-changed]]
 - `page_versions`: [[designer-new-version]], [[designer-new-version-publish]], [[designer-new-version-server]]
 - `page_vitals`: [[page-vitals-beacon]], [[page-vitals-figures]]
+- `panel_ask`: [[panel-ask-drawer]]
 - `panel_screens`: [[agent-guide-panel]]
 - `parasut`: [[connections-accounting-page]], [[erp-parasut-buyer-card-fill]], [[erp-parasut-devhub-connection]], [[erp-parasut-devhub-staging]], [[erp-parasut-legacy-buyer-number]], [[erp-parasut-legacy-press-claim]], [[erp-parasut-legacy-token-401]], [[erp-parasut-overview]], [[erp-parasut-staging-company]]
 - `parasut_sheet`: [[parasut-import-sheets]]
