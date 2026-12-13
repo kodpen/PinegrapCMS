@@ -43,10 +43,10 @@ function ws_agent_api_routes()
             'path'        => '/workspace/channels/{id}/agents',
             'scope'       => 'workspace:read',
             'handler'     => 'ws_api_channel_agents_list',
-            'returns'     => array('list' => 'WorkspaceChannelAgent', 'addable' => 'WorkspaceAddableAgent[]'),
+            'returns'     => array('list' => 'WorkspaceChannelAgent', 'addable' => 'WorkspaceAddableAgent[]', 'can_add' => 'boolean'),
             'summary'     => 'The agents in a channel',
-            'description' => 'The agents added to a channel the owner of the application may read, in the order they were added, each with what wakes it, its tier, loop guard, state, waiting (requests queued for it), seen_at and its last self-report of model and usage (unchecked; usage_high: a window at 90% or more). Claude is no channel agent and is not listed. Beside data, addable lists the registered agents the channel does not have yet: an id there is the agent_id POST /workspace/channels/{id}/agents takes.',
-            'details'     => 'As the channel\'s agent card shows it: state is paused, working, late for not seen, waiting or idle; seen_at is its last call with its key; reported_at dates the report, and usage_high counts only a report younger than a day. Claude answers where the channel\'s claude_access allows. addable is listed as the Add an agent list of Channel settings shows it (id, handle, name, status: active, paused or off), never a door or a key. The database not updated yet leaves addable empty.',
+            'description' => 'The agents added to a channel the owner of the application may read, in the order they were added, each with what wakes it, its tier, loop guard, state, waiting (requests queued for it), seen_at and its last self-report of model and usage (unchecked; usage_high: a window at 90% or more). Claude is no channel agent and is not listed. Beside data, addable lists the registered agents the channel does not have yet: an id there is the agent_id POST /workspace/channels/{id}/agents takes; can_add says whether the owner may add one there. In a discussion the list also holds the channel\'s agents that answer there when named (reach_from the channel\'s id), as the panel and agent_count count them.',
+            'details'     => 'As the channel\'s agent card shows it: state is paused, working, late for not seen, waiting or idle; seen_at is its last call with its key; reported_at dates the report, and usage_high counts only a report younger than a day. Claude answers where the channel\'s claude_access allows. addable is listed as the Add an agent list of Channel settings shows it (id, handle, name, status: active, paused or off), never a door or a key. reach_from is 0 for the channel\'s or discussion\'s own agent; a row from the discussion\'s channel reads as it applies there (wake_rule mention, tier 1, loop guard on) and only the discussion\'s own agents can be changed or taken out. following is true for the agent a discussion follows. can_add is false where the owner may not post, and in a private channel or a discussion of one for anybody but its manager. The database not updated yet leaves addable empty and can_add false.',
             'params'      => array($id),
         ),
 
@@ -166,6 +166,8 @@ function ws_api_channel_agent_schema()
         'usage'       => array(array('name' => 'string', 'percent' => 'integer', 'resets_at' => 'datetime?')),
         'reported_at' => 'datetime?',
         'usage_high'  => 'boolean',
+        'reach_from'  => 'integer',
+        'following'   => 'boolean',
     );
 }
 
@@ -330,6 +332,8 @@ function ws_api_channel_agent_present($channel_id, $row, $counts = array(), $now
         'usage'       => $usage,
         'reported_at' => ($report_at > 0) ? api_time($report_at) : null,
         'usage_high'  => $brief['usage_high'],
+        'reach_from'  => (int) ($row['reach_from'] ?? 0),
+        'following'   => !empty($row['following']),
     );
 }
 
@@ -372,7 +376,9 @@ function ws_api_channel_agents_list($params)
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
     $out = array();
-    $rows = ws_channel_agents($channel['id']);
+    // The rows the panel draws: in a discussion also the channel's agents
+    // that answer there when named, so the list matches agent_count.
+    $rows = ws_channel_member_agent_list($channel);
     $now = time();
     $counts = ws_agent_request_counts(array_map(function ($row) {
         return $row['agent'];
@@ -382,12 +388,17 @@ function ws_api_channel_agents_list($params)
 
     foreach ($rows as $row) {
         $out[] = ws_api_channel_agent_present($channel['id'], $row, $counts, $now);
-        $in[] = (int) $row['agent']['id'];
+
+        // Only an own row keeps an agent off the Add list, as the panel's.
+        if ((int) ($row['reach_from'] ?? 0) === 0) {
+            $in[] = (int) $row['agent']['id'];
+        }
     }
 
-    $addable = ws_agents_ready() ? ws_api_addable_agents_present(ws_channel_agents_addable(ws_agents_list(), $in)) : array();
+    $ready = ws_agents_ready();
+    $addable = $ready ? ws_api_addable_agents_present(ws_channel_agents_addable(ws_agents_list(), $in)) : array();
 
-    api_ok_list($out, count($out), null, null, array('addable' => $addable));
+    api_ok_list($out, count($out), null, null, array('addable' => $addable, 'can_add' => $ready && ws_channel_agents_can_add($viewer, $channel)));
 }
 
 function ws_api_channel_agent_card($params)
@@ -439,8 +450,9 @@ function ws_api_channel_agents_set($params)
 
     ws_channel_agent_save($viewer, $channel['id'], $agent['id'], $check['values']);
 
-    foreach (ws_channel_agents($channel['id']) as $row) {
-        if ((int) $row['agent']['id'] === (int) $agent['id']) {
+    // Read as the list reads it, so following holds here too.
+    foreach (ws_channel_member_agent_list($channel) as $row) {
+        if (((int) $row['agent']['id'] === (int) $agent['id']) && ((int) ($row['reach_from'] ?? 0) === 0)) {
             // The requests queued for it and in hand, as the list reads
             // them: without them a working or waiting agent reads idle.
             $now = time();
