@@ -63,7 +63,12 @@
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
-- panel-ask-assistant.md: Plan (owner 2026-12-10), not given out before the launch: "Ask the assistant" on every panel screen, a drawer that asks Pinegrap AI or Claude about the screen's record or list; steps PA1-PA4
+- panel-ask-assistant-pa1.md: Plan panel-ask-assistant, step PA1 in detail: the dashboard card's chat moves into a script and a function module of its own, with no change on the screen, so the drawer can use it
+- panel-ask-assistant-pa2.md: Plan panel-ask-assistant, step PA2 in detail: the top bar's "Ask the assistant" button, when it is drawn, the drawer's head, talk, field and note, its states in words, the phone
+- panel-ask-assistant-pa3.md: Plan panel-ask-assistant, step PA3 in detail: a record screen names its record, the chip "About: Order 1042" above the field, the tag the line carries, which screens name which kind
+- panel-ask-assistant-pa4-pa5.md: Plan panel-ask-assistant, steps PA4 and PA5 in detail: a list or report screen names itself and its named filters in words; the sentence before the first question, the agent guide
+- panel-ask-assistant-rules.md: Plan panel-ask-assistant, the rules every step keeps: what leaves a screen (a tag or a few words, never its HTML), whose rights read, one talk for the card and the drawer, the cost on a screen load
+- panel-ask-assistant.md: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen, a drawer that asks Pinegrap AI or Claude about the screen's record or list; steps PA1-PA6
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
