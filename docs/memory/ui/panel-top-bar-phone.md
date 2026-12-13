@@ -8,6 +8,7 @@ description: Panel top bar (#header) on a phone: below 768px the mascot alone do
 - The account button (`#user_menu_toggle.pg-acctbtn`) is the avatar's initials alone in a 44 × 44px circle: the chevron (`.pg-chev`) is `display: none`, the name (`.pg-acctname`) is already hidden below 1024px. It keeps its `title` and opens the account menu's sheet as before. The rule is `.software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn` in a second `@media (max-width: 767.98px)` block, so the drawer's full button is not touched.
 - The mascot shows at every phone width down to 320px. Measured on a sandbox (#13273): at 320px the menu button 0-44, the mascot 44-84, search 84, settings 130, notifications 176, the account button 222-266, the site link 276-320: the row is full, nothing overflows. Below 320px the bar would overflow; no block hides the mascot there.
 - Below 576px the quick note button (`ul.pg-quick-note-nav`, `ws_notes_quick_markup()`) is `display: none` too: its 44px pushed the mascot off the bar on a phone (owner's report #11187). Notes stay one tap away under My Notes in the main menu.
+- Below 576px the "Ask the assistant" button (`ul.pg-ask-nav`, `includes/fn/panel_ask.php`) is `display: none` as well, for the same room; the account menu's item "Ask the assistant" opens the same drawer there (`panel-ask-drawer.md`).
 - From 768px up the full logo shows and nothing hides it.
 
 - Page Design Studio prints no top bar; there these rules do not reach the controls in the main menu's drawer (`main-menu-drawer-top-bar.md`).
