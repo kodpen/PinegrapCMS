@@ -10,6 +10,7 @@
  *                             write
  *   purge_cache               clears the caches without leaving the dashboard
  *   ca_bundle_update          replaces data/cacert.pem with the current list
+ *   problem_report_send       sends the problem report now (Site Settings)
  *
  * Called by pg_panel_dispatch() (includes/panel/actions.php); see that file
  * for the contract.
@@ -334,4 +335,36 @@ function pg_panel_ca_bundle_update($request, $action)
         // in the panel that opens under it.
         'summary' => ($ca_bundle_result['status'] === 'unchanged') ? lang('Already current') : lang('Updated'),
     ));
+}
+
+function pg_panel_problem_report_send($request, $action)
+{
+    // Send now on the Problem report card (Site Settings › Updates and
+    // maintenance). Manager and above, as the settings screen the card sits
+    // on; the token is checked as for every write. The send itself, its
+    // refusals (off, hosted or demo mode, a wait Kodpen asked for) and the
+    // state it writes are pg_problem_report_send()'s.
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+    $user = validate_user();
+
+    if ((int) $user['role'] >= 3) {
+        respond(array(
+            'status' => 'error',
+            'message' => lang('Access denied.'),
+        ));
+    }
+
+    validate_token();
+
+    // The call may take a while; the operator's next page load should not
+    // queue behind it.
+    session_write_close();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
+
+    $problem_report_sent = pg_problem_report_send(false);
+
+    respond(pg_problem_report_send_message($problem_report_sent['result']));
 }
