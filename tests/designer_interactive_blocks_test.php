@@ -457,3 +457,101 @@ function test_designer_save_pass_lines_up_indicators()
 	pg_assert_same(array('|null', '|null', 'active|true'), $answer['moved'], 'the third indicator is current, where the active slide now is');
 	pg_assert_same(array(array('carousel-item active', 'carousel-item', 'carousel-item'), array('active|true', '|null', '|null')), $answer['none'], 'no active slide: the first one is, with its indicator');
 }
+
+// A Modal or Offcanvas taken from the Components tab comes with its opener:
+// once the dialog is in the tree, a button goes right before it with
+// data-bs-toggle and data-bs-target written to the dialog's id (and
+// aria-controls on the offcanvas, as Bootstrap writes it). Before, the
+// palette added the dialog alone and nothing on the published page opened it.
+function test_designer_palette_dialog_comes_with_its_opener()
+{
+	$answer = designer_interactive_run(
+		array(
+			array('    function makeCarouselSlide(', '    function _sdCopyCarouselNode('),
+			array('    // ── Dialog openers', "    /* @pg-site-output */\n    function createFromPalette("),
+			array('    function createFromPalette(type, extra)', "\n    }\n", "\n    }\n"),
+		),
+		'function _sdBlockFamilyOf() { return null; } var _sdPaletteDry = true, _SD_BLOCK_CSS_NEEDS = {};'
+		. 'var page = createNode("semantic", { tag: "section", cssClass: "" }, []);'
+		. 'function _findParentAnywhere(n) { return page.children.indexOf(n) !== -1 ? { parent: page, sid: 0 } : null; }'
+		. 'var res = {};'
+		. '["modal", "offcanvas"].forEach(function (t) {'
+		. ' page.children = [];'
+		. ' var dlg = createFromPalette("component", { componentType: t });'
+		. ' page.children.push(dlg);'
+		. ' var btn = _sdPlaceDialogOpener(dlg);'
+		. ' var again = _sdPlaceDialogOpener(dlg);'
+		. ' res[t] = { id: dlg.props.id, n: page.children.length, first: page.children[0] === btn, last: page.children[1] === dlg,'
+		. '  tag: btn && btn.props.tag, cls: btn && btn.props.cssClass, text: btn && btn.props.text, type: btn && at(btn, "type"),'
+		. '  toggle: btn && at(btn, "data-bs-toggle"), target: btn && at(btn, "data-bs-target"), controls: btn && at(btn, "aria-controls"), again: again };'
+		. '});'
+		. 'var loose = createFromPalette("component", { componentType: "modal" });'
+		. 'res.notPlaced = _sdPlaceDialogOpener(loose);'
+		. 'res.other = _sdPlaceDialogOpener(createFromPalette("component", { componentType: "dropdown" }));'
+		. 'out(res);'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	foreach (array('modal' => 'Open modal', 'offcanvas' => 'Open menu') as $kind => $text) {
+		$a = $answer[$kind];
+		pg_assert_same(2, $a['n'], $kind . ': the opener is added beside the dialog');
+		pg_assert_true($a['first'] && $a['last'], $kind . ': the opener goes right before the dialog');
+		pg_assert_same('button', $a['tag'], $kind . ': the opener is a button');
+		pg_assert_contains('btn', (string) $a['cls'], $kind . ': the opener has the button look');
+		pg_assert_same('button', $a['type'], $kind . ': the opener submits nothing');
+		pg_assert_same($text, $a['text'], $kind . ': the opener says what it opens');
+		pg_assert_same($kind, $a['toggle'], $kind . ': the opener toggles a ' . $kind);
+		pg_assert_same('#' . $a['id'], $a['target'], $kind . ': the opener targets the dialog\'s id');
+		pg_assert_same(null, $a['again'], $kind . ': the opener is added once');
+	}
+	pg_assert_same($answer['offcanvas']['id'], $answer['offcanvas']['controls'], 'the offcanvas opener names it in aria-controls');
+	pg_assert_same(null, $answer['notPlaced'], 'a dialog not in the tree gets no opener');
+	pg_assert_same(null, $answer['other'], 'another component gets no opener');
+}
+
+// Every Components-tab insert (drop, click, palette search, drop into a
+// widget's tree, the document's place) puts the opener in once the dialog is
+// in the tree.
+function test_designer_palette_dialog_opener_wiring()
+{
+	$source = _test_blocks_js();
+
+	foreach (array('    function handleDrop(', '    function _paletteInsert(', "                var _nNode = createFromPalette(dragData.type", "                var n = createFromPalette(type, extra);", '            place: function (list) {') as $fn) {
+		$from = strpos($source, $fn);
+		pg_assert_true($from !== false, trim($fn) . ' exists');
+		$body = substr($source, (int) $from, $fn === '    function handleDrop(' ? 9000 : 1800);
+		pg_assert_true(strpos($body, '_sdPlaceDialogOpener(') !== false, trim($fn) . ' puts in the dialog\'s opener');
+	}
+}
+
+// The opener and its dialog copied or pasted together keep opening each
+// other: the paste gives the set fresh ids as one copy, so the button's
+// target follows the dialog's new id. A button copied alone keeps opening
+// the dialog it named.
+function test_designer_paste_dialog_with_its_opener()
+{
+	$answer = designer_collapse_state_run(
+		'function pair() { return [con("button", "btn btn-primary", [{ name: "type", value: "button" }, { name: "data-bs-toggle", value: "modal" }, { name: "data-bs-target", value: "#md_a" }]),'
+		. ' sem("div", "modal fade", [{ name: "aria-labelledby", value: "md_a_title" }], [con("p", "modal-title h5", [], { id: "md_a_title" })], { id: "md_a" })]; }'
+		. 'var set = pair(); _sdCopyFreshIds({ children: set }, { md_a: true, md_a_title: true });'
+		. 'var alone = pair()[0]; _sdCopyFreshIds(alone, { md_a: true, md_a_title: true });'
+		. 'out({ id: set[1].props.id, target: at(set[0], "data-bs-target"), lab: at(set[1], "aria-labelledby"), title: set[1].children[0].props.id, alone: at(alone, "data-bs-target") });'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_true($answer['id'] !== 'md_a', 'the pasted dialog takes a new id');
+	pg_assert_same('#' . $answer['id'], $answer['target'], 'the pasted opener follows its dialog');
+	pg_assert_same($answer['title'], $answer['lab'], 'the pasted dialog stays named by its title');
+	pg_assert_same('#md_a', $answer['alone'], 'a button copied alone opens the same dialog');
+
+	$source = _test_blocks_js();
+	$from = strpos($source, 'function _sdPasteNodes(');
+	pg_assert_true($from !== false, '_sdPasteNodes exists');
+	pg_assert_true(strpos(substr($source, (int) $from, 2500), '_sdCopyFreshIds({ children: ') !== false, 'a paste gives its nodes fresh ids as one set');
+}
