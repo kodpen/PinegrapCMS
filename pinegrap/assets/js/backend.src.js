@@ -18669,7 +18669,8 @@ window.pgSubmitConfirmed = function (form, submitter) {
             said.className = 'pg-text-2 fg-danger mt-3 mb-0';
             said.setAttribute('role', 'alert');
             said.textContent = door.getAttribute('data-pg-read-failed') || '';
-            box.replaceChildren(said);
+            box.textContent = '';
+            box.appendChild(said);
             box.hidden = false;
             door.setAttribute('aria-expanded', 'false');
             cleanUpLabel(door, 'data-pg-try-again');
@@ -18688,7 +18689,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
             return;
         }
 
-        place.replaceChildren();
+        place.textContent = '';
 
         [[answer.message, ''], [answer.warning, 'fg-danger']].forEach(function (part) {
             if (part[0]) {

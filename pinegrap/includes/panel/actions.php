@@ -312,7 +312,7 @@ function pg_panel_actions()
         // Clean Up in place in the same pane: the list read on the click and
         // the delete (POST only); Manager and above, the handlers check the
         // role and the token.
-        'clean_up_list' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_list', 'exempt' => false, 'any_role' => true, 'token' => true),
+        'clean_up_list' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'clean_up_run' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
     );
 

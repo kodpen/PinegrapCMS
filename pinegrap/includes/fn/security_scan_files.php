@@ -100,7 +100,7 @@ function pg_security_file_advice($kind)
         case 'file_php_unknown':
             return lang('If nobody on your team put this file here, quarantine it and change the passwords of the staff and hosting accounts.');
         case 'file_php_retired':
-            return lang('The update leaves the files of earlier versions in place. Run Clean Up in System tools to delete them, or quarantine this one.');
+            return lang('The update leaves the files of earlier versions in place. Delete them with Clean Up in the Tools row, or quarantine this one.');
         case 'file_upload_executable':
             return lang('Uploads never need a name the server can run: quarantine the file, then look at who uploaded it.');
         case 'file_picture_php':

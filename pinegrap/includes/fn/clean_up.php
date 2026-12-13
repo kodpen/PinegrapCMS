@@ -136,7 +136,8 @@ function pg_clean_up_list_html(array $items, array $counts)
     if ((int) $counts['count'] === 0) {
         return '
                 <div class="pg-card-inner mt-3" data-pg-clean-up-list>
-                    <p class="pg-text-2 mb-0">' . h(lang('Nothing to clean up.')) . '</p>
+                    <div class="pg-card-inner-row pg-text-2">' . h(lang('Nothing to clean up.')) . '</div>
+                    <div class="pg-card-inner-row d-block pg-text-2" data-pg-clean-up-said role="status" hidden></div>
                 </div>';
     }
 
@@ -170,16 +171,18 @@ function pg_clean_up_list_html(array $items, array $counts)
 
     return '
                 <div class="pg-card-inner mt-3" data-pg-clean-up-list>
-                    <div class="d-flex align-items-baseline justify-content-between gap-3 mb-2"><span class="pg-field-label">' . h(lang('To be deleted')) . '</span><span class="pg-text-meta">' . h(implode(', ', $parts)) . '</span></div>
-                    <div class="pg-clean-up-box">
-                        <ul class="list-group bg-reset font-monospace text-break mb-0">' . $rows . '
-                        </ul>
+                    <div class="pg-card-inner-row justify-content-between"><span class="pg-field-label">' . h(lang('To be deleted')) . '</span><span class="pg-text-meta">' . h(implode(', ', $parts)) . '</span></div>
+                    <div class="pg-card-inner-row d-block">
+                        <div class="pg-clean-up-box">
+                            <ul class="list-group bg-reset font-monospace text-break mb-0">' . $rows . '
+                            </ul>
+                        </div>
                     </div>
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-3">
+                    <div class="pg-card-inner-row flex-wrap justify-content-between">
                         <span class="pg-text-meta">' . h(implode(', ', $parts) . ' · ' . lang('cannot be undone')) . '</span>
                         <button type="button" class="pg-button pg-button-danger pg-button-sm no-submit" data-pg-clean-up-run data-confirm-content="' . h($confirm) . '"><i class="bi bi-trash3" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>
                     </div>
-                    <div class="pg-text-2 mt-3" data-pg-clean-up-said role="status" hidden></div>
+                    <div class="pg-card-inner-row d-block pg-text-2" data-pg-clean-up-said role="status" hidden></div>
                 </div>';
 }
 
