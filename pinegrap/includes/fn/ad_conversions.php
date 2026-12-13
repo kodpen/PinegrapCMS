@@ -1582,8 +1582,10 @@ function pg_ad_conversion_begin_checkout($order_id)
         return;
     }
 
+    // Only the lines in the cart: a line saved for later stays on the order
+    // until it is placed (pg_order_drop_saved_lines()), but is not bought.
     $lines = array();
-    $result = db_q("SELECT product_name, quantity, price FROM order_items WHERE order_id = ? ORDER BY id", array((int) $order_id));
+    $result = db_q("SELECT product_name, quantity, price FROM order_items WHERE order_id = ?" . pg_order_item_active_sql() . " ORDER BY id", array((int) $order_id));
 
     while ($result && ($line = mysqli_fetch_assoc($result))) {
         $lines[] = $line;
