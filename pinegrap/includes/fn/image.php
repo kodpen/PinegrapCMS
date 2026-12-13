@@ -1413,7 +1413,10 @@ function pg_img_tag_quotes_closed($tag)
  * keeps everything it has and gains two attributes; no <picture> is put
  * around it, because scripts swap these images (the variant chooser) and
  * CSS may expect the <img> where it is. An <img> that already has a srcset,
- * a ^^token^^ or an address elsewhere is left as it is.
+ * a ^^token^^ or an address elsewhere is left as it is, and so is one in the
+ * text of a script, a style, a textarea or a comment (a custom HTML block's
+ * script building markup in a double-quoted string): that text is no markup,
+ * and a quoted srcset written into it ends the string.
  *
  * @param string   $html
  * @param callable $resolve address => sets or null; pg_img_responsive()
@@ -1421,27 +1424,29 @@ function pg_img_tag_quotes_closed($tag)
  */
 function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
 {
-    if (!is_string($html) || (stripos($html, '<img') === false) || !preg_match_all('~<img\b[^>]*>~i', $html, $tags)) {
+    $pattern = '~<script\b.*?</script\s*>|<style\b.*?</style\s*>|<textarea\b.*?</textarea\s*>|<!--.*?-->|<img\b[^>]*>~is';
+
+    if (!is_string($html) || (stripos($html, '<img') === false) || !preg_match_all($pattern, $html, $tags)) {
         return $html;
     }
 
     $srcs = array();
 
     foreach ($tags[0] as $tag) {
-        if (!preg_match('~\ssrcset\s*=~i', $tag)) {
+        if ((strncasecmp($tag, '<img', 4) === 0) && !preg_match('~\ssrcset\s*=~i', $tag)) {
             $srcs[] = pg_img_tag_attr($tag, 'src');
         }
     }
 
     pg_img_prefetch($srcs);
 
-    return preg_replace_callback('~<img\b[^>]*>~i', function ($match) use ($resolve) {
+    $out = preg_replace_callback($pattern, function ($match) use ($resolve) {
 
         $tag = $match[0];
 
-        // Already described, or a tag whose > sits inside an attribute value
-        // (the match ended early): left as written.
-        if (preg_match('~\ssrcset\s*=~i', $tag) || !pg_img_tag_quotes_closed($tag)) {
+        // Not an image tag, already described, or a tag whose > sits inside
+        // an attribute value (the match ended early): left as written.
+        if ((strncasecmp($tag, '<img', 4) !== 0) || preg_match('~\ssrcset\s*=~i', $tag) || !pg_img_tag_quotes_closed($tag)) {
             return $tag;
         }
 
@@ -1467,6 +1472,9 @@ function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
         return $kept . $add . substr($body, strlen($kept)) . substr($tag, -$close);
 
     }, $html);
+
+    // A body past the regular expression limits is served as written.
+    return is_string($out) ? $out : $html;
 }
 
 
