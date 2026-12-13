@@ -169,6 +169,15 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                     request_barcode(barcode,quantity,read_button);
                 });
 
+                // Enter in the Manual Read or Quantity box (the Go key of a phone
+                // keyboard) reads the code as the Read button does, busy state included.
+                $("input#scanner_input, input#scanner_quantity_input").on("keydown", function(event){
+                    if (event.key === "Enter" && !event.isComposing) {
+                        event.preventDefault();
+                        read_button.click();
+                    }
+                });
+
                 // A refused scan moved nothing: its quantity comes back for the
                 // retry, unless another was typed meanwhile.
                 function restore_quantity(quantity){

@@ -100,3 +100,15 @@ function test_barcode_scan_read_says_why_nothing_was_sent()
 		pg_assert_contains('restore_quantity(quantity);', $source, $file . ': quantity back after a refusal');
 	}
 }
+
+// Enter in the Manual Read box (the Go key of a phone keyboard) reads the
+// code, as the Read button does.
+function test_barcode_scan_enter_reads()
+{
+	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
+		$source = barcode_scan_screens_test_source($file);
+
+		pg_assert_contains('$("input#scanner_input, input#scanner_quantity_input").on("keydown", function(event){', $source, $file . ': Enter listened to');
+		pg_assert_contains('read_button.click();', $source, $file . ': through the button, so its busy state holds');
+	}
+}
