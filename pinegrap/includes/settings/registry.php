@@ -306,7 +306,6 @@ function pg_settings_categories()
             'sections' => array(
                 'pgset-headers' => lang('HTTPS'),
                 'pgset-waf'     => lang('Firewall'),
-                'pgset-scan'    => lang('Security Scan'),
                 'pgset-limits'  => lang('Limits'),
                 'pgset-bots'    => lang('Bots'),
                 'pgset-iplists' => lang('Addresses'),
@@ -317,7 +316,6 @@ function pg_settings_categories()
             'keywords' => array(
                 'pgset-headers' => pg_settings_keywords(lang('https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer, system info, phpinfo')),
                 'pgset-waf'     => pg_settings_keywords(lang('waf, firewall, attack, signature, monitor, block mode, sensitivity')),
-                'pgset-scan'    => pg_settings_keywords(lang('security scan, scan, malware, web shell, quarantine, finding, planted file, php2shell')),
                 'pgset-limits'  => pg_settings_keywords(lang('rate limit, requests per minute, ban, automatic ban, temporary ban, open at once, limit')),
                 'pgset-bots'    => pg_settings_keywords(lang('bot, crawler, googlebot, ai, gptbot, claudebot')),
                 'pgset-iplists' => pg_settings_keywords(lang('ip, ip block, block, allow, allow list, banned, ban, release')),
@@ -484,7 +482,6 @@ function pg_settings_categories()
                 'pgset-cron'        => lang('Scheduled jobs'),
                 'pgset-backup'      => lang('Backups'),
                 'pgset-storage'     => lang('Storage'),
-                'pgset-tools'       => lang('Tools'),
                 'pgset-problem-report' => lang('Problem report'),
                 'pgset-alerts'      => lang('Operations alerts'),
                 'pgset-sales-watch' => lang('Sales watch'),
@@ -497,7 +494,6 @@ function pg_settings_categories()
                 'pgset-cron'        => pg_settings_keywords(lang('cron, scheduled, task, job, schedule, automatic')),
                 'pgset-backup'      => pg_settings_keywords(lang('backup, zip, ftp, s3, retention, remote, archive')),
                 'pgset-storage'     => pg_settings_keywords(lang('storage, object storage, s3, bucket, endpoint, files, uploads')),
-                'pgset-tools'       => pg_settings_keywords(lang('tools, cache, clear cache, purge, database, table scan, check tables, certificate, ca bundle, cacert, clean up, disk usage, fix, permissions, web server rules')),
                 'pgset-problem-report' => pg_settings_keywords(lang('problem report, error report, errors, php errors, diagnostics, json')),
                 'pgset-alerts'      => pg_settings_keywords(lang('alert, alerts, notification, e-mail, push, monitoring, backup failed, cron stopped, integrity, warning')),
                 'pgset-sales-watch' => pg_settings_keywords(lang('sales watch, orders stopped, payment broken, price error, returns, sensitivity, pause')),
@@ -513,6 +509,27 @@ function pg_settings_categories()
                 'notify_target_events' => 2,
                 'sales_watch_alerts'   => 1,
                 'sales_watch_pause'    => 1,
+            ),
+        ),
+
+        // One scan of the site's health, files and security, its problems
+        // and the maintenance tools. The Tools card left Updates and
+        // maintenance and the Security Scan card left Firewall and HTTPS,
+        // their ids kept (pg_settings_legacy_anchors()).
+        'maintenance_scan' => array(
+            'label' => lang('Maintenance scan'),
+            'group' => 'running',
+            'icon'  => 'bi-clipboard2-pulse',
+            'description' => lang('Checks the site\'s health, files and security in one scan and lists only what it found wrong.'),
+            'sections' => array(
+                'pgset-scan'      => lang('Problems'),
+                'pgset-tools'     => lang('Tools'),
+                'pgset-scan-kept' => lang('Quarantine and ignored'),
+            ),
+            'keywords' => array(
+                'pgset-scan'      => pg_settings_keywords(lang('maintenance scan, scan, problem, problems, security scan, malware, web shell, finding, planted file, php2shell')),
+                'pgset-tools'     => pg_settings_keywords(lang('tools, cache, clear cache, purge, database, table scan, check tables, certificate, ca bundle, cacert, clean up, disk usage, fix, permissions, web server rules')),
+                'pgset-scan-kept' => pg_settings_keywords(lang('quarantine, ignored, restore, reopen, security finding')),
             ),
         ),
 
@@ -1409,6 +1426,11 @@ function pg_settings_legacy_anchors()
         'pgset-chat-notify' => array('maintenance', 'pgset-chat-notify'),
         'pgset-maintenance' => array('maintenance', 'pgset-maintenance'),
         'pgset-backup'     => array('maintenance', 'pgset-backup'),
+        // The Tools card left Updates and maintenance and the Security Scan
+        // card left Firewall and HTTPS for the Maintenance scan; a link to
+        // either lands on its row there.
+        'pgset-tools'      => array('maintenance_scan', 'pgset-tools'),
+        'pgset-scan'       => array('maintenance_scan', 'pgset-scan'),
         'pgset-google-reviews' => array('api',    'pgset-google-reviews'),
         // The ERP card was cut by topic into six rows of Accounting, the
         // first keeping its id; an old link to a field that left it lands on

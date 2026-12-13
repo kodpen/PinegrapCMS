@@ -12886,6 +12886,11 @@ function pgInitInjected(scope) {
     if (window.pgFields) {
         pgFields.init($scope[0]);
     }
+
+    // Site Settings > Maintenance scan arriving while a scan runs.
+    if (window.pgMaintenanceScanResume) {
+        window.pgMaintenanceScanResume($scope[0]);
+    }
 }
 
 
@@ -18024,13 +18029,15 @@ window.pgSubmitConfirmed = function (form, submitter) {
 
 
 /**
- * The Security Scan section of Site Settings > Firewall and HTTPS
- * (includes/fn/security_scan_section.php). Scan now asks api.php for a few
- * seconds of scanning at a time until the answer says done; Quarantine,
- * Restore, Ignore and Reopen each send one request and draw the list again
- * from the answer. Ignore first shows its note field. Listeners sit on
- * document, since the pane may arrive in the settings dialog. The words
- * come from the markup, already translated.
+ * Site Settings > Maintenance scan (includes/fn/maintenance_scan_pane.php).
+ * Scan now asks api.php for a few seconds of the joined scan at a time until
+ * the answer says done, and draws the head and the rows from each answer; a
+ * pane that arrives while a scan runs goes on asking. The filter shows the
+ * lines of one severity; a grouped line opens to its findings. A finding's
+ * Quarantine, Restore, Ignore, Reopen and Turn it off each send one request
+ * and draw the pane again from the answer; Ignore first shows its note
+ * field. Listeners sit on document, since the pane arrives in the settings
+ * dialog. The words come from the markup, already translated.
  */
 (function () {
 
@@ -18048,7 +18055,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
     }
 
     function failed() {
-        var now = document.getElementById('pg_scan_now');
+        var now = document.getElementById('pg_mscan_now');
 
         return now ? (now.getAttribute('data-pg-scan-failed') || '') : '';
     }
@@ -18065,42 +18072,123 @@ window.pgSubmitConfirmed = function (form, submitter) {
         }
     }
 
-    // The run line and the list from an answer; both are server markup.
+    // A row's closed face from the answer: its line, its pill, its tile.
+    function face(key, part) {
+        var row = document.getElementById('pg-fold-' + key);
+
+        if (!row || !part) {
+            return;
+        }
+
+        var head = row.querySelector('.pg-set-fold-head');
+        var line = row.querySelector('.pg-set-fold-line');
+        var tile = head ? head.querySelector('.pg-icon-tile') : null;
+        var pill = head ? head.querySelector(':scope > .pg-pill') : null;
+
+        if (line) {
+            line.textContent = part.line || '';
+        }
+
+        if (tile && part.tone) {
+            tile.className = tile.className.replace(/\bpg-tone-[a-z-]+/g, '').trim() + ' ' + part.tone;
+        }
+
+        if (pill) {
+            pill.remove();
+        }
+
+        if (head && part.pill) {
+            var made = document.createElement('span');
+
+            made.className = 'pg-pill ' + part.pill[1];
+            made.textContent = part.pill[0];
+            head.insertBefore(made, head.querySelector('.pg-set-fold-chevron'));
+        }
+
+        if (part.attention) {
+            row.setAttribute('data-pg-fold-attention', '');
+        } else {
+            row.removeAttribute('data-pg-fold-attention');
+        }
+    }
+
+    // The head, the rows and their faces from an answer; all server markup.
     function draw(answer) {
-        var line = document.getElementById('pg_scan_run_line');
+        var head = document.getElementById('pg_mscan_head');
+        var problems = document.getElementById('pg_mscan_problems');
         var list = document.getElementById('pg_scan_list');
 
-        if (line && (typeof answer.line === 'string')) {
-            line.innerHTML = answer.line;
+        if (head && (typeof answer.head === 'string')) {
+            head.outerHTML = answer.head;
+        }
+
+        if (problems && (typeof answer.problems === 'string')) {
+            problems.innerHTML = answer.problems;
         }
 
         if (list && (typeof answer.list === 'string')) {
             list.innerHTML = answer.list;
         }
+
+        if (answer.faces) {
+            Object.keys(answer.faces).forEach(function (key) {
+                face(key, answer.faces[key]);
+            });
+        }
     }
 
-    function step(button) {
-        api({ action: 'security_scan_step' }).then(function (answer) {
+    function idle() {
+        var now = document.getElementById('pg_mscan_now');
+
+        if (now) {
+            now.disabled = false;
+            now.querySelector('.pg-btn-label').textContent = now.getAttribute('data-pg-idle-label') || '';
+        }
+    }
+
+    var stepping = false;
+
+    function step() {
+        stepping = true;
+
+        api({ action: 'maintenance_scan_step' }).then(function (answer) {
             if (!answer || (answer.status !== 'success')) {
-                button.disabled = false;
+                stepping = false;
+                idle();
                 say((answer && answer.message) || failed(), false);
+                return;
+            }
+
+            // The pane was closed or left: stop asking.
+            if (!document.getElementById('pg_mscan_head')) {
+                stepping = false;
                 return;
             }
 
             draw(answer);
 
             if (answer.done) {
-                button.disabled = false;
+                stepping = false;
                 return;
             }
 
             // Busy: the scheduled task holds the scan; ask again shortly.
-            window.setTimeout(function () { step(button); }, answer.busy ? 3000 : 0);
+            window.setTimeout(step, answer.busy ? 3000 : 0);
         }, function () {
-            button.disabled = false;
+            stepping = false;
+            idle();
             say(failed(), false);
         });
     }
+
+    // A pane that arrives while a scan runs (its button off) goes on.
+    window.pgMaintenanceScanResume = function (scope) {
+        var now = scope && scope.querySelector ? scope.querySelector('#pg_mscan_now') : null;
+
+        if (now && now.disabled && !stepping) {
+            step();
+        }
+    };
 
     function act(button) {
         var id = button.getAttribute('data-pg-scan-id');
@@ -18132,12 +18220,53 @@ window.pgSubmitConfirmed = function (form, submitter) {
 
     document.addEventListener('click', function (event) {
         var target = event.target.closest ? event.target : null;
-        var now = target ? target.closest('#pg_scan_now') : null;
+        var now = target ? target.closest('#pg_mscan_now') : null;
 
         if (now) {
             event.preventDefault();
-            now.disabled = true;
-            step(now);
+
+            if (!stepping) {
+                now.disabled = true;
+                now.querySelector('.pg-btn-label').textContent = now.getAttribute('data-pg-busy-label') || '';
+                step();
+            }
+            return;
+        }
+
+        // The filter: the lines of one severity, or all of them.
+        var filter = target ? target.closest('[data-pg-mscan-filter]') : null;
+
+        if (filter) {
+            event.preventDefault();
+
+            var want = filter.getAttribute('data-pg-mscan-filter');
+            var box = filter.closest('#pg_mscan_problems');
+
+            Array.prototype.forEach.call(box ? box.querySelectorAll('[data-pg-mscan-filter]') : [], function (item) {
+                item.setAttribute('aria-pressed', item === filter ? 'true' : 'false');
+            });
+
+            Array.prototype.forEach.call(box ? box.querySelectorAll('[data-pg-mscan-line]') : [], function (row) {
+                row.hidden = (want !== '') && (row.getAttribute('data-pg-mscan-severity') !== want);
+            });
+            return;
+        }
+
+        // A grouped line opens to its findings.
+        var group = target ? target.closest('[data-pg-mscan-group]') : null;
+
+        if (group) {
+            event.preventDefault();
+
+            var under = document.getElementById(group.getAttribute('data-pg-mscan-group'));
+            var open = group.getAttribute('aria-expanded') !== 'true';
+
+            if (under) {
+                under.hidden = !open;
+            }
+
+            group.setAttribute('aria-expanded', open ? 'true' : 'false');
+            group.querySelector('.pg-btn-label').textContent = group.getAttribute(open ? 'data-pg-close-label' : 'data-pg-open-label') || '';
             return;
         }
 

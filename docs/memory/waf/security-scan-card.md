@@ -13,15 +13,15 @@ module: security_scan_section
 - The line is drawn with `textContent`: the relative time goes in as plain text (`get_relative_time()` with `'format' => 'plain_text'`). With the default `<time>` element the card read "Last scan <time datetime=…>" (#12590).
 - One pill per severity with open findings, worst first (`pg_security_card_pills()`, the section's tones); "Nothing open" only after a finished scan.
 - Counts come from a `GROUP BY severity` (`pg_security_open_counts()`), not the section's list, which stops at 300.
-- In development mode, with open findings, a quiet line "Development mode is on: no alert is sent for these findings." (`quiet` of the part; the Firewall list says it over its findings too, `platform/development-mode.md`).
-- Buttons: "Scan now" and "See the findings" (`settings_firewall.php#pgset-scan`), both quiet and small.
+- In development mode, with open findings, a quiet line "Development mode is on: no alert is sent for these findings." (`quiet` of the part; the Maintenance scan says it under its head too, `platform/development-mode.md`).
+- Buttons: "Scan now" and "See the findings" (`settings_maintenance_scan.php#pgset-scan`, the Problems row of Site Settings › Maintenance scan since #15403), both quiet and small.
 
 ## How does Scan now run from the card?
-- The same `api.php` action as the section, `security_scan_step` with the page's `software_token`; it asks again until done, every 3 s while busy. The card is staff only (role < 3), the action Manager and above: the same people.
+- The Security Scan's own `api.php` action, `security_scan_step` (the Maintenance scan pane runs `maintenance_scan_step`) with the page's `software_token`; it asks again until done, every 3 s while busy. The card is staff only (role < 3), the action Manager and above: the same people.
 - While it runs, a refresh of the card keeps the button disabled with the last line (module state `scan`); when done the card is loaded again (`pgDash.reload()`). A failure puts the message in the line, in the bad tone.
 
 ## When is the operations alert sent?
-- Code `security_finding` (error, opens `settings_firewall.php#pgset-scan`), checked by `pg_ops_alerts_check_security()` in the ops pass.
+- Code `security_finding` (error, opens `settings_maintenance_scan.php#pgset-scan`), checked by `pg_ops_alerts_check_security()` in the ops pass.
 - Not sent in development mode (`pg_ops_alert_silenced()`).
 - Sent while an open finding of critical or high severity exists (`pg_security_alert_text()`; medium and low never alert), once per 24 h by the code's usual rule; it repeats daily until the finding is quarantined, ignored or no longer seen.
 

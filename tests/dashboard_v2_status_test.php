@@ -426,7 +426,7 @@ function test_dashboard_v2_status_head_opens_the_tools_row()
 	$status = array('score' => 44, 'checks' => dashboard_v2_status_checks());
 	$card = pg_dashboard_v2_status(array('role' => 2), $status, false, dashboard_v2_status_tools(2));
 
-	pg_assert_contains('<a class="pg-dash-status-details" href="settings_maintenance.php#pgset-tools">Tools</a>', $card);
+	pg_assert_contains('<a class="pg-dash-status-details" href="settings_maintenance_scan.php#pgset-tools">Tools</a>', $card);
 	pg_assert_true(strpos($card, '>Tools</a>') < strpos($card, '>Changes</button>'), 'Tools comes before Changes');
 	pg_assert_same(false, strpos(dashboard_v2_status_section($card), 'btn btn-link'), 'the head is drawn in the card\'s own links');
 

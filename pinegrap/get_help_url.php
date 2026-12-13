@@ -87,6 +87,7 @@ function get_help_url($properties = array())
         'settings_api'        => 'site-settings#api',
         'settings_fediverse'  => 'site-settings#fediverse',
         'settings_maintenance' => 'site-settings#updates-and-maintenance',
+        'settings_maintenance_scan' => 'site-settings#maintenance-scan',
         'settings_workspace_team'       => 'workspace#workspace-settings',
         'settings_workspace_assistants' => 'workspace#workspace-settings',
         'settings_workspace_channels'   => 'workspace#workspace-settings',

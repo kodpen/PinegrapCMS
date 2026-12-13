@@ -179,7 +179,7 @@ function test_maintenance_tools_ids_never_shared()
 function test_maintenance_tools_widget_reads_the_list()
 {
 	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_2.php');
-	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.php');
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance_scan.php');
 
 	pg_assert_contains('pg_maintenance_tools_widget_html(', $widget, 'the widget draws the list');
 	pg_assert_contains('pg_maintenance_tools_list(', $pane, 'the row reads the same list');

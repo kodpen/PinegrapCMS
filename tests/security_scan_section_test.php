@@ -176,32 +176,32 @@ function test_security_rule_link_retired_to_clean_up()
 	pg_assert_same(null, pg_security_rule_link('file_php_unknown'));
 }
 
-function test_settings_firewall_fold_scan_line()
+// The scan's findings moved from the Firewall pane to the Maintenance scan:
+// open ones are Problems lines, quarantined and ignored ones a row of their
+// own (includes/fn/maintenance_scan_pane.php).
+function test_security_section_findings_in_the_maintenance_scan()
 {
-	$none = array(4 => 0, 3 => 0, 2 => 0, 1 => 0);
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
 
-	$fold = pg_firewall_fold_scan(false, 0, false, $none, '');
-	pg_assert_same(lang('Ready once the upgrade has run'), $fold['line']);
-	pg_assert_same(null, $fold['pill']);
-	pg_assert_false($fold['attention']);
+	pg_assert_false(function_exists('pg_firewall_fold_scan'), 'the Firewall row of the scan is gone');
 
-	$fold = pg_firewall_fold_scan(true, 0, false, $none, '');
-	pg_assert_same(lang('Not scanned yet'), $fold['line']);
+	$rows = array(
+		array('id' => 1, 'kind' => 'file_php_unknown', 'place' => 'a.php', 'state' => PG_SECURITY_STATE_IGNORED, 'severity' => 3),
+		array('id' => 2, 'kind' => 'file_php_unknown', 'place' => 'b.php', 'state' => PG_SECURITY_STATE_QUARANTINED, 'severity' => 3),
+		array('id' => 3, 'kind' => 'file_php_unknown', 'place' => 'c.php', 'state' => PG_SECURITY_STATE_OPEN, 'severity' => 3),
+	);
 
-	pg_assert_same(lang('Scanning now'), pg_firewall_fold_scan(true, 100, true, $none, '')['line']);
+	pg_assert_same(array(2, 1), array_column(pg_maintenance_scan_kept_rows($rows), 'id'), 'quarantined first, then ignored, never an open one');
+	pg_assert_same(lang(array('string' => '{var:1} in quarantine', 'vars' => 1)) . ' · ' . lang(array('string' => '{var:1} ignored', 'vars' => 1)), pg_maintenance_scan_fold_kept($rows)['line']);
+	pg_assert_same(lang('Nothing in quarantine') . ' · ' . lang('nothing ignored'), pg_maintenance_scan_fold_kept(array())['line']);
 
-	$fold = pg_firewall_fold_scan(true, 100, false, $none, 'two hours ago');
-	pg_assert_same(lang('Nothing found') . ' · ' . lang('last scan') . ' two hours ago', $fold['line']);
-	pg_assert_same(array(lang('Nothing open'), 'pg-tone-teal'), $fold['pill']);
-	pg_assert_false($fold['attention']);
-
-	$fold = pg_firewall_fold_scan(true, 100, false, array(4 => 1, 3 => 0, 2 => 2, 1 => 0), 'today');
-	pg_assert_true(strpos($fold['line'], '3') === 0, 'three open findings');
-	pg_assert_same(pg_security_severity_face(PG_SECURITY_SEVERITY_CRITICAL), $fold['pill'], 'the worst open severity');
-	pg_assert_true($fold['attention'], 'a critical finding opens the row');
-
-	$fold = pg_firewall_fold_scan(true, 100, false, array(4 => 0, 3 => 0, 2 => 1, 1 => 0), 'today');
-	pg_assert_false($fold['attention'], 'a medium finding does not');
+	// A finding's buttons are the row's, posting nothing with the pane's Save.
+	$own = pg_security_section_buttons(array('id' => 9, 'kind' => 'file_php_unknown', 'state' => PG_SECURITY_STATE_OPEN));
+	pg_assert_contains('data-pg-scan-act="quarantine" data-pg-scan-id="9"', $own['buttons']);
+	pg_assert_contains('data-pg-scan-act="ignore" data-pg-scan-id="9"', $own['buttons']);
+	pg_assert_contains('data-pg-scan-note="9"', $own['note'], 'Ignore asks for its note');
+	pg_assert_same(substr_count($own['buttons'], '<button'), substr_count($own['buttons'], 'no-submit'), 'every button is no-submit');
+	pg_assert_same('', pg_security_section_buttons(array('id' => 9, 'kind' => 'file_php_unknown', 'state' => PG_SECURITY_STATE_QUARANTINED))['note'], 'no note without Ignore');
 }
 
 function test_security_open_count_map()
@@ -242,7 +242,7 @@ function test_ops_alerts_security_finding_code()
 {
 	$codes = pg_ops_alert_codes();
 	pg_assert_true(isset($codes['security_finding']));
-	pg_assert_same('settings_firewall.php#pgset-scan', $codes['security_finding']['url']);
+	pg_assert_same('settings_maintenance_scan.php#pgset-scan', $codes['security_finding']['url']);
 	pg_assert_same('pg_ops_alerts_check_security', pg_ops_alert_sources()['security']);
 }
 

@@ -1,0 +1,578 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The Maintenance scan pane of Site Settings: its head (what the last scan
+ * found, Scan now), the Problems row drawn from the scan's lines, and the
+ * Quarantine and ignored row drawn from the Security Scan's findings. The
+ * Tools row is the maintenance tools' own markup
+ * (pg_maintenance_tools_row_html()).
+ *
+ * The Problems row is read only: nothing here fixes a line. A finding's own
+ * Quarantine, Ignore, Turn it off, Restore and Reopen stay its buttons, run
+ * by the Security Scan's handler (api.php security_scan_act).
+ *
+ * Everything above the "Disk and database" line is pure but for lang(),
+ * h() and the relative time words.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_settings_fold.php');
+
+// The names a grouped line gives before "and N more".
+define('PG_MAINTENANCE_SCAN_GROUP_NAMED', 4);
+
+/**
+ * The rows of the pane in reading order. A key is its card's id without
+ * pgset-, but for kept (pgset-scan-kept).
+ *
+ * @return string[]
+ */
+function pg_maintenance_scan_fold_order()
+{
+    return array('scan', 'tools', 'scan-kept');
+}
+
+/**
+ * A row's name, icon and tone.
+ *
+ * @param string $key one of pg_maintenance_scan_fold_order()
+ * @return array name, icon, tone
+ */
+function pg_maintenance_scan_fold_face($key)
+{
+    switch ($key) {
+        case 'scan':
+            return array('name' => lang('Problems'), 'icon' => 'bi-clipboard2-pulse', 'tone' => 'pg-tone-gray');
+        case 'tools':
+            return array('name' => lang('Tools'), 'icon' => 'bi-tools', 'tone' => 'pg-tone-gray');
+        default:
+            return array('name' => lang('Quarantine and ignored'), 'icon' => 'bi-archive', 'tone' => 'pg-tone-gray');
+    }
+}
+
+/**
+ * A line's severity as its pill: words and tone, as the Security Scan
+ * colours them (critical rose, high amber, medium blue, warning grey).
+ *
+ * @param string $severity critical, high, medium or warning
+ * @return array words, tone class
+ */
+function pg_maintenance_scan_severity_face($severity)
+{
+    switch ((string) $severity) {
+        case 'critical':
+            return array(lang('Critical'), 'pg-tone-rose');
+        case 'high':
+            return array(lang('High'), 'pg-tone-amber');
+        case 'medium':
+            return array(lang('Medium'), 'pg-tone-blue');
+    }
+
+    return array(lang('Warning'), 'pg-tone-gray');
+}
+
+/**
+ * The worst severity among the lines.
+ *
+ * @param array[] $lines
+ * @return string '' for no line
+ */
+function pg_maintenance_scan_worst(array $lines)
+{
+    foreach (pg_maintenance_scan_severities() as $severity) {
+        foreach ($lines as $line) {
+            if ($line['severity'] === $severity) {
+                return $severity;
+            }
+        }
+    }
+
+    return '';
+}
+
+/**
+ * "4 problems", the number of lines: the one count of the head, the row and
+ * the alert.
+ *
+ * @param int $count
+ * @return string
+ */
+function pg_maintenance_scan_count_text($count)
+{
+    $count = (int) $count;
+
+    return ($count === 1) ? lang('1 problem') : lang(array('string' => '{var:1} problems', 'vars' => $count));
+}
+
+/**
+ * The Problems row's closed face: the number of lines and how many are of
+ * the worst severity when that is high or critical, the worst severity's
+ * pill and tone. A high or critical line opens the row.
+ *
+ * @param array[] $lines    the lines one person sees
+ * @param bool    $scanned  a scan has finished
+ * @return array line, pill, tone, attention
+ */
+function pg_maintenance_scan_fold_problems(array $lines, $scanned)
+{
+    if (!$lines) {
+        if (!$scanned) {
+            return array('line' => lang('Not scanned yet'), 'pill' => null, 'tone' => 'pg-tone-gray', 'attention' => false);
+        }
+
+        return array('line' => lang('Nothing to do'), 'pill' => array(lang('All clean'), 'pg-tone-teal'), 'tone' => 'pg-tone-gray', 'attention' => false);
+    }
+
+    $worst = pg_maintenance_scan_worst($lines);
+    $face = pg_maintenance_scan_severity_face($worst);
+    $line = pg_maintenance_scan_count_text(count($lines));
+
+    if (in_array($worst, array('critical', 'high'), true)) {
+        $of_worst = 0;
+
+        foreach ($lines as $one) {
+            $of_worst += ($one['severity'] === $worst) ? 1 : 0;
+        }
+
+        $line .= ' · ' . $of_worst . ' ' . mb_strtolower($face[0], 'UTF-8');
+    }
+
+    return array('line' => $line, 'pill' => $face, 'tone' => $face[1], 'attention' => in_array($worst, array('critical', 'high'), true));
+}
+
+/**
+ * The Quarantine and ignored row's closed face.
+ *
+ * @param array $rows pg_security_section_rows()
+ * @return array line, pill, tone, attention
+ */
+function pg_maintenance_scan_fold_kept(array $rows)
+{
+    $quarantined = 0;
+    $ignored = 0;
+
+    foreach ($rows as $row) {
+        $quarantined += ((int) $row['state'] === PG_SECURITY_STATE_QUARANTINED) ? 1 : 0;
+        $ignored += ((int) $row['state'] === PG_SECURITY_STATE_IGNORED) ? 1 : 0;
+    }
+
+    $line = (($quarantined === 0) ? lang('Nothing in quarantine') : lang(array('string' => '{var:1} in quarantine', 'vars' => $quarantined)))
+        . ' · ' . (($ignored === 0) ? lang('nothing ignored') : lang(array('string' => '{var:1} ignored', 'vars' => $ignored)));
+
+    return array('line' => $line, 'pill' => null, 'tone' => 'pg-tone-gray', 'attention' => false);
+}
+
+/**
+ * The quarantined and ignored findings, quarantined first.
+ *
+ * @param array $rows pg_security_section_rows(), in the section's order
+ * @return array
+ */
+function pg_maintenance_scan_kept_rows(array $rows)
+{
+    $kept = array();
+
+    foreach (array(PG_SECURITY_STATE_QUARANTINED, PG_SECURITY_STATE_IGNORED) as $state) {
+        foreach ($rows as $row) {
+            if ((int) $row['state'] === $state) {
+                $kept[] = $row;
+            }
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * What a running scan is doing, in words.
+ *
+ * @param array $state    pg_maintenance_scan_state()
+ * @param array $security pg_security_scan_state() of the Security Scan
+ * @return string '' when no scan runs
+ */
+function pg_maintenance_scan_progress(array $state, array $security)
+{
+    if ((int) $state['started'] === 0) {
+        return '';
+    }
+
+    $number = function ($value) {
+        return function_exists('pg_format_number') ? pg_format_number((int) $value, 0) : number_format((int) $value);
+    };
+
+    if ($state['phase'] === 'checks') {
+        return lang('Scanning now: the checks');
+    }
+
+    if ($state['phase'] === 'tools') {
+        return lang('Scanning now: the tools');
+    }
+
+    if ((int) $security['started'] > 0) {
+        switch ($security['phase']) {
+            case 'content':
+                return lang(array('string' => 'Scanning now: stored content, {var:1} records so far', 'vars' => $number($security['records'])));
+            case 'accounts':
+                return lang('Scanning now: accounts and settings');
+        }
+
+        return lang(array('string' => 'Scanning now: files, {var:1} so far', 'vars' => $number($security['files'])));
+    }
+
+    return lang('Scanning now');
+}
+
+/**
+ * The head's face: its tile, title and line.
+ *
+ * @param array  $counts   the lines' counts (pg_maintenance_scan_counts())
+ * @param int    $finished when the last scan finished, 0 for never
+ * @param string $progress pg_maintenance_scan_progress(), '' when idle
+ * @param string $when     the last scan's time in words
+ * @param array  $security pg_security_scan_state(): its last files and records
+ * @return array tone, icon, title, line, running
+ */
+function pg_maintenance_scan_head_face(array $counts, $finished, $progress, $when, array $security)
+{
+    $number = function ($value) {
+        return function_exists('pg_format_number') ? pg_format_number((int) $value, 0) : number_format((int) $value);
+    };
+
+    $lines = (int) $counts['lines'];
+
+    if ($lines > 0) {
+        $face = array('tone' => 'pg-tone-amber', 'icon' => 'bi-exclamation-triangle', 'title' => ($lines === 1) ? lang('1 problem found') : lang(array('string' => '{var:1} problems found', 'vars' => $lines)));
+    } elseif ((int) $finished > 0) {
+        $face = array('tone' => 'pg-tone-teal', 'icon' => 'bi-check-lg', 'title' => lang('No problem found'));
+    } else {
+        $face = array('tone' => 'pg-tone-gray', 'icon' => 'bi-clipboard2-pulse', 'title' => lang('Not scanned yet'));
+    }
+
+    if ((string) $progress !== '') {
+        $face['line'] = (string) $progress;
+    } elseif ((int) $finished > 0) {
+        $face['line'] = lang(array(
+            'string' => 'Last scan {var:1} · {var:2} checks, {var:3} files, {var:4} records · {var:5} checks clean',
+            'vars'   => array($when, $number($counts['checks']), $number($security['last_files']), $number($security['last_records']), $number($counts['clean'])),
+        ));
+    } else {
+        $face['line'] = lang('Run the first scan to see the site\'s state.');
+    }
+
+    $face['running'] = ((string) $progress !== '');
+
+    return $face;
+}
+
+/**
+ * The head: the result on the left, Scan now on the right, and under them
+ * the Security Scan's quiet lines (development mode, files not judged).
+ *
+ * @param array    $face  pg_maintenance_scan_head_face()
+ * @param string[] $notes plain-text lines said under the head
+ * @return string HTML
+ */
+function pg_maintenance_scan_head_html(array $face, array $notes = array())
+{
+    $quiet = '';
+
+    foreach ($notes as $note) {
+        $quiet .= '
+            <p class="pg-text-meta fg-secondary mb-0 mt-2">' . h($note) . '</p>';
+    }
+
+    return '
+        <div id="pg_mscan_head">
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <div class="pg-result flex-grow-1" role="status" aria-live="polite">
+                    <span class="pg-icon-tile ' . h($face['tone']) . '" aria-hidden="true"><i class="bi ' . h($face['icon']) . '"></i></span>
+                    <div><span class="pg-result-title">' . h($face['title']) . '</span><span class="pg-result-line" id="pg_mscan_line">' . h($face['line']) . '</span></div>
+                </div>
+                <button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" id="pg_mscan_now"'
+        . ($face['running'] ? ' disabled' : '')
+        . ' data-pg-scan-failed="' . h(lang('The scan could not go on. Reload the page and try again.')) . '"'
+        . ' data-pg-busy-label="' . h(lang('Scanning')) . '" data-pg-idle-label="' . h(lang('Scan now')) . '">'
+        . '<i class="bi bi-arrow-repeat" aria-hidden="true"></i><span class="pg-btn-label">' . h($face['running'] ? lang('Scanning') : lang('Scan now')) . '</span></button>
+            </div>' . $quiet . '
+        </div>';
+}
+
+/**
+ * Where a line with no fix is settled: a Site Settings row opens in the
+ * dialog (the dialog takes over a settings address), a screen opens as
+ * itself.
+ *
+ * @param array $where text, href
+ * @return string HTML of the button, '' for none
+ */
+function pg_maintenance_scan_where_button(array $where)
+{
+    $href = (string) $where['href'];
+
+    if ($href === '') {
+        return '';
+    }
+
+    $setting = (bool) preg_match('~(?:^|/)settings_[a-z_]+\.php(?:[?#]|$)~', $href);
+    $label = $setting ? lang('Open the setting') : lang('Open its screen');
+
+    return '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($href) . '"><i class="bi ' . ($setting ? 'bi-sliders' : 'bi-box-arrow-up-right') . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></a>';
+}
+
+/**
+ * One problem line as a row of the list. A single finding keeps its own
+ * buttons; a grouped line opens to its single findings, each with its own.
+ *
+ * @param array $line     a line of pg_maintenance_scan_list()
+ * @param array $findings finding id => its row of pg_security_section_rows()
+ * @return string HTML
+ */
+function pg_maintenance_scan_problem_row(array $line, array $findings)
+{
+    $face = pg_maintenance_scan_severity_face($line['severity']);
+    $icon = ($line['source'] === 'security') ? 'bi-shield-exclamation' : (($line['source'] === 'tool') ? 'bi-trash' : 'bi-exclamation-triangle');
+    $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($line['id']));
+    $parts = array();
+
+    if (($line['place'] !== '') && ($line['source'] === 'security')) {
+        $parts[] = '<span class="font-monospace text-break">' . h($line['place']) . '</span>';
+    }
+
+    if ($line['detail'] !== '') {
+        $parts[] = h($line['detail']);
+    }
+
+    if ($line['note'] !== '') {
+        $parts[] = h($line['note']);
+    }
+
+    if ((int) $line['found_at'] > 0) {
+        $parts[] = h(lang(array('string' => 'found {var:1}', 'vars' => strip_tags(get_relative_time(array('timestamp' => (int) $line['found_at'], 'mid_sentence' => true))))));
+    }
+
+    $text = $parts ? '
+                    <div class="pg-list-row-text">' . implode(' · ', $parts) . '</div>' : '';
+    $actions = '';
+    $under = '';
+
+    if ($line['count'] > 1) {
+        // A grouped line: the first places named, then how many more.
+        $places = array();
+
+        foreach ($line['items'] as $item) {
+            $places[] = is_array($item) ? (string) $item['place'] : (string) $item;
+        }
+
+        $named = array_slice($places, 0, PG_MAINTENANCE_SCAN_GROUP_NAMED);
+        $more = count($places) - count($named);
+        $text .= '
+                    <div class="pg-list-row-text"><span class="font-monospace text-break">' . h(implode(', ', $named)) . '</span>'
+            . (($more > 0) ? ' ' . h(lang(array('string' => 'and {var:1} more', 'vars' => $more))) : '') . '</div>';
+
+        if ($line['source'] === 'security') {
+            $rows = '';
+
+            foreach ($line['items'] as $item) {
+                if (is_array($item) && isset($findings[(int) $item['finding']])) {
+                    $rows .= pg_security_section_row($findings[(int) $item['finding']]);
+                }
+            }
+
+            if ($rows !== '') {
+                $actions = '<button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-mscan-group="pg_mscan_group_' . h($slug) . '" aria-expanded="false" aria-controls="pg_mscan_group_' . h($slug) . '"'
+                    . ' data-pg-open-label="' . h(lang(array('string' => 'Show the {var:1} findings', 'vars' => (int) $line['count']))) . '" data-pg-close-label="' . h(lang('Hide the findings')) . '">'
+                    . '<span class="pg-btn-label">' . h(lang(array('string' => 'Show the {var:1} findings', 'vars' => (int) $line['count']))) . '</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>';
+                $under = '
+                    <ul class="list-unstyled mb-0 mt-2" id="pg_mscan_group_' . h($slug) . '" hidden>' . $rows . '
+                    </ul>';
+            }
+        }
+    } elseif (($line['source'] === 'security') && isset($findings[(int) $line['finding']])) {
+        $own = pg_security_section_buttons($findings[(int) $line['finding']]);
+        $actions = $own['buttons'];
+        $under = $own['note'];
+    }
+
+    if ($line['fix']['kind'] === 'none') {
+        $text .= '
+                    <div class="pg-list-row-text">' . h($line['where']['text']) . '</div>';
+        $actions .= pg_maintenance_scan_where_button($line['where']);
+    }
+
+    return '
+            <li class="pg-list-row" data-pg-mscan-line="' . h($line['id']) . '" data-pg-mscan-severity="' . h($line['severity']) . '">
+                <span class="pg-icon-tile ' . h($face[1]) . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>
+                <div class="pg-list-row-main">
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($line['title']) . '</span><span class="pg-pill ' . h($face[1]) . '">' . h($face[0]) . '</span></div>' . $text
+        . (($actions !== '') ? '
+                    <div class="pg-list-row-actions flex-wrap">' . $actions . '</div>' : '') . $under . '
+                </div>
+            </li>';
+}
+
+/**
+ * The Problems row opened: the filter by severity with its counts, then the
+ * lines; with none, "Nothing to do".
+ *
+ * @param array[] $lines    the lines one person sees
+ * @param array   $findings finding id => row
+ * @param bool    $scanned  a scan has finished
+ * @return string HTML
+ */
+function pg_maintenance_scan_problems_html(array $lines, array $findings, $scanned = true)
+{
+    if (!$lines) {
+        return '<p class="pg-text-2 mb-0">' . h($scanned ? lang('Nothing to do') : lang('Run the first scan to see the site\'s state.')) . '</p>';
+    }
+
+    $counts = array();
+
+    foreach ($lines as $line) {
+        $counts[$line['severity']] = isset($counts[$line['severity']]) ? $counts[$line['severity']] + 1 : 1;
+    }
+
+    $seg = '<button type="button" class="pg-seg-item no-submit" aria-pressed="true" data-pg-mscan-filter="">' . h(lang('All')) . ' <span class="pg-seg-count">' . count($lines) . '</span></button>';
+
+    foreach (pg_maintenance_scan_severities() as $severity) {
+        if (!empty($counts[$severity])) {
+            $face = pg_maintenance_scan_severity_face($severity);
+            $seg .= '<button type="button" class="pg-seg-item no-submit" aria-pressed="false" data-pg-mscan-filter="' . $severity . '">' . h($face[0]) . ' <span class="pg-seg-count">' . (int) $counts[$severity] . '</span></button>';
+        }
+    }
+
+    $rows = '';
+
+    foreach ($lines as $line) {
+        $rows .= pg_maintenance_scan_problem_row($line, $findings);
+    }
+
+    return '
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                <span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">' . $seg . '</span>
+            </div>
+            <ul class="list-unstyled mb-0" id="pg_mscan_rows">' . $rows . '
+            </ul>';
+}
+
+/**
+ * The Quarantine and ignored row opened: the Security Scan's own rows, with
+ * Restore and Reopen.
+ *
+ * @param array $kept pg_maintenance_scan_kept_rows()
+ * @return string HTML
+ */
+function pg_maintenance_scan_kept_html(array $kept)
+{
+    if (!$kept) {
+        return '<p class="pg-text-2 mb-0">' . h(lang('Nothing is in quarantine and nothing is ignored.')) . '</p>';
+    }
+
+    return pg_security_section_list($kept, false);
+}
+
+// ── Disk and database ──
+
+/**
+ * A config_text row as it is now. pg_config_text() keeps the value a request
+ * read first, and the answer of a Scan now step is drawn after its run
+ * wrote the rows again.
+ *
+ * @param string $name
+ * @return mixed the decoded JSON, null for none
+ */
+function pg_maintenance_scan_row_now($name)
+{
+    if (!pg_schema_has('config_text')) {
+        return null;
+    }
+
+    return json_decode((string) db_value("SELECT value FROM config_text WHERE name = '" . e($name) . "'"), true);
+}
+
+/**
+ * Everything the pane draws from the scan, for one person: the head, the
+ * Problems and the Quarantine and ignored rows, their faces. Read by the
+ * pane and by the answers of api.php that draw it again.
+ *
+ * @param int $role
+ * @return array ready, running, head, problems, list, faces (scan, scan-kept)
+ */
+function pg_maintenance_scan_view($role)
+{
+    $ready = function_exists('pg_security_finding_ready') && pg_security_finding_ready();
+    $list = pg_maintenance_scan_list($role, pg_maintenance_scan_state(pg_maintenance_scan_row_now(PG_MAINTENANCE_SCAN_STATE)));
+    $state = $list['state'];
+    $rows = $ready ? pg_security_section_rows() : array();
+    $security = pg_security_scan_state($ready ? pg_maintenance_scan_row_now(PG_SECURITY_SCAN_STATE) : null);
+    $findings = array();
+
+    foreach ($rows as $row) {
+        $findings[(int) $row['id']] = $row;
+    }
+
+    $when = ((int) $state['finished'] > 0)
+        ? pg_maintenance_fold_time((int) $state['finished'], time(), pg_time_format_code(), get_date_format_code())
+        : '';
+
+    $notes = array();
+
+    if (function_exists('pg_development_mode') && pg_development_mode() && $rows) {
+        $notes[] = pg_security_development_line();
+    }
+
+    if ($ready && pg_security_files_last_unjudged()) {
+        $notes[] = pg_security_files_unjudged_text();
+    }
+
+    $face = pg_maintenance_scan_head_face($list['counts'], (int) $state['finished'], pg_maintenance_scan_progress($state, $security), $when, $security);
+    $kept = pg_maintenance_scan_kept_rows($rows);
+
+    return array(
+        'ready'    => $ready,
+        'running'  => $face['running'],
+        'head'     => pg_maintenance_scan_head_html($face, $notes),
+        'problems' => pg_maintenance_scan_problems_html($list['lines'], $findings, (int) $state['finished'] > 0),
+        'list'     => pg_maintenance_scan_kept_html($kept),
+        'faces'    => array(
+            'scan'      => pg_maintenance_scan_fold_problems($list['lines'], (int) $state['finished'] > 0),
+            'scan-kept' => pg_maintenance_scan_fold_kept($rows),
+        ),
+    );
+}
+
+/**
+ * The row left at a place a card moved out of: one line and the quiet
+ * button that opens the Maintenance scan on the card's row. Pure but for
+ * lang() and h().
+ *
+ * @param string $sentence what moved, translated
+ * @param string $section  the card's id in the Maintenance scan
+ * @return array html, line, pill, attention
+ */
+function pg_maintenance_scan_moved_row($sentence, $section)
+{
+    return array(
+        'html' => '
+    <div class="pg-set-card">
+        <div class="card">
+            <div class="card-body">
+                <p class="pg-text-2 mb-3">' . h($sentence) . '</p>
+                <button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-settings="maintenance_scan" data-pg-settings-section="' . h($section) . '"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Open Maintenance scan')) . '</span></button>
+            </div>
+        </div>
+    </div>',
+        'line' => lang('Moved to Maintenance scan'),
+        'pill' => null,
+        'attention' => false,
+    );
+}

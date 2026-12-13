@@ -5,7 +5,7 @@ module: maintenance_scan
 ---
 
 ## What is it?
-- `includes/fn/maintenance_scan.php`: one list of what maintenance finds wrong, built in the maintenance-scan plan's MS1. No screen yet; MS2 draws the section. Test: `tests/maintenance_scan_test.php`.
+- `includes/fn/maintenance_scan.php`: one list of what maintenance finds wrong, built in the maintenance-scan plan's MS1. The pane that draws it: `settings-maintenance-scan-pane.md` (#15403). Test: `tests/maintenance_scan_test.php`.
 - Binding rule: `plans/maintenance-scan-problem-rule.md` until the close-out moves it here; decisions `workflow/decisions-made-product-228.md`, `-229.md`.
 
 ## What is a problem line?
@@ -29,4 +29,4 @@ module: maintenance_scan
 
 ## Where is the state?
 - `config_text` row `maintenance_scan` (`PG_MAINTENANCE_SCAN_STATE`), JSON: `schedule` (daily, weekly, monthly, manual; default daily), `started`, `phase`, `finished`, `counts`, `lines`, `found_at`, `work`. Shape and defaults: `pg_maintenance_scan_state()`.
-- `pg_config_text()` caches a request: use the state the run returns.
+- `pg_config_text()` caches a request: use the state the run returns; `pg_maintenance_scan_list($role, $state)` takes it, and the pane reads the rows fresh (`pg_maintenance_scan_row_now()`).

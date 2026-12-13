@@ -188,5 +188,5 @@ function test_dashboard_v2_brief_deep_check_names_the_place()
 	pg_assert_same(null, pg_dashboard_brief_deep_check(3, '', 'x'), 'a User is not told on the old one either');
 
 	$brief = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/brief.php');
-	pg_assert_contains("pg_settings_link('maintenance', 'pgset-tools')", $brief, 'the greeting links the row');
+	pg_assert_contains("pg_settings_link('maintenance_scan', 'pgset-tools')", $brief, 'the greeting links the row');
 }

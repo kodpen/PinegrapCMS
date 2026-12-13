@@ -234,8 +234,16 @@ function test_settings_maintenance_fold_pane_draws_the_rows()
 	pg_assert_same(1, substr_count($pane, '$pg_settings_cards[]'), 'one entry: the rows');
 
 	foreach (pg_maintenance_fold_order() as $key) {
-		pg_assert_contains('id="pgset-' . $key . '"', $pane, $key . ' keeps its card id');
+		if ($key !== 'tools') {
+			pg_assert_contains('id="pgset-' . $key . '"', $pane, $key . ' keeps its card id');
+		}
 	}
+
+	// The Tools card moved to the Maintenance scan, its id with it; its old
+	// row says so and opens it there.
+	pg_assert_same(false, strpos($pane, 'id="pgset-tools"'), 'the Tools card left');
+	pg_assert_contains("pg_maintenance_scan_moved_row(lang('The tools moved to Maintenance scan.'), 'pgset-tools')", $pane, 'the old place says where the tools went');
+	pg_assert_contains('id="pgset-tools"', settings_maintenance_fold_test_source('includes/settings/maintenance_scan.php'), 'drawn in the Maintenance scan');
 
 	// The save's marks and buttons stay as they were.
 	foreach (array('name="object_storage_card"', 'name="object_storage_test"', 'name="backup_remote_test"', 'name="sales_watch_card"', "pg_maintenance_settings_switch('ops_alerts',", "pg_maintenance_settings_switch('job_dispatch_enabled',") as $mark) {
@@ -260,7 +268,7 @@ function test_settings_maintenance_fold_sales_watch_has_its_own_card()
 
 	$at = 0;
 
-	foreach (pg_maintenance_fold_order() as $key) {
+	foreach (array_diff(pg_maintenance_fold_order(), array('tools')) as $key) {
 		$here = strpos($category, "'pgset-" . $key . "'");
 		pg_assert_true(($here !== false) && ($here > $at), 'pgset-' . $key . ' listed in the rows\' order');
 		$at = $here;

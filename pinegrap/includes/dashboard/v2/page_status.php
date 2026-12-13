@@ -188,7 +188,7 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
     // takes the link over and opens at the row; without the dialog it is the
     // settings screen. Left out for a person the row has no line for.
     if (pg_maintenance_tools_row_lines($tools)) {
-        $details = '<a class="pg-dash-status-details" href="' . h(pg_settings_link('maintenance', 'pgset-tools')) . '">' . h(lang('Tools')) . '</a>' . $details;
+        $details = '<a class="pg-dash-status-details" href="' . h(pg_settings_link('maintenance_scan', 'pgset-tools')) . '">' . h(lang('Tools')) . '</a>' . $details;
     }
 
     return '

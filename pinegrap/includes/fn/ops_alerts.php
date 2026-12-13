@@ -115,7 +115,7 @@ function pg_ops_alert_codes()
         'security_finding' => array(
             'label' => lang('The security scan found a serious problem'),
             'type'  => 'error',
-            'url'   => 'settings_firewall.php#pgset-scan',
+            'url'   => 'settings_maintenance_scan.php#pgset-scan',
             'holds' => 'security',
         ),
         'payment_notice' => array(
