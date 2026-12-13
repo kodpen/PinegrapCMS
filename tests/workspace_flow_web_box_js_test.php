@@ -78,3 +78,12 @@ function test_workspace_flow_web_box_address_copy()
 	pg_assert_contains('K.copyText(url.value)', $src);
 	pg_assert_contains('copy.hidden = !address;', $src, 'Copy only while there is an address');
 }
+
+// Renew asks in the workspace's own dialog, never the browser's confirm().
+function test_workspace_flow_web_box_address_ask()
+{
+	$src = workspace_flow_web_box_js('webAddressField');
+
+	pg_assert_contains("K.ask(t('fl_web_address_renew_confirm')", $src);
+	pg_assert_same(false, strpos($src, 'window.confirm'), 'no browser confirm');
+}

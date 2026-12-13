@@ -11719,7 +11719,7 @@
     // The flow's web address (ws_flow_web_address action): only to whoever
     // may edit the flow, read when the box is drawn; Copy puts it on the
     // clipboard (a phone selects a read-only field badly), and making it
-    // again ends the old one, after a confirmation.
+    // again ends the old one, after a question in the workspace's dialog.
     function webAddressField(box) {
         var flow = state.flow;
         var url = el('input', 'pg-input pg-input-sm font-monospace');
@@ -11756,11 +11756,17 @@
             }
         });
         renew.addEventListener('click', function () {
-            if (url.value && !window.confirm(t('fl_web_address_renew_confirm'))) {
+            if (!url.value) {
+                make();
+
                 return;
             }
 
-            make();
+            K.ask(t('fl_web_address_renew_confirm'), t('fl_web_address_renew'), true).then(function (yes) {
+                if (yes) {
+                    make();
+                }
+            });
         });
         var holder = field(t('fl_web_address'), url, t('fl_web_address_help'));
 
