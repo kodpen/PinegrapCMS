@@ -1,6 +1,6 @@
 ---
 name: product-reviews-hunt
-description: Bug hunt of product reviews (2026-12-13): two faults fixed (moderation stars, the assistant's reply), two issues opened (#15330, #15331), what read clean, what was left
+description: Bug hunt of product reviews (2026-12-13): four faults fixed (moderation stars, the assistant's reply, #15330 locked words, #15331 API reviews), what read clean, what was left
 module: reviews
 ---
 
@@ -9,9 +9,9 @@ module: reviews
 - Workspace assistant site upkeep: a reply to a product review was a reply comment, which the verified-only thread hid, and the review stayed Unanswered. It writes `seller_reply` now (`ws_assist_up_store_reply()`, `workspace/workspace-flows-assist-upkeep.md`).
 - Tests: `tests/reviews_hunt_test.php`.
 
-## Which issues were opened?
-- #15330: staff can change a verified review's stars and words in Comment Moderation, moving `rating_avg` and aggregateRating (28/B question).
-- #15331: `GET /products/{id}/reviews` without `verified` lists staff comments and reviews whose purchase fell away (#7202).
+## Which issues did it open, and how were they settled?
+- #15330: staff could change a verified review's stars and words. Architect (2026-12-13): they are read-only, fixed in the same PR ([[product-review-locked]]).
+- #15331: `GET /products/{id}/reviews` without `verified` listed staff comments and reviews whose purchase fell away. Architect (2026-12-13): it returns what the thread shows, fixed in the same PR (`api/api-reviews-and-wishlist.md`).
 
 ## What read clean?
 - `includes/fn/reviews.php`: the gate, `pg_review_eligibility()` (newest free order, refunded lines), the bought, stands and rating SQL, both refreshes and the daily pass, aggregateRating, reply time, photo checks, request targets, URL, fields, lock, once per order, cancel, the created event, the verified filter.
