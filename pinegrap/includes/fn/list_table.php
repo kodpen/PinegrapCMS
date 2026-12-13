@@ -1535,7 +1535,8 @@ function pg_list_table_seo_column($sort)
  * The SEO column's cell: the score bar with its number. A click selects the
  * row and loads the record's analysis into the Details panel under this
  * column's line (data-pg-details-load, pg_list_table.js); a fresh analysis
- * redraws the bar (data-pg-seo-bar). Needs seo.php.
+ * redraws the bar (data-pg-seo-bar). Needs seo.php. In an Excel export
+ * the score is a number.
  *
  * @param string $type 'page' or 'product'
  * @param int    $id
@@ -1548,8 +1549,13 @@ function pg_list_table_seo_cell($type, $id, array $row)
     $key = $type . ':' . (int) $id;
     $url = 'get_seo_analysis.php?type=' . rawurlencode($type) . '&amp;id=' . (int) $id . get_token_query_string_field() . '&amp;fragment=checklist';
 
-    return pg_list_cell('<a href="javascript:void(0)" class="pg-list-table-seo text-decoration-none" data-pg-seo-bar="' . h($key) . '"'
+    $scored = pg_seo_row_scored($row);
+    $cell = pg_list_cell('<a href="javascript:void(0)" class="pg-list-table-seo text-decoration-none" data-pg-seo-bar="' . h($key) . '"'
         . ' aria-label="' . h(pg_seo_link_name($row)) . '" title="' . h(lang('SEO Detail')) . '" data-pg-details-load="' . $url . '">'
         . pg_seo_render_bar($row) . '</a>',
-        'align-middle', array('data-pg-sort-value' => pg_seo_row_scored($row) ? (int) $row['seo_score'] : -1));
+        'align-middle', array('data-pg-sort-value' => $scored ? (int) $row['seo_score'] : -1));
+
+    // The score is a number in an Excel export; a record not scored yet
+    // keeps its dash.
+    return $scored ? pg_list_cell_export($cell, 'number', (int) $row['seo_score']) : $cell;
 }
