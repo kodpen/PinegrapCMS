@@ -174,7 +174,8 @@ function test_dashboard_v2_ai_links_read_as_a_verb()
 
 /**
  * Runs the chat's pure helpers (pgDash.aiTalk) in Node and returns what the
- * script prints, or null without Node.
+ * script prints, or null without Node. The chat module and the card's file
+ * are read in bundle order (pg_ask.min.js before pg_dash.min.js).
  */
 function dashboard_v2_ai_talk_node($script)
 {
@@ -197,6 +198,7 @@ function dashboard_v2_ai_talk_node($script)
 	}
 
 	file_put_contents($file, "var window = {};\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js') . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js')
 		. "\nvar T = window.pgDash.aiTalk;\n" . $script);
 	$out = array();

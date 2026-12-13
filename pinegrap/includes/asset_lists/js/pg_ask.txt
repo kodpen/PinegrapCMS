@@ -1,0 +1,6 @@
+# assets/js/pg_ask.min.js
+# Asking an assistant from the panel: the chat box, its helpers and the
+# browser store of a talk's ids (window.pgAskTalk). The dashboard loads it
+# before pg_dash.min.js, whose Assistant card draws it.
+
+assets/js/pg_ask_talk.js
