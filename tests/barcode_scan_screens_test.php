@@ -85,3 +85,18 @@ function test_barcode_scan_refuses_a_blank_code()
 		pg_assert_true($blank < strpos($source, 'pg_barcode_scan_product($barcode)'), $file . ': before the lookup');
 	}
 }
+
+// Read with no code or with a quantity the screen cannot send says so; the
+// quantity goes back to 1 only once a scan is sent, and comes back when the
+// scan is refused, so the retry carries it.
+function test_barcode_scan_read_says_why_nothing_was_sent()
+{
+	foreach (array('barcode_increase_inventory.php', 'barcode_decrease_inventory.php') as $file) {
+		$source = barcode_scan_screens_test_source($file);
+
+		pg_assert_true(strpos($source, '$("input#scanner_quantity_input") != 1') === false, $file . ': no reset compared with a jQuery object');
+		pg_assert_contains("lang('Scan or type a barcode.')", $source, $file . ': blank code told');
+		pg_assert_contains("lang('The quantity must be a whole number from 1 to 1,000,000.')", $source, $file . ': bad quantity told before sending');
+		pg_assert_contains('restore_quantity(quantity);', $source, $file . ': quantity back after a refusal');
+	}
+}
