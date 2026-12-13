@@ -2993,13 +2993,18 @@ function pg_cf_validation_script()
          . 'if(!g[n]){g[n]=[];list.push(g[n]);}g[n].push(c);});return list;};'
          . 'var wrong=function(cs){for(var i=0;i<cs.length;i++){if(cs[i].willValidate&&!cs[i].validity.valid)return cs[i];}return null;};'
          // The field's label as the page shows it: a group's own legend
-         // (not a step's), else the control's label or aria-label; a
+         // (not a step's) and a table row's statement, else the control's label or aria-label; a
          // closing "*" or ":" left off, a sentence-long one not used.
          . 'var tidy=function(s){return String(s||"").replace(/\s+/g," ").replace(/[\s*:]+$/,"").trim();};'
          . 'var label=function(cs){var c=cs[0],s="";'
          . 'if(c.type==="radio"||cs.length>1){var fs=c.closest("fieldset");'
          . 'if(fs&&!fs.hasAttribute("data-pg-step")&&cs.every(function(o){return fs.contains(o);})){'
-         . 'for(var k=0;k<fs.children.length;k++){if(fs.children[k].tagName==="LEGEND"){s=fs.children[k].textContent;break;}}}}'
+         . 'for(var k=0;k<fs.children.length;k++){if(fs.children[k].tagName==="LEGEND"){s=fs.children[k].textContent;break;}}}'
+         // A table question's row is "Table · Row", as the server names
+         // it: the statement is its cell's own text, never an error in it.
+         . 'var tr=(c.type==="radio"&&c.parentElement&&c.parentElement.tagName==="TD")?c.closest("tr"):null,th=tr?tr.firstElementChild:null;'
+         . 'if(th&&th.tagName==="TH"){var r=tidy(Array.prototype.filter.call(th.childNodes,function(x){return x.nodeType===3;}).map(function(x){return x.nodeValue;}).join(" "));'
+         . 'if(r)s=tidy(s)?tidy(s)+" · "+r:r;}}'
          . 'else{if(c.labels&&c.labels.length)s=c.labels[0].textContent;if(!tidy(s))s=c.getAttribute("aria-label");}'
          . 's=tidy(s);return(s.length>80)?"":s;};'
          . 'var put=function(t,l){return t.split("{label}").join(l);};'
@@ -3011,13 +3016,19 @@ function pg_cf_validation_script()
          // The text a control names in aria-describedby, the server's
          // included; a new one goes where the server puts it: after the
          // last control (and a label right behind it), last in a
-         // form-check row, last in an input group.
+         // form-check row, last in a table question row's statement cell,
+         // after a ranking's list, last in an input group.
          . 'var textOf=function(cs){for(var i=0;i<cs.length;i++){var ids=(cs[i].getAttribute("aria-describedby")||"").split(/\s+/);'
          . 'for(var j=0;j<ids.length;j++){var e=ids[j]?document.getElementById(ids[j]):null;if(e&&e.classList.contains("invalid-feedback"))return e;}}return null;};'
          . 'var place=function(cs,fb){var c=cs[cs.length-1],t=(c.type||"").toLowerCase(),p=c.parentElement,n=c.nextElementSibling;'
          // A date or time field's posted input is hidden behind the box
          // people type in (pg_fields.js): the text goes after the box.
          . 'if(n&&c.classList.contains("pg-field-native")){c=n;n=c.nextElementSibling;}'
+         // A table question's radio: last in its row's statement cell.
+         . 'var tr=(p&&t==="radio"&&p.tagName==="TD")?p.closest("tr"):null,th=tr?tr.firstElementChild:null;'
+         . 'if(th&&th.tagName==="TH"){th.appendChild(fb);return;}'
+         // A ranking's pick list: after the whole list.
+         . 'var rr=c.closest(".pg-ranking-row");if(rr&&rr.parentElement){rr.parentElement.insertAdjacentElement("afterend",fb);return;}'
          . 'if(p&&(t==="checkbox"||t==="radio")&&(p.classList.contains("form-check")||p.classList.contains("pg-picture-opt"))){p.appendChild(fb);return;}'
          . 'if(p&&p.classList.contains("input-group")){p.classList.add("has-validation");p.appendChild(fb);return;}'
          . '((n&&n.tagName==="LABEL")?n:c).insertAdjacentElement("afterend",fb);};'
@@ -4086,7 +4097,7 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
             $name  = isset($attrs['name']) ? preg_replace('/\[\]$/', '', (string)$attrs['name']) : '';
             if ($name !== '' && array_key_exists($name, $errors)
                 && !in_array($type, array('hidden', 'submit', 'reset', 'button', 'image'), true)) {
-                $found[$name][] = array('path' => $path, 'id' => isset($attrs['id']) ? $attrs['id'] : '', 'type' => $type);
+                $found[$name][] = array('path' => $path, 'id' => isset($attrs['id']) ? $attrs['id'] : '', 'type' => $type, 'tag' => $tag);
             }
         }
         if (!empty($node['children']) && is_array($node['children'])) {
@@ -4134,6 +4145,7 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
             // group, which wraps it onto a line of its own (Bootstrap's
             // has-validation) instead of putting it between box and button.
             $row_end = false;
+            $append = false;
             if (count($last) > 0) {
                 $parent_path = $last;
                 array_pop($parent_path);
@@ -4142,7 +4154,34 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
                 $check_row = in_array($controls[count($controls) - 1]['type'], array('checkbox', 'radio'), true)
                     && preg_match('/(^|\s)(form-check|pg-picture-opt)(\s|$)/', $pcls);
                 $input_group = (bool)preg_match('/(^|\s)input-group(\s|$)/', $pcls);
-                if (($check_row || $input_group) && !empty($parent['children'])) {
+                // A radio in a table question's answer cell: the text goes
+                // last in the row's statement cell (`th`), so no answer's
+                // cell grows and the row's radios stay on one line.
+                $ptag = isset($parent['props']['tag']) ? strtolower((string)$parent['props']['tag']) : '';
+                if ($ptag === 'td' && $controls[count($controls) - 1]['type'] === 'radio' && count($parent_path) > 0) {
+                    $row_path = $parent_path;
+                    array_pop($row_path);
+                    $row = _pg_form_node_at($tree, $row_path);
+                    $kids = (isset($row['children']) && is_array($row['children'])) ? $row['children'] : array();
+                    $first_key = key($kids);
+                    $first = reset($kids);
+                    if (isset($row['props']['tag']) && strtolower((string)$row['props']['tag']) === 'tr'
+                        && is_array($first) && isset($first['props']['tag']) && strtolower((string)$first['props']['tag']) === 'th') {
+                        $last = array_merge($row_path, array($first_key));
+                        $append = true;
+                    }
+                }
+                // A ranking's pick list in its row (`pg-ranking-row`): the
+                // text goes after the whole list, not into the last row's
+                // line beside its place number, option and buttons.
+                if (!$append && $controls[count($controls) - 1]['tag'] === 'select'
+                    && preg_match('/(^|\s)pg-ranking-row(\s|$)/', $pcls) && count($parent_path) > 0) {
+                    $last = $parent_path;
+                    array_pop($last);
+                    $row_end = true;
+                    unset($parent);
+                }
+                if (!$append && !$row_end && ($check_row || $input_group) && !empty($parent['children'])) {
                     if ($input_group && !preg_match('/(^|\s)has-validation(\s|$)/', $pcls)) {
                         $parent['props']['cssClass'] = trim($pcls . ' has-validation'); /* @pg-site-output */
                     }
@@ -4153,7 +4192,7 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
                 }
                 unset($parent);
             }
-            $inserts[] = array('path' => $last, 'row_end' => $row_end, 'node' => array(
+            $inserts[] = array('path' => $last, 'row_end' => $row_end, 'append' => $append, 'node' => array(
                 'type'     => 'semantic',
                 'props'    => array('tag' => 'div', 'id' => $fb_id, 'cssClass' => 'invalid-feedback d-block pg-inline-feedback', 'text' => $text),
                 'children' => array(),
@@ -4172,6 +4211,15 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
     });
     foreach ($inserts as $ins) {
         $path  = $ins['path'];
+        if (!empty($ins['append'])) {
+            // Last child of the node at the path (a table row's statement).
+            $holder = &_pg_form_node_at($tree, $path);
+            $kids = (isset($holder['children']) && is_array($holder['children'])) ? array_values($holder['children']) : array();
+            $kids[] = $ins['node'];
+            $holder['children'] = $kids;
+            unset($holder);
+            continue;
+        }
         $index = array_pop($path);
         $parent = &_pg_form_node_at($tree, $path);
         $pos = array_search($index, array_keys($parent['children']), true);
