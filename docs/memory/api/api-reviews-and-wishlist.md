@@ -8,7 +8,8 @@ description: Reviews and favourites in the external API: verified and store_repl
 - `GET /comments?verified=true|false` uses the moderation screen's filter (`pg_review_verified_filter_sql()`). The reply is read only; it is written on the moderation screen.
 
 ## Where are a product's reviews?
-- `GET /products/{id}/reviews` (`comments:read`, not `products:read`: it is what visitors wrote): 404 for a product that is not there (a binned one answers), then `api_comments_list()` with `item_type=product`, the id, `status=published`, and `verified`, `limit`, `cursor` passed on. Only the product's own reviews, as its rating counts them; a select group's stay under `GET /comments?item_type=product_group`.
+- `GET /products/{id}/reviews` (`comments:read`, not `products:read`: it is what visitors wrote): 404 for a product that is not there (a binned one answers), then `api_comments_list()` with `api_products_reviews_list_params()`: `item_type=product`, the id, `status=published`, `kind=comment`, `limit`, `cursor`. Only the product's own reviews; a select group's stay under `GET /comments?item_type=product_group`.
+- Architect (2026-12-13, #15331): it returns what the site's review thread shows. `verified` absent or true: verified reviews whose purchase still stands (`pg_review_purchase_stands_sql()`), the set `rating` counts; false: published comments that are no review (staff, older). A review whose order was cancelled or item refunded never comes back here; `GET /comments` keeps it for auditing. MCP `products_reviews` the same. Before, without `verified` every published comment came back.
 - Product carries `rating: {average, count}` (`api_product_rating()`): `products.rating_avg` to two decimals, null while `rating_count` is 0; `api_product_select()` reads zeros before 11.0.14.
 
 ## Where are a customer's favourites?

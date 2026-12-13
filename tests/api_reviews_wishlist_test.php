@@ -120,9 +120,24 @@ function test_api_products_reviews()
 
 	$handler = pg_test_function_source('api_products_reviews');
 	pg_assert_contains("api_fail_not_found(lang('Product'))", $handler, '404 for a product that is not there');
-	pg_assert_contains("'item_type' => 'product'", $handler, 'the product\'s own');
-	pg_assert_contains("'status'    => 'published'", $handler, 'published only');
-	pg_assert_contains('api_comments_list($list);', $handler, 'one list for both routes');
+	pg_assert_contains('api_comments_list(api_products_reviews_list_params($id, $params));', $handler, 'one list for both routes');
+}
+
+// What the reviews of a product are filtered by (architect, 2026-12-13,
+// #15331): the set the site's review thread shows. Of a product with a
+// verified review, a staff comment and a review whose order was cancelled,
+// only the first comes back without verified: true reads
+// pg_review_verified_filter_sql('yes'), the purchase that still stands.
+function test_api_products_reviews_list_params()
+{
+	$base = array('item_type' => 'product', 'item_id' => 7, 'status' => 'published', 'kind' => 'comment');
+
+	pg_assert_same($base + array('verified' => true, 'limit' => 50), api_products_reviews_list_params(7, array('id' => 7)), 'verified purchases by default');
+	pg_assert_same($base + array('verified' => true, 'limit' => 10, 'cursor' => 'abc'), api_products_reviews_list_params('7', array('verified' => true, 'limit' => 10, 'cursor' => 'abc')));
+	pg_assert_same($base + array('verified' => false, 'limit' => 50), api_products_reviews_list_params(7, array('verified' => false)), 'false: the comments that are no review');
+
+	pg_assert_contains("pg_review_verified_filter_sql(\$params['verified'] ? 'yes' : 'no')", pg_test_function_source('api_comments_list'), 'true is the purchase that still stands');
+	pg_assert_contains('pg_review_purchase_stands_sql(', pg_test_function_source('pg_review_verified_filter_sql'));
 }
 
 // GET /customers/{id}/wishlist: the favourites of the customer's accounts,

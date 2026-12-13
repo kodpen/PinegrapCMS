@@ -2494,9 +2494,10 @@ function api_products_price_history($params) {
 
 }
 
-// A product's reviews: its published comments, newest first, as GET /comments
-// lists them, without its questions. Only the product's own (item_type product), as its rating
-// counts them; a group of options keeps its own under its id.
+// A product's reviews: what the product's review thread on the site shows,
+// newest first, as GET /comments lists them, without its questions. Only the
+// product's own (item_type product), as its rating counts them; a group of
+// options keeps its own under its id.
 function api_products_reviews($params) {
 
 	$id = (int)$params['id'];
@@ -2507,27 +2508,37 @@ function api_products_reviews($params) {
 
 	}
 
+	api_comments_list(api_products_reviews_list_params($id, $params));
+
+}
+
+// The GET /comments filters of a product's reviews. verified absent or true:
+// reviews from verified purchases that still stand
+// (pg_review_purchase_stands_sql()), the set the site's thread shows and the
+// rating counts; a review whose order was cancelled or whose item was
+// refunded in whole never comes back here (GET /comments keeps it for
+// auditing). verified false: the published comments that are no review
+// (staff, older ones). Pure.
+function api_products_reviews_list_params($id, $params) {
+
 	$list = array(
 		'item_type' => 'product',
-		'item_id'   => $id,
+		'item_id'   => (int)$id,
 		'status'    => 'published',
 		// Its questions and their answers are no reviews
 		// (includes/fn/product_questions.php).
 		'kind'      => 'comment',
+		'verified'  => isset($params['verified']) ? (bool)$params['verified'] : true,
 		'limit'     => isset($params['limit']) ? (int)$params['limit'] : 50
 	);
 
-	foreach (array('verified', 'cursor') as $key) {
+	if (isset($params['cursor'])) {
 
-		if (isset($params[$key])) {
-
-			$list[$key] = $params[$key];
-
-		}
+		$list['cursor'] = $params['cursor'];
 
 	}
 
-	api_comments_list($list);
+	return $list;
 
 }
 
