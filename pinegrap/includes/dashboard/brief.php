@@ -1166,7 +1166,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     $greeting_deep_check = pg_dashboard_brief_deep_check(
         (int) $user['role'],
         (string) ($view['dashboard'] ?? ''),
-        pg_settings_link('maintenance', 'pgset-tools')
+        pg_settings_link('maintenance_scan', 'pgset-tools')
     );
 
     if ($greeting_deep_check !== null) {

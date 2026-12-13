@@ -608,12 +608,15 @@ function pg_maintenance_scan_clean_up_present()
  * The lines one person sees now: the last run's lines and the open
  * findings read live, with their counts.
  *
- * @param int $role
+ * @param int        $role
+ * @param array|null $state the state a run just wrote (pg_config_text()
+ *                          keeps what this request read first); null for
+ *                          the stored one
  * @return array lines, counts, state
  */
-function pg_maintenance_scan_list($role)
+function pg_maintenance_scan_list($role, $state = null)
 {
-    $state = pg_maintenance_scan_stored_state();
+    $state = is_array($state) ? pg_maintenance_scan_state($state) : pg_maintenance_scan_stored_state();
     $lines = array();
 
     foreach ($state['lines'] as $line) {

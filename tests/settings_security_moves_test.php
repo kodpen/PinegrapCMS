@@ -99,16 +99,21 @@ function test_settings_security_moves_card_order()
 		array('pgset-session', 'pgset-throttle', 'pgset-mfa', 'pgset-device', 'pgset-signin', 'pgset-captcha', 'pgset-membership', 'pgset-audit', 'pgset-deletion', 'pgset-encryption'),
 		settings_security_moves_test_sections('security'));
 	pg_assert_same(
-		array('pgset-headers', 'pgset-waf', 'pgset-scan', 'pgset-limits', 'pgset-bots', 'pgset-iplists', 'pgset-countries', 'pgset-proxies', 'pgset-waf-logs'),
+		array('pgset-headers', 'pgset-waf', 'pgset-limits', 'pgset-bots', 'pgset-iplists', 'pgset-countries', 'pgset-proxies', 'pgset-waf-logs'),
 		settings_security_moves_test_sections('firewall'));
 
-	// The firewall pane draws its cards as rows in pg_firewall_fold_order().
+	// The firewall pane draws its cards as rows in pg_firewall_fold_order();
+	// the Security Scan's row only says it moved to the Maintenance scan.
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/firewall_settings_fold.php');
 	$rows = array();
 
 	foreach (pg_firewall_fold_order() as $key) {
-		$rows[] = 'pgset-' . $key;
+		if ($key !== 'scan') {
+			$rows[] = 'pgset-' . $key;
+		}
 	}
+
+	pg_assert_contains("pg_maintenance_scan_moved_row(lang('The Security Scan moved to Maintenance scan.'), 'pgset-scan')", settings_security_moves_test_source('includes/settings/firewall.php'), 'the old place says where the scan went');
 
 	pg_assert_same(settings_security_moves_test_sections('firewall'), $rows, 'the firewall rows in the registry\'s order');
 

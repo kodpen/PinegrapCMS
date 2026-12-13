@@ -70,10 +70,14 @@ function test_settings_maintenance_category_is_last()
 	$maintenance = strpos($source, "\n        'maintenance' => array(");
 	// The Workspace's own categories follow it, under a heading of their own.
 	$end = strpos($source, "\n        'workspace_team' => array(", $maintenance);
+	// The Maintenance scan follows it, the managers' last one.
+	$scan = strpos($source, "\n        'maintenance_scan' => array(", $maintenance);
 
 	pg_assert_true($maintenance !== false, 'a maintenance category');
 	pg_assert_true($api < $maintenance, 'read after API');
-	pg_assert_same(false, strpos(substr($source, $maintenance + 10, $end - $maintenance - 10), "\n        '"), 'the managers\' last one');
+	pg_assert_true(($scan !== false) && ($scan < $end), 'the Maintenance scan after it');
+	pg_assert_same(false, strpos(substr($source, $maintenance + 10, $scan - $maintenance - 10), "\n        '"), 'nothing between them');
+	pg_assert_same(false, strpos(substr($source, $scan + 10, $end - $scan - 10), "\n        '"), 'the managers\' last one');
 }
 
 function test_settings_maintenance_category_holds_its_four_cards()

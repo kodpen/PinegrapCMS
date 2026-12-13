@@ -2,16 +2,18 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Panel actions - the Security Scan section of Site Settings > Firewall and
- * HTTPS (includes/fn/security_scan_section.php).
- *   security_scan_step   Scan now: works on the scan for a few seconds a
- *                        request; the section asks again until the answer
- *                        says done, then draws the list it returns.
- *   security_scan_act    Quarantine, Restore, Ignore, Reopen or Turn it off
- *                        on one finding; answers with the list drawn again.
+ * Panel actions - Site Settings > Maintenance scan: its Scan now and the
+ * Security Scan's findings in its rows (includes/fn/maintenance_scan_pane.php).
+ *   maintenance_scan_step  Scan now: works on the joined scan for a few
+ *                          seconds a request; the pane asks again until the
+ *                          answer says done, then draws what it returns.
+ *   security_scan_step     The Security Scan alone, a few seconds a request.
+ *   security_scan_act      Quarantine, Restore, Ignore, Reopen or Turn it off
+ *                          on one finding; answers with the pane's head and
+ *                          rows drawn again.
  *
- * Both are open to the roles the Firewall settings are (Manager and above):
- * the general gate checks the session, these the role and the token.
+ * All are open to Manager and above: the general gate checks the session,
+ * these the role and the token.
  *
  * Called by pg_panel_dispatch() (includes/panel/actions.php); see that file
  * for the contract.
@@ -48,16 +50,26 @@ function pg_panel_security_scan_user()
 }
 
 /**
- * The section's run line and list as the answer carries them.
+ * The pane's head, its Problems and Quarantine and ignored rows and their
+ * closed lines as the answer carries them, with the Security Scan's run line.
  *
- * @param array $state Run state
+ * @param array $state The Security Scan's run state
  * @return array
  */
 function pg_panel_security_scan_view(array $state)
 {
+    global $user;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
+
+    $view = pg_maintenance_scan_view((int) $user['role']);
+
     return array(
-        'line' => pg_security_section_run_line($state, pg_security_files_last_unjudged()),
-        'list' => pg_security_section_list(pg_security_section_rows()),
+        'line'     => pg_security_section_run_line($state, pg_security_files_last_unjudged()),
+        'head'     => $view['head'],
+        'problems' => $view['problems'],
+        'list'     => $view['list'],
+        'faces'    => $view['faces'],
     );
 }
 
@@ -109,4 +121,39 @@ function pg_panel_security_scan_act($request, $action)
     return array('status' => $result['ok'] ? 'success' : 'error', 'message' => $result['message'])
         + (isset($result['unchecked']) ? array('unchecked' => $result['unchecked']) : array())
         + pg_panel_security_scan_view(pg_security_scan_stored_state());
+}
+
+function pg_panel_maintenance_scan_step($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    $user = pg_panel_security_scan_user();
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
+
+    // The operator's next page must not queue behind the scan.
+    session_write_close();
+
+    $run = pg_maintenance_scan_run(PG_SECURITY_SCAN_STEP_SECONDS);
+
+    // A full scan ran now, the Security Scan's part included: its
+    // scheduled task need not run another today.
+    if ($run['done'] && pg_security_finding_ready()) {
+        pg_cron_ran('security_scan_job');
+    }
+
+    $view = pg_maintenance_scan_view((int) $user['role']);
+
+    return array(
+        'status'   => 'success',
+        'done'     => $run['done'],
+        'busy'     => $run['busy'],
+        'head'     => $view['head'],
+        'problems' => $view['problems'],
+        'list'     => $view['list'],
+        'faces'    => $view['faces'],
+    );
 }

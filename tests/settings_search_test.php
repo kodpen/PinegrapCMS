@@ -136,6 +136,7 @@ function test_settings_search_every_category_names_its_group()
 		'api'         => 'running',
 		'fediverse'   => 'running',
 		'maintenance' => 'running',
+		'maintenance_scan' => 'running',
 		'workspace_team'       => 'workspace',
 		'workspace_assistants' => 'workspace',
 		'workspace_channels'   => 'workspace',

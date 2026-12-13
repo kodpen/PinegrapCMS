@@ -298,10 +298,13 @@ function pg_panel_actions()
         // The account menu's Send feedback window: any signed-in panel user;
         // the handler checks the token.
         'feedback_send' => array('file' => 'system.php', 'handler' => 'pg_panel_feedback_send', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
-        // The Security Scan section of Site Settings > Firewall and HTTPS:
+        // The Security Scan's findings in Site Settings > Maintenance scan:
         // Manager and above; the handlers check the role and the token.
         'security_scan_step' => array('file' => 'security.php', 'handler' => 'pg_panel_security_scan_step', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         'security_scan_act' => array('file' => 'security.php', 'handler' => 'pg_panel_security_scan_act', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        // Scan now in Site Settings > Maintenance scan: Manager and above;
+        // the handler checks the role and the token.
+        'maintenance_scan_step' => array('file' => 'security.php', 'handler' => 'pg_panel_maintenance_scan_step', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
     );
 
     // Live chat in the panel is open to every backend role, role 3 included;

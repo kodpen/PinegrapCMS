@@ -1,6 +1,6 @@
 ---
 name: security-scan-overview
-description: Security Scan as a whole: rule-based self-scan in Firewall and HTTPS settings and the Firewall card; binding rules, parts, which file holds what, how to add a rule
+description: Security Scan as a whole: rule-based self-scan in Site Settings › Maintenance scan and the Firewall card; binding rules, parts, which file holds what, how to add a rule
 module: security_scan, security_scan_files, security_scan_content, security_scan_accounts, security_scan_section
 ---
 
@@ -14,7 +14,7 @@ module: security_scan, security_scan_files, security_scan_content, security_scan
 - Owner (2026-11-24): table `security_finding`, the last run in a `config_text` row, no column (`workflow/decisions-made-schema-51.md`).
 - The scan only reads: it never deletes, moves or blocks by itself. Quarantine and Ignore are a person's clicks in the panel; neither the API nor MCP may make them (`security-scan-api.md`).
 - No visitor or crawler request is slowed or refused by it: it runs in the scheduled task (heavy lane) or Scan now inside a time budget and resumes (`platform/scheduled-job-resume.md`).
-- One place on screen: the "Security Scan" row of Site Settings › Firewall and HTTPS and the dashboard's Firewall card with "Scan now"; no menu row. Look A from the Design examples screen: severity pill, quiet small actions, danger only on Quarantine's confirm.
+- One place on screen: Site Settings › Maintenance scan (#MS2PR; before it a row of Firewall and HTTPS) and the dashboard's Firewall card with "Scan now"; no menu row. Look A from the Design examples screen: severity pill, quiet small actions, danger only on Quarantine's confirm.
 - A false alarm becomes a rule fix or a named exception with a test, never a silenced rule (`security-scan-test-round.md`).
 
 ## Which file holds what?

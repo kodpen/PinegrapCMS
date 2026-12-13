@@ -754,6 +754,52 @@ function pg_security_section_run_line(array $state, $unjudged = false)
 }
 
 /**
+ * A finding's buttons and, for Ignore, its note field: what its row offers
+ * in its state (pg_security_section_actions()). The Maintenance scan's
+ * Problems row draws them under a single finding's line.
+ *
+ * @param array $row
+ * @return array buttons (HTML), note (HTML, '' without Ignore)
+ */
+function pg_security_section_buttons(array $row)
+{
+    $id = (int) $row['id'];
+    $buttons = '';
+
+    $labels = array(
+        'quarantine' => array(lang('Quarantine'), 'bi-archive'),
+        'ignore' => array(lang('Ignore'), 'bi-eye-slash'),
+        'restore' => array(lang('Restore'), 'bi-arrow-counterclockwise'),
+        'reopen' => array(lang('Reopen'), 'bi-arrow-repeat'),
+        'turn_off' => array(lang('Turn it off'), 'bi-toggle-off'),
+    );
+
+    $actions = pg_security_section_actions($row);
+
+    foreach ($actions as $action) {
+        $confirm = ($action === 'quarantine')
+            ? ' data-pg-scan-confirm="' . h(lang('The file is moved to a folder the server never runs, and the site goes on without it. Restore puts it back.')) . '"'
+            : '';
+        $buttons .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-scan-act="' . $action . '" data-pg-scan-id="' . $id . '"' . $confirm . '><i class="bi ' . $labels[$action][1] . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($labels[$action][0]) . '</span></button>';
+    }
+
+    $note = '';
+
+    if (in_array('ignore', $actions, true)) {
+        $note = '
+                <div class="pg-scan-note mt-2" data-pg-scan-note="' . $id . '" hidden>
+                    <label class="form-label" for="pg_scan_note_' . $id . '">' . h(lang('Why is it ignored?')) . '</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input type="text" class="form-control form-control-sm pg-f-md" id="pg_scan_note_' . $id . '" maxlength="255"/>
+                        <button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-scan-act="ignore" data-pg-scan-id="' . $id . '" data-pg-scan-send><span class="pg-btn-label">' . h(lang('Ignore this finding')) . '</span></button>
+                    </div>
+                </div>';
+    }
+
+    return array('buttons' => $buttons, 'note' => $note);
+}
+
+/**
  * One finding as a row of the list.
  *
  * @param array $row
@@ -767,23 +813,7 @@ function pg_security_section_row(array $row)
     $detail = pg_security_section_detail($row['kind'], $row['detail']);
     $state = (int) $row['state'];
     $id = (int) $row['id'];
-    $buttons = '';
-
-    $labels = array(
-        'quarantine' => array(lang('Quarantine'), 'bi-archive'),
-        'ignore' => array(lang('Ignore'), 'bi-eye-slash'),
-        'restore' => array(lang('Restore'), 'bi-arrow-counterclockwise'),
-        'reopen' => array(lang('Reopen'), 'bi-arrow-repeat'),
-        'turn_off' => array(lang('Turn it off'), 'bi-toggle-off'),
-    );
-
-    foreach (pg_security_section_actions($row) as $action) {
-        $confirm = ($action === 'quarantine')
-            ? ' data-pg-scan-confirm="' . h(lang('The file is moved to a folder the server never runs, and the site goes on without it. Restore puts it back.')) . '"'
-            : '';
-        $buttons .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-scan-act="' . $action . '" data-pg-scan-id="' . $id . '"' . $confirm . '><i class="bi ' . $labels[$action][1] . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($labels[$action][0]) . '</span></button>';
-    }
-
+    $own = pg_security_section_buttons($row);
     $status = '';
 
     if ($state === PG_SECURITY_STATE_QUARANTINED) {
@@ -791,19 +821,6 @@ function pg_security_section_row(array $row)
     } elseif ($state === PG_SECURITY_STATE_IGNORED) {
         $status = lang(array('string' => 'Ignored {var:1}', 'vars' => get_relative_time(array('timestamp' => (int) $row['acted_at'], 'mid_sentence' => true))))
             . (((string) $row['note'] !== '') ? ' · ' . h($row['note']) : '');
-    }
-
-    $note = '';
-
-    if (in_array('ignore', pg_security_section_actions($row), true)) {
-        $note = '
-                <div class="pg-scan-note mt-2" data-pg-scan-note="' . $id . '" hidden>
-                    <label class="form-label" for="pg_scan_note_' . $id . '">' . h(lang('Why is it ignored?')) . '</label>
-                    <div class="d-flex flex-wrap gap-2">
-                        <input type="text" class="form-control form-control-sm pg-f-md" id="pg_scan_note_' . $id . '" maxlength="255"/>
-                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-scan-act="ignore" data-pg-scan-id="' . $id . '" data-pg-scan-send><span class="pg-btn-label">' . h(lang('Ignore this finding')) . '</span></button>
-                    </div>
-                </div>';
     }
 
     return '
@@ -814,7 +831,7 @@ function pg_security_section_row(array $row)
                     <div class="pg-list-row-text"><span class="font-monospace text-break">' . h($row['place']) . '</span>' . ($detail !== '' ? ' · ' . h($detail) : '') . '</div>
                     <div class="pg-list-row-text">' . h(lang('What to do')) . ': ' . h($text['advice']) . ($link !== null ? ' <a href="' . h($link['url']) . '">' . h($link['label']) . '</a>' : '') . '</div>' . ($status !== '' ? '
                     <div class="pg-list-row-text pg-text-meta">' . $status . '</div>' : '') . '
-                    <div class="pg-list-row-actions">' . $buttons . '<span class="pg-list-row-place">' . lang(array('string' => 'Found {var:1}', 'vars' => get_relative_time(array('timestamp' => (int) $row['first_seen'], 'mid_sentence' => true)))) . '</span></div>' . $note . '
+                    <div class="pg-list-row-actions flex-wrap">' . $own['buttons'] . '<span class="pg-list-row-place">' . lang(array('string' => 'Found {var:1}', 'vars' => get_relative_time(array('timestamp' => (int) $row['first_seen'], 'mid_sentence' => true)))) . '</span></div>' . $own['note'] . '
                 </div>
             </li>';
 }

@@ -23,7 +23,7 @@ assets/js/backend.src.js         pgSettingsModal, window.pgOpenSettings(), pgIni
 
 ## Which categories exist, and in what order?
 - Site: `general`, `appearance`, `features`, `seo` (SEO), `privacy` (Visitors and privacy), `languages`, `contact` (Communication), `email` (E-mail, tabs E-mail sending and Mailboxes: `settings-email-tabs.md`).
-- Security: `security` (Accounts and sign-in), `firewall` (Firewall and HTTPS). Selling: `commerce` (Ecommerce), `accounting`, `bookings` (`booking-settings.md`). Running the site: `api` (Integrations), `fediverse` (`settings-fediverse.md`), `maintenance` (Updates and maintenance), then the System tools row. Headings: `settings-list-headings.md`.
+- Security: `security` (Accounts and sign-in), `firewall` (Firewall and HTTPS). Selling: `commerce` (Ecommerce), `accounting`, `bookings` (`booking-settings.md`). Running the site: `api` (Integrations), `fediverse` (`settings-fediverse.md`), `maintenance` (Updates and maintenance), `maintenance_scan` (Maintenance scan: Tools and the Security Scan, `settings-maintenance-scan-pane.md`), then the System tools row. Headings: `settings-list-headings.md`.
 - Workspace: `workspace_team`, `workspace_assistants`, `workspace_channels`, own gate (`workspace/workspace-settings-overview.md`).
 - Keys stay when a label changes, so `#settings/<key>/…` and `settings_<key>.php` links keep working; `tests/settings_deep_links_test.php` fails on a link to a card its category does not list.
 
@@ -31,10 +31,9 @@ assets/js/backend.src.js         pgSettingsModal, window.pgOpenSettings(), pgIni
 - General › Organization holds the organization's identity (`settings-organization-card.md`).
 - Accounts and sign-in, Firewall and HTTPS: `settings-security-cards.md` (encryption key from Payment Methods).
 - `seo`: Site Icon, Social Sharing, Structured Data, AI Crawlers; Product Feeds went to `commerce`.
-- `privacy`: folded rows (`settings-privacy.md`).
 - `accounting`: ERP, E-Invoice (hidden outside Turkey, `pg_edoc_settings_shown()`), the `erp_settings.php` cards (`erp/erp-settings-cards.md`).
-- `api`: Google Reviews (from Communication), Related screens (`pg_settings_integration_links()`).
-- `maintenance`: Update Channel, Cron Jobs, Backups, Alerts, Maintenance Mode (out of General).
+- `api`: Google Reviews (from Communication), Related screens.
+- `maintenance`: Update Channel, Cron Jobs, Backups, Alerts, Maintenance Mode.
 - Appearance: Dashboard for role < 2 (`settings-dashboard-card.md`), Private Label for role 0 (`private_label.php` redirects to it).
 
 ## How do you move a card?
