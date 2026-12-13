@@ -128,6 +128,17 @@ function test_img_height_given()
 	pg_assert_false(pg_img_height_given('<img src="/p.jpg" style="height:auto">'), 'height auto');
 }
 
+// Bootstrap's img-fluid and img-thumbnail set height:auto, which outranks a
+// height attribute: under sizes=auto such an image was drawn 150 px tall.
+function test_img_height_given_not_by_an_attribute_img_fluid_overrides()
+{
+	pg_assert_false(pg_img_height_given('<img src="/p.jpg" height="200" class="img-fluid w-100">'), 'img-fluid voids the attribute');
+	pg_assert_false(pg_img_height_given('<img class="img-thumbnail" src="/p.jpg" height="200">'), 'img-thumbnail voids the attribute');
+	pg_assert_true(pg_img_height_given('<img src="/p.jpg" height="200" class="img-fluid" style="height:200px">'), 'an inline height outranks the class');
+	pg_assert_true(pg_img_height_given('<img src="/p.jpg" class="img-fluid" style="aspect-ratio:16/9">'), 'aspect-ratio works with height:auto');
+	pg_assert_true(pg_img_height_given('<img src="/p.jpg" height="200" class="img-fluidx w-100">'), 'not the class');
+}
+
 function test_img_tag_attr()
 {
 	$tag = '<img src="/p.jpg?a=1&amp;b=2" alt=\'it\'\'s\' loading=lazy class="w-100 x" data-src="/no.jpg">';
@@ -170,6 +181,11 @@ function test_img_responsive_html_adds_srcset_and_sizes()
 		'<img src="/p.jpg" class="d-block w-100" alt="" loading="lazy" srcset="/p.jpg?w=480 480w, /p.jpg 1200w" sizes="(max-width: 1200px) 100vw, 1200px">',
 		pg_img_responsive_html('<img src="/p.jpg" class="d-block w-100" alt="" loading="lazy">', $resolve),
 		'a lazy carousel slide without a height: no auto');
+
+	pg_assert_same(
+		'<img src="/p.jpg" class="img-fluid w-100" height="200" loading="lazy" srcset="/p.jpg?w=480 480w, /p.jpg 1200w" sizes="(max-width: 1200px) 100vw, 1200px">',
+		pg_img_responsive_html('<img src="/p.jpg" class="img-fluid w-100" height="200" loading="lazy">', $resolve),
+		'a height attribute img-fluid overrides: no auto');
 
 	pg_assert_same(
 		'<img src="/p.jpg" width="320" sizes="50vw" srcset="/p.jpg?w=480 480w, /p.jpg 1200w">',
