@@ -1420,6 +1420,48 @@ function pg_comment_watcher_addresses($watchers, $writer_user_id, $writer_email)
 }
 
 /**
+ * Whether a thread's watchers may get the e-mail about a new comment by the
+ * state of its record: a form record (item type submitted_form) only while
+ * the record view on the thread's page shows it ('pass',
+ * pg_sw_record_filter_state()). A record that page would answer with 404 (a
+ * draft its filters hide, a view closed by its filters, a failed query)
+ * sends none: the e-mail page draws the record by id past the filters. A
+ * page without a record view ($record_state null) and every other thread
+ * send it. Pure.
+ *
+ * @param string      $item_type    the thread's item type
+ * @param string|null $record_state pg_comment_record_view_state()
+ * @return bool
+ */
+function pg_comment_watcher_record_live($item_type, $record_state)
+{
+    if ((string) $item_type !== 'submitted_form' || $record_state === null) {
+        return true;
+    }
+
+    return $record_state === 'pass';
+}
+
+/**
+ * The state of a form record under the record view on a page, as the page
+ * answers a visitor's address for it (pg_sw_record_filter_state(), no e-mail
+ * bypass), or null when the page carries no record view.
+ *
+ * @param int $page_id the page the thread belongs to
+ * @param int $form_id the record (submitted form) id
+ * @return string|null
+ */
+function pg_comment_record_view_state($page_id, $form_id)
+{
+    $widget = pg_sw_page_widget($page_id, 'form_item_view');
+    if (!$widget) {
+        return null;
+    }
+
+    return pg_sw_record_filter_state(pg_sw_record_view_form_page_id($widget['cfg']), pg_sw_record_view_filters($widget['cfg']), $form_id, $page_id);
+}
+
+/**
  * The watchers of a thread who may get the e-mail about a new comment: on a
  * public page every one; on a page that needs a login or folder access only
  * a watcher tied to a user for whom $can_view says yes right now, so a
