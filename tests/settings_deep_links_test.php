@@ -89,7 +89,7 @@ function test_settings_deep_links_name_a_listed_card()
 	$cards = settings_deep_links_test_cards();
 	$links = settings_deep_links_test_links();
 
-	pg_assert_same(19, count($cards), 'the registry\'s categories are read');
+	pg_assert_same(20, count($cards), 'the registry\'s categories are read');
 
 	// The old key of a category that became a tab is that category's page
 	// on the tab (pg_settings_moved_categories()).
