@@ -13,4 +13,4 @@ description: Decisions made, product part 223 (2026-12-13): a new site starts wi
 - Decided: the region files (`tr`: TRY; `default`: USD) and the classic sample site's dump carry only the base currency. No outside call at install, the `update_exchange_rates` job is not switched on for a new site, no new scheduled job. The store owner adds other currencies from Store › Currencies.
 - A running site and a second run of the installer delete no row: `pg_install_region_write()` does not write into a filled table; no migration step, no schema change.
 
-Related: docs/memory/platform/install-region-files.md
+Related: docs/memory/platform/install-region-files.md, docs/memory/platform/install-region-currencies.md

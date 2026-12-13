@@ -209,12 +209,6 @@ return array(
         array('country' => 'TR', 'code' => 'Düzce', 'name' => 'Düzce', 'plate_code' => '81'),
     ),
     'currencies' => array(
-        array('code' => 'USD', 'name' => array('string' => 'US Dollar'), 'symbol' => '$', 'exchange_rate' => '0.15475', 'base' => 0),
-        array('code' => 'GBP', 'name' => array('string' => 'British pound'), 'symbol' => '&pound;', 'exchange_rate' => '0.12651', 'base' => 0),
-        array('code' => 'CAD', 'name' => array('string' => 'Canadian dollar'), 'symbol' => '$', 'exchange_rate' => '0.21881', 'base' => 0),
-        array('code' => 'EUR', 'name' => array('string' => 'Euro'), 'symbol' => '&euro;', 'exchange_rate' => '0.14097', 'base' => 0),
-        array('code' => 'JPY', 'name' => array('string' => 'Japanese yen'), 'symbol' => '&yen;', 'exchange_rate' => '16.82667', 'base' => 0),
-        array('code' => 'AUD', 'name' => array('string' => 'Australian dollar'), 'symbol' => '$', 'exchange_rate' => '0.25670', 'base' => 0),
         array('code' => 'TRY', 'name' => array('string' => 'Turkish Lira'), 'symbol' => '&#8378;', 'exchange_rate' => '1.00000', 'base' => 1),
     ),
     'tax_zones' => array(

@@ -9,7 +9,7 @@ module: install_first_day
 - The Language step's "An unfinished restore" alert told a new site cut during its run to "Choose the same backup"; a new site has none. `pg_install_unfinished_restore_hint($baseline)` (`includes/fn/install_first_day.php`) now tells it to install a new site again with a design template or with the design chosen later, the two that load the baseline. Test: `test_install_unfinished_restore_hint`.
 
 ## What was left?
-- Issue #15291: the region files carry the 2021 exchange rates (tr: 1 TRY = 0.15475 USD) and a new site's jobs do not refresh them; a fix is a behaviour choice.
+- Issue #15291: the region files carried the 2021 exchange rates (tr: 1 TRY = 0.15475 USD). Fixed by #15352: a new site starts with its base currency only (`workflow/decisions-made-product-223.md`).
 - The KVKK switch (`config_text` `ecommerce_kvkk_enabled`) is written '0' by step 11.0.271 before the owed legal documents step switches the documents on for a Turkish site, on every path; outside this area (`commerce/kvkk-notice-switch.md`).
 
 ## What read clean?

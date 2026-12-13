@@ -100,3 +100,12 @@ function test_starter_defaults_install_switches_jobs_on()
 	pg_assert_true(strpos($block, "lang('Site Settings › Updates and maintenance › Scheduled jobs')") !== false, 'the step names where the switch is');
 	pg_assert_true(strpos($source, "includes/fn/search_audits.php") !== false, 'the installer loads the helper module');
 }
+
+// The classic sample site starts with its base currency only (owner
+// 2026-12-13): no other currency with the dump's 2021 rates.
+function test_starter_defaults_classic_site_has_only_its_base_currency()
+{
+	$currencies = starter_defaults_dump_line('english_default', 'INSERT INTO `currencies` VALUES');
+
+	pg_assert_same("INSERT INTO `currencies` VALUES (1,'US Dollar','USD','$',1.00000,0,1621257507,0,1621257507,1);", $currencies);
+}
