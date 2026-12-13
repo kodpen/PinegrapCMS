@@ -30,6 +30,13 @@ module: vendor_feedback
 - `tests/vendor_feedback_test.php` with a stand-in transport; the gate test is `test_vendor_feedback_unchecked_sends_no_site`.
 
 ## Has a feedback gone end to end?
-- Not yet: the feedback intake was not live when it was built. Open until the owner says in the agent channel that the feedback intake answers; then one real feedback is sent from Help & Support › Feedback on a sandbox and its answer is written here (`problem-report.md`).
+- Yes, 2026-12-13 (PR #15381): one real feedback from a sandbox (Help & Support › Feedback on Pages), marked as a test, the site switch off. No code change.
+- Sent: `format` 1, `text`, `screen` `view_pages.php`, `version`, `language`; `X-Pinegrap-Install`, `User-Agent: Pinegrap/<version>`, no `X-Pinegrap-Site`. Answer 202, read as sent; only the status is read.
+- The drawer closed, form reset, toast "Thank you, your feedback was sent."; clean at 1440 and 390 px, light and dark (the other three with a stubbed answer), no console error.
+
+## What is still unseen?
+- A send with the switch on (`X-Pinegrap-Site`): not sent; covered by `tests/vendor_feedback_test.php`.
+- A live 400/413/422 (an empty text is never sent to the intake), a live 429 and its hold, a 5xx: covered by the stand-in tests only.
+- A reply to `reply_email`: none was given.
 
 Related: docs/memory/platform/problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/privacy-inventory.md
