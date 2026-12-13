@@ -111,7 +111,7 @@ function pg_ops_alert_codes()
             'url'   => 'api_settings.php#events',
         ),
         // A critical or high finding of the Security Scan is open
-        // (pg_ops_alerts_check_security()); told once a day while it stays.
+        // (pg_ops_alerts_check_security()); told once, when it is new.
         'security_finding' => array(
             'label' => lang('The security scan found a serious problem'),
             'type'  => 'error',
@@ -1545,19 +1545,31 @@ function pg_ops_alerts_check_webhooks($now)
 }
 
 /**
+ * The config_text row that holds the fingerprints the last sent
+ * security_finding alert covered.
+ */
+const PG_SECURITY_ALERT_TOLD = 'security_alert_told';
+
+/**
  * Security Scan: an open finding of critical or high severity
- * (includes/fn/security_scan_section.php). Read from the table, so a finding
- * stays told once a day until a person quarantines or ignores it, or a scan
- * no longer sees it.
+ * (includes/fn/security_scan_section.php) that has not been told yet. A
+ * finding is told once: after an alert is really sent the row
+ * PG_SECURITY_ALERT_TOLD holds the fingerprints of every open high or
+ * critical finding of that moment, and a pass sends only when one open
+ * finding is not in it (pg_security_alert_new()). A pass held back by the
+ * once-a-day rule leaves the told set as it is, so the new finding goes out
+ * with the next pass that may send. A told finding that is no longer open
+ * leaves the set at every pass, so one that comes back is new again.
  *
  * @param int $now
- * @return string the code of the problem found, '' for none; pg_ops_alert()
- *                decides whether it is told again
+ * @return string the code when a new finding was found, '' for none;
+ *                pg_ops_alert() decides whether it is sent now
  */
 function pg_ops_alerts_check_security($now)
 {
     // A development copy differs from the release, so the scan's file rules
-    // find it every day; the findings stay on the scan's own screen.
+    // find it every day; the findings stay on the scan's own screen. Nothing
+    // is written either, so they are told once when the mode is turned off.
     if (pg_ops_alert_silenced('security_finding', pg_development_mode())) {
         return '';
     }
@@ -1566,15 +1578,140 @@ function pg_ops_alerts_check_security($now)
         return '';
     }
 
-    $text = pg_security_alert_text(pg_security_open_counts());
+    $rows = db_items(
+        "SELECT fingerprint, first_seen FROM security_finding
+        WHERE (state = '" . PG_SECURITY_STATE_OPEN . "') AND (severity >= '" . PG_SECURITY_SEVERITY_HIGH . "')
+        ORDER BY id"
+    );
 
-    if ($text === '') {
+    $open = array();
+
+    foreach ((array) $rows as $row) {
+        $open[(string) $row['fingerprint']] = (int) $row['first_seen'];
+    }
+
+    $told = pg_security_alert_told_parse(pg_config_text(PG_SECURITY_ALERT_TOLD));
+
+    if ($told === null) {
+        // The first pass after the update: what the alert before it covered
+        // counts as told, so the same findings are not sent again.
+        $told = array_values(array_diff(array_keys($open), pg_security_alert_new($open, null, pg_ops_alert_last_sent('security_finding'))));
+        pg_config_text_save(PG_SECURITY_ALERT_TOLD, pg_security_alert_told_value($told));
+    } else {
+        $kept = pg_security_alert_told_open($told, $open);
+
+        if ($kept !== $told) {
+            pg_config_text_save(PG_SECURITY_ALERT_TOLD, pg_security_alert_told_value($kept));
+            $told = $kept;
+        }
+    }
+
+    $new = pg_security_alert_new($open, $told, 0);
+
+    if (empty($new)) {
         return '';
     }
 
-    pg_ops_alert('security_finding', $text);
+    $sent = pg_ops_alert('security_finding', pg_security_alert_text(pg_security_open_counts(), count($new)));
+
+    if (!empty($sent['sent'])) {
+        pg_config_text_save(PG_SECURITY_ALERT_TOLD, pg_security_alert_told_value(array_keys($open)));
+    }
 
     return 'security_finding';
+}
+
+/**
+ * The open high or critical findings not told yet, in the order given. With
+ * no told row yet (the first pass after the update) a finding first seen no
+ * later than the code's last alert counts as told; with no earlier alert
+ * every open one is new. Pure.
+ *
+ * @param array      $open      fingerprint => first_seen of the open high or
+ *                              critical findings
+ * @param array|null $told      the told fingerprints, null when no row is stored
+ * @param int        $last_sent pg_ops_alert_last_sent('security_finding'), 0 for never
+ * @return string[]
+ */
+function pg_security_alert_new(array $open, $told, $last_sent)
+{
+    $new = array();
+    $told_keys = is_array($told) ? array_flip($told) : array();
+
+    foreach ($open as $fingerprint => $first_seen) {
+        $fingerprint = (string) $fingerprint;
+
+        if ($told === null) {
+            if (((int) $last_sent > 0) && ((int) $first_seen <= (int) $last_sent)) {
+                continue;
+            }
+        } elseif (isset($told_keys[$fingerprint])) {
+            continue;
+        }
+
+        $new[] = $fingerprint;
+    }
+
+    return $new;
+}
+
+/**
+ * The told fingerprints that are still open: one gone, quarantined, ignored
+ * or below high leaves the set, so it is new when it is open again. Pure.
+ *
+ * @param string[] $told
+ * @param array    $open fingerprint => first_seen
+ * @return string[]
+ */
+function pg_security_alert_told_open(array $told, array $open)
+{
+    $kept = array();
+
+    foreach ($told as $fingerprint) {
+        if (isset($open[$fingerprint])) {
+            $kept[] = $fingerprint;
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * The told set read from its row: null for no row, an empty set for a row
+ * that cannot be read; only 40-hex fingerprints are kept. Pure.
+ *
+ * @param string $value
+ * @return string[]|null
+ */
+function pg_security_alert_told_parse($value)
+{
+    if ((string) $value === '') {
+        return null;
+    }
+
+    $list = json_decode((string) $value, true);
+    $told = array();
+
+    foreach (is_array($list) ? $list : array() as $fingerprint) {
+        if (is_string($fingerprint) && preg_match('/^[0-9a-f]{40}$/', $fingerprint)) {
+            $told[$fingerprint] = true;
+        }
+    }
+
+    return array_keys($told);
+}
+
+/**
+ * The told set as its row's value: a JSON list, never '' (an empty set is
+ * '[]', so the first-pass rule runs once), cut to what the TEXT column takes
+ * (1,500 fingerprints; one past the cut may be told again). Pure.
+ *
+ * @param string[] $told
+ * @return string
+ */
+function pg_security_alert_told_value(array $told)
+{
+    return json_encode(array_slice(array_values(array_unique(array_map('strval', $told))), 0, 1500));
 }
 
 /**
