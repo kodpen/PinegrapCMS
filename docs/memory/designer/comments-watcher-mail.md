@@ -15,6 +15,7 @@ description: Who gets the watcher e-mail about a new comment: only watchers who 
 - `pg_comment_watcher_can_view($folder_id, $user_id)` asks `pg_folder_view_access()` (`includes/authentication.php`), the rule `check_view_access()` applies to the request's visitor, for the watcher's user: a disabled account opens nothing, membership counts until its expiry date.
 - The watch row is never deleted and nothing is logged or told for a skipped watcher: when access comes back, the mails go again.
 - Architect (2026-12-13): a watcher who lost access getting the comment's text by mail is an access leak, not a product choice; the mail follows the page's own view access.
+- Architect (2026-12-13): a watcher gets no e-mail for a record whose page would answer 404 to the watcher; the sender's own mail and the staff mails keep the record view's e-mail bypass.
 - Before #1668 a member watching a thread was mailed about their own comment. The submitter e-mail already left the writer out (`pg_comment_submitter_mail_due()`, [[comments-moderation-counters]]).
 
 ## How is it checked?
