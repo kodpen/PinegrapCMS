@@ -7045,7 +7045,7 @@ function _render_content_html($props, $pad, $kids = '')
                 // sizes=auto drops the file's ratio (pg_img_height_given()):
                 // only with a height from the markup or from its own ratio
                 // box, whose height the image takes.
-                $_auto  = $_lazy && $_fills && ($_in_ratio || pg_img_height_given('<img' . $h_attr . $obj_pos . $img_extra . '>'));
+                $_auto  = $_lazy && $_fills && ($_in_ratio || pg_img_height_given('<img' . $h_attr . ($cls ? ' class="' . $cls . '"' : '') . $obj_pos . $img_extra . '>'));
                 $_sizes = in_array('sizes', $_written, true) ? _user_attr_value($props, 'sizes') : pg_img_sizes($img_w_raw, $_sets['width'], $_auto);
                 if ($_sets['srcset'] !== '') {
                     $_resp .= ' srcset="' . h($_sets['srcset']) . '"';

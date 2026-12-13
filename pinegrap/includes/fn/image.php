@@ -954,15 +954,19 @@ function pg_img_fills_width($class)
  * contain: size and contain-intrinsic-size 300px 150px (both !important),
  * so the file's own size and ratio are ignored and an image with no height
  * of its own is drawn 150 px tall. Heights from a stylesheet are not seen.
+ * Bootstrap's img-fluid and img-thumbnail set height: auto, which outranks
+ * the height attribute (a presentational hint), so with one of them in the
+ * tag's class only an inline style gives a height.
  *
- * @param string $tag the <img> tag
+ * @param string $tag the <img> tag, with its class
  * @return bool
  */
 function pg_img_height_given($tag)
 {
     $tag = (string) $tag;
+    $auto_height = (bool) preg_match('/(?:^|\s)(?:img-fluid|img-thumbnail)(?:\s|$)/', pg_img_tag_attr($tag, 'class'));
 
-    if (preg_match('/^[0-9]+$/', trim(pg_img_tag_attr($tag, 'height'))) && ((int) pg_img_tag_attr($tag, 'height') > 0)) {
+    if (!$auto_height && preg_match('/^[0-9]+$/', trim(pg_img_tag_attr($tag, 'height'))) && ((int) pg_img_tag_attr($tag, 'height') > 0)) {
         return true;
     }
 
