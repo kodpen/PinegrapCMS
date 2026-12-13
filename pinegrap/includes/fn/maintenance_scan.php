@@ -1,0 +1,733 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The maintenance scan: one list of what maintenance finds wrong. One run
+ * reads the System Status checks, the maintenance tools and the Security
+ * Scan, inside a time budget and resumable, and keeps its state in the
+ * config_text row maintenance_scan. A problem line is only something a check
+ * found wrong at this scan: a healthy check, a tool with nothing wrong, the
+ * files of data/temp and a quarantined or ignored finding give no line. A
+ * check and the tool that repairs it are one line; more than three open
+ * findings of one kind are one line with their count.
+ *
+ * The scan only reads: it calls no fix, deletes nothing and sends nothing.
+ * Security findings stay in security_finding and are read live, never copied
+ * into the state row.
+ *
+ * Everything above the "Disk and database" line is pure but for lang().
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+
+// The config_text row of the scan: schedule, the run's phase, the last
+// finished run's lines and counts, the first sighting of each line.
+define('PG_MAINTENANCE_SCAN_STATE', 'maintenance_scan');
+
+// More open findings of one kind than this are one line with their count.
+define('PG_MAINTENANCE_SCAN_GROUP_OVER', 3);
+
+/**
+ * The severities of a line, worst first.
+ *
+ * @return string[]
+ */
+function pg_maintenance_scan_severities()
+{
+    return array('critical', 'high', 'medium', 'warning');
+}
+
+/**
+ * The phases of one run, in order.
+ *
+ * @return string[]
+ */
+function pg_maintenance_scan_phases()
+{
+    return array('checks', 'tools', 'security', 'done');
+}
+
+/**
+ * The fix-kind map: every System Status check, every maintenance tool and
+ * every Security Scan finding kind, with what a line of it may do.
+ *
+ * Each entry: kind (safe, asks, none; '' for a tool that never makes a line
+ * of its own), action (the panel action that fixes it, '' for none), role
+ * (the highest role number that may run the fix: 0 administrator, 2
+ * manager). A check whose fix is a tool names it in tool; the line is then
+ * safe only while that tool is offered. tests/maintenance_scan_test.php
+ * fails for a check, tool or kind with no entry.
+ *
+ * @return array check, tool, security: key => entry
+ */
+function pg_maintenance_scan_fix_map()
+{
+    $none = array('kind' => 'none', 'action' => '', 'role' => 0, 'tool' => '');
+    $tool_only = array('kind' => '', 'action' => '', 'role' => 0, 'tool' => '');
+
+    $check = array();
+
+    foreach (array(
+        'Directory File Integrity', 'SSL Status', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
+        'Strong Password', 'Web Application Firewall', 'Unknown Bot Filtering', 'Unlisted Proxy', 'IndexNow',
+        'PHP Version', 'PHP Security Fixes', 'Storage Engine', 'Visitor Records', 'Visitor Summary',
+        'PHP Extensions', 'PHP Directives', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
+        'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',
+        'Object Storage', 'Maintenance Mode', 'Product Feeds', 'Google Merchant Center', 'Payment Mode',
+        'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier',
+    ) as $key) {
+        $check[$key] = $none;
+    }
+
+    // The checks a tool repairs: the check's words, the tool's fix.
+    $check['Web Server Rules'] = array('kind' => 'safe', 'action' => 'server_config_repair', 'role' => 0, 'tool' => 'Web Server Rules');
+    $check['Write Permissions'] = array('kind' => 'safe', 'action' => 'write_permissions_repair', 'role' => 0, 'tool' => 'Write Permissions');
+    $check['CA Certificate Bundle'] = array('kind' => 'safe', 'action' => 'ca_bundle_update', 'role' => 0, 'tool' => 'ca_bundle_update');
+    $check['Database Health'] = array('kind' => 'safe', 'action' => 'database_deep_check', 'role' => 2, 'tool' => 'database_deep_check');
+
+    // A tool is never a problem; only Clean Up makes a line, while a retired
+    // release file is on the disk.
+    $tool = array(
+        'database_deep_check' => $tool_only,
+        'purge_cache'         => $tool_only,
+        'ca_bundle_update'    => $tool_only,
+        'storage'             => $tool_only,
+        'push'                => $tool_only,
+        'clean_up'            => array('kind' => 'asks', 'action' => 'clean_up', 'role' => 2, 'tool' => ''),
+    );
+
+    // A finding's actions are a manager's and above. Quarantine only for a
+    // file that looks planted; a server settings file is ignored, never
+    // moved; the public System Info page is turned off.
+    $security = array();
+    $kinds = array_merge(
+        array_keys(pg_security_file_kinds()),
+        array_keys(pg_security_content_kinds()),
+        pg_security_accounts_kinds()
+    );
+
+    foreach ($kinds as $kind) {
+        if (pg_security_quarantinable($kind)) {
+            $action = 'quarantine';
+        } elseif (pg_security_switchable($kind)) {
+            $action = 'turn_off';
+        } else {
+            $action = 'ignore';
+        }
+
+        $security[$kind] = array('kind' => 'asks', 'action' => $action, 'role' => 2, 'tool' => '');
+    }
+
+    return array('check' => $check, 'tool' => $tool, 'security' => $security);
+}
+
+/**
+ * The sentence of what a ticked fix does, in the person's words.
+ *
+ * @param string $action
+ * @return string '' for no fix
+ */
+function pg_maintenance_scan_fix_sentence($action)
+{
+    switch ((string) $action) {
+        case 'server_config_repair':
+            return lang('If ticked the missing rules are written again; a copy of the file is kept.');
+        case 'write_permissions_repair':
+            return lang('If ticked the folders and files the web server cannot write to are made writable again.');
+        case 'ca_bundle_update':
+            return lang('If ticked the current root certificate list is downloaded and replaces the old one.');
+        case 'database_deep_check':
+            return lang('If ticked every table is checked and a broken one is repaired.');
+        case 'clean_up':
+            return lang('If ticked the files of earlier versions are deleted; this cannot be undone.');
+        case 'quarantine':
+            return lang('If ticked it is moved to quarantine; Restore puts it back.');
+        case 'turn_off':
+            return lang('If ticked the setting is turned off.');
+        case 'ignore':
+            return lang('If ticked it is ignored with your note.');
+    }
+
+    return '';
+}
+
+/**
+ * Who may run a fix, for a person below that role.
+ *
+ * @param int $role
+ * @return string
+ */
+function pg_maintenance_scan_who_can($role)
+{
+    return ((int) $role === 0) ? lang('An administrator can fix this.') : lang('A manager can fix this.');
+}
+
+/**
+ * One problem line.
+ *
+ * @param string $source   check, tool or security
+ * @param string $key      check key, tool key or finding kind
+ * @param string $place    a file, a setting or '' (part of the id)
+ * @param string $severity critical, high, medium or warning
+ * @param string $title    what is wrong, translated
+ * @param array  $entry    the fix-map entry
+ * @param array  $extra    detail, note, found_at, where, count, items, finding
+ * @return array
+ */
+function pg_maintenance_scan_line($source, $key, $place, $severity, $title, array $entry, array $extra = array())
+{
+    $kind = in_array($entry['kind'], array('safe', 'asks'), true) ? $entry['kind'] : 'none';
+    $action = ($kind === 'none') ? '' : (string) $entry['action'];
+
+    return array(
+        'id'       => $source . ':' . $key . (((string) $place !== '') ? ':' . $place : ''),
+        'source'   => $source,
+        'key'      => (string) $key,
+        'severity' => in_array($severity, pg_maintenance_scan_severities(), true) ? $severity : 'warning',
+        'title'    => (string) $title,
+        'place'    => (string) $place,
+        'detail'   => isset($extra['detail']) ? (string) $extra['detail'] : '',
+        'note'     => isset($extra['note']) ? (string) $extra['note'] : '',
+        'found_at' => isset($extra['found_at']) ? (int) $extra['found_at'] : 0,
+        'fix'      => array(
+            'kind'     => $kind,
+            'action'   => $action,
+            'sentence' => pg_maintenance_scan_fix_sentence($action),
+            'role'     => (int) $entry['role'],
+        ),
+        'where'    => ($kind === 'none') && isset($extra['where']) ? $extra['where'] : array('text' => '', 'href' => ''),
+        'count'    => isset($extra['count']) ? (int) $extra['count'] : 1,
+        'items'    => isset($extra['items']) ? $extra['items'] : array(),
+        'finding'  => isset($extra['finding']) ? (int) $extra['finding'] : 0,
+    );
+}
+
+/**
+ * The checks that found something wrong: fail or warn, never a healthy or
+ * a not-applicable one. Kept small enough for the state row.
+ *
+ * @param array $checks get_system_status_checks()['checks']
+ * @return array[] key, state, title, message, value, href, job, icon, color
+ */
+function pg_maintenance_scan_from_checks(array $checks)
+{
+    $wrong = array();
+
+    foreach ($checks as $check) {
+        $state = isset($check['state']) ? (string) $check['state'] : '';
+
+        if (!is_array($check) || !in_array($state, array('fail', 'warn'), true) || !isset($check['key'])) {
+            continue;
+        }
+
+        $wrong[] = array(
+            'key'     => (string) $check['key'],
+            'state'   => $state,
+            'title'   => isset($check['title']) ? (string) $check['title'] : (string) $check['key'],
+            'message' => isset($check['message']) ? (string) $check['message'] : '',
+            'value'   => isset($check['value']) ? (string) $check['value'] : '',
+            'href'    => isset($check['href']) ? (string) $check['href'] : '',
+            'job'     => !empty($check['job']),
+            'icon'    => isset($check['icon']) ? (string) $check['icon'] : '',
+            'color'   => isset($check['color']) ? (string) $check['color'] : '',
+        );
+    }
+
+    return $wrong;
+}
+
+/**
+ * Which tools are offered: key => true when the tool list carries its
+ * button. Read from the list built for an administrator, so that the role
+ * is decided by the fix map, not here.
+ *
+ * @param array[] $lines pg_maintenance_tools_list($facts, 0)
+ * @return array<string, bool>
+ */
+function pg_maintenance_scan_from_tools(array $lines)
+{
+    $offered = array();
+
+    foreach ($lines as $line) {
+        if (is_array($line) && isset($line['key'])) {
+            $offered[(string) $line['key']] = isset($line['action']) && is_array($line['action']);
+        }
+    }
+
+    return $offered;
+}
+
+/**
+ * The retired release places Clean Up would delete, as found on the disk.
+ * Anything in data/temp is left out: its files are always there and are
+ * never a problem.
+ *
+ * @param string[] $present places of pg_clean_up_file_list() that exist
+ * @return string[]
+ */
+function pg_maintenance_scan_clean_up_items(array $present)
+{
+    $items = array();
+
+    foreach ($present as $place) {
+        $place = ltrim(str_replace('\\', '/', (string) $place), '/');
+
+        if (($place === '') || ($place === 'data/temp') || (strpos($place, 'data/temp/') === 0)) {
+            continue;
+        }
+
+        $items[] = $place;
+    }
+
+    return $items;
+}
+
+/**
+ * The open findings: quarantined, ignored and gone ones are not problems.
+ *
+ * @param array $rows pg_security_section_rows()
+ * @return array
+ */
+function pg_maintenance_scan_from_findings(array $rows)
+{
+    $open = array();
+
+    foreach ($rows as $row) {
+        if (is_array($row) && isset($row['state'], $row['kind']) && ((int) $row['state'] === PG_SECURITY_STATE_OPEN)) {
+            $open[] = $row;
+        }
+    }
+
+    return $open;
+}
+
+/**
+ * A finding's severity as a line's.
+ *
+ * @param mixed $severity
+ * @return string
+ */
+function pg_maintenance_scan_finding_severity($severity)
+{
+    switch ((int) $severity) {
+        case PG_SECURITY_SEVERITY_CRITICAL:
+            return 'critical';
+        case PG_SECURITY_SEVERITY_HIGH:
+            return 'high';
+        case PG_SECURITY_SEVERITY_MEDIUM:
+            return 'medium';
+    }
+
+    return 'warning';
+}
+
+/**
+ * The lines in their order: worst first, then oldest, then by id.
+ *
+ * @param array[] $lines
+ * @return array[]
+ */
+function pg_maintenance_scan_sort(array $lines)
+{
+    $rank = array_flip(pg_maintenance_scan_severities());
+
+    usort($lines, function ($a, $b) use ($rank) {
+        return array($rank[$a['severity']], (int) $a['found_at'], $a['id'])
+            <=> array($rank[$b['severity']], (int) $b['found_at'], $b['id']);
+    });
+
+    return $lines;
+}
+
+/**
+ * Join what the run read into problem lines, for no one person: the role
+ * is applied by pg_maintenance_scan_for_role().
+ *
+ * @param array[]  $checks   pg_maintenance_scan_from_checks()
+ * @param array    $offered  pg_maintenance_scan_from_tools()
+ * @param string[] $clean_up pg_maintenance_scan_clean_up_items()
+ * @param array    $findings pg_maintenance_scan_from_findings()
+ * @param array    $found_at id => the first scan that saw it
+ * @param int      $now
+ * @return array[]
+ */
+function pg_maintenance_scan_merge(array $checks, array $offered, array $clean_up, array $findings, array $found_at, $now)
+{
+    $map = pg_maintenance_scan_fix_map();
+    $lines = array();
+    $none = array('kind' => 'none', 'action' => '', 'role' => 0, 'tool' => '');
+
+    foreach ($checks as $check) {
+        $entry = isset($map['check'][$check['key']]) ? $map['check'][$check['key']] : $none;
+
+        // The tool's fix only while the tool list offers it: a rules file it
+        // cannot read or nothing left to write leaves the check without one.
+        if (($entry['tool'] !== '') && empty($offered[$entry['tool']])) {
+            $entry = $none;
+        }
+
+        $id = 'check:' . $check['key'];
+        $lines[] = pg_maintenance_scan_line('check', $check['key'], '', ($check['state'] === 'fail') ? 'high' : 'warning', $check['title'], $entry, array(
+            'detail'   => $check['message'],
+            'note'     => $check['value'],
+            'found_at' => isset($found_at[$id]) ? (int) $found_at[$id] : (int) $now,
+            'where'    => array(
+                'text' => ($check['href'] !== '') ? lang('Not fixed with one click: open its screen to settle it.') : lang('Not fixed with one click: it is settled on the server.'),
+                'href' => $check['href'],
+            ),
+        ));
+    }
+
+    if ($clean_up) {
+        $lines[] = pg_maintenance_scan_line('tool', 'clean_up', '', 'warning', lang(array('string' => 'Clean Up: {var:1} retired items', 'vars' => array(count($clean_up)))), $map['tool']['clean_up'], array(
+            'found_at' => isset($found_at['tool:clean_up']) ? (int) $found_at['tool:clean_up'] : (int) $now,
+            'count'    => count($clean_up),
+            'items'    => array_values($clean_up),
+        ));
+    }
+
+    $by_kind = array();
+
+    foreach ($findings as $row) {
+        $by_kind[(string) $row['kind']][] = $row;
+    }
+
+    foreach ($by_kind as $kind => $rows) {
+        $entry = isset($map['security'][$kind]) ? $map['security'][$kind] : array('kind' => 'asks', 'action' => 'ignore', 'role' => 2, 'tool' => '');
+
+        if (count($rows) > PG_MAINTENANCE_SCAN_GROUP_OVER) {
+            $severity = 0;
+            $first = 0;
+            $items = array();
+
+            foreach ($rows as $row) {
+                $severity = max($severity, (int) $row['severity']);
+                $first = ($first === 0) ? (int) $row['first_seen'] : min($first, (int) $row['first_seen']);
+                $items[] = array('finding' => (int) $row['id'], 'place' => (string) $row['place']);
+            }
+
+            $text = pg_security_rule_text($kind, $rows[0]['detail']);
+            $lines[] = pg_maintenance_scan_line('security', $kind, '', pg_maintenance_scan_finding_severity($severity), lang(array('string' => '{var:1} findings: {var:2}', 'vars' => array(count($rows), $text['reason']))), $entry, array(
+                'detail'   => $text['advice'],
+                'found_at' => $first,
+                'count'    => count($rows),
+                'items'    => $items,
+            ));
+            continue;
+        }
+
+        foreach ($rows as $row) {
+            $text = pg_security_rule_text($kind, $row['detail']);
+            $lines[] = pg_maintenance_scan_line('security', $kind, (string) $row['place'], pg_maintenance_scan_finding_severity($row['severity']), $text['reason'], $entry, array(
+                'detail'   => $text['advice'],
+                'found_at' => (int) $row['first_seen'],
+                'finding'  => (int) $row['id'],
+            ));
+        }
+    }
+
+    return pg_maintenance_scan_sort($lines);
+}
+
+/**
+ * The lines as one person sees them: a fix above the person's role becomes
+ * kind none, with who can in where.
+ *
+ * @param array[] $lines
+ * @param int     $role 0 administrator ... 3 basic user
+ * @return array[]
+ */
+function pg_maintenance_scan_for_role(array $lines, $role)
+{
+    foreach ($lines as $index => $line) {
+        if (($line['fix']['kind'] !== 'none') && ((int) $role > (int) $line['fix']['role'])) {
+            $lines[$index]['fix']['kind'] = 'none';
+            $lines[$index]['fix']['action'] = '';
+            $lines[$index]['fix']['sentence'] = '';
+            $lines[$index]['where'] = array('text' => pg_maintenance_scan_who_can($line['fix']['role']), 'href' => '');
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * The counts of a scan: lines after the merge, lines by severity, checks
+ * read and checks clean.
+ *
+ * @param array[] $lines
+ * @param int     $checks_read
+ * @param int     $checks_wrong
+ * @return array
+ */
+function pg_maintenance_scan_counts(array $lines, $checks_read, $checks_wrong)
+{
+    $counts = array('lines' => count($lines));
+
+    foreach (pg_maintenance_scan_severities() as $severity) {
+        $counts[$severity] = 0;
+    }
+
+    foreach ($lines as $line) {
+        $counts[$line['severity']]++;
+    }
+
+    $counts['checks'] = max(0, (int) $checks_read);
+    $counts['clean'] = max(0, (int) $checks_read - (int) $checks_wrong);
+
+    return $counts;
+}
+
+/**
+ * The first sighting of each line of this scan: kept from the run before,
+ * now for a new one; an id not seen again is dropped.
+ *
+ * @param array[] $lines
+ * @param array   $before id => time
+ * @param int     $now
+ * @return array id => time
+ */
+function pg_maintenance_scan_found_at(array $lines, array $before, $now)
+{
+    $found = array();
+
+    foreach ($lines as $line) {
+        $found[$line['id']] = isset($before[$line['id']]) ? (int) $before[$line['id']] : (int) $now;
+    }
+
+    return $found;
+}
+
+/**
+ * A fresh state, or the stored one with its defaults filled in.
+ *
+ * @param mixed $stored decoded JSON of the config_text row
+ * @return array schedule, started, phase, finished, counts, lines, found_at, work
+ */
+function pg_maintenance_scan_state($stored)
+{
+    $state = array(
+        'schedule' => 'daily',
+        'started'  => 0,
+        'phase'    => '',
+        'finished' => 0,
+        'counts'   => pg_maintenance_scan_counts(array(), 0, 0),
+        'lines'    => array(),
+        'found_at' => array(),
+        // What a run cut short carries to its next call.
+        'work'     => array(),
+    );
+
+    if (!is_array($stored)) {
+        return $state;
+    }
+
+    if (isset($stored['schedule']) && in_array($stored['schedule'], array('daily', 'weekly', 'monthly', 'manual'), true)) {
+        $state['schedule'] = $stored['schedule'];
+    }
+
+    foreach (array('started', 'finished') as $key) {
+        if (isset($stored[$key])) {
+            $state[$key] = max(0, (int) $stored[$key]);
+        }
+    }
+
+    if (isset($stored['phase']) && in_array($stored['phase'], pg_maintenance_scan_phases(), true)) {
+        $state['phase'] = $stored['phase'];
+    }
+
+    foreach (array('counts', 'lines', 'found_at', 'work') as $key) {
+        if (isset($stored[$key]) && is_array($stored[$key])) {
+            $state[$key] = ($key === 'counts') ? array_merge($state['counts'], $stored['counts']) : $stored[$key];
+        }
+    }
+
+    return $state;
+}
+
+/**
+ * The state a call starts from: a run cut short goes on at its phase, an
+ * idle one starts at the checks.
+ *
+ * @param array $state pg_maintenance_scan_state()
+ * @param int   $now
+ * @return array
+ */
+function pg_maintenance_scan_begin(array $state, $now)
+{
+    if (((int) $state['started'] === 0) || !in_array($state['phase'], array('checks', 'tools', 'security', 'done'), true)) {
+        $state['started'] = (int) $now;
+        $state['phase'] = 'checks';
+        $state['work'] = array();
+    }
+
+    return $state;
+}
+
+// ── Disk and database ──
+
+/**
+ * The stored state.
+ *
+ * @return array
+ */
+function pg_maintenance_scan_stored_state()
+{
+    return pg_maintenance_scan_state(json_decode(pg_config_text(PG_MAINTENANCE_SCAN_STATE), true));
+}
+
+/**
+ * The retired release places that are on the disk now.
+ *
+ * @return string[]
+ */
+function pg_maintenance_scan_clean_up_present()
+{
+    $present = array();
+    $root = rtrim(PG_FUNCTIONS_DIR, '/\\') . '/';
+
+    foreach (pg_clean_up_file_list() as $place) {
+        if (file_exists($root . $place)) {
+            $present[] = $place;
+        }
+    }
+
+    return pg_maintenance_scan_clean_up_items($present);
+}
+
+/**
+ * The lines one person sees now: the last run's lines and the open
+ * findings read live, with their counts.
+ *
+ * @param int $role
+ * @return array lines, counts, state
+ */
+function pg_maintenance_scan_list($role)
+{
+    $state = pg_maintenance_scan_stored_state();
+    $lines = array();
+
+    foreach ($state['lines'] as $line) {
+        if (is_array($line) && isset($line['source']) && ($line['source'] !== 'security')) {
+            $lines[] = $line;
+        }
+    }
+
+    $findings = function_exists('pg_security_section_rows') ? pg_maintenance_scan_from_findings(pg_security_section_rows()) : array();
+    $lines = pg_maintenance_scan_sort(array_merge($lines, pg_maintenance_scan_merge(array(), array(), array(), $findings, array(), time())));
+    $counts = pg_maintenance_scan_counts($lines, $state['counts']['checks'], $state['counts']['checks'] - $state['counts']['clean']);
+
+    return array('lines' => pg_maintenance_scan_for_role($lines, $role), 'counts' => $counts, 'state' => $state);
+}
+
+/**
+ * Work on one scan for at most $budget seconds, from where the last call
+ * stopped: the checks, the tools, the Security Scan, then the lines. One
+ * call at a time: a second one answers busy at once. It calls no fix.
+ *
+ * @param int $budget seconds
+ * @return array done (bool), busy (bool), state
+ */
+function pg_maintenance_scan_run($budget)
+{
+    $result = array('done' => false, 'busy' => false, 'state' => pg_maintenance_scan_state(null));
+
+    if ((int) db_value("SELECT GET_LOCK('pg_maintenance_scan', 0)") !== 1) {
+        $result['busy'] = true;
+        $result['state'] = pg_maintenance_scan_stored_state();
+
+        return $result;
+    }
+
+    $state = pg_maintenance_scan_stored_state();
+    $now = time();
+    $deadline = microtime(true) + max(1, (int) $budget);
+
+    $state = pg_maintenance_scan_begin($state, $now);
+
+    // The checks run as one piece: the cached result is dropped first, so
+    // the scan reads the site as it is now.
+    if ($state['phase'] === 'checks') {
+        pg_system_status_forget();
+        $status = get_system_status_checks();
+        $all = (isset($status['checks']) && is_array($status['checks'])) ? $status['checks'] : array();
+
+        $state['work'] = array(
+            'checks'      => pg_maintenance_scan_from_checks($all),
+            'checks_read' => count($all),
+        );
+        $state['phase'] = 'tools';
+    }
+
+    // The tools are read from the same checks, so a check and its fix come
+    // from one scan result (pg_server_config_scan() is memoized a request).
+    if (($state['phase'] === 'tools') && (microtime(true) < $deadline)) {
+        $checks = isset($state['work']['checks']) ? (array) $state['work']['checks'] : array();
+        $tool_checks = array();
+
+        foreach ($checks as $check) {
+            $tool_checks[] = $check + array('detail' => array());
+        }
+
+        $facts = pg_maintenance_tools_facts(array('checks' => $tool_checks, 'storage' => array()));
+        $state['work']['offered'] = pg_maintenance_scan_from_tools(pg_maintenance_tools_list($facts, 0));
+        $state['work']['clean_up'] = pg_maintenance_scan_clean_up_present();
+        $state['phase'] = 'security';
+    }
+
+    if (($state['phase'] === 'security') && (microtime(true) < $deadline)) {
+        $security = function_exists('pg_security_scan_run')
+            ? pg_security_scan_run(max(1, (int) ceil($deadline - microtime(true))))
+            : array('done' => true, 'busy' => false);
+
+        if (!empty($security['done'])) {
+            $state['phase'] = 'done';
+        }
+    }
+
+    if ($state['phase'] === 'done') {
+        $work = $state['work'];
+        $checks = isset($work['checks']) ? (array) $work['checks'] : array();
+        $findings = function_exists('pg_security_section_rows') ? pg_maintenance_scan_from_findings(pg_security_section_rows()) : array();
+        $lines = pg_maintenance_scan_merge(
+            $checks,
+            isset($work['offered']) ? (array) $work['offered'] : array(),
+            isset($work['clean_up']) ? (array) $work['clean_up'] : array(),
+            $findings,
+            $state['found_at'],
+            $now
+        );
+        $kept = array();
+
+        foreach ($lines as $line) {
+            if ($line['source'] !== 'security') {
+                $kept[] = $line;
+            }
+        }
+
+        $state['counts'] = pg_maintenance_scan_counts($lines, isset($work['checks_read']) ? (int) $work['checks_read'] : 0, count($checks));
+        $state['lines'] = $kept;
+        $state['found_at'] = pg_maintenance_scan_found_at($kept, $state['found_at'], $now);
+        $state['finished'] = $now;
+        $state['started'] = 0;
+        $state['phase'] = '';
+        $state['work'] = array();
+        $result['done'] = true;
+    }
+
+    pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode($state));
+    db_value("SELECT RELEASE_LOCK('pg_maintenance_scan')");
+
+    $result['state'] = $state;
+
+    return $result;
+}
