@@ -1413,6 +1413,7 @@ function ws_task_time_js_strings()
         'tt_stop'            => lang('Stop the timer'),
         'tt_running_here'    => lang('The timer is running'),
         'tt_running_other'   => ws_js_template('Your timer is running on {var:1}. Starting it here stops that one.', 1),
+        'tt_running_on'      => ws_js_template('Your timer is running on {var:1}.', 1),
         'tt_stopped_other'   => ws_js_template('The timer on {var:1} was stopped and kept.', 1),
         'tt_saved'           => lang('The time was saved.'),
         'tt_add'             => lang('Add time'),

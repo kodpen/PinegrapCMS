@@ -694,7 +694,7 @@
                 var counter = h.el('span', 'ws-task-time-clock ms-3');
 
                 running.appendChild(h.icon('bi-record-circle', 'fg-danger'));
-                running.appendChild(h.el('span', 'ws-grow', h.t('tt_running_other', mine.running.number)));
+                running.appendChild(h.el('span', 'ws-grow', h.t('tt_running_on', mine.running.number)));
                 running.appendChild(counter);
                 ticker(counter, mine.running.started_at, mine.now);
                 var openRunning = function () { h.openTask(mine.running.task_id); };

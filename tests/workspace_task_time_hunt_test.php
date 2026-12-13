@@ -65,3 +65,22 @@ function test_task_time_timer_offer_keeps_stop_for_a_timer_here()
 	pg_assert_same('', ws_task_time_timer_offer(false, array('here' => false)));
 	pg_assert_same('', ws_task_time_timer_offer(false, null));
 }
+
+// My time's running line says where the timer runs; the drawer's "Starting it
+// here stops that one" belongs to a screen with a Start button.
+function test_task_time_my_time_running_line_offers_no_start()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+
+	$strings = ws_task_time_js_strings();
+
+	pg_assert_true(isset($strings['tt_running_on']), 'a sentence of its own');
+	pg_assert_true(strpos($strings['tt_running_on'], '{1}') !== false);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
+	$start = strpos($source, 'function myTime(');
+	$body = substr($source, $start, strpos($source, 'function boardTag(') - $start);
+
+	pg_assert_true(strpos($body, "'tt_running_on'") !== false, 'My time uses it');
+	pg_assert_true(strpos($body, "'tt_running_other'") === false, 'not the drawer\'s sentence');
+}
