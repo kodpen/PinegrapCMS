@@ -14,6 +14,7 @@ description: The architect's docs-only PRs are not held to one open PR at a time
 ## Does the architect follow a PR to its merge?
 - No. Owner (2026-11-29): "pr takip etmeyi bırak sen mimarsın, ihtiyaç olursa kanaldan sana haber verirler."
 - It labels its own PR `ready` when its checks are green and leaves it there. It sets no wait on the merge of its own PR or of a worker's, and promises nobody word of a landing.
+- In a turn it already has it still reads the open PRs once and names the merging session for a ready PR left waiting (`ready-pr-waits-merger.md`).
 - Why: each wait woke the session to read a PR's state and spent the account's quota. The merging session writes every landing in the agent channel, and a session that needs the architect names it there.
 - Symptom: on 2026-11-28 three waits ran at once (a plan's checks, its merge, the merge of the fix for bug #12342), and a rule PR waited for the plan's merge although the rule above already let it open.
 
