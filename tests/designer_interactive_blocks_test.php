@@ -102,3 +102,88 @@ function test_designer_copy_fresh_ids_wiring()
 		pg_assert_true(strpos($body, '_sdCopyFreshIds(') !== false, $fn . ' gives its copy fresh ids');
 	}
 }
+
+// Runs $script after the source cut between each pair of $cuts (start
+// marker, end marker) of assets/js/style_designer.src.js, with createNode(),
+// gid(), cloneTree() and `_sdT()`; returns the JSON out() prints, null
+// without Node.
+function designer_interactive_run(array $cuts, $script)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = _test_blocks_js();
+	$js = 'var nodeIdCounter = 0;'
+		. 'function _sdT(s) { var a = Array.prototype.slice.call(arguments, 1); return String(s).replace(/\\{var(?::\\d+)?\\}/g, function () { return a.length ? String(a.shift()) : ""; }); }'
+		. 'function cloneTree(n) { return JSON.parse(JSON.stringify(n)); }';
+	$cuts[] = array('    function gid()', '    function colProps(');
+
+	foreach ($cuts as $cut) {
+		$from = strpos($source, $cut[0]);
+		$to = ($from === false) ? false : strpos($source, $cut[1], $from);
+		pg_assert_true(($from !== false) && ($to !== false), 'the designer has ' . trim($cut[0]));
+		$js .= substr($source, (int) $from, (int) $to - (int) $from) . "\n";
+	}
+
+	$js .= 'function at(n, name) { var a = (n.props._attrs || []).filter(function (x) { return x.name === name; })[0]; return a ? a.value : null; }'
+		. 'function out(v) { console.log(JSON.stringify(v)); }'
+		. $script;
+
+	$file = tempnam(sys_get_temp_dir(), 'pginteractive');
+	file_put_contents($file, $js);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// A slide added to the Components-tab carousel is a copy of its last slide
+// (a palette surface under its own light theme, title renumbered), not a
+// bare paragraph that showed the dark controls of .carousel-dark on the
+// page's own surface (black on black in a dark design); the indicator
+// copied from the last one points at it.
+function test_designer_carousel_new_slide_copies_the_last()
+{
+	$answer = designer_interactive_run(
+		array(array('    var CAROUSEL_SURFACES = ', '    function createDefaultTree(')),
+		'var inner = createNode("semantic", { tag: "div", cssClass: "carousel-inner" }, [makeCarouselSlide(1, true), makeCarouselSlide(2, false)]);'
+		. 'var ind = createNode("semantic", { tag: "div", cssClass: "carousel-indicators" }, ['
+		. ' createNode("content", { tag: "button", cssClass: "active", _attrs: [{ name: "data-bs-target", value: "#cr" }, { name: "data-bs-slide-to", value: "0" }, { name: "aria-current", value: "true" }] }),'
+		. ' createNode("content", { tag: "button", cssClass: "", _attrs: [{ name: "data-bs-target", value: "#cr" }, { name: "data-bs-slide-to", value: "1" }] })]);'
+		. 'var s = _sdCarouselAppendSlide(inner, ind, "cr"); var bg = s.children[0];'
+		. 'var last = ind.children[2];'
+		. 'out({ n: inner.children.length, cls: s.props.cssClass, bg: bg.props.cssClass, theme: at(bg, "data-bs-theme"),'
+		. ' title: bg.children[0].children[0].props.text, to: at(last, "data-bs-slide-to"), target: at(last, "data-bs-target"), current: at(last, "aria-current") });'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(3, $answer['n'], 'one slide is added');
+	pg_assert_same('carousel-item', $answer['cls'], 'the new slide is not the active one');
+	pg_assert_contains('bg-secondary-subtle', $answer['bg'], 'the third palette surface');
+	pg_assert_same('light', $answer['theme'], 'the slide keeps its light theme');
+	pg_assert_same('Slide 3 Title', $answer['title'], 'the title takes the new number');
+	pg_assert_same(array('2', '#cr', null), array($answer['to'], $answer['target'], $answer['current']), 'the new indicator points at the new slide');
+}
+
+// The canvas bar's New Slide (the Slides node selected) adds the slide the
+// same way as Carousel Options > Add slide.
+function test_designer_carousel_new_slide_bar_uses_the_copy()
+{
+	$source = _test_blocks_js();
+	$from = strpos($source, "} else if (type === 'carousel-slide') {");
+	$to = strpos($source, "} else if (type === 'btn-group-item') {", (int) $from);
+	pg_assert_true(($from !== false) && ($to !== false), 'the New Slide branch is found');
+	$body = substr($source, (int) $from, (int) $to - (int) $from);
+	pg_assert_contains('_sdCarouselAppendSlide(', $body, 'New Slide appends through _sdCarouselAppendSlide()');
+	pg_assert_false(strpos($body, "cssClass: 'carousel-item'") !== false, 'New Slide builds no bare slide of its own');
+}

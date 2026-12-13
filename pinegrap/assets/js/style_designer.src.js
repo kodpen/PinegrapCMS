@@ -5355,6 +5355,42 @@ const StyleDesigner = (function () {
         return copy;
     }
 
+    /**
+     * Append a slide to a carousel's `.carousel-inner` node: a copy of its
+     * last slide (copyCarouselSlide()), and to its indicators node, when it
+     * has one, a copy of the last indicator pointing at the new slide.
+     * Carousel Options > Add slide and the canvas bar's New Slide both use
+     * it, so both add the slide the carousel's controls were drawn for.
+     * crId: the carousel's element id, for an indicator built from nothing.
+     * Returns the new slide.
+     */
+    /* @pg-site-output */
+    function _sdCarouselAppendSlide(innerNode, indicatorsNode, crId) {
+        if (!innerNode.children) innerNode.children = [];
+        var idx = innerNode.children.length;
+        var slide = copyCarouselSlide(idx ? innerNode.children[idx - 1] : null, idx + 1);
+        innerNode.children.push(slide);
+        if (indicatorsNode) {
+            if (!indicatorsNode.children) indicatorsNode.children = [];
+            var tailInd = indicatorsNode.children[indicatorsNode.children.length - 1];
+            var newInd;
+            if (tailInd) {
+                // A copy keeps the indicator's own node kind, classes and
+                // target; only its slide number and name change.
+                newInd = _sdCopyCarouselNode(tailInd, idx, idx + 1);
+                newInd.props._attrs = (newInd.props._attrs || []).filter(function (a) {
+                    return a.name !== 'data-bs-slide-to' && a.name !== 'aria-label';
+                });
+                newInd.props._attrs.push({ name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) });
+            } else {
+                newInd = createNode('content', { contentType: 'heading', tag: 'button', text: '', cssClass: '',
+                    _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-target', value: '#' + crId }, { name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) }] });
+            }
+            indicatorsNode.children.push(newInd);
+        }
+        return slide;
+    }
+
     function createDefaultTree() {
         return { _id: 'root', type: 'root', props: {}, children: [] };
     }
@@ -11096,31 +11132,16 @@ const StyleDesigner = (function () {
             node.children.push(newNode);
 
         } else if (type === 'carousel-slide') {
-            var slideN = (node.children ? node.children.length : 0) + 1;
-            newNode = createNode('semantic', { tag: 'div', cssClass: 'carousel-item', customName: _sdT('Slide {var}', slideN) }, [
-                createNode('content', { contentType: 'paragraph', text: _sdT('The content of {var}.', _sdT('Slide {var}', slideN)), cssClass: '' })
-            ]);
-            if (!node.children) node.children = [];
-            node.children.push(newNode);
-            // Sync carousel-indicators: find the parent .carousel and add a button indicator
+            // The indicators are a sibling of the Slides node in the carousel.
             var _carouselParent = findParent(node, tree);
+            var _indNode = null, _carId = '';
             if (_carouselParent) {
-                var _indNode = null;
                 (_carouselParent.children || []).forEach(function(c) {
-                    if (c.type === 'semantic' && (c.props.cssClass || '').indexOf('carousel-indicators') !== -1) _indNode = c;
+                    if (c.type === 'semantic' && (c.props.cssClass || '').split(/\s+/).indexOf('carousel-indicators') !== -1) _indNode = c;
                 });
-                if (_indNode) {
-                    var _slideIdx = node.children.length - 1;
-                    var _carId = (_carouselParent.props && _carouselParent.props.id) ? _carouselParent.props.id : '';
-                    var _indBtn = createNode('semantic', { tag: 'button', cssClass: '',
-                        _attrs: [{ name: 'type', value: 'button' },
-                                 { name: 'data-bs-target', value: '#' + _carId },
-                                 { name: 'data-bs-slide-to', value: String(_slideIdx) },
-                                 { name: 'aria-label', value: _sdT('Slide {var}', slideN) }] });
-                    if (!_indNode.children) _indNode.children = [];
-                    _indNode.children.push(_indBtn);
-                }
+                _carId = _sdNodeElementId(_carouselParent);
             }
+            newNode = _sdCarouselAppendSlide(node, _indNode, _carId);
 
         } else if (type === 'btn-group-item') {
             var _btnN = (node.children ? node.children.length : 0) + 1;
@@ -64792,27 +64813,7 @@ const StyleDesigner = (function () {
                 var crId = n.props.id || '';
                 (n.props._attrs || []).forEach(function (a) { if (!crId && a.name === 'id') crId = a.value || ''; });
                 if (action === 'add-slide') {
-                    var idx = innerNode.children ? innerNode.children.length : 0;
-                    if (!innerNode.children) innerNode.children = [];
-                    innerNode.children.push(copyCarouselSlide(idx ? innerNode.children[idx - 1] : null, idx + 1));
-                    if (indicatorsNode) {
-                        if (!indicatorsNode.children) indicatorsNode.children = [];
-                        var tailInd = indicatorsNode.children[indicatorsNode.children.length - 1];
-                        var newInd;
-                        if (tailInd) {
-                            // A copy keeps the indicator's own node kind, classes and
-                            // target; only its slide number and name change.
-                            newInd = _sdCopyCarouselNode(tailInd, idx, idx + 1);
-                            newInd.props._attrs = (newInd.props._attrs || []).filter(function (a) {
-                                return a.name !== 'data-bs-slide-to' && a.name !== 'aria-label';
-                            });
-                            newInd.props._attrs.push({ name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) });
-                        } else {
-                            newInd = createNode('content', { contentType: 'heading', tag: 'button', text: '', cssClass: '',
-                                _attrs: [{ name: 'type', value: 'button' }, { name: 'data-bs-target', value: '#' + crId }, { name: 'data-bs-slide-to', value: String(idx) }, { name: 'aria-label', value: _sdT('Slide {var}', (idx + 1)) }] });
-                        }
-                        indicatorsNode.children.push(newInd);
-                    }
+                    _sdCarouselAppendSlide(innerNode, indicatorsNode, crId);
                 } else if (action === 'remove-slide') {
                     if (innerNode.children && innerNode.children.length > 1) {
                         // If the active slide is the one being removed, activate the first remaining

@@ -540,9 +540,9 @@ function test_designer_blocks_carousels_do_not_autoplay()
 function test_designer_blocks_added_slide_copies_the_last_slide()
 {
 	$js = _test_blocks_js();
-	$at = strpos($js, "if (action === 'add-slide') {");
+	$at = strpos($js, 'function _sdCarouselAppendSlide(');
 	$block = $at === false ? null : _test_blocks_block($at);
-	pg_assert_true($block !== null, 'the Add slide branch is found');
+	pg_assert_true($block !== null, 'the Add slide function is found');
 	$body = $block ? substr($js, $block[0], $block[1] - $block[0]) : '';
 	pg_assert_contains('copyCarouselSlide(', $body, 'Add slide builds the slide with copyCarouselSlide()');
 	pg_assert_false(strpos($body, 'makeCarouselSlide(') !== false, 'Add slide does not draw a fresh light surface');
