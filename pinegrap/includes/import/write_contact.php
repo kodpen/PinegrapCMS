@@ -10,7 +10,9 @@
  * - opt_in is what the export says the person accepted, and a consent log
  *   line (source "import") records it, granted or refused, as exported.
  * - Each tag is a contact group, found by name or made; a group filled by
- *   rules is skipped.
+ *   rules is skipped. The rows written are held and announced once a group
+ *   at the end of each slice of the import run (pg_import_run()), as the
+ *   contact importers announce theirs after the file.
  * - An item carrying its row's cells (data.columns, Wix's contacts file,
  *   whose headings no page lists) is read with the pairs of the import's
  *   plan step (contact_<part> => col_<n>).
@@ -248,6 +250,8 @@ function pg_import_write_contact($item, $import)
         ));
     }
 
+    $joined = array();
+
     foreach ((array) ($data['tags'] ?? array()) as $tag) {
         $group_id = pg_import_contact_group($tag, $user_id);
 
@@ -256,12 +260,69 @@ function pg_import_write_contact($item, $import)
         if (($group_id > 0) && !pg_audience_group_is_dynamic($group_id)) {
             db("INSERT IGNORE INTO contacts_contact_groups_xref (contact_id, contact_group_id)
                 VALUES ('" . $contact_id . "', '" . $group_id . "')");
+            $joined[] = $group_id;
         }
     }
+
+    pg_import_contact_joins_hold($contact_id, $joined);
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows(array($contact_id)));
 
     return array('result' => 'made', 'id' => $contact_id, 'reason' => '');
+}
+
+/**
+ * The joins the writer wrote and the run has not announced yet: group id =>
+ * contact ids, kept for the request.
+ *
+ * @return array
+ */
+function &pg_import_contact_joins_store()
+{
+    static $joins = array();
+
+    return $joins;
+}
+
+/**
+ * Holds a written contact's group rows for the announce at the end of the
+ * run's slice (pg_import_contact_joins_announce()).
+ *
+ * @param int   $contact_id
+ * @param int[] $group_ids
+ * @return void
+ */
+function pg_import_contact_joins_hold($contact_id, array $group_ids)
+{
+    $joins = &pg_import_contact_joins_store();
+    $joins = pg_contact_import_joins_add($joins, $contact_id, $group_ids);
+}
+
+/**
+ * The held joins, emptying the hold.
+ *
+ * @return array group id => contact ids
+ */
+function pg_import_contact_joins_take()
+{
+    $joins = &pg_import_contact_joins_store();
+    $taken = $joins;
+    $joins = array();
+
+    return $taken;
+}
+
+/**
+ * Announces the held joins once a group, as the contact importers do after
+ * the file: the members_changed webhook, contact_group.joined a contact and
+ * the "joined a group" campaign profiles, which skip a contact who did not
+ * accept marketing (its opt_in was written with the row).
+ *
+ * @return void
+ */
+function pg_import_contact_joins_announce()
+{
+    pg_contact_import_announce_joins(pg_import_contact_joins_take());
 }
 
 /**
