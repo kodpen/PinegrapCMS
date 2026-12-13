@@ -1105,6 +1105,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-panel-coverage-channels.md: The API beside the panel for channels and the agent channel (compared 2026-11-15, #9764, #9761; CA2-CA16 by 2026-11-16): each covered part and its topic file
 - api/api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests
 - api/api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps
+- api/api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-webhook-event-scopes.md: Webhook events follow the read scope of their data: the event → scope map, the 403 on create/change/sample, the skip at enqueue, the Events tab line and the one bell row per subscription
 - api/api-webhook-subscription-limit.md: How many event subscriptions one application may hold (50), the one function that holds the number, the 409 too_many_webhooks text, and why 50 subscribers of one event drain
@@ -1220,6 +1221,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-form-uploads.md: A File Upload field in product forms: what the feature does from field editor to sweep, which PR built each part, the owner's and architect's decisions, what was left out
 - commerce/product-insights.md: Edit Product's Performance card, start file: the owner's ask, what each figure counts (units sold, revenue, views, conversion, returns, margin, left carts), what was left out
 - commerce/product-name-label.md: In the panel a product's short_description is "Product Name" (Turkish "Ürün Adı"), the first box of the product screen before "Product ID / SKU"; which screens say it, what stays "Short Description"
+- commerce/product-review-locked.md: A verified buyer's review keeps its own stars and words (architect 2026-12-13, #15330): Edit Comment draws them as text, no panel save or API update writes them
+- commerce/product-reviews-hunt.md: Bug hunt of product reviews (2026-12-13): four faults fixed (moderation stars, the assistant's reply, #15330 locked words, #15331 API reviews), what read clean, what was left
 - commerce/product-tax-rate.md: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics, line-total tax in order_items.tax_total, deprecated order_items.tax, PayPal Express tax field.
 - commerce/products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965)
 - commerce/referral-busy-retry.md: A referral reward whose referrer's lock was busy at completion: kept in config_text referral_pending and tried again by the general job; limits and why only busy orders
@@ -1333,6 +1336,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/collections-decisions.md: Typed collections over designer forms: why a form with a flag, the approved schema (#2393, #3051), why items have no schedule columns (#3746), what C1–C7 built and where it is described
 - designer/comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept
 - designer/comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept
+- designer/comments-watcher-mail.md: Who gets the watcher e-mail about a new comment: only watchers who may open the page now, each address once, never the comment's own writer, on every path that publishes it
 - designer/comments-widget-open-slots.md: Comments widget slots opened (CB2, #9716): Pagination as page links a designer builds, shared with Search results; CAPTCHA, star rating, publish options drawn true
 - designer/common-region-component-usage.md: A converted common region's shared component counts as used on every page printing the region's tag; the delete confirmations and delete_many read it
 - designer/common-region-duplicate.md: Duplicate Common Region: a converted region's copy is converted too, both or neither (#13924); a designer region id is handed to Duplicate Designer Region (#14010)

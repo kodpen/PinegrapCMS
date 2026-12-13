@@ -292,6 +292,7 @@
 - mail-workspace-off.md: Incoming e-mail with the Workspace off (MA10c): the gate ws_mail_on(), who asks it (tab, actions, jobs, frame, API, bell), a new box kept in the mailbox itself, the test [decision: decisions-made-workspace-22.md]
 - message-delete-trace-guest.md: The Workspace guest page draws "This message was deleted." as the panel does (#14702): which deleted rows it reads, the bare line, what it never carries [decision: here]
 - message-delete-trace.md: A message deleted for everyone leaves "This message was deleted." only when somebody else wrote after it (DT1): who counts, ws_delete_trace_from, trace, the dialog [decision: decisions-made-workspace-66.md]
+- message-edit-delete-pin-hunt.md: Bug hunt of a Workspace message's edit, delete and the channel's pinned message (pins.php, messages.php, the panel actions, the API): the six faults fixed in PR #15344 and what read clean
 - message-interact-rules.md: What interact.php allows for reactions, ticks and poll votes, changes and results: deleted and earlier-version messages, who ticked, guest voters, the emoji cap, stale or repeated options
 - message-parts-narrow-column.md: Every part of a Workspace message follows the width of its own column (the 320 px discussion panel, a phone): wrapping, minimum widths, the ws-poll container (#10030) [decision: here]
 - message-reference-card.md: The card a <#message:N> chip opens (#9846, workspace.js): where chips are hooked, the agent card's frame and its closing, what it shows, Go to the message, the reader without the right [decision: here]
@@ -356,6 +357,7 @@
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
 - task-run-read-scope.md: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
+- task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
 - task-work-hunt.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept
