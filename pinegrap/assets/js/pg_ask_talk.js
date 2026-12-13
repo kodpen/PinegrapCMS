@@ -48,22 +48,27 @@
     }
 
     // A labelled field and the gradient send button, with a status line read
-    // out when it changes; the job box and the chat box share it.
-    function box(part, inputId, className) {
+    // out when it changes; the job box and the chat box share it. With look
+    // set, the field and the button are the panel look's own (the top bar's
+    // drawer) instead of the dashboard card's.
+    function box(part, inputId, className, look) {
         var form = el("form", "pg-dash-ai-job" + (className ? " " + className : ""));
         var label = el("label", "visually-hidden", part.label);
         label.htmlFor = inputId;
 
-        var input = el("input", "form-control pg-dash-ai-input");
+        var input = el("input", (look ? "pg-input" : "form-control") + " pg-dash-ai-input");
         input.type = "text";
         input.id = inputId;
         input.maxLength = part.max;
         input.placeholder = part.placeholder;
         input.autocomplete = "off";
 
-        var button = el("button", "btn btn-solid theme-primary pg-dash-ai-send");
+        var button = el("button", (look ? "pg-icon-button pg-icon-button-fill" : "btn btn-solid theme-primary") + " pg-dash-ai-send");
         button.type = "submit";
         button.setAttribute("aria-label", part.send);
+        if (look) {
+            button.title = part.send;
+        }
         var arrow = el("i", "bi bi-arrow-right");
         arrow.setAttribute("aria-hidden", "true");
         button.appendChild(arrow);
@@ -260,39 +265,55 @@
     // answering one of the chain's joins it and shows here. "Ask about it"
     // on the digest (hub.about) starts a chain under the digest's message,
     // asking its writer in its channel.
-    function mount(body, data, hub) {
+    //
+    // opts, for a box drawn outside the card (the top bar's drawer): id, the
+    // prefix of the box's ids (two boxes on the dashboard); head, where "New
+    // chat" goes instead of the box's own title row; foot, where the field
+    // and its note go; lines, how many kept lines a reload shows; look, the
+    // panel look's field and buttons. Returns pause() and resume(), or null
+    // when no talk is drawn: paused, nothing is polled; resumed, the kept
+    // talk is read again.
+    function mount(body, data, hub, opts) {
         var part = data.chat;
         var digestAsk = (data.digest && data.digest.ask) ? data.digest.ask : null;
+        opts = opts || {};
+        var ids = opts.id || "pg_dash_ai_chat";
+        var lines = opts.lines || CHAT_LINES;
 
         if (!part) {
-            return;
+            return null;
         }
 
         if (!(part.options || []).length) {
             body.appendChild(el("p", "pg-dash-card-note", part.none));
-            return;
+            return null;
         }
 
         var section = el("section", "pg-dash-ai-talk");
-        section.setAttribute("aria-labelledby", "pg_dash_ai_chat_title");
-        var head = el("div", "pg-dash-ai-talk-head");
-        var title = el("h3", "pg-dash-rows-title", part.title);
-        title.id = "pg_dash_ai_chat_title";
-        head.appendChild(title);
-        var fresh = el("button", "btn btn-link btn-sm pg-dash-ai-new", part["new"] || "");
+        var fresh = el("button", opts.look ? "pg-button pg-button-quiet pg-button-sm pg-dash-ai-new" : "btn btn-link btn-sm pg-dash-ai-new", part["new"] || "");
         fresh.type = "button";
         fresh.hidden = true;
-        head.appendChild(fresh);
-        section.appendChild(head);
+
+        if (opts.head) {
+            opts.head.appendChild(fresh);
+        } else {
+            section.setAttribute("aria-labelledby", ids + "_title");
+            var head = el("div", "pg-dash-ai-talk-head");
+            var title = el("h3", "pg-dash-rows-title", part.title);
+            title.id = ids + "_title";
+            head.appendChild(title);
+            head.appendChild(fresh);
+            section.appendChild(head);
+        }
 
         var picker = null;
 
         if (part.options.length > 1) {
             var row = el("div", "pg-dash-ai-pick");
-            var pickLabel = el("label", "form-label pg-dash-ai-pick-label", part.pick);
-            pickLabel.htmlFor = "pg_dash_ai_chat_to";
-            picker = el("select", "form-control form-control-sm pg-dash-ai-pick-select");
-            picker.id = "pg_dash_ai_chat_to";
+            var pickLabel = el("label", (opts.look ? "pg-field-label" : "form-label") + " pg-dash-ai-pick-label", part.pick);
+            pickLabel.htmlFor = ids + "_to";
+            picker = el("select", (opts.look ? "pg-input pg-input-sm" : "form-control form-control-sm") + " pg-dash-ai-pick-select");
+            picker.id = ids + "_to";
             part.options.forEach(function (option, index) {
                 var item = el("option", "", option.name + " · #" + option.channel);
                 item.value = String(index);
@@ -310,14 +331,17 @@
         section.appendChild(log);
 
         var first = part.options[0];
-        var ui = box({label: part.label, max: first.max, placeholder: part.placeholder, send: part.send, note: first.note, open: part.open}, "pg_dash_ai_chat", "pg-dash-ai-chat-form");
-        section.appendChild(ui.form);
-        section.appendChild(ui.status);
+        var ui = box({label: part.label, max: first.max, placeholder: part.placeholder, send: part.send, note: first.note, open: part.open}, ids, "pg-dash-ai-chat-form", opts.look);
+        var foot = opts.foot || section;
+        foot.appendChild(ui.form);
+        foot.appendChild(ui.status);
         body.appendChild(section);
 
         // The conversation: its channel, the ids in it, the newest id read.
         var talk = null;
         var timer = 0;
+        // False while the box is out of sight (a closed drawer): no polling.
+        var live = true;
         // The digest's writer while the talk is about the digest.
         var about = null;
 
@@ -353,10 +377,16 @@
             }
             log.appendChild(item);
             log.hidden = false;
+            // The newest line at the foot stays in sight.
+            log.scrollTop = log.scrollHeight;
         }
 
         function poll() {
             timer = 0;
+
+            if (!live) {
+                return;
+            }
 
             if (!talk || (Date.now() > talk.until)) {
                 if (talk && talk.waiting) {
@@ -409,14 +439,14 @@
                     send({action: "ws_mcp_agent_kick"});
                 }
             }).always(function () {
-                if ((talk === asked) && !timer) {
+                if ((talk === asked) && !timer && live) {
                     timer = window.setTimeout(poll, CHAT_EVERY);
                 }
             });
         }
 
-        // The box empties: no lines, no kept talk, no polling.
-        function forget() {
+        // The lines and the timer go; the kept ids stay.
+        function clear() {
             talk = null;
             about = null;
             if (timer) {
@@ -427,6 +457,11 @@
                 log.removeChild(log.firstChild);
             }
             log.hidden = true;
+        }
+
+        // The box empties: no lines, no kept talk, no polling.
+        function forget() {
+            clear();
             keep();
         }
 
@@ -504,7 +539,7 @@
                 talk = kept;
                 about = aboutKept ? option : null;
 
-                chain.messages.slice(-CHAT_LINES).forEach(function (message) {
+                chain.messages.slice(-lines).forEach(function (message) {
                     var text = message.mine ? (talkOwnText(message.raw, option.prefix) || plain(message.html)) : plain(message.html);
 
                     if (text) {
@@ -521,7 +556,7 @@
                     talk.until = talk.sent + CHAT_WAIT;
                     talk.waiting = true;
                     ui.say(option.sent + " " + part.wait, "good", messageUrl(talk.channel_id, tail.id));
-                    if (!timer) {
+                    if (!timer && live) {
                         timer = window.setTimeout(poll, CHAT_EVERY);
                     }
                 }
@@ -600,7 +635,7 @@
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
                 }
-                if (!timer) {
+                if (!timer && live) {
                     poll();
                 }
             }).fail(function () {
@@ -608,6 +643,28 @@
                 ui.say(part.failed, "bad");
             });
         });
+
+        return {
+            input: ui.input,
+            // Out of sight: the timer stops, a reading under way draws
+            // nothing more.
+            pause: function () {
+                live = false;
+                if (timer) {
+                    window.clearTimeout(timer);
+                    timer = 0;
+                }
+            },
+            // Back in sight: the kept talk is read again, as after a reload;
+            // a line asked meanwhile on the card is in it.
+            resume: function () {
+                live = true;
+                clear();
+                fresh.hidden = true;
+                ui.say(chosen().note, "");
+                restore();
+            }
+        };
     }
 
     window.pgAskTalk = {

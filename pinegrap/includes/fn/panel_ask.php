@@ -246,3 +246,162 @@ function pg_dashboard_v2_ai_chat_askable($assistants, $channels)
 
     return $askable;
 }
+
+/**
+ * How long the top bar trusts what it learned of the site's registered
+ * agents, in seconds: the question costs a query, asked once a session in
+ * that time rather than on every screen.
+ */
+if (!defined('PG_PANEL_ASK_AGENTS_TTL')) {
+    define('PG_PANEL_ASK_AGENTS_TTL', 600);
+}
+
+/**
+ * Is the top bar's "Ask the assistant" button drawn? For a member of the
+ * Workspace while the site has an assistant switched on: Pinegrap AI or
+ * Claude with its application (the config row init.php has already read),
+ * or a registered agent. Whether the person has a channel to ask in is
+ * learned when the drawer opens (pg_panel_ask_open()). Pure.
+ *
+ * @param array|null $rights ws_rights() of the person, null without the Workspace
+ * @param array|null $config the config row
+ * @param bool       $agents the site has an active registered agent
+ * @return bool
+ */
+function pg_panel_ask_shown($rights, $config, $agents)
+{
+    if (empty($rights['member'])) {
+        return false;
+    }
+
+    $config = is_array($config) ? $config : array();
+
+    foreach (array('ws_ai', 'ws_claude') as $prefix) {
+        if (((int) ($config[$prefix . '_enabled'] ?? 0) === 1) && ((int) ($config[$prefix . '_app_id'] ?? 0) > 0)) {
+            return true;
+        }
+    }
+
+    return (bool) $agents;
+}
+
+/**
+ * Whether the site has an active registered agent, as the session last
+ * learned it: asked again once PG_PANEL_ASK_AGENTS_TTL has gone by, so a
+ * screen load normally runs no query for it. A missing table answers no.
+ *
+ * @return bool
+ */
+function pg_panel_ask_agents()
+{
+    $now = time();
+    $kept = $_SESSION['pg_panel_ask_agents'] ?? null;
+
+    if (is_array($kept) && isset($kept[0], $kept[1]) && ((int) $kept[0] > $now - PG_PANEL_ASK_AGENTS_TTL) && ((int) $kept[0] <= $now)) {
+        return (bool) $kept[1];
+    }
+
+    // Raw and silent: the db() helpers treat a failed query as fatal, and a
+    // site before the agent registry has no table.
+    $result = @mysqli_query(db::$con, "SELECT 1 FROM ws_agents WHERE kind IN ('app', 'model') AND status = 'active' LIMIT 1");
+    $agents = ($result && (mysqli_num_rows($result) > 0));
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['pg_panel_ask_agents'] = array($now, $agents ? 1 : 0);
+    }
+
+    return $agents;
+}
+
+/**
+ * The top bar's button, a navbar-nav list printed just before the bell's.
+ * Below 576 px it is hidden (backend.src.css) and the account menu's item
+ * (pg_panel_ask_menu_row()) opens the same drawer.
+ *
+ * @return string HTML
+ */
+function pg_panel_ask_button()
+{
+    $label = h(lang('Ask the assistant'));
+
+    return '
+                <ul class="navbar-nav pg-ask-nav">
+                    <li class="nav-item no-popover" title="' . $label . '">
+                        <button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" data-bs-toggle="drawer" data-bs-target="#ask_assistant" aria-controls="ask_assistant" aria-haspopup="dialog">
+                            <span class="visually-hidden">' . $label . '</span>
+                            <span class="bi bi-stars" aria-hidden="true"></span>
+                        </button>
+                    </li>
+                </ul>';
+}
+
+/**
+ * The account menu's item that opens the drawer, shown below 576 px only,
+ * where the bar has no room for the button (assets/js/pg_ask_drawer.js
+ * answers the click).
+ *
+ * @return string HTML
+ */
+function pg_panel_ask_menu_row()
+{
+    return '
+                            <li class="sm:d-none pg-ask-menu-row"><a class="menu-item" href="#" role="button" aria-haspopup="dialog" aria-controls="ask_assistant" data-pg-ask-open><i class="bi bi-stars" aria-hidden="true"></i><span class="pg-um-text">' . h(lang('Ask the assistant')) . '</span></a></li>';
+}
+
+/**
+ * The drawer at the right edge, printed beside the bell's and never inside
+ * .navbar (Bootstrap hides a drawer inside one on a resize). Its head holds
+ * the title, the slot "New chat" is put in and Close; the body the reading
+ * line until ask_assistant_open answers, then the talk pgAskTalk.mount()
+ * draws; the foot the field and its note.
+ *
+ * @return string HTML
+ */
+function pg_panel_ask_drawer()
+{
+    $close = h(lang('Close'));
+
+    return '
+        <dialog class="drawer drawer-end pg-ask-drawer pg-print-none" id="ask_assistant" aria-labelledby="pg_ask_title" data-pg-ask-failed="' . h(lang('An error occurred.')) . '">
+            <div class="drawer-header pg-ask-head">
+                <h2 class="drawer-title pg-title-section" id="pg_ask_title">' . h(lang('Ask the assistant')) . '</h2>
+                <span class="pg-ask-tools"></span>
+                <button type="button" class="pg-icon-button pg-ask-close no-popover" data-bs-dismiss="drawer" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <div class="drawer-body pg-ask-body">
+                <p class="pg-text-meta pg-ask-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' . h(lang('Loading...')) . '</span></p>
+            </div>
+            <div class="drawer-footer pg-ask-foot" hidden></div>
+        </dialog>';
+}
+
+/**
+ * What the drawer draws when it first opens (api.php ask_assistant_open):
+ * the same chat the dashboard's Assistant card gets, for the person signed
+ * in, under the card's gate.
+ *
+ * @param array $user validate_user()
+ * @return array a respond() answer
+ */
+function pg_panel_ask_open($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    if (pg_dashboard_workspace_rights($user) === null) {
+        return array('status' => 'error', 'message' => lang('Access denied'));
+    }
+
+    $viewer = ws_viewer($user);
+    $assistants = ws_assistants();
+    $channels = pg_dashboard_v2_ai_channels($viewer);
+
+    return array(
+        'status' => 'success',
+        'data'   => array(
+            'chat' => pg_dashboard_v2_ai_chat(
+                pg_dashboard_v2_ai_chat_options($assistants, $channels, pg_dashboard_v2_ai_chat_askable($assistants, $channels), defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000),
+                pg_dashboard_v2_ai_chat_store(defined('PATH') ? PATH : '/', (int) $user['id'])
+            ),
+        ),
+    );
+}
