@@ -3017,7 +3017,7 @@ function pg_cf_validation_script()
          // included; a new one goes where the server puts it: after the
          // last control (and a label right behind it), last in a
          // form-check row, last in a table question row's statement cell,
-         // last in an input group.
+         // after a ranking's list, last in an input group.
          . 'var textOf=function(cs){for(var i=0;i<cs.length;i++){var ids=(cs[i].getAttribute("aria-describedby")||"").split(/\s+/);'
          . 'for(var j=0;j<ids.length;j++){var e=ids[j]?document.getElementById(ids[j]):null;if(e&&e.classList.contains("invalid-feedback"))return e;}}return null;};'
          . 'var place=function(cs,fb){var c=cs[cs.length-1],t=(c.type||"").toLowerCase(),p=c.parentElement,n=c.nextElementSibling;'
@@ -3027,6 +3027,8 @@ function pg_cf_validation_script()
          // A table question's radio: last in its row's statement cell.
          . 'var tr=(p&&t==="radio"&&p.tagName==="TD")?p.closest("tr"):null,th=tr?tr.firstElementChild:null;'
          . 'if(th&&th.tagName==="TH"){th.appendChild(fb);return;}'
+         // A ranking's pick list: after the whole list.
+         . 'var rr=c.closest(".pg-ranking-row");if(rr&&rr.parentElement){rr.parentElement.insertAdjacentElement("afterend",fb);return;}'
          . 'if(p&&(t==="checkbox"||t==="radio")&&(p.classList.contains("form-check")||p.classList.contains("pg-picture-opt"))){p.appendChild(fb);return;}'
          . 'if(p&&p.classList.contains("input-group")){p.classList.add("has-validation");p.appendChild(fb);return;}'
          . '((n&&n.tagName==="LABEL")?n:c).insertAdjacentElement("afterend",fb);};'
@@ -4095,7 +4097,7 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
             $name  = isset($attrs['name']) ? preg_replace('/\[\]$/', '', (string)$attrs['name']) : '';
             if ($name !== '' && array_key_exists($name, $errors)
                 && !in_array($type, array('hidden', 'submit', 'reset', 'button', 'image'), true)) {
-                $found[$name][] = array('path' => $path, 'id' => isset($attrs['id']) ? $attrs['id'] : '', 'type' => $type);
+                $found[$name][] = array('path' => $path, 'id' => isset($attrs['id']) ? $attrs['id'] : '', 'type' => $type, 'tag' => $tag);
             }
         }
         if (!empty($node['children']) && is_array($node['children'])) {
@@ -4169,7 +4171,17 @@ function pg_form_mark_invalid_controls(&$tree, $errors)
                         $append = true;
                     }
                 }
-                if (!$append && ($check_row || $input_group) && !empty($parent['children'])) {
+                // A ranking's pick list in its row (`pg-ranking-row`): the
+                // text goes after the whole list, not into the last row's
+                // line beside its place number, option and buttons.
+                if (!$append && $controls[count($controls) - 1]['tag'] === 'select'
+                    && preg_match('/(^|\s)pg-ranking-row(\s|$)/', $pcls) && count($parent_path) > 0) {
+                    $last = $parent_path;
+                    array_pop($last);
+                    $row_end = true;
+                    unset($parent);
+                }
+                if (!$append && !$row_end && ($check_row || $input_group) && !empty($parent['children'])) {
                     if ($input_group && !preg_match('/(^|\s)has-validation(\s|$)/', $pcls)) {
                         $parent['props']['cssClass'] = trim($pcls . ' has-validation'); /* @pg-site-output */
                     }

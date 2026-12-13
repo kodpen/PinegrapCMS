@@ -183,6 +183,29 @@ function test_fic_table_row_feedback_in_statement()
 	pg_assert_same('t1-feedback', _pg_cf_node_attrs($cells[2]['children'][0])['aria-describedby'], 'every radio names the text');
 }
 
+// A ranking: the text goes after its list, never into its last row, whose
+// line holds the place number, the option's text and the move buttons.
+function test_fic_ranking_feedback_after_list()
+{
+	$row = function ($place, $id) {
+		$li = _test_fic_node('li', array(), '', array(
+			_test_fic_node('label', array('for' => $id)),
+			_test_fic_node('select', array('name' => '5[]'), $id),
+		));
+		$li['props']['cssClass'] = 'pg-ranking-row';
+		return $li;
+	};
+	$list = _test_fic_node('ol', array('data-pg-ranking' => ''), '', array($row(1, 'r1'), $row(2, 'r2')));
+	$list['props']['cssClass'] = 'list-unstyled pg-ranking';
+	$tree = _test_fic_node('fieldset', array(), '', array(_test_fic_node('legend'), $list, _test_fic_node('p', array(), 'after')));
+
+	pg_assert_same(1, pg_form_mark_invalid_controls($tree, array('5' => 'Please rank every option of Priorities once.')));
+
+	pg_assert_same(2, count($tree['children'][1]['children'][1]['children']), 'the last row keeps its label and pick list only');
+	pg_assert_same('r1-feedback', $tree['children'][2]['props']['id'], 'the text right after the list');
+	pg_assert_same('after', $tree['children'][3]['props']['id'], 'what followed the list moved, not lost');
+}
+
 // Two fields in one parent: both texts land after their own control.
 function test_fic_two_fields_same_parent()
 {
