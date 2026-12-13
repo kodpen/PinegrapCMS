@@ -763,8 +763,9 @@ function send_comment_email_to_watchers($comment_id)
             $watchers[] = $row;
         }
         // Only a watcher who may open the page right now is written to, by
-        // the page's own view rule: the e-mail carries the comment's text.
-        $watchers = pg_comment_watchers_with_access($watchers, get_access_control_type($page_folder) === 'public', function ($user_id) use ($page_folder) {
+        // the page's own view rule: the e-mail carries the comment's text. A
+        // record view for signed-in visitors needs a login like a folder.
+        $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null), function ($user_id) use ($page_folder) {
             return pg_comment_watcher_can_view($page_folder, $user_id);
         });
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
