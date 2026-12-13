@@ -19,6 +19,7 @@ module: contacts
 - The sent-back form keeps the name, switch, type radio, description, rules and minimum order; the type panel opens on first paint (`pgSyncCollapseSwitchers()`); Delete keeps `formnovalidate` and the server refusal while the group holds hand members.
 
 ## What was left, and why?
-- An offer condition "The customer is in the contact group" and flow boxes naming a deleted group are not cleared: clearing an offer's condition would open the offer to every customer, so that needs a decision on what a deleted group does to an offer.
+- An offer's "The customer is in the contact group" condition is now set to 0 on delete, and the offer applies to nobody (owner decision, product part 226, 2026-12-13); the Delete confirmation names those offers (`commerce/offer-group-condition.md`).
+- Flow boxes naming a deleted group keep its id in their JSON config.
 - A double opt-in link sent before the group was deleted still names its id (`core/form-double-opt-in.md`); rare, outside the form.
 - A crafted post of a subscription type other than open/closed stores an empty enum value (only past the browser's radio); not a fault a user meets.
