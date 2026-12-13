@@ -23219,8 +23219,11 @@
                 var sendGroup = el('span', 'pg-button-split ws-send-group');
                 var later = menuButton(button('pg-button pg-button-fill pg-button-sm pg-button-split-more ws-send-later', '', 'bi-clock', t('sm_send_later')));
 
+                // Under 576 px the clock is hidden and its line in the "+"
+                // sheet clicks it: the times menu then stands by "+".
                 later.addEventListener('click', function (event) {
-                    var place = later.getBoundingClientRect();
+                    var at = shownTool(later);
+                    var place = at.getBoundingClientRect();
                     var items = [{ header: t('sm_schedule') }];
 
                     event.stopPropagation();
@@ -23249,8 +23252,8 @@
                         });
                     } });
 
-                    ctxFollow(later);
-                    ctxMenu(Math.max(8, place.right - 240), place.top - 6, items, true);
+                    ctxFollow(at);
+                    ctxMenu(Math.max(8, (at === later) ? place.right - 240 : place.left), place.top - 6, items, true);
                 });
 
                 sendGroup.appendChild(send);
@@ -23319,6 +23322,9 @@
                     { node: insert, icon: 'bi-plus-circle', label: t('box_insert') },
                     window.pgImageEditor ? { run: function () { self.newCanvas(false); }, icon: 'pg-design-canvas', label: t('canvas_new') } : null,
                     { node: command, icon: 'bi-slash-square', label: t('commands') },
+                    // Send later: drawn only where the clock is (CFG.scheduled_messages,
+                    // not a direct message or an era box).
+                    { node: later || null, icon: 'bi-clock', label: t('sm_send_later') },
                     { node: tools.querySelector('[data-ws-tool="expand"]'), icon: 'bi-type', label: t('box_format') },
                     { node: (self.aiRewrite && !self.aiRewrite.classList.contains('d-none')) ? self.aiRewrite : null, icon: 'bi-stars', label: t('tool_ai_rewrite') }
                 ].filter(function (line) { return line && (line.run || line.node); });

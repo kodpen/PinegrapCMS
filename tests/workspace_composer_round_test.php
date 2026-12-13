@@ -158,3 +158,48 @@ function test_workspace_composer_round_plus_opens_a_bottom_sheet_of_worded_lines
 	$sheet = workspace_composer_round_test_rule($css, '.ws-tools-sheet.drawer-bottom');
 	pg_assert_true($sheet !== null && strpos($sheet, 'border-radius') === false, 'the sheet floats with the drawer default\'s four corners, no radius of its own');
 }
+
+// Send later is a worded line of the "+" sheet, after "Slash commands",
+// shown only where the clock is drawn; it clicks the clock, whose one
+// handler builds the times menu and stands it by "+" while the clock is
+// hidden.
+function test_workspace_composer_round_sheet_has_send_later()
+{
+	$composer = workspace_composer_round_test_composer();
+
+	$line = strpos($composer, "{ node: later || null, icon: 'bi-clock', label: t('sm_send_later') }");
+	pg_assert_true($line !== false, 'the sheet has a Send later line, with no node where no clock is drawn');
+	pg_assert_true(strpos($composer, "label: t('commands') }") < $line && $line < strpos($composer, "label: t('box_format') }"), 'the line stands after "Slash commands"');
+
+	pg_assert_contains('var at = shownTool(later);', $composer, 'the times menu stands by "+" while the clock waits in the sheet');
+	pg_assert_contains('ctxFollow(at);', $composer, 'the menu follows the place it stands by');
+	pg_assert_true(substr_count($composer, 'smPresets().forEach') === 1, 'the times menu is written once');
+	pg_assert_true(strpos($composer, "if (CFG.scheduled_messages && !self.era && !direct) {") !== false, 'the clock, so the line, shows only where messages can wait and not in a direct message or an era box');
+	pg_assert_contains('self.sendNode = sendGroup || send;', $composer, 'the microphone still trades places with Send\'s cell');
+}
+
+// Under 576 px Send stands alone, the round filled button the size of "+":
+// the Send later clock beside it took the thumb aiming at Send. With "Aa" on
+// the clock is a round tool of its own, the row's gap between the two. From
+// 576 px the pair stays one pill (workflow/decisions-made-workspace-71.md).
+function test_workspace_composer_round_phone_send_stands_alone()
+{
+	$css = workspace_composer_round_test_css();
+	$phone = workspace_composer_round_test_blocks('(max-width: 575.98px)');
+
+	$later = workspace_composer_round_test_rule($phone, '.ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > .ws-send-group > .ws-send-later');
+	pg_assert_true($later !== null && strpos($later, 'display: none') !== false, 'under 576 px no clock stands beside Send in the one-row box');
+
+	$send = workspace_composer_round_test_rule($phone, ".ws-composer.pg-round > .ws-composer-tools > .ws-send-group > .pg-button");
+	pg_assert_true($send !== null && strpos($send, 'border-radius: var(--pg-radius-pill)') !== false, 'Send (and the expanded box\'s clock) keep every corner round, joined to nothing');
+
+	$group = workspace_composer_round_test_rule($phone, '.ws-composer.pg-round.is-expanded > .ws-composer-tools > .ws-send-group');
+	pg_assert_true($group !== null && strpos($group, 'gap: inherit') !== false, 'with Aa on, the row\'s gap stands between the clock and Send');
+
+	$clock = workspace_composer_round_test_rule($phone, '.ws-composer.pg-round.is-expanded > .ws-composer-tools > .ws-send-group > .ws-send-later');
+	pg_assert_true($clock !== null && strpos($clock, 'width: var(--pg-icon-button-size-sm)') !== false && strpos($clock, 'box-shadow: none') !== false, 'with Aa on, the clock is a round tool as wide as it is high, without the split\'s hairline');
+
+	$mid = workspace_composer_round_test_blocks('(max-width: 767.98px)');
+	pg_assert_true(strpos($mid, 'ws-send-later') === false, 'the 576-768 px layout and the narrow discussion panel keep the pill');
+	pg_assert_true(workspace_composer_round_test_rule($css, '.ws-composer-tools .ws-send-group > .ws-send-later') !== null, 'from 576 px the clock is the pill\'s second half');
+}

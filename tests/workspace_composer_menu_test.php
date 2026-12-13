@@ -81,13 +81,12 @@ function test_workspace_composer_menu_tools_follow_their_button()
 	$source = workspace_composer_menu_test_source();
 
 	// A tool that waits in the phone's sheet lends "+" its place
-	// (shownTool()); Send later always stands in the row.
-	foreach (array('attach', 'emoji', 'insert') as $button) {
+	// (shownTool()); under 576 px Send later waits there too.
+	foreach (array('attach', 'emoji', 'insert', 'later') as $button) {
 		pg_assert_contains('var at = shownTool(' . $button . ');', $source, 'the ' . $button . ' menu of the box stands by its button');
 	}
 
-	pg_assert_true(substr_count($source, 'ctxFollow(at);') >= 3, 'each follows the button it stands by');
-	pg_assert_contains('ctxFollow(later);', $source, 'the later menu of the box stands by its button');
+	pg_assert_true(substr_count($source, 'ctxFollow(at);') >= 4, 'each follows the button it stands by');
 
 	pg_assert_contains('ctxSettle(x, asked, above);', workspace_composer_menu_test_function($source, 'ctxMenu'), 'a menu takes its anchor');
 	pg_assert_contains('ctxSettle(x, asked, above);', workspace_composer_menu_test_function($source, 'floatBox'), 'a floating box takes its anchor');

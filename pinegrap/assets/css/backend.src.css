@@ -20346,6 +20346,24 @@ a.ws-chip-message:hover,
     grid-row: 2;
     grid-column: 3;
   }
+  /* Send stands alone, the size of "+": the clock flush beside it took the
+     thumb aiming at Send. Send later is a line of the "+" sheet, which
+     clicks the hidden clock (toolsSheet()). With Aa on the clock is a
+     round tool of its own, the row's gap between it and Send. */
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > .ws-send-group > .ws-send-later {
+    display: none;
+  }
+  .ws-composer.pg-round > .ws-composer-tools > .ws-send-group > .pg-button {
+    border-radius: var(--pg-radius-pill);
+  }
+  .ws-composer.pg-round.is-expanded > .ws-composer-tools > .ws-send-group {
+    gap: inherit;
+  }
+  .ws-composer.pg-round.is-expanded > .ws-composer-tools > .ws-send-group > .ws-send-later {
+    justify-content: center;
+    width: var(--pg-icon-button-size-sm);
+    box-shadow: none;
+  }
   .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > .ws-composer-meter {
     grid-row: 3;
     grid-column: 1 / -1;
