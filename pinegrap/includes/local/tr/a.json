@@ -4679,6 +4679,7 @@
     "About your trip": "Geziniz hakkında",
     "About {var:1} minutes": "Yaklaşık {var:1} dakika",
     "About {var} years": "Yaklaşık {var} yıl",
+    "About: {var:1}": "Hakkında: {var:1}",
     "Above a single payment, PayTR offers the card's installments up to this number. The order records what PayTR took: an installment difference the customer pays becomes the order's installment charge and raises its total.": "Tek çekimin üstünde PayTR, kartın taksitlerini bu sayıya kadar sunar. Sipariş PayTR'ın çektiği tutarı kaydeder: müşterinin ödediği taksit farkı siparişin taksit masrafı olur ve toplamını büyütür.",
     "Above the clouds by seven, back at my desk by ten.": "Yedide bulutların üstünde, onda masamın başında.",
     "Abroad": "Yurt dışı",
