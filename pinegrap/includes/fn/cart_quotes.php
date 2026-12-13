@@ -260,6 +260,27 @@ function pg_cart_quote_plan(array $lines, array $products)
 }
 
 /**
+ * The contacts the new cart quote screen's customer box may offer, as a
+ * condition to append: every contact from the manager role up, only those
+ * filed in a contact group given to the person for the user role (3), the
+ * rule of Edit Contact and the panel search (pg_contact_owner_sql()). The box
+ * prints each contact's name and e-mail address. Pure.
+ *
+ * @param int    $role    the signed-in person's role
+ * @param int    $user_id user.user_id of that person
+ * @param string $column  the contact id column of the search
+ * @return string '' or " AND (...)"
+ */
+function pg_cart_quote_contact_scope_sql($role, $user_id, $column)
+{
+    if ((int) $role < 3) {
+        return '';
+    }
+
+    return ' AND (' . pg_contact_owner_sql((int) $user_id, $column) . ')';
+}
+
+/**
  * Why a new quote is refused, or null: the rules the new cart quote screen
  * and the external API share (pg_cart_quote_create_check()). In order: the
  * contact named is there, the link's last day is not over, the lines are
@@ -388,10 +409,14 @@ function pg_cart_quote_event_payload(array $quote, array $lines, $now)
  *                           API sends them
  * @param int   $valid_until unix seconds, 0 for no end
  * @param int   $now         null for now
+ * @param array $owner       who makes it (role, id): a person with the user
+ *                           role names only a contact of their contact
+ *                           groups (pg_cart_quote_contact_scope_sql()); null
+ *                           for no such limit
  * @return array ok, error, field, code (not_installed or a refusal's code),
  *               contact_id, valid_until, lines (pg_cart_quote_lines_clean()'s)
  */
-function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = null)
+function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = null, $owner = null)
 {
     $now = ($now === null) ? time() : (int) $now;
     $result = array('ok' => false, 'error' => '', 'field' => '', 'code' => '', 'contact_id' => max(0, (int) $contact_id), 'valid_until' => max(0, (int) $valid_until), 'lines' => array());
@@ -401,7 +426,10 @@ function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = nu
     }
 
     $clean = pg_cart_quote_lines_clean($lines);
-    $found = ($result['contact_id'] > 0) && ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $result['contact_id'] . "'") > 0);
+    // A contact out of the maker's reach is refused as one that is not
+    // there: the quote list and the API name the contact a quote is for.
+    $scope = is_array($owner) ? pg_cart_quote_contact_scope_sql($owner['role'] ?? 3, $owner['id'] ?? 0, 'contacts.id') : '';
+    $found = ($result['contact_id'] > 0) && ((int) db_value("SELECT COUNT(*) FROM contacts WHERE contacts.id = '" . $result['contact_id'] . "'" . $scope) > 0);
     $products = array();
 
     if ($clean['problem'] === '') {
@@ -437,12 +465,13 @@ function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = nu
  * @param array $lines       list of product_id, quantity
  * @param int   $valid_until unix seconds, 0 for no end
  * @param int   $user_id     who made it
+ * @param array $owner       pg_cart_quote_create_check()'s
  * @return array ok, error, field and code (pg_cart_quote_create_check()'s
  *               when it refused), id, token
  */
-function pg_cart_quote_create($contact_id, $lines, $valid_until, $user_id)
+function pg_cart_quote_create($contact_id, $lines, $valid_until, $user_id, $owner = null)
 {
-    $checked = pg_cart_quote_create_check($contact_id, $lines, $valid_until);
+    $checked = pg_cart_quote_create_check($contact_id, $lines, $valid_until, null, $owner);
 
     if (!$checked['ok']) {
         return array('ok' => false, 'error' => $checked['error'], 'field' => $checked['field'], 'code' => $checked['code'], 'id' => 0, 'token' => '');
