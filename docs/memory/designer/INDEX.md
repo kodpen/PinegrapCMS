@@ -918,6 +918,7 @@
 - form-field-errors-before-sending.md: A designed form field the browser refuses says what is wrong in text beside it, linked by aria-describedby: pg_cf_validation_script() (#9054)
 - form-field-errors.md: Which controls a refused server submission marks (is-invalid, aria-invalid, linked invalid-feedback) on designed forms, member widgets and classic liveform fields (#4458).
 - form-item-ai-summary.md: AI on a designed form item view (2026.4.8): four assistant links and when they fill, the prompt setting, the in-browser summary wired by bindings, why the box is an aside, the translator bridge.
+- form-kinds-steps-hunt.md: Bug hunt of the Star rating, Scale, Table question and Ranking form fields and the rules on field groups and steps (2026-12-12): what was fixed, what read clean, what was left
 - form-list-browse-search-markup.md: The form list view template's Browse select and Search box: markup read by Bootstrap 3 and 5.3.8 alike, inline SVG icons, no Glyphicons (#9034)
 - form-list-filters-fail-closed.md: A form list filter on a missing field or unknown operator shows no record (page, feeds, sitemap, index); address filters unchanged; editor warning; unanswered lists use comments less than 1 [decision: here]
 - form-list-one-per-submitter.md: The form list's one_per_submitter option: each signed-in submitter's newest record only; used by the Social template's People and staff lists [decision: decisions-made-product-36.md]
@@ -1062,6 +1063,7 @@
 - overview-long-page.md: Designer Overview on a long page (#10207): section rows with counts, only the selection's section open on opening, 12 px indents and a depth badge, the sticky path, the pure functions
 - overview-move-without-drag.md: Designer Overview, moving without dragging (DP16): row buttons, keys on a focused row, Ctrl+X / Ctrl+V, the "Move…" window part, one undo step, a refused move said in words
 - overview-search-map.md: Designer Overview (DP13): the tree search part (name, text, class, id; Turkish letters folded; results with their path; Ctrl+F) and the page map at the tree's right edge [decision: here]
+- page-comments-hunt.md: Bug hunt of page comments (2026-12-13): the bell's new comment entry on a page with the default label, what read clean in moderation, watchers, mails and the comments API
 - page-conditions.md: W18: an element outside a widget shown by visit facts (signed in, cart) or the page's record (found, allow-listed values); stored-body markers decided per request, cache, editor
 - page-designer-retired.md: The legacy page designer (page_designer.php) retired in 2026.11.0: the owner's decision, where each of its jobs went, what was removed and kept, the rules that stay, what is left [decision: decisions-made-product-2.md, decisions-made-product-40.md]
 - page-drafts.md: Drafts of visual-designer pages (2026.4.7): the private Drafts folder, page_drafts and the folder a page returns to, how a save sets the state, new pages start as drafts, Save vs Publish, copies. [decision: here]

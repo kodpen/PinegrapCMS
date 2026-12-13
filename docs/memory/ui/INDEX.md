@@ -604,6 +604,7 @@
 - list-view-export-action.md: Export this view to Excel on a server list (list_table_export): the button, the hidden form into a frame, the selection, the 1,000-row walk, the 100,000-row limit, refusals, log line
 - list-view-export-core.md: Pure core of "Export this view to Excel" (list_view_export.php): the file's columns, cell text, typed export values, file name, the one-sheet write with a bold frozen heading
 - list-view-export-erp-values.md: Typed cells of the ERP lists in the view export (VX5 and the list export hunt): number, money and date columns, the one-currency rule, the signed balance
+- list-view-export-hunt.md: Bug hunt of "Export this view to Excel" on the panel lists after VX1–VX6 (2026-12-13, #15319): the wait on an empty answer, the SEO score, All Products' tick columns; what read clean, what was left
 - list-view-export-printed.md: Export this view to Excel on a list printed whole: the session ticket, the second GET heard in pg_list_table_printed(), the 20,000-id limit, refusals, the screens test
 - list-view-export-values-commerce.md: Typed number, money and date cells of the commerce lists in Excel view exports (VX4): the one-currency rule of orders and subscriptions, the cells that stay text
 - list-view-export-values-rest.md: Typed number, money and date cells of the lists outside commerce and ERP in the Excel view export (VX6, #14448): server lists, the when cell, the lists printed whole, the cells that stay text
