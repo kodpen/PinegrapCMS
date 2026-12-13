@@ -31,6 +31,7 @@ function test_img_local_file_name_reads_site_addresses()
 	pg_assert_same('my photo.jpg', pg_img_local_file_name('/my%20photo.jpg', '/', $hosts), 'decoded');
 	pg_assert_same('photo.jpg', pg_img_local_file_name('/site/photo.jpg', '/site/', $hosts), 'site in a folder');
 	pg_assert_same('photo.jpg', pg_img_local_file_name('{path}photo.jpg', '/site/', $hosts), 'placeholder in a folder');
+	pg_assert_same('photo.jpg', pg_img_local_file_name('/photo.jpg?view=1&flag=2', '/', $hosts), 'other parameters starting with w or f');
 }
 
 function test_img_local_file_name_refuses_the_rest()
@@ -48,6 +49,9 @@ function test_img_local_file_name_refuses_the_rest()
 		'/a,b.jpg' => 'a comma, which srcset cannot carry',
 		'/a b.jpg' => 'a space',
 		'/' => 'the site root',
+		'/photo.jpg?w=480' => 'a derivative width: that copy, not the file',
+		'/photo.jpg?v=2&f=webp' => 'a derivative format',
+		'/photo.jpg?a=1&amp;W=960' => 'an escaped ampersand, any case',
 	) as $src => $label) {
 		pg_assert_same('', pg_img_local_file_name($src, '/', $hosts), $label);
 	}
