@@ -379,3 +379,50 @@ function test_ad_conversions_counter_sale_place()
 	pg_assert_contains("!== 'local'", $body, 'only a counter sale');
 	pg_assert_false(strpos($body, '$_COOKIE') !== false || strpos($body, 'ad_click_ids') !== false, 'no cookie or click id read');
 }
+
+// An order priced in its market's currency (orders.charged_currency) keeps its
+// amounts in that currency: the purchase and begin checkout carry its code,
+// never the base one beside the market's figures.
+function test_ad_conversions_order_currency()
+{
+	pg_assert_same('EUR', pg_ad_conversion_order_currency(array('charged_currency' => 'EUR'), 'TRY'), 'a market order in euros');
+	pg_assert_same('EUR', pg_ad_conversion_order_currency(array('charged_currency' => 'eur '), 'TRY'), 'the code as stored, tidied');
+	pg_assert_same('TRY', pg_ad_conversion_order_currency(array('charged_currency' => ''), 'TRY'), 'a base order');
+	pg_assert_same('TRY', pg_ad_conversion_order_currency(array(), 'TRY'), 'a site without the column');
+
+	$module = ad_conversions_test_source('includes/fn/ad_conversions.php');
+
+	foreach (array('pg_ad_conversion_order_completed', 'pg_ad_conversion_counter_sale_completed', 'pg_ad_conversion_begin_checkout') as $name) {
+		$start = strpos($module, 'function ' . $name . '(');
+		$end = strpos($module, "\n}\n", (int) $start);
+		$body = substr($module, (int) $start, (int) $end - (int) $start);
+
+		pg_assert_contains('pg_ad_conversion_order_currency($order', $body, $name . ' reads the order\'s currency');
+		// The base code is only the fallback of an order without one.
+		pg_assert_false(strpos($body, "BASE_CURRENCY_CODE : '', ") !== false, $name . ' does not label the order with the base currency');
+	}
+
+	$start = strpos($module, 'function pg_ad_conversion_order_row(');
+	pg_assert_contains('charged_currency', substr($module, (int) $start, 900), 'the order row reads charged_currency');
+}
+
+// A row the payment step kept for a service that was disconnected, or whose
+// Purchase switch was turned off, before the order completed is given up at
+// completion, so the buyer's ids are dropped instead of waiting for the
+// 30-day sweep.
+function test_ad_conversions_completion_service_gone()
+{
+	$rows = array(
+		'meta_capi' => array('status' => '0', 'person' => '1'),
+		'ga4_mp' => array('status' => '0', 'person' => '1'),
+		'tiktok_events' => array('status' => '2', 'person' => '1'),
+	);
+	$settings = array(
+		'meta_capi' => pg_ad_conversion_settings_parse(''),
+		'ga4_mp' => ad_conversions_test_settings(array('events' => array('add_to_cart'))),
+		'tiktok_events' => pg_ad_conversion_settings_parse(''),
+	);
+
+	pg_assert_same(array('meta_capi' => 'stopped', 'ga4_mp' => 'stopped'), pg_ad_conversion_completion_plan($rows, $settings), 'disconnected, or Purchase off: given up; a sent row left');
+	pg_assert_same(array(), pg_ad_conversion_completion_plan(array(), $settings), 'no row: nothing written');
+}

@@ -178,3 +178,14 @@ function test_ad_conversions_visitor_callers()
 	$end = strpos($module, "\n}\n", $start);
 	pg_assert_contains('pg_ad_conversion_begin_checkout(', substr($module, $start, $end - $start), 'begin checkout at the payment step');
 }
+
+// Begin checkout reads only the lines in the cart: a line saved for later
+// stays on the order until it is placed, but is not bought.
+function test_ad_conversions_begin_checkout_cart_lines()
+{
+	$module = ad_conversions_visitor_test_source('includes/fn/ad_conversions.php');
+	$start = strpos($module, 'function pg_ad_conversion_begin_checkout(');
+	$end = strpos($module, "\n}\n", (int) $start);
+
+	pg_assert_contains('pg_order_item_active_sql()', substr($module, (int) $start, (int) $end - (int) $start), 'saved-for-later lines left out');
+}
