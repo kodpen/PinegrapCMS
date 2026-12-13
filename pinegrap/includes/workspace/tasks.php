@@ -706,7 +706,10 @@ function ws_task_validate($viewer, $data, $current = null)
         $clean['assignees'] = array_values($assignees);
     }
 
-    // The time on the due date and the e-mail reminder (reminders.php).
+    // The time on the due date and the e-mail reminder (reminders.php): a
+    // cleared due date clears them too.
+    $reminder_cleared = false;
+
     if (function_exists('ws_task_reminder_validate')) {
         $remind = ws_task_reminder_validate($data, $current, $due);
 
@@ -715,9 +718,10 @@ function ws_task_validate($viewer, $data, $current = null)
         }
 
         $clean = array_merge($clean, $remind['clean']);
+        $reminder_cleared = !empty($remind['cleared']);
     }
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'clean' => $clean);
+    return array('ok' => true, 'error' => '', 'field' => '', 'clean' => $clean, 'reminder_cleared' => $reminder_cleared);
 }
 
 /**
@@ -1006,14 +1010,15 @@ function ws_task_update_check($viewer, $task, $data)
  * @param array $task
  * @param array $data
  * @param int   $app_id an application writing for its owner (0 = the person)
- * @return array ok, error, field, added (people newly on it)
+ * @return array ok, error, field, added (people newly on it),
+ *               reminder_cleared (the reminder went with the due date)
  */
 function ws_task_update($viewer, $task, $data, $app_id = 0)
 {
     $check = ws_task_update_check($viewer, $task, $data);
 
     if (!$check['ok']) {
-        return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'added' => array());
+        return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'added' => array(), 'reminder_cleared' => false);
     }
 
     $assignees = $check['assignees'];
@@ -1058,6 +1063,14 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
     if (function_exists('ws_task_reminder_sync')
         && (array_key_exists('due_date', $clean) || array_key_exists('due_time', $clean) || array_key_exists('remind_minutes', $clean))) {
         ws_task_reminder_sync($task['id']);
+    }
+
+    // The reminder went with the due date: a repeating task's copies are
+    // not reminded either.
+    $reminder_cleared = !empty($check['reminder_cleared']);
+
+    if ($reminder_cleared && function_exists('ws_task_reminder_series_set')) {
+        ws_task_reminder_series_set($task['id'], false);
     }
 
     // The ticks of the description's checklist follow their items.
@@ -1119,7 +1132,7 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
     // people, labels and field values have their own events above.
     ws_task_updated_announce($task['id'], ws_task_changed_names($task, $clean));
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'added' => $added);
+    return array('ok' => true, 'error' => '', 'field' => '', 'added' => $added, 'reminder_cleared' => $reminder_cleared);
 }
 
 /**

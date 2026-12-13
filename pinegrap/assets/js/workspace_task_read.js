@@ -596,7 +596,7 @@
 
             return h.api('ws_task_get', { task_id: task.id }).then(function (got) {
                 if (current()) {
-                    redraw(ctx, got.task, { saved: true, focus: key, reopen: ctx.reopen || '', search: ctx.search || '' });
+                    redraw(ctx, got.task, { saved: true, reminderCleared: !!result.reminder_cleared, focus: key, reopen: ctx.reopen || '', search: ctx.search || '' });
                 }
 
                 ctx.drawer.changed();
@@ -1389,6 +1389,17 @@
             var opener = box.querySelector('[data-ws-tr-key="' + ctx.state.why.key + '"]') || box.querySelector('[data-ws-tr-key="add"]');
 
             why(ctx, wrap, ctx.state.why.key, opener);
+        }
+
+        // The due date was cleared and took the reminder with it
+        // (ws_task_reminder_clears_with_due()): a quiet line says so.
+        if (ctx.state.reminderCleared) {
+            var gone = ctx.h.el('div', 'd-flex align-items-baseline gap-2 pt-2 pg-text-meta fg-secondary');
+
+            gone.setAttribute('role', 'status');
+            gone.appendChild(ctx.h.icon('bi-bell-slash'));
+            gone.appendChild(ctx.h.el('span', '', ctx.h.t('remind_removed_with_due')));
+            wrap.appendChild(gone);
         }
 
         return wrap;

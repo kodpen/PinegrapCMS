@@ -276,27 +276,80 @@ function ws_task_remind_minutes_or_null($value)
 }
 
 /**
- * The fields of a task being written that belong to the reminder, checked:
- * what is not in $data is not touched. Called by ws_task_validate().
+ * Whether a write clears the due date of a task that has one and leaves its
+ * reminder as it is (not in the write, emptied, or sent back unchanged, as
+ * the drawer does): the reminder and the due time then go with the date.
+ * A filled reminder other than the stored one is not cleared here; the
+ * check refuses it, since a reminder needs a due date.
  *
- * @param array      $data
- * @param array|null $current the task as it is, for an update
- * @param string|null $due    the due date the task will have
- * @return array ok, error, field, clean
+ * @param array       $data
+ * @param array|null  $current the task as it is, null for a new task
+ * @param string|null $due     the due date the task will have
+ * @return bool
  */
-function ws_task_reminder_validate($data, $current, $due)
+function ws_task_reminder_clears_with_due($data, $current, $due)
 {
-    $clean = array();
-
-    if (!ws_task_reminders_ready()) {
-        return array('ok' => true, 'error' => '', 'field' => '', 'clean' => $clean);
+    if (!is_array($current) || ($due !== null) || !array_key_exists('due_date', $data)) {
+        return false;
     }
+
+    $had = (string) ($current['due_date'] ?? '');
+
+    if (($had === '') || ($had === '0000-00-00')) {
+        return false;
+    }
+
+    if (!array_key_exists('remind_minutes', $data)) {
+        return true;
+    }
+
+    $given = ws_task_remind_minutes_or_null($data['remind_minutes']);
+
+    if ($given === null) {
+        return true;
+    }
+
+    $stored = $current['remind_minutes'] ?? null;
+
+    return ($given !== false) && ($stored !== null) && ($stored !== '') && ($given === (int) $stored);
+}
+
+/**
+ * The reminder fields of a task being written, checked against the due date
+ * it will have: what is not in $data is not touched, but for a cleared due
+ * date, which clears the time and the reminder too
+ * (ws_task_reminder_clears_with_due()).
+ *
+ * @param array       $data
+ * @param array|null  $current the task as it is, for an update
+ * @param string|null $due     the due date the task will have
+ * @return array ok, error, field, clean, cleared (a reminder was removed
+ *               with the due date)
+ */
+function ws_task_reminder_check($data, $current, $due)
+{
+    if (ws_task_reminder_clears_with_due($data, $current, $due)) {
+        $stored = $current['remind_minutes'] ?? null;
+
+        return array(
+            'ok'      => true,
+            'error'   => '',
+            'field'   => '',
+            'clean'   => array('due_time' => null, 'remind_minutes' => null),
+            'cleared' => ($stored !== null) && ($stored !== ''),
+        );
+    }
+
+    $clean = array();
+    $fail = function ($message, $field) {
+        return array('ok' => false, 'error' => $message, 'field' => $field, 'clean' => array(), 'cleared' => false);
+    };
 
     if (array_key_exists('due_time', $data)) {
         $time = ws_task_time_or_null($data['due_time']);
 
         if ($time === false) {
-            return array('ok' => false, 'error' => lang('Write the time as hour:minute.'), 'field' => 'due_time', 'clean' => array());
+            return $fail(lang('Write the time as hour:minute.'), 'due_time');
         }
 
         $clean['due_time'] = $time;
@@ -306,17 +359,36 @@ function ws_task_reminder_validate($data, $current, $due)
         $minutes = ws_task_remind_minutes_or_null($data['remind_minutes']);
 
         if ($minutes === false) {
-            return array('ok' => false, 'error' => lang('A reminder can be set up to 60 days before the task is due.'), 'field' => 'remind_minutes', 'clean' => array());
+            return $fail(lang('A reminder can be set up to 60 days before the task is due.'), 'remind_minutes');
         }
 
         if (($minutes !== null) && ($due === null)) {
-            return array('ok' => false, 'error' => lang('A reminder needs a due date.'), 'field' => 'remind_minutes', 'clean' => array());
+            return $fail(lang('A reminder needs a due date.'), 'remind_minutes');
         }
 
         $clean['remind_minutes'] = $minutes;
     }
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'clean' => $clean);
+    return array('ok' => true, 'error' => '', 'field' => '', 'clean' => $clean, 'cleared' => false);
+}
+
+/**
+ * The fields of a task being written that belong to the reminder, checked
+ * (ws_task_reminder_check()) on a site that has the columns. Called by
+ * ws_task_validate().
+ *
+ * @param array       $data
+ * @param array|null  $current the task as it is, for an update
+ * @param string|null $due     the due date the task will have
+ * @return array ok, error, field, clean, cleared
+ */
+function ws_task_reminder_validate($data, $current, $due)
+{
+    if (!ws_task_reminders_ready()) {
+        return array('ok' => true, 'error' => '', 'field' => '', 'clean' => array(), 'cleared' => false);
+    }
+
+    return ws_task_reminder_check($data, $current, $due);
 }
 
 /**
@@ -946,6 +1018,7 @@ function ws_task_reminders_js_strings()
         'remind_each'         => lang('Remind on every repeat'),
         'remind_none'         => lang('Leave the number empty for no reminder.'),
         'remind_needs_due'    => lang('A reminder needs a due date.'),
+        'remind_removed_with_due' => lang('The reminder was removed with the due date.'),
         'remind_goes_at'      => ws_js_template('The people on the task are reminded on {var:1}, in their notifications and by e-mail.', 1),
         'remind_goes_now'     => lang('The people on the task are reminded within a few minutes, in their notifications and by e-mail.'),
         'remind_past'         => lang('The task is already due: no reminder will go.'),

@@ -5786,12 +5786,13 @@ function ws_handle_action($action, $request)
                     }
                 }
 
-                // Whether every copy of the series is reminded (reminders.php).
-                if ($result['ok'] && array_key_exists('remind_each', $request) && function_exists('ws_task_reminder_series_set')) {
+                // Whether every copy of the series is reminded (reminders.php);
+                // a reminder that went with the due date stays off.
+                if ($result['ok'] && empty($result['reminder_cleared']) && array_key_exists('remind_each', $request) && function_exists('ws_task_reminder_series_set')) {
                     ws_task_reminder_series_set($task_id, !empty($request['remind_each']));
                 }
 
-                return $result['ok'] ? ws_action_ok(array('task_id' => $task_id)) : ws_action_error($result['error'], $result['field']);
+                return $result['ok'] ? ws_action_ok(array('task_id' => $task_id, 'reminder_cleared' => !empty($result['reminder_cleared']))) : ws_action_error($result['error'], $result['field']);
             }
 
             $result = ws_task_create($viewer, $fields);
