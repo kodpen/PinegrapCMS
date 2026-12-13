@@ -924,25 +924,6 @@ function software_fade_ads(selected_menu_item, ad_region_name, transition_durati
         opacity: 1
     }, transition_duration, function () {
         software_$('#software_ad_region_' + ad_region_name + ' .items_container #' + selected_ad_id).css('z-index', '1');
-        
-        // if the browser is IE 7 or IE 8
-        // and if there is no background color or background image set (which is another fix for this issue),
-        // then remove filter in order to workaround IE jagged text bug
-        // setting a background color or image if possible is better
-        // because it removes the jagged text, even during the transition,
-        // so that is why we don't want to interfere with it
-        if (
-            (software_$.browser.msie == true)
-            &&
-            (
-                (parseInt(software_$.browser.version, 10) == 7)
-                || (parseInt(software_$.browser.version, 10) == 8)
-            )
-            && (software_$(this).css('background-color') == 'transparent')
-            && (software_$(this).css('background-image') == 'none')
-        ) {
-            software_$(this).css('filter','');
-        }
     });
 
     // If caption exists for new ad then fade it in.
