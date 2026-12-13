@@ -5969,6 +5969,67 @@ function pg_offer_contact_group_met($group_id, $customer_groups)
     return in_array($group_id, array_map('intval', $customer_groups), true);
 }
 
+/**
+ * The offers whose "The customer is in the contact group" condition names
+ * this group, by name (offers.code), in name order. Deleting the group sets
+ * the condition to 0, so these offers then apply to nobody.
+ *
+ * @param int $id
+ * @return string[]
+ */
+function pg_contact_group_offer_names($id)
+{
+    $id = (int) $id;
+
+    if (($id < 1) || !pg_schema_has('offer_conditions')) {
+        return array();
+    }
+
+    $result = db_q("SELECT DISTINCT offers.code FROM offer_conditions INNER JOIN offers ON offers.id = offer_conditions.offer_id WHERE (offer_conditions.type = 'contact group') AND (offer_conditions.int_value = ?) ORDER BY offers.code", array($id));
+    $names = array();
+
+    if ($result) {
+        while ($row = mysqli_fetch_assoc($result)) {
+            $names[] = (string) $row['code'];
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The sentence the Delete confirmation adds for the offers that will apply
+ * to nobody: the first $shown names and the count of the rest. None for no
+ * offer, so the plain warning stays. Pure; each entry is a lang() argument.
+ *
+ * @param string[] $names  From pg_contact_group_offer_names()
+ * @param int $shown
+ * @return array[]
+ */
+function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
+{
+    $names = array_values($names);
+    $total = count($names);
+
+    if ($total === 0) {
+        return array();
+    }
+
+    $list = implode(', ', array_slice($names, 0, $shown));
+
+    if ($total <= $shown) {
+        return array(array(
+            'string' => 'Offers that will apply to nobody once this contact group is deleted: {var:1}.',
+            'vars' => array($list),
+        ));
+    }
+
+    return array(array(
+        'string' => 'Offers that will apply to nobody once this contact group is deleted: {var:1} and {var:2} more.',
+        'vars' => array($list, $total - $shown),
+    ));
+}
+
 function pg_offer_customer_conditions_met($offer_id)
 {
     static $answers = array();

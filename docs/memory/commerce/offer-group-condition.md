@@ -22,4 +22,4 @@ module: ecommerce
 
 ## What does deleting the group say about its offers?
 - Edit Contact Group's Delete confirmation adds "Offers that will apply to nobody once this contact group is deleted: …" with the offers' names (`offers.code`, name order), the first five and "and N more" past that. No such offer: the plain warning stays.
-- Built by `pg_contact_group_offer_names($id)` and the pure `pg_contact_group_delete_offer_sentences()` (`includes/fn/contacts.php`); tests: `tests/contact_group_delete_offers_test.php`. `DELETE /contact-groups/{id}` has no confirmation and is unchanged.
+- Built by `pg_contact_group_offer_names($id)` and the pure `pg_contact_group_delete_offer_sentences()` (`includes/fn/ecommerce.php`, beside the condition's own functions); tests: `tests/contact_group_delete_offers_test.php`. `DELETE /contact-groups/{id}` has no confirmation and is unchanged.

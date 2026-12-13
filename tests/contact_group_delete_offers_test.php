@@ -48,7 +48,7 @@ function test_contact_group_delete_confirm_on_the_screen()
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 	pg_assert_contains('pg_contact_group_delete_offer_sentences(pg_contact_group_offer_names($id))', $edit, 'Edit Contact Group asks for the offers');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	preg_match('/^function pg_contact_group_offer_names\(.*?^\}/ms', $source, $match);
 	pg_assert_contains("'contact group'", $match[0] ?? '', 'reads the group condition rows');
 	pg_assert_contains('offer_conditions', $match[0] ?? '', 'from offer_conditions');
