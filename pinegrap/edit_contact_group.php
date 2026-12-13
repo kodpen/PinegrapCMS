@@ -114,9 +114,10 @@ if (!$_POST) {
     // switched to rules.
     $switch_review = ($may_edit_rules && ($group_rules['kind'] !== 'dynamic')) ? pg_audience_switch_counts($id) : null;
 
-    // if there are no contacts in this contact group, allow delete
+    // if there are no contacts in this contact group, allow delete; the
+    // confirmation names the offers its group condition would leave to nobody
     if ($number_of_contacts == 0) {
-        $output_delete_button = '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('contact group')))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>';
+        $output_delete_button = '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . h(implode(' ', array_merge(array(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('contact group'))))), array_map('lang', pg_contact_group_delete_offer_sentences(pg_contact_group_offer_names($id)))))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>';
         
     // else there is at least one contact in this contact group, so disable delete button
     } else {
