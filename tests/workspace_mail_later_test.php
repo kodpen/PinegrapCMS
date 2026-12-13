@@ -291,3 +291,13 @@ function test_workspace_mail_later_hold_wiring()
 	pg_assert_contains('mail_held (an e-mail', workspace_mail_later_test_source('includes/workspace/api.php'), 'named for applications');
 	pg_assert_contains("AND i.send_state = '\" . WS_MAIL_DRAFT_STATE . \"'", pg_test_function_source('ws_mail_send_file_reach'), 'a held draft\'s files can be sent again');
 }
+
+// Cancel sending and Send now change what the mail's card in the channel
+// says: every reader's screen draws it again, as Send again and the queue's
+// outcome do, or the card keeps "Sends at …" after the mail was cancelled.
+function test_workspace_mail_later_cancel_and_release_redraw_the_card()
+{
+	pg_assert_contains("ws_message_touch((int) \$item['message_id'])", pg_test_function_source('ws_mail_later_cancel'), 'Cancel sending draws the card again');
+	pg_assert_contains("ws_message_touch((int) \$item['message_id'])", pg_test_function_source('ws_mail_later_release'), 'Send now and the job draw it again');
+}
+

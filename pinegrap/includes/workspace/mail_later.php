@@ -161,6 +161,11 @@ function ws_mail_later_release($item)
     $item['send_state'] = 'queued';
     $item['send_at'] = 0;
 
+    // Every reader's card leaves "Sends at …" for "Waiting to be sent".
+    if ((int) $item['message_id'] > 0) {
+        ws_message_touch((int) $item['message_id']);
+    }
+
     return ws_mail_send_dispatch($item, 0);
 }
 
@@ -398,6 +403,11 @@ function ws_mail_later_cancel($viewer, $item_id)
             WHERE id = '" . (int) $item['id'] . "' AND send_state = '" . WS_MAIL_LATER_STATE . "'");
 
         if (mysqli_affected_rows(db::$con) === 1) {
+            // Every reader's card says Not sent instead of "Sends at …".
+            if ((int) $item['message_id'] > 0) {
+                ws_message_touch((int) $item['message_id']);
+            }
+
             return array('ok' => true, 'error' => '');
         }
     }
