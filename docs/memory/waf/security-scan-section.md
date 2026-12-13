@@ -6,7 +6,7 @@ module: security_scan_section
 
 ## Where is it?
 - `includes/fn/security_scan_section.php` (pure above "Disk and database"); the actions `includes/panel/security.php`; the client at the end of `backend.src.js`. Tests `tests/security_scan_section_test.php`.
-- Since #MS2PR drawn by Site Settings › Maintenance scan (`ui/settings-maintenance-scan-pane.md`): open findings as Problems lines (`pgset-scan`), quarantined and ignored ones in "Quarantine and ignored" (`pgset-scan-kept`, the list keeps `pg_scan_list` / `pg_scan_list_rows`). Firewall and HTTPS keeps a row saying it moved, with "Open Maintenance scan".
+- Since #15403 drawn by Site Settings › Maintenance scan (`ui/settings-maintenance-scan-pane.md`): open findings as Problems lines (`pgset-scan`), quarantined and ignored ones in "Quarantine and ignored" (`pgset-scan-kept`, the list keeps `pg_scan_list` / `pg_scan_list_rows`). Firewall and HTTPS keeps a row saying it moved, with "Open Maintenance scan".
 
 ## How does one run go?
 - `pg_security_scan_run($budget)`: files (`pg_security_files_run()`), then stored content (`pg_security_content_pass()` with the cursor kept in the state), then accounts and settings (`pg_security_accounts_scan()`, unseen ones closed to gone). One run at a time by `GET_LOCK('pg_security_scan')`; a second caller answers busy.

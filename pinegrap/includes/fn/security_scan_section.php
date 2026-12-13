@@ -827,7 +827,7 @@ function pg_security_section_row(array $row)
             <li class="pg-list-row' . ($state === PG_SECURITY_STATE_OPEN ? '' : ' is-read') . '" data-pg-scan-row="' . $id . '">
                 <span class="pg-icon-tile ' . h($face[1]) . '" aria-hidden="true"><span class="bi bi-shield-exclamation"></span></span>
                 <div class="pg-list-row-main">
-                    <div class="pg-list-row-head"><span class="pg-list-row-title">' . h($text['reason']) . '</span><span class="pg-pill ' . h($face[1]) . '">' . h($face[0]) . '</span></div>
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($text['reason']) . '</span><span class="pg-pill ' . h($face[1]) . '">' . h($face[0]) . '</span></div>
                     <div class="pg-list-row-text"><span class="font-monospace text-break">' . h($row['place']) . '</span>' . ($detail !== '' ? ' · ' . h($detail) : '') . '</div>
                     <div class="pg-list-row-text">' . h(lang('What to do')) . ': ' . h($text['advice']) . ($link !== null ? ' <a href="' . h($link['url']) . '">' . h($link['label']) . '</a>' : '') . '</div>' . ($status !== '' ? '
                     <div class="pg-list-row-text pg-text-meta">' . $status . '</div>' : '') . '

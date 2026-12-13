@@ -130,7 +130,7 @@ function pg_maintenance_scan_fold_problems(array $lines, $scanned)
             return array('line' => lang('Not scanned yet'), 'pill' => null, 'tone' => 'pg-tone-gray', 'attention' => false);
         }
 
-        return array('line' => lang('Nothing to do'), 'pill' => array(lang('Clean'), 'pg-tone-teal'), 'tone' => 'pg-tone-gray', 'attention' => false);
+        return array('line' => lang('Nothing to do'), 'pill' => array(lang('All clean'), 'pg-tone-teal'), 'tone' => 'pg-tone-gray', 'attention' => false);
     }
 
     $worst = pg_maintenance_scan_worst($lines);
@@ -426,12 +426,13 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
  *
  * @param array[] $lines    the lines one person sees
  * @param array   $findings finding id => row
+ * @param bool    $scanned  a scan has finished
  * @return string HTML
  */
-function pg_maintenance_scan_problems_html(array $lines, array $findings)
+function pg_maintenance_scan_problems_html(array $lines, array $findings, $scanned = true)
 {
     if (!$lines) {
-        return '<p class="pg-text-2 mb-0">' . h(lang('Nothing to do')) . '</p>';
+        return '<p class="pg-text-2 mb-0">' . h($scanned ? lang('Nothing to do') : lang('Run the first scan to see the site\'s state.')) . '</p>';
     }
 
     $counts = array();
@@ -540,7 +541,7 @@ function pg_maintenance_scan_view($role)
         'ready'    => $ready,
         'running'  => $face['running'],
         'head'     => pg_maintenance_scan_head_html($face, $notes),
-        'problems' => pg_maintenance_scan_problems_html($list['lines'], $findings),
+        'problems' => pg_maintenance_scan_problems_html($list['lines'], $findings, (int) $state['finished'] > 0),
         'list'     => pg_maintenance_scan_kept_html($kept),
         'faces'    => array(
             'scan'      => pg_maintenance_scan_fold_problems($list['lines'], (int) $state['finished'] > 0),

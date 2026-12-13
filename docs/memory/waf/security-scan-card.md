@@ -14,7 +14,7 @@ module: security_scan_section
 - One pill per severity with open findings, worst first (`pg_security_card_pills()`, the section's tones); "Nothing open" only after a finished scan.
 - Counts come from a `GROUP BY severity` (`pg_security_open_counts()`), not the section's list, which stops at 300.
 - In development mode, with open findings, a quiet line "Development mode is on: no alert is sent for these findings." (`quiet` of the part; the Maintenance scan says it under its head too, `platform/development-mode.md`).
-- Buttons: "Scan now" and "See the findings" (`settings_maintenance_scan.php#pgset-scan`, the Problems row of Site Settings › Maintenance scan since #MS2PR), both quiet and small.
+- Buttons: "Scan now" and "See the findings" (`settings_maintenance_scan.php#pgset-scan`, the Problems row of Site Settings › Maintenance scan since #15403), both quiet and small.
 
 ## How does Scan now run from the card?
 - The Security Scan's own `api.php` action, `security_scan_step` (the Maintenance scan pane runs `maintenance_scan_step`) with the page's `software_token`; it asks again until done, every 3 s while busy. The card is staff only (role < 3), the action Manager and above: the same people.

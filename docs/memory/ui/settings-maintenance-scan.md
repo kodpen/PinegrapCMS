@@ -5,7 +5,7 @@ module: maintenance_scan
 ---
 
 ## What is it?
-- `includes/fn/maintenance_scan.php`: one list of what maintenance finds wrong, built in the maintenance-scan plan's MS1. The pane that draws it: `settings-maintenance-scan-pane.md` (#MS2PR). Test: `tests/maintenance_scan_test.php`.
+- `includes/fn/maintenance_scan.php`: one list of what maintenance finds wrong, built in the maintenance-scan plan's MS1. The pane that draws it: `settings-maintenance-scan-pane.md` (#15403). Test: `tests/maintenance_scan_test.php`.
 - Binding rule: `plans/maintenance-scan-problem-rule.md` until the close-out moves it here; decisions `workflow/decisions-made-product-228.md`, `-229.md`.
 
 ## What is a problem line?

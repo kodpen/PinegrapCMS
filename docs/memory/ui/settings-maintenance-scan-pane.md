@@ -5,7 +5,7 @@ module: maintenance_scan_pane
 ---
 
 ## Where is it?
-- Category `maintenance_scan` after `maintenance`, heading Running the site; `includes/settings/maintenance_scan.php`, `.save.php` (writes nothing yet), `settings_maintenance_scan.php`, help row `settings_maintenance_scan`. Built in #MS2PR (plan maintenance-scan, MS2).
+- Category `maintenance_scan` after `maintenance`, heading Running the site; `includes/settings/maintenance_scan.php`, `.save.php` (writes nothing yet), `settings_maintenance_scan.php`, help row `settings_maintenance_scan`. Built in #15403 (plan maintenance-scan, MS2).
 - Drawing: `includes/fn/maintenance_scan_pane.php` (pure above "Disk and database"); `pg_maintenance_scan_view($role)` gives the head, the rows and their closed faces to the pane and to the `api.php` answers. Test `tests/maintenance_scan_pane_test.php`.
 
 ## How is the pane put together?
@@ -15,7 +15,7 @@ module: maintenance_scan_pane
 - `.pg-result` has only its teal frame; the head's state is in its tile.
 
 ## What does the Problems row show?
-- Only the lines of `pg_maintenance_scan_list()` (`plans/maintenance-scan-problem-rule.md`). With none: "Nothing to do", pill Clean; never scanned: "Not scanned yet". Closed: "4 problems · 2 high", the worst severity's pill; a high or critical line opens the row. One count: head, row and filter count the same lines.
+- Only the lines of `pg_maintenance_scan_list()` (`plans/maintenance-scan-problem-rule.md`). With none: "Nothing to do", teal pill "All clean" ("Clean" is already "Sade" elsewhere); never scanned: "Not scanned yet" and "Run the first scan…". Closed: "4 problems · 2 high", the worst severity's pill; a high or critical line opens the row. One count: head, row and filter count the same lines.
 - A `.pg-seg` filter (All and each severity that has lines, with counts), client side. A row: tile and pill in the severity's tone, the place, detail, "found …".
 - Kind `none`: the `where` sentence and a quiet button: a `settings_*.php` address "Open the setting" (the dialog takes it over), else "Open its screen". A fix above the role: "An administrator can fix this.", no button.
 - A single finding keeps its own buttons (`pg_security_section_buttons()`); a grouped one names four places, "and 3 more", and "Show the 7 findings" opens the findings' own rows.

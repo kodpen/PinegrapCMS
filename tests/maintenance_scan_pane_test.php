@@ -55,7 +55,7 @@ function test_maintenance_scan_pane_nothing_wrong()
 
 	$fold = pg_maintenance_scan_fold_problems($lines, true);
 	pg_assert_same(lang('Nothing to do'), $fold['line']);
-	pg_assert_same(array(lang('Clean'), 'pg-tone-teal'), $fold['pill']);
+	pg_assert_same(array(lang('All clean'), 'pg-tone-teal'), $fold['pill']);
 	pg_assert_false($fold['attention']);
 
 	$face = pg_maintenance_scan_head_face(pg_maintenance_scan_counts($lines, 26, 0), 100, '', 'today 03:00', maintenance_scan_pane_test_security(6515, 209));
