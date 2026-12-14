@@ -1,6 +1,7 @@
 ---
 name: file-screens-removal
 description: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
+priority: 6
 ---
 
 ## What is it for?
@@ -12,9 +13,10 @@ description: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload Fil
 - Nobody loses a job: what a role could do on the old screen it can do in the File Manager, with the same checks (folder edit right, design files for Designer and up, an ERP document read only, a withheld key file, the Recycle Bin).
 - A deleted screen is added to the retired files of the Cleanup tool (the list in `includes/fn/files.php` that names `view_files.php`) and to `tests/folder_and_file_screens_retired_test.php`. A test that read the deleted file moves to the handler that took the job, or goes when the behaviour it covered is gone.
 - A step that changes the file window or the Upload window opens it on a sandbox and fills the PR's "Screen check".
+- FS1 to FS6 are done one after the other: each waits for the one before it.
 - The size guard counts deleted lines and only warns: a deleting PR says so in its body and holds nothing but the deletion, the moved links and the tests.
 
-## Steps (claim as `[plan:file-screens-removal] FS<n> — <topic>`, in this order)
+## Steps (claim as `[plan:file-screens-removal] FS<n> — <topic>`)
 - FS1 (M) The file window does what only Edit File does: the SVG conversion, and `view_folders.php?file=N&window=1` opening the window on arrival.
 
 - FS2 (M) Every link to `edit_file.php` opens the file window; `edit_file.php` is deleted.
