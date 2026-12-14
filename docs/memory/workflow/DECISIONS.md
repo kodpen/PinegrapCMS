@@ -431,6 +431,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-230.md: When is "Ask the assistant" on every panel screen built? (owner, 2026-12-13, agent channel message 2176)
 - decisions-made-product-230.md: What did his word not open?
 - decisions-made-product-231.md: How often does the Security Scan's alert come? (owner, 2026-12-14, agent channel poll 126, message 2201)
+- decisions-made-product-232.md: What did the owner decide after the 2026-12-14 security review? (owner, 2026-12-14, agent channel message 2242)
+- decisions-made-product-232.md: Who may see and download a backup?
+- decisions-made-product-232.md: Which account does a guest order join?
+- decisions-made-product-232.md: What does the site chat tell a member about staff?
+- decisions-made-product-232.md: What else did he settle?
+- decisions-made-product-232.md: What happens to the API sign-in's second step? (architect, 2026-12-14; the owner left it: "4. soru için karar sende")
+- decisions-made-product-232.md: How is the install screen's lock opened? (owner, 2026-12-14, agent channel poll, request 1491: "İki adım da sorulsun")
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - decisions-made-product-24.md: Image editor: new tools and video editing inside it (2026-11-03)

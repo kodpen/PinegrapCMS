@@ -216,6 +216,7 @@
 - decisions-made-product-23.md: Decisions list, product part 23 (2026-11-03 on): page cache copies under an experiment and audience conditions, designer page links by id outside widgets, the classic styles' bulk run
 - decisions-made-product-230.md: Decisions made, product part 230 (2026-12-13): "Ask the assistant" on every panel screen is built before the launch; what his word did not open
 - decisions-made-product-231.md: Decisions made, product part 231 (2026-12-14): the Security Scan's alert tells a new high or critical finding once and never repeats the same findings
+- decisions-made-product-232.md: Decisions made, product part 232 (2026-12-14): after the security review: legacy file screens removed, no backups for a Manager, guest orders join verified accounts only, the API sign-in's second step
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
