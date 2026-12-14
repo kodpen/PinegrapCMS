@@ -1,0 +1,45 @@
+---
+name: assistant-talk
+description: Plan (owner 2026-12-14): one private talk between a person and an assistant, shown by the panel's docked Assistant, the Studio tab, the Workspace and the dashboard card; steps AT1-AT13
+priority: 6
+---
+
+## What is it for?
+- Owner (2026-12-14, `workflow/decisions-made-product-233.md`, `-234.md`): a person has one talk with each assistant, private to them, and every place that has an assistant shows it. Today the panel's drawer and the dashboard card talk in a channel others read, and the Studio keeps a conversation for each page.
+- This plan builds the talk and the places that show it. What the assistant can do in it (a job's leave, the Artifact Canvas, pictures, video, documents) is plan `assistant-capabilities`, started when AT7 has landed.
+- Drawn first, at the owner's word: `plans/assistant-talk-drawing.md` names the boards of every step. A step copies its boards; where words and a board differ, the step's file wins and the worker tells the architect.
+
+## Where is each step written?
+- `assistant-talk-rules.md`: what every step keeps. Read it first, whichever step is yours.
+- `assistant-talk-store.md` (AT1), `assistant-talk-asking.md` (AT2), `assistant-talk-memory.md` (AT3), `assistant-talk-panel.md` and `assistant-talk-panel-states.md` (AT4), `assistant-talk-panel-context.md` (AT5), `assistant-talk-panel-cards.md` (AT6), `assistant-talk-studio.md` (AT7), `assistant-talk-workspace.md` (AT8), `assistant-talk-channel.md` (AT9), `assistant-talk-right.md` (AT10), `assistant-talk-use.md` (AT11), `assistant-talk-leftovers.md` (AT12, AT13).
+- The steps run one after the other: each waits for the one before it.
+
+## Steps (claim as `[plan:assistant-talk] AT<n> — <topic>`)
+- AT1 (M) The talk's store: the schema step, a person's talk with an assistant found or made, who reads and writes it, every list that must leave it out. No screen.
+
+- AT2 (M) Asking in the talk: a line asks its assistant with no name written, carries its place, and the answer comes back as a line of the talk; Pinegrap AI and Claude.
+
+- AT3 (M) What the assistant is told: the newest lines whole, older ones as a summary, the rest read on demand; Compress, the person's limit, New conversation as a mark.
+
+- AT4 (M) The panel's Assistant: a third column docked at the right of every panel screen, open from screen to screen; head, about line, talk, writing box, the empty talk, the phone.
+
+- AT5 (M) The panel's Context row, the ring's popover, the commands typed with `/`, New conversation.
+
+- AT6 (M) The panel's cards and picker: a proposal's card with Apply, Compare and Dismiss, link buttons in an answer, the assistant picker.
+
+- AT7 (M) The Studio's Assistant tab shows the one talk: place lines, folded rows, one New conversation; the memory for each page goes.
+
+- AT8 (M) The Workspace: the group "Assistants" and the talk opened as a conversation.
+
+- AT9 (M) A channel's first naming of an assistant: the card only the asker sees, the choice kept, Channel info's group, what a channel request is told.
+
+- AT10 (M) The right "May use assistants": the user screens, and what a person with it off meets in every place.
+
+- AT11 (M) "Use by person" in Site Settings › Assistants and agents.
+
+- AT12 (S) The dashboard's Assistant card asks into the talk and opens the docked panel.
+
+- AT13 (S) The drawer `#ask_assistant` and the channel talk's leftovers go; the memory files of plan `panel-ask-assistant` are rewritten for the docked panel; that plan's file is deleted.
+
+## Open questions (asked when the step is claimed)
+- None. The tables and columns are answered: `workflow/decisions-made-schema-67.md`. A further table or column is asked (Working mode 10).

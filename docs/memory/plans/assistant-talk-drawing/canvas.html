@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>assistant talk, sheet 2b: the assistant in the Artifact Canvas</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../../ui/look-sheet/boards.css">
+<link rel="stylesheet" href="talk.css">
+<style>
+/* The canvas's frame as ui/canvas-presentations-drawing drew it (in git at 592ad1f18a); layout only. */
+.cped { border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); background: linear-gradient(180deg, var(--surf1), var(--surf2)); overflow: hidden; }
+.cphead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.cpname { margin-right: auto; display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; } .cpname i { color: var(--fg3); }
+.cpbody { display: grid; grid-template-columns: 52px 1fr 304px; height: 720px; }
+.cprail { border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
+.cprail span { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--fg2); font-size: 15px; }
+.cprail span.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.cpstage { background: var(--quiet); display: grid; place-items: center; padding: 26px; }
+.art { position: relative; width: 520px; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: linear-gradient(135deg, #1d2b4f, #3a2a5c); color: #fff; box-shadow: 0 12px 30px -14px rgba(0,0,0,.4), 0 0 0 1px rgba(0,0,0,.08); display: flex; flex-direction: column; justify-content: flex-end; padding: 40px; }
+.art b { font: 700 44px/1.1 Inter, sans-serif; letter-spacing: -.02em; outline: 2px solid #6aa5ff; outline-offset: 6px; align-self: flex-start; } .art small { margin-top: 14px; font-size: 18px; opacity: .75; }
+.art i.mug { position: absolute; right: 60px; top: 70px; width: 190px; height: 210px; border-radius: 18px 18px 60px 60px; background: linear-gradient(160deg, #3d5fb5, #22346e); box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+.cpside { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.cpside .tabs2 { flex: none; padding: 8px 10px; border-bottom: 1px solid var(--line); } .cpside .tabs2 .seg { display: flex; } .cpside .tabs2 .seg span { flex: 1; }
+.cpside .asst { flex: 1; background: none; }
+.cpsk { margin: 14px 14px 8px; font-size: 12px; font-weight: 600; color: var(--fg3); }
+.cpsl2 { height: 30px; margin: 0 14px 8px; border-radius: 8px; background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); } .cpsl2.sh { width: 55%; }
+.scope { flex: none; margin: 10px 12px 0; } .scope .seg { display: flex; } .scope .seg span { flex: 1; }
+.side304 { width: 304px; height: 600px; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
+.side304 .asst { height: 100%; }
+.thumb.vid { position: relative; } .thumb.vid::after { content: "0:10"; position: absolute; right: 8px; bottom: 8px; font: 600 11px Inter, sans-serif; color: #fff; background: rgba(0,0,0,.55); border-radius: 5px; padding: 2px 6px; }
+.doc { margin: 10px 12px 4px; padding: 12px 14px; border-radius: 10px; background: var(--field); border: 1px solid var(--field-line); font-size: 12.5px; color: var(--fg2); }
+.doc b { display: block; color: var(--fg); font-size: 13.5px; margin-bottom: 4px; }
+.trio { display: flex; gap: 16px; align-items: flex-start; }
+</style>
+</head>
+<body>
+<div class="stage">
+<h1 class="sheet-title">Assistant talk · sheet 2b · the assistant in the Artifact Canvas</h1>
+<p class="sheet-sub">The canvas's right panel gains a second tab with the same talk and the same parts. Here the assistant works on the open canvas with the canvas's own tools; what it makes elsewhere in the background comes back as a card that opens here.</p>
+<div class="boards" id="boards"></div>
+<div class="legend" id="legend"></div>
+</div>
+<script>
+var AI = '<img class="ai-av" src="../pinegrap-ai-icon/pinegrap-ai-static.svg" alt="">';
+function me(t) { return '<div class="me">' + t + '</div>'; }
+function ai(h) { return '<div class="ai">' + h + '</div>'; }
+function place(icon, name, fold) { return '<div class="place' + (fold ? ' pf' : '') + '"><i class="bi bi-' + icon + '"></i><b>' + name + '</b>' + (fold ? '<span>· ' + fold + '</span><i class="bi bi-chevron-down"></i>' : '') + '</div>'; }
+function ctx(p) { return '<div class="ctx">Bağlam<span class="bar"><i style="width:' + p + '%"></i></span><span class="num">%' + p + '</span><i class="bi bi-chevron-down"></i></div>'; }
+function foot(o) { o = o || {}; return '<div class="af"><div class="wbox"><div class="tx"><span class="ph">' + (o.ph || 'Değişikliği anlatın…') + '</span></div><div class="row"><button class="ib plus"><i class="bi bi-plus-lg"></i></button><button class="pick">' + AI + 'Pinegrap AI<i class="bi bi-chevron-down"></i></button><span class="ring"></span><button class="send' + (o.stop ? ' stop' : '') + '"><i class="bi bi-' + (o.stop ? 'stop-fill' : 'arrow-up') + '"></i></button></div></div></div>'; }
+function steps(rows) { return '<div class="steps2">' + rows.map(function (r) { return '<div class="' + (r[2] ? 'run' : '') + '"><i class="bi bi-' + (r[2] ? 'arrow-repeat' : 'check2') + '"></i>' + r[0] + (r[1] ? '<span>' + r[1] + '</span>' : '') + '</div>'; }).join('') + '</div>'; }
+function tabs(on) { return '<div class="tabs2"><span class="seg"><span' + (on ? '' : ' class="on"') + '><i class="bi bi-layers"></i>Katmanlar</span><span' + (on ? ' class="on"' : '') + '><i class="bi bi-stars"></i>Asistan</span></span></div>'; }
+function scope() { return '<div class="scope"><span class="seg"><span class="on"><i class="bi bi-cursor"></i>Seçim</span><span><i class="bi bi-easel"></i>Tuval</span></span></div><div class="about" style="padding-top:8px"><span class="tag"><i class="bi bi-fonts"></i>Metin</span><b>Başlık</b></div>'; }
+function board(n, title, sub, w, html, rules) { return '<section class="board" style="width:' + w + 'px"><p class="cap"><b><i>' + n + '</i>' + title + '</b>' + sub + '</p>' + html + (rules ? '<ul class="rules">' + rules.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>' : '') + '</section>'; }
+function frame(side) {
+  return '<div class="cped"><div class="cphead"><span class="cpname"><i class="bi bi-image"></i>kupa-lacivert.png</span><button class="btn sm quiet">Sürümler</button><button class="btn sm fill">Kaydet</button><button class="ib sm"><i class="bi bi-x-lg"></i></button></div>'
+    + '<div class="cpbody"><div class="cprail"><span class="on"><i class="bi bi-cursor"></i></span><span><i class="bi bi-fonts"></i></span><span><i class="bi bi-square"></i></span><span><i class="bi bi-image"></i></span><span><i class="bi bi-crop"></i></span></div>'
+    + '<div class="cpstage"><div class="art"><i class="mug"></i><b>Seramik Kupa</b><small>Lacivert · 389 ₺</small></div></div><aside class="cpside">' + side + '</aside></div></div>';
+}
+var layers = tabs(0).replace('<span><i class="bi bi-stars"></i>Asistan</span>', '') + '<p class="cpsk">Katmanlar</p><div class="cpsl2"></div><div class="cpsl2"></div><div class="cpsl2 sh"></div><p class="cpsk">Metin</p><div class="cpsl2"></div><div class="cpsl2 sh"></div>';
+var talkB = '<div class="asst">' + ctx(22) + scope() + '<div class="talk">' + place('box-seam', 'Siparişler', '4 satır') + place('easel', 'Yapıt Tuvali · kupa-lacivert.png')
+  + me('Arka planı lacivert yap, başlığı büyüt.') + ai(steps([['Arka plan değişti', '#1d2b4f'], ['Başlık büyüdü', '44 px']]) + '<div class="quietline"><i class="bi bi-arrow-counterclockwise"></i>2 değişiklik tuvale işlendi · <a>Geri al</a></div>') + '</div>' + foot() + '</div>';
+var VID = '<div class="card"><div class="thumb vid"><i class="bi bi-play-circle"></i></div><div class="ct"><i class="bi bi-film"></i>kupa-tanitim.mp4</div><div class="cl">10 sn · 1080p · Dosyalar\'a kaydedildi</div>'
+  + '<div class="cf"><button class="btn sm quiet">Aç</button><button class="btn sm quiet">Kanala gönder</button><button class="btn sm ghost">Yeniden çiz</button></div></div>';
+var DOC = '<div class="card"><div class="ct"><i class="bi bi-file-earmark-text"></i>Kampanya özeti</div><div class="doc"><b>Lacivert Kupa kampanyası</b>Bu hafta 1.284 ziyaret, 12 sipariş. En çok ilgi gören ürün…</div><div class="cl">Belge · 2 sayfa</div>'
+  + '<div class="cf"><button class="btn sm fill">Not olarak kaydet</button><button class="btn sm quiet">Kanala gönder</button><button class="btn sm ghost">Aç</button></div></div>';
+function side(inner, o) { return '<div class="side304"><div class="asst">' + ctx(31) + '<div class="talk">' + inner + '</div>' + foot(o) + '</div></div>'; }
+var B = [];
+B.push(board('A', 'Today, for the difference', 'The right panel holds the layers and the chosen layer\'s fields. No assistant: asked from the Studio, Claude answers that it cannot reach the canvas.', 760,
+  frame(layers).replace('height: 720px', '').replace('<div class="cpbody">', '<div class="cpbody" style="height:420px;grid-template-columns:52px 1fr 220px">').replace('width: 520px', ''), [
+  '<b>Stays:</b> the head, the tool rail, the stage, the panel\'s layers and fields.', '<b>Missing:</b> a way to ask for a change to the open canvas; a way for an assistant elsewhere to make a picture, a video or a document with the canvas.']));
+B.push(board('B', 'The canvas with the Assistant tab', 'The panel (304 px) gets a tab holder: "Katmanlar", "Asistan". The same talk, the same parts as sheet 1, board C; the scope is the Studio\'s, with the canvas\'s two choices.', 1240,
+  frame(tabs(1) + talkB), [
+  '<b>Tab holder:</b> the look\'s segment at the panel\'s full width; the chosen tab is kept for the person.',
+  '<b>Scope:</b> a segment "Seçim", "Tuval"; under it the target line: the layer kind\'s tag and the layer\'s name (the outline on the stage is the same layer). With nothing chosen the scope is "Tuval".',
+  '<b>Work on the open canvas:</b> the assistant uses the canvas\'s own tools; each step is a line of the work list and one step of the canvas\'s undo. Under the list: "2 değişiklik tuvale işlendi · Geri al". Nothing is saved until the person presses "Kaydet".',
+  '<b>Writing box:</b> as everywhere; "+" adds a file or a picture as a layer\'s source.']));
+B.push(board('C', 'A video; a document', 'What the assistant makes comes as a card in the talk, wherever it was asked.', 960,
+  '<div class="trio">' + side(me('Bu üç sahneden 10 saniyelik tanıtım videosu yap.') + ai(steps([['Sahneler sıralandı', '3 sahne'], ['Sunucu çiziyor', '124 / 300 kare', 1]])), { stop: 1, ph: 'Çalışıyor… eklemek için yazın' })
+  + side(me('Bu üç sahneden 10 saniyelik tanıtım videosu yap.') + ai('<p>Video hazır.</p>' + VID))
+  + side(me('Bu haftayı bir belgeye dök.') + ai(DOC)) + '</div>', [
+  '<b>Drawing a video</b> (left): one line of the work list with the frames drawn of the whole. Where the host cannot draw (no ffmpeg), the line reads "Bu sekme çiziyor" and a quiet line under the list says "Sekme açık kaldıkça sürer"; the result is the same card.',
+  '<b>Video card</b> (middle): the first frame with a play mark and the length, the file\'s name, one line; "Aç" opens it here in the canvas, "Kanala gönder", "Yeniden çiz" at the right.',
+  '<b>Document card</b> (right): the title, the first lines, one line; "Not olarak kaydet" filled, "Kanala gönder", "Aç".',
+  '<b>Asked elsewhere:</b> from the panel or the Studio the canvas works in the background, with no window; the same work list and the same cards come to the talk there (sheet 1, board D), and "Yapıt Tuvalinde Düzenle" opens the result here.']));
+document.getElementById('boards').innerHTML = B.join('');
+document.getElementById('legend').innerHTML = [['Same parts', 'Context row, scope and target line, bubble, work list, cards, writing box: talk.css, as sheet 1'], ['The canvas\'s frame', 'as ui/canvas-presentations-drawing (in git at 592ad1f18a)'], ['Undo', 'one step of the canvas\'s undo a step of the assistant']].map(function (l) { return '<span><b>' + l[0] + '</b>' + l[1] + '</span>'; }).join('');
+if (location.hash === '#light') document.documentElement.setAttribute('data-theme', 'light');
+</script>
+</body>
+</html>

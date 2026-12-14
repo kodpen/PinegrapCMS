@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>assistant talk, sheet 4: usage by person, the person's switch, the dashboard card</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../../ui/look-sheet/boards.css">
+<style>
+/* Layout only: every fill, line and shadow below is a token of sheet.css. */
+.boards { grid-auto-columns: max-content; align-items: start; }
+.board .cap { max-width: 760px; }
+.rules { margin: 12px 4px 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--fg2); max-width: 760px; }
+.rules li { padding: 3px 0; } .rules b { color: var(--fg); font-weight: 600; }
+.rules code { font: 12px ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); padding: 1px 5px; border-radius: 5px; }
+.pane { border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); background: linear-gradient(180deg, var(--surf1), var(--surf2)); padding: 20px 24px 22px; }
+.pane h2 { margin: 0 0 4px; font: 650 17px/1.3 Inter, sans-serif; letter-spacing: -.015em; }
+.pane > p { margin: 0 0 16px; font-size: 13px; color: var(--fg2); }
+.foldrow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 13px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 var(--hi); }
+.foldrow + .foldrow, .foldrow + .open, .open + .foldrow { margin-top: 10px; }
+.foldrow b { font-weight: 600; font-size: 14px; } .foldrow small { display: block; font-size: 12.5px; color: var(--fg2); }
+.foldrow > i:last-child { margin-left: auto; color: var(--fg3); font-size: 12px; }
+.open { border-radius: 13px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 var(--hi); overflow: hidden; }
+.open .foldrow { background: none; box-shadow: none; border-radius: 0; }
+.open .in-open { padding: 2px 14px 14px; }
+.tools { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.tools .in { width: 240px; height: 34px; }
+table.lt { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.lt th { height: 36px; padding: 0 14px; text-align: left; font-size: 12px; font-weight: 550; color: var(--fg3); white-space: nowrap; border-bottom: 1px solid var(--line); background: var(--card); }
+.lt td { height: 50px; padding: 0 14px; white-space: nowrap; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.lt tr:last-child td { border-bottom: 0; }
+.lt .r { text-align: right; } .lt .name { width: 100%; }
+.lt tr.hov td { background: var(--hover); }
+.lt td .sw { display: inline-block; vertical-align: middle; }
+.lt tr.sum td { font-weight: 600; background: var(--card); }
+.lt tr.off td .nm b, .lt tr.off td.num { color: var(--fg3); }
+.nm { display: flex; align-items: center; gap: 11px; } .nm b { font-weight: 550; } .nm .av { width: 28px; height: 28px; font-size: 10.5px; }
+.dt { font-size: 13px; color: var(--fg3); }
+.stk { display: inline-flex; align-items: center; gap: 9px; }
+.stk i { display: block; width: 64px; height: 4px; border-radius: 2px; background: var(--quiet); overflow: hidden; }
+.stk i b { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.under { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--fg3); }
+.perm { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.perm + .perm { border-top: 1px solid var(--line); }
+.perm .t { flex: 1; min-width: 0; } .perm .t b { display: block; font-weight: 550; font-size: 13.5px; } .perm .t small { display: block; font-size: 12.5px; color: var(--fg2); margin-top: 1px; }
+.perm .sk { width: 180px; } .perm .sk.s2 { width: 280px; margin-top: 7px; height: 8px; opacity: .7; }
+.topbar { height: 50px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--menu); }
+.topbar .s { width: 240px; height: 28px; border-radius: 9px; } .topbar .c { width: 28px; height: 28px; border-radius: 50%; }
+.msg { display: flex; gap: 10px; padding: 10px 4px 0; }
+.msg .mb { flex: 1; min-width: 0; } .msg .h { font-size: 13px; } .msg .h b { font-weight: 600; } .msg .h span { font-size: 12px; color: var(--fg3); margin-left: 8px; }
+.msg p { margin: 2px 0 0; font-size: 13.5px; }
+.mention { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 5px; padding: 0 4px; font-weight: 550; }
+.only { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12.5px; color: var(--fg2); }
+.only i { color: var(--fg3); }
+.ai-av { flex: none; width: 34px; height: 34px; border-radius: 11px; display: block; }
+.dash { border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shadow-card); background: linear-gradient(180deg, var(--surf1), var(--surf2)); padding: 16px 18px 16px; }
+.dash .dh2 { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; color: var(--fg2); }
+.dash .dh2 .btn { margin-left: auto; }
+.dash .chat { display: flex; gap: 12px; }
+.bubble { flex: 1; padding: 11px 14px; border-radius: 13px; background: var(--quiet); font-size: 13.5px; line-height: 1.5; }
+.bubble b { display: block; font-weight: 600; }
+.dash .ask { display: flex; gap: 8px; margin: 12px 0 0 46px; }
+.dash .ask .in { flex: 1; }
+.send { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--on-accent); background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.last { display: flex; align-items: center; gap: 6px; margin: 8px 0 0 46px; font-size: 12px; color: var(--fg3); }
+</style>
+</head>
+<body>
+<div class="stage">
+<h1 class="sheet-title">Assistant talk · sheet 4 · usage by person, the person's switch, the dashboard card</h1>
+<p class="sheet-sub">The administrator sees how much each person asks and spends, never what was said. One switch a person decides whether that person may use the assistants at all. The dashboard's Assistant card asks into the same talk.</p>
+<div class="boards" id="boards"></div>
+<div class="legend" id="legend"></div>
+</div>
+<script>
+var AI = '<img class="ai-av" src="../pinegrap-ai-icon/pinegrap-ai-static.svg" alt="">';
+function board(n, title, sub, w, html, rules) {
+  return '<section class="board" style="width:' + w + 'px"><p class="cap"><b><i>' + n + '</i>' + title + '</b>' + sub + '</p>' + html
+    + (rules ? '<ul class="rules">' + rules.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>' : '') + '</section>';
+}
+function fold(title, sub, open) { return '<div class="foldrow"><div><b>' + title + '</b><small>' + sub + '</small></div><i class="bi bi-chevron-' + (open ? 'up' : 'down') + '"></i></div>'; }
+var P = [
+  ['EG', '', 'Erdal Güral', 212, 412000, 67, 'Bugün 15:06', 1],
+  ['AD', 'b', 'Ayşe Demir', 96, 148300, 24, 'Bugün 11:40', 1, 'hov'],
+  ['MK', 'c', 'Mehmet Kaya', 31, 51700, 9, 'Dün', 1],
+  ['EŞ', 'b', 'Elif Şahin', 4, 0, 0, '2 Ara', 0],
+  ['ZA', '', 'Zeynep Arslan', 0, 0, 0, 'Hiç sormadı', 1]
+];
+function n(x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+var table = '<table class="lt"><tr><th>Kişi</th><th class="r">İstek</th><th class="r">Token</th><th>Pay</th><th>Son soru</th><th>Asistanları kullanabilir</th></tr>'
+  + '<tr class="sum"><td class="name">Toplam · 5 kişi</td><td class="r num">343</td><td class="r num">612.000</td><td></td><td></td><td></td></tr>'
+  + P.map(function (p) {
+    return '<tr class="' + (p[7] ? '' : 'off ') + (p[8] || '') + '"><td class="name"><span class="nm"><span class="av ' + p[1] + '">' + p[0] + '</span><b>' + p[2] + '</b></span></td>'
+      + '<td class="r num">' + n(p[3]) + '</td><td class="r num">' + (p[4] ? n(p[4]) : '0') + '</td>'
+      + '<td><span class="stk"><i><b style="width:' + p[5] + '%"></b></i><span class="dt num">%' + p[5] + '</span></span></td>'
+      + '<td class="dt">' + p[6] + '</td><td><span class="sw' + (p[7] ? ' on' : '') + '"></span></td></tr>';
+  }).join('') + '</table>';
+
+var B = [];
+B.push(board('A', 'Today, for the difference', 'Site Settings › Assistants and agents counts by assistant only; nobody sees who asked how much, and nobody can be kept from asking.', 620,
+  '<div class="pane"><h2>Asistanlar ve ajanlar</h2><p>Sitenizin asistanları ve bağlı ajanlar.</p>'
+  + '<div class="open">' + fold('Pinegrap AI', 'Açık', 1) + '<div class="in-open"><div class="under" style="margin:0"><i class="bi bi-bar-chart"></i>Token, son 7 gün: 141.200; son 30 gün: 612.000</div></div></div>'
+  + fold('Claude', 'Bağlı') + fold('Ajanlar', '3 ajan') + '</div>', [
+  '<b>Stays:</b> the three folded rows and each assistant\'s own line.',
+  '<b>Missing:</b> a figure by person; a way to switch a person off.'
+]));
+B.push(board('B', 'Usage by person: a fourth folded row', 'Site Settings › Assistants and agents › "Kişilere göre kullanım". Seen by the Administrator role only.', 900,
+  '<div class="pane"><h2>Asistanlar ve ajanlar</h2><p>Sitenizin asistanları ve bağlı ajanlar.</p>'
+  + fold('Pinegrap AI', 'Açık') + fold('Claude', 'Bağlı') + fold('Ajanlar', '3 ajan')
+  + '<div class="open">' + fold('Kişilere göre kullanım', 'Kim ne kadar soruyor ve harcıyor; konuşmaların metni gösterilmez', 1) + '<div class="in-open">'
+  + '<div class="tools"><span class="seg"><span>Son 7 gün</span><span class="on">Son 30 gün</span><span>Bu ay</span></span><span class="sp"></span><div class="in"><i class="bi bi-search"></i><span class="ph">Kişi ara</span></div></div>'
+  + table
+  + '<div class="under"><i class="bi bi-lock"></i>Yalnız sayılar gösterilir; hiçbir konuşmanın metni burada ya da başka bir yönetim ekranında açılmaz.</div>'
+  + '<div class="under"><i class="bi bi-info-circle"></i>Token yalnız Pinegrap AI ve model asistanları için sayılır; Claude sitenin anahtarını harcamaz, onun için yalnız istek sayılır.</div>'
+  + '</div></div></div>', [
+  '<b>Row:</b> the look\'s fold row; open, it holds the tools line, the table and two quiet lines (<code>--fg3</code>, 12px).',
+  '<b>Tools:</b> the period as a segment (7 days, 30 days, this month); a search field 240px once there are more than ten people.',
+  '<b>Table:</b> the list table of the look (head 36px <code>--card</code>, rows 50px, lines <code>--line</code>); figures right-aligned in tabular numerals; "Pay" a 64px bar in <code>--accent</code> with its percent.',
+  '<b>Total row:</b> first, weight 600, on <code>--card</code>. Sorted by tokens, then requests.',
+  '<b>Switch:</b> saves with the settings\' Save as any field of the screen; the same column the user screen writes (board C). Off: the name and figures in <code>--fg3</code>; earlier figures stay.',
+  '<b>Never here:</b> a link to a talk, a line of text, the place a question was asked.'
+]));
+B.push(board('C', 'The switch on the user screen', 'Users › Edit User (and Add User), in the rights\' Workspace section. On for everyone until it is switched off.', 620,
+  '<div class="pane" style="padding:8px 10px"><div class="perm"><div class="t"><span class="sk"></span><span class="sk s2"></span></div><span class="sw on"></span></div>'
+  + '<div class="perm"><span class="tile t-violet"><i class="bi bi-stars"></i></span><div class="t"><b>Asistanları kullanabilir</b><small>Asistana sor paneli, Stüdyo ve Yapıt Tuvali asistanı, Workspace\'te asistanlara yazma ve onları anma</small></div><span class="sw on"></span></div>'
+  + '<div class="perm"><div class="t"><span class="sk"></span><span class="sk s2"></span></div><span class="sw"></span></div></div>', [
+  '<b>Row:</b> a right\'s row as the screen draws them (<code>pg_user_permission_ui()</code>): tile, label 13.5px/550, one help line, the switch at the right.',
+  '<b>Default:</b> on, also for people who exist when the version arrives. A role that carries every right keeps the row, so that an administrator can be switched off too.'
+]));
+B.push(board('D', 'What a person meets when the switch is off', 'Nothing breaks and nothing is hidden without a word.', 620,
+  '<div class="topbar"><span class="sk s"></span><span class="sp"></span><span class="sk c"></span><span class="sk c"></span></div>'
+  + '<ul class="rules"><li><b>Panel:</b> the top bar draws no assistant button; the dashboard\'s card shows its digest without the field.</li></ul>'
+  + '<div class="pane" style="margin-top:14px;padding:6px 16px 14px"><div class="msg"><span class="av b">EŞ</span><div class="mb"><div class="h"><b>Elif Şahin</b><span>15:12</span></div><p><span class="mention">@Pinegrap AI</span> bu haftanın siparişlerini özetler misin?</p>'
+  + '<div class="only"><i class="bi bi-eye-slash"></i>Asistanları kullanma izniniz kapalı; açılması için yöneticinize yazın. Bunu yalnız siz görürsünüz.</div></div></div></div>'
+  + '<ul class="rules"><li><b>Workspace:</b> the message is sent as written; under it one quiet line only its writer sees. No request is queued.</li></ul>'
+  + '<div class="note info" style="margin-top:14px"><i class="bi bi-slash-circle"></i><div>Asistanları kullanma izniniz kapalı.<small>Açılması için yöneticinize yazın.</small></div></div>'
+  + '<ul class="rules"><li><b>Studio, Artifact Canvas:</b> the Assistant tab stays; this note stands in place of the field (<code>.note.info</code>).</li><li><b>An application\'s key:</b> not touched; the switch is about people signed in to the panel.</li></ul>'));
+B.push(board('E', 'The dashboard\'s Assistant card', 'The digest stays as it is. A field under it asks into the person\'s one talk: Send opens the docked panel with the question asked.', 620,
+  '<div class="dash"><div class="dh2">Asistan<button class="btn sm ghost">Konuşmayı aç<i class="bi bi-layout-sidebar-reverse"></i></button></div>'
+  + '<div class="chat">' + AI + '<div class="bubble"><b>Bu sabah</b>12 yeni sipariş, 2\'si stok bekliyor. Satışlar geçen salıya göre %8 yukarıda.</div></div>'
+  + '<div class="ask"><div class="in"><span class="ph">Asistana sorun</span></div><button class="send" title="Gönder"><i class="bi bi-arrow-up"></i></button></div>'
+  + '<div class="last"><i class="bi bi-chat-left-text"></i>Son satır bugün 15:06 · Ziyaretçiler</div></div>', [
+  '<b>Card:</b> keeps its drawn look (<code>ui/dashboard-v2-drawn-look.md</code>): the assistant\'s own picture 34px, the bubble <code>.pg-dash-ai-chat</code>.',
+  '<b>Field:</b> one line, 36px, with Send; the answer is not written into the card. Sending opens the panel (sheet 1, board B) and the line carries "Pano" as its place.',
+  '<b>"Konuşmayı aç":</b> a ghost button in the card\'s head; opens the panel as the top bar\'s button does.',
+  '<b>Last line:</b> 12px <code>--fg3</code>: when the talk\'s last line was written and where. Not drawn for an empty talk.'
+]));
+document.getElementById('boards').innerHTML = B.join('');
+document.getElementById('legend').innerHTML = [['Who sees board B', 'the Administrator role'], ['What is counted', 'requests for every assistant; tokens where the site\'s own key or the licence pays'], ['What is never shown', 'a talk\'s text, to anyone but its person'], ['The switch', 'one column on user, default on; read by every surface before a request is queued']].map(function (l) { return '<span><b>' + l[0] + '</b>' + l[1] + '</span>'; }).join('');
+if (location.hash === '#light') document.documentElement.setAttribute('data-theme', 'light');
+</script>
+</body>
+</html>

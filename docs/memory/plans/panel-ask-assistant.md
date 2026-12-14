@@ -1,6 +1,6 @@
 ---
 name: panel-ask-assistant
-description: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen, a drawer that asks Pinegrap AI or Claude about the screen's record or list; steps PA1-PA6
+description: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen; steps PA1-PA6; PA6 not to be started: plan assistant-talk's AT13 closes it
 priority: 6
 ---
 
@@ -29,7 +29,7 @@ Each waits for the one before it.
 
 - PA5 (S) What is said before the first question, the agent guide. `panel-ask-assistant-pa4-pa5.md`
 
-- PA6 (S) Close-out, by the architect.
+- PA6 (S) Close-out: done by plan `assistant-talk`, step AT13, which replaces the drawer with the docked panel (owner 2026-12-14, `workflow/decisions-made-product-233.md`) and deletes this plan's files.
 
 ## What binds every step?
 - `panel-ask-assistant-rules.md`: what leaves the screen, whose rights read, what is never built.
