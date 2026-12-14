@@ -64,6 +64,31 @@ function test_maintenance_scan_ways_setting_opens_in_the_dialog()
 	pg_assert_contains('data-pg-set-goto="pgset-tools"', $html);
 }
 
+function test_maintenance_scan_ways_a_setting_check_names_its_row()
+{
+	$checks = pg_maintenance_scan_from_checks(array(
+		maintenance_scan_ways_test_check('Strong Password', 'fail'),
+		maintenance_scan_ways_test_check('SSL Status', 'fail'),
+	));
+	$lines = pg_maintenance_scan_merge($checks, array(), array(), array(), array(), 5000);
+	$by = array();
+
+	foreach ($lines as $line) {
+		$by[$line['key']] = $line;
+	}
+
+	pg_assert_same('settings_security.php#pgset-session', $by['Strong Password']['where']['href'], 'a setting, not the server');
+	pg_assert_contains('data-pg-settings="security"', pg_maintenance_scan_problem_row($by['Strong Password'], array()));
+	pg_assert_same(lang('Not fixed with one click: open the setting to decide it.'), $by['Strong Password']['where']['text']);
+	pg_assert_same('', $by['SSL Status']['where']['href'], 'the certificate is the server\'s');
+	pg_assert_same(lang('Not fixed with one click: it is settled on the server.'), $by['SSL Status']['where']['text']);
+
+	foreach (pg_maintenance_scan_setting_rows() as $key => $href) {
+		pg_assert_same('none', pg_maintenance_scan_fix_map()['check'][$key]['kind'], $key . ' is settled by a person');
+		pg_assert_same('setting', pg_maintenance_scan_way_out($href, 2)['kind'], $href);
+	}
+}
+
 function test_maintenance_scan_ways_screen_of_its_own_is_named()
 {
 	$cases = array(

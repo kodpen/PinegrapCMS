@@ -8413,6 +8413,12 @@ button.pg-job-open {
   justify-content: center;
   padding-top: 14px;
 }
+/* A problem line says in full what is wrong and what its tick does: the
+   list recipe's two-line clamp cut both off at 390 px. Placement only. */
+#pg_mscan_rows .pg-list-row-text {
+  display: block;
+  overflow: visible;
+}
 /* Maintenance scan, Clean Up's list opened in place: a long list scrolls in
    its own box, about ten rows high, so the settings dialog never grows past
    its foot. Placement only. */

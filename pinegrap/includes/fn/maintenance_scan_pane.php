@@ -438,8 +438,11 @@ function pg_maintenance_scan_line_rows_html(array $rows)
     $html = '';
 
     foreach ($rows as $row) {
+        // A path or a table name (one word) is set in monospace, a sentence
+        // ("Records older than 90 days") as text.
+        $label = (strpos((string) $row['label'], ' ') === false) ? '<span class="font-monospace text-break">' . h($row['label']) . '</span>' : h($row['label']);
         $html .= '
-                        <li class="pg-text-meta"><span class="font-monospace text-break">' . h($row['label']) . '</span>'
+                        <li class="pg-text-meta">' . $label
             . (((string) $row['when'] !== '') ? ': <span class="fg-secondary">' . h($row['when']) . '</span>' : '') . '</li>';
     }
 

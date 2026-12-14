@@ -141,6 +141,24 @@ function pg_maintenance_scan_fix_map()
 }
 
 /**
+ * The Site Settings row that settles a check whose own address is empty:
+ * a setting, not the server, so its line opens the row in the dialog.
+ *
+ * @return array check key => settings address
+ */
+function pg_maintenance_scan_setting_rows()
+{
+    return array(
+        'Password Hint'            => 'settings_security.php#pgset-session',
+        'Strong Password'          => 'settings_security.php#pgset-session',
+        'CAPTCHA Protection'       => 'settings_security.php#pgset-captcha',
+        'Web Application Firewall' => 'settings_firewall.php#pgset-waf',
+        'Unknown Bot Filtering'    => 'settings_firewall.php#pgset-bots',
+        'IndexNow'                 => 'settings_seo.php#pgset-seo',
+    );
+}
+
+/**
  * The sentence of what a ticked fix does, in the person's words.
  *
  * @param string $action
@@ -430,13 +448,16 @@ function pg_maintenance_scan_merge(array $checks, array $offered, array $clean_u
         }
 
         $id = 'check:' . $check['key'];
+        $settings = pg_maintenance_scan_setting_rows();
+        $href = (($check['href'] === '') && isset($settings[$check['key']])) ? $settings[$check['key']] : $check['href'];
         $lines[] = pg_maintenance_scan_line('check', $check['key'], '', ($check['state'] === 'fail') ? 'high' : 'warning', $check['title'], $entry, array(
             'detail'   => $check['message'],
             'note'     => $check['value'],
             'found_at' => isset($found_at[$id]) ? (int) $found_at[$id] : (int) $now,
             'where'    => array(
-                'text' => ($check['href'] !== '') ? lang('Not fixed with one click: open its screen to settle it.') : lang('Not fixed with one click: it is settled on the server.'),
-                'href' => $check['href'],
+                'text' => preg_match('~(?:^|/)settings_[a-z_]+\.php~', $href) ? lang('Not fixed with one click: open the setting to decide it.')
+                    : (($href !== '') ? lang('Not fixed with one click: open its screen to settle it.') : lang('Not fixed with one click: it is settled on the server.')),
+                'href' => $href,
             ),
             'rows'     => $rows,
         ));
