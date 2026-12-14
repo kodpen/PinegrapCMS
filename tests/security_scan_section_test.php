@@ -238,6 +238,55 @@ function test_security_alert_text_high_and_critical_only()
 	pg_assert_true(strpos($text, '3') !== false, 'the open critical and high findings are counted together');
 }
 
+function test_security_alert_new_findings()
+{
+	$a = str_repeat('a', 40);
+	$b = str_repeat('b', 40);
+	$c = str_repeat('c', 40);
+
+	pg_assert_same(array(), pg_security_alert_new(array(), array($a), 0), 'nothing open: nothing new');
+	pg_assert_same(array(), pg_security_alert_new(array($a => 100, $b => 200), array($a, $b), 0), 'all told: nothing new');
+	pg_assert_same(array($c), pg_security_alert_new(array($a => 100, $b => 200, $c => 900), array($a, $b), 500), 'one new among told ones');
+
+	// A told one that went away leaves the set (pg_security_alert_told_open());
+	// open again, it is new.
+	$told = pg_security_alert_told_open(array($a, $b), array($b => 200));
+	pg_assert_same(array($b), $told, 'a told one gone leaves the set');
+	pg_assert_same(array($a), pg_security_alert_new(array($a => 100, $b => 200), $told, 500), 'a told one gone and back is new');
+
+	// First pass after the update: no row yet.
+	pg_assert_same(array($c), pg_security_alert_new(array($a => 100, $b => 500, $c => 501), null, 500), 'found by the last alert or before counts as told');
+	pg_assert_same(array($a, $b), pg_security_alert_new(array($a => 100, $b => 200), null, 0), 'with no earlier alert every open one is new');
+	pg_assert_same(array($a), pg_security_alert_new(array($a => 100), array(), 500), 'an empty stored set is a row, not the first pass');
+
+	// Only high and critical findings are in the open set and the told set:
+	// a medium one that rose to high was never told.
+	pg_assert_same(array($c), pg_security_alert_new(array($a => 100, $c => 50), array($a), 500), 'a severity that rose is new');
+}
+
+function test_security_alert_told_row()
+{
+	$a = str_repeat('a', 40);
+	$b = str_repeat('b', 40);
+
+	pg_assert_same(null, pg_security_alert_told_parse(''), 'no row');
+	pg_assert_same(array(), pg_security_alert_told_parse('[]'), 'an empty set');
+	pg_assert_same(array($a, $b), pg_security_alert_told_parse(pg_security_alert_told_value(array($a, $b, $a))));
+	pg_assert_same(array($a), pg_security_alert_told_parse('["' . $a . '","bad",7]'), 'only fingerprints are read');
+	pg_assert_same(array(), pg_security_alert_told_parse('{broken'), 'a broken row reads as an empty set');
+	pg_assert_true(strlen(pg_security_alert_told_value(array_map(function ($i) { return sha1((string) $i); }, range(1, 5000)))) <= 65535, 'the row fits the column');
+}
+
+function test_security_alert_text_counts_the_new_ones()
+{
+	$one = pg_security_alert_text(array(4 => 0, 3 => 1), 1);
+	pg_assert_true(strpos($one, 'Site Settings > Maintenance scan') !== false, 'the text names the Maintenance scan');
+	pg_assert_true(strpos($one, 'Firewall') === false, 'not the old place');
+
+	$some = pg_security_alert_text(array(4 => 2, 3 => 3), 1);
+	pg_assert_true(strpos($some, '1') !== false && strpos($some, '5') !== false, 'the new ones and all open ones are counted');
+}
+
 function test_ops_alerts_security_finding_code()
 {
 	$codes = pg_ops_alert_codes();

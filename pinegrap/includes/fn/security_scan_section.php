@@ -357,12 +357,16 @@ function pg_security_card_pills(array $counts)
 
 /**
  * The operations alert's sentence: '' while no critical or high finding is
- * open, the same line that opens the section's row on its own.
+ * open. It counts the new findings (pg_security_alert_new()) and, when more
+ * are open, all open ones, and names the Maintenance scan, where the
+ * findings are listed.
  *
  * @param array<int, int> $counts From pg_security_open_count_map()
+ * @param int|null        $new    New critical or high findings; null counts
+ *                                every open one as new
  * @return string
  */
-function pg_security_alert_text(array $counts)
+function pg_security_alert_text(array $counts, $new = null)
 {
     $serious = (int) ($counts[PG_SECURITY_SEVERITY_CRITICAL] ?? 0) + (int) ($counts[PG_SECURITY_SEVERITY_HIGH] ?? 0);
 
@@ -370,9 +374,18 @@ function pg_security_alert_text(array $counts)
         return '';
     }
 
+    $new = ($new === null) ? $serious : max(1, min((int) $new, $serious));
+
+    if ($new >= $serious) {
+        return lang(array(
+            'string' => 'The security scan found {var:1} new finding(s) of high or critical severity. Review them under Site Settings > Maintenance scan.',
+            'vars' => $new,
+        ));
+    }
+
     return lang(array(
-        'string' => 'The security scan has {var:1} open finding(s) of high or critical severity. Review them under Site Settings > Firewall and HTTPS > Security Scan.',
-        'vars' => $serious,
+        'string' => 'The security scan found {var:1} new finding(s) of high or critical severity; {var:2} are open in all. Review them under Site Settings > Maintenance scan.',
+        'vars' => array($new, $serious),
     ));
 }
 

@@ -1,16 +1,16 @@
 ---
 name: security-scan-card
-description: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the daily ops alert security_finding for a critical or high finding
+description: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the ops alert security_finding, told once for a new critical or high finding
 module: security_scan_section
 ---
 
 ## Where is it on the dashboard?
-- The new dashboard's Firewall card (`includes/dashboard/v2/cards/firewall.php`, `pg_dashboard_v2_firewall_scan()`) carries a `scan` part under "Most blocked"; drawn by `scanPart()` in `assets/js/pg_dash_cards_security.js`, styles `.pg-dash-scan*` in `pg_dash.src.css`. The old dashboard's widgets 21/22 are untouched (owner rule: the old dashboard stays as it is).
+- The new dashboard's Firewall card (`cards/firewall.php`, `pg_dashboard_v2_firewall_scan()`) has a `scan` part under "Most blocked"; drawn by `scanPart()` in `assets/js/pg_dash_cards_security.js`, styles `.pg-dash-scan*` in `pg_dash.src.css`. The old dashboard's widgets 21/22 are untouched (owner rule: the old dashboard stays as it is).
 - No `scan` part before the upgrade made `security_finding` (`pg_security_finding_ready()`).
 
 ## What does it show?
 - Title "Security Scan", then a line: "Not scanned yet", "Last scan {relative time}", or the running scan's progress (`pg_security_scan_progress()`).
-- The line is drawn with `textContent`: the relative time goes in as plain text (`get_relative_time()` with `'format' => 'plain_text'`). With the default `<time>` element the card read "Last scan <time datetime=…>" (#12590).
+- The line is drawn with `textContent`, the relative time as plain text (`get_relative_time()` `'format' => 'plain_text'`); the `<time>` element showed raw (#12590).
 - One pill per severity with open findings, worst first (`pg_security_card_pills()`, the section's tones); "Nothing open" only after a finished scan.
 - Counts come from a `GROUP BY severity` (`pg_security_open_counts()`), not the section's list, which stops at 300.
 - In development mode, with open findings, a quiet line "Development mode is on: no alert is sent for these findings." (`quiet` of the part; the Maintenance scan says it under its head too, `platform/development-mode.md`).
@@ -22,7 +22,11 @@ module: security_scan_section
 
 ## When is the operations alert sent?
 - Code `security_finding` (error, opens `settings_maintenance_scan.php#pgset-scan`), checked by `pg_ops_alerts_check_security()` in the ops pass.
-- Not sent in development mode (`pg_ops_alert_silenced()`).
-- Sent while an open finding of critical or high severity exists (`pg_security_alert_text()`; medium and low never alert), once per 24 h by the code's usual rule; it repeats daily until the finding is quarantined, ignored or no longer seen.
+- Only for an open critical or high finding not told yet; medium and low never alert. The same findings are never told twice, handled or not (owner, `workflow/decisions-made-product-231.md`). Before #15418 it repeated daily: a site's own file in the software folder got the same e-mail every morning.
+- Told set: `config_text` row `security_alert_told` (`PG_SECURITY_ALERT_TOLD`), a JSON list of fingerprints, at most 1,500. Written with all open high/critical fingerprints only after `pg_ops_alert()` answers `sent`; a pass held back by the 24 h rule adds nothing, so the new finding goes out with the next pass that may send.
+- Every pass drops from the set the told fingerprints no longer open (gone, quarantined, ignored, below high: `pg_security_alert_told_open()`), so one that comes back is new; a medium one that rose to high was never in it.
+- Which are new: the pure `pg_security_alert_new($open, $told, $last_sent)`. With no row yet (first pass after the update) a finding with `first_seen` not later than `pg_ops_alert_last_sent('security_finding')` counts as told; that set is stored at once (`[]` when empty, so this runs once).
+- Not checked and nothing written in development mode (`pg_ops_alert_silenced()`) or with alerts off: told once they come back.
+- Text (`pg_security_alert_text($counts, $new)`): counts the new ones, and all open high/critical ones when more are open; names "Site Settings > Maintenance scan" (it named Firewall and HTTPS before #15418).
 
 Tests: `tests/security_scan_section_test.php`. Related: `security-scan-section.md`, `platform/ops-alerts.md`.
