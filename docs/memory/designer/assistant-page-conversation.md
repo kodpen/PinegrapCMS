@@ -5,6 +5,7 @@ description: The Studio Assistant remembers the page's conversation (#15123): 6 
 
 ## What is the conversation?
 - What the Assistant tab shows: the page's requests asked from the editor, and the asker's own requests for the whole site (the set of `pg_design_ai_requests_for_page()`), since the page's last "New conversation" mark. Never a channel message's or a note's request, nor another page's.
+- Owner (2026-12-14): one talk a person and an assistant replaces the conversation a page (`workflow/decisions-made-product-233.md`); this file holds until plan `assistant-talk`'s AT7 lands and rewrites it.
 - Owner (2026-12-12): the assistant fully remembers the last turns of a page's conversation (the person's words, its own replies, a short summary of its proposals), sees older ones as a summary; the Context meter counts it; "New conversation" resets it.
 
 ## What is a new request told?
