@@ -11,8 +11,9 @@
  * check and the tool that repairs it are one line; more than three open
  * findings of one kind are one line with their count.
  *
- * The scan only reads: it calls no fix, deletes nothing and sends nothing.
- * Security findings stay in security_finding and are read live, never copied
+ * The scan only reads: it calls no fix and deletes nothing. A scheduled
+ * run tells its new lines by one operations alert; a run by hand tells
+ * nothing. Security findings stay in security_finding and are read live, never copied
  * into the state row.
  *
  * Everything above the "Disk and database" line is pure but for lang().
@@ -525,20 +526,28 @@ function pg_maintenance_scan_state($stored)
         'found_at' => array(),
         // What a run cut short carries to its next call.
         'work'     => array(),
+        // Lines first seen up to this time were told by the scheduled
+        // run's alert or seen by a person (pg_maintenance_scan_told_after()).
+        'told'     => 0,
     );
 
     if (!is_array($stored)) {
         return $state;
     }
 
-    if (isset($stored['schedule']) && in_array($stored['schedule'], array('daily', 'weekly', 'monthly', 'manual'), true)) {
-        $state['schedule'] = $stored['schedule'];
+    if (isset($stored['schedule'])) {
+        $state['schedule'] = pg_maintenance_scan_schedule_value($stored['schedule']);
     }
 
-    foreach (array('started', 'finished') as $key) {
+    foreach (array('started', 'finished', 'told') as $key) {
         if (isset($stored[$key])) {
             $state[$key] = max(0, (int) $stored[$key]);
         }
+    }
+
+    // A row written before the schedule came: the run before counts as told.
+    if (!isset($stored['told'])) {
+        $state['told'] = $state['finished'];
     }
 
     if (isset($stored['phase']) && in_array($stored['phase'], pg_maintenance_scan_phases(), true)) {
@@ -571,6 +580,179 @@ function pg_maintenance_scan_begin(array $state, $now)
     }
 
     return $state;
+}
+
+/**
+ * The schedule choices, in the order the Schedule row offers them.
+ *
+ * @return string[]
+ */
+function pg_maintenance_scan_schedules()
+{
+    return array('daily', 'weekly', 'monthly', 'manual');
+}
+
+/**
+ * A stored or posted schedule; anything unknown is daily, the choice a
+ * site that updates keeps.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_maintenance_scan_schedule_value($value)
+{
+    return (is_string($value) && in_array($value, pg_maintenance_scan_schedules(), true)) ? $value : 'daily';
+}
+
+/**
+ * When the next scheduled run is due: a day, seven days or a calendar month
+ * after the last finished run, in the site's time zone. A month that has no
+ * such day takes its last day (January 31 to February 28). Pure.
+ *
+ * @param string $schedule pg_maintenance_scan_schedules()
+ * @param int    $finished the last finished run, 0 for never
+ * @return int|null 0 when due at once, null for never (by hand only)
+ */
+function pg_maintenance_scan_next_due($schedule, $finished)
+{
+    if ($schedule === 'manual') {
+        return null;
+    }
+
+    $finished = (int) $finished;
+
+    if ($finished <= 0) {
+        return 0;
+    }
+
+    if ($schedule === 'weekly') {
+        return strtotime('+7 days', $finished);
+    }
+
+    if ($schedule === 'monthly') {
+        $year = (int) date('Y', $finished);
+        $month = (int) date('n', $finished) + 1;
+        $last = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
+
+        return mktime((int) date('G', $finished), (int) date('i', $finished), (int) date('s', $finished), $month, min((int) date('j', $finished), $last), $year);
+    }
+
+    return strtotime('+1 day', $finished);
+}
+
+// A scheduled run starts this much before its time, so the general job's
+// tick and the run's own length do not push each day's scan later.
+define('PG_MAINTENANCE_SCAN_DUE_EARLY', 1800);
+
+/**
+ * Whether the scheduled job runs the scan now: a run cut short goes on, a
+ * finished one waits for its schedule; by hand only, the job never runs it.
+ * Pure.
+ *
+ * @param array $state pg_maintenance_scan_state()
+ * @param int   $now
+ * @return bool
+ */
+function pg_maintenance_scan_due(array $state, $now)
+{
+    if ($state['schedule'] === 'manual') {
+        return false;
+    }
+
+    if (((int) $state['started'] > 0) && ($state['phase'] !== '')) {
+        return true;
+    }
+
+    $next = pg_maintenance_scan_next_due($state['schedule'], $state['finished']);
+
+    return ($next !== null) && ((int) $now >= $next - PG_MAINTENANCE_SCAN_DUE_EARLY);
+}
+
+/**
+ * The lines a scheduled run tells: those first seen after the last time the
+ * lines were told or looked at. A high or critical finding is left to the
+ * security_finding alert, which tells each one once by its own told set
+ * (pg_ops_alerts_check_security()), so the same finding never reaches the
+ * operator twice. Pure.
+ *
+ * @param array[] $lines all lines of the run
+ * @param int     $told  the state's told time
+ * @return array[]
+ */
+function pg_maintenance_scan_new_lines(array $lines, $told)
+{
+    $new = array();
+
+    foreach ($lines as $line) {
+        if (($line['source'] === 'security') && in_array($line['severity'], array('critical', 'high'), true)) {
+            continue;
+        }
+
+        if ((int) $line['found_at'] > (int) $told) {
+            $new[] = $line;
+        }
+    }
+
+    return $new;
+}
+
+/**
+ * The operations alert's text: the new lines (the one by its title), then
+ * every open line by severity, and where to look. '' with nothing new.
+ *
+ * @param array[] $new    pg_maintenance_scan_new_lines()
+ * @param array   $counts pg_maintenance_scan_counts() of the whole run
+ * @return string
+ */
+function pg_maintenance_scan_alert_text(array $new, array $counts)
+{
+    if (!$new) {
+        return '';
+    }
+
+    $words = array(
+        'critical' => lang('critical'),
+        'high'     => lang('high'),
+        'medium'   => lang('medium'),
+        'warning'  => lang('warning'),
+    );
+    $parts = array();
+
+    foreach ($words as $severity => $word) {
+        if (!empty($counts[$severity])) {
+            $parts[] = (int) $counts[$severity] . ' ' . $word;
+        }
+    }
+
+    $head = (count($new) === 1)
+        ? lang(array('string' => 'The maintenance scan found a new problem: {var:1}.', 'vars' => $new[0]['title']))
+        : lang(array('string' => 'The maintenance scan found {var:1} new problems.', 'vars' => count($new)));
+
+    return $head . ' ' . lang(array('string' => 'Open now: {var:1} ({var:2}).', 'vars' => array((int) $counts['lines'], implode(', ', $parts))))
+        . ' ' . lang('Review them under Site Settings > Maintenance scan.');
+}
+
+/**
+ * The told time after a finished run. A run by hand: the person saw the
+ * list. A scheduled run with nothing new, or whose alert was sent: told.
+ * A scheduled run whose alert was not sent (the once-a-day rule, development
+ * mode, alerts off) keeps the time, so its lines are told by a later run.
+ * Pure.
+ *
+ * @param int  $told      the state's told time
+ * @param int  $finished  this run's end
+ * @param bool $scheduled run by the scheduled job
+ * @param int  $new       count of pg_maintenance_scan_new_lines()
+ * @param bool $sent      the alert went out
+ * @return int
+ */
+function pg_maintenance_scan_told_after($told, $finished, $scheduled, $new, $sent)
+{
+    if (!$scheduled || ((int) $new === 0) || $sent) {
+        return (int) $finished;
+    }
+
+    return (int) $told;
 }
 
 // ── Disk and database ──
@@ -633,14 +815,47 @@ function pg_maintenance_scan_list($role, $state = null)
 }
 
 /**
+ * Tell a finished scheduled run's new lines by the operations alert
+ * maintenance_scan, and say up to when the lines count as told. Silenced in
+ * development mode, as the security alerts are; with alerts off
+ * pg_ops_alert() sends nothing. The once-a-day rule is pg_ops_alert()'s.
+ *
+ * @param array[] $lines     every line of the run, findings included
+ * @param array   $state     the run's state, counts already written
+ * @param int     $now       the run's end
+ * @param bool    $scheduled
+ * @return int the told time to store
+ */
+function pg_maintenance_scan_report(array $lines, array $state, $now, $scheduled)
+{
+    $new = $scheduled ? pg_maintenance_scan_new_lines($lines, $state['told']) : array();
+    $sent = false;
+
+    if ($new && function_exists('pg_ops_alert')
+        && !pg_ops_alert_silenced('maintenance_scan', function_exists('pg_development_mode') && pg_development_mode())
+    ) {
+        $alert = pg_ops_alert('maintenance_scan', pg_maintenance_scan_alert_text($new, $state['counts']));
+        $sent = !empty($alert['sent']);
+    }
+
+    return pg_maintenance_scan_told_after($state['told'], $now, $scheduled, count($new), $sent);
+}
+
+/**
  * Work on one scan for at most $budget seconds, from where the last call
  * stopped: the checks, the tools, the Security Scan, then the lines. One
  * call at a time: a second one answers busy at once. It calls no fix.
  *
- * @param int $budget seconds
+ * A scheduled run that ends with lines first seen since the last told time
+ * sends the operations alert maintenance_scan
+ * (pg_maintenance_scan_report()); a run by hand never does, as the person is
+ * looking at the list. Either way the run ends the same: nothing is fixed.
+ *
+ * @param int  $budget    seconds
+ * @param bool $scheduled run by the scheduled job
  * @return array done (bool), busy (bool), state
  */
-function pg_maintenance_scan_run($budget)
+function pg_maintenance_scan_run($budget, $scheduled = false)
 {
     $result = array('done' => false, 'busy' => false, 'state' => pg_maintenance_scan_state(null));
 
@@ -720,11 +935,19 @@ function pg_maintenance_scan_run($budget)
         $state['counts'] = pg_maintenance_scan_counts($lines, isset($work['checks_read']) ? (int) $work['checks_read'] : 0, count($checks));
         $state['lines'] = $kept;
         $state['found_at'] = pg_maintenance_scan_found_at($kept, $state['found_at'], $now);
+        $state['told'] = pg_maintenance_scan_report($lines, $state, $now, $scheduled);
         $state['finished'] = $now;
         $state['started'] = 0;
         $state['phase'] = '';
         $state['work'] = array();
         $result['done'] = true;
+    }
+
+    // The schedule is the dialog's to write: one saved while this call ran
+    // is kept, not the copy read at its start.
+    if (pg_schema_has('config_text')) {
+        $fresh = json_decode((string) db_value("SELECT value FROM config_text WHERE name = '" . e(PG_MAINTENANCE_SCAN_STATE) . "'"), true);
+        $state['schedule'] = pg_maintenance_scan_schedule_value(is_array($fresh) && isset($fresh['schedule']) ? $fresh['schedule'] : $state['schedule']);
     }
 
     pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode($state));

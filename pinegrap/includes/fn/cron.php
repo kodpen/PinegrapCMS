@@ -452,13 +452,17 @@ function pg_cron_jobs()
             'lane'        => 'heavy',
             'lock'        => 600,
         ),
-        // Security Scan's file walk: reads the disk, so heavy. Resumable like
-        // the accessibility pass: records its run only when the walk is
-        // through and asks to be due again in a minute until then.
-        'security_scan_job' => array(
-            'label'       => lang('Security Scan'),
-            'script'      => 'security_scan_job.php',
-            'interval'    => 86400,
+        // The maintenance scan, the Security Scan's file walk included:
+        // reads the disk, so heavy. Hourly, as its own schedule (daily,
+        // weekly, monthly or by hand only, pg_maintenance_scan_due()) says
+        // whether a tick scans; a tick with nothing due ends at once.
+        // Resumable like the accessibility pass: an unfinished run asks to
+        // be due again in a minute. It took the place of security_scan_job
+        // (pg_cron_job_renamed()).
+        'maintenance_scan_job' => array(
+            'label'       => lang('Maintenance scan'),
+            'script'      => 'maintenance_scan_job.php',
+            'interval'    => 3600,
             'stale_after' => 259200,
             'dispatch'    => true,
             'lane'        => 'heavy',
@@ -1033,26 +1037,49 @@ function pg_cron_interval_label($seconds)
  */
 function pg_cron_dispatch_list()
 {
-    if (!defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
+    return pg_cron_dispatch_names(defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED, defined('JOB_DISPATCH') ? (string) JOB_DISPATCH : '');
+}
+
+/**
+ * The job names of a stored selection, a job that took another's place
+ * named by its new name (pg_cron_job_renamed()), so a choice made before
+ * the change holds. Pure.
+ *
+ * @param bool   $enabled job_dispatch_enabled
+ * @param string $stored  job_dispatch, comma separated
+ * @return array<int,string>
+ */
+function pg_cron_dispatch_names($enabled, $stored)
+{
+    if (!$enabled || ((string) $stored === '')) {
         return array();
     }
 
-    if (!defined('JOB_DISPATCH') || (JOB_DISPATCH === '')) {
-        return array();
-    }
-
+    $renamed = pg_cron_job_renamed();
     $names = array();
 
-    foreach (explode(',', JOB_DISPATCH) as $name) {
+    foreach (explode(',', (string) $stored) as $name) {
 
         $name = trim($name);
+        $name = isset($renamed[$name]) ? $renamed[$name] : $name;
 
-        if ($name !== '') {
+        if (($name !== '') && !in_array($name, $names, true)) {
             $names[] = $name;
         }
     }
 
     return $names;
+}
+
+/**
+ * Jobs that took the place of another: old name => new name. The maintenance
+ * scan runs the Security Scan on its own schedule. Pure.
+ *
+ * @return array<string,string>
+ */
+function pg_cron_job_renamed()
+{
+    return array('security_scan_job' => 'maintenance_scan_job');
 }
 
 /**

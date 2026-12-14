@@ -3,13 +3,13 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - the Maintenance scan: the head with what the last scan
- * found and Scan now, then the rows Problems, Tools and Quarantine and
- * ignored.
+ * found and Scan now, then the rows Problems, Tools, Quarantine and ignored
+ * and Schedule.
  *
  * Problems lists only what a check found wrong (includes/fn/maintenance_scan.php);
  * the Tools row is the maintenance tools' list (includes/fn/maintenance_tools.php);
  * Quarantine and ignored holds the Security Scan's findings that are no
- * longer open. Nothing here is saved by the pane's form: Scan now goes to
+ * longer open. The pane's form saves only the Schedule: Scan now goes to
  * api.php maintenance_scan_step, a finding's buttons to security_scan_act,
  * a tool's button to its own job. Every button is type="button" with
  * no-submit.
@@ -75,6 +75,16 @@ $mscan_parts['scan-kept'] = array('html' => '
             </div>
         </div>
     </div>') + $mscan_view['faces']['scan-kept'];
+
+// ── Schedule ──
+// The one thing the dialog's Save writes (maintenance_scan.save.php).
+$mscan_parts['scan-schedule'] = array('html' => '
+    <div id="pgset-scan-schedule" class="pg-set-card">
+        <div class="card">
+            <div class="card-body">' . $mscan_view['schedule'] . '
+            </div>
+        </div>
+    </div>') + $mscan_view['faces']['scan-schedule'];
 
 // ── The rows ──
 $mscan_rows = array();

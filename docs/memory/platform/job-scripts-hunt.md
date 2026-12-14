@@ -10,7 +10,7 @@ module: cron
 
 ## What read clean?
 - `pg_cron_claim()` / `pg_cron_release()` (one statement, stamp-owned release), lane pick and lane-mate give-back, the legacy site-wide lock, `pg_cron_dispatch_finished()` stamping a declined run, `pg_cron_dispatch_output()` throttle.
-- Overlap: `seo_search_job` (range replaced, rows upserted), `google_analytics_job`, `security_scan_job` (`GET_LOCK`), `email_campaign_job` (recipients claimed), `mail_job` (rows claimed).
+- Overlap: `seo_search_job` (range replaced, rows upserted), `google_analytics_job`, `maintenance_scan_job` (`GET_LOCK`; it took `security_scan_job`'s place), `email_campaign_job` (recipients claimed), `mail_job` (rows claimed).
 - Clock changes: the ERP overdue slot steps by calendar days (`erp_overdue_calendar_slot()`); the cron rows use `UNIX_TIMESTAMP()`, no time zone.
 
 ## What was left?

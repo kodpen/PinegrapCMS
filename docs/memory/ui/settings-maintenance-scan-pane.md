@@ -5,13 +5,13 @@ module: maintenance_scan_pane
 ---
 
 ## Where is it?
-- Category `maintenance_scan` after `maintenance`, heading Running the site; `includes/settings/maintenance_scan.php`, `.save.php` (writes nothing yet), `settings_maintenance_scan.php`, help row `settings_maintenance_scan`. Built in #15403 (plan maintenance-scan, MS2).
+- Category `maintenance_scan` after `maintenance`, heading Running the site; `includes/settings/maintenance_scan.php`, `.save.php` (writes the schedule only), `settings_maintenance_scan.php`, help row `settings_maintenance_scan`. Built in #15403 (plan maintenance-scan, MS2).
 - Drawing: `includes/fn/maintenance_scan_pane.php` (pure above "Disk and database"); `pg_maintenance_scan_view($role)` gives the head, the rows and their closed faces to the pane and to the `api.php` answers. Test `tests/maintenance_scan_pane_test.php`.
 
 ## How is the pane put together?
 - The registry's description is the purpose line. The head (`#pg_mscan_head`): a `.pg-result` (tile amber with problems, teal with none, grey never scanned; title "4 problems found", "No problem found", "Not scanned yet"; line "Last scan … · 26 checks, 6,515 files, 209 records · 22 checks clean", or the phase while running) and the quiet small "Scan now" (`#pg_mscan_now`, off with "Scanning" while a run goes).
 - Under the head, quiet lines: development mode (`pg_security_development_line()`, with findings) and files not judged (`pg_security_files_unjudged_text()`).
-- Rows (`pg_maintenance_scan_fold_order()`): Problems (`pgset-scan`), Tools (`pgset-tools`), Quarantine and ignored (`pgset-scan-kept`). No `card-header` in a row: the row head names it. The Schedule row is MS5's.
+- Rows (`pg_maintenance_scan_fold_order()`): Problems (`pgset-scan`), Tools (`pgset-tools`), Quarantine and ignored (`pgset-scan-kept`), Schedule (`pgset-scan-schedule`, `settings-maintenance-scan-schedule.md`). No `card-header` in a row: the row head names it. The Schedule row is MS5's.
 - `.pg-result` has only its teal frame; the head's state is in its tile.
 
 ## What does the Problems row show?
@@ -22,7 +22,7 @@ module: maintenance_scan_pane
 - Tick boxes, the bar and Fix the selected: `settings-maintenance-scan-fix.md`.
 
 ## How does Scan now work?
-- `api.php` `maintenance_scan_step` (Manager and above, token; `includes/panel/security.php`): `pg_maintenance_scan_run(8)`; a done run calls `pg_cron_ran('security_scan_job')`. The answer carries head, problems, list and faces; the client draws them and asks again at once, every 3 s while busy.
+- `api.php` `maintenance_scan_step` (Manager and above, token; `includes/panel/security.php`): `pg_maintenance_scan_run(8)`, a run by hand: it moves `finished`, which the schedule counts from, and sends no alert. The answer carries head, problems, list and faces; the client draws them and asks again at once, every 3 s while busy.
 - A pane arriving with its button off goes on asking (`pgMaintenanceScanResume()` from `pgInitInjected()`). A failed request toasts `data-pg-scan-failed`.
 - `security_scan_act` answers with the same parts.
 

@@ -42,7 +42,7 @@ define('PG_MAINTENANCE_SCAN_GROUP_NAMED', 4);
  */
 function pg_maintenance_scan_fold_order()
 {
-    return array('scan', 'tools', 'scan-kept');
+    return array('scan', 'tools', 'scan-kept', 'scan-schedule');
 }
 
 /**
@@ -58,6 +58,8 @@ function pg_maintenance_scan_fold_face($key)
             return array('name' => lang('Problems'), 'icon' => 'bi-clipboard2-pulse', 'tone' => 'pg-tone-gray');
         case 'tools':
             return array('name' => lang('Tools'), 'icon' => 'bi-tools', 'tone' => 'pg-tone-gray');
+        case 'scan-schedule':
+            return array('name' => lang('Schedule'), 'icon' => 'bi-calendar-check', 'tone' => 'pg-tone-teal');
         default:
             return array('name' => lang('Quarantine and ignored'), 'icon' => 'bi-archive', 'tone' => 'pg-tone-gray');
     }
@@ -243,9 +245,11 @@ function pg_maintenance_scan_progress(array $state, array $security)
  * @param string $progress pg_maintenance_scan_progress(), '' when idle
  * @param string $when     the last scan's time in words
  * @param array  $security pg_security_scan_state(): its last files and records
+ * @param string $schedule pg_maintenance_scan_schedules(); "By hand only"
+ *                         adds "No scheduled scan" to the line
  * @return array tone, icon, title, line, running
  */
-function pg_maintenance_scan_head_face(array $counts, $finished, $progress, $when, array $security)
+function pg_maintenance_scan_head_face(array $counts, $finished, $progress, $when, array $security, $schedule = 'daily')
 {
     $number = function ($value) {
         return function_exists('pg_format_number') ? pg_format_number((int) $value, 0) : number_format((int) $value);
@@ -270,6 +274,10 @@ function pg_maintenance_scan_head_face(array $counts, $finished, $progress, $whe
         ));
     } else {
         $face['line'] = lang('Run the first scan to see the site\'s state.');
+    }
+
+    if (((string) $progress === '') && ($schedule === 'manual')) {
+        $face['line'] .= ' · ' . lang('No scheduled scan');
     }
 
     $face['running'] = ((string) $progress !== '');
@@ -557,6 +565,98 @@ function pg_maintenance_scan_kept_html(array $kept)
     return pg_security_section_list($kept, false);
 }
 
+/**
+ * The Schedule row's closed line: how often, and that a scheduled scan
+ * reports and fixes nothing. A weekly scan names the weekday and a monthly
+ * one the day of its next run, as the schedule counts from the last scan.
+ *
+ * @param string   $schedule pg_maintenance_scan_schedules()
+ * @param int|null $next     pg_maintenance_scan_next_due(); 0 for at once
+ * @param int      $now
+ * @return string
+ */
+function pg_maintenance_scan_schedule_line($schedule, $next, $now)
+{
+    if ($schedule === 'manual') {
+        return lang('By hand only');
+    }
+
+    $at = ((int) $next > (int) $now) ? (int) $next : (int) $now;
+
+    if ($schedule === 'weekly') {
+        $days = array(1 => lang('Monday'), 2 => lang('Tuesday'), 3 => lang('Wednesday'), 4 => lang('Thursday'), 5 => lang('Friday'), 6 => lang('Saturday'), 7 => lang('Sunday'));
+        $often = lang(array('string' => 'Every week, on {var:1}', 'vars' => $days[(int) date('N', $at)]));
+    } elseif ($schedule === 'monthly') {
+        $often = lang(array('string' => 'Every month, on day {var:1}', 'vars' => (int) date('j', $at)));
+    } else {
+        $often = lang('Every day');
+    }
+
+    return $often . ' · ' . lang('scans and reports, fixes nothing by itself');
+}
+
+/**
+ * The Schedule row's closed face: teal "On" while a schedule runs, amber
+ * "Off" for by hand only.
+ *
+ * @param string   $schedule
+ * @param int|null $next
+ * @param int      $now
+ * @return array line, pill, tone, attention
+ */
+function pg_maintenance_scan_fold_schedule($schedule, $next, $now)
+{
+    $off = ($schedule === 'manual');
+
+    return array(
+        'line'      => pg_maintenance_scan_schedule_line($schedule, $next, $now),
+        'pill'      => $off ? array(lang('Off'), 'pg-tone-amber') : array(lang('On'), 'pg-tone-teal'),
+        'tone'      => $off ? 'pg-tone-amber' : 'pg-tone-teal',
+        'attention' => false,
+    );
+}
+
+/**
+ * The Schedule row opened: the four choices as one segmented control, saved
+ * by the dialog's Save (maintenance_scan_schedule), one help line, and with
+ * the operations alerts off a line that says so and opens them.
+ *
+ * @param string $schedule
+ * @param bool   $alerts_on pg_ops_alerts_enabled()
+ * @return string HTML
+ */
+function pg_maintenance_scan_schedule_html($schedule, $alerts_on)
+{
+    $words = array(
+        'daily'   => lang('Daily'),
+        'weekly'  => lang('Weekly'),
+        'monthly' => lang('Monthly'),
+        'manual'  => lang('By hand only'),
+    );
+    $items = '';
+
+    foreach (pg_maintenance_scan_schedules() as $choice) {
+        $id = 'maintenance_scan_schedule_' . $choice;
+        $items .= '
+                    <label class="pg-seg-item" for="' . $id . '"><input class="visually-hidden" type="radio" name="maintenance_scan_schedule" id="' . $id . '" value="' . $choice . '"' . (($schedule === $choice) ? ' checked="checked"' : '') . '/>' . h($words[$choice]) . '</label>';
+    }
+
+    $off = '';
+
+    if (!$alerts_on) {
+        $off = '
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                    <p class="pg-text-2 mb-0 flex-grow-1">' . h(lang('Alerts are off: nobody is told.')) . '</p>
+                    <button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-settings="maintenance" data-pg-settings-section="pgset-alerts"><i class="bi bi-bell" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Open Operations alerts')) . '</span></button>
+                </div>';
+    }
+
+    return '
+                <div class="pg-seg flex-wrap" role="radiogroup" aria-label="' . h(lang('Schedule')) . '">' . $items . '
+                </div>
+                <p class="pg-text-2 mt-3 mb-0">' . h(lang('A scheduled scan lists what it finds and sends an operations alert. It never fixes anything by itself.')) . '</p>' . $off;
+}
+
 // ── Disk and database ──
 
 /**
@@ -582,7 +682,8 @@ function pg_maintenance_scan_row_now($name)
  * pane and by the answers of api.php that draw it again.
  *
  * @param int $role
- * @return array ready, running, head, problems, list, faces (scan, scan-kept)
+ * @return array ready, running, head, problems, list, schedule, faces (scan,
+ *               scan-kept, scan-schedule)
  */
 function pg_maintenance_scan_view($role)
 {
@@ -611,7 +712,7 @@ function pg_maintenance_scan_view($role)
         $notes[] = pg_security_files_unjudged_text();
     }
 
-    $face = pg_maintenance_scan_head_face($list['counts'], (int) $state['finished'], pg_maintenance_scan_progress($state, $security), $when, $security);
+    $face = pg_maintenance_scan_head_face($list['counts'], (int) $state['finished'], pg_maintenance_scan_progress($state, $security), $when, $security, $state['schedule']);
     $kept = pg_maintenance_scan_kept_rows($rows);
 
     return array(
@@ -623,7 +724,9 @@ function pg_maintenance_scan_view($role)
         'faces'    => array(
             'scan'      => pg_maintenance_scan_fold_problems($list['lines'], (int) $state['finished'] > 0),
             'scan-kept' => pg_maintenance_scan_fold_kept($rows),
+            'scan-schedule' => pg_maintenance_scan_fold_schedule($state['schedule'], pg_maintenance_scan_next_due($state['schedule'], (int) $state['finished']), time()),
         ),
+        'schedule' => pg_maintenance_scan_schedule_html($state['schedule'], function_exists('pg_ops_alerts_enabled') && pg_ops_alerts_enabled()),
     );
 }
 

@@ -525,11 +525,13 @@ function pg_settings_categories()
                 'pgset-scan'      => lang('Problems'),
                 'pgset-tools'     => lang('Tools'),
                 'pgset-scan-kept' => lang('Quarantine and ignored'),
+                'pgset-scan-schedule' => lang('Schedule'),
             ),
             'keywords' => array(
                 'pgset-scan'      => pg_settings_keywords(lang('maintenance scan, scan, problem, problems, security scan, malware, web shell, finding, planted file, php2shell')),
                 'pgset-tools'     => pg_settings_keywords(lang('tools, cache, clear cache, purge, database, table scan, check tables, certificate, ca bundle, cacert, clean up, disk usage, fix, permissions, web server rules')),
                 'pgset-scan-kept' => pg_settings_keywords(lang('quarantine, ignored, restore, reopen, security finding')),
+                'pgset-scan-schedule' => pg_settings_keywords(lang('schedule, daily, weekly, monthly, by hand, scheduled scan, alert')),
             ),
         ),
 

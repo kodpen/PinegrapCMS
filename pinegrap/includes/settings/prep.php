@@ -1813,18 +1813,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $perf_monitor_checked           = ($perf_monitor_setting == 1) ? ' checked="checked"' : '';
 
 
-    // The job names saved in job_dispatch; the Scheduled jobs card draws a
-    // row per catalogue job from them (includes/fn/maintenance_cron_list.php).
-    $job_dispatch_selection = array();
-
-    foreach (explode(',', $job_dispatch) as $job_dispatch_name) {
-
-        $job_dispatch_name = trim($job_dispatch_name);
-
-        if ($job_dispatch_name !== '') {
-            $job_dispatch_selection[] = $job_dispatch_name;
-        }
-    }
+    // The job names saved in job_dispatch, a renamed job by its new name; the
+    // Scheduled jobs card draws a row per catalogue job from them
+    // (includes/fn/maintenance_cron_list.php).
+    $job_dispatch_selection = pg_cron_dispatch_names(true, $job_dispatch);
 
     $waf_enabled_checked            = ($waf_enabled == 1) ? ' checked="checked"' : '';
     $waf_signature_scan_checked     = ($waf_signature_scan == 1) ? ' checked="checked"' : '';

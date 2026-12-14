@@ -77,8 +77,8 @@ function pg_maintenance_cron_job_line($name)
             return lang('Renders each page and checks its headings, image texts and links.');
         case 'seo_a11y_job':
             return lang('Builds the accessibility report of the site\'s pages.');
-        case 'security_scan_job':
-            return lang('Walks the site\'s files for Security Scan.');
+        case 'maintenance_scan_job':
+            return lang('Runs the maintenance scan on its schedule and reports what it finds; it fixes nothing.');
         case 'auto_backup':
             return lang('Writes a backup of the files and the database.');
         case 'waf_ranges_job':

@@ -73,17 +73,19 @@ function test_development_mode_every_reader_asks_it()
 	pg_assert_true(strpos($init, 'db_connect();') < strpos($init, "define('ENVIRONMENT_SUFFIX'"), 'init.php: the suffix after the connection');
 }
 
-// The alert pass: integrity and security_finding are quiet while the mode is
-// on, every alert speaks while it is off, and every other alert stays on.
+// The alert pass: integrity, security_finding and maintenance_scan are quiet
+// while the mode is on, every alert speaks while it is off, and every other alert stays on.
 function test_development_mode_alert_pass()
 {
 	pg_assert_true(pg_ops_alert_silenced('security_finding', true), 'the scan, mode on');
 	pg_assert_true(pg_ops_alert_silenced('integrity', true), 'the integrity check, mode on');
 	pg_assert_false(pg_ops_alert_silenced('security_finding', false), 'the scan, mode off');
 	pg_assert_false(pg_ops_alert_silenced('integrity', false), 'the integrity check, mode off');
+	pg_assert_true(pg_ops_alert_silenced('maintenance_scan', true), 'the maintenance scan, mode on');
+	pg_assert_false(pg_ops_alert_silenced('maintenance_scan', false), 'the maintenance scan, mode off');
 
 	foreach (array_keys(pg_ops_alert_codes()) as $code) {
-		if (!in_array($code, array('integrity', 'security_finding'), true)) {
+		if (!in_array($code, array('integrity', 'security_finding', 'maintenance_scan'), true)) {
 			pg_assert_false(pg_ops_alert_silenced($code, true), $code . ' stays in development mode');
 		}
 	}

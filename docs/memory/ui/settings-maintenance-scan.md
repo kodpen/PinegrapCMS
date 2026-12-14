@@ -5,7 +5,7 @@ module: maintenance_scan
 ---
 
 ## What is it?
-- `includes/fn/maintenance_scan.php`: one list of what maintenance finds wrong, built in the maintenance-scan plan's MS1. The pane that draws it: `settings-maintenance-scan-pane.md` (#15403). Test: `tests/maintenance_scan_test.php`.
+- `includes/fn/maintenance_scan.php`: one list of what maintenance finds wrong (plan maintenance-scan, MS1). The pane that draws it: `settings-maintenance-scan-pane.md` (#15403). Test: `tests/maintenance_scan_test.php`.
 - Binding rule: `plans/maintenance-scan-problem-rule.md` until the close-out moves it here; decisions `workflow/decisions-made-product-228.md`, `-229.md`.
 
 ## What is a problem line?
@@ -25,8 +25,8 @@ module: maintenance_scan
 - `pg_maintenance_scan_run($budget)`: `GET_LOCK('pg_maintenance_scan', 0)`, a second caller answers busy. Phases `checks` (`pg_system_status_forget()`, then `get_system_status_checks()`), `tools` (`pg_maintenance_tools_facts()` built from the same checks, kept in the state's `work`), `security` (`pg_security_scan_run()` with what is left of the budget; its own lock and cursor), `done`.
 - A call cut short keeps its phase (`pg_maintenance_scan_begin()`); the next call goes on there.
 - At done: the lines that are not findings, the counts (lines after the merge, by severity, checks read, checks clean), `finished`, and `found_at` kept per id from the run before (an id not seen again is dropped). Findings are read live by `pg_maintenance_scan_list($role)`, never copied into the row.
-- It calls no fix, deletes nothing, sends nothing; the alert of a scheduled scan is MS5's.
+- It calls no fix and deletes nothing. A scheduled run may send the alert `maintenance_scan` (`settings-maintenance-scan-schedule.md`).
 
 ## Where is the state?
-- `config_text` row `maintenance_scan` (`PG_MAINTENANCE_SCAN_STATE`), JSON: `schedule` (daily, weekly, monthly, manual; default daily), `started`, `phase`, `finished`, `counts`, `lines`, `found_at`, `work`. Shape and defaults: `pg_maintenance_scan_state()`.
+- `config_text` row `maintenance_scan` (`PG_MAINTENANCE_SCAN_STATE`), JSON: `schedule` (daily, weekly, monthly, manual; default daily), `started`, `phase`, `finished`, `counts`, `lines`, `found_at`, `work`, `told`; `pg_maintenance_scan_state()`.
 - `pg_config_text()` caches a request: use the state the run returns; `pg_maintenance_scan_list($role, $state)` takes it, and the pane reads the rows fresh (`pg_maintenance_scan_row_now()`).

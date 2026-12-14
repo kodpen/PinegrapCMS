@@ -7072,6 +7072,8 @@
     "saved-posts": "kaydedilen-gonderiler",
     "saved. The design still needs saving to keep this address.": "kaydedildi. Bu adresin kalıcı olması için tasarımı da kaydedin.",
     "say-hi": "merhaba-de",
+    "scans and reports, fixes nothing by itself": "tarar ve bildirir, kendiliğinden hiçbir şeyi düzeltmez",
+    "schedule, daily, weekly, monthly, by hand, scheduled scan, alert": "schedule, daily, weekly, monthly, by hand, scheduled scan, alert, zamanlama, günlük, haftalık, aylık, elle, zamanlanmış tarama, uyarı",
     "schedule, release day, new episode, weekly": "yayın takvimi, yayın günü, yeni bölüm, haftalık",
     "schedule, times, week, calendar, when": "program, saatler, hafta, takvim, ne zaman",
     "schedule_time must be a time in HH:MM form (24-hour clock).": "schedule_time, SS:DD biçiminde (24 saat) bir saat olmalıdır.",
