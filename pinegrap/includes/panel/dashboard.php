@@ -766,7 +766,9 @@ function pg_panel_ask_assistant_open($request, $action)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
 
-    // The record the screen named, as its kind and id: nothing else of the
-    // screen is sent (pg_panel_ask_subject_of() refuses any other shape).
-    respond(pg_panel_ask_open($user, $request['kind'] ?? '', $request['id'] ?? 0));
+    // The record the screen named, as its kind and id, or the list or report
+    // it shows, as its source: nothing else of the screen is sent
+    // (pg_panel_ask_subject_of() and pg_panel_ask_view_source_of() refuse any
+    // other shape).
+    respond(pg_panel_ask_open($user, $request['kind'] ?? '', $request['id'] ?? 0, $request['view'] ?? ''));
 }

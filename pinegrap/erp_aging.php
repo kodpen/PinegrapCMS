@@ -103,6 +103,13 @@ $output_fx_note = erp_fx_enabled()
     ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Foreign-currency documents are counted at the rate they were booked at.') . '</p>'
     : '';
 
+// The report named to the assistant: its side and the day it is read on.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_view(lang('Aging report'), array(
+    lang('Direction') => $direction_titles[$direction],
+    lang('Date')      => pg_panel_ask_view_dates($as_of, $as_of),
+));
+
 echo
 pg_page_shell(array(
         'title' => lang('Aging report'),

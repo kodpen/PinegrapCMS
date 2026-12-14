@@ -140,10 +140,28 @@
 
     // A record a talk was last about, as "kind:id" (the drawer's chip).
     var SUBJECT = /^[a-z_]{1,32}:[1-9][0-9]{0,9}$/;
+    // The hash of the list or report line a talk last carried.
+    var VIEW = /^[0-9a-f]{8}$/;
+
+    // A short hash of a screen's line (32-bit FNV-1a, eight hex digits): the
+    // kept talk remembers which line it carried without keeping its words.
+    // Pure.
+    function talkHash(text) {
+        var hash = 0x811c9dc5;
+        text = String(text || "");
+
+        for (var i = 0; i < text.length; i++) {
+            hash ^= text.charCodeAt(i);
+            hash = Math.imul(hash, 0x01000193) >>> 0;
+        }
+
+        return ("0000000" + hash.toString(16)).slice(-8);
+    }
 
     // What the browser keeps of a talk: the assistant, its channel and the
     // chain's ids and times, never a message's text; the record it was last
-    // about only when there is one (kind and id, no label). Pure.
+    // about only when there is one (kind and id, no label), and the hash of
+    // the list or report line it last carried. Pure.
     function talkPack(talk) {
         var kept = {
             key: talk.key,
@@ -158,6 +176,10 @@
 
         if (talk.subject && SUBJECT.test(talk.subject)) {
             kept.subject = talk.subject;
+        }
+
+        if (talk.view && VIEW.test(talk.view)) {
+            kept.view = talk.view;
         }
 
         return kept;
@@ -201,7 +223,8 @@
                 sent: positive(kept.sent) ? kept.sent : 0,
                 ai: !!kept.ai,
                 agent: !!kept.agent,
-                subject: ((typeof kept.subject === "string") && SUBJECT.test(kept.subject)) ? kept.subject : ""
+                subject: ((typeof kept.subject === "string") && SUBJECT.test(kept.subject)) ? kept.subject : "",
+                view: ((typeof kept.view === "string") && VIEW.test(kept.view)) ? kept.view : ""
             }
         };
     }
@@ -234,13 +257,20 @@
     }
 
     // The person's own line as they wrote it: the tag that asked the
-    // assistant comes off, and the record's tag the drawer put after it.
+    // assistant comes off, the record's tag the drawer put after it, and the
+    // screen's line in brackets at its end when it is this screen's (tail).
     // Pure.
-    function talkOwnText(raw, prefix) {
+    function talkOwnText(raw, prefix, tail) {
         raw = String(raw || "");
 
         if (prefix && (raw.indexOf(prefix) === 0)) {
             raw = raw.slice(prefix.length).replace(/^\s*<#[a-z_]{1,32}:[0-9]{1,10}>/, "");
+
+            var end = tail ? " (" + tail + ")" : "";
+
+            if (end && (raw.length > end.length) && (raw.slice(-end.length) === end)) {
+                raw = raw.slice(0, -end.length);
+            }
         }
 
         return raw.replace(/\s+/g, " ").trim();
@@ -284,7 +314,10 @@
     // and its note go; lines, how many kept lines a reload shows; look, the
     // panel look's field and buttons. data.about (the drawer's, from
     // pg_panel_ask_about()) is the record the screen named: a chip above
-    // the field shows it, and the next line carries its tag once. Returns
+    // the field shows it, and the next line carries its tag once. data.view
+    // (pg_panel_ask_view_about(), with the button's line) is the list or
+    // report the screen shows: the chip and the line under it, and the next
+    // line ends with that line in brackets. Returns
     // pause() and resume(), or null when no talk is drawn: paused, nothing
     // is polled; resumed, the kept talk is read again.
     function mount(body, data, hub, opts) {
@@ -350,14 +383,23 @@
 
         // The record the screen named: its chip above the field, a quiet
         // line under the note. Only its tag ever goes with a line.
-        var subject = (data.about && data.about.tag && SUBJECT.test(data.about.kind + ":" + data.about.id)) ? data.about : null;
-        var subjectKey = subject ? (subject.kind + ":" + subject.id) : "";
+        var record = (data.about && data.about.tag && SUBJECT.test(data.about.kind + ":" + data.about.id)) ? data.about : null;
+        // Or the list or report it shows: the chip, and under it the line
+        // that goes in brackets after the person's words.
+        var view = (!record && data.view && (typeof data.view.line === "string") && data.view.line && data.view.text) ? data.view : null;
+        var subject = record || view;
+        var subjectKey = record ? (record.kind + ":" + record.id) : (view ? talkHash(view.line) : "");
+        // What a line carries while the chip shows, beside the words.
+        var subjectCost = record ? record.tag.length + 1 : (view ? view.line.length + 3 : 0);
         var chip = null;
         var chipNote = null;
+        var viewLine = null;
         // Taken off with its Remove button, until the screen is left.
         var removed = false;
-        // The record the talk on show (or being read back) was last about.
+        // The record the talk on show (or being read back) was last about,
+        // and the hash of the screen's line it last carried.
         var lastSubject = "";
+        var lastView = "";
 
         if (subject) {
             chip = el("div", "pg-ask-about");
@@ -380,8 +422,14 @@
             chip.appendChild(drop);
             chip.hidden = true;
             foot.appendChild(chip);
-            chipNote = el("p", "pg-text-meta pg-ask-about-note", subject.note);
-            chipNote.hidden = true;
+            if (record) {
+                chipNote = el("p", "pg-text-meta pg-ask-about-note", record.note);
+                chipNote.hidden = true;
+            } else {
+                viewLine = el("p", "pg-text-meta pg-ask-view-line", view.line);
+                viewLine.hidden = true;
+                foot.appendChild(viewLine);
+            }
         }
 
         foot.appendChild(ui.form);
@@ -404,15 +452,17 @@
         }
 
         // The chip shows while the screen's record is not the one the talk
-        // was last about and the person has not removed it.
+        // was last about (or its line not the one the talk last carried) and
+        // the person has not removed it.
         function subjectOn() {
-            return !!subject && !removed && (lastSubject !== subjectKey);
+            return !!subject && !removed && ((record ? lastSubject : lastView) !== subjectKey);
         }
 
-        // The field's limit: the assistant's, less the record's tag and its
-        // space while the chip shows.
+        // The field's limit: the assistant's, less what the line carries
+        // while the chip shows (the record's tag and a space, or the
+        // screen's line in brackets).
         function fieldMax(option) {
-            return Math.max(0, option.max - (subjectOn() ? subject.tag.length + 1 : 0));
+            return Math.max(0, option.max - (subjectOn() ? subjectCost : 0));
         }
 
         function subjectDraw() {
@@ -421,7 +471,7 @@
             }
             var on = subjectOn();
             chip.hidden = !on;
-            chipNote.hidden = !on;
+            (chipNote || viewLine).hidden = !on;
             ui.input.maxLength = fieldMax(chosen());
         }
 
@@ -448,6 +498,7 @@
             storeWrite(part.store, talk ? talkPack(talk) : null);
             fresh.hidden = !talk;
             lastSubject = talk ? (talk.subject || "") : "";
+            lastView = talk ? (talk.view || "") : "";
             subjectDraw();
         }
 
@@ -536,6 +587,7 @@
             talk = null;
             about = null;
             lastSubject = "";
+            lastView = "";
             if (timer) {
                 window.clearTimeout(timer);
                 timer = 0;
@@ -587,10 +639,12 @@
             // While the talk is read back, the chip already follows what it
             // was last about; a talk that cannot be read forgets it.
             lastSubject = found.talk.subject;
+            lastView = found.talk.view;
             function unread() {
                 storeWrite(part.store, null);
                 if (!talk) {
                     lastSubject = "";
+                    lastView = "";
                     subjectDraw();
                 }
             }
@@ -644,7 +698,7 @@
                 about = aboutKept ? option : null;
 
                 chain.messages.slice(-lines).forEach(function (message) {
-                    var text = message.mine ? (talkOwnText(message.raw, option.prefix) || plain(message.html)) : plain(message.html);
+                    var text = message.mine ? (talkOwnText(message.raw, option.prefix, view ? view.line : "") || plain(message.html)) : plain(message.html);
 
                     if (text) {
                         line(message.mine ? part.you : ((message.sender && message.sender.name) || ""), text, message.mine, message.mine ? "" : messageUrl(talk.channel_id, message.id));
@@ -707,9 +761,10 @@
             }
 
             // While the chip shows, the line carries the record's tag once,
-            // after the assistant's and before the person's words.
+            // after the assistant's and before the person's words; or the
+            // screen's line in brackets after them.
             var carry = subjectOn();
-            var request = {action: "ws_send", channel_id: option.channel_id, body: option.prefix + (carry ? subject.tag + " " : "") + text};
+            var request = {action: "ws_send", channel_id: option.channel_id, body: option.prefix + ((carry && record) ? record.tag + " " : "") + text + ((carry && view) ? " (" + view.line + ")" : "")};
 
             if (talk) {
                 request.parent_id = talk.root;
@@ -734,8 +789,11 @@
                 talk.waiting = true;
                 talk.ai = talk.ai || !!sent.ai;
                 talk.agent = talk.agent || !!sent.agent;
-                if (carry) {
+                if (carry && record) {
                     talk.subject = subjectKey;
+                }
+                if (carry && view) {
+                    talk.view = subjectKey;
                 }
                 ui.input.value = "";
                 line(part.you, text, true, "");
@@ -786,6 +844,7 @@
         unpack: talkUnpack,
         chain: talkChain,
         ownText: talkOwnText,
+        hash: talkHash,
         keep: CHAT_KEEP,
         lines: CHAT_LINES,
         wait: CHAT_WAIT

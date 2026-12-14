@@ -6038,6 +6038,15 @@ body.toolbar {
 #ask_assistant .pg-ask-about-note {
   margin: 0;
 }
+/* A list or report screen (pg_panel_ask_view()): the same chip, and under it
+   the whole line that goes in brackets after the person's words, wrapped. */
+#ask_assistant .pg-ask-view-line[hidden] {
+  display: none;
+}
+#ask_assistant .pg-ask-view-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 /* Below sm the bar is full (ui/panel-top-bar-phone.md): the button gives
    way, as the quick note does, and the account menu's item opens the drawer. */
 @media (max-width: 575.98px) {

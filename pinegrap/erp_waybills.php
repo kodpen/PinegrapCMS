@@ -159,6 +159,10 @@ $list = pg_list_table_printed(array(
     'rows' => $list_rows,
 ));
 
+// The list named to the assistant, with its status.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_view(lang('Delivery Notes'), array(lang('Status') => (string) ($filter_names[$filter] ?? '')));
+
 echo
 pg_page_shell([
         'title' => lang('Delivery Notes'),

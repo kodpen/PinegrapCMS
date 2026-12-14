@@ -68,6 +68,10 @@ if (isset($_POST['submit_delete']) || isset($_POST['submit_clear'])) {
     go($log_url);
 }
 
+// The list named to the assistant; it has no filter.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_view(lang('404 Log'));
+
 $shell = array(
     'title'               => lang('404 Log'),
     'extra classes'       => 'page pg-measure-list',

@@ -306,7 +306,7 @@ function test_panel_ask_only_the_tag_leaves_the_screen()
 		$body = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 		preg_match_all('/\$request\[\'([a-z_]+)\'\]/', $body, $keys);
-		pg_assert_same(array(), array_values(array_diff(array_unique($keys[1]), array('kind', 'id'))), $name . ' reads only the kind and the id of the request');
+		pg_assert_same(array(), array_values(array_diff(array_unique($keys[1]), array('kind', 'id', 'view'))), $name . ' reads only the kind, the id and the screen\'s source of the request');
 		pg_assert_same(0, preg_match('/\$_(GET|POST|REQUEST|SERVER|COOKIE)\b/', $body), $name . ' reads nothing else of the request');
 	}
 
@@ -315,13 +315,13 @@ function test_panel_ask_only_the_tag_leaves_the_screen()
 	$drawer = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_drawer.js');
 
 	preg_match_all('/request\.([a-z_]+) =/', $drawer, $keys);
-	pg_assert_same(array('kind', 'id'), array_values(array_unique($keys[1])), 'the request carries the kind and the id');
+	pg_assert_same(array('kind', 'id', 'view'), array_values(array_unique($keys[1])), 'the request carries the kind and the id, or the screen\'s source');
 	pg_assert_same(0, preg_match('/\.value\b|FormData|serialize|document\.forms|location\.|innerHTML|outerHTML|innerText|querySelectorAll/', $drawer), 'the drawer script reads no field, form, address or markup of the screen');
 
 	// The talk sends the person's words and, while the chip shows, the tag.
 	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
 
-	pg_assert_contains('body: option.prefix + (carry ? subject.tag + " " : "") + text}', $talk, 'the assistant\'s tag, the record\'s tag once, the words');
+	pg_assert_contains('body: option.prefix + ((carry && record) ? record.tag + " " : "") + text + ((carry && view) ? " (" + view.line + ")" : "")}', $talk, 'the assistant\'s tag, the record\'s tag once, the words, or the screen\'s line in brackets');
 	pg_assert_same(0, preg_match('/document\.forms|location\.search|FormData|serialize/', $talk), 'the talk reads nothing of the screen');
 }
 
@@ -375,7 +375,227 @@ JS
 	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
 
 	pg_assert_contains("fresh.addEventListener(\"click\", function () {\n            removed = false;\n            forget();", $talk, '"New chat" forgets the record: the chip is back');
-	pg_assert_contains("if (carry) {\n                    talk.subject = subjectKey;\n                }", $talk, 'a line that carried the tag makes the talk about the record');
-	pg_assert_contains('return Math.max(0, option.max - (subjectOn() ? subject.tag.length + 1 : 0));', $talk, 'the field\'s limit is lessened by the tag');
-	pg_assert_contains('var subject = (data.about && data.about.tag', $talk, 'only the drawer\'s answer carries a record; the card\'s has none');
+	pg_assert_contains("if (carry && record) {\n                    talk.subject = subjectKey;\n                }", $talk, 'a line that carried the tag makes the talk about the record');
+	pg_assert_contains('return Math.max(0, option.max - (subjectOn() ? subjectCost : 0));', $talk, 'the field\'s limit is lessened by what the line carries');
+	pg_assert_contains('var subjectCost = record ? record.tag.length + 1 : (view ? view.line.length + 3 : 0);', $talk, 'the tag and its space, or the line and its brackets');
+	pg_assert_contains('var record = (data.about && data.about.tag', $talk, 'only the drawer\'s answer carries a record; the card\'s has none');
+}
+
+/**
+ * The record kinds no list screen names, each with why.
+ */
+function panel_ask_test_list_kinds_left_out()
+{
+	return array(
+		'file'           => 'no screen of its own in the panel',
+		'product_group'  => 'view_product_groups.php is the folder tree of view_folders.php, not a list of groups',
+		'cart_quote'     => 'its screen view_cart_quotes.php shows one cart\'s quotes and names that record',
+		'receipt'        => 'no list screen of its own: receipts stand on the account\'s and the till\'s screens',
+		'edoc'           => 'the e-document inbox is the provider\'s mailbox, read live; search_records reads stored documents only',
+		'calendar_event' => 'the calendar screen draws a month, not a list; its events are read by date with search_records',
+	);
+}
+
+/**
+ * The reports of ws_report_ai_catalogue() no screen names, each with why.
+ */
+function panel_ask_test_reports_left_out()
+{
+	return array(
+		'traffic'       => 'a section of the Visitors overview, which names the visitors report under the same right',
+		'top_content'   => 'a section of the Visitors overview (Content)',
+		'page_clicks'   => 'a section of the Visitors overview (Clicks and scrolling)',
+		'lead_sources'  => 'a section of the Visitors overview (Sources)',
+		'cart_recovery' => 'a section of the Visitors overview (Recovered carts)',
+		'vitals'        => 'a section of the Visitors overview (Page Speed)',
+		'delivery'      => 'no screen draws the whole report: the carrier scorecard and the problems list are parts of it',
+		'customer_value' => 'the Customers Report\'s parts and stages change what it shows and are not yet named in words',
+		'cash_flow'     => 'erp_cashflow.php draws two screens (the forecast and the flow) from one file; left for a step that names each',
+		'seo_issues'    => 'the SEO findings sit on each page\'s and product\'s screen, not on one list',
+	);
+}
+
+// The text of the screen's pg_panel_ask_view(...) call, '' for none.
+function panel_ask_test_view_call($source)
+{
+	$at = strpos($source, 'pg_panel_ask_view(');
+
+	if ($at === false) {
+		return '';
+	}
+
+	$depth = 0;
+
+	for ($i = $at + strlen('pg_panel_ask_view'), $n = strlen($source); $i < $n; $i++) {
+		if ($source[$i] === '(') {
+			$depth++;
+		} elseif ($source[$i] === ')' && --$depth === 0) {
+			return substr($source, $at, $i - $at + 1);
+		}
+	}
+
+	return '';
+}
+
+function test_panel_ask_view_line()
+{
+	pg_assert_same('Orders · Status: Unpaid · Period: This month', pg_panel_ask_view_line('Orders', array('Status' => 'Unpaid', 'Period' => 'This month')), 'the name, then each filter as label and value');
+	pg_assert_same('Orders', pg_panel_ask_view_line('Orders', array('Status' => '', 'Type' => null, 'Period' => '  ')), 'a filter left at "all" is left out');
+	pg_assert_same('Orders · Status: Not paid', pg_panel_ask_view_line(" Orders\n", array("Status\t" => "<b>Not</b>\n  paid")), 'one line of plain words');
+	pg_assert_same('Siparişler · Durum: Ödenmedi', pg_panel_ask_view_line('Siparişler', array('Durum' => 'Ödenmedi')), 'in the person\'s language');
+	pg_assert_same('', pg_panel_ask_view_line('', array('Status' => 'Unpaid')), 'no name, no line');
+	pg_assert_same('', pg_panel_ask_view_line(array('Orders'), array()), 'nor a name sent as a list');
+
+	$long = pg_panel_ask_view_line('Products', array('Group' => str_repeat('ü', 400)));
+	pg_assert_same(300, mb_strlen($long, 'UTF-8'), 'at most 300 characters');
+	pg_assert_same('…', mb_substr($long, -1, 1, 'UTF-8'), 'cut with an ellipsis');
+}
+
+function test_panel_ask_view_on_the_button()
+{
+	pg_panel_ask_subject('task', 3);
+	pg_panel_ask_view('View Orders', array('Status' => 'Complete', 'Order Type' => 'Online'), 'view_orders.php');
+	pg_assert_contains('aria-haspopup="dialog" data-pg-ask-view="View Orders · Status: Complete · Order Type: Online" data-pg-ask-source="order">', pg_panel_ask_button(), 'the line and the source on the button');
+
+	pg_panel_ask_view('View Orders', array('Status' => '<script>'), 'view_orders.php');
+	pg_assert_same(false, strpos(pg_panel_ask_button(), '<script>'), 'escaped');
+
+	pg_panel_ask_subject('order', 1042);
+	pg_assert_contains('data-pg-ask-kind="order" data-pg-ask-id="1042">', pg_panel_ask_button(), 'a screen that names a record');
+	pg_assert_same(false, strpos(pg_panel_ask_button(), 'data-pg-ask-view'), 'names no view');
+	pg_panel_ask_subject('task', 3);
+
+	pg_panel_ask_view('Settings', array(), 'settings.php');
+	pg_assert_same(null, pg_panel_ask_view_named(), 'a screen no tool reads names nothing');
+	pg_assert_same(false, strpos(pg_panel_ask_button(), 'data-pg-ask-'), 'and puts nothing on the button');
+
+	pg_assert_same('', pg_panel_ask_view_source_of('report:settings'), 'an unknown source');
+	pg_assert_same('', pg_panel_ask_view_source_of(array('order')), 'nor a list');
+	pg_assert_same('report:sales', pg_panel_ask_view_source_of('report:sales'), 'a source of a screen');
+}
+
+function test_panel_ask_view_every_screen_maps_to_a_tool()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+
+	$types = ws_ref_types(panel_ask_test_viewer());
+	$catalogue = ws_report_ai_catalogue();
+	$screens = pg_panel_ask_view_screens();
+	$named = array();
+
+	foreach ($screens as $screen => $source) {
+		if (strpos($source, 'report:') === 0) {
+			pg_assert_true(isset($catalogue[substr($source, 7)]), $screen . ': ' . $source . ' is a report read_report reads');
+		} else {
+			pg_assert_true(!empty($types[$source]['record']), $screen . ': ' . $source . ' is a record kind search_records looks for');
+		}
+		$named[$source] = true;
+
+		$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$call = panel_ask_test_view_call($file);
+		$at = strpos($file, 'pg_panel_ask_view(');
+
+		pg_assert_true($call !== '', $screen . ' names its view');
+		pg_assert_true($at === false || (strpos($file, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');") !== false && strpos($file, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');") < $at), $screen . ' loads the module first');
+		pg_assert_true($at === false || strpos($file, 'pg_page_shell(', $at) !== false, $screen . ' names it before the header is printed');
+
+		// A search text typed into the list is never a filter, nor anything
+		// of the address bar's query read in the call.
+		pg_assert_same(0, preg_match('/\$\w*(search|query|keyword)|\[\'(search|query|q|keyword)\'\]|\$_(GET|POST|REQUEST|COOKIE)/i', $call), $screen . ': no search text and no raw request in the line');
+	}
+
+	foreach ($types as $kind => $type) {
+		if (empty($type['record'])) {
+			continue;
+		}
+		pg_assert_true(isset($named[$kind]) !== isset(panel_ask_test_list_kinds_left_out()[$kind]), $kind . ': named by a list screen or left out with its reason, not both');
+	}
+
+	foreach ($catalogue as $key => $report) {
+		pg_assert_true(isset($named['report:' . $key]) !== isset(panel_ask_test_reports_left_out()[$key]), $key . ': named by a report screen or left out with its reason, not both');
+	}
+}
+
+function test_panel_ask_view_about_only_what_the_person_may_read()
+{
+	$types = ws_ref_types(panel_ask_test_viewer());
+	$list = pg_panel_ask_view_about('order', $types, array(), false);
+
+	pg_assert_same(array('text' => 'About: this list', 'icon' => 'bi-list-ul', 'remove' => 'Remove'), $list, 'a list');
+	pg_assert_same(null, pg_panel_ask_view_about('order', ws_ref_types(panel_ask_test_viewer(false)), array(), false), 'no store right, no chip');
+
+	$report = pg_panel_ask_view_about('report:sales', $types, array('orders:read'), false);
+
+	pg_assert_same('About: this report', $report['text'] ?? null, 'a report');
+	pg_assert_same('bi-bar-chart', $report['icon'] ?? null, 'its icon');
+	pg_assert_same(null, pg_panel_ask_view_about('report:visitors', $types, array('orders:read'), false), 'a report the person may not open names nothing');
+	pg_assert_same(null, pg_panel_ask_view_about('report:vat', $types, array('erp:read'), false), 'nor an ERP report while the ERP is off');
+	pg_assert_same('About: this report', pg_panel_ask_view_about('report:vat', $types, array('erp:read'), true)['text'] ?? null, 'it is, while it runs');
+	pg_assert_same(null, pg_panel_ask_view_about('report:cash_flow', $types, array('erp:read'), true), 'the cash flow asks the cash right');
+	pg_assert_same(null, pg_panel_ask_view_about('settings', $types, array('orders:read'), true), 'an unknown source');
+
+	$open = new ReflectionFunction('pg_panel_ask_open');
+	$lines = file($open->getFileName());
+	$body = implode('', array_slice($lines, $open->getStartLine() - 1, $open->getEndLine() - $open->getStartLine() + 1));
+
+	pg_assert_contains('} elseif (!$pair && !empty($chat[\'options\']) && pg_panel_ask_view_source_of($source)) {', $body, 'a view only where no record is named and somebody can be asked');
+	pg_assert_contains('pg_panel_ask_view_about($source, ws_ref_types($viewer), pg_panel_ask_owner_scopes($user), pg_panel_ask_erp_on())', $body, 'with the asker\'s rights, as read_report checks them');
+}
+
+function test_panel_ask_talk_remembers_the_view()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgaskview');
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js') . <<<'JS'
+
+var T = window.pgAskTalk;
+var options = [{key: 'ai', channel_id: 3, prefix: '@ai '}];
+var now = 1800000000000;
+var base = {key: 'ai', channel_id: 3, root: 40, ids: [40], at: now - 1000, sent: now - 1000};
+var line = 'View Orders · Status: Complete';
+var hash = T.hash(line);
+process.stdout.write(JSON.stringify({
+  hash: hash,
+  same: T.hash(line) === hash,
+  other: T.hash(line + ' · Order Type: Online') !== hash,
+  kept: T.pack(Object.assign({view: hash}, base)).view,
+  back: T.unpack(JSON.parse(JSON.stringify(T.pack(Object.assign({view: hash}, base)))), now, options).talk.view,
+  plain: Object.keys(T.pack(base)).indexOf('view'),
+  junk: T.unpack(Object.assign({view: 'View Orders'}, base), now, options).talk.view,
+  own: [T.ownText('@ai How many? (' + line + ')', '@ai ', line), T.ownText('@ai How many? (Products)', '@ai ', line), T.ownText('@ai (' + line + ')', '@ai ', line)]
+}));
+JS
+	);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	$result = json_decode(implode("\n", $out), true);
+
+	pg_assert_same(1, preg_match('/^[0-9a-f]{8}$/', (string) $result['hash']), 'a hash of eight hex digits');
+	pg_assert_true($result['same'] && $result['other'], 'the same line, the same hash; another line, another');
+	pg_assert_same($result['hash'], $result['kept'], 'the kept talk remembers the line\'s hash, never its words');
+	pg_assert_same($result['hash'], $result['back'], 'and reads it back');
+	pg_assert_same(-1, $result['plain'], 'a talk that carried no line keeps the card\'s shape');
+	pg_assert_same('', $result['junk'], 'words are no hash');
+	pg_assert_same(array('How many?', 'How many? (Products)', '(' . 'View Orders · Status: Complete' . ')'), $result['own'], 'this screen\'s line comes off a restored line; another screen\'s stays as sent');
+
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
+
+	pg_assert_contains("if (carry && view) {\n                    talk.view = subjectKey;\n                }", $talk, 'a line that carried the screen\'s line remembers its hash');
+	pg_assert_contains('return !!subject && !removed && ((record ? lastSubject : lastView) !== subjectKey);', $talk, 'the chip comes back only when the screen\'s line changes');
+	pg_assert_contains('var view = (!record && data.view', $talk, 'a screen that names a record names no view');
 }

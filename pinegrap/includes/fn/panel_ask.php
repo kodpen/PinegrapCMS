@@ -317,7 +317,8 @@ function pg_panel_ask_agents()
  * The top bar's button, a navbar-nav list printed just before the bell's.
  * Below 576 px it is hidden (backend.src.css) and the account menu's item
  * (pg_panel_ask_menu_row()) opens the same drawer. It carries the record the
- * screen named (pg_panel_ask_subject()), which the drawer script reads.
+ * screen named (pg_panel_ask_subject()), or else the list or report it shows
+ * (pg_panel_ask_view()), which the drawer script reads.
  *
  * @return string HTML
  */
@@ -328,7 +329,7 @@ function pg_panel_ask_button()
     return '
                 <ul class="navbar-nav pg-ask-nav">
                     <li class="nav-item no-popover" title="' . $label . '">
-                        <button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" data-bs-toggle="drawer" data-bs-target="#ask_assistant" aria-controls="ask_assistant" aria-haspopup="dialog"' . pg_panel_ask_subject_attributes(pg_panel_ask_subject_pair()) . '>
+                        <button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" data-bs-toggle="drawer" data-bs-target="#ask_assistant" aria-controls="ask_assistant" aria-haspopup="dialog"' . pg_panel_ask_screen_attributes() . '>
                             <span class="visually-hidden">' . $label . '</span>
                             <span class="bi bi-stars" aria-hidden="true"></span>
                         </button>
@@ -386,12 +387,18 @@ function pg_panel_ask_drawer()
  * not at all when the person may not open it. Nothing is asked about a
  * record while there is nobody to ask.
  *
- * @param array  $user validate_user()
- * @param string $kind the record's kind (data-pg-ask-kind), '' for none
- * @param int    $id   its id (data-pg-ask-id)
+ * A list or report screen comes as its source alone (data-pg-ask-source):
+ * answered as view, with the chip's words, only when the person may read
+ * that kind or open that report (pg_panel_ask_view_about()). The line itself
+ * stays on the button the server drew.
+ *
+ * @param array  $user   validate_user()
+ * @param string $kind   the record's kind (data-pg-ask-kind), '' for none
+ * @param int    $id     its id (data-pg-ask-id)
+ * @param string $source the screen's source (data-pg-ask-source), '' for none
  * @return array a respond() answer
  */
-function pg_panel_ask_open($user, $kind = '', $id = 0)
+function pg_panel_ask_open($user, $kind = '', $id = 0, $source = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
@@ -418,6 +425,12 @@ function pg_panel_ask_open($user, $kind = '', $id = 0)
 
         if ($about) {
             $data['about'] = $about;
+        }
+    } elseif (!$pair && !empty($chat['options']) && pg_panel_ask_view_source_of($source)) {
+        $view = pg_panel_ask_view_about($source, ws_ref_types($viewer), pg_panel_ask_owner_scopes($user), pg_panel_ask_erp_on());
+
+        if ($view) {
+            $data['view'] = $view;
         }
     }
 
@@ -560,4 +573,251 @@ function pg_panel_ask_about($types, $kind, $id, $resolved)
         'note'   => lang('The assistant reads what is saved, not what you are typing.'),
         'remove' => lang('Remove'),
     );
+}
+
+/**
+ * The longest line a list or report screen names itself with, in
+ * characters.
+ */
+if (!defined('PG_PANEL_ASK_VIEW_MAX')) {
+    define('PG_PANEL_ASK_VIEW_MAX', 300);
+}
+
+/**
+ * The list and report screens that name themselves to the drawer, each with
+ * what an assistant reads it with: a record kind search_records looks for
+ * (a key of ws_ref_types()), or report:<key> of ws_report_ai_catalogue()
+ * that read_report reads. A screen whose rows or figures no tool reads is
+ * not here; tests/panel_ask_test.php holds those with their reasons. Pure.
+ *
+ * The Visitors overview names the visitors report: its Traffic, Content and
+ * Google Search sections are read_report's traffic, top_content and search,
+ * under the same right.
+ *
+ * @return array screen file => source
+ */
+function pg_panel_ask_view_screens()
+{
+    return array(
+        'view_orders.php'          => 'order',
+        'view_products.php'        => 'product',
+        'view_offers.php'          => 'offer',
+        'view_contacts.php'        => 'contact',
+        'view_users.php'           => 'user_account',
+        'view_submitted_forms.php' => 'form',
+        'view_bookings.php'        => 'booking',
+        'view_pages.php'           => 'page',
+        'erp_invoices.php'         => 'invoice',
+        'erp_accounts.php'         => 'erp_account',
+        'erp_waybills.php'         => 'waybill',
+        'erp_quotes.php'           => 'erp_quote',
+        'view_order_report.php'    => 'report:sales',
+        'visitors.php'             => 'report:visitors',
+        'search_console.php'       => 'report:search',
+        'view_not_found_log.php'   => 'report:not_found',
+        'erp_vat_report.php'       => 'report:vat',
+        'erp_profit.php'           => 'report:profit',
+        'erp_aging.php'            => 'report:aging',
+    );
+}
+
+/**
+ * A source as one a screen may name, or ''. Pure.
+ *
+ * @param mixed $source
+ * @return string
+ */
+function pg_panel_ask_view_source_of($source)
+{
+    return (is_string($source) && in_array($source, pg_panel_ask_view_screens(), true)) ? $source : '';
+}
+
+/**
+ * The line a list or report screen names itself with: its name as its
+ * heading reads, then each filter with a value as "Label: Value", joined by
+ * a middle dot, on one line of at most PG_PANEL_ASK_VIEW_MAX characters
+ * ("Orders · Status: Unpaid · Period: This month"). A filter left at its
+ * "all" value is passed as '' and left out. A list's search text is never
+ * passed: a name or an address typed there would go to the model. Pure.
+ *
+ * @param string $name    the screen's heading
+ * @param array  $filters label => the value's label on the screen
+ * @return string '' for no name
+ */
+function pg_panel_ask_view_line($name, $filters)
+{
+    $clean = function ($text) {
+        $text = is_scalar($text) ? html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8') : '';
+
+        return trim((string) preg_replace('/[\s\x{00}-\x{1F}\x{7F}\x{2028}\x{2029}]+/u', ' ', $text));
+    };
+
+    $line = $clean($name);
+
+    if ($line === '') {
+        return '';
+    }
+
+    foreach ((is_array($filters) ? $filters : array()) as $label => $value) {
+        $label = $clean($label);
+        $value = $clean($value);
+
+        if (($label !== '') && ($value !== '')) {
+            $line .= ' · ' . $label . ': ' . $value;
+        }
+    }
+
+    if (mb_strlen($line, 'UTF-8') > PG_PANEL_ASK_VIEW_MAX) {
+        $line = rtrim(mb_substr($line, 0, PG_PANEL_ASK_VIEW_MAX - 1, 'UTF-8')) . '…';
+    }
+
+    return $line;
+}
+
+/**
+ * A period's dates as the screen prints them, "1 Dec 2026 – 14 Dec 2026",
+ * or one date when both are the same.
+ *
+ * @param string $from Y-m-d
+ * @param string $to   Y-m-d
+ * @return string
+ */
+function pg_panel_ask_view_dates($from, $to)
+{
+    $first = prepare_form_data_for_output((string) $from, 'date', false);
+
+    return ((string) $from === (string) $to) ? $first : $first . ' – ' . prepare_form_data_for_output((string) $to, 'date', false);
+}
+
+/**
+ * Names the list or report a screen shows, called before pg_page_shell()
+ * prints the header: the top bar's button then carries the line
+ * (pg_panel_ask_view_line()) and the screen's source. A screen not in
+ * pg_panel_ask_view_screens() names nothing; a screen that names a record
+ * (pg_panel_ask_subject()) names no view.
+ *
+ * @param string      $name    the screen's heading
+ * @param array       $filters label => value label, '' for a filter left at "all"
+ * @param string|null $screen  the screen's file, null for the running script
+ * @return void
+ */
+function pg_panel_ask_view($name, $filters = array(), $screen = null)
+{
+    if ($screen === null) {
+        $screen = basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    }
+
+    $source = pg_panel_ask_view_screens()[$screen] ?? '';
+    $line = pg_panel_ask_view_line($name, $filters);
+
+    pg_panel_ask_view_named((($source !== '') && ($line !== '')) ? array('line' => $line, 'source' => $source) : null, true);
+}
+
+/**
+ * The view this request's screen named, or null; with $set, it is replaced
+ * by $view first.
+ *
+ * @param array|null $view line, source
+ * @param bool       $set
+ * @return array|null
+ */
+function pg_panel_ask_view_named($view = null, $set = false)
+{
+    static $named = null;
+
+    if ($set) {
+        $named = $view;
+    }
+
+    return $named;
+}
+
+/**
+ * The button's attributes for what the screen named: its record, or else
+ * its view, or ''. Pure but for what the screen named.
+ *
+ * @return string HTML
+ */
+function pg_panel_ask_screen_attributes()
+{
+    $pair = pg_panel_ask_subject_pair();
+
+    if ($pair) {
+        return pg_panel_ask_subject_attributes($pair);
+    }
+
+    $view = pg_panel_ask_view_named();
+
+    if (!$view) {
+        return '';
+    }
+
+    return ' data-pg-ask-view="' . h($view['line']) . '" data-pg-ask-source="' . h($view['source']) . '"';
+}
+
+/**
+ * The person's API scopes (api_owner_scopes()): what read_report lets the
+ * assistant read for them.
+ *
+ * @param array $user validate_user()
+ * @return string[]
+ */
+function pg_panel_ask_owner_scopes($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+
+    return api_owner_scopes($user);
+}
+
+/**
+ * Whether the ERP module runs, as read_report asks it.
+ *
+ * @return bool
+ */
+function pg_panel_ask_erp_on()
+{
+    return defined('ERP_ENABLED') && (ERP_ENABLED == true);
+}
+
+/**
+ * What the drawer shows of a list or report screen, or null when it shows
+ * nothing: a list of a kind the person may tag (ws_ref_types()), a report
+ * read_report would read for them (its scope among theirs, an ERP report only
+ * while the ERP runs). The line is the button's; this is the chip's words.
+ * Pure.
+ *
+ * @param string   $source a value of pg_panel_ask_view_screens()
+ * @param array    $types  ws_ref_types() of the asker
+ * @param string[] $scopes api_owner_scopes() of the asker
+ * @param bool     $erp    the ERP module runs
+ * @return array|null text, icon, remove
+ */
+function pg_panel_ask_view_about($source, $types, $scopes, $erp)
+{
+    $source = pg_panel_ask_view_source_of($source);
+
+    if ($source === '') {
+        return null;
+    }
+
+    if (strpos($source, 'report:') !== 0) {
+        if (empty($types[$source]['record'])) {
+            return null;
+        }
+
+        return array('text' => lang('About: this list'), 'icon' => 'bi-list-ul', 'remove' => lang('Remove'));
+    }
+
+    if (!function_exists('ws_report_ai_catalogue')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+    }
+
+    $report = ws_report_ai_catalogue()[substr($source, 7)] ?? null;
+
+    if (!$report || (!$erp && (strpos($report['route'], 'erp.') === 0)) || !in_array($report['scope'], (array) $scopes, true)) {
+        return null;
+    }
+
+    return array('text' => lang('About: this report'), 'icon' => 'bi-bar-chart', 'remove' => lang('Remove'));
 }

@@ -89,6 +89,14 @@ foreach ($statuses as $code => $status) {
 }
 $output_filters = pg_filter_select('state', $filter_options, $state, array('label' => lang('Status'), 'icon' => 'funnel', 'action' => 'erp_quotes.php', 'keep' => array('search', 'account_id')));
 
+// The list named to the assistant: the status and the account it is
+// narrowed to; the search box's text stays on the screen.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_view(lang('Quotes'), array(
+    lang('Status')  => ($state !== '') ? (string) ($statuses[$state][0] ?? '') : '',
+    lang('Account') => ($account_id > 0) ? (($account_title !== '') ? $account_title : '#' . $account_id) : '',
+));
+
 echo
 pg_page_shell([
     'title' => lang('Quotes'),

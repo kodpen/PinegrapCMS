@@ -12,7 +12,11 @@
  *
  * A record screen's button carries its record (data-pg-ask-kind,
  * data-pg-ask-id): the action answers it as about when the person may open
- * it, and the talk shows it as a chip above the field.
+ * it, and the talk shows it as a chip above the field. A list or report
+ * screen's button carries the line the server built of it (data-pg-ask-view)
+ * and its source (data-pg-ask-source): only the source is sent, and the
+ * action answers view when the person may read it; the chip then shows the
+ * line that will go.
  *
  * Opened by the bar's button (data-bs-toggle="drawer") and, below 576 px,
  * by the account menu's item [data-pg-ask-open]. The focus goes into the
@@ -69,19 +73,31 @@
         }
 
         // The record the screen named (pg_panel_ask_subject()), from the
-        // bar's button: its kind and id are all that leave the screen.
+        // bar's button: its kind and id are all that leave the screen. Or
+        // else the list or report it shows (pg_panel_ask_view()): its source.
         function opening() {
             var request = {action: "ask_assistant_open"};
             var button = document.getElementById("ask_toggle");
             var kind = button ? (button.getAttribute("data-pg-ask-kind") || "") : "";
             var id = button ? parseInt(button.getAttribute("data-pg-ask-id") || "", 10) : 0;
+            var source = button ? (button.getAttribute("data-pg-ask-source") || "") : "";
 
             if (/^[a-z_]{1,32}$/.test(kind) && (id > 0)) {
                 request.kind = kind;
                 request.id = id;
+            } else if (/^(report:)?[a-z_]{1,32}$/.test(source) && viewLine()) {
+                request.view = source;
             }
 
             return request;
+        }
+
+        // The line the server built of the screen's list or report, as the
+        // button carries it; never rebuilt here.
+        function viewLine() {
+            var button = document.getElementById("ask_toggle");
+
+            return button ? (button.getAttribute("data-pg-ask-view") || "") : "";
         }
 
         function load() {
@@ -94,6 +110,10 @@
                 if (!data || !data.chat) {
                     failed(answer && answer.message);
                     return;
+                }
+
+                if (data.view) {
+                    data.view.line = viewLine();
                 }
 
                 state = "drawn";

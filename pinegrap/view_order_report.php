@@ -1113,6 +1113,13 @@ if (!$_POST) {
         ),
     ), array('class' => 'pg-report-head'));
     
+    // The report named to the assistant: its name and its period.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_view(lang('Order Report'), array(
+        lang('Name')   => $output_order_report_name,
+        lang('Period') => ($output_date_changer !== '') ? $output_date_range : '',
+    ));
+
     print
 
     pg_page_shell(

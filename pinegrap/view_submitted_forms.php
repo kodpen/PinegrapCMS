@@ -458,6 +458,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $total_number_of_forms = pg_submitted_form_list_total($custom_forms, $form_counts);
 
     $output_custom_form_options = '';
+    // The picked form's name, named to the assistant with the list.
+    $view_forms_name = '';
 
     // One entry per form name (pg_submitted_form_list_groups()): the page
     // forms of one name are one entry holding all their pages.
@@ -467,6 +469,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
         foreach (pg_submitted_form_list_chooser($form_groups, $custom_forms, (string) ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '')) as $form_group) {
             $selected = $form_group['selected'] ? ' selected="selected"' : '';
+            $view_forms_name = $form_group['selected'] ? (string) $form_group['name'] : $view_forms_name;
             $output_custom_form_options .= '<option value="' . h($form_group['id']) . '"' . $selected . '>' . h($form_group['name']) . ' (' . pg_submitted_form_list_group_total($form_group, $form_counts) . ')</option>';
         }
     }
@@ -802,6 +805,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
             <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true)) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
         </div>';
     }
+
+    // The list named to the assistant: the period and the picked form; the
+    // advanced filters' field values stay on the screen.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_view(lang('Forms'), array(
+        lang('Period')      => pg_list_period_heading($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
+        lang('Custom Form') => $view_forms_name,
+    ));
 
     $output .=
     pg_page_shell(

@@ -3396,6 +3396,19 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
                 </section>';
 
+    // The list named to the assistant: the heading, the period and the
+    // toolbar's filters by their labels; the advanced filters' free text
+    // stays on the screen.
+    $view_orders_state = $_SESSION['software']['ecommerce']['view_orders'] ?? array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_view(lang('View Orders'), array(
+        lang('Period')        => pg_list_period_heading($view_orders_state),
+        lang('Status')        => (($view_orders_state['status'] ?? '') !== 'any') ? ($status_filter_options[$view_orders_state['status'] ?? ''] ?? '') : '',
+        lang('Order Type')    => (($view_orders_state['type'] ?? '') !== 'any') ? ($type_filter_options[$view_orders_state['type'] ?? ''] ?? '') : '',
+        lang('Quick filters') => ($quick_filter !== '') ? (pg_order_list_quick_filters()[$quick_filter] ?? '') : '',
+        lang('Profit')        => ($order_profit_on && (($view_orders_state['profit'] ?? '') === 'loss')) ? lang('Sold at a loss') : '',
+    ));
+
     $output .=
     pg_page_shell(
         array(
