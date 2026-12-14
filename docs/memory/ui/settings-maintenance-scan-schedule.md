@@ -26,6 +26,6 @@ module: maintenance_scan, maintenance_scan_pane
 - Text (`pg_maintenance_scan_alert_text()`): one new line by its title, several by their count, then "Open now: N (1 high, 2 warning)." and "Review them under Site Settings > Maintenance scan."; '' with nothing new.
 
 ## Why?
-- Owner (2026-12-13, `workflow/decisions-made-product-228.md`): daily, weekly, monthly or by hand; "Yalnız tarasın ve bildirsin". Plan maintenance-scan MS5 (#PRNUM).
+- Owner (2026-12-13, `workflow/decisions-made-product-228.md`): daily, weekly, monthly or by hand; "Yalnız tarasın ve bildirsin". Plan maintenance-scan MS5 (#15424).
 
 Tests: `tests/maintenance_scan_schedule_test.php`. Related: `settings-maintenance-scan.md`, `settings-maintenance-scan-pane.md`, `platform/ops-alerts.md`.
