@@ -30,5 +30,5 @@ description: Decisions made, product part 232 (2026-12-14): after the security r
 ## What happens to the API sign-in's second step? (architect, 2026-12-14; the owner left it: "4. soru için karar sende")
 - `POST /auth/login` never gives a token after one step to an account that has any second step set up, a passkey included. Where the API cannot offer that account's second step, the sign-in is refused and the answer says which step is needed. This corrects the passkey work's note on the API (`core/passkey-decisions.md`, `core/passkey-second-factor.md`) when the step is built.
 
-## What is still asked?
-- The install screen's lock (password only today, `core/two-step-sign-in.md`): asked of the owner by poll on 2026-12-14; no answer recorded here yet.
+## How is the install screen's lock opened? (owner, 2026-12-14, agent channel poll, request 1491: "İki adım da sorulsun")
+- An administrator with a second step set up passes it to open the lock too, and a disabled account cannot open it: the install screen keeps the panel's sign-in rules. This replaces "the install screen lock stays password only" of `core/two-step-sign-in.md`, corrected when the step is built.
