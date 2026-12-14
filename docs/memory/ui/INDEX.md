@@ -771,6 +771,7 @@
 - panel-ask-drawer.md: Asking an assistant from the panel: the chat module pg_ask_talk.js (window.pgAskTalk, bundle pg_ask.min.js), mount()'s options for the top bar's drawer, and fn/panel_ask.php
 - panel-ask-record.md: A record screen names its record to the Ask the assistant drawer: pg_panel_ask_subject(), the chip "About: Order #1042", the tag a line carries once, what the kept talk remembers
 - panel-ask-top-bar.md: The top bar's Ask the assistant button (when it is drawn, its phone item), its drawer #ask_assistant (head, talk, foot, focus, polling only while open) and the api.php action ask_assistant_open
+- panel-ask-view.md: A list or report screen names itself to the Ask the assistant drawer: pg_panel_ask_view(), the line "Orders · Status: Unpaid", the chip "About: this list", the line in brackets, the kept hash
 - panel-avatar-sites.md: Where the panel draws people as the Bootstrap 6 Avatar (step B9j slices) and where the picture of letters (pg_initials_avatar_url()) stays
 - panel-avatar.md: The panel Avatar (pg_avatar_markup()): letters on eight theme tones, grey square for a nameless login, presence dot, no empty src; initials and tone on person briefs [decision: decisions-made-panel-3.md]
 - panel-background-polls.md: Every panel page's background polls (bell count, heartbeat, sitemap check): session lock released, timers paused in a hidden tab, the lazy My Account link, the idle settings bar
