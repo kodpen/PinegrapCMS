@@ -217,6 +217,8 @@
 - decisions-made-product-230.md: Decisions made, product part 230 (2026-12-13): "Ask the assistant" on every panel screen is built before the launch; what his word did not open
 - decisions-made-product-231.md: Decisions made, product part 231 (2026-12-14): the Security Scan's alert tells a new high or critical finding once and never repeats the same findings
 - decisions-made-product-232.md: Decisions made, product part 232 (2026-12-14): after the security review: legacy file screens removed, no backups for a Manager, guest orders join verified accounts only, the API sign-in's second step
+- decisions-made-product-233.md: Decisions made, product part 233 (2026-12-14): one talk between a person and an assistant, the docked panel, the Studio's memory, New conversation, the Workspace row, a channel's first naming
+- decisions-made-product-234.md: Decisions made, product part 234 (2026-12-14): the assistant's leave for a job, its steps on the Artifact Canvas, who may use assistants, usage by person, the dashboard card, who draws a video
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
@@ -363,6 +365,7 @@
 - decisions-made-schema-64.md: Decisions made, schema part 64 (2026-12-05): the exchange_rate column of the six ERP document and ledger tables is widened from DECIMAL(15,6) to DECIMAL(18,8)
 - decisions-made-schema-65.md: Decisions made, schema part 65 (2026-12-05): applying an ERP stock count keeps the sales and purchases made while it was open; a count line keeps the store's stock at its scan in a new column
 - decisions-made-schema-66.md: Decisions list, schema part 66 (2026-12-10): table page_item_translations keeps whether a translated item address (a record's page) may be indexed
+- decisions-made-schema-67.md: Decisions list, schema part 67 (2026-12-14): a person's talk with an assistant is kept in the Workspace's own tables; the user column "may use assistants"
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp

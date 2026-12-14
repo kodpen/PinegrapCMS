@@ -18,7 +18,28 @@
 - agent-channel-steps-7.md: Step A22 of plans/agent-channel.md (owner 2026-11-12, #8880): a channel's agents among its members in the head's faces and in Channel info, last seen for people and agents
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
+- assistant-capabilities-canvas.md: Plan assistant-capabilities, steps AC4 and AC5 in detail: the Artifact Canvas's Assistant tab, the scope Selection or Canvas, what a request is told, steps applied as undo steps
+- assistant-capabilities-job.md: Plan assistant-capabilities, step AC1 in detail: the leave for one job in a talk, the card that asks, what each choice does, which changes always ask, the leave taken back
+- assistant-capabilities-make.md: Plan assistant-capabilities, steps AC6 to AC8 in detail: a piece drawn in the background by the server or an open panel tab; the video's and the document's cards; the close-out
+- assistant-capabilities-screen.md: Plan assistant-capabilities, steps AC2 and AC3 in detail: what the assistant is told about the screen it is asked on, a page's figures; draw_picture for Claude, the picture's card
+- assistant-capabilities.md: Plan (owner 2026-12-14), not before plan assistant-talk's AT7 has landed: what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
+- assistant-talk-asking.md: Plan assistant-talk, step AT2 in detail: a line sent into a talk asks its assistant with no name written, the answer comes back as a line, the place each line carries and the words a place shows
+- assistant-talk-channel.md: Plan assistant-talk, step AT9 in detail: a channel's first naming of an assistant, the card only the asker sees, the request held until the choice, Channel info's group, what is told
+- assistant-talk-drawing.md: Drawing of the assistant talk (owner 2026-12-14): five sheets, which board belongs to which step AT1 to AT13 and AC1 to AC8, what the drawing fixes for every place that shows the talk
+- assistant-talk-leftovers.md: Plan assistant-talk, steps AT12 and AT13 in detail: the dashboard card asks into the talk; the drawer and the channel talk's code go, plan panel-ask-assistant's memory is rewritten
+- assistant-talk-memory.md: Plan assistant-talk, step AT3 in detail: what an assistant is told of the talk (whole turns, one-line older turns, the rest read), the person's limit, Compress, New conversation, Context
+- assistant-talk-panel-cards.md: Plan assistant-talk, step AT6 in detail: the panel Assistant's work list, a proposal's card with Apply, Compare and Dismiss, link buttons under an answer, the assistant picker
+- assistant-talk-panel-context.md: Plan assistant-talk, step AT5 in detail: the panel Assistant's Context row, the ring's popover, the five commands typed with a slash and their answers, New conversation's mark row
+- assistant-talk-panel-states.md: Plan assistant-talk, step AT4 in detail, part 2: the panel Assistant's states in words, where its code lives, what must not be skipped, the screen check
+- assistant-talk-panel.md: Plan assistant-talk, step AT4 in detail, part 1: the panel's Assistant as a docked third column, when it docks and when it covers, what keeps it open, its head, about line, talk and writing box
+- assistant-talk-right.md: Plan assistant-talk, step AT10 in detail: the right "May use assistants" on the user screens, the one function every place asks, what a person with it off meets in each place
+- assistant-talk-rules.md: Plans assistant-talk and assistant-capabilities, the rules every step keeps: whose talk, what an assistant is told, whose rights act, one server module and two drawings, cost, names, the PR body
+- assistant-talk-store.md: Plan assistant-talk, step AT1 in detail: the talk as a Workspace conversation of its own kind with one person, found or made, its gates copied from the direct message, every reader that leaves it out
+- assistant-talk-studio.md: Plan assistant-talk, step AT7 in detail: the Studio's Assistant tab shows the person's one talk, a request is a line of it, folded rows, one New conversation, the page memory goes
+- assistant-talk-use.md: Plan assistant-talk, step AT11 in detail: "Use by person" in Site Settings › Assistants and agents: the period, the table of figures, the switch, the largest context, who sees it
+- assistant-talk-workspace.md: Plan assistant-talk, step AT8 in detail: the Workspace's group "Assistants" below the direct messages, the talk opened as a conversation with its own head, what the row is left out of
+- assistant-talk.md: Plan (owner 2026-12-14): one private talk between a person and an assistant, shown by the panel's docked Assistant, the Studio tab, the Workspace and the dashboard card; steps AT1-AT13
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out
@@ -71,7 +92,7 @@
 - panel-ask-assistant-pa3.md: Plan panel-ask-assistant, step PA3 in detail: a record screen names its record, the chip "About: Order 1042" above the field, the tag the line carries, which screens name which kind
 - panel-ask-assistant-pa4-pa5.md: Plan panel-ask-assistant, steps PA4 and PA5 in detail: a list or report screen names itself and its named filters in words; the sentence before the first question, the agent guide
 - panel-ask-assistant-rules.md: Plan panel-ask-assistant, the rules every step keeps: what leaves a screen (a tag or a few words, never its HTML), whose rights read, one talk for the card and the drawer, the cost on a screen load
-- panel-ask-assistant.md: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen, a drawer that asks Pinegrap AI or Claude about the screen's record or list; steps PA1-PA6
+- panel-ask-assistant.md: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen; steps PA1-PA6; PA6 not to be started: plan assistant-talk's AT13 closes it
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
