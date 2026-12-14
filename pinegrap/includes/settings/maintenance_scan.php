@@ -28,7 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
-$mscan_view = pg_maintenance_scan_view((int) $user['role']);
+$mscan_view = pg_maintenance_scan_view((int) $user['role'], $user);
 $mscan_parts = array();
 
 // ── The head ──

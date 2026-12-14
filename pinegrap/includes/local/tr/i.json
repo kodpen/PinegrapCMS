@@ -446,6 +446,7 @@
     "If ticked the files of earlier versions are deleted; this cannot be undone.": "İşaretlenirse önceki sürümlerin dosyaları silinir; bu geri alınamaz.",
     "If ticked the folders and files the web server cannot write to are made writable again.": "İşaretlenirse web sunucusunun yazamadığı klasör ve dosyalar yeniden yazılabilir yapılır.",
     "If ticked the missing rules are written again; a copy of the file is kept.": "İşaretlenirse eksik kurallar yeniden yazılır; dosyanın bir kopyası saklanır.",
+    "If ticked the records older than the kept period are removed; this cannot be undone.": "İşaretlenirse saklama süresinden eski kayıtlar silinir; bu geri alınamaz.",
     "If ticked the setting is turned off.": "İşaretlenirse ayar kapatılır.",
     "If water is near sockets or lights, switch off the power at the fuse box. Do not touch wet switches.": "Su prizlere ya da lambalara yakınsa elektriği sigorta kutusundan kesin. Islak anahtarlara dokunmayın.",
     "If we need to see the job first, we offer a free survey visit.": "İşi önce görmemiz gerekirse ücretsiz bir keşif ziyareti öneririz.",

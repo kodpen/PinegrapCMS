@@ -8,7 +8,7 @@ module: maintenance_scan_fix
 - `includes/fn/maintenance_scan_fix.php` (plan, confirm, run, the fix jobs); the boxes and the bar in `maintenance_scan_pane.php`; client in `backend.src.js`. Built in #15407 (plan maintenance-scan, MS3). Test `tests/maintenance_scan_fix_test.php`.
 
 ## Which lines have a box?
-- `pg_maintenance_scan_tickable()`: kind `safe` (drawn ticked) or `asks` (unticked) for this person. Kind `none` and a fix above the role show a dash in the box's slot (`.pg-mscan-tick`, placement only). Clean Up is `asks` since #15413: its delete runs from the box (`settings-maintenance-scan-clean-up.md`).
+- `pg_maintenance_scan_tickable()`: kind `safe` (drawn ticked) or `asks` (unticked) for this person. Kind `none` and a fix above the role show a dash in the box's slot (`.pg-mscan-tick`). Clean Up is `asks` (#15413): its delete runs from the box (`settings-maintenance-scan-clean-up.md`).
 - A redraw after Scan now keeps the person's ticks for lines still there (client).
 - The bar (`pg_maintenance_scan_fix_bar_html()`): "4 selected", Select all / Select none (only boxed lines), "Fix the selected" ("Fix the selected one" at 1), off at 0. No bar when no line has a box.
 
@@ -23,7 +23,7 @@ module: maintenance_scan_fix
 - Fixed lines leave the stored state at once (`pg_maintenance_scan_fix_state_after()`, a fixed check counts clean), so the head, the row's pill and a second person (who gets "Already settled") follow. Then `pg_system_status_forget()` and one Site Log line with the counts.
 
 ## Which function does each fix call?
-- Web Server Rules: `pg_maintenance_job_server_config()` (`pg_server_config_repair(true)`). Write Permissions: `pg_maintenance_job_write_permissions()` (`pg_write_permission_repair()`). CA Certificate Bundle: `pg_maintenance_job_ca_bundle()` (`pg_ca_bundle_update()`). Database Health: `pg_maintenance_job_database_deep()` (`check_and_repair_database_tables(true)`, fixed only when no table stays broken).
+- Web Server Rules: `pg_maintenance_job_server_config()` (`pg_server_config_repair(true)`). Write Permissions: `pg_maintenance_job_write_permissions()` (`pg_write_permission_repair()`). CA Certificate Bundle: `pg_maintenance_job_ca_bundle()` (`pg_ca_bundle_update()`). Database Health: `pg_maintenance_job_database_deep()` (`check_and_repair_database_tables(true)`, fixed only when no table stays broken). Visitor Records: `…-scan-ways.md`.
 - The System Status widget's actions (`includes/panel/system.php`) call the same jobs, so the single buttons and a ticked line cannot drift.
 - A finding: `pg_security_finding_act()` for Quarantine, Ignore and Turn it off; a group one finding at a time, a finding no longer open passed over.
 

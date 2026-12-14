@@ -2955,6 +2955,7 @@
     "{var:1}: your request about your personal data": "{var:1}: kişisel verilerinizle ilgili başvurunuz",
     "{var:1}: {var:2}": "{var:1}: {var:2}",
     "{var:1}: {var:2} anonymised": "{var:1}: {var:2} anonimleştirilir",
+    "{var:1}: {var:2} are removed": "{var:1}: {var:2} silinir",
     "{var:1}: {var:2} arrows out, {var:3} in": "{var:1}: {var:2} çıkan, {var:3} gelen ok",
     "{var:1}: {var:2} by {var:3}% on {var:4} records ({var:5})": "{var:1}: {var:4} kayıtta %{var:3} {var:2} ({var:5})",
     "{var:1}: {var:2} counted.": "{var:1}: {var:2} sayıldı.",

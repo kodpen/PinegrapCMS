@@ -20,7 +20,7 @@ module: maintenance_tools
 - The System Status card's head (`includes/dashboard/v2/page_status.php`) reads "Tools" beside "Changes": a link to `settings_maintenance_scan.php#pgset-tools`, which the Site Settings dialog takes over. Left out when the row has no line for the person.
 - A check whose way out is a tool (Web Server Rules, Write Permissions) carries its Fix at the foot of its chip's panel, from `pg_maintenance_tools_fixes()`; a chip with a Fix opens a panel even without detail rows. Widget 2 passes no fixes, so its chips are unchanged.
 - The Fix ids start with `pg_dash_tool_`; the answer opens under the button, the card is not redrawn.
-- The greeting's deep database check line (`pg_dashboard_brief_deep_check()` in `includes/dashboard/brief.php`): on the new dashboard it names the Tools row and offers the link; on the old one it still names the widget, with no link.
+- The greeting's deep database check line (`pg_dashboard_brief_deep_check()` in `includes/dashboard/brief.php`): on the new dashboard it names Tools in the Maintenance scan and offers the link; on the old one it still names the widget, with no link. The chips' links: `settings-maintenance-scan-ways.md`.
 
 ## Who may press what?
 - As the endpoints ask: table scan, cache clear and Clean Up a manager; Fix of the rules file and of write permissions, and the CA bundle's Update, an administrator. The button is left out for anyone else; the line stays.

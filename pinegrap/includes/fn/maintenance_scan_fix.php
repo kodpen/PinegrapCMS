@@ -232,6 +232,10 @@ function pg_maintenance_scan_fix_effects(array $line)
         }
 
         $effects[] = array('kind' => 'go', 'text' => lang('The rest of the Clean Up list is deleted too: cache files and files with no record in the file library'));
+    } elseif ($action === 'visitor_cleanup') {
+        foreach (isset($line['rows']) ? (array) $line['rows'] : array() as $row) {
+            $effects[] = array('kind' => 'go', 'text' => lang(array('string' => '{var:1}: {var:2} are removed', 'vars' => array($row['label'], $row['when']))));
+        }
     }
 
     return $effects;
@@ -430,7 +434,8 @@ function pg_maintenance_job_database_deep()
  * @param array  $line
  * @param string $note    the Ignore note
  * @param int    $user_id
- * @return array ok (bool), message, unchecked (a settings field the client unticks, '' for none)
+ * @return array ok (bool), message, unchecked (a settings field the client unticks, '' for none),
+ *               later (true: a step left more to do; sent again)
  */
 function pg_maintenance_scan_fix_one(array $line, $note, $user_id)
 {
@@ -455,6 +460,23 @@ function pg_maintenance_scan_fix_one(array $line, $note, $user_id)
         $said = pg_clean_up_run_answer(pg_clean_up_delete());
 
         return array('ok' => $said['ok'], 'message' => trim($said['message'] . ' ' . $said['warning']), 'unchecked' => '');
+    }
+
+    // The visitor records older than the kept period, a step a call as
+    // Database Engine's own button takes them: a step that leaves older
+    // records answers later, and the client sends the line again.
+    if ($action === 'visitor_cleanup') {
+        if (!function_exists('pg_visitor_cleanup_run')) {
+            return array('ok' => false, 'message' => lang('Not fixed with one click.'), 'unchecked' => '');
+        }
+
+        $run = pg_visitor_cleanup_run(PG_MAINTENANCE_SCAN_FIX_SECONDS);
+
+        if ($run['state'] === 'more') {
+            return array('ok' => false, 'later' => true, 'message' => '', 'unchecked' => '');
+        }
+
+        return array('ok' => ($run['state'] === 'done'), 'message' => pg_visitor_cleanup_result_text($run), 'unchecked' => '');
     }
 
     // A finding, or each finding of a group, one by one. One that is no
@@ -536,6 +558,12 @@ function pg_maintenance_scan_fix_run($ids, $note, array $user, $budget)
         }
 
         $result = pg_maintenance_scan_fix_one($plan['lines'][$id], $note, (int) $user['id']);
+
+        // A fix of many steps that has more to do goes on at the next call.
+        if (!empty($result['later'])) {
+            $answer['results'][$id] = array('state' => 'later', 'message' => pg_maintenance_scan_fix_refusal('later', array()));
+            continue;
+        }
 
         if ($result['ok']) {
             $fixed[] = $id;

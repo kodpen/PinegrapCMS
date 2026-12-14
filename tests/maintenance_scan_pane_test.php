@@ -138,7 +138,7 @@ function test_maintenance_scan_pane_line_without_fix_names_where()
 	$lines = pg_maintenance_scan_merge($checks, array(), array(), array(), array(), 5000);
 	$html = pg_maintenance_scan_problems_html($lines, array());
 
-	pg_assert_contains('href="settings_firewall.php#pgset-proxies"', $html, 'a Site Settings row, which the dialog opens');
+	pg_assert_contains('data-pg-settings="firewall" data-pg-settings-section="pgset-proxies"', $html, 'a Site Settings row, opened inside the dialog');
 	pg_assert_contains(h(lang('Open the setting')), $html);
 	pg_assert_contains(h(lang('Open its screen')), $html, 'a screen as Open');
 	pg_assert_contains(h(lang('Not fixed with one click: open its screen to settle it.')), $html);
