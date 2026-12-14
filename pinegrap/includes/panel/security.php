@@ -101,9 +101,6 @@ function pg_panel_security_scan_step($request, $action)
     $answer = array('status' => 'success', 'done' => $run['done'], 'busy' => $run['busy']);
 
     if ($run['done']) {
-        // A full scan ran now: the scheduled task need not run another today.
-        pg_cron_ran('security_scan_job');
-
         return $answer + pg_panel_security_scan_view($run['state']);
     }
 
@@ -145,12 +142,6 @@ function pg_panel_maintenance_scan_step($request, $action)
     session_write_close();
 
     $run = pg_maintenance_scan_run(PG_SECURITY_SCAN_STEP_SECONDS);
-
-    // A full scan ran now, the Security Scan's part included: its
-    // scheduled task need not run another today.
-    if ($run['done'] && pg_security_finding_ready()) {
-        pg_cron_ran('security_scan_job');
-    }
 
     $view = pg_maintenance_scan_view((int) $user['role']);
 

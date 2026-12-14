@@ -5,7 +5,9 @@
  * The maintenance scan's schedule (includes/fn/maintenance_scan.php): when a
  * scheduled run is due for each choice, the month's last day included; which
  * lines are new against what was told before; the operations alert's text
- * for none, one and several new lines; what a run leaves as told.
+ * for none, one and several new lines; what a run leaves as told; the
+ * Schedule row, the head's "No scheduled scan", the job that took the
+ * Security Scan's place.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -17,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
 
 function maintenance_scan_schedule_test_line($id, $severity, $found_at, $source = 'check')
 {
@@ -109,7 +111,7 @@ function test_maintenance_scan_schedule_alert_text()
 
 	$one = pg_maintenance_scan_alert_text(array(maintenance_scan_schedule_test_line('check:SSL Status', 'high', 2000)), $counts);
 	pg_assert_contains('a new problem: Title of check:SSL Status', $one, 'one line is named');
-	pg_assert_contains('3 problems are open: 1 high, 2 warning', $one, 'the counts by severity');
+	pg_assert_contains('Open now: 3 (1 high, 2 warning)', $one, 'the counts by severity');
 	pg_assert_contains('Site Settings > Maintenance scan', $one, 'where to look');
 
 	$several = pg_maintenance_scan_alert_text(array(
@@ -133,4 +135,75 @@ function test_maintenance_scan_schedule_told_seeded_from_the_run_before()
 	pg_assert_same(3000, pg_maintenance_scan_state(array('finished' => 3000))['told'], 'a row from before: the run before counts as told');
 	pg_assert_same(2000, pg_maintenance_scan_state(array('finished' => 3000, 'told' => 2000))['told'], 'kept');
 	pg_assert_same(0, pg_maintenance_scan_state(null)['told'], 'never scanned');
+}
+
+function test_maintenance_scan_schedule_row_faces()
+{
+	$now = mktime(12, 0, 0, 3, 10, 2027);
+
+	$daily = pg_maintenance_scan_fold_schedule('daily', $now + 3600, $now);
+	pg_assert_same(lang('Every day') . ' · ' . lang('scans and reports, fixes nothing by itself'), $daily['line'], 'every day');
+	pg_assert_same(array(lang('On'), 'pg-tone-teal'), $daily['pill'], 'teal On');
+
+	// March 15, 2027 is a Monday.
+	$weekly = pg_maintenance_scan_fold_schedule('weekly', mktime(3, 0, 0, 3, 15, 2027), $now);
+	pg_assert_contains(lang(array('string' => 'Every week, on {var:1}', 'vars' => lang('Monday'))), $weekly['line'], 'the weekday of the next run');
+
+	$monthly = pg_maintenance_scan_fold_schedule('monthly', mktime(3, 0, 0, 4, 1, 2027), $now);
+	pg_assert_contains(lang(array('string' => 'Every month, on day {var:1}', 'vars' => 1)), $monthly['line'], 'the day of the next run');
+
+	$manual = pg_maintenance_scan_fold_schedule('manual', null, $now);
+	pg_assert_same(lang('By hand only'), $manual['line'], 'by hand only');
+	pg_assert_same(array(lang('Off'), 'pg-tone-amber'), $manual['pill'], 'amber Off');
+	pg_assert_same('pg-tone-amber', $manual['tone'], 'amber tile');
+}
+
+function test_maintenance_scan_schedule_row_opened()
+{
+	$html = pg_maintenance_scan_schedule_html('weekly', true);
+
+	foreach (pg_maintenance_scan_schedules() as $choice) {
+		pg_assert_contains('name="maintenance_scan_schedule" id="maintenance_scan_schedule_' . $choice . '" value="' . $choice . '"', $html, $choice . ' is offered');
+	}
+
+	pg_assert_contains('value="weekly" checked="checked"', $html, 'the stored choice');
+	pg_assert_contains('class="pg-seg flex-wrap"', $html, 'a segmented control');
+	pg_assert_same(false, strpos($html, 'pgset-alerts'), 'alerts on: no way to them');
+
+	$off = pg_maintenance_scan_schedule_html('daily', false);
+	pg_assert_contains(h(lang('Alerts are off: nobody is told.')), $off, 'alerts off is said');
+	pg_assert_contains('data-pg-settings="maintenance" data-pg-settings-section="pgset-alerts"', $off, 'and they open in the dialog');
+	pg_assert_contains('no-submit', $off, 'the button does not save');
+
+	$pane = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance_scan.php');
+	pg_assert_contains('id="pgset-scan-schedule"', $pane, 'the row is drawn');
+	pg_assert_contains("post_value('maintenance_scan_schedule')", file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance_scan.save.php'), 'and saved under the same name');
+}
+
+function test_maintenance_scan_schedule_head_says_no_scheduled_scan()
+{
+	$counts = pg_maintenance_scan_counts(array(), 26, 0);
+	$security = pg_security_scan_state(array('last_finished' => 100));
+
+	pg_assert_contains(lang('No scheduled scan'), pg_maintenance_scan_head_face($counts, 100, '', 'today', $security, 'manual')['line'], 'by hand only');
+	pg_assert_contains(lang('No scheduled scan'), pg_maintenance_scan_head_face($counts, 0, '', '', $security, 'manual')['line'], 'never scanned');
+	pg_assert_same(false, strpos(pg_maintenance_scan_head_face($counts, 100, '', 'today', $security, 'daily')['line'], lang('No scheduled scan')), 'a schedule runs');
+	pg_assert_same(lang('Scanning now'), pg_maintenance_scan_head_face($counts, 100, lang('Scanning now'), 'today', $security, 'manual')['line'], 'a running scan says only its phase');
+}
+
+function test_maintenance_scan_schedule_job_took_the_security_scan_place()
+{
+	$jobs = pg_cron_jobs();
+
+	pg_assert_true(isset($jobs['maintenance_scan_job']), 'the job is in the catalogue');
+	pg_assert_same('heavy', $jobs['maintenance_scan_job']['lane'], 'heavy lane');
+	pg_assert_same('maintenance_scan_job.php', $jobs['maintenance_scan_job']['script'], 'its script');
+	pg_assert_false(isset($jobs['security_scan_job']), 'the Security Scan has no clock of its own');
+	pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/maintenance_scan_job.php'), 'the script is there');
+	pg_assert_contains('maintenance_scan_job.php', file_get_contents(PG_FUNCTIONS_DIR . '/security_scan_job.php'), 'a server task naming the old script runs the new one');
+
+	pg_assert_same(array('maintenance_scan_job', 'auto_backup'), pg_cron_dispatch_names(true, 'security_scan_job, auto_backup'), 'a choice made before holds');
+	pg_assert_same(array('maintenance_scan_job'), pg_cron_dispatch_names(true, 'security_scan_job,maintenance_scan_job'), 'named once');
+	pg_assert_same(array(), pg_cron_dispatch_names(false, 'auto_backup'), 'master off');
+	pg_assert_same(array(), pg_cron_dispatch_names(true, ''), 'nothing chosen');
 }

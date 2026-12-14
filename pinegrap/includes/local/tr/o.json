@@ -1870,6 +1870,7 @@
     "Open my staff request": "Personel talebimi aç",
     "Open my visit booking": "Ziyaret talebimi aç",
     "Open now": "Şimdi açık",
+    "Open now: {var:1} ({var:2}).": "Şu an açık: {var:1} ({var:2}).",
     "Open on Saturdays": "Cumartesi de açık",
     "Open on Site": "Sitede Aç",
     "Open on canvas": "Tuvalde aç",

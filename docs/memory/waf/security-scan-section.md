@@ -11,7 +11,7 @@ module: security_scan_section
 ## How does one run go?
 - `pg_security_scan_run($budget)`: files (`pg_security_files_run()`), then stored content (`pg_security_content_pass()` with the cursor kept in the state), then accounts and settings (`pg_security_accounts_scan()`, unseen ones closed to gone). One run at a time by `GET_LOCK('pg_security_scan')`; a second caller answers busy.
 - State: `config_text` row `security_scan` (`pg_security_scan_state()`); the file scan's row `security_scan_files`, the accounts step's `security_scan_staff_roles` (`security-scan-accounts-settings.md`).
-- Called by `security_scan_job.php` (daily), the dashboard card's Scan now (`api.php` `security_scan_step`) and the Maintenance scan's (`maintenance_scan_step`): 8 s a request, asked again until done, every 3 s while busy; a finished run calls `pg_cron_ran('security_scan_job')`.
+- Called inside the maintenance scan's run (`maintenance_scan_job.php` on the scan's schedule, `ui/settings-maintenance-scan-schedule.md`, and its Scan now `maintenance_scan_step`) and by the dashboard card's Scan now (`api.php` `security_scan_step`): 8 s a request, asked again until done, every 3 s while busy. It has no scheduled job of its own.
 
 ## What does the list show?
 - `pg_security_section_rows()`: open worst and newest first, then quarantined, then ignored (dimmed); gone ones left out; at most 300. A row (`pg_security_section_row()`): severity tile and pill, the reason as title, the place, the detail (a content finding's hosts and fields; a server settings file's new or changed), "What to do", when it was found, and the actions.

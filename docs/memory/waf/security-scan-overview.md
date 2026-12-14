@@ -19,7 +19,7 @@ module: security_scan, security_scan_files, security_scan_content, security_scan
 
 ## Which file holds what?
 - `security-scan-findings.md`: the table, the pure model (kind, place, fingerprint, severity, state), which moves a scan or a person may make. Module `security_scan`.
-- `security-scan-file-scan.md`: the file rules, the release reference, the resumable walk, the server-config baseline, `security_scan_job.php`. Module `security_scan_files`.
+- `security-scan-file-scan.md`: the file rules, the release reference, the resumable walk, the server-config baseline, the job it runs in. Module `security_scan_files`.
 - `security-scan-retired-files.md`: `file_php_retired` from the Cleanup tool's shared list.
 - `security-scan-stored-content.md`: script, hidden frame or redirect from an unknown host in pages, regions, styles and settings. Module `security_scan_content`.
 - `security-scan-accounts-settings.md`: new Administrator or Designer account, new API key, writable core folder, PHP settings, PHP security fixes. Module `security_scan_accounts`.

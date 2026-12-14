@@ -118,6 +118,14 @@ function pg_ops_alert_codes()
             'url'   => 'settings_maintenance_scan.php#pgset-scan',
             'holds' => 'security',
         ),
+        // A scheduled maintenance scan ended with problems not told yet
+        // (pg_maintenance_scan_report()); sent by the scan's job, not by
+        // the ops pass.
+        'maintenance_scan' => array(
+            'label' => lang('The maintenance scan found new problems'),
+            'type'  => 'warning',
+            'url'   => 'settings_maintenance_scan.php#pgset-scan',
+        ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
             'type'  => 'warning',
@@ -1716,8 +1724,8 @@ function pg_security_alert_told_value(array $told)
 
 /**
  * Whether an alert is kept quiet: in development mode the file integrity
- * check and the Security Scan raise none, as a checkout under development
- * differs from the release every day. Every other alert stays. Pure.
+ * check, the Security Scan and the maintenance scan raise none, as a
+ * checkout under development differs from the release every day. Every other alert stays. Pure.
  *
  * @param string $code        an alert code
  * @param bool   $development pg_development_mode()
@@ -1725,7 +1733,7 @@ function pg_security_alert_told_value(array $told)
  */
 function pg_ops_alert_silenced($code, $development)
 {
-    return $development && in_array($code, array('integrity', 'security_finding'), true);
+    return $development && in_array($code, array('integrity', 'security_finding', 'maintenance_scan'), true);
 }
 
 /**

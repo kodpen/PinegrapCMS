@@ -231,7 +231,7 @@ function test_maintenance_scan_pane_step_action()
 	pg_assert_contains('pg_panel_security_scan_user()', $body, 'Manager and above');
 	pg_assert_contains('validate_token()', $body);
 	pg_assert_contains('pg_maintenance_scan_run(PG_SECURITY_SCAN_STEP_SECONDS)', $body, 'eight seconds a request');
-	pg_assert_contains("pg_cron_ran('security_scan_job')", $body);
+	pg_assert_same(false, strpos($body, 'pg_cron_ran('), 'a run by hand moves the schedule through the state row, not a job stamp');
 
 	$script = maintenance_scan_pane_test_source('assets/js/backend.src.js');
 	pg_assert_contains("api({ action: 'maintenance_scan_step' })", $script);

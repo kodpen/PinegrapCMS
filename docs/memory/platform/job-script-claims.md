@@ -16,6 +16,6 @@ module: cron
 - `seo_score_job.php`, `seo_analyze_job.php`, `seo_a11y_job.php`, `waf_ranges_job.php`: recalculations and refreshes whose result is the same when repeated.
 - Read for overlap and left without one (scheduled-tasks hunt): `push_job` (a second wake of a device shows the same banner, its tag collapses it), `workspace_recurring_job` (recurrences, reminders and the overdue mark are claimed row by row; twin days two overlapping holiday calendar reads insert are deleted by the next read, `ws_holiday_feed_existing()`), `workspace_mail_job`, `translation_job`, `shipment_tracking_job` (an arrival is recorded once per address), `api_sync_job`.
 - Also left without one: `erp_invoice_recurring_job` and `erp_expense_recurring_job` (each date claimed by moving `next_date`), `return_reminder_job` (stamps claimed).
-- `seo_search_job` (each range replaced, rows upserted) and `google_analytics_job` (a refresh of its due state) read clean for overlap (job scripts hunt); `security_scan_job` holds `GET_LOCK('pg_security_scan')` and answers busy; `email_campaign_job` claims recipients row by row.
+- `seo_search_job` (each range replaced, rows upserted) and `google_analytics_job` (a refresh of its due state) read clean for overlap (job scripts hunt); `maintenance_scan_job` holds `GET_LOCK('pg_maintenance_scan')` (and the Security Scan its own `pg_security_scan`) and answers busy; `email_campaign_job` claims recipients row by row.
 
 Test: `tests/job_script_claim_test.php`.
