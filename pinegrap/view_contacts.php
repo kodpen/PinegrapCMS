@@ -1075,6 +1075,23 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     $output_bulk_buttons = $output_organize_selected_button . $output_modify_selected_buttons
         . '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h(lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('contacts'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
 
+    // The list named to the assistant: its heading and the picked group by
+    // its name; the advanced filters' free text stays on the screen.
+    $view_contacts_group = '';
+
+    if (($contact_groups_filter !== '[' . lang('All') . ']') && ($contact_groups_filter !== '')) {
+        $view_contacts_group = ($contact_groups_filter === '[' . lang('None') . ']') ? lang('None') : '';
+
+        foreach ($contact_groups as $contact_group) {
+            if ((string) $contact_group['id'] === (string) $contact_groups_filter) {
+                $view_contacts_group = (string) $contact_group['name'];
+            }
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_view(lang($heading), array(lang('Group') => $view_contacts_group));
+
     $output .=
     pg_page_shell(
         array(

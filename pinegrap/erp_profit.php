@@ -248,6 +248,10 @@ $output_figures = pg_report_figures_html(array(
     pg_report_view_figure(lang('Net profit'), erp_money_out((int) $totals['net']), 'bi-cash-stack', 'violet', lang(array('string' => 'Margin {var:1}', 'vars' => erp_profit_margin_text($net_margin))), ($totals['net'] < 0) ? 'bad' : '') + array('class' => $figure_class($totals['net'])),
 ));
 
+// The report named to the assistant, with its period.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_view(lang('Profit and loss'), array(lang('Period') => pg_panel_ask_view_dates($period['from'], $period['to'])));
+
 echo
 pg_page_shell([
     'title' => lang('Profit and loss'),

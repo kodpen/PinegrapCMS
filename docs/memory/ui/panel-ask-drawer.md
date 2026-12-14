@@ -19,6 +19,9 @@ module: panel_ask
 - Also: `edit_submitted_form.php` form, `edit_calendar_event.php`, `edit_booking.php`, `edit_erp_account.php`, `edit_erp_invoice.php` invoice, `edit_erp_waybill.php` waybill, `erp_receipt.php` receipt, `erp_inbox_document.php` edoc, `edit_erp_quote.php`, `edit_page.php` page.
 - The rule of the tag: a line sent while the chip shows is `<assistant tag> <#kind:id> text`, once; the kept talk's `subject` stops it repeating. The card gets no chip.
 
+## Which screens name their list or report?
+- `pg_panel_ask_view()` before the header (`panel-ask-view.md`): the orders, products, contacts, forms and ERP lists, the Visitors, Search Console, Order Report and ERP reports. A line then ends with the screen's line in brackets; the kept talk's `view` (a hash) stops it repeating.
+
 ## What must the module keep?
 - No `pgDash`: it builds its elements with its own `el()`, so it runs on any panel screen (`tests/panel_ask_test.php`).
 - The classes and ids the card's styles in `pg_dash.src.css` read: `pg-dash-ai-talk`, `pg-dash-ai-talk-head`, `pg-dash-ai-chat-form`, `pg-dash-ai-status`, `pg-dash-ai-new`, `#pg_dash_ai_chat`, `#pg_dash_ai_chat_title` (the card's default prefix).

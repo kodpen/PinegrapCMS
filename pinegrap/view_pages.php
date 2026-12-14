@@ -339,6 +339,10 @@ if ($list_page === false) {
     output_error('Query failed.');
 }
 
+// The list named to the assistant: its heading names the view.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_view($heading ?? lang('Pages'));
+
 echo
 pg_page_shell(
     array(

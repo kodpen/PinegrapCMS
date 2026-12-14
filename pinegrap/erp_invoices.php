@@ -491,6 +491,11 @@ $output_toolbar = pg_screen_toolbar(array(
     'search' => array(pg_list_table_search_box('erp_invoices'), pg_list_sort_menu('erp_invoices.php', $sort_columns, $list_state['sorts'], $sort_default, $self_query), $output_edoc_menu, pg_filter_select('filter', array('' => lang('All')) + $filter_names, $filter, array('label' => lang('Due date'), 'icon' => 'calendar-week', 'action' => 'erp_invoices.php', 'keep' => array('edoc', 'direction', 'account_id', 'as_of')))),
 ));
 
+// The list named to the assistant: what the filter note shows; the search
+// box's text stays on the screen.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_view(lang('Invoices'), array(lang('Showing') => implode(', ', $parts)));
+
 echo
 pg_page_shell([
         'title' => lang('Invoices'),
