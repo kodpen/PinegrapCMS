@@ -185,6 +185,46 @@ function pg_dashboard_v2_ai_chat_store($path, $user_id)
 }
 
 /**
+ * The sentence the drawer shows once before a person's first question in a
+ * browser, one for each assistant to pick (its channel named), with its
+ * button; null while there is nobody to ask. The browser remembers it was
+ * seen under $store, never on the server. Pure.
+ *
+ * @param array  $options pg_dashboard_v2_ai_chat_options()
+ * @param string $store   pg_panel_ask_notice_store()
+ * @return array|null lines (in the options' order), ok, store
+ */
+function pg_panel_ask_notice($options, $store)
+{
+    if (empty($options) || ((string) $store === '')) {
+        return null;
+    }
+
+    $lines = array();
+
+    foreach (array_values($options) as $option) {
+        $lines[] = lang(array('string' => 'Your question and the record or list it names go to the assistant\'s model. The talk is kept in #{var:1}; everybody who reads it sees it.', 'vars' => (string) $option['channel']));
+    }
+
+    return array('lines' => $lines, 'ok' => lang('Got it'), 'store' => (string) $store);
+}
+
+/**
+ * The browser storage key that remembers the drawer's sentence was seen:
+ * beside the talk's key (pg_dashboard_v2_ai_chat_store()), one per site and
+ * person, and never the same, so "New chat", which empties the talk's key,
+ * does not bring the sentence back. Pure.
+ *
+ * @param string $path    the site's path (PATH)
+ * @param int    $user_id
+ * @return string
+ */
+function pg_panel_ask_notice_store($path, $user_id)
+{
+    return 'pg_ask_notice_' . substr(sha1('notice|' . (string) $path . '|' . (int) $user_id), 0, 16);
+}
+
+/**
  * What asks each assistant by a message, and the channels of $channels
  * where it may be asked: Claude and Pinegrap AI by their channel switch, an
  * MCP alias where Pinegrap AI may be asked, a registry agent where the
@@ -387,6 +427,9 @@ function pg_panel_ask_drawer()
  * not at all when the person may not open it. Nothing is asked about a
  * record while there is nobody to ask.
  *
+ * The sentence before the first question (pg_panel_ask_notice()) comes with
+ * it; the card's data has none, its note already says where the talk is.
+ *
  * A list or report screen comes as its source alone (data-pg-ask-source):
  * answered as view, with the chip's words, only when the person may read
  * that kind or open that report (pg_panel_ask_view_about()). The line itself
@@ -414,6 +457,12 @@ function pg_panel_ask_open($user, $kind = '', $id = 0, $source = '')
         pg_dashboard_v2_ai_chat_store(defined('PATH') ? PATH : '/', (int) $user['id'])
     );
     $data = array('chat' => $chat);
+    $notice = pg_panel_ask_notice($chat['options'], pg_panel_ask_notice_store(defined('PATH') ? PATH : '/', (int) $user['id']));
+
+    if ($notice) {
+        $data['notice'] = $notice;
+    }
+
     $pair = pg_panel_ask_subject_of($kind, $id);
 
     if ($pair && !empty($chat['options'])) {

@@ -276,6 +276,14 @@
         return raw.replace(/\s+/g, " ").trim();
     }
 
+    // The drawer's sentence before the first question (data.notice, from
+    // pg_panel_ask_notice()) shows while the browser does not keep it seen
+    // (kept: what its key holds). Pure.
+    function noticeDue(notice, kept) {
+        return !!notice && (typeof notice.store === "string") && (notice.store !== "")
+            && Array.isArray(notice.lines) && (notice.lines.length > 0) && !kept;
+    }
+
     // The browser storage may be missing or refuse a write (a private
     // window, a full quota): the chat then lives as long as the page.
     function storeRead(key) {
@@ -317,7 +325,10 @@
     // the field shows it, and the next line carries its tag once. data.view
     // (pg_panel_ask_view_about(), with the button's line) is the list or
     // report the screen shows: the chip and the line under it, and the next
-    // line ends with that line in brackets. Returns
+    // line ends with that line in brackets. data.notice (the drawer's) is
+    // the sentence shown once above the field before the first question in
+    // this browser; "Got it", or sending a line, keeps it seen under its own
+    // key, which "New chat" leaves alone. Returns
     // pause() and resume(), or null when no talk is drawn: paused, nothing
     // is polled; resumed, the kept talk is read again.
     function mount(body, data, hub, opts) {
@@ -380,6 +391,48 @@
         var first = part.options[0];
         var ui = box({label: part.label, max: first.max, placeholder: part.placeholder, send: part.send, note: first.note, open: part.open}, ids, "pg-dash-ai-chat-form", opts.look);
         var foot = opts.foot || section;
+
+        // What goes where, said once before the first question: the
+        // channel of the assistant picked is named.
+        var notice = (opts.foot && noticeDue(data.notice, storeRead(data.notice && data.notice.store))) ? data.notice : null;
+        var noticeBox = null;
+        var noticeText = null;
+
+        if (notice) {
+            noticeBox = el("div", "pg-result pg-ask-notice");
+            noticeBox.setAttribute("role", "note");
+            var tile = el("span", "pg-icon-tile pg-tone-gray");
+            tile.setAttribute("aria-hidden", "true");
+            tile.appendChild(el("i", "bi bi-info-lg"));
+            noticeText = el("span", "pg-result-line pg-ask-notice-text", notice.lines[0]);
+            var seen = el("button", "pg-button pg-button-quiet pg-button-sm pg-ask-notice-ok", notice.ok);
+            seen.type = "button";
+            noticeBox.appendChild(tile);
+            noticeBox.appendChild(noticeText);
+            noticeBox.appendChild(seen);
+            foot.appendChild(noticeBox);
+            seen.addEventListener("click", function () {
+                noticeSeen();
+                ui.input.focus();
+            });
+        }
+
+        // The sentence names the channel of the assistant picked.
+        function noticeName() {
+            if (noticeBox && picker) {
+                noticeText.textContent = notice.lines[parseInt(picker.value, 10) || 0] || notice.lines[0];
+            }
+        }
+
+        // Seen: kept in the browser, and the sentence goes.
+        function noticeSeen() {
+            if (!noticeBox) {
+                return;
+            }
+            storeWrite(notice.store, 1);
+            noticeBox.parentNode.removeChild(noticeBox);
+            noticeBox = null;
+        }
 
         // The record the screen named: its chip above the field, a quiet
         // line under the note. Only its tag ever goes with a line.
@@ -491,6 +544,7 @@
                 var option = chosen();
                 ui.input.maxLength = fieldMax(option);
                 ui.say(option.note, "");
+                noticeName();
             });
         }
 
@@ -666,6 +720,7 @@
                 ui.say(option.note, "");
             } else if (picker) {
                 picker.value = String(found.index);
+                noticeName();
                 ui.input.maxLength = fieldMax(option);
                 ui.say(option.note, "");
             }
@@ -752,6 +807,8 @@
         restore();
 
         ui.onSend(function (text, done) {
+            // Sending the first line with the notice in view counts as having seen it.
+            noticeSeen();
             var option = chosen();
 
             // Another assistant, or another channel, starts a conversation of
@@ -845,6 +902,7 @@
         chain: talkChain,
         ownText: talkOwnText,
         hash: talkHash,
+        noticeDue: noticeDue,
         keep: CHAT_KEEP,
         lines: CHAT_LINES,
         wait: CHAT_WAIT

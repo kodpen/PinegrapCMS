@@ -6047,6 +6047,22 @@ body.toolbar {
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* The sentence before the first question: the look's result line made
+   neutral (grey tile and frame; its teal says a test passed), its words
+   taking the room and the quiet "Got it" at its end, set apart from the chip
+   and the field under it. */
+#ask_assistant .pg-ask-notice {
+  margin-bottom: 4px;
+  background: color-mix(in srgb, var(--pg-tone-gray) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-gray) 22%, transparent);
+}
+#ask_assistant .pg-ask-notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#ask_assistant .pg-ask-notice-ok {
+  flex: 0 0 auto;
+}
 /* Below sm the bar is full (ui/panel-top-bar-phone.md): the button gives
    way, as the quick note does, and the account menu's item opens the drawer. */
 @media (max-width: 575.98px) {
