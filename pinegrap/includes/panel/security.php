@@ -69,7 +69,7 @@ function pg_panel_security_scan_view(array $state)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan_pane.php');
 
-    $view = pg_maintenance_scan_view((int) $user['role']);
+    $view = pg_maintenance_scan_view((int) $user['role'], $user);
 
     return array(
         'line'     => pg_security_section_run_line($state, pg_security_files_last_unjudged()),
@@ -143,7 +143,7 @@ function pg_panel_maintenance_scan_step($request, $action)
 
     $run = pg_maintenance_scan_run(PG_SECURITY_SCAN_STEP_SECONDS);
 
-    $view = pg_maintenance_scan_view((int) $user['role']);
+    $view = pg_maintenance_scan_view((int) $user['role'], $user);
 
     return array(
         'status'   => 'success',
@@ -185,7 +185,7 @@ function pg_panel_maintenance_scan_fix($request, $action)
         return array('status' => 'success', 'busy' => true, 'results' => array());
     }
 
-    $view = pg_maintenance_scan_view((int) $user['role']);
+    $view = pg_maintenance_scan_view((int) $user['role'], $user);
 
     // The line above the list counts the whole run: the rounds before this
     // one, as the client kept them, and this one.
@@ -266,7 +266,7 @@ function pg_panel_clean_up_run($request, $action)
 
     pg_system_status_forget();
 
-    $view = pg_maintenance_scan_view((int) $user['role']);
+    $view = pg_maintenance_scan_view((int) $user['role'], $user);
     $list = pg_clean_up_list_answer(pg_clean_up_read());
     $tools = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(pg_maintenance_tools_facts(), (int) $user['role']));
 

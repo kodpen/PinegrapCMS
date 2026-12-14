@@ -141,12 +141,44 @@ function pg_dashboard_v2_status_chips($checks, $role, $fixes = array())
 }
 
 /**
+ * The checks the Maintenance scan settles in place (Web Server Rules, Write
+ * Permissions, CA Certificate Bundle, Database Health) lead to its Problems
+ * row while they are wrong: their chip's "Open it". A
+ * check with a screen of its own keeps it; a Fix in the chip keeps running
+ * there. Pure.
+ *
+ * @param array  $checks get_system_status_checks()['checks']
+ * @param string $href   the section's Problems row; '' for a person who may
+ *                       not open it
+ * @return array the checks
+ */
+function pg_dashboard_v2_status_scan_links(array $checks, $href)
+{
+    if ((string) $href === '') {
+        return $checks;
+    }
+
+    $settled = array('Web Server Rules', 'Write Permissions', 'CA Certificate Bundle', 'Database Health');
+
+    foreach ($checks as $index => $check) {
+        $key = isset($check['key']) ? (string) $check['key'] : '';
+        $state = isset($check['state']) ? (string) $check['state'] : '';
+
+        if (in_array($key, $settled, true) && in_array($state, array('fail', 'warn'), true) && empty($check['href'])) {
+            $checks[$index]['href'] = (string) $href;
+        }
+    }
+
+    return $checks;
+}
+
+/**
  * The System Status card, or nothing for a person widget 2 is not drawn for.
  *
  * Every check is a chip here, jobs included: the card has no jobs column,
  * and a job's chip links where its line in widget 2 does. A check whose way
  * out is a tool carries that tool's Fix in its panel; the other tools live
- * in Site Settings > Updates and maintenance > Tools, which "Tools" in the
+ * in Site Settings > Maintenance scan > Tools, which "Tools" in the
  * head opens.
  *
  * @param array      $user   the row validate_user() returned
@@ -175,6 +207,11 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
     if ($tools === null) {
         $tools = pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $user['role']);
     }
+
+    // A check the Maintenance scan settles leads to its Problems row, for
+    // whoever may open the section: its gate is the manager's (role 2 and
+    // above), as settings_pane.php asks.
+    $checks = pg_dashboard_v2_status_scan_links($checks, ((int) $user['role'] <= 2) ? pg_settings_link('maintenance_scan', 'pgset-scan') : '');
 
     $changelog = pg_changelog_dialog();
 

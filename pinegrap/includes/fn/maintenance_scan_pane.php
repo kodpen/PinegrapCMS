@@ -319,36 +319,146 @@ function pg_maintenance_scan_head_html(array $face, array $notes = array())
 }
 
 /**
- * Where a line with no fix is settled: a Site Settings row opens in the
- * dialog (the dialog takes over a settings address), a screen opens as
- * itself.
+ * The screens of work of their own a line may lead to, by their file:
+ * the name the button opens them by. Another screen is "Open its screen".
  *
- * @param array $where text, href
- * @return string HTML of the button, '' for none
+ * @return array file => English label
  */
-function pg_maintenance_scan_where_button(array $where)
+function pg_maintenance_scan_screens()
 {
-    $href = (string) $where['href'];
+    return array(
+        'software_update.php' => 'Open Software Update',
+        'backups.php'         => 'Open Backups',
+        'database_engine.php' => 'Open Database Engine',
+        'software_repair.php' => 'Open Repair Software',
+    );
+}
+
+/**
+ * Where a way out of a line leads, for one person: a Site Settings row opens
+ * inside the dialog (a row of this section moves inside the pane), a screen
+ * of work of its own is named, and a place the person may not use gives
+ * nothing. Pure but for lang() and the registry's anchors.
+ *
+ * @param string        $href     the check's address
+ * @param int           $role     the reader's role
+ * @param bool          $hosted   pg_hosted()
+ * @param callable|null $may_open pane key => bool; null: every pane opens
+ * @return array kind (setting, here, screen, ''), pane, section, href, label
+ */
+function pg_maintenance_scan_way_out($href, $role, $hosted = false, $may_open = null)
+{
+    $href = (string) $href;
+    $none = array('kind' => '', 'pane' => '', 'section' => '', 'href' => '', 'label' => '');
 
     if ($href === '') {
-        return '';
+        return $none;
     }
 
-    $setting = (bool) preg_match('~(?:^|/)settings_[a-z_]+\.php(?:[?#]|$)~', $href);
-    $label = $setting ? lang('Open the setting') : lang('Open its screen');
+    $file = basename((string) parse_url($href, PHP_URL_PATH));
+    $section = (string) parse_url($href, PHP_URL_FRAGMENT);
 
-    return '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($href) . '"><i class="bi ' . ($setting ? 'bi-sliders' : 'bi-box-arrow-up-right') . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></a>';
+    if (preg_match('~^settings_([a-z_]+)\.php$~', $file, $match) && (strpos($href, '//') === false)) {
+        $pane = $match[1];
+        $anchors = function_exists('pg_settings_legacy_anchors') ? pg_settings_legacy_anchors() : array();
+
+        // An old anchor arrives where its card lives now.
+        if (($section !== '') && isset($anchors[$section]) && ($anchors[$section][0] !== $pane) && ($pane === 'maintenance')) {
+            list($pane, $section) = $anchors[$section];
+        }
+
+        if (is_callable($may_open) && !call_user_func($may_open, $pane)) {
+            return $none;
+        }
+
+        return array(
+            'kind'    => (($pane === 'maintenance_scan') && ($section !== '')) ? 'here' : 'setting',
+            'pane'    => $pane,
+            'section' => $section,
+            'href'    => $href,
+            'label'   => lang('Open the setting'),
+        );
+    }
+
+    if (($file === 'software_repair.php') && (((int) $role !== 0) || $hosted)) {
+        return $none;
+    }
+
+    $screens = pg_maintenance_scan_screens();
+
+    return array(
+        'kind'    => 'screen',
+        'pane'    => '',
+        'section' => '',
+        'href'    => $href,
+        'label'   => isset($screens[$file]) ? lang($screens[$file]) : lang('Open its screen'),
+    );
+}
+
+/**
+ * The button of a line with no fix: a Site Settings row opens inside the
+ * dialog, never by a page load; a screen of its own is a link named for it.
+ *
+ * @param array         $where    text, href
+ * @param int           $role     the reader's role
+ * @param callable|null $may_open pane key => bool
+ * @return string HTML of the button, '' for none
+ */
+function pg_maintenance_scan_where_button(array $where, $role = 0, $may_open = null)
+{
+    $way = pg_maintenance_scan_way_out((string) $where['href'], $role, function_exists('pg_hosted') && pg_hosted(), $may_open);
+    $label = '<span class="pg-btn-label">' . h($way['label']) . '</span>';
+
+    if ($way['kind'] === 'here') {
+        return '<button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-set-goto="' . h($way['section']) . '"><i class="bi bi-sliders" aria-hidden="true"></i>' . $label . '</button>';
+    }
+
+    if ($way['kind'] === 'setting') {
+        return '<button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-settings="' . h($way['pane']) . '"'
+            . (($way['section'] !== '') ? ' data-pg-settings-section="' . h($way['section']) . '"' : '') . '><i class="bi bi-sliders" aria-hidden="true"></i>' . $label . '</button>';
+    }
+
+    if ($way['kind'] === 'screen') {
+        return '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($way['href']) . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . $label . '</a>';
+    }
+
+    return '';
+}
+
+/**
+ * A line's list under it (the missing rules, the folders that refuse a
+ * write, the tables that need repair, the records to trim), as the Tools
+ * row draws a tool's facts.
+ *
+ * @param array[] $rows label, when
+ * @return string HTML, '' for none
+ */
+function pg_maintenance_scan_line_rows_html(array $rows)
+{
+    $html = '';
+
+    foreach ($rows as $row) {
+        $html .= '
+                        <li class="pg-text-meta"><span class="font-monospace text-break">' . h($row['label']) . '</span>'
+            . (((string) $row['when'] !== '') ? ': <span class="fg-secondary">' . h($row['when']) . '</span>' : '') . '</li>';
+    }
+
+    return ($html !== '') ? '
+                    <ul class="list-unstyled mb-0 mt-1">' . $html . '
+                    </ul>' : '';
 }
 
 /**
  * One problem line as a row of the list. A single finding keeps its own
  * buttons; a grouped line opens to its single findings, each with its own.
  *
- * @param array $line     a line of pg_maintenance_scan_list()
- * @param array $findings finding id => its row of pg_security_section_rows()
+ * @param array         $line     a line of pg_maintenance_scan_list()
+ * @param array         $findings finding id => its row of pg_security_section_rows()
+ * @param int           $role     the reader's role, for the way out
+ * @param callable|null $may_open pane key => bool, for the way out
  * @return string HTML
  */
-function pg_maintenance_scan_problem_row(array $line, array $findings)
+function pg_maintenance_scan_problem_row(array $line, array $findings, $role = 2, $may_open = null)
 {
     $face = pg_maintenance_scan_severity_face($line['severity']);
     $icon = ($line['source'] === 'security') ? 'bi-shield-exclamation' : (($line['source'] === 'tool') ? 'bi-trash' : 'bi-exclamation-triangle');
@@ -373,6 +483,7 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
 
     $text = $parts ? '
                     <div class="pg-list-row-text">' . implode(' · ', $parts) . '</div>' : '';
+    $text .= pg_maintenance_scan_line_rows_html(isset($line['rows']) ? (array) $line['rows'] : array());
     $actions = '';
     $under = '';
 
@@ -421,7 +532,7 @@ function pg_maintenance_scan_problem_row(array $line, array $findings)
     if ($line['fix']['kind'] === 'none') {
         $text .= '
                     <div class="pg-list-row-text">' . h($line['where']['text']) . '</div>';
-        $actions .= pg_maintenance_scan_where_button($line['where']);
+        $actions .= pg_maintenance_scan_where_button($line['where'], $role, $may_open);
     } elseif ($tickable) {
         $text .= '
                     <div class="pg-list-row-text" data-pg-mscan-says>' . h($line['fix']['sentence']) . '</div>';
@@ -504,9 +615,11 @@ function pg_maintenance_scan_fix_bar_html($ticked)
  * @param array[] $lines    the lines one person sees
  * @param array   $findings finding id => row
  * @param bool    $scanned  a scan has finished
+ * @param int           $role     the reader's role, for the ways out
+ * @param callable|null $may_open pane key => bool, for the ways out
  * @return string HTML
  */
-function pg_maintenance_scan_problems_html(array $lines, array $findings, $scanned = true)
+function pg_maintenance_scan_problems_html(array $lines, array $findings, $scanned = true, $role = 2, $may_open = null)
 {
     if (!$lines) {
         return '<p class="pg-text-2 mb-0">' . h($scanned ? lang('Nothing to do') : lang('Run the first scan to see the site\'s state.')) . '</p>';
@@ -532,7 +645,7 @@ function pg_maintenance_scan_problems_html(array $lines, array $findings, $scann
     $boxes = 0;
 
     foreach ($lines as $line) {
-        $rows .= pg_maintenance_scan_problem_row($line, $findings);
+        $rows .= pg_maintenance_scan_problem_row($line, $findings, $role, $may_open);
 
         if (pg_maintenance_scan_tickable($line)) {
             $boxes++;
@@ -681,12 +794,20 @@ function pg_maintenance_scan_row_now($name)
  * Problems and the Quarantine and ignored rows, their faces. Read by the
  * pane and by the answers of api.php that draw it again.
  *
- * @param int $role
+ * @param int        $role
+ * @param array|null $user the row validate_user() returned, for the panes a
+ *                         way out may open
  * @return array ready, running, head, problems, list, schedule, faces (scan,
  *               scan-kept, scan-schedule)
  */
-function pg_maintenance_scan_view($role)
+function pg_maintenance_scan_view($role, $user = null)
 {
+    // A way out is offered only to whoever may open its Site Settings pane.
+    $viewer = is_array($user) ? $user : array('role' => (int) $role);
+    $may_open = function ($pane) use ($viewer) {
+        return !function_exists('pg_settings_may_open') || pg_settings_may_open($pane, $viewer);
+    };
+
     $ready = function_exists('pg_security_finding_ready') && pg_security_finding_ready();
     $list = pg_maintenance_scan_list($role, pg_maintenance_scan_state(pg_maintenance_scan_row_now(PG_MAINTENANCE_SCAN_STATE)));
     $state = $list['state'];
@@ -719,7 +840,7 @@ function pg_maintenance_scan_view($role)
         'ready'    => $ready,
         'running'  => $face['running'],
         'head'     => pg_maintenance_scan_head_html($face, $notes),
-        'problems' => pg_maintenance_scan_problems_html($list['lines'], $findings, (int) $state['finished'] > 0),
+        'problems' => pg_maintenance_scan_problems_html($list['lines'], $findings, (int) $state['finished'] > 0, (int) $role, $may_open),
         'list'     => pg_maintenance_scan_kept_html($kept),
         'faces'    => array(
             'scan'      => pg_maintenance_scan_fold_problems($list['lines'], (int) $state['finished'] > 0),

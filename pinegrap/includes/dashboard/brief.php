@@ -1162,7 +1162,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // System Status below the User role only, 'show' => ($user['role'] < 3)).
     // On the old dashboard it carries no offer: the widget holding it is
     // further down this very screen. The new dashboard's card has no such
-    // button, so there the line names Site Settings' Tools row and links it.
+    // button, so there the line names the Maintenance scan and links its
+    // Tools row.
     $greeting_deep_check = pg_dashboard_brief_deep_check(
         (int) $user['role'],
         (string) ($view['dashboard'] ?? ''),
@@ -2095,7 +2096,7 @@ function pg_dashboard_brief_health_advice($checks, $role, $hosted)
  *
  * @param int    $role      the reader's role
  * @param string $dashboard 'v2' on the new dashboard
- * @param string $href      Site Settings' Tools row
+ * @param string $href      the Maintenance scan's Tools row
  * @return array|null text, ask (the offer's words, '' for none), href; null
  *                    for a reader who may not run it
  */
@@ -2114,7 +2115,7 @@ function pg_dashboard_brief_deep_check($role, $dashboard, $href)
     }
 
     return array(
-        'text' => lang('You can start a deep database check whenever you like; it is under Tools in Updates and maintenance.'),
+        'text' => lang('A deep database check can be started whenever you like; it is under Tools in the Maintenance scan.'),
         'ask'  => lang('Want to open it?'),
         'href' => (string) $href,
     );

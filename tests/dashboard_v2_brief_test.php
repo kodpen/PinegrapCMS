@@ -170,8 +170,8 @@ function test_dashboard_v2_brief_script()
 }
 
 // The deep database check: the old dashboard points at the widget below the
-// greeting; the new one, whose card has no such button, names the Tools row
-// and links it. Nobody below the User role is told.
+// greeting; the new one, whose card has no such button, names the
+// Maintenance scan and links its Tools row. Nobody below the User role is told.
 function test_dashboard_v2_brief_deep_check_names_the_place()
 {
 	$old = pg_dashboard_brief_deep_check(2, '', 'settings_maintenance.php#pgset-tools');
@@ -179,7 +179,7 @@ function test_dashboard_v2_brief_deep_check_names_the_place()
 	pg_assert_same('', $old['ask'], 'no offer: the widget is on this screen');
 
 	$new = pg_dashboard_brief_deep_check(0, 'v2', 'settings_maintenance.php#pgset-tools');
-	pg_assert_contains('under Tools in Updates and maintenance', $new['text']);
+	pg_assert_contains('under Tools in the Maintenance scan', $new['text']);
 	pg_assert_same(false, strpos($new['text'], 'widget'), 'no widget on the new dashboard');
 	pg_assert_same('settings_maintenance.php#pgset-tools', $new['href']);
 	pg_assert_true($new['ask'] !== '', 'the line offers to open it');

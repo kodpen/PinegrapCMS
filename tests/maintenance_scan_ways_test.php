@@ -142,7 +142,7 @@ function test_maintenance_scan_ways_visitor_records_trim_in_place()
 	// Records older than the period: trimmed from the box, the count under the line.
 	$lines = pg_maintenance_scan_merge(pg_maintenance_scan_from_checks(array($check)), array('visitor_cleanup' => array('rows' => 1200, 'days' => 90)), array(), array(), array(), 5000);
 	pg_assert_same('asks', $lines[0]['fix']['kind']);
-	pg_assert_contains('1,200', $lines[0]['rows'][0]['label'] . ' ' . $lines[0]['rows'][0]['when']);
+	pg_assert_same(pg_format_number(1200, 0), $lines[0]['rows'][0]['when'], 'the records to trim under the line');
 
 	// Nothing older than the period: a screen of work, Database Engine.
 	$lines = pg_maintenance_scan_merge(pg_maintenance_scan_from_checks(array($check)), array(), array(), array(), array(), 5000);

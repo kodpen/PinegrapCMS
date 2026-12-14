@@ -240,6 +240,7 @@
     "Needs consensus": "Uzlaşma gerekiyor",
     "Needs consensus above": "Şunun üstünde uzlaşma gerekir",
     "Needs optimizing": "Optimize Gerekenler",
+    "Needs repair": "Onarım gerekiyor",
     "Needs repairs": "Onarım gerekiyor",
     "Needs revision": "Düzeltme gerekli",
     "Needs the IMAP server above. Gmail and Microsoft 365 keep what their own sending server sends, so no copy is added for them.": "Yukarıdaki IMAP sunucusu gerekir. Gmail ve Microsoft 365 kendi gönderme sunucularının gönderdiğini zaten saklar; onlar için kopya eklenmez.",

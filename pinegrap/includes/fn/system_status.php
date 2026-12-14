@@ -2829,6 +2829,8 @@ function get_system_status_checks()
     $db_report = check_and_repair_database_tables();
     $issues = 0;
     $repairs = 0;
+    // The tables by name, the Maintenance scan's list under the line.
+    $db_detail = array();
     foreach ($db_report as $table => $messages) {
         foreach ($messages as $msg) {
             if ($msg === "error")
@@ -2836,13 +2838,23 @@ function get_system_status_checks()
             if ($msg === "repaired")
                 $repairs++;
         }
+        if ((in_array('error', $messages, true) || in_array('repaired', $messages, true)) && (count($db_detail) < 12)) {
+            $db_detail[] = array(
+                'label' => (string) $table,
+                'state' => in_array('error', $messages, true) ? 'fail' : 'info',
+                'when'  => in_array('error', $messages, true) ? lang('Needs repair') : lang('Repaired'),
+            );
+        }
     }
     if ($issues > 0) {
         $output .= $makeIcon(
             'bi-database-x',
             'fg-danger',
             'Database Health',
-            lang(array('string' => 'Database issues detected in {var:1} table(s).', 'vars' => array($issues)))
+            lang(array('string' => 'Database issues detected in {var:1} table(s).', 'vars' => array($issues))),
+            '',
+            '',
+            $db_detail
         );
         $score -= $weights['database'];
     } elseif ($repairs > 0) {
@@ -2850,7 +2862,10 @@ function get_system_status_checks()
             'bi-database-exclamation',
             'fg-warning',
             'Database Health',
-            lang(array('string' => '{var:1} table(s) had issues but were repaired.', 'vars' => array($repairs)))
+            lang(array('string' => '{var:1} table(s) had issues but were repaired.', 'vars' => array($repairs))),
+            '',
+            '',
+            $db_detail
         );
         $score -= $weights['database'] * 0.5;
     } else {

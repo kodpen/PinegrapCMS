@@ -17,7 +17,7 @@ module: maintenance_scan_pane
 ## What does the Problems row show?
 - Only the lines of `pg_maintenance_scan_list()` (`plans/maintenance-scan-problem-rule.md`). With none: "Nothing to do", teal pill "All clean" ("Clean" is already "Sade" elsewhere); never scanned: "Not scanned yet" and "Run the first scan…". Closed: "4 problems · 2 high", the worst severity's pill; a high or critical line opens the row. One count: head, row and filter count the same lines.
 - A `.pg-seg` filter (All and each severity that has lines, with counts), client side. A row: tile and pill in the severity's tone, the place, detail, "found …".
-- Kind `none`: the `where` sentence and a quiet button: a `settings_*.php` address "Open the setting" (the dialog takes it over), else "Open its screen". A fix above the role: "An administrator can fix this.", no button.
+- Kind `none`: the `where` sentence and one quiet button (`settings-maintenance-scan-ways.md`). A fix above the role: "An administrator can fix this.", no button.
 - A single finding keeps its own buttons (`pg_security_section_buttons()`); a grouped one names four places, "and 3 more", and "Show the 7 findings" opens the findings' own rows.
 - Tick boxes, the bar and Fix the selected: `settings-maintenance-scan-fix.md`.
 

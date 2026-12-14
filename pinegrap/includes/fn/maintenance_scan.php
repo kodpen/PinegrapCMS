@@ -37,6 +37,10 @@ define('PG_MAINTENANCE_SCAN_STATE', 'maintenance_scan');
 // More open findings of one kind than this are one line with their count.
 define('PG_MAINTENANCE_SCAN_GROUP_OVER', 3);
 
+// A check's list under its line (the missing rules, the folders that refuse
+// a write, the tables that need repair) keeps this many rows.
+define('PG_MAINTENANCE_SCAN_ROWS', 12);
+
 /**
  * The severities of a line, worst first.
  *
@@ -80,7 +84,7 @@ function pg_maintenance_scan_fix_map()
     foreach (array(
         'Directory File Integrity', 'SSL Status', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
         'Strong Password', 'Web Application Firewall', 'Unknown Bot Filtering', 'Unlisted Proxy', 'IndexNow',
-        'PHP Version', 'PHP Security Fixes', 'Storage Engine', 'Visitor Records', 'Visitor Summary',
+        'PHP Version', 'PHP Security Fixes', 'Storage Engine', 'Visitor Summary',
         'PHP Extensions', 'PHP Directives', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
         'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',
         'Object Storage', 'Maintenance Mode', 'Product Feeds', 'Google Merchant Center', 'Payment Mode',
@@ -94,6 +98,11 @@ function pg_maintenance_scan_fix_map()
     $check['Write Permissions'] = array('kind' => 'safe', 'action' => 'write_permissions_repair', 'role' => 0, 'tool' => 'Write Permissions');
     $check['CA Certificate Bundle'] = array('kind' => 'safe', 'action' => 'ca_bundle_update', 'role' => 0, 'tool' => 'ca_bundle_update');
     $check['Database Health'] = array('kind' => 'safe', 'action' => 'database_deep_check', 'role' => 2, 'tool' => 'database_deep_check');
+
+    // Records older than the kept period are removed in place, as Database
+    // Engine's "Clean up visitor records now" does; they cannot come back.
+    // Without such records the table is a matter for Database Engine.
+    $check['Visitor Records'] = array('kind' => 'asks', 'action' => 'visitor_cleanup', 'role' => 2, 'tool' => 'visitor_cleanup');
 
     // A tool is never a problem; only Clean Up makes a line, while a retired
     // release file is on the disk.
@@ -150,6 +159,8 @@ function pg_maintenance_scan_fix_sentence($action)
             return lang('If ticked every table is checked and a broken one is repaired.');
         case 'clean_up':
             return lang('If ticked the files of earlier versions are deleted; this cannot be undone.');
+        case 'visitor_cleanup':
+            return lang('If ticked the records older than the kept period are removed; this cannot be undone.');
         case 'quarantine':
             return lang('If ticked it is moved to quarantine; Restore puts it back.');
         case 'turn_off':
@@ -181,7 +192,8 @@ function pg_maintenance_scan_who_can($role)
  * @param string $severity critical, high, medium or warning
  * @param string $title    what is wrong, translated
  * @param array  $entry    the fix-map entry
- * @param array  $extra    detail, note, found_at, where, count, items, finding
+ * @param array  $extra    detail, note, found_at, where, count, items, finding,
+ *                         rows (the list under the line: label, when)
  * @return array
  */
 function pg_maintenance_scan_line($source, $key, $place, $severity, $title, array $entry, array $extra = array())
@@ -209,7 +221,35 @@ function pg_maintenance_scan_line($source, $key, $place, $severity, $title, arra
         'count'    => isset($extra['count']) ? (int) $extra['count'] : 1,
         'items'    => isset($extra['items']) ? $extra['items'] : array(),
         'finding'  => isset($extra['finding']) ? (int) $extra['finding'] : 0,
+        'rows'     => isset($extra['rows']) ? pg_maintenance_scan_rows((array) $extra['rows']) : array(),
     );
+}
+
+/**
+ * A check's detail rows as the list under its line: label and when only,
+ * strings, at most PG_MAINTENANCE_SCAN_ROWS, so the state row stays small.
+ *
+ * @param array $detail rows of a check (label, state, when) or label/value
+ * @return array[] label, when
+ */
+function pg_maintenance_scan_rows(array $detail)
+{
+    $rows = array();
+
+    foreach ($detail as $row) {
+        if (!is_array($row) || !isset($row['label']) || !is_scalar($row['label'])) {
+            continue;
+        }
+
+        $when = isset($row['when']) ? $row['when'] : (isset($row['value']) ? $row['value'] : '');
+        $rows[] = array('label' => (string) $row['label'], 'when' => is_scalar($when) ? (string) $when : '');
+
+        if (count($rows) >= PG_MAINTENANCE_SCAN_ROWS) {
+            break;
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -217,7 +257,8 @@ function pg_maintenance_scan_line($source, $key, $place, $severity, $title, arra
  * a not-applicable one. Kept small enough for the state row.
  *
  * @param array $checks get_system_status_checks()['checks']
- * @return array[] key, state, title, message, value, href, job, icon, color
+ * @return array[] key, state, title, message, value, href, job, icon, color,
+ *                 detail (pg_maintenance_scan_rows())
  */
 function pg_maintenance_scan_from_checks(array $checks)
 {
@@ -240,6 +281,7 @@ function pg_maintenance_scan_from_checks(array $checks)
             'job'     => !empty($check['job']),
             'icon'    => isset($check['icon']) ? (string) $check['icon'] : '',
             'color'   => isset($check['color']) ? (string) $check['color'] : '',
+            'detail'  => (isset($check['detail']) && is_array($check['detail'])) ? pg_maintenance_scan_rows($check['detail']) : array(),
         );
     }
 
@@ -376,6 +418,17 @@ function pg_maintenance_scan_merge(array $checks, array $offered, array $clean_u
             $entry = $none;
         }
 
+        $rows = isset($check['detail']) ? (array) $check['detail'] : array();
+
+        // The visitor records the cleanup would remove: their count is the
+        // list under the line.
+        if (($entry['action'] === 'visitor_cleanup') && isset($offered['visitor_cleanup']) && is_array($offered['visitor_cleanup'])) {
+            $rows = array(array(
+                'label' => lang(array('string' => 'Records older than {var:1} days', 'vars' => array((int) $offered['visitor_cleanup']['days']))),
+                'when'  => pg_format_number((int) $offered['visitor_cleanup']['rows'], 0),
+            ));
+        }
+
         $id = 'check:' . $check['key'];
         $lines[] = pg_maintenance_scan_line('check', $check['key'], '', ($check['state'] === 'fail') ? 'high' : 'warning', $check['title'], $entry, array(
             'detail'   => $check['message'],
@@ -385,6 +438,7 @@ function pg_maintenance_scan_merge(array $checks, array $offered, array $clean_u
                 'text' => ($check['href'] !== '') ? lang('Not fixed with one click: open its screen to settle it.') : lang('Not fixed with one click: it is settled on the server.'),
                 'href' => $check['href'],
             ),
+            'rows'     => $rows,
         ));
     }
 
@@ -815,6 +869,28 @@ function pg_maintenance_scan_list($role, $state = null)
 }
 
 /**
+ * The visitor records a cleanup would remove now: the kept period and the
+ * records older than it, or false with no period or nothing older (the
+ * line then names Database Engine).
+ *
+ * @return array|false days, rows
+ */
+function pg_maintenance_scan_visitor_trim()
+{
+    if (!function_exists('pg_visitor_cleanup_preview')) {
+        return false;
+    }
+
+    $preview = pg_visitor_cleanup_preview();
+
+    if (!is_array($preview) || ((int) $preview['days'] <= 0) || ((int) $preview['rows'] <= 0)) {
+        return false;
+    }
+
+    return array('days' => (int) $preview['days'], 'rows' => (int) $preview['rows']);
+}
+
+/**
  * Tell a finished scheduled run's new lines by the operations alert
  * maintenance_scan, and say up to when the lines count as told. Silenced in
  * development mode, as the security alerts are; with alerts off
@@ -898,6 +974,7 @@ function pg_maintenance_scan_run($budget, $scheduled = false)
 
         $facts = pg_maintenance_tools_facts(array('checks' => $tool_checks, 'storage' => array()));
         $state['work']['offered'] = pg_maintenance_scan_from_tools(pg_maintenance_tools_list($facts, 0));
+        $state['work']['offered']['visitor_cleanup'] = in_array('Visitor Records', array_column($checks, 'key'), true) ? pg_maintenance_scan_visitor_trim() : false;
         $state['work']['clean_up'] = pg_maintenance_scan_clean_up_present();
         $state['phase'] = 'security';
     }
