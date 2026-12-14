@@ -353,7 +353,7 @@ description: Generated from the module field of the memory files: each includes/
 - `maintenance_cron_list`: [[maintenance-cron-list-hunt]], [[settings-maintenance-cron]]
 - `maintenance_scan`: [[settings-maintenance-scan]], [[settings-maintenance-scan-schedule]]
 - `maintenance_scan_fix`: [[settings-maintenance-scan-fix]]
-- `maintenance_scan_pane`: [[settings-maintenance-scan-pane]], [[settings-maintenance-scan-schedule]]
+- `maintenance_scan_pane`: [[settings-maintenance-scan-pane]], [[settings-maintenance-scan-schedule]], [[settings-maintenance-scan-ways]]
 - `maintenance_settings_fold`: [[settings-folds-hunt-2]], [[settings-maintenance]]
 - `maintenance_settings_open`: [[settings-maintenance-open-rows]]
 - `maintenance_tools`: [[maintenance-tools-hunt]], [[settings-maintenance-tools]], [[settings-maintenance-tools-after-job]]
