@@ -768,7 +768,7 @@
 - page-style-screen-guards.md: Page style screens: which styles the custom edit screen opens, where View Source returns, how bulk delete reads its selection
 - pages-list-bulk-edit-fixes.md: Pages list and Mass Edit fixes (#5288-#5293): a deleted page in Delete Selected, too long values, Find & Replace skips, stale SEO scores, column names and row labels
 - panel-accessible-names.md: Names screen readers get in the panel: translated aria-labels, labels that point at a field, the one required marker, chip and select2 inputs, the settings autofill decoy, user-coloured badges (#2063)
-- panel-ask-drawer.md: Asking an assistant from the panel: the chat module pg_ask_talk.js (window.pgAskTalk, bundle pg_ask.min.js), mount()'s options for the top bar's drawer, and fn/panel_ask.php
+- panel-ask-drawer.md: Ask the assistant as a whole: button, drawer, action, record and view chips, the sentence before the first question, what is never sent; pg_ask_talk.js and fn/panel_ask.php
 - panel-ask-record.md: A record screen names its record to the Ask the assistant drawer: pg_panel_ask_subject(), the chip "About: Order #1042", the tag a line carries once, what the kept talk remembers
 - panel-ask-top-bar.md: The top bar's Ask the assistant button (when it is drawn, its phone item), its drawer #ask_assistant (head, talk, foot, focus, polling only while open) and the api.php action ask_assistant_open
 - panel-ask-view.md: A list or report screen names itself to the Ask the assistant drawer: pg_panel_ask_view(), the line "Orders · Status: Unpaid", the chip "About: this list", the line in brackets, the kept hash

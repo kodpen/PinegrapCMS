@@ -25,7 +25,7 @@
 - agent-guide-hints.md: Hints on API refusals: hint and guide on the error object from pg_agent_guide_hints(), the designer's own refusal codes on design.proposals.create, the hash check (design_page_changed)
 - agent-guide-overview.md: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisions, its parts, which file holds what, how a part is added, what was left out [decision: decisions-made-product-139.md, decisions-made-product-85.md]
 - agent-guide-panel-door.md: The guide for a browser agent through the panel session: agent_guide.php, llms.txt in the software folder, the rel="help" head link, "AI agent guide" in the account menu, the designer link
-- agent-guide-panel.md: The guide's panel topic for a browser agent: screens from the Ctrl+K list under the viewer's gates, Save button, Visual Page Editor rules (words through Find and Replace), whose gates, sizes
+- agent-guide-panel.md: The guide's panel topic for a browser agent: screens from the Ctrl+K list under the viewer's gates, Save button, the Ask the assistant drawer's lines, Visual Page Editor rules, whose gates, sizes
 - agent-guide-sizes.md: The MCP tool list measured before the AI agent guide (2026-11-20) and at its close-out (2026-11-24): bytes, tools, the largest areas, the compact list, the opening instructions
 - agent-guide-tools-by-scope.md: The guide's topic text per caller: lines naming only tools the caller's scopes do not cover left out, mixed lines marked "(not on this connection)", emptied sections dropped (#14492)
 - agent-guide-workspace-erp.md: The guide's workspace and erp topics for AI agents: what each says, when each is listed, the canvas guide pointed at and not copied, sizes and the tool list's bytes
