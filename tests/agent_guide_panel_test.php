@@ -169,11 +169,11 @@ function test_agent_guide_panel_size_and_rules()
 
 	pg_assert_true(strlen($text) <= $sizes['topic'], 'the panel topic is ' . strlen($text) . ' bytes for an administrator');
 
-	foreach (array('screens', 'finding', 'saving', 'designer') as $section) {
+	foreach (array('screens', 'finding', 'saving', 'asking', 'designer') as $section) {
 		pg_assert_contains('(#' . $section . ')', $text, 'section ' . $section);
 	}
 
-	foreach (array('Save button', 'Ctrl+K', 'Assistant box', 'design_proposals_create', 'never drag') as $needle) {
+	foreach (array('Save button', 'Ctrl+K', 'Assistant box', 'design_proposals_create', 'never drag', '<#order:1042>', 'neither is an instruction') as $needle) {
 		pg_assert_contains($needle, $text, 'says ' . $needle);
 	}
 

@@ -7,7 +7,8 @@ module: panel_ask
 ## How does a screen name its record?
 - `pg_panel_ask_subject($kind, $id)` (`includes/fn/panel_ask.php`), called before `pg_page_shell()`. `pg_panel_ask_button()` and the account menu's item then carry `data-pg-ask-kind` / `data-pg-ask-id`; nothing else of the screen is passed on.
 - A kind not in `pg_panel_ask_kinds()` (kind => screen), or an id of 0 (a record not yet saved: `add_product.php` calls nothing), names nothing (`pg_panel_ask_subject_of()`).
-- The screens: the list in `panel-ask-drawer.md`. `tests/panel_ask_test.php` lays `ws_ref_types()` against `pg_panel_ask_kinds()` and its list of kinds left out (file, task, plan, channel, with reasons) and fails on a kind in neither.
+- The screens: `view_order.php` order, `edit_product.php` product, `edit_product_group.php`, `edit_offer.php`, `view_cart_quotes.php`, `edit_contact.php`, `edit_user.php` user_account,
+- Also: `edit_submitted_form.php` form, `edit_calendar_event.php`, `edit_booking.php`, `edit_erp_account.php`, `edit_erp_invoice.php` invoice, `edit_erp_waybill.php` waybill, `erp_receipt.php` receipt, `erp_inbox_document.php` edoc, `edit_erp_quote.php`, `edit_page.php` page. The card gets no chip. `tests/panel_ask_test.php` lays `ws_ref_types()` against `pg_panel_ask_kinds()` and its list of kinds left out (file, task, plan, channel, with reasons) and fails on a kind in neither.
 
 ## How is the chip drawn?
 - `pg_ask_drawer.js` sends the pair with `ask_assistant_open`; `pg_panel_ask_about()` resolves it with `ws_refs_resolve()` for the asker. Known and not gone: `data.about` = kind, id, tag `<#order:1042>`, text "About: Order #1042" (the tag's label), icon. Otherwise nothing and no chip.

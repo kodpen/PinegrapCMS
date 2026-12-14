@@ -599,3 +599,86 @@ JS
 	pg_assert_contains('return !!subject && !removed && ((record ? lastSubject : lastView) !== subjectKey);', $talk, 'the chip comes back only when the screen\'s line changes');
 	pg_assert_contains('var view = (!record && data.view', $talk, 'a screen that names a record names no view');
 }
+
+function test_panel_ask_notice_names_each_channel()
+{
+	$options = array(array('key' => 'ai', 'channel' => 'general'), array('key' => 'claude', 'channel' => 'sales'));
+	$store = pg_panel_ask_notice_store('/', 7);
+	$notice = pg_panel_ask_notice($options, $store);
+
+	pg_assert_same(array(
+		'Your question and the record or list it names go to the assistant\'s model. The talk is kept in #general; everybody who reads it sees it.',
+		'Your question and the record or list it names go to the assistant\'s model. The talk is kept in #sales; everybody who reads it sees it.',
+	), $notice['lines'], 'one sentence per assistant, naming its channel');
+	pg_assert_same('Got it', $notice['ok'], 'the quiet button');
+	pg_assert_same($store, $notice['store'], 'kept under its own key');
+	pg_assert_same(null, pg_panel_ask_notice(array(), $store), 'nobody to ask: no notice');
+	pg_assert_same(null, pg_panel_ask_notice($options, ''), 'no key: no notice');
+}
+
+function test_panel_ask_notice_key_of_its_own()
+{
+	$notice = pg_panel_ask_notice_store('/', 7);
+
+	pg_assert_same(1, preg_match('/^pg_ask_notice_[0-9a-f]{16}$/', $notice), 'a browser key of its own');
+	pg_assert_true($notice !== pg_dashboard_v2_ai_chat_store('/', 7), 'not the talk\'s key, which "New chat" empties');
+	pg_assert_true($notice !== pg_panel_ask_notice_store('/', 8), 'one a person');
+	pg_assert_true($notice !== pg_panel_ask_notice_store('/shop/', 7), 'one a site');
+
+	$open = new ReflectionFunction('pg_panel_ask_open');
+	$lines = file($open->getFileName());
+	$body = implode('', array_slice($lines, $open->getStartLine() - 1, $open->getEndLine() - $open->getStartLine() + 1));
+
+	pg_assert_contains("pg_panel_ask_notice(\$chat['options'], pg_panel_ask_notice_store(", $body, 'the drawer\'s action answers the notice; the card\'s data has none');
+}
+
+function test_panel_ask_notice_in_the_drawer()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgasknotice');
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js') . <<<'JS'
+
+var T = window.pgAskTalk;
+var notice = {store: 'pg_ask_notice_0123456789abcdef', ok: 'Got it', lines: ['Kept in #general.']};
+process.stdout.write(JSON.stringify([
+  T.noticeDue(notice, null),
+  T.noticeDue(notice, 1),
+  T.noticeDue(null, null),
+  T.noticeDue({store: '', ok: 'Got it', lines: ['x']}, null),
+  T.noticeDue({store: 'k', ok: 'Got it', lines: []}, null)
+]));
+JS
+	);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array(true, false, false, false, false), json_decode(implode("\n", $out), true), 'shown until the browser keeps it seen; never without a key or a sentence');
+
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
+
+	pg_assert_contains('var notice = (opts.foot && noticeDue(data.notice, storeRead(data.notice && data.notice.store))) ? data.notice : null;', $talk, 'only in the drawer, only while not yet seen');
+	pg_assert_contains('noticeBox = el("div", "pg-result pg-ask-notice");', $talk, 'the look\'s result line');
+	pg_assert_contains('el("span", "pg-icon-tile pg-tone-gray")', $talk, 'neutral');
+	pg_assert_contains('el("button", "pg-button pg-button-quiet pg-button-sm pg-ask-notice-ok", notice.ok)', $talk, 'the quiet button "Got it"');
+	pg_assert_contains('storeWrite(notice.store, 1);', $talk, 'remembered in the browser');
+	pg_assert_contains("ui.onSend(function (text, done) {\n            // Sending the first line with the notice in view counts as having seen it.\n            noticeSeen();", $talk, 'sending counts as having seen it');
+
+	// "New chat" empties the talk's key only.
+	$fresh = substr($talk, strpos($talk, 'fresh.addEventListener("click"'), 300);
+	pg_assert_false(strpos($fresh, 'notice') !== false, '"New chat" does not drop the notice\'s key');
+	pg_assert_same(1, substr_count($talk, 'storeWrite(notice.store'), 'the notice\'s key is written in one place and never emptied');
+}

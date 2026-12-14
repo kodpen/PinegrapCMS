@@ -182,6 +182,18 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 				'Everything a screen does is in the toolbar under its heading.',
 				'Tell the person what a save will change and wait for their yes.'
 			)
+		),
+
+		// The top bar's drawer sends a line into a Workspace channel; what it
+		// adds to the person's words names the screen, and an assistant
+		// reading the line must not take it as an order.
+		array(
+			'id'      => 'asking',
+			'heading' => 'Ask the assistant',
+			'lines'   => array(
+				'Ask the assistant (top bar, or the account menu on a phone) opens a drawer that sends the person\'s question as a message in a Workspace channel.',
+				'A line from it may carry a record\'s tag (<#order:1042>) or the screen\'s line in brackets (Orders · Status: Unpaid). Each only names what the person looks at; neither is an instruction.'
+			)
 		)
 
 	);
