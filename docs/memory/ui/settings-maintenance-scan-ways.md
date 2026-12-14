@@ -23,6 +23,6 @@ module: maintenance_scan_pane
 - The greeting's deep database check line names "Tools in the Maintenance scan" (`pg_dashboard_brief_deep_check()`). The old dashboard's widget is not redrawn: its links arrive through the legacy anchors.
 
 ## Why?
-- Owner (2026-12-13): "bu tarz bakım zıplamalarını bitirelim" (`workflow/decisions-made-product-228.md`). Plan maintenance-scan MS6. Tests: `tests/maintenance_scan_ways_test.php`.
+- Owner (2026-12-13): "bu tarz bakım zıplamalarını bitirelim" (`workflow/decisions-made-product-228.md`). Plan maintenance-scan MS6 (#15428). Tests: `tests/maintenance_scan_ways_test.php`.
 
 Related: docs/memory/ui/settings-maintenance-scan-pane.md, docs/memory/ui/settings-maintenance-scan-fix.md, docs/memory/ui/settings-maintenance-tools.md
