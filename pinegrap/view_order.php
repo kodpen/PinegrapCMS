@@ -2846,6 +2846,10 @@ if (!$_POST) {
                 ), array('class' => 'pg-print-none')),
     ));
 
+    // The record this screen shows, named to the top bar's "Ask the assistant".
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_subject('order', $_GET['id'] ?? 0);
+
     echo
 
     pg_page_shell(

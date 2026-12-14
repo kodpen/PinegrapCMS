@@ -1510,6 +1510,10 @@ $output_toolbar = pg_screen_toolbar(array(
         : '',
 ));
 
+// The record this screen shows, named to the top bar's "Ask the assistant".
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+pg_panel_ask_subject('invoice', $invoice_id);
+
 echo
 pg_page_shell([
         'title' => $is_return ? lang('Return') : lang('Invoice'),

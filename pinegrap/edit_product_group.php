@@ -474,6 +474,10 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'product_group', (int) $_GET['id'], (string) db_value("SELECT name FROM product_groups WHERE id = '" . (int) $_GET['id'] . "'"), 'btn btn-sm btn-text theme-secondary');
     }
 
+    // The record this screen shows, named to the top bar's "Ask the assistant".
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    pg_panel_ask_subject('product_group', $_GET['id'] ?? 0);
+
     echo
     pg_page_shell([
         'title'=> lang('Edit Product Group'),

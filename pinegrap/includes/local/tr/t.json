@@ -2665,6 +2665,7 @@
     "The assistant looks through every page and proposes its changes. Nothing changes until you apply them.": "Asistan her sayfaya bakar ve değişikliklerini önerir. Siz uygulayana kadar hiçbir şey değişmez.",
     "The assistant read the reply.": "Asistan cevabı okudu.",
     "The assistant reads at most {var:1} replies a job.": "Asistan bir işte en çok {var:1} cevap okur.",
+    "The assistant reads what is saved, not what you are typing.": "Asistan, yazdığınızı değil kaydedileni okur.",
     "The assistant was removed.": "Asistan kaldırıldı.",
     "The assistant's job ended.": "Asistanın işi bitti.",
     "The assistant's job ended: {var:1}.": "Asistanın işi bitti: {var:1}.",

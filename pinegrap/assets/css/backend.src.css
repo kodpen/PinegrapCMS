@@ -5983,8 +5983,11 @@ body.toolbar {
   font-size: var(--pg-text-meta);
   white-space: nowrap;
 }
+/* No wrap: Bootstrap's footer wraps, and a wrapping column takes the width
+   of its longest line, so a long chip would widen the drawer. */
 #ask_assistant .pg-ask-foot {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 6px;
 }
@@ -6005,6 +6008,35 @@ body.toolbar {
 }
 #ask_assistant .pg-dash-ai-status[data-tone="bad"] {
   color: var(--pg-danger-ink);
+}
+/* The record the screen named (pg_panel_ask_about()): the look's neutral
+   pill above the field, the kind's icon in place of its state dot, the text
+   cut at the drawer's width, and Remove beside it; the quiet line under the
+   note says what the assistant reads. */
+#ask_assistant .pg-ask-about[hidden],
+#ask_assistant .pg-ask-about-note[hidden] {
+  display: none;
+}
+#ask_assistant .pg-ask-about {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+#ask_assistant .pg-ask-about-pill {
+  min-width: 0;
+  overflow: hidden;
+}
+#ask_assistant .pg-ask-about-pill::before {
+  content: none;
+}
+#ask_assistant .pg-ask-about-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ask_assistant .pg-ask-about-note {
+  margin: 0;
 }
 /* Below sm the bar is full (ui/panel-top-bar-phone.md): the button gives
    way, as the quick note does, and the account menu's item opens the drawer. */

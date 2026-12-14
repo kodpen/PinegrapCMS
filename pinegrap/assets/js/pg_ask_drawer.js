@@ -10,6 +10,10 @@
  * drawer is open; opening it again reads the kept talk again, so a line
  * asked on the card meanwhile is in it.
  *
+ * A record screen's button carries its record (data-pg-ask-kind,
+ * data-pg-ask-id): the action answers it as about when the person may open
+ * it, and the talk shows it as a chip above the field.
+ *
  * Opened by the bar's button (data-bs-toggle="drawer") and, below 576 px,
  * by the account menu's item [data-pg-ask-open]. The focus goes into the
  * field once it is in, and back to what opened it when it closes.
@@ -64,11 +68,27 @@
             body.appendChild(line);
         }
 
+        // The record the screen named (pg_panel_ask_subject()), from the
+        // bar's button: its kind and id are all that leave the screen.
+        function opening() {
+            var request = {action: "ask_assistant_open"};
+            var button = document.getElementById("ask_toggle");
+            var kind = button ? (button.getAttribute("data-pg-ask-kind") || "") : "";
+            var id = button ? parseInt(button.getAttribute("data-pg-ask-id") || "", 10) : 0;
+
+            if (/^[a-z_]{1,32}$/.test(kind) && (id > 0)) {
+                request.kind = kind;
+                request.id = id;
+            }
+
+            return request;
+        }
+
         function load() {
             state = "loading";
             drawer.setAttribute("aria-busy", "true");
 
-            pgAskTalk.send({action: "ask_assistant_open"}).done(function (answer) {
+            pgAskTalk.send(opening()).done(function (answer) {
                 var data = (answer && answer.status === "success") ? answer.data : null;
 
                 if (!data || !data.chat) {

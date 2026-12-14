@@ -138,10 +138,14 @@
         return (typeof value === "number") && (value > 0) && (Math.floor(value) === value);
     }
 
+    // A record a talk was last about, as "kind:id" (the drawer's chip).
+    var SUBJECT = /^[a-z_]{1,32}:[1-9][0-9]{0,9}$/;
+
     // What the browser keeps of a talk: the assistant, its channel and the
-    // chain's ids and times, never a message's text. Pure.
+    // chain's ids and times, never a message's text; the record it was last
+    // about only when there is one (kind and id, no label). Pure.
     function talkPack(talk) {
-        return {
+        var kept = {
             key: talk.key,
             channel_id: talk.channel_id,
             root: talk.root,
@@ -151,6 +155,12 @@
             ai: !!talk.ai,
             agent: !!talk.agent
         };
+
+        if (talk.subject && SUBJECT.test(talk.subject)) {
+            kept.subject = talk.subject;
+        }
+
+        return kept;
     }
 
     // A kept talk back with the index of its assistant among the options, or
@@ -190,7 +200,8 @@
                 at: kept.at,
                 sent: positive(kept.sent) ? kept.sent : 0,
                 ai: !!kept.ai,
-                agent: !!kept.agent
+                agent: !!kept.agent,
+                subject: ((typeof kept.subject === "string") && SUBJECT.test(kept.subject)) ? kept.subject : ""
             }
         };
     }
@@ -223,12 +234,13 @@
     }
 
     // The person's own line as they wrote it: the tag that asked the
-    // assistant comes off. Pure.
+    // assistant comes off, and the record's tag the drawer put after it.
+    // Pure.
     function talkOwnText(raw, prefix) {
         raw = String(raw || "");
 
         if (prefix && (raw.indexOf(prefix) === 0)) {
-            raw = raw.slice(prefix.length);
+            raw = raw.slice(prefix.length).replace(/^\s*<#[a-z_]{1,32}:[0-9]{1,10}>/, "");
         }
 
         return raw.replace(/\s+/g, " ").trim();
@@ -270,9 +282,11 @@
     // prefix of the box's ids (two boxes on the dashboard); head, where "New
     // chat" goes instead of the box's own title row; foot, where the field
     // and its note go; lines, how many kept lines a reload shows; look, the
-    // panel look's field and buttons. Returns pause() and resume(), or null
-    // when no talk is drawn: paused, nothing is polled; resumed, the kept
-    // talk is read again.
+    // panel look's field and buttons. data.about (the drawer's, from
+    // pg_panel_ask_about()) is the record the screen named: a chip above
+    // the field shows it, and the next line carries its tag once. Returns
+    // pause() and resume(), or null when no talk is drawn: paused, nothing
+    // is polled; resumed, the kept talk is read again.
     function mount(body, data, hub, opts) {
         var part = data.chat;
         var digestAsk = (data.digest && data.digest.ask) ? data.digest.ask : null;
@@ -333,8 +347,48 @@
         var first = part.options[0];
         var ui = box({label: part.label, max: first.max, placeholder: part.placeholder, send: part.send, note: first.note, open: part.open}, ids, "pg-dash-ai-chat-form", opts.look);
         var foot = opts.foot || section;
+
+        // The record the screen named: its chip above the field, a quiet
+        // line under the note. Only its tag ever goes with a line.
+        var subject = (data.about && data.about.tag && SUBJECT.test(data.about.kind + ":" + data.about.id)) ? data.about : null;
+        var subjectKey = subject ? (subject.kind + ":" + subject.id) : "";
+        var chip = null;
+        var chipNote = null;
+        // Taken off with its Remove button, until the screen is left.
+        var removed = false;
+        // The record the talk on show (or being read back) was last about.
+        var lastSubject = "";
+
+        if (subject) {
+            chip = el("div", "pg-ask-about");
+            var pill = el("span", "pg-pill pg-tone-gray pg-ask-about-pill");
+            pill.title = subject.text;
+            if (subject.icon) {
+                var mark = el("i", "bi " + subject.icon);
+                mark.setAttribute("aria-hidden", "true");
+                pill.appendChild(mark);
+            }
+            pill.appendChild(el("span", "pg-ask-about-text", subject.text));
+            var drop = el("button", "pg-icon-button pg-icon-button-sm pg-ask-about-remove");
+            drop.type = "button";
+            drop.setAttribute("aria-label", subject.remove);
+            drop.title = subject.remove;
+            var cross = el("i", "bi bi-x-lg");
+            cross.setAttribute("aria-hidden", "true");
+            drop.appendChild(cross);
+            chip.appendChild(pill);
+            chip.appendChild(drop);
+            chip.hidden = true;
+            foot.appendChild(chip);
+            chipNote = el("p", "pg-text-meta pg-ask-about-note", subject.note);
+            chipNote.hidden = true;
+        }
+
         foot.appendChild(ui.form);
         foot.appendChild(ui.status);
+        if (chipNote) {
+            foot.appendChild(chipNote);
+        }
         body.appendChild(section);
 
         // The conversation: its channel, the ids in it, the newest id read.
@@ -349,13 +403,43 @@
             return about || part.options[picker ? (parseInt(picker.value, 10) || 0) : 0];
         }
 
+        // The chip shows while the screen's record is not the one the talk
+        // was last about and the person has not removed it.
+        function subjectOn() {
+            return !!subject && !removed && (lastSubject !== subjectKey);
+        }
+
+        // The field's limit: the assistant's, less the record's tag and its
+        // space while the chip shows.
+        function fieldMax(option) {
+            return Math.max(0, option.max - (subjectOn() ? subject.tag.length + 1 : 0));
+        }
+
+        function subjectDraw() {
+            if (!subject) {
+                return;
+            }
+            var on = subjectOn();
+            chip.hidden = !on;
+            chipNote.hidden = !on;
+            ui.input.maxLength = fieldMax(chosen());
+        }
+
+        if (subject) {
+            drop.addEventListener("click", function () {
+                removed = true;
+                subjectDraw();
+                ui.input.focus();
+            });
+        }
+
         if (picker) {
             picker.addEventListener("change", function () {
                 if (about) {
                     forget();
                 }
                 var option = chosen();
-                ui.input.maxLength = option.max;
+                ui.input.maxLength = fieldMax(option);
                 ui.say(option.note, "");
             });
         }
@@ -363,6 +447,8 @@
         function keep() {
             storeWrite(part.store, talk ? talkPack(talk) : null);
             fresh.hidden = !talk;
+            lastSubject = talk ? (talk.subject || "") : "";
+            subjectDraw();
         }
 
         function line(who, text, mine, url) {
@@ -449,6 +535,7 @@
         function clear() {
             talk = null;
             about = null;
+            lastSubject = "";
             if (timer) {
                 window.clearTimeout(timer);
                 timer = 0;
@@ -465,7 +552,9 @@
             keep();
         }
 
+        // A new talk forgets the record too: the chip is back.
         fresh.addEventListener("click", function () {
+            removed = false;
             forget();
             ui.say(chosen().note, "");
             ui.input.focus();
@@ -476,7 +565,7 @@
             forget();
             about = ask;
             talk = {key: ask.key, channel_id: ask.channel_id, root: ask.root, ids: [ask.root], last: ask.root, at: Date.now(), sent: 0, ai: ask.key === "ai", agent: false};
-            ui.input.maxLength = ask.max;
+            ui.input.maxLength = fieldMax(ask);
             ui.say(ask.note, "");
             keep();
             ui.input.focus();
@@ -491,7 +580,19 @@
 
             if (!found) {
                 storeWrite(part.store, null);
+                subjectDraw();
                 return;
+            }
+
+            // While the talk is read back, the chip already follows what it
+            // was last about; a talk that cannot be read forgets it.
+            lastSubject = found.talk.subject;
+            function unread() {
+                storeWrite(part.store, null);
+                if (!talk) {
+                    lastSubject = "";
+                    subjectDraw();
+                }
             }
 
             var kept = found.talk;
@@ -500,19 +601,22 @@
             var aboutKept = (found.index === part.options.length) && (kept.root === digestAsk.root);
 
             if (found.index === part.options.length && !aboutKept) {
-                storeWrite(part.store, null);
+                unread();
                 return;
             }
             var seen = [];
             var pages = 0;
 
             if (aboutKept) {
-                ui.input.maxLength = option.max;
+                ui.input.maxLength = fieldMax(option);
                 ui.say(option.note, "");
             } else if (picker) {
                 picker.value = String(found.index);
-                ui.input.maxLength = option.max;
+                ui.input.maxLength = fieldMax(option);
                 ui.say(option.note, "");
+            }
+            if (!aboutKept) {
+                subjectDraw();
             }
 
             function show() {
@@ -531,7 +635,7 @@
                 }
 
                 if (!chain.messages.length) {
-                    storeWrite(part.store, null);
+                    unread();
                     return;
                 }
 
@@ -568,7 +672,7 @@
                     var data = (answer && answer.status === "success") ? answer.data : null;
 
                     if (!data || data.gone) {
-                        storeWrite(part.store, null);
+                        unread();
                         return;
                     }
 
@@ -602,7 +706,10 @@
                 forget();
             }
 
-            var request = {action: "ws_send", channel_id: option.channel_id, body: option.prefix + text};
+            // While the chip shows, the line carries the record's tag once,
+            // after the assistant's and before the person's words.
+            var carry = subjectOn();
+            var request = {action: "ws_send", channel_id: option.channel_id, body: option.prefix + (carry ? subject.tag + " " : "") + text};
 
             if (talk) {
                 request.parent_id = talk.root;
@@ -627,6 +734,9 @@
                 talk.waiting = true;
                 talk.ai = talk.ai || !!sent.ai;
                 talk.agent = talk.agent || !!sent.agent;
+                if (carry) {
+                    talk.subject = subjectKey;
+                }
                 ui.input.value = "";
                 line(part.you, text, true, "");
                 ui.say(option.sent + " " + part.wait, "good", messageUrl(option.channel_id, sent.message_id));
