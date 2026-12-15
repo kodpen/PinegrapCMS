@@ -151,6 +151,25 @@ function test_designer_user_styles_append_and_fill_a_rule()
 	pg_assert_same(0, $result[3], 'the starter body has no declarations');
 }
 
+// A body holding only a comment keeps it: the first declaration goes after
+// the comment, on its own line or on the rule's one line.
+function test_designer_user_styles_add_keeps_a_comment_only_body()
+{
+	$result = designer_user_styles_node(
+		'var text = ".a {\n  /* todo */\n}\n.b { /* x */ }\n";' . "\n"
+		. 'var rules = U.parse(text);' . "\n"
+		. 'console.log(JSON.stringify([U.addDecl(text, rules[0], "color", "red"), U.addDecl(text, rules[1], "color", "red")]));'
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+	pg_assert_same(".a {\n  /* todo */\n  color: red;\n}\n.b { /* x */ }\n", $result[0], 'after the comment, on a new line');
+	pg_assert_same(".a {\n  /* todo */\n}\n.b { /* x */ color: red; }\n", $result[1], 'a one-line rule stays on one line');
+}
+
 // Broken text never throws: an unclosed block ends the list, a stray } or a
 // statement at-rule is passed over.
 function test_designer_user_styles_parse_tolerates_broken_text()
