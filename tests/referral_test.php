@@ -196,6 +196,17 @@ function test_referral_order_value_less_refunds()
 	pg_assert_same(0, pg_referral_order_value($order, 20000), 'never below zero');
 }
 
+function test_referral_order_value_in_base_currency()
+{
+	$order = array('total' => 9000, 'gift_card_discount' => 1500, 'surcharge' => 500, 'charged_currency' => 'EUR', 'charged_rate' => '35.5');
+
+	pg_assert_same(355000, pg_referral_order_value($order, 0, 'TRY'), 'a euro order counts in lira, for a smallest order set in lira');
+	pg_assert_same(213000, pg_referral_order_value($order, 4000, 'TRY'), 'the refund is in the order\'s currency too');
+	pg_assert_same(0, pg_referral_order_value(array('charged_rate' => '0') + $order, 0, 'TRY'), 'a rate not known counts nothing, never the foreign figure as lira');
+	pg_assert_same(10000, pg_referral_order_value(array('charged_currency' => 'TRY') + $order, 0, 'TRY'), 'an order in the base currency as it is');
+	pg_assert_same(10000, pg_referral_order_value(array('total' => 9000, 'gift_card_discount' => 1500, 'surcharge' => 500), 0, 'TRY'), 'a site without the charged columns');
+}
+
 function test_referral_take_back_after_a_refund()
 {
 	pg_assert_same(false, pg_referral_refund_takes_back(6000, 5000), 'one item sent back: the reward stays');
