@@ -15,7 +15,8 @@
  * (numbers, quoted values, addresses, URLs and server paths replaced), files
  * are named relative to the software directory, and the finished report is
  * scanned once more (pg_problem_report_leaks()) and any string that still
- * carries an e-mail address, an IP address or a full path is folded again.
+ * carries an e-mail address, an IP address, a host name or a full path is
+ * folded again.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -142,6 +143,60 @@ function pg_problem_report_json(array $report)
 // ── Folding ──────────────────────────────────────────────────────────────────
 
 /**
+ * The pattern of a host name: two or more dot-separated labels whose last
+ * label is a top-level domain ("db.mysite.com", "mysite.com.tr",
+ * "mysite.co.id"). The fold and the leak check share it.
+ *
+ * The last label decides: a file name ends in an extension ("feed.class.php",
+ * "jquery.min.js"), a version or decimal in digits, and a JavaScript name
+ * ("this.form.submit") in a property that is no domain. Two-letter country
+ * domains that are also common file extensions or JavaScript properties
+ * ("x.md", "redis.so", "e.target.id", "arr.at") count only after a second
+ * level such as "co" or "com" ("mysite.co.id"). A name followed by another
+ * label is judged by its last one, so "mysite.com.php" stays a file. Pure.
+ *
+ * @return string
+ */
+function pg_problem_report_host_pattern()
+{
+    static $pattern = null;
+
+    if ($pattern !== null) {
+        return $pattern;
+    }
+
+    // Two-letter country domains (ICANN), without those kept for a second level below.
+    $countries = 'ac ad ae af ag ai al am ao aq ar as au aw ax az ba bb bd be bf bg bh bi bj bm bn bo br bs bt bv bw by bz '
+        . 'ca cc cd cf cg ch ci cl cm cn co cr cu cv cw cx cy cz de dj dk dm dz ec ee eg es et eu fi fj fm fo fr '
+        . 'gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu ie il im in io iq ir it je jo jp '
+        . 'ke kg ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc me mg mh mk ml mn mp mq mr ms mt mu '
+        . 'mv mw mx my mz na nc ne nf ng ni nl no nr nu nz om pa pe pf ph pk pl pm pn pr ps pt pw qa re ro rs ru rw '
+        . 'sa sb sc sd se sg si sj sk sl sm sn sr ss st su sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz '
+        . 'ua ug uk us uy uz va vc ve vg vi vn vu wf yt ye zm zw';
+    // Country domains that are also file extensions (md, so, sh, py, mo) or
+    // JavaScript names (id, is, at, do, ga, ws): a host only after a second level.
+    $shared = 'id is at do ga ws md so sh py mo';
+    // Generic domains sites are commonly on, and the names of local networks.
+    $generic = 'com net org info biz edu gov mil int pro mobi asia xyz online site website shop store app dev cloud tech '
+        . 'blog digital agency studio design club life live world today news media academy art global center company '
+        . 'solutions services systems network space istanbul ist local localhost localdomain lan internal intranet corp example';
+    $second = 'com co net org gov edu ac or go web biz info gen ltd plc sch mil nom ne gob gouv';
+
+    $list = function ($words) {
+        return implode('|', preg_split('/\s+/', trim($words)));
+    };
+
+    // A label: letters, digits, "_" and "-", and letters outside ASCII
+    // (bytes 0x80-0xFF), so "çiçek.com.tr" goes whole. An e-mail address's
+    // domain is left to the e-mail rule.
+    $pattern = '#(?<![\w.\-\x80-\xFF@])(?:[\w\-\x80-\xFF]+\.)+'
+        . '(?:(?:' . $list($second) . ')\.(?:' . $list($countries . ' ' . $shared) . ')|' . $list($generic . ' ' . $countries) . ')'
+        . '(?![\w\-\x80-\xFF]|\.[\w\-\x80-\xFF])#i';
+
+    return $pattern;
+}
+
+/**
  * A message with everything that could name a person, a request or the
  * server taken out: "Duplicate entry 'a@b.c' for key 5" becomes
  * "Duplicate entry '?' for key N". Pure.
@@ -191,6 +246,8 @@ function pg_problem_report_fold_message($message, array $roots = array())
         '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
         '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
         '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)+:(?![\w:])#i' => '<ip>',
+        // A host name, whatever the report names the site by.
+        pg_problem_report_host_pattern() => '<host>',
         // A licence key, with its dashes or as saved without them.
         '#\b[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}\b#i' => '<key>',
         '#\b[0-9A-HJKMNP-TV-Z]{16}\b#' => '<key>',
@@ -450,7 +507,9 @@ function pg_problem_report_js_signatures(array $entries, $since, array $roots, $
     foreach (array_slice($seen, 0, max(0, (int) $limit)) as $entry) {
         $script = isset($entry['s']) ? (string) $entry['s'] : '';
 
-        if (($script !== '(site)') && !preg_match('#^[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*(?:/[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*)*$#', $script)) {
+        // A host (a script from another address) is folded like a message,
+        // so the same fault counts once whichever host served the script.
+        if (($script !== '(site)') && (!preg_match('#^[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*(?:/[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*)*$#', $script) || pg_problem_report_leaks($script, $roots))) {
             $script = pg_problem_report_fold_message($script, $roots);
         }
 
@@ -717,12 +776,12 @@ function pg_problem_report_source_integrity($since, $now)
 
 /**
  * What in a text could still name a person or the server: e-mail
- * addresses, IP addresses, the software directory, a full path, a query
- * string. Pure.
+ * addresses, IP addresses, host names, the software directory, a full path,
+ * a query string. Pure.
  *
  * @param string   $text
  * @param string[] $roots
- * @return string[] the kinds found: email, ip, path, query
+ * @return string[] the kinds found: email, ip, host, path, query
  */
 function pg_problem_report_leaks($text, array $roots = array())
 {
@@ -738,6 +797,10 @@ function pg_problem_report_leaks($text, array $roots = array())
         || preg_match('#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i', $text)
         || preg_match('#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)+:(?![\w:])#i', $text)) {
         $found[] = 'ip';
+    }
+
+    if (preg_match(pg_problem_report_host_pattern(), $text)) {
+        $found[] = 'host';
     }
 
     $path = preg_match('#\b[A-Z]:[\\\\/]#i', $text)

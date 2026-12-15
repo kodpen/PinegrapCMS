@@ -10,7 +10,7 @@ module: problem_report
 - Each: id (12 hex), kind, message, script, function, line, screen, count, first, last. `count` is since first seen (the file keeps 30 days), not within the period.
 
 ## Why is it folded again, when the collector folds?
-- So a file written by an older build or by hand cannot carry an address into the report: the message goes through `pg_problem_report_fold_message()`; a script that is not a plain relative name, a host or `(site)` is folded; the screen is kept only as `name.php` (`pg_js_error_screen()`, query dropped); a function or line of an unexpected shape is emptied. The report's last scrub runs after it as for every section.
+- So a file written by an older build or by hand cannot carry an address into the report: the message goes through `pg_problem_report_fold_message()`; a script that is not a plain relative name or `(site)` is folded, a host to `<host>` (`problem-report-host-names.md`); the screen is kept only as `name.php` (`pg_js_error_screen()`, query dropped); a function or line of an unexpected shape is emptied. The report's last scrub runs after it as for every section.
 - Gate test: `test_problem_report_seeded_js_error_is_clean()` (`tests/problem_report_test.php`): a message, script and screen with a URL, a query string and an e-mail address.
 
 ## How does the card show it?

@@ -20,16 +20,15 @@ module: problem_report
 - The log entry's `url`, `ip`, `user_id`, `request_id`, `method` and trace are never copied.
 
 ## How is a message folded?
-- `pg_problem_report_fold_message()`: stack trace cut, the software directory stripped (its files keep relative names), then:
-- URLs `<url>`, query strings without a scheme `?<query>`, quoted values `'?'`/`"?"`, e-mail `<email>`, Windows, UNC and Unix paths `<path>` (non-ASCII letters too; every path of a colon list), IPv4/IPv6 holding a digit `<ip>`, also ending in `::` (`Feed::add()` stays), licence keys `<key>`, hex runs of 12+ with a digit and letter-digit runs of 16+ `X`, numbers `N`; 300 characters at most.
-- The last check: `pg_problem_report_scrub()` folds again any string where `pg_problem_report_leaks()` finds an e-mail, an IP, the software directory or a query string. Versions and `git_ref` pass untouched.
+- `pg_problem_report_fold_message()`: stack trace cut, the software directory stripped (its files stay relative), then:
+- URLs `<url>`, query strings without a scheme `?<query>`, quoted values `'?'`/`"?"`, e-mail `<email>`, Windows, UNC and Unix paths `<path>` (non-ASCII too; each path of a colon list), IPv4/IPv6 holding a digit `<ip>`, also ending in `::` (`Feed::add()` stays), hosts `<host>`, licence keys `<key>`, hex runs of 12+ with a digit, letter-digit runs of 16+ `X`, numbers `N`; 300 characters at most.
+- The last check: `pg_problem_report_scrub()` folds again any string where `pg_problem_report_leaks()` finds an e-mail, an IP, a host, the software directory or a query string. Versions and `git_ref` pass untouched.
 - Gate test: `test_problem_report_seeded_log_is_clean()` (`tests/problem_report_test.php`).
 
 ## Where is it shown?
-- Site Settings › Updates and maintenance › Problem report (`pgset-problem-report`, row after Tools; `pg_maintenance_fold_problem_report()`: the PHP error count and "nothing sent", never attention).
-- The card (`pg_problem_report_card_html()`): a purpose line, value rows a section (`pg_problem_report_rows()`), the JSON in a folded sub-row with its size, Download JSON as a `data:` link with `download`, so the file is the JSON shown and no endpoint serves it.
-- Built on each opening of the pane: two tail reads, three small queries.
+- Site Settings › Updates and maintenance › Problem report (`pgset-problem-report`, after Tools; `pg_maintenance_fold_problem_report()`: the PHP error count and "nothing sent", never attention).
+- The card (`pg_problem_report_card_html()`): a purpose line, value rows a section (`pg_problem_report_rows()`), the JSON in a folded sub-row with its size, Download JSON as a `data:` link with `download`, so the file is the JSON shown; no endpoint serves it.
+- Built on each opening of the pane: two tail reads, three queries.
+- Under the purpose line: how it is sent, linking to Update Channel, where the choice is asked (`problem-report-question.md`); Last sent and Send now when on.
 
-- Under the purpose line: how it is sent, linking to Update Channel, where the choice is asked (`problem-report-question.md`); Last sent and Send now while on.
-
-Related: docs/memory/platform/problem-report-question.md, docs/memory/platform/problem-report.md, docs/memory/platform/problem-report-send.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md
+Related: docs/memory/platform/problem-report-question.md, docs/memory/platform/problem-report-send.md, docs/memory/platform/problem-report-host-names.md, docs/memory/core/error-reporting.md, docs/memory/platform/ops-alerts.md

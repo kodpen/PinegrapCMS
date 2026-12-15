@@ -505,3 +505,98 @@ function test_problem_report_card_js_row()
 	pg_assert_same('5 errors of 3 kinds', $find(array('js_errors' => array('reports' => 5, 'signatures' => array(array(), array()), 'more' => 1))));
 	pg_assert_same('Could not be read', $find(array('js_errors' => array('unreadable' => true))));
 }
+
+// A host name goes as <host> in every report, whatever the report names the
+// site by, so the same fault on two sites gives one signature.
+function test_problem_report_fold_host_names()
+{
+	pg_assert_same('php_network_getaddresses: getaddrinfo for <host> failed: Name or service not known', pg_problem_report_fold_message('php_network_getaddresses: getaddrinfo for db.mysite.com failed: Name or service not known'));
+	pg_assert_same('cURL error N: Could not resolve host: <host>', pg_problem_report_fold_message('cURL error 6: Could not resolve host: shop.mysite.com'));
+	pg_assert_same('cURL error N: Could not resolve host: <host>', pg_problem_report_fold_message('cURL error 6: Could not resolve host: mysite.com'));
+	pg_assert_same('stream_socket_client(): Unable to connect to <host>:N (Connection timed out)', pg_problem_report_fold_message('stream_socket_client(): Unable to connect to mail.mysite.com.tr:587 (Connection timed out)'));
+	pg_assert_same('SSL: no alternative certificate subject name matches target host name <host>', pg_problem_report_fold_message('SSL: no alternative certificate subject name matches target host name www.My-Site.co.uk'));
+	pg_assert_same('getaddrinfo for <host> failed', pg_problem_report_fold_message('getaddrinfo for çiçek.com.tr failed'));
+	pg_assert_same('getaddrinfo for <host> failed', pg_problem_report_fold_message('getaddrinfo for mysite.co.id failed'));
+	pg_assert_same('getaddrinfo for <host> failed', pg_problem_report_fold_message('getaddrinfo for db1.mysite.online failed'));
+	pg_assert_same('Lookup of <host>. failed', pg_problem_report_fold_message('Lookup of mysite.com. failed'));
+	pg_assert_same('Mail to <email> via <host> failed', pg_problem_report_fold_message('Mail to ada@mysite.com via smtp.mysite.com failed'));
+	pg_assert_same('Fetching <url> timed out', pg_problem_report_fold_message('Fetching https://shop.mysite.com/feed timed out'));
+}
+
+// File names, PHP and JavaScript names, versions, decimals and IP addresses
+// are no host names.
+function test_problem_report_fold_keeps_names_that_are_no_host()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	foreach (array(
+		'include(includes/fn/feed.class.php): Failed to open stream',
+		'Call to undefined method Feed::add()',
+		'Class "App\\Models\\Feed" not found',
+		'Class App\\Models\\Feed not found',
+		'Failed loading assets/js/jquery.min.js and assets/css/backend.min.css',
+		'Unable to load dynamic library redis.so',
+		'Cannot read README.md, data.json, page.html, style.css, x.tpl, x.inc, x.ini, x.xml, x.txt, x.log, x.csv, x.sql, x.zip, x.svg, x.png',
+		'TypeError: this.form.submit is not a function',
+		'TypeError: e.target.id is undefined',
+		'TypeError: arr.at is not a function',
+		'TypeError: window.ga is not a function',
+		'TypeError: jQuery.fn.init is not a function',
+		'TypeError: console.log is not a function',
+		'PHP Startup: Unable to load module',
+		'include(includes/mysite.com.php): Failed to open stream',
+	) as $message) {
+		pg_assert_same($message === 'Class "App\\Models\\Feed" not found' ? 'Class "?" not found' : $message, pg_problem_report_fold_message($message, $roots), $message);
+	}
+
+	pg_assert_same('PHP N is older than N', pg_problem_report_fold_message('PHP 8.3.6 is older than 8.4'));
+	pg_assert_same('Price N is not N', pg_problem_report_fold_message('Price 12.50 is not 12,5'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to 192.0.2.17 refused'));
+	pg_assert_same('Server N-MariaDB-N+deb12u1', pg_problem_report_fold_message('Server 10.11.6-MariaDB-0+deb12u1'));
+}
+
+// The last check counts a host name as a leak and folds it; a version, a
+// file or a name stays.
+function test_problem_report_leaks_host_names()
+{
+	pg_assert_same(array('host'), pg_problem_report_leaks('getaddrinfo for db.mysite.com failed'));
+	pg_assert_same(array('host'), pg_problem_report_leaks('resolve mysite.com.tr'));
+	pg_assert_same(array('host'), pg_problem_report_leaks('cdn.mysite.com'));
+
+	foreach (array('includes/fn/x.php', 'assets/js/backend.min.js', '8.3.6', '2026.11.0', 'Feed::add() failed', 'Apache/2.4.58', '10.11.6-MariaDB-0+deb12u1', '8.0.36-0ubuntu0.22.04.1', 'this.form.submit is not a function', 'edit_page.php') as $text) {
+		pg_assert_same(array(), pg_problem_report_leaks($text), $text);
+	}
+
+	pg_assert_same('resolve <host> failed', pg_problem_report_scrub(array('m' => 'resolve shop.mysite.com failed'), array())['m']);
+}
+
+// The same fault on two sites gives one PHP signature, and one JavaScript
+// signature when the script came from another host.
+function test_problem_report_host_names_collapse_signatures()
+{
+	$roots = array('/var/www/site/pinegrap');
+	$now = mktime(12, 0, 0, 12, 4, 2026);
+	$lines = array();
+
+	foreach (array('db.mysite.com', 'db.othersite.net') as $i => $host) {
+		$lines[] = problem_report_test_line($now - 60 + $i, array(
+			'message' => 'mysqli::real_connect(): php_network_getaddresses: getaddrinfo for ' . $host . ' failed',
+			'file' => '/var/www/site/pinegrap/includes/fn/db.php',
+			'line' => 12,
+		));
+	}
+
+	$section = pg_problem_report_php_signatures($lines, $now - 86400, $roots);
+
+	pg_assert_same(1, count($section['signatures']), 'one signature');
+	pg_assert_same(2, $section['signatures'][0]['count']);
+	pg_assert_same('mysqli::real_connect(): php_network_getaddresses: getaddrinfo for <host> failed', $section['signatures'][0]['message']);
+
+	$js = pg_problem_report_js_signatures(array(
+		problem_report_test_js_entry('Script error.', 1, $now - 60, array('s' => 'cdn.mysite.com')),
+		problem_report_test_js_entry('Script error.', 1, $now - 50, array('s' => 'static.othersite.net')),
+	), $now - 86400, $roots);
+
+	pg_assert_same('<host>', $js['signatures'][0]['script']);
+	pg_assert_same($js['signatures'][0]['id'], $js['signatures'][1]['id'], 'the same id');
+}
