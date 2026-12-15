@@ -29,3 +29,6 @@ description: Decisions made, product part 234 (2026-12-14): the assistant's leav
 ## What did the architect choose inside these?
 - Architect (2026-12-14): the first version's assistants are Pinegrap AI and Claude, the two that already answer without a channel; an application or a model assistant joins later.
 - Architect (2026-12-14): one assistant does the whole job itself; it hands nothing to another assistant. An answer offers links to a screen or a record and never moves the person there.
+
+## What does the store do with a PayTR payment of an earlier attempt? (owner, 2026-12-15)
+- "Siparişi bul ve tamamla": the order is found from the merchant_oid's `PG<id>T` prefix; with a valid signature and the order's amount it is completed. Otherwise the safe answer stays (nothing done); an order already completed is never completed again (`commerce/payment-driver-paytr-attempts.md`).

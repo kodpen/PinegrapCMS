@@ -601,6 +601,10 @@ function pg_payment_paytr_notify_with($body, $settings)
     // the installment difference when the PayTR Merchant Panel bills it to
     // the customer.
     $installments = pg_payment_paytr_installment_count($post);
+    // Every attempt has its own merchant_oid and the order keeps only the
+    // last one: the visitor who opened the frame twice may pay in the first.
+    // The order the oid was made for lets the callback find it then.
+    $raw['attempt_order_id'] = (int) substr($oid, 2, strpos($oid, 'T') - 2);
 
     return array(
         'success'         => true,

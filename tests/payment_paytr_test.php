@@ -306,7 +306,7 @@ function test_payment_paytr_notify_completes_the_incomplete_order()
 	pg_assert_same('OK', pg_payment_callback_reply($answer, $outcome), 'taken: PayTR need not send it again');
 
 	$outcome = pg_payment_notify_outcome('paytr', $answer, array('transaction_id' => 'PG42T1761720000') + $order, 'TRY');
-	pg_assert_same('unknown_order', $outcome['status'], 'an earlier attempt of the same order');
+	pg_assert_same('complete', $outcome['status'], 'another attempt of the same order, for its total');
 
 	$outcome = pg_payment_notify_outcome('paytr', $answer, array('status' => 'shipped') + $order, 'TRY');
 	pg_assert_same('nothing', $outcome['status']);
