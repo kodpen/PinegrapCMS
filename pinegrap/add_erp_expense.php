@@ -710,6 +710,14 @@ if (!$_POST) {
                 go($back);
             }
         }
+    } elseif (!$paid && is_array($existing)) {
+        // Foreign currencies off draws no Currency box: a stored expense
+        // keeps its own currency and rate, so one in another currency is
+        // refused on save rather than rewritten in the home currency.
+        $currency = strtoupper((string) $existing['currency']);
+        $exchange_rate = (float) $existing['exchange_rate'];
+        $rate_date = (string) $existing['exchange_rate_date'];
+        $rate_source = (string) $existing['exchange_rate_source'];
     }
 
     $typed_tax = trim((string) $liveform->get_field_value('tax_amount'));
