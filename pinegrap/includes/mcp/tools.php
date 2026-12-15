@@ -1294,9 +1294,20 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 	}
 
-	if (array_key_exists('dry_run', $arguments)) {
+	// tools_write's own dry_run goes into the tool's arguments, but never
+	// cancels a rehearsal they ask for: a client that fills the optional field
+	// with null or false beside the model's dry_run true inside arguments
+	// would otherwise turn the rehearsal into the write. A rehearsal, or a
+	// value that is neither, from either place wins.
+	if (array_key_exists('dry_run', $arguments) && ($arguments['dry_run'] !== null)) {
 
-		$call['dry_run'] = $arguments['dry_run'];
+		$top = is_scalar($arguments['dry_run']) ? api_dry_run_value($arguments['dry_run']) : null;
+
+		if (($top !== false) || !array_key_exists('dry_run', $call)) {
+
+			$call['dry_run'] = $arguments['dry_run'];
+
+		}
 
 	}
 
