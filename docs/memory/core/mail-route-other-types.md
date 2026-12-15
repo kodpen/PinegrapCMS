@@ -11,7 +11,7 @@ module: mail, mail_queue
 
 ## Why?
 - Owner (2026-12-15): every mail follows E-mail sending's choice (`workflow/decisions-made-product-240.md`).
-- Symptom (#15562): a mailbox answering "through the site" asked neither the system account nor `SYSTEM_SMTP_HOSTNAME`, fell to PHP `mail()` and failed as Permanent on kodpen.com while system mail left through the SMTP server; Sends warned to set up an SMTP server that was set.
+- PR #15592 (issue #15562). Symptom: a mailbox answering "through the site" asked neither the system account nor `SYSTEM_SMTP_HOSTNAME`, fell to PHP `mail()` and failed as Permanent on kodpen.com while system mail left through the SMTP server; Sends warned to set up an SMTP server that was set.
 
 ## What about rows that failed before?
 - Nothing is resent by itself: Retry on Sends (or the item's Send again) sends them the new way.
