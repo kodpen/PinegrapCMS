@@ -42,6 +42,11 @@ if (!defined('REQUEST_URL')) {
     define('REQUEST_URL', defined('PATH') ? PATH : '/');
 }
 
+// A background run is the command line (crontab) or the general job's
+// dispatcher, as for every other scheduled job (pg_cron_is_background_run());
+// any other request is a web run.
+$search_index_web = !pg_cron_is_background_run();
+
 // If this script is being run from a web browser (i.e. not a cron job),
 // then record login info from session for authentication later, and then
 // save and close the session, so that the rest of the script does not run as
@@ -51,7 +56,7 @@ if (!defined('REQUEST_URL')) {
 // so the user stays signed in. Also, verify that user has access to run this.
 $search_index_token = '';
 
-if (isset($_SERVER['HTTP_HOST']) == true) {
+if ($search_index_web) {
     $username = $_SESSION['sessionusername'] ?? '';
     $userid = $_SESSION['sessionuserid'] ?? '';
     $search_index_token = (string) ($_SESSION['software']['token'] ?? '');
@@ -68,9 +73,8 @@ if (isset($_SERVER['HTTP_HOST']) == true) {
 
     // A run from the panel is a POST with the form token; a link opened from
     // another site must not start a crawl. The general job, when a browser
-    // opens job.php, dispatches this script without either.
-    if (!defined('PG_CRON_DISPATCH')
-        && !pg_search_index_web_request_valid($_SERVER['REQUEST_METHOD'] ?? '', $_POST['token'] ?? '', $search_index_token)) {
+    // opens job.php, dispatches this script as a background run without either.
+    if (!pg_search_index_web_request_valid($_SERVER['REQUEST_METHOD'] ?? '', $_POST['token'] ?? '', $search_index_token)) {
         output_error(lang('Your session expired. Reload the page and try again.'));
     }
 }
@@ -83,9 +87,9 @@ if (isset($_SERVER['HTTP_HOST']) == true) {
 // whole pass, takes hours (pg_search_index_claim_seconds()).
 if (!defined('PG_CRON_DISPATCH')) {
 
-    if (!pg_cron_claim('update_search_index', pg_search_index_claim_seconds(isset($_SERVER['HTTP_HOST'])))) {
+    if (!pg_cron_claim('update_search_index', pg_search_index_claim_seconds($search_index_web))) {
 
-        if (isset($_SERVER['HTTP_HOST'])) {
+        if ($search_index_web) {
             output_error(lang('The search index is already being updated. Try again when that run has finished.'));
         }
 
@@ -175,7 +179,7 @@ $timestamp = $search_index_state['started'];
 // line run until the pass is done.
 if (defined('PG_CRON_DISPATCH')) {
     $search_index_budget = pg_cron_time_left(defined('SEO_ANALYZE_TIME_BUDGET') ? (int) SEO_ANALYZE_TIME_BUDGET : 120);
-} elseif (isset($_SERVER['HTTP_HOST'])) {
+} elseif ($search_index_web) {
     $search_index_budget = defined('SEO_ANALYZE_BUTTON_BUDGET') ? (int) SEO_ANALYZE_BUTTON_BUDGET : 20;
 } else {
     $search_index_budget = 0;
@@ -1907,7 +1911,7 @@ if (!$search_index_done) {
         'string' => 'The Search Index is being updated ({var:1}). This window continues by itself; please leave it open.',
         'vars' => array(pg_search_index_stage_label($search_index_state['stage']))));
 
-    if (isset($_SERVER['HTTP_HOST']) && !defined('PG_CRON_DISPATCH')) {
+    if ($search_index_web) {
         // A POST with the form token, as the request that started it.
         $finish_continue = '<form id="search_index_continue" method="post" action="' . h(PATH . SOFTWARE_DIRECTORY . '/update_search_index.php') . '">'
             . '<input type="hidden" name="token" value="' . h($search_index_token) . '">'
