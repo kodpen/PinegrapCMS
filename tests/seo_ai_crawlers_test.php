@@ -225,6 +225,32 @@ function test_seo_ai_crawlers_llms_content()
 		'nothing else to say');
 }
 
+// The summary line: the site's description, else the home page's own when
+// the site's is blank; none when both are. The home page is the entry marked
+// home, wherever it stands in the list.
+function test_seo_ai_crawlers_llms_summary_falls_back_to_the_home_page()
+{
+	$pages = array(
+		array('title' => 'Prices', 'url' => 'https://example.com/prices', 'description' => 'What things cost.', 'home' => false),
+		array('title' => 'Home', 'url' => 'https://example.com/', 'description' => 'Tools and parts since 1990.', 'home' => true),
+	);
+
+	pg_assert_same('Site text.', pg_llms_txt_summary('Site text.', $pages), 'the site description wins');
+	pg_assert_same('Tools and parts since 1990.', pg_llms_txt_summary(" \n", $pages), 'blank: the home page');
+	pg_assert_same('Tools and parts since 1990.', pg_llms_txt_summary('<p> </p>', $pages), 'blank once read as a line: the home page');
+	pg_assert_same('', pg_llms_txt_summary('', array($pages[0])), 'no home page listed: no summary, not another page');
+	pg_assert_same('', pg_llms_txt_summary(null, array(array('title' => 'Home', 'url' => 'https://example.com/', 'description' => ' ', 'home' => true))), 'both blank: no summary');
+	pg_assert_same('', pg_llms_txt_summary('', array(array('title' => 'Home', 'url' => 'https://example.com/', 'description' => 'Text.'))), 'an entry without the mark is not the home page');
+	pg_assert_same('', pg_llms_txt_summary('', array(array('title' => 'About', 'url' => 'https://example.com/about', 'description' => 'Text.', 'home' => 'no'))), "a ranking row's 'no' is not the home mark");
+
+	$content = pg_llms_txt_content(array('name' => 'Acme', 'description' => pg_llms_txt_summary('', $pages)), $pages, '', 'https://example.com/sitemap.xml', 'Pages');
+
+	pg_assert_same(
+		"# Acme\n\n> Tools and parts since 1990.\n\n## Pages\n\n- [Prices](https://example.com/prices): What things cost.\n- [Home](https://example.com/): Tools and parts since 1990.\n\n## Optional\n\n- [sitemap.xml](https://example.com/sitemap.xml)\n",
+		$content,
+		'the summary line, and the home entry keeps its own description');
+}
+
 // A backslash in a title is escaped too: left alone, a title ending in one
 // would escape the closing bracket and the link would never end.
 function test_seo_ai_crawlers_llms_title_backslash()

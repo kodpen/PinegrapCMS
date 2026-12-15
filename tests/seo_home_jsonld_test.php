@@ -31,6 +31,22 @@ function test_seo_home_organization_has_id()
 	), pg_organization_jsonld('Example', 'https://example.com/', null));
 }
 
+// One id for the site's Organization: the home page's block, the WebSite's
+// publisher, and a record page's site author and publisher name the same
+// node, so a reader joins them into one organization.
+function test_seo_home_organization_id_is_shared_with_record_pages()
+{
+	$home = 'https://example.com/';
+	$id = pg_organization_jsonld_id($home);
+
+	pg_assert_same('https://example.com/#organization', $id);
+	pg_assert_same('', pg_organization_jsonld_id(' '), 'no address known: no id');
+	pg_assert_same($id, pg_organization_jsonld('Example', $home, null)['@id'], 'home Organization');
+	pg_assert_same($id, pg_website_jsonld('Example', $home, '')['publisher']['@id'], 'WebSite publisher');
+	pg_assert_same($id, pg_blogposting_author_node('', 'Example', $home)['@id'], 'record page site author');
+	pg_assert_same($id, pg_blogposting_publisher_node('Example', $home, null)['@id'], 'record page publisher');
+}
+
 // The logo is an ImageObject; width and height only when both are known.
 function test_seo_home_organization_logo_image_object()
 {

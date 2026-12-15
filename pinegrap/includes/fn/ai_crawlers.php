@@ -441,6 +441,32 @@ function pg_llms_txt_rank_pages($pages, $views, $limit)
 }
 
 /**
+ * The text of llms.txt's summary line: the site's description, else the home
+ * page's own description when the site's is blank, since the format expects
+ * a summary right after the title; '' when both are blank. The home page is
+ * the entry whose home mark is true, as pg_llms_txt_pages() writes it; the
+ * 'yes' / 'no' of the rows it ranks is not that mark. Pure.
+ *
+ * @param string|null $site_description the site's meta description
+ * @param array       $pages            title, url, description, home (bool) per page
+ * @return string
+ */
+function pg_llms_txt_summary($site_description, $pages)
+{
+    if (pg_llms_txt_line($site_description) !== '') {
+        return (string) $site_description;
+    }
+
+    foreach ((array) $pages as $page) {
+        if (($page['home'] ?? null) === true) {
+            return (pg_llms_txt_line($page['description'] ?? '') !== '') ? (string) $page['description'] : '';
+        }
+    }
+
+    return '';
+}
+
+/**
  * The whole llms.txt (llmstxt.org): the site's name, its description, the
  * operator's own text, the pages, and the sitemap as the one optional link.
  *
@@ -570,7 +596,7 @@ function pg_llms_txt_drop_pages($pages, $widget_ids)
  * of a visit, not content.
  *
  * @param int $limit
- * @return array title, url, description per page
+ * @return array title, url, description, home (bool) per page
  */
 function pg_llms_txt_pages($limit = 50)
 {
@@ -657,6 +683,7 @@ function pg_llms_txt_pages($limit = 50)
             'title'       => ($title !== '') ? $title : $page['name'],
             'url'         => ($page['home'] === 'yes') ? $site_url : $site_url . encode_url_path($page['name']),
             'description' => $page['description'],
+            'home'        => ($page['home'] === 'yes'),
         );
     }
 
