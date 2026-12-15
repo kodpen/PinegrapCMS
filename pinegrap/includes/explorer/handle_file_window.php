@@ -27,6 +27,32 @@ function pg_explorer_file_save_design($request, $user, $file)
         : (($file['design'] == 1) ? '1' : '0');
 }
 
+// The picture the file window drew from an SVG for "Convert this SVG to PNG,
+// JPEG or WebP", as the browser sent it: a PNG, JPEG or WebP data URL.
+// Answers the extension it is stored under and its bytes, or the sentence
+// that refuses anything else.
+function pg_explorer_svg_raster_decode($data_url)
+{
+    if (!is_string($data_url) || !preg_match('/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+\/=]+)$/D', $data_url, $match)) {
+        return array('error' => lang('Invalid image data. Please try again.'));
+    }
+
+    $bytes = base64_decode($match[2], true);
+
+    if (($bytes === false) || (strlen($bytes) < 8)) {
+        return array('error' => lang('Failed to decode image data.'));
+    }
+
+    return array('extension' => ($match[1] === 'jpeg') ? 'jpg' : $match[1], 'bytes' => $bytes);
+}
+
+// The name the converted picture is stored under: the SVG's name, as the
+// window saves it, with the picture's extension.
+function pg_explorer_svg_raster_name($name, $extension)
+{
+    return prepare_file_name(pg_file_name_stem($name) . '.' . $extension);
+}
+
 // What edit_file.php was: a file's name, folder, description and
 // design flag, and for a text format its contents, in one place --
 // now a window on the file manager rather than a screen of its own.
@@ -203,6 +229,35 @@ function pg_explorer_handle_file_save($type, $request, $user)
 
     $design = pg_explorer_file_save_design($request, $user, $file);
 
+    // "Convert this SVG to PNG, JPEG or WebP": the window draws the SVG and
+    // sends the picture with Save. Read and checked here, before anything
+    // is written, so a refused picture leaves the file as it was.
+    $svg_raster = null;
+
+    if (!empty($request['svg_convert_data'])) {
+
+        if ((pg_explorer_file_type($file) !== 'svg') || pg_file_withheld($file['name'])) {
+            respond(array('status' => 'error', 'message' => lang('Access denied')));
+        }
+
+        $svg_raster = pg_explorer_svg_raster_decode($request['svg_convert_data']);
+
+        if (isset($svg_raster['error'])) {
+            respond(array('status' => 'error', 'message' => $svg_raster['error']));
+        }
+
+        $svg_raster['copy'] = !empty($request['svg_convert_create_copy']);
+        $svg_raster['name'] = pg_explorer_svg_raster_name($name, $svg_raster['extension']);
+
+        // Replacing the SVG gives the file the picture's name.
+        if (!$svg_raster['copy'] && (check_name_availability(array('name' => $svg_raster['name'], 'ignore_item_id' => $file_id, 'ignore_item_type' => 'file')) == false)) {
+            respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} already exists. Please choose a different file name.', 'vars' => array($svg_raster['name'])))));
+        }
+    }
+
+    $saved_message = lang('The file was edited successfully.');
+    $created = null;
+
     $old_path = FILE_DIRECTORY_PATH . '/' . $file['name'];
     $new_path = FILE_DIRECTORY_PATH . '/' . $name;
     $size_sql = '';
@@ -248,6 +303,62 @@ function pg_explorer_handle_file_save($type, $request, $user)
         }
 
         $size_sql = "size = '" . e((int) $office_saved['size']) . "',";
+    }
+
+    if ($svg_raster && $svg_raster['copy']) {
+
+        // A new file beside the SVG, in the folder and with the description
+        // and design flag the window saves; the SVG itself is saved below as
+        // any other save. No record for a file that is not whole on the disk.
+        $copy_name = get_unique_name(array('name' => $svg_raster['name'], 'type' => 'file'));
+        $copy_path = FILE_DIRECTORY_PATH . '/' . $copy_name;
+
+        if (!pg_file_write_whole($copy_path, $svg_raster['bytes'])) {
+            respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $copy_name))));
+        }
+
+        db(
+            "INSERT INTO files (name, folder, description, type, size, design, user, timestamp)
+            VALUES (
+                '" . e($copy_name) . "',
+                '" . e($folder_id) . "',
+                '" . e($description) . "',
+                '" . e($svg_raster['extension']) . "',
+                '" . e((int) filesize($copy_path)) . "',
+                '" . e($design) . "',
+                '" . e($user['id']) . "',
+                UNIX_TIMESTAMP())");
+
+        $copy_id = (int) mysqli_insert_id(db::$con);
+
+        pg_audit_record('create', 'files', $copy_id);
+        log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $copy_name)), $_SESSION['sessionusername']);
+
+        $created = pg_explorer_file_payload(pg_explorer_file_row($copy_id), $user);
+        $saved_message = lang('SVG was converted and saved as a new file.');
+
+    } elseif ($svg_raster) {
+
+        // The SVG is replaced by the picture: written whole under the
+        // picture's name first, and the SVG removed only then, so a full
+        // disk or a folder PHP may not write keeps the SVG. The save below
+        // stores the picture's name, type and size in the same row; with
+        // the SVG gone from the disk, its rename there is skipped.
+        $raster_path = FILE_DIRECTORY_PATH . '/' . $svg_raster['name'];
+
+        if (!pg_file_write_whole($raster_path, $svg_raster['bytes'])) {
+            respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $svg_raster['name']))));
+        }
+
+        @unlink($old_path);
+        clearstatcache(true, $raster_path);
+
+        log_activity(lang(array('string' => 'file ({var:1}) was converted to {var:2}', 'vars' => array($name, strtoupper($svg_raster['extension'])))), $_SESSION['sessionusername']);
+
+        $name = $svg_raster['name'];
+        $new_path = $raster_path;
+        $size_sql = "size = '" . e((int) filesize($raster_path)) . "',";
+        $saved_message = lang('SVG was converted successfully.');
     }
 
     // The record's name is the address, so the disk file moves first
@@ -304,9 +415,12 @@ function pg_explorer_handle_file_save($type, $request, $user)
 
     log_activity(lang(array('string' => 'file ({var:1}) was modified', 'vars' => $name)), $_SESSION['sessionusername']);
 
+    // created: the picture a conversion wrote beside the SVG, which the
+    // window opens next.
     respond(array(
         'status' => 'success',
         'request' => $type,
         'file' => pg_explorer_file_payload(pg_explorer_file_row($file_id), $user),
-        'message' => lang('The file was edited successfully.')));
+        'created' => $created,
+        'message' => $saved_message));
 }

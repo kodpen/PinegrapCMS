@@ -41,7 +41,7 @@ function test_explorer_file_window_flags_text_that_is_not_utf8()
 	pg_assert_contains("if (pg_explorer_text_is_utf8(\$content)) {\n                \$payload['content'] = \$content;\n            } else {\n                \$payload['content_not_utf8'] = true;\n            }", $handler, 'flagged, no text');
 
 	pg_assert_contains("} else if (file.content_not_utf8) {\n                note.textContent = L.file_not_utf8;", $screen, 'the window says so');
-	pg_assert_contains('if (file.editable && file.on_disk && !file.content_too_large && !file.content_not_utf8) {', $screen, 'no text is saved over the file');
+	pg_assert_contains('if ((fileEdit.kind === \'text\') && file.editable && file.on_disk && !file.content_too_large && !file.content_not_utf8) {', $screen, 'no text is saved over the file');
 	pg_assert_contains("'file_not_utf8' => lang(", $screen);
 }
 
