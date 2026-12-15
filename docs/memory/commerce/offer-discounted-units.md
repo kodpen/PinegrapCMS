@@ -19,6 +19,7 @@ description: How many units of a cart line an offer discounts (cheapest item: on
 - `order_items.price` is one unit price, so `pg_offer_spread_unit_price()` spreads the discount of the covered units over the whole line: one free item on X×2 charges each X half.
 - The spread price rounds down: the line never costs more than its units at their own prices, and the customer keeps at most quantity − 1 minor units (X×3 at 10,00 TL with one free: 6,66 each, 19,98 in all).
 - A line whose every unit is covered gets the discounted price unchanged.
+- In a market cart in a currency without decimals both spreads round down to a whole unit (`$step` from `pg_market_cart_step()`, `pg_offer_unit_price_down()`): JPY X×3 at 1000 with one free charges 666 each, 1998 in all. Before, the unit was 666,66 and the order total held a fraction of a yen no payment service takes.
 - `apply_offers_to_cart()` and `get_best_offer_id()` use the same spread price, so competing offers are weighed by what the cart charges.
 
 ## What was the symptom? (#725, PR #917)

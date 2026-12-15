@@ -16,6 +16,7 @@ module: order_currency, market_cart
 - At the place each amount is made, never in the drivers: converted amounts (`pg_market_cart_amount_for()`: shipping rates, offer amounts, ladder rungs, member prices), a price under the rule "none" and a fixed market price (`pg_market_price_minor(..., $step)`, `pg_market_cart_price()`), a typed donation (`pg_market_cart_typed_minor()`).
 - Tax: `pg_tax_by_rate($lines, $step)` rounds each rate group's tax to whole units and shares it out in whole units (per line as before, no new country rule); `pg_order_line_taxes()`, `pg_order_charged_tax()`, the cart widget's estimate and the express order totals pass the step.
 - Percentages: an order discount (`pg_offer_order_discount_value()`), a gift's price (`pg_offer_gift_price()`), a line's or a shipping percentage (`pg_market_cart_round(pg_percent_off(...))`), the card surcharge (submit_order, the preview pages, the express order widget and its script's `MONEY_STEP`).
+- A discount spread over a line's units (the cheapest item, a gift from a paid line: `offer-discounted-units.md`) rounds the unit price down to a whole unit.
 - Gift cards and store credit (`pg_gift_card_applied_discount(..., $step)`) are taken down to whole units: a card never pays more than it holds.
 - `pg_order_charges_reachable()` leaves the shipping and surcharge as they are at step 100: lowering by a hundredth would make a fraction.
 - The catalog prints the same whole unit (`pg_market_visitor_step()`), and so does a market product feed (`pg_product_feed_market_for()` `step`).
