@@ -1,0 +1,20 @@
+---
+name: erp-transfer-blank-till-currency
+description: A transfer counts a till with no currency stored as the store's currency and still checks both tills are in one currency (erp_transfer_till_currency()).
+---
+
+## What does a transfer do with a till that has no currency?
+
+With foreign currency on, `erp_post_transfer()` reads each till's currency through `erp_transfer_till_currency()`: a blank or spaces-only `erp_cash_accounts.currency` counts as the store's base currency. Both tills are then compared, and a transfer between two currencies is refused with "The two accounts are kept in different currencies".
+
+## Why?
+
+Tills made before foreign currency kept a blank default. The check used to skip a blank side, so a transfer from a blank till to a USD till was written in the store's currency into the USD till, and the USD till's balance mixed two currencies.
+
+## Is this the same rule elsewhere?
+
+Yes. The API transfer (`erp_api_cash_till_currency()`), the cheque bank step (`erp_cheque_bank_till_id_refusal()`) and bank import (`erp_bank_line_currency()`) already read a blank till as the base currency. With foreign currency off, no till currency is read and the transfer is in the base currency.
+
+## How is it tested?
+
+`tests/erp_transfer_blank_currency_test.php`.
