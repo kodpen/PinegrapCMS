@@ -1933,7 +1933,8 @@ function pg_mail_connection_mime($mail)
  *
  * @param array  $send the provider's entry under 'send'
  * @param string $mime
- * @return array ok, body, headers, error
+ * @return array ok, body, headers, error, permanent (a refusal no later
+ *               attempt changes: the message as stored is too large)
  */
 function pg_mail_connection_request($send, $mime)
 {
@@ -1948,6 +1949,7 @@ function pg_mail_connection_request($send, $mime)
             'error'   => lang(array(
                 'string' => 'The message is {var:1} and the account takes at most {var:2}. Send large files as a link.',
                 'vars'   => array(convert_bytes_to_string(strlen($body)), convert_bytes_to_string($max_bytes)))),
+            'permanent' => true,
         );
     }
 
@@ -1956,7 +1958,22 @@ function pg_mail_connection_request($send, $mime)
         'body'    => $body,
         'headers' => array('Content-Type: ' . $send['content_type'], 'Accept: application/json'),
         'error'   => '',
+        'permanent' => false,
     );
+}
+
+/**
+ * Whether a provider's HTTP answer to a send refuses the message itself, so
+ * that sending it again fails the same way: 413, the message is too large.
+ * An expired sign-in, a missing permission, a rate limit or a server fault
+ * can pass, and the queue tries again. Pure.
+ *
+ * @param int $status
+ * @return bool
+ */
+function pg_mail_connection_status_permanent($status)
+{
+    return ((int) $status === 413);
 }
 
 /**
@@ -1964,21 +1981,22 @@ function pg_mail_connection_request($send, $mime)
  *
  * @param array  $account pg_connect_account()
  * @param string $mime
- * @return string '' when the provider took it, otherwise why not
+ * @return array error ('' when the provider took it, otherwise why not),
+ *               permanent (sending the same message again fails the same way)
  */
 function pg_mail_connection_deliver($account, $mime)
 {
     $purpose = pg_connect_purpose('mail');
 
     if (!is_array($purpose) || !isset($purpose['send'][$account['provider']])) {
-        return lang('This kind of connection is not available.');
+        return array('error' => lang('This kind of connection is not available.'), 'permanent' => false);
     }
 
     $send = $purpose['send'][$account['provider']];
     $request = pg_mail_connection_request($send, $mime);
 
     if (!$request['ok']) {
-        return $request['error'];
+        return array('error' => $request['error'], 'permanent' => !empty($request['permanent']));
     }
 
     $result = pg_connect_api($account['id'], 'POST', $send['url'], array(
@@ -1990,15 +2008,17 @@ function pg_mail_connection_deliver($account, $mime)
     ), isset($send['scopes']) ? $send['scopes'] : array());
 
     if ($result['ok']) {
-        return '';
+        return array('error' => '', 'permanent' => false);
     }
+
+    $permanent = pg_mail_connection_status_permanent($result['status']);
 
     // Google and Microsoft both answer {"error": {"message": ...}}.
     if (is_array($result['data']) && isset($result['data']['error']['message']) && is_string($result['data']['error']['message'])) {
-        return pg_connect_clip($account['label'] . ': ' . $result['data']['error']['message']);
+        return array('error' => pg_connect_clip($account['label'] . ': ' . $result['data']['error']['message']), 'permanent' => $permanent);
     }
 
-    return pg_connect_clip($account['label'] . ': ' . (($result['error'] !== '') ? $result['error'] : 'HTTP ' . (int) $result['status']));
+    return array('error' => pg_connect_clip($account['label'] . ': ' . (($result['error'] !== '') ? $result['error'] : 'HTTP ' . (int) $result['status'])), 'permanent' => $permanent);
 }
 
 /**
@@ -2485,11 +2505,14 @@ function email($properties)
         }
 
         if ($connection) {
-            $error = pg_mail_connection_deliver($connection, pg_mail_connection_mime($mail));
+            $delivery = pg_mail_connection_deliver($connection, pg_mail_connection_mime($mail));
 
-            if ($error !== '') {
-                $mail->ErrorInfo = $error;
-                throw new Exception($error);
+            if ($delivery['error'] !== '') {
+                // A message too large for the account is given up by the
+                // queue at once instead of over a day and a half.
+                $permanent = $delivery['permanent'];
+                $mail->ErrorInfo = $delivery['error'];
+                throw new Exception($delivery['error']);
             }
 
             return true;
