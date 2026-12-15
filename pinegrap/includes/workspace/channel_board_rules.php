@@ -212,9 +212,10 @@ function ws_board_rule_graph($key, $channel_id, $answer = null)
 }
 
 /**
- * Where a flow starts, when it starts on a task event of this channel: an
- * event start waiting for a task event narrowed to the channel, or narrowed
- * to no channel in a flow whose home is the channel. Pure.
+ * Where a flow starts, when it starts on a task event of this channel: the
+ * first event start, of all of them, waiting for a task event narrowed to the
+ * channel, or narrowed to no channel in a flow whose home is the channel.
+ * Pure.
  *
  * @param array $graph      ws_flow_graph_normalize()
  * @param int   $channel_id
@@ -234,11 +235,11 @@ function ws_board_rule_start($graph, $channel_id, $home_id)
         $narrowed = (int) ($config['channel_id'] ?? 0);
 
         if (!in_array($event, ws_board_rule_events(), true)) {
-            return null;
+            continue;
         }
 
         if (($narrowed !== (int) $channel_id) && (($narrowed !== 0) || ((int) $home_id !== (int) $channel_id))) {
-            return null;
+            continue;
         }
 
         return array(
