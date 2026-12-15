@@ -1,6 +1,6 @@
 ---
 name: account-email-proven
-description: user.user_email_verified_at (11.0.324): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time); who writes it and what a provider sign-in tied by address does with it
+description: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
 module: signin, auth
 ---
 
