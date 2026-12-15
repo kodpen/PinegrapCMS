@@ -136,3 +136,35 @@ function test_page_links_keep_page_on_index_php()
 		}), $uri);
 	}
 }
+
+// After an add to cart that stays on the page the listing comes back with
+// ?cart_added=<id>, which shows the "added to cart" notice once. The page,
+// sort and filter links and the search box drawn on that page must not
+// carry it, or the next page shows the notice again with nothing added.
+function test_list_links_drop_cart_added_notice()
+{
+	$uri = '/urunler?page_number=2&cart_added=42&lang=en';
+	$get = array('page' => 'urunler', 'page_number' => '2', 'cart_added' => '42', 'lang' => 'en');
+
+	pg_assert_same('page_number=3&lang=en', _list_search_controls_with($uri, $get, function () {
+		return _pg_sw_build_query('page_number', 3);
+	}), 'page link');
+	pg_assert_same('lang=en', _list_search_controls_with($uri, $get, function () {
+		return _build_clear_filters_query(array('page_number'));
+	}), 'clear link');
+
+	$paging = _list_search_controls_with($uri, $get, function () {
+		return pg_sw_list_paging('page_number', 2, 3);
+	});
+	pg_assert_same('?page_number=3&amp;lang=en', $paging['tokens']['__next_page_url'], 'next page token');
+
+	$rows = _list_search_controls_with($uri, $get, function () {
+		return pg_sw_list_paging_rows('page_number', 2, 3);
+	});
+	pg_assert_same('?page_number=1&lang=en', $rows['paging.pages'][2][0]['__pager_url'], 'page links list');
+
+	$html = _list_search_controls_with($uri, $get, function () {
+		return pg_sw_pagination_html('page_number', 2, 3) . _pg_sw_hidden_query_inputs(array('query', 'page_number'));
+	});
+	pg_assert_false(strpos($html, 'cart_added') !== false, 'no notice parameter in the pagination or the search box');
+}
