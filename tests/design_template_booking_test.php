@@ -118,3 +118,20 @@ function test_design_template_booking_items_and_setup()
 	pg_assert_same('', pg_design_template_publish_note(array()), 'no item, no note');
 	pg_assert_same($setups['booking']['note'], pg_design_template_publish_note($items), 'the bookings\' note');
 }
+
+// A publisher who is already staff with weekly hours keeps them, so the
+// result's staff line counts their days, not the template's.
+function test_design_template_booking_staff_keeps_own_hours()
+{
+	$booking = pg_design_template_booking(design_template_booking_test_tpl());
+	$own = '{"1":[["09:00","17:00"]],"2":[["09:00","17:00"]],"3":[["09:00","17:00"]],"4":[["09:00","17:00"]],"5":[["09:00","17:00"]]}';
+
+	$kept = pg_design_template_booking_staff_hours($booking, $own);
+	pg_assert_same(array(1, 2, 3, 4, 5), array_keys($kept['hours']), 'the publisher\'s own working days');
+	pg_assert_same($booking['services'], $kept['services'], 'the services stay');
+	$items = pg_design_template_booking_items($kept);
+	pg_assert_same(lang(array('string' => '{var:1} days a week', 'vars' => 5)), $items[2]['line'], 'the staff line counts the kept days');
+
+	pg_assert_same($booking, pg_design_template_booking_staff_hours($booking, '{}'), 'no hours of their own: the template\'s');
+	pg_assert_same($booking, pg_design_template_booking_staff_hours($booking, null), 'not staff yet: the template\'s');
+}

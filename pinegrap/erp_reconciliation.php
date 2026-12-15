@@ -81,7 +81,7 @@ $balance_side = ($balance['base'] > 0) ? lang('owes you') : (($balance['base'] <
 
 $output_balance_fc = '';
 if (erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !== erp_base_currency())) {
-    $output_balance_fc = '<span class="fg-secondary">' . h(erp_money_out_currency(abs($balance['fc']), $balance['currency'])) . ' ' . h($balance['currency']) . '</span>';
+    $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance['fc'], $balance['base'], $balance['currency'])) . '</span>';
 }
 
 $pdf_url = 'get_erp_reconciliation_pdf.php?' . h($query);

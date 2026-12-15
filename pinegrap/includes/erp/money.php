@@ -1053,3 +1053,30 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
 
     return (($kurus < 0) && $show_sign) ? ('-' . $output) : $output;
 }
+
+/**
+ * The position of an account kept in another currency, written beside its
+ * base-currency balance. The figure is unsigned, as the base one is, and the
+ * side the screen writes beside the base balance covers both; when the two
+ * run opposite ways (a base-currency payment on a foreign-currency account,
+ * or an exchange difference) or the base balance is zero, the figure names
+ * its own side, so it never reads as running the base balance's way.
+ * Plain text, for callers to escape.
+ *
+ * @param int    $balance_fc    Signed, in the account's currency; positive is owed to the shop
+ * @param int    $balance_base  Signed, in the base currency
+ * @param string $currency_code The account's currency
+ * @return string
+ */
+function erp_balance_fc_text($balance_fc, $balance_base, $currency_code)
+{
+    $balance_fc = (int) $balance_fc;
+    $balance_base = (int) $balance_base;
+    $text = erp_money_out_currency(abs($balance_fc), $currency_code);
+
+    if (($balance_fc === 0) || (($balance_fc > 0) === ($balance_base > 0) && ($balance_base !== 0))) {
+        return $text;
+    }
+
+    return $text . ' ' . (($balance_fc > 0) ? lang('owes you') : lang('you owe'));
+}

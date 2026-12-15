@@ -23,4 +23,3 @@ description: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, 
 
 ## What is left?
 - With "Make this the site's design", a page whose template tab is left a draft still replaces the live page; the decision (`workflow/decisions-made-product-157.md`) names every page of the same name.
-- The booking result's "N days a week" counts the template's hours even when the publisher kept hours of their own.

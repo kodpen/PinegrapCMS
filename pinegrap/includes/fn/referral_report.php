@@ -261,7 +261,7 @@ function pg_referral_report_rows($start)
     $rows = db_items(
         "SELECT c.affiliate_code, c.status, c.amount, c.created_timestamp, c.order_id,
             COALESCE(o.total, 0) AS total, COALESCE(o.gift_card_discount, 0) AS gift_card_discount, COALESCE(o.surcharge, 0) AS surcharge,
-            " . $refunded . " AS refunded_amount, " . $refund_status . " AS refund_status
+            " . $refunded . " AS refunded_amount, " . $refund_status . " AS refund_status" . pg_referral_order_currency_sql('o') . "
         FROM commissions AS c
         LEFT JOIN orders AS o ON o.id = c.order_id
         WHERE (c.created_timestamp >= '" . (int) $start . "') AND " . pg_referral_row_sql('c.affiliate_code'));

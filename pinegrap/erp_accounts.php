@@ -162,7 +162,7 @@ foreach ($accounts as $account) {
     $account_currency = strtoupper(trim((string) $account['currency']));
     $output_balance_fc = '';
     if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
-        $output_balance_fc = '<div class="small fw-normal">' . h(erp_money_out_currency(abs((int) $account['balance_fc']), $account_currency)) . '</div>';
+        $output_balance_fc = '<div class="small fw-normal">' . h(erp_balance_fc_text($account['balance_fc'], $balance, $account_currency)) . '</div>';
     }
 
     $status_class = ((string) $account['status'] === 'passive') ? ' fg-secondary text-decoration-line-through' : '';

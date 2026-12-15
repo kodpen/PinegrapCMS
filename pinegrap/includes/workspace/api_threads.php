@@ -303,7 +303,7 @@ function ws_api_threads_join($params)
 
     list($room, $thread) = ws_api_thread_room_or_404($viewer, $params['id']);
 
-    ws_api_person_only(lang('Only the person, signed in on a device, can join or leave a discussion; an application cannot do it for them.'));
+    ws_api_person_only(lang('Only the person, signed in on a device, can join a discussion; an application cannot do it for them.'));
 
     // Already in it: nothing to do.
     if (ws_channel_membership($room['id'], $viewer['id'])) {
@@ -346,7 +346,8 @@ function ws_api_threads_leave($params)
 
     list($room, $thread) = ws_api_thread_room_or_404($viewer, $params['id']);
 
-    ws_api_person_only(lang('Only the person, signed in on a device, can join or leave a discussion; an application cannot do it for them.'));
+    // An application key leaves for its owner, as it may through
+    // DELETE /workspace/channels/{id}/members/{user_id}.
 
     if (!ws_channel_membership($room['id'], $viewer['id'])) {
         api_ok(ws_api_thread_present($viewer, $thread, $room));
