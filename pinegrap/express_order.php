@@ -351,6 +351,7 @@ $query =
         order_items.product_id,
         order_items.quantity,
         order_items.price,
+        order_items.added_by_offer,
         products.name,
         products.required_product,
         products.recurring,
@@ -457,9 +458,13 @@ if ($order_submitted == false) {
             // on a site that writes 4.999,00 is no quantity, not 25.
             $posted_quantity = pg_cart_posted_quantity($_POST['quantity'][$order_item['id']]);
 
+            // A gift line keeps the quantity its offer sets; only 0 removes it.
+            if (!pg_cart_line_takes_posted_quantity($posted_quantity, $order_item['added_by_offer'])) {
+                // nothing to write
+
             // A box that holds no whole number keeps the line's quantity and
             // says so, instead of falling back to the old figure in silence.
-            if ($posted_quantity === null) {
+            } elseif ($posted_quantity === null) {
                 $liveform->mark_error('quantity[' . $order_item['id'] . ']', lang('Please enter a valid quantity.'));
 
             // if quantity was set to 0, remove order item from order

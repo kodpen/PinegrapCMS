@@ -58,7 +58,7 @@ function pg_express_order_api_url($base_path = null, $software_dir = null, $lang
  * the quantities the visitor changed. A box the update leaves alone (a list,
  * a line no longer in the cart) changes nothing here either. Pure.
  *
- * @param array      $order_items  the cart's lines: id, quantity
+ * @param array      $order_items  the cart's lines: id, quantity, added_by_offer
  * @param mixed      $posted       $_POST['quantity'], item id => value
  * @param array|null $separators   pg_number_separators(); null reads the site's
  * @return bool
@@ -77,6 +77,12 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
         }
 
         $quantity = pg_cart_posted_quantity($posted[$id], $separators);
+
+        // A gift line keeps its offer's quantity: a figure posted for it
+        // changes nothing (0 removes it, which is a change).
+        if (!pg_cart_line_takes_posted_quantity($quantity, $item['added_by_offer'] ?? 0)) {
+            continue;
+        }
 
         if (($quantity === null) || ($quantity !== (int) $item['quantity'])) {
             return true;
