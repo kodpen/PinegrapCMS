@@ -1314,6 +1314,7 @@
     "Only key, key_move, key_remove, attach, detach, follow and detach_sound go to this route; other changes go to POST /workspace/messages/{id}/canvas.": "Bu yola yalnızca key, key_move, key_remove, attach, detach, follow ve detach_sound gelir; diğer değişiklikler POST /workspace/messages/{id}/canvas yoluna gider.",
     "Only matched products are sent. Their stock and price go from here; the rest is left alone on the marketplace.": "Yalnızca eşleşmiş ürünler gönderilir. Stokları ve fiyatları buradan gider; pazaryerindeki diğer ürünlere dokunulmaz.",
     "Only me": "Yalnızca ben",
+    "Only members of the workspace can ask an assistant.": "Yalnız çalışma alanının üyeleri bir asistana sorabilir.",
     "Only messages of one channel, written by people, can be chosen together.": "Yalnız tek bir kanalın, kişilerce yazılmış mesajları birlikte seçilebilir.",
     "Only mine": "Yalnız benimkiler",
     "Only necessary": "Yalnızca gerekli",

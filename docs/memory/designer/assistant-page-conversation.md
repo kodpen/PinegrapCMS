@@ -1,30 +1,34 @@
 ---
 name: assistant-page-conversation
-description: The Studio Assistant remembers the page's conversation (#15123): 6 turns in full, 20 as lines, the 12,000-character block, Context's Conversation, "New conversation"
+description: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation
+module: designer_ai_talk
 ---
 
-## What is the conversation?
-- What the Assistant tab shows: the page's requests asked from the editor, and the asker's own requests for the whole site (the set of `pg_design_ai_requests_for_page()`), since the page's last "New conversation" mark. Never a channel message's or a note's request, nor another page's.
-- Owner (2026-12-14): one talk a person and an assistant replaces the conversation a page (`workflow/decisions-made-product-233.md`); this file holds until plan `assistant-talk`'s AT7 lands and rewrites it.
-- Owner (2026-12-12): the assistant fully remembers the last turns of a page's conversation (the person's words, its own replies, a short summary of its proposals), sees older ones as a summary; the Context meter counts it; "New conversation" resets it.
+## What does the tab list?
+- Owner (2026-12-14, `workflow/decisions-made-product-233.md`): a person has one talk with each assistant; the tab shows it (`workspace/assistant-talk-server.md`). The conversation a page kept before (its request set and the marks in `data/design_ai/page-<id>.json`) is gone; those files are no longer read or written.
+- The talk of the assistant the picker names (`pg_design_ai_tab_agent()`: the chosen one while ready, else the first ready). Choosing the other one, or asking it with "@claude", reads its talk.
+- Its lines since the last New conversation, oldest first, 20 a read (`pg_design_ai_tab_page()`, `ai_state`, `ai_earlier`). Only the talk's person and its assistant: two designers on one page each see their own talk.
+- A line asked on this page (place `studio:<page id>`) with its request is the request's card as before; the answer the card shows is not drawn twice. A place line ("Studio · Home page") stands where the place changes.
+- Lines asked elsewhere fold, one row a run of one place: "Orders · 4 lines" (`listTalk()`, `designer_ai.js`), opened in place as plain bubbles and text; a line's cards there are read only (`pg_design_ai_tab_cards()`: a record change, or "Design proposal · <page>").
+- A card no line names (just asked, or a channel's proposal opened in the Studio, `designer-proposal-compare-channel.md`) comes after the lines.
+- A request asked before the tab joined the talk has no line and is not listed; nothing was deleted (the tab was never released).
 
-## What is a new request told?
-- `pg_design_ai_work_brief()` (`includes/designer_ai_work.php`) puts one data block `conversation` before the brief, for Pinegrap AI (`pg_design_ai_start()`) and Claude (`ws_ai_briefing()`), oldest first.
-- The newest 6 turns in full (`PG_DESIGN_AI_TALK_FULL`, `pg_design_ai_talk_full()`): status and time, the person's words (1,500 characters), the reply `note_reply` (2,000; a refused one's error), each proposal's status, summary and its first 6 rows (`steps.lines`); a turn without a proposal gives its work's list.
-- Older turns one line each (`pg_design_ai_talk_line()`): the words cut to 120, then what was done (proposals with status, or the reply cut to 100); at most 20 (`PG_DESIGN_AI_TALK_LINES`).
-- A turn without a tool call or a reply counts: every request of the set is a turn, whatever it did. Before #15123 only the newest 3 closed requests with work lines were told, without the reply.
-- The block is at most 12,000 characters (`PG_DESIGN_AI_TALK_MAX`): over it the oldest full turn becomes a line, until it fits (`pg_design_ai_talk_text()`).
-- The request a "Go on" takes up is left out: it is told in full as "work before the stop".
+## How does a request join the talk?
+- `pg_design_ai_ask()` opens the asker's talk (`ws_talk_open()`: refused for a person out of the team or with "May use assistants" off), writes the words as its line with the place `studio:<page id>` (`pg_design_ai_tab_ask_line()`, asking nobody) and inserts the request with the talk's `channel_id` and the line's `message_id`.
+- A request is the editor's by its `page_id` (only the Studio writes one) and no `note_id` (`pg_design_ai_is_design_request()`); its `message_id` no longer tells it apart.
+- `pg_design_ai_request_answer()` keeps `note_reply` and writes the answer as the talk's next line through its person, with the assistant's application (`pg_design_ai_tab_answer()`, `reply_message_id`). A failure is written by the assistant's own fail path, as in any talk.
 
-## How does the meter count it?
-- The block counts as Conversation, not Pages read, for both assistants: `pg_design_ai_context_talk_tokens()` finds it in the brief (`pg_design_ai_context_measure()` for Pinegrap AI, `pg_design_ai_context_brief()` for Claude).
+## What is a request told?
+- `pg_design_ai_work_brief()` takes the talk's parts (`pg_design_ai_tab_told()` → `ws_talk_told_parts()`, `workspace/assistant-talk-told.md`): the `conversation` block, how to read the rest, and "asked on". Pinegrap AI gets `read_talk` beside the page tools.
 
-## What does "New conversation" do?
-- A text button after "Compress" on the opened Context row (`designer_ai.js`), shown when the page has a request after the last mark. Anyone who may ask on the page may press it (`pg_design_ai_talk_mark()`, sub `ai_new_conversation`).
-- It keeps a mark `{after, at, by}` in `data/design_ai/page-<page id>.json`, beside the work files; after is the newest request id of the site, so the next request is told nothing up to it. No table or column; at most 20 marks a page; pressed twice with no request between is one mark.
-- The cards stay. `ai_state` sends `marks`; the list draws "New conversation · <time>" as a separator row above the first card asked after a mark (several in one gap are one row; one older than every shown card waits until "Show earlier" loads the cards around it, `assistant-tab-show-earlier.md`). The Context row reads 0 % until the next request.
+## What do New conversation and Compress do?
+- New conversation (Context row, `ai_new_conversation` with the agent) is the talk's `ws_talk_new()`: one press resets it everywhere. The tab reads the talk again: the mark row "New conversation · <time>" (the system line after a kept version) and above it "Previous conversation · n lines", which opens the older lines flat, read with `ai_earlier` and `past`.
+- Compress keeps two acts: the running request's own fold (`designer-assistant-context.md`), and the talk's mark (`ws_talk_compress()`).
+
+## What does the Context row show?
+- Conversation is the talk's told tokens (`ws_talk_context()`) against the assistant's window; Pages read, Recipes and Tools stay the newest card's, none when it was asked before the last New conversation (`listContext()`).
 
 ## Where are the tests?
-- `tests/designer_ai_work_test.php` (turns, limit, marks, what belongs), `tests/designer_ai_context_test.php` (the meter's kind).
+- `tests/designer_ai_talk_test.php` (the editor's request, the lines, the rows, Context), `tests/designer_ai_earlier_test.php` (Show earlier), the told block in `tests/workspace_assistant_talk_told_test.php`.
 
-Related: docs/memory/designer/designer-assistant-work-list.md, docs/memory/designer/designer-assistant-context.md
+Related: docs/memory/designer/assistant-tab-show-earlier.md, docs/memory/workspace/assistant-talk-told.md
