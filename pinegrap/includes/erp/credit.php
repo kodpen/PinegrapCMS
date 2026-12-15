@@ -287,6 +287,42 @@ function erp_credit_issued_warning($invoice_id)
 }
 
 /**
+ * What a draft adds to its account's balance, in base-currency kurus. A
+ * draft in another currency saved without a rate keeps no base total: it is
+ * converted at the rate recorded for its date, the rate issuing it takes
+ * (erp_invoice_issue()). Its total in its own currency is never weighed as
+ * base currency. Pure.
+ *
+ * @param array       $draft     erp_invoices row: currency, grand_total, grand_total_base, exchange_rate
+ * @param string      $base      The base currency
+ * @param array|false $recorded  erp_fx_rate_for() of the draft's currency and date
+ * @return int|null  null when no rate is known to convert it
+ */
+function erp_credit_draft_adding($draft, $base, $recorded)
+{
+    $total = (int) ($draft['grand_total'] ?? 0);
+    $currency = strtoupper(trim((string) ($draft['currency'] ?? '')));
+
+    if (($currency === '') || ($currency === strtoupper((string) $base))) {
+        return $total;
+    }
+
+    if ((int) ($draft['grand_total_base'] ?? 0) > 0) {
+        return (int) $draft['grand_total_base'];
+    }
+
+    if ($total === 0) {
+        return 0;
+    }
+
+    $rate = ((float) ($draft['exchange_rate'] ?? 0) > 0)
+        ? (float) $draft['exchange_rate']
+        : (is_array($recorded) ? (float) ($recorded['rate'] ?? 0) : 0.0);
+
+    return ($rate > 0) ? erp_to_base($total, $rate) : null;
+}
+
+/**
  * The warning a sales draft shows when issuing it would take its account
  * past the limit, or ''.
  *
@@ -305,7 +341,12 @@ function erp_credit_draft_warning($draft)
         return '';
     }
 
-    $total = ((int) ($draft['grand_total_base'] ?? 0) > 0) ? (int) $draft['grand_total_base'] : (int) ($draft['grand_total'] ?? 0);
+    $base = erp_base_currency();
+    $currency = strtoupper(trim((string) ($draft['currency'] ?? '')));
+    $recorded = (($currency !== '') && ($currency !== $base) && ((int) ($draft['grand_total_base'] ?? 0) <= 0))
+        ? erp_fx_rate_for($currency, (string) ($draft['issue_date'] ?? date('Y-m-d')))
+        : false;
+    $adding = erp_credit_draft_adding($draft, $base, $recorded);
 
-    return erp_credit_warning($account, $total);
+    return ($adding === null) ? '' : erp_credit_warning($account, $adding);
 }
