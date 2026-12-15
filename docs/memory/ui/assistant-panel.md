@@ -17,6 +17,7 @@ module: assistant_panel
 - Owner (2026-12-15): a column at every width, never a card or drawer: square corners, no shadow, no gap to the top bar or the screen's edges, one line on its left.
 - Open or shut is kept in the session (`$_SESSION['pg_assistant_panel_open']`) by `api.php assistant_panel_state`; the header prints the column without `hidden` and the body class, so the next screen does not slide it in.
 - The button is a toggle (`aria-pressed`, `data-pg-assistant-toggle`); below 576 px the account menu's item `[data-pg-assistant-open]` opens it.
+- Another part of the screen opens it with `window.pgAssistantPanel.open(from, fresh)`; `fresh` reads the talk again after a line was written into it. The dashboard's field "Ask the assistant" does (`dashboard-v2-ai-card.md`).
 
 ## What are its parts?
 - Head: "Assistant", "Open in Workspace" (to `workspace.php?assistant=<tag>`, the talk there), an empty `.pg-assistant-more` slot for the More menu, Close.

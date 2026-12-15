@@ -86,7 +86,7 @@ function test_dashboard_ai_card_rules_stay_in_the_card()
 	pg_assert_true($css !== '', 'pg_dash.src.css is read');
 	$selectors = dashboard_ai_scope_selectors($css);
 
-	pg_assert_true(count(preg_grep('/\.pg-dash-ai-pick-select(?![\w-])/', $selectors)) > 0, 'the picker has a rule to check');
+	pg_assert_true(count(preg_grep('/\.pg-dash-ai-input(?![\w-])/', $selectors)) > 0, 'the field has a rule to check');
 	pg_assert_same(
 		array(),
 		dashboard_ai_scope_loose($selectors, 'pg-dash-ai-[\w-]+', ':where(.pg-dash-cardbox[data-card="ai"])'),

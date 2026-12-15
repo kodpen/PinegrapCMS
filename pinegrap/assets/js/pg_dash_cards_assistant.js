@@ -5,6 +5,11 @@
  * The data is what includes/dashboard/v2/cards/ai.php returns; every text in
  * it was translated on the server.
  *
+ * Its field "Ask the assistant" writes into the person's own talk (api.php
+ * assistant_talk_send, place "dashboard") and opens the panel's Assistant
+ * column on it (window.pgAssistantPanel, assets/js/pg_assistant_panel.js),
+ * where the answer is read: the card asks nothing more and polls nothing.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -272,8 +277,8 @@
         }
     }
 
-    // The job box shares the chat's field, send button and Workspace call
-    // (assets/js/pg_ask_talk.js, bundle pg_ask.min.js, loaded first).
+    // The job box takes its field, send button and Workspace call from
+    // assets/js/pg_ask_talk.js (bundle pg_ask.min.js, loaded first).
     function job(body, data) {
         var part = data.job;
 
@@ -303,21 +308,130 @@
         });
     }
 
-    // The chat's pure helpers under the names the card's tests read.
-    if (window.pgAskTalk) {
-        pgDash.aiTalk = {
-            pack: window.pgAskTalk.pack,
-            unpack: window.pgAskTalk.unpack,
-            chain: window.pgAskTalk.chain,
-            ownText: window.pgAskTalk.ownText,
-            keep: window.pgAskTalk.keep,
-            lines: window.pgAskTalk.lines,
-            wait: window.pgAskTalk.wait
+    // The column the field opens, with the talk read again when a line was
+    // just written into it; null where the screen has none.
+    function openTalk(from, fresh) {
+        var panel = window.pgAssistantPanel;
+
+        if (!panel) {
+            return false;
+        }
+
+        panel.open(from, fresh);
+        return true;
+    }
+
+    // "Ask the assistant": one field with Send, then the talk's newest line
+    // and "Open the talk". Send writes the line into the talk and opens the
+    // column on it; the answer is never drawn in the card.
+    function ask(body, data, hub) {
+        var el = pgDash.el;
+        var part = data.talk;
+
+        if (!part) {
+            return;
+        }
+
+        var section = el("section", "pg-dash-ai-talk");
+        var form = el("form", "pg-dash-ai-job pg-dash-ai-ask");
+        var label = el("label", "visually-hidden", part.label);
+        label.htmlFor = "pg_dash_ai_ask";
+        var input = el("input", "pg-input pg-dash-ai-input");
+        input.type = "text";
+        input.id = "pg_dash_ai_ask";
+        input.maxLength = part.max;
+        input.placeholder = part.label;
+        input.autocomplete = "off";
+        var go = el("button", "pg-icon-button pg-icon-button-fill pg-dash-ai-send");
+        go.type = "submit";
+        go.setAttribute("aria-label", part.send);
+        go.title = part.send;
+        var arrow = el("i", "bi bi-arrow-up");
+        arrow.setAttribute("aria-hidden", "true");
+        go.appendChild(arrow);
+        form.appendChild(label);
+        form.appendChild(input);
+        form.appendChild(go);
+        section.appendChild(form);
+
+        var status = el("p", "pg-dash-card-note pg-dash-ai-status");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        status.hidden = true;
+        section.appendChild(status);
+
+        if (part.last) {
+            var last = el("p", "pg-dash-ai-last");
+            var mark = el("i", "bi bi-chat-left-text");
+            mark.setAttribute("aria-hidden", "true");
+            last.appendChild(mark);
+            last.appendChild(el("span", "pg-dash-ai-last-text", part.last));
+            section.appendChild(last);
+
+            var open = el("button", "pg-dash-ai-open-talk", part.open);
+            open.type = "button";
+            open.addEventListener("click", function () {
+                openTalk(open, false);
+            });
+            section.appendChild(open);
+        }
+
+        function failed(message) {
+            status.textContent = message || part.failed;
+            status.setAttribute("data-tone", "bad");
+            status.hidden = false;
+        }
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            var text = input.value.trim();
+            var talk = window.pgAssistantTalk;
+
+            if (!text || go.disabled) {
+                return;
+            }
+            if (!talk || !window.pgAssistantPanel) {
+                failed("");
+                return;
+            }
+
+            go.disabled = true;
+            status.hidden = true;
+            talk.send({action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}).done(function (answer) {
+                var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                if (!sent || !sent.message_id) {
+                    failed(answer && answer.message);
+                    return;
+                }
+
+                input.value = "";
+                if (sent.claude) {
+                    talk.send({action: "ws_claude_kick"});
+                }
+                openTalk(input, true);
+            }).fail(function () {
+                failed("");
+            }).always(function () {
+                go.disabled = false;
+            });
+        });
+
+        // The digest's "Ask about it": the field starts the question with
+        // the words naming the digest.
+        hub.about = function (about) {
+            input.value = about.text ? about.text + " " : "";
+            input.focus();
+            if (input.setSelectionRange) {
+                input.setSelectionRange(input.value.length, input.value.length);
+            }
         };
+
+        body.appendChild(section);
     }
 
     pgDash.renderers.ai = function (body, data) {
-        // What the digest's "Ask about it" reaches in the chat box.
+        // What the digest's "Ask about it" reaches in the field.
         var hub = {};
 
         headChip(body, data.chip);
@@ -330,7 +444,7 @@
                 notice(body, data.notice);
                 questions(body, data);
                 proposals(body, data);
-                window.pgAskTalk.mount(body, data, hub);
+                ask(body, data, hub);
             } else {
                 offline(body, data);
             }
@@ -338,7 +452,7 @@
             questions(body, data);
             proposals(body, data);
             job(body, data);
-            window.pgAskTalk.mount(body, data, hub);
+            ask(body, data, hub);
         }
 
         agentNote(body, data.agent);

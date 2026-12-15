@@ -155,7 +155,9 @@ function test_workspace_assistant_talk_screen_talk_view()
 	pg_assert_true(($directs !== false) && ($group > $directs) && ($group > $visitors) && ($group > $door), 'the group stands below "Direct messages", their visitors and their door');
 
 	// A line sent from the Workspace names its place; the panel's stays.
-	pg_assert_contains("=== 'workspace') ? 'workspace' : 'panel'", pg_test_function_source('pg_assistant_talk_send'));
+	pg_assert_contains('pg_assistant_panel_place(', pg_test_function_source('pg_assistant_talk_send'));
+	pg_assert_same('workspace', pg_assistant_panel_place('workspace'));
+	pg_assert_same('panel', pg_assistant_panel_place('workspace.php'), 'any other text: the panel');
 	pg_assert_contains('ws_talk_side_read(', pg_test_function_source('pg_assistant_talk_open'), 'shown, the talk is read');
 	pg_assert_contains('ws_talk_side_read(', pg_test_function_source('pg_assistant_talk_sync'));
 	pg_assert_contains('workspace.php?assistant=', pg_assistant_panel_workspace_button(), 'the top bar\'s button on the Workspace');

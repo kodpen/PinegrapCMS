@@ -24,9 +24,9 @@ module: panel_ask
 - `assets/js/pg_ask_talk.js` (`window.pgAskTalk`: `mount`, `send`, `box`, `messageUrl`, pure `pack`, `unpack`, `chain`, `ownText`, `hash`, `noticeDue`), bundle `pg_ask.min.js` with `pg_ask_drawer.js` after it. No `pgDash`: it builds its own elements.
 - `mount(body, data, hub, opts)`: `opts` only from the drawer: `id` (`pg_ask_chat`; the card's default `pg_dash_ai_chat`), `head`, `foot`, `lines` (card 5, drawer 20), `look`. Returns `{input, pause, resume}` or null.
 - `includes/fn/panel_ask.php`: the card's `pg_dashboard_v2_ai_*` functions (names kept, PA1), the button, drawer, action, chips and notice.
-- It keeps the card's class names and ids (`pg-dash-ai-talk`, `#pg_dash_ai_chat` …, styles in `pg_dash.src.css`) and the key `pg_dashboard_v2_ai_chat_store()` with `pack()`'s shape: the card and the drawer show one talk (`dashboard-v2-ai-chat-keep.md`).
+- It keeps the card's class names and ids (`pg-dash-ai-talk`, `#pg_dash_ai_chat` …, styles in `pg_dash.src.css`) and the key `pg_dashboard_v2_ai_chat_store()` with `pack()`'s shape: the card no longer draws it: its field asks into the person's talk (`dashboard-v2-ai-card.md`).
 
 ## How is it loaded?
-- Top bar and dashboard print `pg_ask.min.js` with `pg_js_bundle_tags_once()`: one copy a page. The card sets `pgDash.aiTalk` only when `window.pgAskTalk` is there. Node tests: `tests/panel_ask_test.php`, `tests/dashboard_v2_ai_test.php`.
+- Top bar and dashboard print `pg_ask.min.js` with `pg_js_bundle_tags_once()`: one copy a page. The card takes only `pgAskTalk.box()` and `send()` for its job box. Node tests: `tests/panel_ask_test.php`, `tests/dashboard_v2_ai_test.php`.
 
 Related: docs/memory/ui/panel-ask-top-bar.md, docs/memory/ui/panel-ask-record.md, docs/memory/ui/panel-ask-view.md, docs/memory/ui/dashboard-v2-ai-card.md
