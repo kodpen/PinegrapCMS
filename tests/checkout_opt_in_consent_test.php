@@ -134,7 +134,8 @@ function checkout_opt_in_consent_test_calls($file)
 
 // Each handler that writes the box's answer to the contact records it there:
 // inside the branch that runs only when the contact is updated, after the
-// UPDATE that carries opt_in, with the value written and the ghost flag.
+// UPDATE that carries opt_in ($sql_opt_in, empty when the box was not drawn
+// and the contact keeps its own), with the box's value and the ghost flag.
 // Nothing records it anywhere else, such as from the orders row once the
 // order is placed.
 function test_checkout_opt_in_consent_is_recorded_where_the_contact_takes_it()
@@ -148,7 +149,7 @@ function test_checkout_opt_in_consent_is_recorded_where_the_contact_takes_it()
 			$label = $file . ':' . $call['line'] . ' ' . $call['name'];
 
 			pg_assert_contains('update_contact', $call['condition'], $label . ': only when the contact is updated');
-			pg_assert_same(1, preg_match("/UPDATE\\s+contacts\\b.*?\\bopt_in\\s*=\\s*'\\\$opt_in'/s", $call['before']), $label . ': after the contact takes the answer');
+			pg_assert_same(1, preg_match("/UPDATE\\s+contacts\\b.*?\\\$sql_opt_in\\b/s", $call['before']), $label . ': after the contact takes the answer');
 			pg_assert_same(1, preg_match('/\$opt_in\b/', $call['arguments']), $label . ': the value written');
 			pg_assert_same(1, preg_match('/\$ghost\b/', $call['arguments']), $label . ': staff ghosting known');
 		}

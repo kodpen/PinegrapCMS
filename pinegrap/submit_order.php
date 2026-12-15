@@ -131,6 +131,9 @@ function submit_order($type) {
 
     $user_id = '';
     $contact_id = '';
+    // Whether this submit made the contact (it then starts unsubscribed when
+    // the e-mail box was not drawn).
+    $contact_made_here = false;
 
     // If the user is logged in and not ghosting, then use this user and contact.
     if (USER_LOGGED_IN and !$ghost) {
@@ -174,6 +177,7 @@ function submit_order($type) {
                 UNIX_TIMESTAMP())";
         $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
         $contact_id = mysqli_insert_id(db::$con);
+        $contact_made_here = true;
         pg_audit_site_record('create', 'contacts', (int) $contact_id);
 
         // if user is logged in, connect new contact record to user record
@@ -690,6 +694,11 @@ function submit_order($type) {
                              . "tax_office = '" . e(trim((string) $liveform->get_field_value('tax_office'))) . "',";
                 }
                 
+                // The box's answer where the screen drew it; without the box a
+                // contact made above starts at 0 and one found keeps its own opt_in.
+                $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in);
+                $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "',") : '';
+
                 $audit_before = pg_audit_fetch('contacts', (int) $contact_id);
                 $query =
                     "UPDATE contacts
@@ -709,7 +718,7 @@ function submit_order($type) {
                         $sql_tax
                         email_address = '" . escape($liveform->get_field_value('billing_email_address')) . "',
                         lead_source = '" . escape($liveform->get_field_value('referral_source')) . "',
-                        opt_in = '$opt_in',
+                        $sql_opt_in
                         user = '$user_id',
                         timestamp = UNIX_TIMESTAMP()
                     WHERE id = '" . $contact_id . "'";

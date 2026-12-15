@@ -5,6 +5,7 @@ description: The checkout writer of consent_log (source checkout): where pg_cons
 
 ## Where is the checkout consent row written?
 - `pg_consent_log_checkout()` right after the `UPDATE contacts` that writes `opt_in` (billing_information.php, express_order.php's update-cart post, submit_order()'s express block), with that value, so a submit later refused or never paid keeps its row. SMS: same call.
+- That UPDATE carries `opt_in` through `$sql_opt_in` (`pg_consent_contact_opt_in()`): without the box a found contact is not written and a new one gets 0 (`opt-in-not-asked.md`).
 
 ## Which posts write one?
 - Only for `opt_in_displayed === 'true'`, never while ghosting; an address `validate_email_address()` refuses stays out.
