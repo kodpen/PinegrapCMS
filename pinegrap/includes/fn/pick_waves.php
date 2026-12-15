@@ -118,7 +118,8 @@ function pg_pick_location_of($stored)
 /**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
  * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
- * is complete or exported and paid, with a unit to send. Shipped, packed
+ * is complete or exported and paid (no part its gift cards left unpaid,
+ * orders.gift_card_short), with a unit to send. Shipped, packed
  * and in an open wave are flags the rule reads, not left out here.
  *
  * @param array|null $ship_to_ids only these addresses, null for all
@@ -169,7 +170,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         WHERE
             orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
             AND orders.status IN ('complete', 'exported')
-            AND orders.paid_at > 0" . $where . "
+            AND orders.paid_at > 0" . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready()) . $where . "
         ORDER BY ship_tos.id");
 
     $out = array();

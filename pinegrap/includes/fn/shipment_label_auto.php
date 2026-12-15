@@ -148,7 +148,8 @@ function pg_shipment_label_failed_row($order_id, $ship_to_id, $driver, $now, $us
 
 /**
  * The addresses that may get an automatic label now, oldest payment first:
- * order not incomplete or cancelled, paid since $from, an active line on the
+ * order not incomplete or cancelled, paid since $from with no part its gift
+ * cards left unpaid (orders.gift_card_short), an active line on the
  * address, no outbound label row (a failed one included) and no tracking
  * number.
  *
@@ -177,7 +178,7 @@ function pg_shipment_label_auto_candidates($from, $now, $limit, $after = null)
         INNER JOIN ship_tos ON ship_tos.order_id = orders.id
         WHERE
             (orders.order_date >= '" . ((int) $now - (PG_SHIPMENT_LABEL_AUTO_ORDER_DAYS * 86400)) . "')
-            AND (orders.paid_at >= '" . (int) $from . "')
+            AND (orders.paid_at >= '" . (int) $from . "')" . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready()) . "
             AND (orders.status NOT IN ('incomplete', 'cancelled'))
             AND EXISTS (
                 SELECT 1 FROM order_items

@@ -70,7 +70,9 @@ function pg_invoice_order_form_counts($open_orders, $limit = 0, $all = null)
  */
 function pg_invoice_order_form_created_notice($order)
 {
-    if (!is_array($order) || !pg_order_awaiting_payment($order)) {
+    // The payment date follows paid_at alone: a part the gift cards left
+    // unpaid does not take it off.
+    if (!is_array($order) || !pg_order_payment_not_arrived($order)) {
         return '';
     }
 

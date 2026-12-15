@@ -55,6 +55,7 @@ if (!$_POST) {
     $open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.total, orders.order_date,
             orders.billing_first_name, orders.billing_last_name, orders.billing_company,
             orders.status, orders.payment_method, orders.transaction_id, orders.paid_at, orders.type,
+            " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
             " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
             TRIM(CONCAT(COALESCE(contacts.first_name, ''), ' ', COALESCE(contacts.last_name, ''))) AS contact_name,
             COALESCE(contacts.company, '') AS contact_company,
@@ -72,8 +73,8 @@ if (!$_POST) {
     $all_counts = null;
     if (count($open_orders) >= $limit) {
         $all_counts = db_item("SELECT COUNT(*) AS orders,
-                SUM(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ")
-                    AND COALESCE(orders.paid_at, 0) = 0 THEN 1 ELSE 0 END) AS awaiting
+                SUM(CASE WHEN (((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ")
+                    AND COALESCE(orders.paid_at, 0) = 0)" . (pg_order_gift_card_short_ready() ? " OR (orders.gift_card_short > 0)" : '') . " THEN 1 ELSE 0 END) AS awaiting
             FROM orders
             LEFT JOIN contacts ON contacts.id = orders.contact_id
             WHERE " . $where);

@@ -343,13 +343,16 @@ function pg_form_payment_order_insert($columns)
  * paid_at is written once: a second completion message for the same order
  * finds no record still at 0 and changes nothing. The order's own paid_at
  * decides: an offline payment completes the order with paid_at 0, and its
- * record waits until staff record the payment (pg_order_mark_paid()).
+ * record waits until staff record the payment (pg_order_mark_paid()). A
+ * part the order's gift cards left unpaid holds it too, until staff record
+ * that part (pg_order_gift_card_short_paid()).
  *
- * @param  int $order_id
- * @param  int $now
+ * @param  int  $order_id
+ * @param  int  $now
+ * @param  bool $short_known orders.gift_card_short exists
  * @return array|null sql, params; null for no order
  */
-function pg_form_payment_mark_paid_query($order_id, $now)
+function pg_form_payment_mark_paid_query($order_id, $now, $short_known = false)
 {
     $order_id = (int) $order_id;
 
@@ -359,7 +362,8 @@ function pg_form_payment_mark_paid_query($order_id, $now)
 
     return array(
         'sql'    => 'UPDATE forms INNER JOIN orders ON orders.id = forms.order_id'
-            . ' SET forms.paid_at = ? WHERE forms.order_id = ? AND forms.paid_at = 0 AND orders.paid_at > 0',
+            . ' SET forms.paid_at = ? WHERE forms.order_id = ? AND forms.paid_at = 0 AND orders.paid_at > 0'
+            . pg_order_gift_card_short_none_sql('orders', (bool) $short_known),
         'params' => array(max(1, (int) $now), $order_id),
     );
 }
@@ -381,7 +385,7 @@ function pg_form_payment_mark_paid($order_id, $now = null)
         return false;
     }
 
-    $query = pg_form_payment_mark_paid_query($order_id, ($now === null) ? time() : $now);
+    $query = pg_form_payment_mark_paid_query($order_id, ($now === null) ? time() : $now, pg_order_gift_card_short_ready());
 
     if ($query === null) {
         return false;
@@ -466,7 +470,8 @@ function pg_form_paid_event_payload($row)
 
 /**
  * A record's fee for the staff screens: the state (pg_form_payment_state())
- * and its order's id, number, payment method, status and paid_at; null when
+ * and its order's id, number, payment method, status, paid_at and
+ * gift_card_short; null when
  * the schema has no fee columns or the record no fee order.
  *
  * @param  int $record_id
@@ -480,7 +485,8 @@ function pg_form_payment_record($record_id)
 
     $row = db_item(
         "SELECT forms.order_id, forms.paid_at, orders.id AS found_order_id, orders.order_number,
-            orders.payment_method, orders.transaction_id, orders.status, orders.paid_at AS order_paid_at
+            orders.payment_method, orders.transaction_id, orders.status, orders.paid_at AS order_paid_at,
+            " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . "
         FROM forms
         LEFT JOIN orders ON orders.id = forms.order_id
         WHERE forms.id = '" . e((int) $record_id) . "'"
@@ -499,6 +505,7 @@ function pg_form_payment_record($record_id)
             'transaction_id' => (string) $row['transaction_id'],
             'status'         => (string) $row['status'],
             'paid_at'        => (int) $row['order_paid_at'],
+            'gift_card_short' => (int) $row['gift_card_short'],
         ) : null,
     );
 }

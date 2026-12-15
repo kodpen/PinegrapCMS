@@ -94,8 +94,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
 			// When the payment was recorded (null while it waits, and on an
 			// order paid before orders.paid_at was kept), and whether the
-			// order still waits for it: a bank transfer or a pending payment
-			// service, as View Order's "Awaiting bank transfer" tells it.
+			// order still waits for it: a bank transfer, a pending payment
+			// service or a part the gift cards left unpaid, as View Order's
+			// payment pill tells it.
 			// Both null on a site without the column (2026.4.4).
 			'paid_at'          => array_key_exists('paid_at', $row) ? api_time($row['paid_at']) : null,
 			'awaiting_payment' => array_key_exists('paid_at', $row) ? pg_order_awaiting_payment($row) : null
@@ -282,13 +283,15 @@ function api_order_shipments($order_id) {
 
 }
 
-// The order's kind, cancellation state and EU VAT id, each added by a later
-// migration (type 2026.1.4, the cancellation 2026.1.26, refund_status
-// 2026.1.27, the VAT id 2026.11.0): a site that missed one still answers,
-// with that field null.
+// The order's kind, cancellation state, EU VAT id, payment time and the part
+// its gift cards left unpaid, each added by a later migration (type 2026.1.4,
+// the cancellation 2026.1.26, refund_status 2026.1.27, paid_at 2026.4.4, the
+// VAT id and gift_card_short 2026.11.0): a site that missed one still
+// answers, with that field null (gift_card_short only feeds
+// awaiting_payment).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short');
 
 }
 

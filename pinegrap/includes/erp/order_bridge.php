@@ -1332,7 +1332,8 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * reads the order and the state of its last sales invoice.
  *
  * Paid means nothing more is owed at checkout: a gateway confirmed the
- * payment or a bank transfer was marked as received (both write paid_at),
+ * payment or a bank transfer was marked as received (both write paid_at) and
+ * no part the gift cards left unpaid waits (orders.gift_card_short),
  * the customer put the order on their account (a sale on credit is invoiced
  * like a paid one: the invoice is what the account then owes), or a gift
  * card or a discount left nothing to pay. Shipped asks for no payment: the
@@ -1362,7 +1363,8 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * @param string $setting           ERP_AUTO_INVOICE_ON
  * @param string $trigger           What just happened: 'order_paid' | 'order_shipped'
  * @param array  $order             orders row: status, type, paid_at, erp_on_account, total,
- *                                  gift_card_discount, erp_invoice_id
+ *                                  gift_card_discount, erp_invoice_id, gift_card_short
+ *                                  (absent: none)
  * @param string $invoice_status    Status of the order's last sales invoice, '' when it has none
  * @param array  $filters           tax_number_only (bool), min_total (minor units, 0 for none),
  *                                  marketplace (bool: marketplace orders too)
@@ -1443,6 +1445,12 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
         && ((int) ($order['paid_at'] ?? 0) <= 0)
         && ((int) ($order['erp_on_account'] ?? 0) !== 1)
         && ((int) ($order['total'] ?? 0) > 0)) {
+        return 'unpaid';
+    }
+
+    // A part the gift cards left unpaid at completion: paid once the store
+    // records it (pg_order_gift_card_short_paid()).
+    if (($setting === 'order_paid') && ((int) ($order['gift_card_short'] ?? 0) > 0)) {
         return 'unpaid';
     }
 

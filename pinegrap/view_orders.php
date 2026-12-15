@@ -192,8 +192,10 @@ switch (($_SESSION['software']['ecommerce']['view_orders']['status'] ?? '')) {
         // orders.status: the order is complete, the payment is what is missing,
         // so this is the same predicate pg_order_awaiting_payment() applies to a
         // single row. Falls through to the default view on an older schema.
+        // An order whose gift cards left part unpaid waits for that money too.
         if ($paid_at_column_exists) {
-            $sql_status = "AND (orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported'))";
+            $sql_status = "AND ((((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported')))"
+                . (pg_order_gift_card_short_ready() ? " OR " . pg_order_gift_card_short_waits_sql('orders') : '') . "))";
             break;
         }
         // no break
@@ -2643,6 +2645,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 orders.transaction_id,
                 " . (pg_order_charged_ready() ? "orders.charged_currency, orders.charged_rate," : "") . "
                 " . ($paid_at_column_exists ? "orders.paid_at" : "0 AS paid_at") . ",
+                " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
                 " . ($refunded_amount_exists ? "orders.refunded_amount" : "0 AS refunded_amount") . ",
                 " . ($on_account_exists ? "orders.erp_on_account" : "0 AS erp_on_account") . ",
                 orders.parasut_exported,

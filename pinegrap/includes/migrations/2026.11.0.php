@@ -311,6 +311,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_gift_card_campaign();      // 11.0.322
 	upgrade_2026_11_0_user_email_verified();     // 11.0.324
 	upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323
+	upgrade_2026_11_0_order_gift_card_short();   // 11.0.325
 
 }
 
@@ -10945,5 +10946,19 @@ function upgrade_2026_11_0_ws_assistant_talk() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Workspace: the tables are ready for each person\'s own talk with Pinegrap AI and Claude, which only that person reads. Every person may use the assistants until an administrator switches it off for them.');
+
+}
+
+// 11.0.325 - The part of an order its gift cards left unpaid
+// (includes/fn/order_completion.php, pg_order_complete_gift_cards()):
+// orders.gift_card_short, minor units, 0 none. Above 0 the order waits as
+// awaiting payment (pg_order_awaiting_payment()) until the store records the
+// payment, which sets it back to 0 (pg_order_gift_card_short_paid()). Orders
+// placed before the step keep 0. Column approved by the owner.
+function upgrade_2026_11_0_order_gift_card_short() {
+
+	install_add_column('orders', 'gift_card_short', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Orders: an order whose gift cards gave less than planned now waits as awaiting payment, with the amount, until the payment is recorded.');
 
 }

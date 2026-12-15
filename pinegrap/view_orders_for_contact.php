@@ -97,7 +97,7 @@ $quick_edit = (($user['role'] < 3) || !empty($user['manage_ecommerce'])) ? pg_or
 // the contacts list's My Customers view leaves it out too.
 $list_rows = array();
 
-$query = "SELECT id, order_number, total, order_date, status, payment_method, parasut_exported, parasut_invoice_id" . ($paid_at_column_exists ? ", paid_at" : "") . "
+$query = "SELECT id, order_number, total, order_date, status, payment_method, parasut_exported, parasut_invoice_id" . ($paid_at_column_exists ? ", paid_at, " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) : "") . "
     FROM orders
     WHERE contact_id = ? AND status != 'incomplete'
     ORDER BY order_date DESC";
