@@ -61,6 +61,20 @@ function test_workspace_wtable_import_number()
 	pg_assert_same(null, ws_wtable_import_number(''));
 }
 
+// A mark repeated is thousands only in groups of three: an address, a
+// version or a phone written with dots is no number, and a column of them
+// stays text.
+function test_workspace_wtable_import_number_repeated_mark_groups()
+{
+	pg_assert_same('-1234567', ws_wtable_import_number('-1,234,567'));
+	pg_assert_same(null, ws_wtable_import_number('192.168.1.10'), 'an IP address');
+	pg_assert_same(null, ws_wtable_import_number('1.2.3'), 'a version');
+	pg_assert_same(null, ws_wtable_import_number('1.2345.678'), 'a group of four');
+	pg_assert_same(null, ws_wtable_import_number('0.500.000'), 'a head of nought');
+	pg_assert_same('text', ws_wtable_import_guess(array('192.168.1.10', '10.0.0.1', '172.16.0.5'))['type']);
+	pg_assert_same('10.0.0.1', ws_wtable_import_cell(array('type' => 'number', 'options' => array()), '10.0.0.1'), 'handed over as written, for the store to refuse');
+}
+
 // Runs $test with the site writing decimals with a comma (Turkish) or a dot,
 // then puts the site's own way back.
 function ws_wtable_import_test_in($comma, $test)
