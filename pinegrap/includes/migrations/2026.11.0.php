@@ -309,6 +309,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_page_item_translations(); // 11.0.320
 	upgrade_2026_11_0_pi_php_removed();       // 11.0.321
 	upgrade_2026_11_0_gift_card_campaign();      // 11.0.322
+	upgrade_2026_11_0_user_email_verified();     // 11.0.324
 
 }
 
@@ -10853,5 +10854,30 @@ function upgrade_2026_11_0_gift_card_campaign() {
 	install_add_column('gift_cards', 'email_campaign_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Gift cards: cancelling an order now stops the gift card e-mails it has not sent yet, and restoring the order sends them again; cards sold before this update are not affected.');
+
+}
+
+// 11.0.324 - When an account's e-mail address was proven
+// (includes/fn/signin.php, pg_signin_address_tie_plan()):
+// user.user_email_verified_at, 0 not proven, 1 the account existed before
+// this step, a later value the time it was proven (a provider vouched for
+// it). Added with the default 1, so every account there now reads 1, then
+// the default becomes 0, so an account opened afterwards starts unproven. No
+// row is updated: a rerun finds the column and the default already 0 and
+// leaves accounts opened in between at 0. A change of address sets it back
+// to 0 (pg_user_reset_link_clear_sql()). Column approved by the owner.
+function upgrade_2026_11_0_user_email_verified() {
+
+	install_add_column('user', 'user_email_verified_at', "INT UNSIGNED NOT NULL DEFAULT 1");
+
+	$column = install_column_info('user', 'user_email_verified_at');
+
+	if (is_array($column) && ((string) $column['Default'] !== '0')) {
+
+		install_modify_column('user', 'user_email_verified_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	install_note('Accounts: each account records when its e-mail address was confirmed by a sign-in provider; existing accounts are counted as they are.');
 
 }
