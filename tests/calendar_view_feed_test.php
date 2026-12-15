@@ -84,3 +84,20 @@ function test_calendar_view_feed_counts_repeats_of_a_known_type()
 
 	pg_assert_contains("pg_calendar_repeat_count(\$calendar_event['recurrence_number'], \$calendar_event['recurrence_type'])", $case);
 }
+
+// The .ics answer of a calendar event view page builds its calendar check
+// from pg_calendar_event_view_calendar_condition(), like the page itself:
+// an event in no calendar is refused as not allowed instead of building
+// "WHERE AND", which failed with "Query failed.".
+function test_calendar_event_ics_checks_calendars_through_the_condition()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$branch = strpos($source, "\$_GET['icalendar'] == 'true'");
+
+	pg_assert_true($branch !== false, 'iCalendar branch not found');
+
+	$ics = substr($source, $branch, (int) strpos($source, 'pg_calendar_event_ics(', $branch) - $branch);
+
+	pg_assert_contains('pg_calendar_event_view_calendar_condition(', $ics);
+	pg_assert_false(strpos($ics, '$where_calendar_id') !== false, 'the answer builds its own calendar condition');
+}
