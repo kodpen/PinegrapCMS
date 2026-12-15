@@ -167,7 +167,7 @@ function erp_drawer_account($account_id)
                 $balance_fc += ((string) $row['direction'] === 'debit') ? (int) $row['amount'] : -((int) $row['amount']);
             }
         }
-        $output_balance_fc = '<span class="fg-secondary">' . h(erp_money_out_currency(abs($balance_fc), $account_currency)) . '</span>';
+        $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $balance, $account_currency)) . '</span>';
     }
 
     $address = trim(implode(', ', array_filter(array(

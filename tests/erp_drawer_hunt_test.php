@@ -48,6 +48,9 @@ function erp_base_currency() { return 'TRY'; }
 function erp_fx_enabled() { return true; }
 function erp_money_out($amount, $symbol = true) { return number_format($amount / 100, 2, '.', ','); }
 function erp_money_out_currency($amount, $currency, $symbol = true) { return number_format($amount / 100, 2, '.', ',') . ' ' . $currency; }
+// Carries the signed figures it was handed, so a test sees which ones the
+// drawer passed; erp_balance_fc_text() itself is tested on its own.
+function erp_balance_fc_text($fc, $base, $currency) { return number_format(abs($fc) / 100, 2, '.', ',') . ' ' . $currency . ' [' . (int) $fc . '/' . (int) $base . ']'; }
 function erp_invoice_open_amount($invoice) { return (int) $invoice['grand_total'] - (int) $invoice['paid_total']; }
 function erp_order_link_html($id, $number, $exists, $class) { return ''; }
 function erp_tax_label($kind) { return 'VAT'; }
@@ -93,12 +96,19 @@ function db_items($sql)
 	}
 	if (strpos($sql, 'FROM erp_account_transactions') !== false) {
 		// A 250.00 EUR invoice at 40, then a 100.00 EUR receipt at 41.
-		return array(
+		$rows = array(
 			array('id' => 1, 'doc_date' => '2026-12-01', 'direction' => 'debit', 'amount' => 25000, 'currency' => 'EUR',
 				'amount_base' => 1000000, 'doc_type' => '', 'doc_id' => 0, 'description' => 'Invoice'),
 			array('id' => 2, 'doc_date' => '2026-12-02', 'direction' => 'credit', 'amount' => 10000, 'currency' => 'EUR',
 				'amount_base' => 410000, 'doc_type' => '', 'doc_id' => 0, 'description' => 'Receipt'),
 		);
+		if ($GLOBALS['type'] === 'account_against') {
+			// Then 8,000.00 paid in lira: the base balance turns over to the
+			// shop's debt while the euro position still runs the other way.
+			$rows[] = array('id' => 3, 'doc_date' => '2026-12-03', 'direction' => 'credit', 'amount' => 800000, 'currency' => 'TRY',
+				'amount_base' => 800000, 'doc_type' => '', 'doc_id' => 0, 'description' => 'Lira receipt');
+		}
+		return $rows;
 	}
 	if (strpos($sql, 'FROM erp_invoices') !== false) {
 		return array();
@@ -174,4 +184,23 @@ function test_erp_drawer_hunt_account_shows_its_own_currency()
 
 	pg_assert_contains('5,900.00', $html, 'the base balance from the ledger');
 	pg_assert_contains('150.00 EUR', $html, 'the euro position from the euro movements');
+}
+
+// A euro position running the other way from the base balance reaches the
+// own-currency text with both signs, so it can name its own side.
+function test_erp_drawer_hunt_account_position_against_the_base_keeps_its_sign()
+{
+	$run = erp_drawer_hunt_test_run('account_against');
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+
+	$html = (string) $run['drawer']['html'];
+
+	pg_assert_contains('2,100.00', $html, 'the base balance after the lira receipt');
+	pg_assert_contains('150.00 EUR [15000/-210000]', $html, 'the euro position and the base balance, both signed');
 }
