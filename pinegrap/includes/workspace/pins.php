@@ -4,7 +4,7 @@
  *
  * Workspace - the message pinned to the top of a channel. A channel has one
  * at most, shown under the channel's greeting until the reader closes it;
- * closed, it stays closed for that reader until another message is pinned.
+ * closed, it stays closed for that reader until a message is pinned again.
  * Whoever may write in the channel may pin, or take the pin off, and the
  * channel says who did.
  *
@@ -134,6 +134,12 @@ function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0)
     }
 
     db("UPDATE ws_channels SET pinned_message_id = '" . $message_id . "', pinned_by = '" . (int) $viewer['id'] . "', pinned_at = '" . time() . "' WHERE id = '" . (int) $channel['id'] . "'");
+
+    // A reader's closed pin is kept as its message id: the same message
+    // pinned anew (after another one, or after the pin was taken off) is a
+    // new pin, shown again to whoever closed it before.
+    db("UPDATE ws_channel_members SET pin_hidden = 0 WHERE channel_id = '" . (int) $channel['id'] . "' AND pin_hidden = '" . $message_id . "'");
+    ws_channel_membership_forget();
     ws_message_system($channel['id'], lang(array('string' => '{var:1} pinned a message to the top of the channel.', 'vars' => $actor)));
 
     return array('ok' => true, 'error' => '');
