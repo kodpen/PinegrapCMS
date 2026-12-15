@@ -185,7 +185,7 @@ function test_workspace_ai_runs_tools_waiting_reach()
 	$inbox = workspace_ai_runs_tools_source('includes/workspace/runs_ai.php', 'ws_runs_ai_inbox');
 
 	pg_assert_contains("user_id = '\" . (int) \$asker['id'] . \"' AND read_at = 0", $inbox, 'the person\'s own unread lines');
-	pg_assert_contains("ws_channels.kind = 'direct'", $inbox, 'a direct message\'s lines left out');
+	pg_assert_contains("ws_channels.kind IN ('direct', 'assistant')", $inbox, 'a direct message\'s and a talk\'s lines left out');
 	pg_assert_contains('ws_inbox_visible_rows($asker, $rows)', $inbox, 'lines the person sees');
 	pg_assert_contains('ws_runs_ai_inbox_reached($asker, $row)', $inbox, 'channel and task channel gated');
 	pg_assert_contains("'plan_reminder'", $inbox, 'a plan reminder without the plan\'s words');

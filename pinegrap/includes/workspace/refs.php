@@ -2049,7 +2049,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             break;
 
         case 'channel':
-            $found = db_values("SELECT id FROM ws_channels WHERE archived_at = 0 AND kind NOT IN ('thread', 'mailbox', 'direct') AND name LIKE '%" . $like . "%' ORDER BY name LIMIT " . ($limit * 3));
+            $found = db_values("SELECT id FROM ws_channels WHERE archived_at = 0 AND kind NOT IN ('thread', 'mailbox', 'direct', 'assistant') AND name LIKE '%" . $like . "%' ORDER BY name LIMIT " . ($limit * 3));
             break;
 
         case 'product_group':
@@ -2206,6 +2206,14 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
  */
 function ws_record_ref_where($channel, $other_name)
 {
+    // A talk with an assistant reads as its assistant, under a lock: only
+    // its person reads it.
+    if ((string) ($channel['kind'] ?? '') === 'assistant') {
+        $name = function_exists('ws_talk_assistant_name') ? ws_talk_assistant_name((string) ($channel['assistant'] ?? '')) : '';
+
+        return array('name' => ($name !== '') ? $name : lang('Assistant'), 'private' => true);
+    }
+
     if ((string) ($channel['kind'] ?? '') === 'direct') {
         $other_name = trim((string) $other_name);
 

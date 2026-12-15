@@ -121,6 +121,14 @@ function ws_action_channel($viewer, $request, $need = 'read')
         return $direct_refused;
     }
 
+    // A talk with an assistant answers the same way
+    // (ws_assistant_talk_action_classes()).
+    $talk_refused = function_exists('ws_assistant_talk_refusal') ? ws_assistant_talk_refusal($channel, ws_action_current()) : '';
+
+    if ($talk_refused !== '') {
+        return $talk_refused;
+    }
+
     if (($need === 'post') && !ws_can_post_channel($viewer, $channel)) {
         return lang('You cannot post in that channel.');
     }
@@ -556,6 +564,16 @@ function ws_handle_action($action, $request)
 
         if ($direct_refused !== '') {
             return ws_action_error($direct_refused);
+        }
+    }
+
+    // The same for a talk with an assistant, which refuses a call and
+    // forwarding into it as well.
+    if (function_exists('ws_assistant_talk_request_refusal')) {
+        $talk_refused = ws_assistant_talk_request_refusal($action, $request);
+
+        if ($talk_refused !== '') {
+            return ws_action_error($talk_refused);
         }
     }
 

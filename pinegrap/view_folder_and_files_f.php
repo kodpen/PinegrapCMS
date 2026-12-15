@@ -99,7 +99,8 @@ function pg_explorer_folder_map()
 }
 
 // The folders of the Workspace's direct messages (includes/workspace/direct.php)
-// the signed-in account is not one of the two people of. Empty until
+// and talks with an assistant (includes/workspace/assistant_talk.php) the
+// signed-in account is not one of the people of. Empty until
 // ws_channels.kind knows "direct" (step 11.0.294).
 function pg_explorer_direct_folders_hidden()
 {
@@ -109,7 +110,7 @@ function pg_explorer_direct_folders_hidden()
 
     return array_map('intval', (array) db_values("SELECT c.folder_id FROM ws_channels c
         LEFT JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) USER_ID . "'
-        WHERE c.kind = 'direct' AND c.folder_id > 0 AND m.user_id IS NULL"));
+        WHERE c.kind IN ('direct', 'assistant') AND c.folder_id > 0 AND m.user_id IS NULL"));
 }
 
 // True when the folder is visible to the current backend user. Managers and

@@ -36,11 +36,12 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_workspace_api_inbox_reach_where()
 {
-	pg_assert_same('', ws_api_inbox_reach_where(true), 'the person\'s own session: every line');
+	pg_assert_same('', ws_api_inbox_reach_where(true, true), 'the person\'s own session in a route that opened both reads: every line');
+	pg_assert_contains("kind = 'assistant'", ws_api_inbox_reach_where(true), 'the person\'s own session elsewhere: a talk\'s lines left out');
 
 	$where = ws_api_inbox_reach_where(false);
 
-	pg_assert_contains("kind = 'direct'", $where, 'a key or a connection: the direct message\'s lines left out');
+	pg_assert_contains("kind IN ('direct', 'assistant')", $where, 'a key or a connection: the direct message\'s and the talk\'s lines left out');
 	pg_assert_contains('NOT EXISTS', $where);
 	pg_assert_contains('ws_inbox.channel_id', $where);
 }
@@ -52,7 +53,7 @@ function test_workspace_api_inbox_reach_counts()
 	$unread = pg_test_function_source('ws_api_inbox_unread');
 
 	pg_assert_contains('ws_api_direct_reads_open()', $unread, 'ws_api_inbox_unread');
-	pg_assert_contains('ws_api_inbox_reach_where(ws_direct_api_reach())', $unread, 'ws_api_inbox_unread');
+	pg_assert_contains('ws_api_inbox_reach_where(ws_direct_api_reach(), ws_talk_api_reach())', $unread, 'ws_api_inbox_unread');
 
 	$sync = pg_test_function_source('ws_api_sync');
 

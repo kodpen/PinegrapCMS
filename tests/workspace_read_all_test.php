@@ -52,7 +52,7 @@ function test_workspace_read_all_reads_through_the_channel_mark()
 {
 	$source = pg_test_function_source('ws_read_all');
 
-	pg_assert_contains("c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct')", $source, 'archived channels, mailbox rooms and direct messages stay');
+	pg_assert_contains("c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct', 'assistant')", $source, 'archived channels, mailbox rooms, direct messages and talks with an assistant stay');
 	pg_assert_contains("WHERE m.user_id = '\" . \$me . \"'", $source, 'the reader\'s own memberships');
 	pg_assert_false(strpos($source, 'notify') !== false, 'muted channels are read too');
 	pg_assert_contains('ws_can_read_channel($viewer, ws_channel($channel_id))', $source);
