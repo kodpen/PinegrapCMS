@@ -1731,17 +1731,22 @@ function pg_settings_tool_groups($user)
 
     $groups[] = array('label' => lang('Jobs'), 'icon' => 'bi-tools', 'items' => $tools);
 
-    // Infrastructure: backups, and Cloudflare while it is connected
-    // (Connections › Cloudflare).
-    $infrastructure = array(
-        array('label' => lang('Backup Manager'), 'icon' => 'bi-archive', 'url' => 'backups.php'),
-    );
+    // Infrastructure: backups (the Administrator's, pg_backup_role_allowed()),
+    // and Cloudflare while it is connected (Connections › Cloudflare). With
+    // neither, the group is not drawn.
+    $infrastructure = array();
+
+    if (pg_backup_role_allowed($role)) {
+        $infrastructure[] = array('label' => lang('Backup Manager'), 'icon' => 'bi-archive', 'url' => 'backups.php');
+    }
 
     if (($role < 1) && function_exists('pg_cloudflare_connected') && pg_cloudflare_connected()) {
         $infrastructure[] = array('label' => lang('Cloudflare Tools'), 'icon' => 'bi-cloud', 'url' => 'cloudflare.php');
     }
 
-    $groups[] = array('label' => lang('Infrastructure'), 'icon' => 'bi-hdd-stack', 'items' => $infrastructure);
+    if ($infrastructure) {
+        $groups[] = array('label' => lang('Infrastructure'), 'icon' => 'bi-hdd-stack', 'items' => $infrastructure);
+    }
 
     return $groups;
 }
