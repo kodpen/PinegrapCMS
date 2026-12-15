@@ -1,6 +1,6 @@
 ---
 name: offer-rule-gift-lines-not-counted
-description: An offer's required products, group condition and up-sell count only lines the shopper added (added_by_offer = 0), so a gift cannot keep its own offer alive
+description: An offer's required products, required subtotal, group condition and up-sell count only lines the shopper added (added_by_offer = 0), so a gift cannot keep its own offer alive
 ---
 
 ## Which cart lines does an offer's product rule count?
@@ -14,5 +14,8 @@ description: An offer's required products, group condition and up-sell count onl
 ## What else changes?
 - The order form's autoselect product (`order_form.php`) asks the same function whether the product is already in the cart: a gift copy of it no longer counts, so the form adds the paid line it promises (`add_order_item()` never merges into an offer line).
 
-## What is not covered?
-- A required subtotal still counts a gift line charged at a price (`get_order_subtotal()` sums every active line), so "spend 100, get Y at half price" stays valid on 85 paid plus the 20 gift line.
+## Does a required subtotal count a gift line?
+- No. `validate_offer()` takes the active lines an offer added off the subtotal it is given or reads (`pg_offer_cart_added_lines_amount()`, pure `pg_offer_added_lines_amount()`), and the recipient scope sums only `added_by_offer = '0'` lines.
+- Before, a gift charged at a price counted: "spend 100, get Y at half price" stayed valid on 85 paid plus the 20 gift line, and the half-price Y stayed in the cart.
+- The display subtotal (`get_order_subtotal()`), a ladder's rung and the up-sell nudge's amount still read every active line.
+- Guarded by `tests/offer_required_subtotal_gift_test.php`.
