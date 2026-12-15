@@ -8,6 +8,7 @@ module: auth
 - By `pg_session_user_id($_SESSION)` (`includes/fn/auth.php`): the int `sessionuserid`, 0 when the session holds none, a list or a non-digit value. It is the key `pg_session_signed_in()` checks.
 - E-mail Preferences (`email_preferences.php`, `get_email_preferences.php`), Update Address Book (`update_address_book.php`, `get_update_address_book.php`) and the address book's remove link (`remove_recipient.php`) read and write the member's rows by it.
 - The Affiliate Sign Up Form widget prefills from the account of `pg_session_user_id()`, only for a signed-in viewer (`_pg_acct_signed_in()`), the sample account in a Preview (`designer/affiliate-sign-up-widget.md`).
+- The classic photo gallery page (`get_photo_gallery.php`) reads an album's membership from the loaded account (`USER_MEMBER_ID`, `USER_EXPIRATION_DATE`, `pg_gal_membership_refusal()`) and lists albums by `check_view_access()` (`platform/folder-access-readers-hunt.md`).
 - E-mail Preferences takes its signed-in path only when `pg_session_signed_in()` is true; a session without a valid account takes the signed link path. Its "already in use" check leaves out the account by `user_id`, and it renames the username with the address only when the stored `user_username` equals the stored `user_email`.
 
 ## Why not `$_SESSION['sessionusername']`?
@@ -16,7 +17,7 @@ module: auth
 
 ## Which screens still look the account up by the session username?
 - The My Account profile (`my_account_profile.php`, `get_my_account_profile.php`) is fixed by its own bug hunt.
-- Not yet changed, front screens: the order history actions (`order_history_retrieve_order.php`, `order_history_reorder.php`, `order_history_delete_order.php`), `get_view_order_screen_content.php`, `get_express_order.php`, `custom_form.php`, `add_comment.php`, `get_photo_gallery.php`.
+- Not yet changed, front screens: the order history actions (`order_history_retrieve_order.php`, `order_history_reorder.php`, `order_history_delete_order.php`), `get_view_order_screen_content.php`, `get_express_order.php`, `custom_form.php`, `add_comment.php`.
 - Not yet changed, the rest: `affiliate_sign_up_form.php`, `get_affiliate_sign_up_form_screen_content.php`, `connect_user_to_order.php`, `get_email_a_friend_screen_content.php`, the membership and registration confirmation screens, `get_page.php`, `includes/fn/forms.php`, `content.php`, `mail.php`, `auth.php`.
 
 ## What guards it?

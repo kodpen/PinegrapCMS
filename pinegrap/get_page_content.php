@@ -1574,8 +1574,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $if_content = '';
 
             // Get folder id.
-            preg_match('/folder-id="(.*?)"/is', $tag[1], $folder_id_match);
-            $folder_id = trim($folder_id_match[1]);
+            // A tag without the attribute has no id; edit mode says so below.
+            $folder_id = preg_match('/folder-id="(.*?)"/is', $tag[1], $folder_id_match) ? trim($folder_id_match[1]) : '';
 
             // If a folder id was found, then check if folder exists.
             if ($folder_id) {

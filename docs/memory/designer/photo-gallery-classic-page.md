@@ -7,7 +7,8 @@ description: The classic photo gallery page (get_photo_gallery.php): which files
 - Both layouts read `pg_gal_image_types()` files that are neither design files nor attachments (`attachment = 0`, #12921), as the widget's `pg_gal_photo_sql()`: a form or comment upload in a gallery folder drew as a broken picture.
 
 ## Which alt and which albums?
-- Classic album list: a membership album is listed by edit rights to that album, as opening it checks (#7104; it asked the folder shown, hiding it from its editors).
+- Classic album list: an album is listed when `check_view_access()` lets the visitor view its folder, the rule pages and files use; a membership album by membership or edit rights to that album (#7104).
+- An opened membership album reads the signed-in account's own membership (`pg_gal_membership_refusal()`), not a lookup by the session's username (`platform/folder-access-readers-hunt.md`).
 - System layout alt: `pg_gal_photo_alt()`, the description, else the name's stem with dashes/underscores as spaces; the link has the description as `title` (#4342, #4361). Custom layout template: `alt=""`.
 
 ## How does an album open?

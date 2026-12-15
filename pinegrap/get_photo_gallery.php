@@ -160,31 +160,18 @@ function get_photo_gallery($properties) {
                             
                             // if user does not have edit rights to this folder, then we need to validate membership
                             if (check_edit_access($folder_id) == false) {
-                                // get user information so we can find contact for user
-                                $query = "SELECT user_contact FROM user WHERE user_username = ?";
-                                $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
-                                $row = mysqli_fetch_assoc($result);
-                                $contact_id = $row['user_contact'];
-                                
-                                // get contact information
-                                $query = "SELECT member_id, expiration_date FROM contacts WHERE id = ?";
-                                $result = db_q($query, array((string) $contact_id)) or output_error('Query failed');
-                                $row = mysqli_fetch_assoc($result);
-                                $member_id = $row['member_id'];
-                                $expiration_date = $row['expiration_date'];
+                                // The signed-in account's own membership (read by its user id
+                                // when the user was loaded), as get_file.php reads it.
+                                $membership_refusal = pg_gal_membership_refusal(
+                                    defined('USER_MEMBER_ID') ? USER_MEMBER_ID : '',
+                                    defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE : '',
+                                    date('Y-m-d'));
 
-                                // if member id cannot be found and user has a user role, then output error
-                                if (!$member_id) {
+                                if ($membership_refusal === 'member_id') {
                                     output_error(lang(array('string' => 'Access denied. The album that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => array(h(MEMBER_ID_LABEL)))));
                                 }
 
-                                // if expiration date is blank, then make expiration date high for lifetime membership
-                                if (!$expiration_date || ($expiration_date == '0000-00-00')) {
-                                    $expiration_date = '9999-99-99';
-                                }
-
-                                // if membership has expired and user has a user role, then output error
-                                if ($expiration_date < date('Y-m-d')) {
+                                if ($membership_refusal === 'expired') {
                                     output_error(lang('Access denied. The album that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'));
                                 }
                             }
@@ -229,91 +216,10 @@ function get_photo_gallery($properties) {
                 }
             }
             
-            // loop through the child folders and validate the user's access to view them
-            foreach($child_folders as $key => $child_folder) {
-                // get the access control type for the folder
-                $access_control_type = get_access_control_type($child_folder['id']);
-                
-                // assume the user has access until proven otherwise
-                $has_access = TRUE;
-                
-                // if this folder is not public, and if the user is not logged in or if they are a basic user, then check access control
-                if (
-                    ($access_control_type != 'public')
-                    && (
-                        (isset($user['role']) == FALSE) 
-                        || ($user['role'] == 3)
-                    )
-                ) {
-                    switch ($access_control_type) {
-                        case 'private':
-                            $access_check = check_private_access($child_folder['id']);
-
-                            // if user does not have access to this folder then the user does not have access
-                            if ($access_check['access'] == false) {
-                                $has_access = FALSE;
-                            }
-                            break;
-                            
-                        case 'guest':
-                            // if user is not logged in or has an invalid login, and if the user is not browsing the site as a Guest, 
-                            // then the user does not have access
-                            if (
-                                (pg_session_signed_in() == FALSE) 
-                                && (($_SESSION['software']['guest'] ?? false) !== true)
-                            ) {
-                                $has_access = FALSE;
-                            }
-                            break;
-                            
-                        case 'registration':
-                            // if user is not logged in or has an invalid login, then the user does not have access
-                            if (pg_session_signed_in() == FALSE) {
-                                $has_access = FALSE;
-                            }
-                            break;
-
-                        case 'membership':
-                            // if user is not logged in or has an invalid login, then the user does not have access
-                            if (pg_session_signed_in() == FALSE) {
-                                $has_access = FALSE;
-                            
-                            // else if user does not have edit rights to this album, then we need to validate membership
-                            } elseif (check_edit_access($child_folder['id']) == false) {
-                                // get user information so we can find contact for user
-                                $query = "SELECT user_contact FROM user WHERE user_username = ?";
-                                $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
-                                $row = mysqli_fetch_assoc($result);
-                                $contact_id = $row['user_contact'];
-                                
-                                // get contact information
-                                $query = "SELECT member_id, expiration_date FROM contacts WHERE id = ?";
-                                $result = db_q($query, array((string) $contact_id)) or output_error('Query failed');
-                                $row = mysqli_fetch_assoc($result);
-                                $member_id = $row['member_id'];
-                                $expiration_date = $row['expiration_date'];
-
-                                // if member id cannot be found, then the user does not have access
-                                if (!$member_id) {
-                                    $has_access = FALSE;
-                                }
-
-                                // if expiration date is blank, then make expiration date high for lifetime membership
-                                if (!$expiration_date || ($expiration_date == '0000-00-00')) {
-                                    $expiration_date = '9999-99-99';
-                                }
-
-                                // if membership has expired and user has a user role, then the user does not have access
-                                if ($expiration_date < date('Y-m-d')) {
-                                    $has_access = FALSE;
-                                }
-                            }
-                            break;
-                    }
-                }
-                
-                // if the user does not have access to this folder, then remove it from the array
-                if ($has_access == FALSE) {
+            // An album is listed only when the visitor may view its folder, by the
+            // rule every page and file answers with (check_view_access()).
+            foreach ($child_folders as $key => $child_folder) {
+                if (check_view_access($child_folder['id']) == false) {
                     unset($child_folders[$key]);
                 }
             }
@@ -778,31 +684,18 @@ function get_photo_gallery($properties) {
                         
                         // if user does not have edit rights to this folder, then we need to validate membership
                         if (check_edit_access($folder_id) == false) {
-                            // get user information so we can find contact for user
-                            $query = "SELECT user_contact FROM user WHERE user_username = ?";
-                            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
-                            $row = mysqli_fetch_assoc($result);
-                            $contact_id = $row['user_contact'];
-                            
-                            // get contact information
-                            $query = "SELECT member_id, expiration_date FROM contacts WHERE id = ?";
-                            $result = db_q($query, array((string) $contact_id)) or output_error('Query failed');
-                            $row = mysqli_fetch_assoc($result);
-                            $member_id = $row['member_id'];
-                            $expiration_date = $row['expiration_date'];
+                            // The signed-in account's own membership (read by its user id
+                            // when the user was loaded), as get_file.php reads it.
+                            $membership_refusal = pg_gal_membership_refusal(
+                                defined('USER_MEMBER_ID') ? USER_MEMBER_ID : '',
+                                defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE : '',
+                                date('Y-m-d'));
 
-                            // if member id cannot be found and user has a user role, then output error
-                            if (!$member_id) {
+                            if ($membership_refusal === 'member_id') {
                                 output_error(lang(array('string' => 'Access denied. The album that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => array(h(MEMBER_ID_LABEL)))));
                             }
 
-                            // if expiration date is blank, then make expiration date high for lifetime membership
-                            if (!$expiration_date || ($expiration_date == '0000-00-00')) {
-                                $expiration_date = '9999-99-99';
-                            }
-
-                            // if membership has expired and user has a user role, then output error
-                            if ($expiration_date < date('Y-m-d')) {
+                            if ($membership_refusal === 'expired') {
                                 output_error(lang('Access denied. The album that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'));
                             }
                         }
@@ -846,91 +739,10 @@ function get_photo_gallery($properties) {
             }
         }
         
-        // loop through the child folders and validate the user's access to view them
-        foreach($child_folders as $key => $child_folder) {
-            // get the access control type for the folder
-            $access_control_type = get_access_control_type($child_folder['id']);
-            
-            // assume the user has access until proven otherwise
-            $has_access = TRUE;
-            
-            // if this folder is not public, and if the user is not logged in or if they are a basic user, then check access control
-            if (
-                ($access_control_type != 'public')
-                && (
-                    (isset($user['role']) == FALSE) 
-                    || ($user['role'] == 3)
-                )
-            ) {
-                switch ($access_control_type) {
-                    case 'private':
-                        $access_check = check_private_access($child_folder['id']);
-
-                        // if user does not have access to this folder then the user does not have access
-                        if ($access_check['access'] == false) {
-                            $has_access = FALSE;
-                        }
-                        break;
-                        
-                    case 'guest':
-                        // if user is not logged in or has an invalid login, and if the user is not browsing the site as a Guest, 
-                        // then the user does not have access
-                        if (
-                            (pg_session_signed_in() == FALSE) 
-                            && (($_SESSION['software']['guest'] ?? false) !== true)
-                        ) {
-                            $has_access = FALSE;
-                        }
-                        break;
-                        
-                    case 'registration':
-                        // if user is not logged in or has an invalid login, then the user does not have access
-                        if (pg_session_signed_in() == FALSE) {
-                            $has_access = FALSE;
-                        }
-                        break;
-
-                    case 'membership':
-                        // if user is not logged in or has an invalid login, then the user does not have access
-                        if (pg_session_signed_in() == FALSE) {
-                            $has_access = FALSE;
-                        
-                        // else if user does not have edit rights to this album, then we need to validate membership
-                        } elseif (check_edit_access($child_folder['id']) == false) {
-                            // get user information so we can find contact for user
-                            $query = "SELECT user_contact FROM user WHERE user_username = ?";
-                            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
-                            $row = mysqli_fetch_assoc($result);
-                            $contact_id = $row['user_contact'];
-                            
-                            // get contact information
-                            $query = "SELECT member_id, expiration_date FROM contacts WHERE id = ?";
-                            $result = db_q($query, array((string) $contact_id)) or output_error('Query failed');
-                            $row = mysqli_fetch_assoc($result);
-                            $member_id = $row['member_id'];
-                            $expiration_date = $row['expiration_date'];
-
-                            // if member id cannot be found, then the user does not have access
-                            if (!$member_id) {
-                                $has_access = FALSE;
-                            }
-
-                            // if expiration date is blank, then make expiration date high for lifetime membership
-                            if (!$expiration_date || ($expiration_date == '0000-00-00')) {
-                                $expiration_date = '9999-99-99';
-                            }
-
-                            // if membership has expired and user has a user role, then the user does not have access
-                            if ($expiration_date < date('Y-m-d')) {
-                                $has_access = FALSE;
-                            }
-                        }
-                        break;
-                }
-            }
-            
-            // if the user does not have access to this folder, then remove it from the array
-            if ($has_access == FALSE) {
+        // An album is listed only when the visitor may view its folder, by the
+        // rule every page and file answers with (check_view_access()).
+        foreach ($child_folders as $key => $child_folder) {
+            if (check_view_access($child_folder['id']) == false) {
                 unset($child_folders[$key]);
             }
         }
