@@ -877,6 +877,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-68.md: What counts as proof? (architect, 2026-12-15, agent channel message 2346)
 - decisions-made-schema-68.md: What reads the value?
 - decisions-made-schema-68.md: What is not decided?
+- decisions-made-schema-69.md: What happens to an order whose gift cards gave less than asked at completion? (owner, 2026-12-15, agent channel poll message 2351)
+- decisions-made-schema-69.md: How does the order read as waiting? (architect, 2026-12-15, agent channel message 2368)
+- decisions-made-schema-69.md: What does a cancellation of such an order give back? (architect, same message)
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
 - decisions-made-schema-7.md: A redacted Workspace replace hides the earlier version (owner, 2026-11-01, #4783)

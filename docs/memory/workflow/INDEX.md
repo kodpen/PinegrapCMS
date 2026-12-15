@@ -367,6 +367,7 @@
 - decisions-made-schema-66.md: Decisions list, schema part 66 (2026-12-10): table page_item_translations keeps whether a translated item address (a record's page) may be indexed
 - decisions-made-schema-67.md: Decisions list, schema part 67 (2026-12-14): a person's talk with an assistant is kept in the Workspace's own tables; the user column "may use assistants"
 - decisions-made-schema-68.md: Decisions list, schema part 68 (2026-12-15): the user column that keeps when an account's e-mail address was proven; what counts as proof; what a provider sign-in does to an account not yet proven
+- decisions-made-schema-69.md: Decisions list, schema part 69 (2026-12-15): an order its gift cards left short at completion waits as awaiting payment; the orders column for the amount still short
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
