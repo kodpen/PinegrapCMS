@@ -37,11 +37,15 @@ function test_erp_quote_panel_sign_refuses_a_quote_changed_since_it_was_shown()
 	$source = erp_quote_panel_sign_test_source();
 	$action = strpos($source, "if (\$action === 'sign') {");
 	$check = strpos($source, "erp_quote_link_shown_matches((string) (\$_POST['d'] ?? ''), \$quote)");
-	$store = strpos($source, "erp_signature_store('quote'");
+	$store = strpos($source, '$stored = erp_quote_panel_sign(');
 
 	pg_assert_true(($action !== false) && ($check !== false) && ($check > $action), 'the sign action compares what was shown');
 	pg_assert_true(($store !== false) && ($store > $check), 'before the signature is kept');
 	pg_assert_contains("'d', 'signer_name'", $source, 'the posted hash is one value');
+
+	$sign = pg_test_function_source('erp_quote_panel_sign');
+	$shown = strpos($sign, 'erp_quote_link_shown_matches($shown_hash, $quote)');
+	pg_assert_true(($shown !== false) && ($shown < strpos($sign, "erp_signature_store('quote'")), 'and compares it again under the lock');
 }
 
 // The screen's signature is written as the guest link writes it: one

@@ -150,12 +150,9 @@ if ($_POST) {
             $go_card('signature');
         }
 
-        $stored = erp_signature_store('quote', $quote_id, $png, array(
-            'signer_name' => $signer_name,
-            'document_hash' => erp_signature_document_hash_quote($quote),
-            'label' => (string) $quote['full_number'],
-            'user_id' => (int) $user['id'],
-        ));
+        // Kept and accepted under the quote's row lock: a Cancel or an
+        // invoice pressed in the same instant leaves no signature behind.
+        $stored = erp_quote_panel_sign($quote_id, $png, $signer_name, (string) ($_POST['d'] ?? ''), (int) $user['id']);
 
         if (!$stored['success']) {
             $liveform->mark_error('_error', h($stored['error']));
@@ -163,10 +160,6 @@ if ($_POST) {
         }
 
         unset($_SESSION['software']['erp_quote_signer'][$quote_id]);
-
-        if (erp_quote_state($quote) !== 'accepted') {
-            erp_quote_set_status($quote_id, 'accepted', (int) $user['id']);
-        }
 
         erp_event_quote($quote_id, 'erp.quote.signed');
 
