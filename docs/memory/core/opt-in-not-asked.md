@@ -8,7 +8,7 @@ module: privacy
 - An existing contact: nothing; it keeps the value it holds. A contact made by that sign-up or checkout: `0`, written by the code, never the column's default 1.
 - No consent_log row, as before: nothing was answered.
 - Where the box was asked, the answer is written as before ('1' only for a 1).
-- Owner (2026-12-15): decisions list, product part 239.
+- Owner (2026-12-15): `workflow/decisions-made-product-239.md`.
 
 ## Which function decides, and who calls it?
 - `pg_consent_contact_opt_in($asked, $new_contact, $answer)` in `includes/fn/privacy.php`, pure: '1', '0', or null (write nothing).

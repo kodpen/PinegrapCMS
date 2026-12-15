@@ -223,7 +223,9 @@
 - decisions-made-product-236.md: Decisions made, product part 236 (2026-12-15): a provider sign-in that ties a member account not yet proven also removes its passkeys, second step and other provider links
 - decisions-made-product-237.md: Decisions made, product part 237 (2026-12-15): Flows takes flow variables, arrows that lead back and a top to bottom layout, with the Site API side audited; visitor assistant stays on the watch list
 - decisions-made-product-238.md: Decisions made, product part 238 (2026-12-15): a forgotten password link that first proves a never proven member account also removes its passkeys, second step and provider links
+- decisions-made-product-239.md: Decisions made, product part 239 (2026-12-15): a sign-up or order that never asked the e-mail question keeps an existing contact's answer; a new contact starts not subscribed
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
+- decisions-made-product-240.md: Decisions made, product part 240 (2026-12-15): an SMTP port that does not answer is repaired on the same host's other secure port, stored and told; every mail follows E-mail sending's choice
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
@@ -375,6 +377,7 @@
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-70.md: Decisions list, schema part 70 (2026-12-15): one integer column for the tokens read from a provider's cache beside the tokens in and out of an assistant request and an assistant job
 - decisions-made-schema-71.md: Decisions list, schema part 71 (2026-12-15): a table for the values of a flow's variables; no table for saved views of a data table
+- decisions-made-schema-72.md: Decisions list, schema part 72 (2026-12-15): one integer column on ws_channels for the line a talk with an assistant is compressed up to
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema

@@ -191,8 +191,11 @@ if (!$pg_login_posted || !isset($_POST['email'])) {
     $liveform->remove();
 
     // An account with a second factor (or a role that requires one) continues
-    // on mfa.php; nothing is signed in and no token is minted until then.
-    pg_mfa_gate($login_user_id, $username, ($_REQUEST['send_to'] ?? ''), $pg_remember, 'index.php');
+    // on mfa.php; nothing is signed in and no token is minted until then. A
+    // designed login page (return_to) is where its Cancel and a run-out step
+    // go back to, as a refused password does above.
+    pg_mfa_gate($login_user_id, $username, ($_REQUEST['send_to'] ?? ''), $pg_remember, 'index.php',
+        (isset($_POST['return_to']) && is_scalar($_POST['return_to'])) ? (string) $_POST['return_to'] : '');
 
     // Sign the visitor in and, when the device limit is on, count this device.
     // The gate fires for every login (no-op when the limit is off); a remembered

@@ -33,16 +33,17 @@ function get_registration_confirmation_screen_content($host = null)
     $email_address = '';
     $username = '';
     
-    // if the user is logged in, then get user's e-mail address and username
-    if (isset($_SESSION['sessionusername']) == true) {
-        // get e-mail address
-        $query = "SELECT user_email FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+    // The signed-in account's e-mail address and username, found by the
+    // session's user id: the session's username is a copy taken at sign-in
+    // and goes stale when the account is renamed.
+    $user_id = pg_session_user_id($_SESSION);
+
+    if ($user_id > 0) {
+        $query = "SELECT user_username, user_email FROM user WHERE user_id = ?";
+        $result = db_q($query, array($user_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
-        $email_address = $row['user_email'];
-        
-        // set username
-        $username = $_SESSION['sessionusername'];
+        $email_address = $row['user_email'] ?? '';
+        $username = $row['user_username'] ?? '';
     }
     
     return
