@@ -117,7 +117,7 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_same('', pg_assistant_panel_screen('/pinegrap/x.php?a=<b>'), 'not a screen\'s file');
 
 	$send = pg_test_function_source('pg_assistant_talk_send');
-	pg_assert_contains("'place'        => 'panel',", $send, 'the place\'s origin is the server\'s');
+	pg_assert_contains("'place'        => ((\$request['place'] ?? '') === 'workspace') ? 'workspace' : 'panel',", $send, 'the place\'s origin is the server\'s: the Workspace or the panel');
 	pg_assert_false(strpos($send, 'asked_place') !== false, 'no tag from the browser');
 
 	// ws_send builds the tag from the parts, and keeps only what it knows.
