@@ -18,7 +18,7 @@ priority: 6
 - Over the limit the oldest whole turn becomes a line, until it fits: no model is asked to summarise, and nothing is deleted.
 
 ## What reads the rest?
-- A reading tool `read_talk` (words to find, a place, lines before an id; 20 lines an answer) for Pinegrap AI, and the same read for Claude through the request it answers. It reads the talk of the request's asker only, since the last "New conversation", and never through an application's key by itself (`assistant-talk-rules.md`).
+- A reading tool `read_talk` (words to find, a place, lines before an id; 20 lines an answer) for Pinegrap AI, and the same read for Claude through the request it answers: its brief names that read, not `channels/{id}/context`, which answers 404 for a talk. It reads the talk of the request's asker only, since the last "New conversation", and never through an application's key by itself (`assistant-talk-rules.md`).
 - The assistant decides whether to look; the brief says the tool exists.
 
 ## What do Compress and New conversation do?
@@ -31,7 +31,7 @@ priority: 6
 - The same answer feeds the panel's row and ring (AT5) and the Studio's row (AT7); with Pinegrap AI it also carries Today and This month (`pg_ai_quota_view()`), with Claude the Context alone.
 
 ## What must not be skipped?
-- Pure tests `tests/workspace_assistant_talk_told_test.php`: the whole turns, the lines, the cut at the limit, the ceiling, a line of another person never in the block, nothing before a New conversation, `read_talk` refused for another asker's request.
+- Pure tests `tests/workspace_assistant_talk_told_test.php`: whole turns, lines, the cut at the limit, the ceiling, no line of another person, nothing before a New conversation, `read_talk` refused for another asker's request.
 - The actions `talk_compress`, `talk_new` and `talk_limit` are gated to the talk's person and carry the token; AT5 draws them.
 - `workspace/assistant-talk-told.md` is written.
 

@@ -17,6 +17,7 @@ priority: 6
 - The query count of one list screen before and after, shut and open (`assistant-talk-rules.md`).
 - At 1280 px with the column open, the Orders list, the Products list and the dashboard: a wide table scrolls inside its own holder, the page never sideways.
 - Focus: opening puts it in the field; Escape closes the covering forms only, never the docked column; closing gives it back to the button. The talk is a `log` region; a new answer is announced once.
+- An answer that comes while the column is shut raises the bell's line once, with the place "Assistant"; with it open, no inbox line, bell or push (`assistant-talk-store.md`). AT2 left this here.
 - The bell, Ctrl+Q, the search and the quick note work as before (`tests/bell_drawer_test.php`, `tests/panel_header_phone_test.php`).
 - `tests/assistant_panel_test.php`: when it is drawn, the open state printed by the header, each action's gate, the place built on the server.
 - The drawer is no longer opened by anything; its code leaves in AT13. `ui/assistant-panel.md` is written.
