@@ -144,14 +144,14 @@ function erp_api_stock_plan_list($params)
 
     $costs = erp_stock_ready();
     $from = "FROM erp_stock_plan sp
-        INNER JOIN products p ON p.id = sp.product_id
+        INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p') . "
         LEFT JOIN erp_accounts a ON a.id = sp.supplier_id"
         . ($costs ? " LEFT JOIN erp_product_costs c ON c.product_id = sp.product_id" : '');
 
     $page = erp_api_page("SELECT sp.*, sp.product_id AS id, p.name AS product_sku, p.short_description AS product_name,
             p.inventory_quantity, a.title AS supplier_title, " . ($costs ? 'c.avg_cost' : 'NULL AS avg_cost') . " " . $from,
         erp_api_stock_plan_where($params), '', 'sp.product_id', $params,
-        "FROM erp_stock_plan sp INNER JOIN products p ON p.id = sp.product_id");
+        "FROM erp_stock_plan sp INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p'));
 
     $in_stock = array();
 

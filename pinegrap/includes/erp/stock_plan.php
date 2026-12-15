@@ -2071,7 +2071,7 @@ function erp_stock_plan_screen_rows($today, $history_from, $dead_days, $began = 
             p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, p.enabled,
             COALESCE(a.title, '') AS supplier_name, COALESCE(c.avg_cost, 0) AS avg_cost
         FROM erp_stock_plan sp
-        INNER JOIN products p ON p.id = sp.product_id
+        INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p') . "
         LEFT JOIN erp_accounts a ON a.id = sp.supplier_id
         LEFT JOIN erp_product_costs c ON c.product_id = sp.product_id
         ORDER BY sp.product_id ASC");

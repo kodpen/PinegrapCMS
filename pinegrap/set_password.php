@@ -139,12 +139,12 @@ if (mysqli_affected_rows(db::$con) < 1) {
 
 // A link the "Forgot password" mail carried went only to the account's
 // address, so using it proves that address. A link the panel issued or the
-// order receipt showed does not (pg_set_password_link_proves_email()).
-// pg_user_email_verified_stamp() writes nothing before the upgrade adds the
-// column.
-if (pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '')) {
-    pg_user_email_verified_stamp($user['id']);
-}
+// order receipt showed does not (pg_set_password_link_proves_email()). The
+// first proof of a member account's address also removes its passkeys,
+// second step and provider links (pg_set_password_proof_removes()); then the
+// address is stamped, which writes nothing before the upgrade adds the column.
+$pg_link_proves = pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+$pg_proof_notice = pg_set_password_proof_notice_text(pg_set_password_link_proof_apply($user['id'], $pg_link_proves));
 
 // Setting a password (via the reset link) invalidates every remembered session
 // for this account; a fresh token is minted below for the browser doing it.
@@ -163,6 +163,10 @@ if (!$pg_signed_in) {
     $form->remove();
     $form->set('screen', 'confirm');
     $form->add_notice(lang('Your password has been set. Please sign in with your new password.'));
+
+    if ($pg_proof_notice !== '') {
+        $form->add_notice($pg_proof_notice);
+    }
 
     go(($pg_return_to !== '') ? $pg_return_to : pg_sign_in_screen_url('set password', 'set_password.php'));
 }
@@ -233,5 +237,9 @@ if ($send_to != '') {
 }
 
 $form->add_notice(lang(array('string' => 'We have set your password, and you are now logged in. <a href="{var:1}">Continue</a>', 'vars' => array(h($continue_url)))));
+
+if ($pg_proof_notice !== '') {
+    $form->add_notice($pg_proof_notice);
+}
 
 go(($pg_return_to !== '') ? $pg_return_to : pg_sign_in_screen_url('set password', 'set_password.php'));

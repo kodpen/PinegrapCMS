@@ -701,6 +701,13 @@ function test_signin_address_tie_applies_plan()
 	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($source, $start, $end - $start);
 
+	pg_assert_true(strpos($body, 'pg_signin_ways_in_remove($user_id, $plan[\'remove\'], (string) $identity[\'provider\'])') !== false, 'the shared removal keeps the provider of this sign-in');
+	pg_assert_false(strpos($body, 'pg_mfa_reset(') !== false, 'no copy of the removal');
+
+	$start = strpos($source, "\nfunction pg_signin_ways_in_remove(");
+	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($source, $start, $end - $start);
+
 	pg_assert_true(strpos($body, 'pg_auth_token_revoke_user($user_id)') !== false, 'other sign-ins end');
 	pg_assert_true(strpos($body, 'user_password_algo = 3') !== false, 'the password is removed as for an account the sign-in opens');
 	pg_assert_true(strpos($body, 'token = NULL, token_timestamp = 0') !== false, 'the pending link ends');

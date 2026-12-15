@@ -197,6 +197,27 @@ function pg_gal_folder_shown($root_id, $requested, $parent_of, $bin_id = 0)
 }
 
 /**
+ * Why the signed-in account may not open a membership album of the classic
+ * gallery page (get_photo_gallery.php), from its own member id and
+ * membership end date (USER_MEMBER_ID, USER_EXPIRATION_DATE): 'member_id'
+ * when it has no member id, 'expired' when the membership ended before
+ * $today, '' when it may open it. A blank or zero date is a lifetime
+ * membership, as USER_MEMBER and get_file.php read it. Pure.
+ *
+ * @param mixed  $member_id
+ * @param mixed  $expiration_date 'Y-m-d', '' or '0000-00-00'
+ * @param string $today           'Y-m-d' in the site's time zone
+ * @return string
+ */
+function pg_gal_membership_refusal($member_id, $expiration_date, $today)
+{
+    if (!is_scalar($member_id) || (string)$member_id === '') return 'member_id';
+    $date = is_scalar($expiration_date) ? (string)$expiration_date : '';
+    if ($date === '' || $date === '0000-00-00') return '';
+    return ($date < (string)$today) ? 'expired' : '';
+}
+
+/**
  * The pages among $placements whose gallery shows a file of one of the
  * folders in $chain, each page once, in the order given.
  *

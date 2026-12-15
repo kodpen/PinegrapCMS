@@ -3285,14 +3285,16 @@
 
   /* ── Content cards and Activity ───────────────────────────────────────── */
 
-  .pg-dash-card-note {
+  /* A card's note; under the card's root because the top bar's drawer
+     prints its notes with the same class. */
+  :where(.pg-dash-cardbox) .pg-dash-card-note {
     margin: 0;
     font-size: .75rem;
     color: var(--pgd-muted);
   }
 
   /* Google Analytics: the last reading failed, the figures are older. */
-  .pg-dash-card-note.pg-dash-ga-failed {
+  :where(.pg-dash-cardbox) .pg-dash-card-note.pg-dash-ga-failed {
     margin-top: .25rem;
     color: var(--pgd-warn);
   }
@@ -5589,6 +5591,11 @@
 
   /* ── Assistant card ───────────────────────────────────────────────────── */
 
+  /* Every rule below names the card's own root, kept at zero specificity
+     with :where(): the top bar's drawer #ask_assistant draws its talk with
+     the same class names (pg_ask_talk.js) on every screen that loads this
+     sheet, and has rules of its own in backend.src.css. */
+
   .pg-dash-card-chip[data-tone="good"] {
     border-color: var(--pgd-good-line);
     background: var(--pgd-good-bg);
@@ -5597,14 +5604,14 @@
 
   /* Not connected: a 44 px indigo icon, the offer, its two buttons and a
      note. */
-  .pg-dash-ai-off {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off {
     display: flex;
     align-items: flex-start;
     gap: .875rem;
   }
 
-  .pg-dash-ai-off-icon,
-  .pg-dash-ai-notice-icon {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-icon,
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-icon {
     display: inline-flex;
     flex: 0 0 2.75rem;
     align-items: center;
@@ -5617,31 +5624,31 @@
     font-size: 1.25rem;
   }
 
-  html[data-bs-theme="dark"] .pg-dash-ai-off-icon,
-  html[data-bs-theme="dark"] .pg-dash-ai-notice-icon {
+  html[data-bs-theme="dark"] :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-icon,
+  html[data-bs-theme="dark"] :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-icon {
     background: rgba(99, 102, 241, .16);
     color: #a5b4fc;
   }
 
-  .pg-dash-ai-off-main {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-main {
     min-width: 0;
   }
 
-  .pg-dash-ai-off-title,
-  .pg-dash-ai-notice-title {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-title,
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-title {
     margin: 0 0 .25rem;
     font-size: .9375rem;
     font-weight: 700;
     color: var(--pgd-strong);
   }
 
-  .pg-dash-ai-off-text {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-text {
     margin: 0 0 .75rem;
     font-size: .8125rem;
     color: var(--pgd-soft);
   }
 
-  .pg-dash-ai-buttons {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
@@ -5651,7 +5658,7 @@
   /* Claude not connected while the card holds something else: one row, a
      32 px plug tile, the state and what is missing, and a quiet small
      Connect Claude at the right that drops under the text on a phone. */
-  .pg-dash-ai-notice {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -5663,7 +5670,7 @@
   }
 
   /* The plug tile of the not connected card, small. */
-  .pg-dash-ai-notice-icon {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-icon {
     flex-basis: 2rem;
     width: 2rem;
     height: 2rem;
@@ -5671,24 +5678,24 @@
     font-size: .9375rem;
   }
 
-  .pg-dash-ai-notice-main {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-main {
     flex: 1 1 14rem;
     min-width: 0;
   }
 
-  .pg-dash-ai-notice-title {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-title {
     display: block;
     margin: 0;
   }
 
-  .pg-dash-ai-notice-text,
-  .pg-dash-ai-quiet-ask {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-text,
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-quiet-ask {
     margin: .125rem 0 0;
     font-size: .8125rem;
     color: var(--pgd-soft);
   }
 
-  .pg-dash .pg-dash-ai-notice > .pg-dash-btn-sm {
+  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice > .pg-dash-btn-sm {
     flex: 0 0 auto;
     margin-left: auto;
     text-decoration: none;
@@ -5696,7 +5703,7 @@
 
   /* No application agent active: a grey block at the foot, its title, two
      lines and a quiet small button (or who connects agents). */
-  .pg-dash-ai-agents {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-agents {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -5706,17 +5713,17 @@
     background: var(--pgd-track);
   }
 
-  .pg-dash-ai-agents > .pg-dash-rows-title {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-agents > .pg-dash-rows-title {
     margin: 0;
   }
 
-  .pg-dash-ai-agents-line {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-agents-line {
     margin: 0;
     font-size: .8125rem;
     color: var(--pgd-soft);
   }
 
-  .pg-dash .pg-dash-ai-agents > .pg-dash-btn-sm {
+  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-agents > .pg-dash-btn-sm {
     margin-top: .375rem;
     text-decoration: none;
   }
@@ -5724,13 +5731,13 @@
   /* The daily digest as its writer's message: Claude's round gradient
      avatar or Pinegrap AI's picture beside a bubble whose first corner is
      tight, its lines ruled apart. */
-  .pg-dash-ai-chat {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chat {
     display: flex;
     align-items: flex-start;
     gap: .625rem;
   }
 
-  .pg-dash-ai-avatar {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-avatar {
     display: inline-flex;
     flex: 0 0 2rem;
     align-items: center;
@@ -5745,14 +5752,14 @@
 
   /* Pinegrap AI's picture, shown as it is: its own rounded square, no
      tile or circle behind it. */
-  .pg-dash-ai-picture {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-picture {
     display: block;
     flex: 0 0 2rem;
     width: 2rem;
     height: 2rem;
   }
 
-  .pg-dash-ai-bubble {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-bubble {
     flex: 1 1 auto;
     min-width: 0;
     padding: .625rem .875rem;
@@ -5761,21 +5768,21 @@
     background: var(--pgd-fill);
   }
 
-  .pg-dash-ai-bubble > .pg-dash-rows-title {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-bubble > .pg-dash-rows-title {
     margin: .125rem 0 0;
   }
 
-  .pg-dash-ai-summary {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .pg-dash-ai-summary > li + li {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary > li + li {
     border-top: 1px solid var(--pgd-line);
   }
 
-  .pg-dash-ai-summary-line {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary-line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -5785,68 +5792,68 @@
     text-decoration: none;
   }
 
-  .pg-dash-ai-summary-text {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary-text {
     flex: 1 1 12.5rem;
     min-width: 0;
   }
 
-  .pg-dash-ai-summary-line:hover,
-  .pg-dash-ai-summary-line:focus-visible {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary-line:hover,
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary-line:focus-visible {
     color: var(--pgd-strong);
   }
 
-  .pg-dash-ai-summary-line:hover .pg-dash-ai-summary-text,
-  .pg-dash-ai-summary-line:focus-visible .pg-dash-ai-summary-text {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary-line:hover .pg-dash-ai-summary-text,
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-summary-line:focus-visible .pg-dash-ai-summary-text {
     text-decoration: underline;
   }
 
   /* The digest's state in words, the reason it failed, yesterday's head
      and the two quiet buttons under the lines. */
-  .pg-dash-ai-digest-state,
-  .pg-dash-ai-digest-reason {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-state,
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-reason {
     margin: .25rem 0 0;
     font-size: .8125rem;
     color: var(--pgd-soft);
   }
 
-  .pg-dash-ai-digest-state[data-tone="bad"] { color: var(--pgd-bad); }
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-state[data-tone="bad"] { color: var(--pgd-bad); }
 
   /* The head's hour and writer keep their own case: a name in capitals
      reads wrong (Pinegrap AI as PİNEGRAP AI under a Turkish panel). */
-  .pg-dash-ai-digest-meta {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-meta {
     letter-spacing: 0;
     text-transform: none;
   }
 
-  .pg-dash-ai-bubble > .pg-dash-ai-digest-earlier {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-bubble > .pg-dash-ai-digest-earlier {
     margin: .625rem 0 0;
   }
 
-  .pg-dash-ai-digest-actions {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-actions {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
     margin-top: .375rem;
   }
 
-  .pg-dash .pg-dash-ai-digest-actions > .pg-dash-btn-sm,
-  .pg-dash .pg-dash-ai-digest-off > .pg-dash-btn-sm {
+  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-actions > .pg-dash-btn-sm,
+  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-off > .pg-dash-btn-sm {
     text-decoration: none;
   }
 
   /* The digest is off: the line and Turn it on beside it. */
-  .pg-dash-ai-digest-off {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-off {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem .75rem;
   }
 
-  .pg-dash-ai-digest-off > .pg-dash-ai-digest-state {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-digest-off > .pg-dash-ai-digest-state {
     margin: 0;
   }
 
-  .pg-dash-ai-chips {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chips {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
@@ -5855,14 +5862,14 @@
     list-style: none;
   }
 
-  .pg-dash-ai-chips > li {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chips > li {
     display: flex;
     min-width: 0;
     max-width: 100%;
   }
 
   /* A proposal waiting for approval: a warn chip. */
-  .pg-dash-ai-chip {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chip {
     display: inline-block;
     max-width: 100%;
     padding: .25rem .625rem;
@@ -5878,7 +5885,7 @@
   }
 
   /* An agent question: its words wrap to two lines, then the ellipsis. */
-  .pg-dash-ai-chip[data-kind="question"] {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chip[data-kind="question"] {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -5887,23 +5894,23 @@
     overflow-wrap: anywhere;
   }
 
-  a.pg-dash-ai-chip:hover {
+  :where(.pg-dash-cardbox[data-card="ai"]) a.pg-dash-ai-chip:hover {
     border-color: var(--pgd-warn);
   }
 
-  a.pg-dash-ai-chip:focus-visible {
+  :where(.pg-dash-cardbox[data-card="ai"]) a.pg-dash-ai-chip:focus-visible {
     outline: 2px solid var(--pg-primary-ink);
     outline-offset: 2px;
   }
 
   /* Give Claude a job: a 40 px field and the gradient send button. */
-  .pg-dash-ai-job {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-job {
     display: flex;
     gap: .5rem;
     margin-top: .25rem;
   }
 
-  .pg-dash-ai-input {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-input {
     flex: 1 1 auto;
     min-width: 0;
     height: 2.5rem;
@@ -5914,11 +5921,11 @@
     font-size: .8125rem;
   }
 
-  .pg-dash-ai-input::placeholder {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-input::placeholder {
     color: var(--pgd-muted);
   }
 
-  .pg-dash .pg-dash-ai-send {
+  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-send {
     flex: 0 0 2.5rem;
     width: 2.5rem;
     height: 2.5rem;
@@ -5929,35 +5936,35 @@
     color: #fff;
   }
 
-  .pg-dash .pg-dash-ai-send:hover {
+  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-send:hover {
     color: #fff;
     filter: brightness(1.08);
   }
 
-  .pg-dash-ai-job + .pg-dash-ai-status {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-job + .pg-dash-ai-status {
     margin-top: -.375rem;
   }
 
   /* The chat box sits in .pg-dash-ai-talk, a plain block with no gap to
      absorb the pull-up above, so its note gets the job box's 8px space. */
-  .pg-dash-ai-talk .pg-dash-ai-chat-form + .pg-dash-ai-status {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-talk .pg-dash-ai-chat-form + .pg-dash-ai-status {
     margin-top: .5rem;
   }
 
-  .pg-dash-ai-status[data-tone="good"] { color: var(--pgd-good); }
-  .pg-dash-ai-status[data-tone="bad"] { color: var(--pgd-bad); }
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-status[data-tone="good"] { color: var(--pgd-good); }
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-status[data-tone="bad"] { color: var(--pgd-bad); }
 
   /* The chat box under the job box: a ruled section, the assistant picker,
      the conversation's lines (the person's on the right, tinted) and the
      same field as the job box. */
-  .pg-dash-ai-talk {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-talk {
     margin-top: .875rem;
     padding-top: .75rem;
     border-top: 1px solid var(--pgd-line);
   }
 
   /* The section's title, and "New chat" beside it while a talk is kept. */
-  .pg-dash-ai-talk-head {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-talk-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -5966,7 +5973,7 @@
 
   /* A link-coloured button, like the lines' "Open it", so it reads as
      something to press; 40px high on a phone for the finger. */
-  .pg-dash-ai-new {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-new {
     display: inline-flex;
     align-items: center;
     padding: 0 .25rem;
@@ -5976,18 +5983,18 @@
     text-underline-offset: 2px;
   }
 
-  .pg-dash-ai-new:hover { text-decoration-thickness: 2px; }
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-new:hover { text-decoration-thickness: 2px; }
 
-  .pg-dash-ai-new:focus-visible {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-new:focus-visible {
     outline: 2px solid var(--pg-primary-ink);
     outline-offset: 2px;
   }
 
   @media (max-width: 639.98px) {
-    .pg-dash-ai-new { min-height: 2.5rem; }
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-new { min-height: 2.5rem; }
   }
 
-  .pg-dash-ai-pick {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-pick {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -5995,13 +6002,13 @@
     margin-bottom: .5rem;
   }
 
-  .pg-dash-ai-pick-label {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-pick-label {
     margin: 0;
     font-size: .8125rem;
     color: var(--pgd-soft);
   }
 
-  .pg-dash-ai-pick-select {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-pick-select {
     flex: 1 1 12rem;
     min-width: 0;
     max-width: 100%;
@@ -6011,7 +6018,7 @@
     font-size: .8125rem;
   }
 
-  .pg-dash-ai-log {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-log {
     display: flex;
     flex-direction: column;
     gap: .375rem;
@@ -6022,7 +6029,7 @@
     list-style: none;
   }
 
-  .pg-dash-ai-line {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-line {
     align-self: flex-start;
     max-width: 90%;
     padding: .375rem .625rem;
@@ -6034,21 +6041,21 @@
     overflow-wrap: anywhere;
   }
 
-  .pg-dash-ai-line[data-mine="1"] {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-line[data-mine="1"] {
     align-self: flex-end;
     border-color: var(--pgd-line-2);
     border-radius: .75rem .25rem .75rem .75rem;
     background: var(--pgd-field);
   }
 
-  .pg-dash-ai-line-who {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-line-who {
     display: block;
     font-size: .75rem;
     font-weight: 600;
     color: var(--pgd-soft);
   }
 
-  .pg-dash-ai-line-open {
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-line-open {
     margin-left: .5rem;
     font-size: .75rem;
     white-space: nowrap;
@@ -6056,12 +6063,12 @@
   }
 
   @media (forced-colors: active) {
-    .pg-dash-ai-chip,
-    .pg-dash-ai-bubble,
-    .pg-dash-ai-notice,
-    .pg-dash-ai-line { border-color: CanvasText; }
-    .pg-dash-ai-agents { border: 1px solid CanvasText; }
-    .pg-dash .pg-dash-ai-send { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; box-shadow: none; }
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chip,
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-bubble,
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice,
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-line { border-color: CanvasText; }
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-agents { border: 1px solid CanvasText; }
+    .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-send { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; box-shadow: none; }
   }
 
   /* ── Incoming e-mail card ─────────────────────────────────────────────── */

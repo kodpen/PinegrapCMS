@@ -1574,8 +1574,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $if_content = '';
 
             // Get folder id.
-            preg_match('/folder-id="(.*?)"/is', $tag[1], $folder_id_match);
-            $folder_id = trim($folder_id_match[1]);
+            // A tag without the attribute has no id; edit mode says so below.
+            $folder_id = preg_match('/folder-id="(.*?)"/is', $tag[1], $folder_id_match) ? trim($folder_id_match[1]) : '';
 
             // If a folder id was found, then check if folder exists.
             if ($folder_id) {
@@ -1857,7 +1857,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $number_of_items = 0;
         if(isset($_SESSION['ecommerce']['order_id'])){
             // get the number of items in the order
-            $query = "SELECT SUM(quantity) FROM order_items WHERE order_id = ?";
+            $query = "SELECT SUM(quantity) FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
             $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
             $row = mysqli_fetch_row($result);
             $number_of_items = $row[0];
