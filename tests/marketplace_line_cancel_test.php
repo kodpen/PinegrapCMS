@@ -276,3 +276,39 @@ function test_mp_line_cancel_notes_none()
 	pg_assert_same(array(), mp_line_cancel_notes('not json', 'TRY'));
 	pg_assert_same(array(), mp_line_cancel_notes(null, 'TRY'));
 }
+
+function test_mp_line_cancel_notes_a_dropped_line_at_its_discounted_amount()
+{
+	$held = array(_mp_line_cancel_line('A', 3, 1000, 100), _mp_line_cancel_line('B', 1));
+
+	// Two of three discounted units cancelled: the note names what those two
+	// came to, 2 × (10.00 - 1.00), not one unit's discount taken off.
+	$result = mp_line_cancel_compare($held, array(_mp_line_cancel_line('A', 1, 1000, 100), _mp_line_cancel_line('B', 1)), array(_mp_line_cancel_line('A', 2, 1000, 100)));
+	pg_assert_same(200, $result['lines'][0]['dropped_discount'], 'the discount the dropped units carried is kept with them');
+	$notes = mp_line_cancel_notes($result['lines'], 'TRY');
+	pg_assert_same(array('2 × Product A (' . mp_line_cancel_money(1800, 'TRY') . ')'), $notes[0]['lines']);
+
+	// The whole line cancelled while another stays: its discount left the
+	// line's discount_total, and the note still takes it off.
+	$result = mp_line_cancel_compare($held, array(_mp_line_cancel_line('B', 1)), array(_mp_line_cancel_line('A', 3, 1000, 100)));
+	$notes = mp_line_cancel_notes(json_encode($result['lines']), 'TRY');
+	pg_assert_same(array('3 × Product A (' . mp_line_cancel_money(2700, 'TRY') . ')'), $notes[0]['lines']);
+
+	// A line discount that does not divide by the quantity, dropped in two
+	// passes: the note's discount is the shares the two drops took.
+	$line = _mp_line_cancel_line('C', 3, 1000);
+	$line['discount_total'] = 100;
+	$held = array($line, _mp_line_cancel_line('B', 1));
+	$first = mp_line_cancel_compare($held, array(array('quantity' => 2) + $line, _mp_line_cancel_line('B', 1)), array(array('quantity' => 1) + $line));
+	$second = mp_line_cancel_compare($first['lines'], array(_mp_line_cancel_line('B', 1)), array(array('quantity' => 3) + $line));
+	pg_assert_same(0, $second['lines'][0]['quantity']);
+	pg_assert_same(100, $second['lines'][0]['dropped_discount']);
+	$notes = mp_line_cancel_notes($second['lines'], 'TRY');
+	pg_assert_same(array('3 × Product C (' . mp_line_cancel_money(2900, 'TRY') . ')'), $notes[0]['lines']);
+
+	// A line recorded before the dropped discount was kept takes its unit
+	// discount for each dropped unit.
+	$stored = array('quantity' => 0, 'discount_total' => 0, 'dropped' => 2) + _mp_line_cancel_line('D', 2, 1000, 100);
+	$notes = mp_line_cancel_notes(array($stored), 'TRY');
+	pg_assert_same(array('2 × Product D (' . mp_line_cancel_money(1800, 'TRY') . ')'), $notes[0]['lines']);
+}
