@@ -390,6 +390,17 @@ function test_erp_line_amount_fits_caps_the_product()
 	pg_assert_same(true, erp_line_amount_fits(0, 0));
 }
 
+// The quantity cap is what the DECIMAL(15,4) quantity column holds: a larger
+// quantity was accepted, clipped when stored, and the issued invoice, worked
+// out again from the stored line, came to another total.
+function test_erp_line_amount_fits_keeps_the_quantity_in_its_column()
+{
+	pg_assert_same(true, erp_line_amount_fits(1, 99999999999.9999), 'the largest quantity the column holds');
+	pg_assert_same(false, erp_line_amount_fits(1, 100000000000), 'one past the column');
+	pg_assert_same(false, erp_line_amount_fits(1, 500000000000), '5e11 pieces at one kurus');
+	pg_assert_same(false, erp_line_amount_fits(1, erp_quantity_round(99999999999.99995)), 'rounds up to one past the column');
+}
+
 // A document's unit price keeps its own decimals in the panel's number format.
 function test_erp_decimal_text_formats_a_document_price()
 {
