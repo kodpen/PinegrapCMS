@@ -576,8 +576,13 @@ function pg_maintenance_scan_fix_run($ids, $note, array $user, $budget)
         $answer['results'][$id] = array('state' => $result['ok'] ? 'fixed' : 'failed', 'message' => $result['message']);
     }
 
+    // The row is read again before it is written: the dialog's Save writes
+    // the schedule into it without the scan's lock, and a fix may have run
+    // for minutes (the table scan lifts the time limit). No scan wrote it
+    // meanwhile, as this run holds the lock.
     if ($fixed) {
-        pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode(pg_maintenance_scan_fix_state_after($state, $fixed)));
+        $now = pg_maintenance_scan_state(json_decode((string) db_value("SELECT value FROM config_text WHERE name = '" . e(PG_MAINTENANCE_SCAN_STATE) . "'"), true));
+        pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode(pg_maintenance_scan_fix_state_after($now, $fixed)));
     }
 
     db_value("SELECT RELEASE_LOCK('pg_maintenance_scan')");
