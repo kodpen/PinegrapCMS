@@ -73121,14 +73121,27 @@ const StyleDesigner = (function () {
         'recurrence_number', 'folder_id', 'comments', 'comment', 'comments_page', 'reply_to',
         'order_id', 'oid', 'cancelled', 'token', 'password', 'add_watcher', 'connect_to_contact'
     ];
-    // Twin of pg_sw_list_offset(): records a list skips, 0 to 100000.
+    // Twin of pg_sw_list_offset(): records a list skips, 0 to 100000. Reads
+    // the value as PHP's (int) does: true is 1, a list or an object is 0,
+    // and a text is read from its leading decimal number, exponent included
+    // ('1e3' is 1000), after spaces, tabs, line breaks, vertical tabs and
+    // form feeds only (a no-break space before it leaves no number).
     function _swListOffset(cfg) {
-        var n = parseInt(cfg && cfg.offset, 10);
-        return (n > 0) ? Math.min(100000, n) : 0;
+        var v = (cfg && typeof cfg === 'object') ? cfg.offset : null, n = 0, m;
+        if (typeof v === 'boolean') n = v ? 1 : 0;
+        else if (typeof v === 'number') n = v;
+        else if (typeof v === 'string' && (m = /^[ \t\n\r\x0B\f]*([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?)/.exec(v))) n = Number(m[1]);
+        n = isFinite(n) ? Math.trunc(n) : (n > 0 ? 100000 : 0);
+        return Math.max(0, Math.min(100000, n || 0));
     }
-    // Twin of pg_sw_url_param_name(): the usable parameter name, or ''.
+    // Twin of pg_sw_url_param_name(): the usable parameter name, or ''. Only
+    // a text can be one (a number never matches the name's pattern); it is
+    // trimmed as PHP's trim() does (spaces, tabs, line breaks, NUL and
+    // vertical tab, not a no-break space) and lowered in ASCII only, as
+    // strtolower() does.
     function _swUrlParamName(v) {
-        var n = String(v == null ? '' : v).trim().toLowerCase();
+        if (typeof v !== 'string') return '';
+        var n = v.replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '').replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); });
         if (!/^[a-z][a-z0-9_]{0,31}$/.test(n)) return '';
         if (n.indexOf('utm_') === 0 || n.indexOf('pg_') === 0) return '';
         if (_SW_URL_PARAM_RESERVED.indexOf(n) !== -1) return '';

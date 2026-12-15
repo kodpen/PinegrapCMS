@@ -264,3 +264,61 @@ function test_catalog_and_search_paging_editor()
 		pg_assert_true((bool) preg_match('/\n        ' . $kind . ": \\[[^\\n]*\\n(?:[^\\n]*\\n){0,24}?\\s*\\['has_prev_page',[^\\]]*\\],\\s*\\['has_next_page',[^\\]]*\\],\\s*\\['has_more_pages',[^\\]]*\\]\\s*\\]/", $js), $kind . ' lists the paging flags');
 	}
 }
+
+// The editor's twins read every stored value as the page does: the offset
+// box shows the records the page skips, and a URL parameter name the panel
+// keeps is the one the page reads. Run in Node when it is installed.
+function test_list_editor_twins_read_values_as_the_page()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$fn = function ($name) use ($js) {
+		$start = strpos($js, '    function ' . $name . '(');
+		$end = ($start === false) ? false : strpos($js, "\n    }\n", $start);
+		return (($start === false) || ($end === false)) ? '' : substr($js, $start, $end - $start + 6);
+	};
+	$start = strpos($js, '    var _SW_URL_PARAM_RESERVED = [');
+	$reserved = ($start === false) ? '' : substr($js, $start, strpos($js, '];', $start) + 2 - $start);
+	$offset_fn = $fn('_swListOffset');
+	$name_fn = $fn('_swUrlParamName');
+	pg_assert_true($offset_fn !== '' && $name_fn !== '' && $reserved !== '', 'the twins are found');
+
+	$out = array();
+	$code = 1;
+	if (!function_exists('exec')) {
+		return;
+	}
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$offsets = array(
+		'1e3', '1.9e2', '1.5e3abc', '12abc', ' 7', "\n\t8", "\x0B9", "\f10", "\u{a0}11", '+5', '5.', '.5', '-.5e1x',
+		'0x10', '1e', '1e+2', '1E2', '007', '1_000', 'abc', '', '-3', '1e30', '99999999999999999999', '150000',
+		true, false, null, 3.7, -2.5, 0, 42, 999999, 1e30, 1.0e18, array(5), array('a' => 1),
+	);
+	$names = array(
+		'author', ' Author ', "\u{a0}author", "author\u{a0}", "\0author", "\x0Bauthor\t", "\u{feff}author",
+		"\u{212A}ey", 'K', true, false, null, 5, 1.5, 'page', 'utm_x', 'pg_x', '2nd', 'a-b', str_repeat('a', 33),
+		array('author'),
+	);
+	$offsets = json_decode(json_encode($offsets), true);
+	$names = json_decode(json_encode($names), true);
+
+	$file = tempnam(sys_get_temp_dir(), 'pglisttwin');
+	file_put_contents($file, $reserved . "\n" . $offset_fn . "\n" . $name_fn . "\n"
+		. 'var o = ' . json_encode($offsets) . ', n = ' . json_encode($names) . ";\n"
+		. 'console.log(JSON.stringify([o.map(function (v) { return _swListOffset({ offset: v }); }), n.map(_swUrlParamName)]));' . "\n");
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	$res = json_decode(implode("\n", $out), true);
+
+	foreach ($offsets as $i => $v) {
+		pg_assert_same(pg_sw_list_offset(array('offset' => $v)), $res[0][$i] ?? null, 'offset ' . json_encode($v));
+	}
+	foreach ($names as $i => $v) {
+		pg_assert_same(pg_sw_url_param_name($v), $res[1][$i] ?? null, 'name ' . json_encode($v));
+	}
+}
