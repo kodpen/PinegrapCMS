@@ -3111,9 +3111,10 @@ function output_header($properties = false)
     // the bar's controls stand in the main menu's drawer: that is the Page
     // Design Studio, which has an Assistant of its own; nor on the
     // Workspace screen, where the talk is a conversation of its own and the
-    // button leads to it. Read
-    // from the rights, the config row and the user row the header already
-    // holds; a registered agent is asked once a session in a while
+    // button leads to it. Read from the rights, the config row and the user
+    // row the header already holds, the person's "May use assistants" once
+    // the talk's schema step has run; a registered agent is asked once a
+    // session in a while
     // (pg_panel_ask_agents()).
     $output_ask_button = '';
     $output_ask_drawer = '';
@@ -3125,10 +3126,11 @@ function output_header($properties = false)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
         $output_assistant_screen = pg_assistant_panel_screen($_SERVER['SCRIPT_NAME'] ?? '');
         $output_ask_config = function_exists('waf_config_row') ? waf_config_row() : null;
-        $output_ask_allowed = pg_assistant_panel_shown(
-            pg_panel_ask_shown($output_workspace_rights, $output_ask_config, false) || pg_panel_ask_agents(),
-            $user['use_assistants'] ?? null
-        );
+        // The person's right first, read off the row validate_user()
+        // loaded: the button's own question then finds the answer kept
+        // and asks no query.
+        $output_ask_allowed = pg_assistant_panel_shown(true, $user)
+            && (pg_panel_ask_shown($output_workspace_rights, $output_ask_config, false) || pg_panel_ask_agents());
         $output_ask_shown = $output_ask_allowed && ($output_assistant_screen !== 'workspace.php');
 
         // On the Workspace screen the button opens the talk there, a row

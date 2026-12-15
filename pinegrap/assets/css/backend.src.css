@@ -6212,6 +6212,32 @@ body.toolbar {
   height: 1px;
   background: var(--pg-border-color);
 }
+/* A run of lines asked in another place, folded under its place line. */
+.pg-assistant-fold {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+.pg-assistant-fold:hover .pg-assistant-fold-place {
+  color: var(--pg-fg-body);
+}
+.pg-assistant-fold:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-fold-place {
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-fold .bi {
+  order: 1;
+}
+.pg-assistant-folded {
+  display: flex;
+  flex-direction: column;
+}
 .pg-assistant-me,
 .pg-assistant-answer {
   font-size: var(--pg-text-2);
@@ -6336,6 +6362,28 @@ body.toolbar {
   align-items: center;
   gap: 6px;
   margin-top: 6px;
+}
+/* The file "+" picked, above the field until it is sent. */
+.pg-assistant-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: -2px 0 6px;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pg-fg-body);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-file-note {
+  margin: 0;
 }
 .pg-assistant-who {
   display: inline-flex;

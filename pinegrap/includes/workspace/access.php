@@ -963,9 +963,16 @@ function ws_user_may_use_assistants($user)
         return false;
     }
 
-    // A row that carries the column says it without a query.
+    // A row that carries the column says it without a query, and the
+    // answer is kept: a later question by the id alone asks none either.
     if ($stored !== null) {
-        return ws_assistants_right_verdict(true, $stored);
+        $cache[$user_id] = ws_assistants_right_verdict(true, $stored);
+
+        return $cache[$user_id];
+    }
+
+    if (array_key_exists($user_id, $cache)) {
+        return $cache[$user_id];
     }
 
     if (!pg_schema_has('user', 'use_assistants')) {
