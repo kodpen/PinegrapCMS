@@ -53,3 +53,21 @@ function test_cart_offer_code_written_only_when_kept()
 		pg_assert_contains('if ((AFFILIATE_PROGRAM == TRUE) && !$special_offer_code_refused) {', $source, $file . ': affiliate only for a kept code');
 	}
 }
+
+// The designer cart (cart_action.php) took a code whose offers do not run
+// today (disabled, before the start date, past the end date) as applied: it
+// wrote it over the code already on the order, said "Coupon … applied." and
+// the checkout then stopped on "not available at this time". A code is kept
+// only when one of its offers runs, as the classic cart decides.
+function test_designer_cart_refuses_a_code_whose_offers_do_not_run()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+
+	$start  = strpos($source, "if (isset(\$_POST['submit_special_offer_code']) && \$oid > 0) {");
+	$check  = ($start !== false) ? strpos($source, 'pg_special_offer_code_running($code)', $start) : false;
+	$update = ($start !== false) ? strpos($source, "db(\"UPDATE orders SET special_offer_code = '\" . e(\$code) . \"' WHERE id = '\$oid'\");", $start) : false;
+
+	pg_assert_true($start !== false, 'coupon branch present');
+	pg_assert_true($check !== false, 'the running check is asked');
+	pg_assert_true(($check !== false) && ($update !== false) && ($check < $update), 'asked before the code is written');
+}
