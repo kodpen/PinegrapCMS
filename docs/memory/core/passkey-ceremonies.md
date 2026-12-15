@@ -15,6 +15,7 @@ description: Passkeys of accounts: user_passkeys (11.0.13), includes/fn/passkeys
 ## What removes an account's passkeys?
 - `pg_mfa_reset()`: the administrator two-step reset on `edit_user.php` (after a suspected compromise an old passkey must not answer the second step once TOTP is set up again) and both account deletion paths (PR #672).
 - The account page's remove, one at a time (`core/passkey-account-section.md`).
+- A provider sign-in tied by address to a member whose address was not proven calls `pg_mfa_reset()` ([[account-email-proven]]).
 - The self-disable on the account page (`pg_mfa_disable()` after `pg_mfa_self_disable_check()`) keeps them, listed and removable: the person proved the password and a code, and a passkey is a proof on its own (sign-in with a passkey alone: [[passkey-passwordless]]).
 - Removing one ends its sessions ([[passkey-sessions]]); a password reset keeps them ([[passkey-passwordless]]).
 

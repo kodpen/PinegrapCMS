@@ -637,14 +637,16 @@ function test_signin_remembers_only_with_remember_me_on()
 // What tying a provider identity to an existing account by its address does
 // to the account (user.user_email_verified_at: 0 not proven, 1 counted at the
 // upgrade, a later time proven then; null while the column is not there yet).
-// A member whose address was not proven loses the password, the pending link
-// and its other sign-ins; staff keep them; both are stamped as proven. An
-// address proven before ties as it did.
+// A member whose address was not proven keeps only the provider that proved
+// it: the password, the pending link, the sessions, the passkeys, the second
+// step and the links to other providers go. Staff keep them; both are stamped
+// as proven. An address proven before ties as it did.
 function test_signin_address_tie_plan()
 {
-	$close = array('close' => true, 'stamp' => true);
-	$stamp = array('close' => false, 'stamp' => true);
-	$none = array('close' => false, 'stamp' => false);
+	$all = array('password', 'password_link', 'sessions', 'passkeys', 'two_step', 'other_providers');
+	$close = array('close' => true, 'stamp' => true, 'remove' => $all);
+	$stamp = array('close' => false, 'stamp' => true, 'remove' => array());
+	$none = array('close' => false, 'stamp' => false, 'remove' => array());
 
 	pg_assert_same($close, pg_signin_address_tie_plan(0, 3), 'member, not proven');
 	pg_assert_same($close, pg_signin_address_tie_plan(1, 3), 'member, counted at the upgrade');
@@ -655,8 +657,32 @@ function test_signin_address_tie_plan()
 	pg_assert_same($stamp, pg_signin_address_tie_plan('0', '0'), 'Administrator');
 	pg_assert_same($none, pg_signin_address_tie_plan(1765800000, 3), 'member, proven before');
 	pg_assert_same($none, pg_signin_address_tie_plan(1765800000, 0), 'staff, proven before');
-	pg_assert_same(array('close' => true, 'stamp' => false), pg_signin_address_tie_plan(null, 3), 'no column yet: closed, nothing written');
+	pg_assert_same(array('close' => true, 'stamp' => false, 'remove' => $all), pg_signin_address_tie_plan(null, 3), 'no column yet: closed, nothing written');
 	pg_assert_same($none, pg_signin_address_tie_plan(null, 1), 'no column yet, staff');
+}
+
+// The notice names only the ways in the account had and the tie removed, in
+// one order: password, passkeys, two-step sign-in, other providers.
+function test_signin_address_tie_told()
+{
+	$plan = pg_signin_address_tie_plan(0, 3);
+	$had = array('password' => true, 'passkeys' => true, 'two_step' => true, 'other_providers' => true);
+
+	pg_assert_same(array('password', 'passkeys', 'two_step', 'other_providers'), pg_signin_address_tie_told($plan['remove'], $had), 'everything it had');
+	pg_assert_same(array('passkeys', 'other_providers'), pg_signin_address_tie_told($plan['remove'], array('passkeys' => true, 'other_providers' => true, 'two_step' => false)), 'only what it had');
+	pg_assert_same(array(), pg_signin_address_tie_told($plan['remove'], array()), 'nothing to tell');
+
+	$staff = pg_signin_address_tie_plan(0, 1);
+	pg_assert_same(array(), pg_signin_address_tie_told($staff['remove'], $had), 'staff lose nothing');
+
+	$text = pg_signin_address_tie_notice_text('Google', array('passkeys', 'two_step'));
+	pg_assert_true(strpos($text, 'passkeys') !== false && strpos($text, 'two-step sign-in') !== false, 'names what went');
+	pg_assert_true(strpos($text, 'password') === false, 'no password named when it had none');
+	pg_assert_true(strpos($text, 'added again later') !== false, 'says they can be added again');
+
+	$text = pg_signin_address_tie_notice_text('Google', array('password'));
+	pg_assert_true(strpos($text, 'forgotten password e-mail') !== false, 'a new password through the forgotten password e-mail');
+	pg_assert_true(strpos($text, 'passkeys') === false, 'no passkeys named when it had none');
 }
 
 // The tie by address carries the plan out before anything else, and an
@@ -678,6 +704,9 @@ function test_signin_address_tie_applies_plan()
 	pg_assert_true(strpos($body, 'pg_auth_token_revoke_user($user_id)') !== false, 'other sign-ins end');
 	pg_assert_true(strpos($body, 'user_password_algo = 3') !== false, 'the password is removed as for an account the sign-in opens');
 	pg_assert_true(strpos($body, 'token = NULL, token_timestamp = 0') !== false, 'the pending link ends');
+	pg_assert_true(strpos($body, 'pg_mfa_reset($user_id)') !== false, 'the passkeys and the second step go');
+	pg_assert_true(strpos($body, 'pg_signin_identity_remove($user_id, $provider_key)') !== false, 'the links to other providers go');
+	pg_assert_true(strpos($body, 'pg_auth_token_revoke_user($user_id)') > strpos($body, 'pg_mfa_reset($user_id)'), 'every session ends after the second step is gone');
 
 	$start = strpos($source, "\nfunction pg_signin_create_member(");
 	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
