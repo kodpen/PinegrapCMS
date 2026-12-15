@@ -14364,11 +14364,57 @@ function pg_erp_overdue_badge_count()
  */
 function pg_erp_overdue_badge_sql($today)
 {
-    // Only a Y-m-d goes into the query.
-    $today = (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) === 1) ? (string) $today : date('Y-m-d');
-
     return "SELECT COUNT(*) FROM erp_invoices i
-        WHERE i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
+        WHERE " . pg_erp_overdue_where_sql($today);
+}
+
+/**
+ * What is overdue on the rows pg_erp_overdue_badge_sql() counts, in the base
+ * currency: each invoice's booked base total less the base of what was paid
+ * by today and of its live returns, as the aging report's open_base reads it
+ * (erp_aging_invoices()). A foreign invoice paid at a higher rate can read
+ * as over-covered in base while money is still owed in its own currency; it
+ * adds nothing rather than a negative. Pure.
+ *
+ * @param string $today Y-m-d
+ * @return string
+ */
+function pg_erp_overdue_amount_sql($today)
+{
+    $today = pg_erp_overdue_day($today);
+
+    return "SELECT COALESCE(SUM(GREATEST(0, i.grand_total_base
+            - (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - (SELECT COALESCE(SUM(r.grand_total_base), 0) FROM erp_invoices r
+                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'))), 0)
+        FROM erp_invoices i
+        WHERE " . pg_erp_overdue_where_sql($today);
+}
+
+/**
+ * The day an overdue question is asked for: a Y-m-d, or today.
+ *
+ * @param string $today
+ * @return string
+ */
+function pg_erp_overdue_day($today)
+{
+    // Only a Y-m-d goes into the query.
+    return (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) === 1) ? (string) $today : date('Y-m-d');
+}
+
+/**
+ * The WHERE of the overdue sales invoices (alias i), shared by the menu
+ * count and the overdue amount; see pg_erp_overdue_badge_sql().
+ *
+ * @param string $today Y-m-d
+ * @return string
+ */
+function pg_erp_overdue_where_sql($today)
+{
+    $today = pg_erp_overdue_day($today);
+
+    return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
           AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "'))
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
