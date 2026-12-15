@@ -11,7 +11,8 @@ priority: 6
 - A request while one of the talk runs is queued behind it; the person's waiting-request limit and the assistant's daily tokens refuse with their own sentences, drawn as a quiet line under the person's words.
 
 ## What place does a line carry?
-- Each line sent from a screen carries where it was asked, in the column AT1 adds: a short tag the server builds, never the browser (`panel:<screen file>`, `studio:<page id>`, `canvas:<file id>`, `workspace`, `dashboard`), and with it the record's tag or the screen's line of `pg_panel_ask_subject()` and `pg_panel_ask_view()`.
+- Each line sent from a screen carries where it was asked, in the column AT1 adds: a short tag the server builds, never the browser (`panel:<screen file>`, `studio:<page id>`, `canvas:<file id>`, `workspace`, `dashboard`), and with it the record's tag (`pg_panel_ask_subject()`). Only a screen the server knows and a record the asker may open are kept.
+- A list's filter line (`pg_panel_ask_view()`) is not part of the place: the browser sends it as free text, so it stays in the line's own words, as before.
 - `ws_talk_place_label($tag)` gives the words a place line shows ("Orders", "Studio · Home page"), read with the viewer's rights: a record they may no longer open shows its kind only.
 - An answer carries its question's place.
 
