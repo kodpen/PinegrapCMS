@@ -5929,6 +5929,8 @@
     "The mail server and address every e-mail leaves from.": "Her e-postanın çıktığı posta sunucusu ve adres.",
     "The mail server said: {var:1}": "Mail sunucusunun yanıtı: {var:1}",
     "The mail server {var:1} cannot be reached securely on port {var:2}: {var:3}.": "{var:1} e-posta sunucusuna {var:2} portundan güvenli bağlanılamıyor: {var:3}.",
+    "The mail server {var:1} did not answer on port {var:2} or on port {var:3}.": "{var:1} e-posta sunucusu ne {var:2} ne de {var:3} portunda yanıt verdi.",
+    "The mail server {var:1} did not answer on port {var:2}.": "{var:1} e-posta sunucusu {var:2} portunda yanıt vermedi.",
     "The mailbox is no longer read.": "Posta kutusu artık okunmuyor.",
     "The mailbox is not saved yet: finish the last step.": "Posta kutusu henüz kaydedilmedi: son adımı tamamlayın.",
     "The mailbox is read again.": "Posta kutusu yeniden okunuyor.",

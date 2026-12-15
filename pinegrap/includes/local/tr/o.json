@@ -3101,6 +3101,7 @@
     "Outfit length (m)": "Araç uzunluğu (m)",
     "Outgoing Invoices": "Giden Faturalar",
     "Outgoing addresses must be https.": "Dışarıya giden adresler https olmalı.",
+    "Outgoing mail ports may be closed on this server; ask the hosting provider to open them.": "Bu sunucuda giden e-posta portları kapalı olabilir; açmasını barındırma sağlayıcınızdan isteyin.",
     "Outgoing proxy": "Giden vekil sunucu",
     "Outgoing · {var:1}": "Giden · {var:1}",
     "Outlet": "Yayın",
