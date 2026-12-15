@@ -48393,3 +48393,142 @@ main#content.pg-install {
 }
 
 }
+
+/* ==========================================================================
+   Site Settings > Assistants and agents > Use by person
+   (includes/workspace/assistant_use.php): the period and the search over
+   Look A's embedded table, the total row first and strong, a person's
+   picture beside the name, the share as a 64 px bar of 4 px with its
+   percent, figures in tabular numerals at the end; a person switched off or
+   gone in the third text colour. Under 768 px the share, the last question
+   and the switch fold under the name.
+   ========================================================================== */
+@layer custom {
+
+.ws-use-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ws-use-search {
+  width: 240px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.ws-use-table .ws-use-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ws-use-table .ws-use-name {
+  width: 100%;
+}
+.ws-use-table .ws-use-total > td {
+  font-weight: var(--pg-weight-title);
+  background-color: var(--pg-surface-inset);
+}
+.ws-use-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.ws-use-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ws-use-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ws-use-person-name {
+  font-weight: var(--pg-weight-strong);
+}
+.ws-use-person-sub,
+.ws-use-when {
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+  white-space: nowrap;
+}
+.ws-use-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.ws-use-bar {
+  display: block;
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--pg-border-color-translucent);
+  overflow: hidden;
+}
+.ws-use-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--bs-primary);
+}
+.ws-use-figure {
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ws-use-off .ws-use-person-name,
+.ws-use-off .ws-use-num {
+  color: var(--pg-fg-3);
+}
+.ws-use-more {
+  padding-top: 10px;
+}
+.ws-use-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+}
+.ws-use-note + .ws-use-note {
+  margin-top: 4px;
+}
+.ws-use-cap {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-use-narrow {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .ws-use-table .ws-use-wide {
+    display: none;
+  }
+  .ws-use-narrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .ws-use-search {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  /* Person, Requests and Tokens fit 375 px: the figures as narrow as
+     they are, the name 8rem at least, a shorter bar. */
+  .ws-use-table > tbody > tr > td.ws-use-name {
+    min-width: 8rem;
+  }
+  .ws-use-bar {
+    width: 40px;
+  }
+}
+
+}

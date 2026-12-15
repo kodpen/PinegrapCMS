@@ -4673,6 +4673,7 @@
     "Counts listed": "Listelenen sayılar",
     "Counts the cells that hold a number.": "Kaç sayı olduğunu sayar.",
     "Counts the items of the loop of {var:1} done and failed; it gathers no value.": "{var:1} döngüsünün tamamlanan ve başarısız olan öğelerini sayar; değer toplamaz.",
+    "Counts the requests people asked; those of applications and flows are left out.": "Kişilerin sorduğu istekleri sayar; uygulamaların ve akışların istekleri dışarıda kalır.",
     "Counts up from zero to the first number in the text once the element is seen, keeping its separators and the words around it. The page holds the number itself.": "Öğe görününce metindeki ilk sayıya sıfırdan sayarak çıkar; ayırıcılarını ve çevresindeki sözcükleri korur. Sayının kendisi sayfada durur.",
     "Counts what visitors click and how far they scroll, shown in Visitors. Switching it off deletes nothing.": "Ziyaretçilerin neye tıkladığını ve ne kadar kaydırdığını sayar, Ziyaretçiler'de gösterir. Kapatmak hiçbir şeyi silmez.",
     "Counts your steps and your sleep behind a plain face that looks like an ordinary watch.": "Sıradan bir saat gibi görünen sade kadranının ardında adımlarınızı ve uykunuzu sayar.",
