@@ -3587,6 +3587,60 @@ function pg_design_ai_user_may($user)
 }
 
 /**
+ * May this person use the assistants at all: their switch "May use
+ * assistants" (ws_user_may_use_assistants()). Off, the Assistant tab stays
+ * with a note in place of the writing box and lists no earlier line.
+ *
+ * @param array $user a user row or a workspace viewer (with id)
+ * @return bool
+ */
+function pg_design_ai_may_use($user)
+{
+    // The answer lives with the Workspace's gates, which the panel frame
+    // loads without the module.
+    if (!function_exists('ws_user_may_use_assistants')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+    }
+
+    return ws_user_may_use_assistants($user);
+}
+
+/**
+ * The note that stands in place of the tab's writing box while "May use
+ * assistants" is off.
+ *
+ * @return string
+ */
+function pg_design_ai_off_note()
+{
+    if (!function_exists('ws_assistants_off_note')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+    }
+
+    return ws_assistants_off_note();
+}
+
+/**
+ * The tab's state for a person who may not use the assistants: the
+ * assistants and the allowance as for anyone, no request, mark or earlier
+ * row, and the note. Pure.
+ *
+ * @param array $state the ai_state answer
+ * @param string $note pg_design_ai_off_note()
+ * @return array
+ */
+function pg_design_ai_state_off($state, $note)
+{
+    return array_merge($state, array(
+        'requests'     => array(),
+        'more'         => false,
+        'marks'        => array(),
+        'switched_off' => true,
+        'off_note'     => (string) $note,
+    ));
+}
+
+/**
  * A person by id as pg_design_ai_user_may() reads them: id and role, or
  * null when there is nobody of that id.
  *
@@ -3723,6 +3777,12 @@ function pg_design_ai_ask($user, $args)
 
     if (!pg_design_ai_user_may($user)) {
         return $fail(lang('Only designers can ask an assistant to change a page.'));
+    }
+
+    // "May use assistants" switched off for the person: nothing is asked;
+    // a request already running finishes.
+    if (!pg_design_ai_may_use($user)) {
+        return $fail(pg_design_ai_off_note());
     }
 
     $agent = isset($args['agent']) ? (string) $args['agent'] : '';
@@ -5559,6 +5619,19 @@ function pg_design_ai_panel($sub, $request, $user)
             $linked = ($page_id > 0) ? pg_design_ai_linked_request($user, (int) ($request['proposal_id'] ?? 0), $page_id) : null;
             $list['requests'] = pg_design_ai_with_linked($list['requests'], $linked);
 
+            // "May use assistants" switched off: the tab stays, with its note
+            // and without the earlier lines.
+            if (!pg_design_ai_may_use($user)) {
+                return pg_design_ai_state_off(array(
+                    'status'  => 'success',
+                    'ready'   => pg_design_ai_ready(),
+                    'agents'  => array_values(pg_design_ai_agents(false, $user)),
+                    'page_ok' => false,
+                    'problem' => '',
+                    'usage'   => pg_design_ai_usage(),
+                ), pg_design_ai_off_note());
+            }
+
             return array(
                 'status'   => 'success',
                 'ready'    => pg_design_ai_ready(),
@@ -5649,6 +5722,10 @@ function pg_design_ai_panel($sub, $request, $user)
             return $cancelled['ok'] ? array('status' => 'success') : $error($cancelled['error']);
 
         case 'ai_compress':
+            if (!pg_design_ai_may_use($user)) {
+                return $error(pg_design_ai_off_note());
+            }
+
             $compressed = pg_design_ai_compress($user, (int) ($request['request_id'] ?? 0));
 
             if (!$compressed['ok']) {
@@ -5664,6 +5741,10 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_earlier':
             $page_id = (int) ($request['page_id'] ?? 0);
             $before = (int) ($request['before'] ?? 0);
+
+            if (!pg_design_ai_may_use($user)) {
+                return $error(pg_design_ai_off_note());
+            }
 
             if ($page_id <= 0 || $before <= 0) {
                 return $error(lang('The request was not found.'));

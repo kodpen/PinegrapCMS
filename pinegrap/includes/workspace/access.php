@@ -963,12 +963,13 @@ function ws_user_may_use_assistants($user)
         return false;
     }
 
-    if (!pg_schema_has('user', 'use_assistants')) {
-        return ws_assistants_right_verdict(false, null);
-    }
-
+    // A row that carries the column says it without a query.
     if ($stored !== null) {
         return ws_assistants_right_verdict(true, $stored);
+    }
+
+    if (!pg_schema_has('user', 'use_assistants')) {
+        return ws_assistants_right_verdict(false, null);
     }
 
     if (!array_key_exists($user_id, $cache)) {

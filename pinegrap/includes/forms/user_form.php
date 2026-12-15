@@ -22,13 +22,27 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The "User Rights" cards: the full-access card a privileged role shows and
- * the card that holds the permission rows.
+ * the card that holds the permission rows; after them, for every role, the
+ * card of "May use assistants" when its row is drawn.
  *
  * @param string $permission_rows  pg_user_permission_ui()['rows']
+ * @param string $assistants_row   pg_user_permission_ui()['assistants']
  * @return string
  */
-function pg_user_form_rights_cards($permission_rows)
+function pg_user_form_rights_cards($permission_rows, $assistants_row = '')
 {
+    $output_assistants = ($assistants_row === '') ? '' : '
+
+                    <div class="card mb-5" id="pg_permissions_assistants">
+                        <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
+                            <h2 class="pg-title-section mb-0">' . lang('Assistants') . '</h2>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="pg-perms">' . $assistants_row . '
+                            </div>
+                        </div>
+                    </div>';
+
     return '
                     <div class="card mb-5 d-none" id="pg_permissions_everything">
                         <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
@@ -48,7 +62,7 @@ function pg_user_form_rights_cards($permission_rows)
                             <div class="pg-perms" id="pg_permissions" data-pg-empty="' . h(lang('No selection')) . '">' . $permission_rows . '
                             </div>
                         </div>
-                    </div>';
+                    </div>' . $output_assistants;
 }
 
 /**
@@ -314,7 +328,8 @@ function pg_user_form_text_fits($value)
  * selected: posted ids per box prefix (edit_4 => edit, menu_5 => menu).
  * page_types: '1' or '0' for each page type box, so an unticked box is not
  * drawn with the ticked default an empty value gets. counts: the rows'
- * first gate state (pg_user_permission_ui()).
+ * first gate state (pg_user_permission_ui()). use_assistants: '1' or '0'
+ * as a refused form posted the switch, null for on.
  *
  * @param array $fields
  * @return array
@@ -336,6 +351,8 @@ function pg_user_import_choices($fields)
         'badge'         => false,
         'badge_label'   => '',
         'notify_user'   => false,
+        // "May use assistants": null draws it on, as for a new person.
+        'use_assistants' => null,
     );
 
     if (!$choices['refill']) {
@@ -386,6 +403,10 @@ function pg_user_import_choices($fields)
     $choices['badge'] = (($choices['values']['badge'] ?? '') === '1');
     $choices['badge_label'] = $choices['values']['badge_label'] ?? '';
     $choices['notify_user'] = (($choices['values']['notify_user'] ?? '') === '1');
+    // A form that drew the switch says whether it was on.
+    $choices['use_assistants'] = isset($choices['values']['use_assistants_drawn'])
+        ? ((($choices['values']['use_assistants'] ?? '') === '1') ? '1' : '0')
+        : null;
 
     return $choices;
 }
