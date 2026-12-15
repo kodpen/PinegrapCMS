@@ -1424,6 +1424,7 @@
     "{var:1} form{suffix:1}": "{var:1} form",
     "{var:1} form{suffix:1} came in today.": "Bugün {var:1} form geldi.",
     "{var:1} found": "{var:1} sonuç bulundu",
+    "{var:1} found on {var:2} pages": "{var:2} sayfada {var:1} bulgu",
     "{var:1} frames": "{var:1} çerçeve",
     "{var:1} free": "{var:1} boş",
     "{var:1} free of {var:2} on the disk that holds the site's data.": "Sitenin verilerini tutan diskte {var:2} alanın {var:1} kadarı boş.",

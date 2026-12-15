@@ -9705,6 +9705,10 @@ const StyleDesigner = (function () {
         var _findBtn = document.getElementById('sd-vb-find');
         if (_findBtn) _findBtn.addEventListener('click', openFindReplaceModal);
 
+        // "Check for issues" beside Publish
+        var _issuesBtn = document.getElementById('sd-issues-btn');
+        if (_issuesBtn) _issuesBtn.addEventListener('click', _sdIssuesOpen);
+
         // The Preview menu beside Publish, and the Shortcuts button
         _sdPreviewMenuBuild();
         // The Theme button before it, and its drawer
@@ -98195,6 +98199,18 @@ const StyleDesigner = (function () {
         _sdPartCall('cleanup', 'open', [_sdCleanupHost(), from || '']).catch(_sdPartFailed);
     }
 
+    // "Check for issues" (the `issues` part): the Publish check of every
+    // page of the design in one window, by group. Handed where the Publish
+    // check is; waits while the shared components load, as Publish does.
+    function _sdIssuesOpen() {
+        if (!_sdPartUrls('issues') || !_sdPartUrls('publishcheck')) return;
+        if (_sharedLoadInFlight > 0) {
+            sdToast(_sdT('The shared components are still loading — wait a second.'), 'info', 2400);
+            return;
+        }
+        _sdPartCall('issues', 'open', []).catch(_sdPartFailed);
+    }
+
     // What the window reads the editor through: the design, whether
     // anything is unsaved, the designer's own save, a shared component's
     // HTML and the canvas's stylesheets to draw it with.
@@ -99921,6 +99937,11 @@ const StyleDesigner = (function () {
             items.push({ id: 'act_library_import', label: _sdT('Import to my library'), icon: 'bi-box-arrow-in-down', action: function () {
                 _sdPartCall('libraryfile', 'importFile', []).catch(_sdPartFailed);
             }});
+        }
+
+        // "Check for issues": every page's findings in one window.
+        if (_sdPartUrls('issues')) {
+            items.push({ id: 'act_issues', label: _sdT('Check for issues'), icon: 'bi-clipboard-check', hint: _sdT('Design'), action: _sdIssuesOpen });
         }
 
         // Clean up, for whoever may save the design: no bar button.

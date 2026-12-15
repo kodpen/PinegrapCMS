@@ -938,5 +938,25 @@ StyleDesigner.definePart('publishcheck', function (K) {
         chosen[key] = String(nodeId);
     }
 
-    return { check: check, findings: findings, state: state, fix: fix, undo: undo, ignore: ignore, unignore: unignore, choose: choose, away: _pcWalkOff };
+    // What the "Check for issues" window shows of a finding: the sheet's
+    // own sentence, the element's names from the page's top and the line
+    // of how to put it right.
+    function words(key, f) {
+        return { text: _pcSentence(f), path: _pcPath({ page: key, node: f.node, shared: f.shared }), how: _pcHow(f.code) };
+    }
+
+    // "Show" in that window: the element selected, or the page's settings
+    // opened for a finding of the page.
+    function go(key, f) {
+        _pcWalkOff();
+        _pcGo(key, f, true);
+    }
+
+    // "Check again": the kept answers forgotten, so the next check runs.
+    function forget(keys) {
+        (keys || []).forEach(function (k) { delete kept[k]; });
+    }
+
+    return { check: check, findings: findings, state: state, fix: fix, undo: undo, ignore: ignore, unignore: unignore, choose: choose, away: _pcWalkOff,
+        words: words, go: go, forget: forget };
 });
