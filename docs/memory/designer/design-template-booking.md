@@ -11,7 +11,7 @@ module: design_template_booking
 - `pinegrap-bikeshop/` places the widget but has no main file, so it is no template and has no key.
 
 ## Who is the staff member?
-- The person who publishes. A Bookings staff member is a panel user (`booking_staff.user_id`, no name column), so a sample person would need a new sign-in; none is made. They get every sample service and the template's hours. Already staff: their hours stay when they have some, the services are added.
+- The person who publishes. A Bookings staff member is a panel user (`booking_staff.user_id`, no name column), so a sample person would need a new sign-in; none is made. They get every sample service and the template's hours. Already staff: their hours stay when they have some, the services are added. The Publish sheet's "Staff: you" line, before and after, counts the days of the hours they keep (`pg_design_template_booking_staff_hours()`); until the hunt of 2026-12-15 it counted the template's.
 
 ## When does Publish make them?
 - One set-up of `pg_design_template_publish_setups()` ('booking', after 'features'), so the Publish sheet of a never-saved template design lists each service with its minutes and "Staff: you" with its days, under the note "Sample services for the booking page: …".
