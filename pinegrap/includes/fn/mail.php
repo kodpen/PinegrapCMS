@@ -1844,11 +1844,14 @@ function pg_mail_campaign_way()
 
 /**
  * Which kind's account and server a message of a type leaves through, and
- * whether a sending service may take it. Pure.
+ * whether a sending service may take it. Only campaigns have a way of their
+ * own; every other type (system, a Workspace mailbox's answer through the
+ * site, one nobody knows yet) leaves as system e-mail does, so PHP mail() is
+ * reached only when the site has no account, service or server for it. Pure.
  *
  * @param string $type         email()'s type: system, campaign or another
  * @param string $campaign_way pg_mail_campaign_way()
- * @return array kind (system, campaign, '' for a type with neither),
+ * @return array kind (system or campaign),
  *               service (a sending service switched on may send it)
  */
 function pg_mail_kind_route($type, $campaign_way)
@@ -1861,7 +1864,33 @@ function pg_mail_kind_route($type, $campaign_way)
         return array('kind' => 'campaign', 'service' => ($campaign_way !== 'server'));
     }
 
-    return array('kind' => ($type === 'system') ? 'system' : '', 'service' => true);
+    return array('kind' => 'system', 'service' => true);
+}
+
+/**
+ * The way one email() message leaves, read from its properties: its own
+ * server ('smtp', a Workspace mailbox's) first, then its own connected
+ * account ('connection'), which take no kind and no sending service;
+ * otherwise its kind's way (pg_mail_kind_route()). Pure.
+ *
+ * @param array  $properties   email()'s properties
+ * @param string $campaign_way pg_mail_campaign_way() for a campaign, else ''
+ * @return array own (smtp, connection or ''), kind (system, campaign, ''
+ *               for a message with its own way), service
+ */
+function pg_mail_message_route(array $properties, $campaign_way)
+{
+    if (isset($properties['smtp']) && is_array($properties['smtp']) && !empty($properties['smtp']['host'])) {
+        return array('own' => 'smtp', 'kind' => '', 'service' => false);
+    }
+
+    if (!empty($properties['connection'])) {
+        return array('own' => 'connection', 'kind' => '', 'service' => false);
+    }
+
+    $type = (isset($properties['type']) && is_string($properties['type'])) ? $properties['type'] : 'system';
+
+    return array('own' => '') + pg_mail_kind_route($type, $campaign_way);
 }
 
 /**
@@ -2228,17 +2257,18 @@ function email($properties)
         // sealed with pg_connect_seal(), so a queued row never holds it in
         // the clear. It comes before everything else; the writer is waiting,
         // so the timeout is short.
-        $smtp = (isset($properties['smtp']) && is_array($properties['smtp']) && !empty($properties['smtp']['host'])) ? $properties['smtp'] : null;
-
-        // The way the message's kind leaves: a campaign may be set to leave
-        // as system e-mail does, or through its own server alone.
-        $route = pg_mail_kind_route($type, ($type === 'campaign') ? pg_mail_campaign_way() : '');
+        // The way the message leaves (pg_mail_message_route()): its own
+        // server or account, else its kind's way. A campaign may be set to
+        // leave as system e-mail does, or through its own server alone;
+        // every other type leaves as system e-mail does.
+        $route = pg_mail_message_route($properties, ($type === 'campaign') ? pg_mail_campaign_way() : '');
+        $smtp = ($route['own'] === 'smtp') ? $properties['smtp'] : null;
 
         // 'connection' names a connected account of the message's own (a
         // Workspace mailbox's, purpose mail_read): it comes before the one
         // SMTP Settings chose, and a gone one fails the message rather than
         // sending it from another address.
-        if (!$smtp && !empty($properties['connection'])) {
+        if ($route['own'] === 'connection') {
             $connection = pg_connect_account((int) $properties['connection']);
 
             if (!is_array($connection) || !in_array('mail_read', (array) $connection['purposes'], true)) {

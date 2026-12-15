@@ -132,9 +132,17 @@ function pg_mail_failure_outcome($error, $permanent, $transport_failed)
 // disabled. A message sent after that, once SMTP Settings are filled in,
 // ends the warning. The stored reason is the product's own sentence,
 // written in the language of the run, so both the English source and the
-// current translation are accepted.
-function pg_mail_transport_warning_shown($row)
+// current translation are accepted. $site_way is the way system e-mail
+// leaves now (pg_mail_way_read('system')['way']): while an account, a
+// sending service or a server is set, a row that failed on PHP mail() is
+// one that went around it, and the warning would send the reader to set up
+// what is already there.
+function pg_mail_transport_warning_shown($row, $site_way = 'mail')
 {
+    if (!in_array((string) $site_way, array('mail', 'none'), true)) {
+        return false;
+    }
+
     if (!is_array($row) || !isset($row['status']) || ((string) $row['status'] !== 'failed')) {
         return false;
     }

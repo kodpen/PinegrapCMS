@@ -132,7 +132,7 @@
 - ga-cookieless-measurement.md: Google Analytics measures visitors who refuse statistics cookies without cookies, behind a switch off by default (config_text ga_cookieless, PR #14688): pg_ga_tag_runs(), the notice row [decision: decisions-made-product-194.md]
 - gd-image-destroy.md: Freeing a GD image: pg_image_destroy() calls imagedestroy() only below PHP 8.0, since it does nothing from 8.0 on and PHP 8.5 deprecates it (#1669)
 - gd-webp-read.md: Reading WebP with GD: bundled GD ends the request on an animated or cut-short WebP before PHP 8.2 and decodes the first frame on 8.6; pg_image_webp_gd_readable(), pg_image_from_string()
-- general-job-parts.md: The general job (job.php) runs in named guarded parts; one that ends the process shows "Stopped in: <part> — <error>" with Copy on System Status, in the site log and the alert
+- general-job-parts.md: The general job (job.php) runs in guarded parts; a stop names part and error on System Status, log and alert; a stopped general job weighs in the System Status figure
 - get-file-attachment-cache.md: get_file.php sends a submitted-form or comment attachment Cache-Control private in any folder (#7667); a list view whose item view page is gone grants nothing through it (#7668)
 - get-file-byte-ranges.md: Range/206 in get_file.php and the external API from one copy (includes/http_range.php): what is answered 206, 416 or 200, If-Range by Last-Modified, which send paths take no range
 - get-file-script-revalidate.md: get_file.php answers a .css or .js file at its bare address no-cache (pg_file_cache_lifetime()), so a file saved in Edit JS or Edit CSS reaches browsers and CDNs at once (#14861)

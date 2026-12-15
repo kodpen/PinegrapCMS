@@ -30,6 +30,7 @@
 - artifacts-family-licence.md: Which licence a file of the Pinegrap Artifacts family carries (owner 2026-11-28): the editors' licence for a file written from that day on, MIT for the files of Notes and Data tables written before [decision: decisions-made-product-121.md]
 - asset-list-files.md: The list files of the minified scripts and stylesheets (includes/asset_lists/): the format, adding a source or a bundle, what stays in code, how the move out of output.php was proved
 - asset-paths-and-inline-escaping.md: Local asset paths decoded before the parent-folder check, design asset files written under a plain name only, the hero's typed style escaped, the variant payload script with \u-escaped tags
+- assistant-right.md: The right "May use assistants" (user.use_assistants): the one function every place asks, its row on the user screens, the import column, what a person with it off meets in each place [decision: here]
 - audiences-door-join.md: pg_audience_door_join(): storefront sign-up doors put a contact into the registration, membership or a ticked group and announce the join for flows, campaign profiles and webhooks [decision: decisions-made-product-27.md]
 - audiences-doors.md: Hand doors of a contact group filled by rules: which paths refuse or skip a dynamic group, API/MCP 409 contact_group_by_rule, the guard functions, readers and erasure [decision: decisions-made-product-25.md]
 - audiences-group-loop.md: A contact group filled by rules that names itself is refused, and two recompute passes of one group never run together (#11789): pg_audience_group_loops(), the per-group lock
@@ -178,6 +179,7 @@
 - mail-queue-outcome.md: The mail queue's outcome hook (PR #8607): a queued row names a handler (on_outcome) and a reference (outcome_ref); after sent, given up or blocked the queue calls it; where it does not
 - mail-queue-permanent-errors.md: Mail queue gives a message up on its first attempt when the failure is permanent (no recipient, empty body, refused address), and tells the panel bell once per given-up message (action mail_failed)
 - mail-queue-sending-hunt.md: Bug hunt of e-mail sending settings and the mail queue (2026-12-15): a connected account's size refusal given up at once, Retry's sentence while the queue is inactive; what read clean
+- mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else [decision: here]
 - mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a) [decision: here]
 - mail-transport-failure.md: PHP mail() failing with no SMTP server set is permanent, stores the product sentence, sends no sender notice, and the mail queue screen warns with a link to E-mail sending
 - mail-transport-send-hunt.md: Bug hunt of the sending side of the API mail transports (2026-12-10, #14816): the drivers' requests and answers, SES signing, the hand-off in email(); five faults fixed, what read clean, what was left

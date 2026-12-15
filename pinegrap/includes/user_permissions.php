@@ -296,6 +296,119 @@ function pg_user_permission_ws_sql($mode, $post = null)
 	return implode(', ', $set) . ',';
 }
 
+// ── "May use assistants" (core/assistant-right.md) ──────────────────────
+// One switch a person, on by default, apart from the role's rights: drawn
+// for every role, an Administrator's too, and saved only from a form that
+// drew it (use_assistants_drawn), so a write that never showed the row
+// (the API) leaves the stored value alone.
+
+// Whether the row is drawn and saved: user.use_assistants is there (the
+// talk's schema step, 11.0.323).
+function pg_user_permission_assistants_available()
+{
+	return function_exists('pg_schema_has') && pg_schema_has('user', 'use_assistants');
+}
+
+// The switch's state as stored: on unless the row holds 0. A person with
+// no row yet (Add User, Import Users) starts on. Pure.
+function pg_user_permission_assistants_on($stored)
+{
+	return (($stored === null) || ((string) $stored === '')) ? true : ((string) $stored === '1');
+}
+
+// The row: a right's row with no panel, its gate the column itself, value
+// '1', and the marker that says the form drew it.
+function pg_user_permission_assistants_row($on)
+{
+	return pg_user_permission_row(array(
+		'id'          => 'assistants',
+		'says'        => '',
+		'icon'        => 'bi-stars',
+		'color'       => '#9575cd',
+		'title'       => lang('May use assistants'),
+		'description' => lang('Ask the site\'s assistants in the panel, the Studio, the Artifact Canvas and the Workspace.'),
+		'gate_field'  => 'use_assistants',
+		'gate_value'  => '1',
+		'gate_on'     => (bool) $on,
+		'panel'       => '',
+		'counters'    => array(),
+	)) . '
+			<input type="hidden" name="use_assistants_drawn" value="1" />';
+}
+
+// One account's stored switch, for Edit User: null before the column
+// exists (the row is not drawn then).
+function pg_user_permission_assistants_value($user_id)
+{
+	if (!pg_user_permission_assistants_available() || ((int) $user_id <= 0)) {
+		return null;
+	}
+
+	return db_value("SELECT use_assistants FROM user WHERE user_id = '" . (int) $user_id . "'");
+}
+
+// The posted switch: 1 for the exact value '1', else 0; null when the form
+// did not draw the row. Pure.
+function pg_user_permission_assistants_posted($post)
+{
+	if (!is_array($post) || !isset($post['use_assistants_drawn'])) {
+		return null;
+	}
+
+	return (($post['use_assistants'] ?? '') === '1') ? 1 : 0;
+}
+
+// The posted switch as SQL for an INSERT (columns, values) or an UPDATE
+// (set). Empty when the column is not there or the row was not drawn: an
+// insert then takes the column's default (on), an update keeps the value.
+function pg_user_permission_assistants_sql($mode, $post = null)
+{
+	if ($post === null) {
+		$post = $_POST;
+	}
+
+	$value = pg_user_permission_assistants_posted($post);
+
+	if (($value === null) || !pg_user_permission_assistants_available()) {
+		return '';
+	}
+
+	if ($mode === 'columns') {
+		return 'use_assistants,';
+	}
+
+	if ($mode === 'values') {
+		return "'" . $value . "',";
+	}
+
+	return "use_assistants = '" . $value . "',";
+}
+
+// An imported row's switch: a cell that says yes or no decides; an empty
+// cell, or one that says neither, takes the form's switch, which starts
+// on. Pure.
+function pg_user_import_use_assistants($cell, $form_on)
+{
+	$cell = mb_strtolower(trim((string) $cell));
+
+	if (in_array($cell, array('1', 'yes', 'y', 'on', 'true', 'evet', 'e', 'açık', 'acik'), true)) {
+		return 1;
+	}
+
+	if (in_array($cell, array('0', 'no', 'n', 'off', 'false', 'hayır', 'hayir', 'h', 'kapalı', 'kapali'), true)) {
+		return 0;
+	}
+
+	return $form_on ? 1 : 0;
+}
+
+// Whether a file heading, as Import Users folds it (lower case, no spaces,
+// dashes or underscores), names the switch. Pure.
+function pg_user_import_assistants_heading($folded)
+{
+	return in_array((string) $folded, array('useassistants', 'mayuseassistants', 'assistants', 'asistanlar', 'asistanlarıkullanabilir', 'asistanlarikullanabilir'), true);
+}
+
 /**
  * Build the whole block: the rows and the offcanvas panels that go with them.
  *
@@ -308,8 +421,10 @@ function pg_user_permission_ws_sql($mode, $post = null)
  *                   to decide the initial gate state; the visible numbers are
  *                   written by backend.src.js from the checkboxes themselves,
  *                   so the two can never disagree.
+ *   assistants      the stored "May use assistants" value (null for a new
+ *                   person); left out, the row is not drawn.
  *
- * Returns array('rows' => …, 'panels' => …).
+ * Returns array('rows' => …, 'panels' => …, 'assistants' => the row or '').
  */
 function pg_user_permission_ui($config)
 {
@@ -597,10 +712,17 @@ function pg_user_permission_ui($config)
 		$output_panels .= pg_user_permission_panel($group);
 	}
 
+	// "May use assistants" stands apart from the role's rights, so the
+	// screen draws it outside the rows a full role hides.
+	$output_assistants = (array_key_exists('assistants', $config) && pg_user_permission_assistants_available())
+		? pg_user_permission_assistants_row(pg_user_permission_assistants_on($config['assistants']))
+		: '';
+
 	return array(
-		'rows'   => $output_rows,
-		'panels' => $output_panels,
-		'total'  => count($groups),
+		'rows'       => $output_rows,
+		'panels'     => $output_panels,
+		'total'      => count($groups),
+		'assistants' => $output_assistants,
 	);
 }
 

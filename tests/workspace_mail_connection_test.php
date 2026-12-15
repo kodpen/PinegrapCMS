@@ -126,7 +126,7 @@ function test_workspace_mail_email_takes_its_connection()
 	$reply = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_reply.php');
 	$status = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
 
-	pg_assert_contains("if (!\$smtp && !empty(\$properties['connection'])) {", $mail);
+	pg_assert_contains("if (\$route['own'] === 'connection') {", $mail, 'after its own server (pg_mail_message_route())');
 	pg_assert_contains("in_array('mail_read', (array) \$connection['purposes'], true)", $mail, 'only an account for mailboxes');
 	pg_assert_contains("\$properties['connection'] = (int) \$check['route']['connection'];", $reply, 'an answer');
 	pg_assert_contains("\$properties['connection'] = (int) \$route['connection'];", $status, 'the automatic answer');

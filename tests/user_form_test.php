@@ -146,7 +146,7 @@ function test_import_users_wide_layout()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
 
 	pg_assert_contains('pg_user_form_layout(', $source, 'the import screen uses the shared wide layout');
-	pg_assert_contains('pg_user_form_rights_cards($permission_ui[\'rows\'])', $source, 'the rights cards are the shared ones');
+	pg_assert_contains('pg_user_form_rights_cards($permission_ui[\'rows\'], $permission_ui[\'assistants\'])', $source, 'the rights cards are the shared ones');
 	pg_assert_same(0, substr_count($source, 'class="buttons navigation'), 'no save bar of its own: the layout draws it');
 	pg_assert_true(strpos($source, "pg_user_form_layout(") < strpos($source, "\$permission_ui['panels']"), 'the permission panels follow the layout');
 }

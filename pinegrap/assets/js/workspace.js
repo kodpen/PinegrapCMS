@@ -11746,7 +11746,7 @@
             // Straight into the first pinned channel; without one, or when it
             // is asked for, the overview. A talk of the chat's asked for
             // (?chat=N) takes the channel view's place instead.
-            if (!target && !CFG.chat_talk && query.view !== 'home' && query.view !== 'scheduled') {
+            if (!target && !CFG.chat_talk && !CFG.assistant_talk && query.view !== 'home' && query.view !== 'scheduled') {
                 var pinned = BOOT.channels.filter(function (channel) { return channel.joined && channel.pinned; });
                 target = pinned.length ? pinned[0].id : 0;
             }
@@ -11766,8 +11766,13 @@
                 self.pendingThread = { id: parseInt(query.thread, 10), message: 0 };
             }
 
+            // The top bar's button: the talk with an assistant, opened here.
+            self.bindAssistantButton();
+
             if (CFG.chat_talk && !target) {
                 self.showChat(CFG.chat_talk);
+            } else if (CFG.assistant_talk && !target) {
+                self.showAssistant(CFG.assistant_talk);
             } else if (target) {
                 self.open(target, parseInt(query.message || 0, 10), parseInt(query.era || 0, 10));
             } else if ((query.view === 'scheduled') && (CFG.scheduled || CFG.scheduled_messages)) {
@@ -11897,7 +11902,7 @@
 
             return {
                 data: function () {
-                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tool_notices: BOOT.tool_notices || null, tasks_due: BOOT.tasks_due, directs: BOOT.directs || null };
+                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tool_notices: BOOT.tool_notices || null, tasks_due: BOOT.tasks_due, directs: BOOT.directs || null, assistants: BOOT.assistants || null };
                 },
                 // The list's sum after a screen read what a tools dock cell
                 // counted (PGWsSide.notices(key, count)), until the next sync.
@@ -11905,7 +11910,7 @@
                     BOOT.notices = count;
                 },
                 current: function () {
-                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
+                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId(), assistant: self.assistantKey || '' };
                 },
                 manage: manage,
                 nav: {
@@ -11918,6 +11923,8 @@
                 // The list asked for again after Mark all as read.
                 reload: function () { self.reloadChannels(0); },
                 openChannel: function (id) { self.open(id, 0); },
+                // A row of "Assistants": the person's talk with it.
+                openAssistant: function (key) { self.showAssistant(key); },
                 // A row the list adds for a notice of a discussion the
                 // reader is not in (mine false) joins it first.
                 openThread: function (thread) { self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: thread.mine !== false, can_join: !!thread.can_join }); },
@@ -13371,6 +13378,171 @@
             });
         },
 
+        // The person's talk with an assistant in the conversation's place
+        // (includes/workspace/assistant_talk_side.php): a head with the
+        // assistant's picture and name over the lock and "Only you see
+        // this", and a menu with New conversation; no members, Channel
+        // info, call, pin or discussion. The body is the talk the panel's
+        // Assistant draws (pgAssistantTalk.mount(), pg_assistant_talk.js),
+        // read through the same api.php actions; its lines carry the place
+        // "Workspace". Not the screen's composer, commands or mention list.
+        showAssistant: function (key) {
+            var self = this;
+            var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
+            var row = null;
+
+            rows.forEach(function (one) {
+                if (one.key === key) {
+                    row = one;
+                }
+            });
+
+            if (!row && rows.length) {
+                row = rows[0];
+            }
+
+            self.stop();
+            self.closeThread();
+            self.closeInfo();
+            self.channel = null;
+            self.view = 'assistant';
+            self.assistantKey = row ? row.key : '';
+
+            if (self.assistantTalk) {
+                self.assistantTalk.pause();
+                self.assistantTalk = null;
+            }
+
+            // Opened, an answer waiting is read: the row's dot goes.
+            if (row) {
+                row.unread = false;
+            }
+
+            self.drawSide();
+            screenHeading('channel');
+
+            if (row && window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', CFG.urls.workspace + '?assistant=' + encodeURIComponent(row.key));
+            }
+
+            var center = clear(self.center);
+
+            if (!row || !window.pgAssistantTalk) {
+                center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
+                return;
+            }
+
+            var card = el('div', 'ws-channel-card ws-assistant-card');
+            var head = el('div', 'ws-head ws-head-channel ws-head-assistant');
+            var title = el('div', 'ws-head-title ws-head-row');
+            var heading = el('h2', 'ws-assistant-heading');
+            var face = el('img', 'ws-assistant-head-face');
+            var names = el('span', 'ws-direct-names');
+            var sub = el('span', 'ws-direct-seen ws-assistant-private');
+            var actions = el('div', 'ws-head-actions');
+            var holder = el('div', 'ws-assistant-talk');
+            var channelId = 0;
+
+            head.appendChild(channelsToggle());
+            face.src = row.avatar || '';
+            face.alt = '';
+            heading.appendChild(face);
+            names.appendChild(el('span', 'ws-head-name', row.name));
+            sub.appendChild(icon('bi-lock'));
+            sub.appendChild(document.createTextNode(t('as_private')));
+            names.appendChild(sub);
+            heading.appendChild(names);
+            title.appendChild(heading);
+            head.appendChild(title);
+
+            // "…": New conversation, once the talk has a line.
+            var wrap = el('div', 'pg-menu-wrap');
+            var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
+            var menu = el('ul', 'menu pg-menu-end ws-head-menu');
+            var fresh = button('menu-item pg-link-body-emphasis', t('as_new'), 'bi-plus-circle');
+            var freshItem = el('li');
+
+            toggle.setAttribute('data-bs-toggle', 'menu');
+            toggle.setAttribute('data-bs-placement', 'bottom-end');
+            toggle.disabled = true;
+            fresh.addEventListener('click', function () {
+                if (!channelId) {
+                    return;
+                }
+
+                api('ws_talk_new', { channel_id: channelId }).then(function () {
+                    self.showAssistant(row.key);
+                }).catch(fail);
+            });
+            freshItem.appendChild(fresh);
+            menu.appendChild(freshItem);
+            wrap.appendChild(toggle);
+            wrap.appendChild(menu);
+            actions.appendChild(wrap);
+            head.appendChild(actions);
+            card.appendChild(head);
+            center.appendChild(card);
+
+            // The parts pgAssistantTalk.mount() draws into.
+            var about = el('div', 'pg-assistant-about');
+            var talk = el('div', 'pg-assistant-talk');
+            var foot = el('div', 'pg-assistant-foot');
+
+            about.hidden = true;
+            foot.hidden = true;
+            talk.appendChild(el('p', 'pg-text-meta pg-assistant-loading', t('loading')));
+            holder.appendChild(about);
+            holder.appendChild(talk);
+            holder.appendChild(foot);
+            center.appendChild(holder);
+
+            window.pgAssistantTalk.send({ action: 'assistant_talk_open', assistant: row.key }).done(function (answer) {
+                // Gone meanwhile: another view or talk took the place.
+                if ((self.view !== 'assistant') || (self.assistantKey !== row.key) || !holder.parentNode) {
+                    return;
+                }
+
+                var data = (answer && (answer.status === 'success')) ? answer.data : null;
+
+                if (!data) {
+                    clear(talk).appendChild(el('p', 'pg-text-2', (answer && answer.message) || t('error_generic')));
+                    return;
+                }
+
+                channelId = parseInt(data.channel_id || 0, 10) || 0;
+                toggle.disabled = !channelId;
+                // No screen is behind the question here: no about line.
+                delete data.about;
+                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, { id: 'ws_assistant', place: 'workspace' });
+
+                if (self.assistantTalk) {
+                    self.assistantTalk.focus();
+                }
+            }).fail(function () {
+                clear(talk).appendChild(el('p', 'pg-text-2', t('error_generic')));
+            });
+        },
+
+        // The top bar's "Ask the assistant" on this screen is a link to the
+        // talk (pg_assistant_panel_workspace_button()): answered in place.
+        bindAssistantButton: function () {
+            var self = this;
+            var link = document.querySelector('a[data-pg-assistant-workspace]');
+
+            if (!link || !BOOT.assistants || !(BOOT.assistants.rows || []).length) {
+                return;
+            }
+
+            link.addEventListener('click', function (event) {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                    return;
+                }
+
+                event.preventDefault();
+                self.showAssistant(self.assistantKey || BOOT.assistants.rows[0].key);
+            });
+        },
+
         showHome: function (asked) {
             var self = this;
 
@@ -14764,6 +14936,13 @@
         drawCenter: function () {
             var self = this;
             var channel = self.channel;
+
+            // A talk with an assistant is drawn as the Workspace shows it,
+            // whatever address led to it.
+            if (channel.assistant_talk) {
+                self.showAssistant(channel.assistant_talk);
+                return;
+            }
 
             // A direct message has a head of its own and messages only.
             if (channel.direct) {
@@ -28260,20 +28439,39 @@
                     body.appendChild(el('div', 'ws-empty', t('nothing_found')));
                 }
 
-                data.messages.forEach(function (message) {
+                // The person's own talks with the assistants come last, under
+                // "Assistants" (ws_talk_side_search_hit()), each opening its
+                // talk rather than a channel.
+                var channelHits = data.messages.filter(function (message) { return !message.assistant; });
+                var talkHits = data.messages.filter(function (message) { return !!message.assistant; });
+
+                function hit(message) {
                     var row = el('button', 'ws-record-item w-100 text-start border-0 bg-transparent');
                     row.type = 'button';
                     var head = el('div', 'd-flex gap-3');
-                    head.appendChild(el('b', '', '#' + message.channel));
-                    head.appendChild(el('span', 'fg-secondary', (message.sender ? message.sender.name + ' · ' : '') + message.time));
+                    head.appendChild(el('b', '', message.assistant ? message.assistant_name : '#' + message.channel));
+                    // A talk's line: its assistant names it, the time alone.
+                    head.appendChild(el('span', 'fg-secondary', ((message.sender && !message.assistant) ? message.sender.name + ' · ' : '') + message.time));
                     row.appendChild(head);
                     row.appendChild(el('small', '', self.plain(message.html)));
                     row.addEventListener('click', function () {
                         hideOffcanvas(node);
-                        self.open(message.channel_id, message.id);
+
+                        if (message.assistant) {
+                            self.showAssistant(message.assistant);
+                        } else {
+                            self.open(message.channel_id, message.id);
+                        }
                     });
                     body.appendChild(row);
-                });
+                }
+
+                channelHits.forEach(hit);
+
+                if (talkHits.length) {
+                    body.appendChild(el('h3', 'pg-text-meta ws-search-heading', t('as_title')));
+                    talkHits.forEach(hit);
+                }
 
                 showOffcanvas(node);
             }).catch(fail);
@@ -38394,6 +38592,7 @@
                 BOOT.notices = inline.notices || 0;
                 BOOT.tasks_due = inline.tasks_due || 0;
                 BOOT.directs = inline.directs || null;
+                BOOT.assistants = inline.assistants || null;
             }
 
             var root = document.getElementById('ws-root');

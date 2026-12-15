@@ -47,9 +47,26 @@ function test_assistant_panel_shown_for_whom()
 	// The right is the one answer every place asks, and asked only once
 	// the step has run.
 	$shown = pg_test_function_source('pg_assistant_panel_shown');
-	pg_assert_contains('$button && is_array($user) && ws_talk_ready() && ws_user_may_use_assistants(', $shown, 'the button, the schema step, then "May use assistants"');
-	pg_assert_contains('pg_assistant_panel_shown(', pg_test_function_source('output_header'));
+	pg_assert_contains('$button && is_array($user) && ws_talk_ready() && ws_user_may_use_assistants($user);', $shown, 'the button, the schema step, then "May use assistants" off the row');
+	pg_assert_contains('pg_assistant_panel_shown(true, $user)', pg_test_function_source('output_header'), 'asked before the button\'s own question');
 	pg_assert_false(strpos(pg_test_function_source('output_header'), 'ws_user_may_use_assistants(') !== false, 'the header asks it only through the gate');
+}
+
+function test_assistant_panel_right_costs_no_query_on_a_screen()
+{
+	// The row validate_user() loaded carries use_assistants: the answer
+	// comes off it. No database here, so a query would answer "everybody
+	// may" (the column unknown); the row's 0 must win.
+	$id = 990000007;
+	pg_assert_false(ws_user_may_use_assistants(array('id' => $id, 'use_assistants' => 0)), 'switched off, read off the row');
+
+	// Kept: the top bar's own question by the id (pg_panel_ask_shown())
+	// finds the answer and asks nothing.
+	pg_assert_false(ws_user_may_use_assistants($id), 'the id alone gets the kept answer, not a query');
+	pg_assert_contains('ws_user_may_use_assistants((int) $rights[\'id\'])', pg_test_function_source('pg_panel_ask_shown'), 'the button asks by the id after the gate has kept the row\'s answer');
+
+	// The header's user row carries it.
+	pg_assert_contains("'use_assistants' => ((is_array(\$row) && array_key_exists('use_assistants', \$row)) ? (int) \$row['use_assistants'] : null)", pg_test_function_source('validate_user'), 'validate_user() reads it with the row');
 }
 
 function test_assistant_panel_open_stamp_for_the_answer_writer()
@@ -192,6 +209,7 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_contains("'place'        => pg_assistant_panel_place(\$request['place'] ?? ''),", $send, 'the place\'s origin is the server\'s');
 	pg_assert_same('panel', pg_assistant_panel_place('panel:view_orders.php'), 'a text the browser sends is no place: the panel');
 	pg_assert_same('dashboard', pg_assistant_panel_place('dashboard'), 'the dashboard\'s card names its own');
+	pg_assert_same('workspace', pg_assistant_panel_place('workspace'), 'the Workspace\'s talk names its own');
 	pg_assert_false(strpos($send, 'asked_place') !== false, 'no tag from the browser');
 
 	// ws_send builds the tag from the parts, and keeps only what it knows.

@@ -194,7 +194,23 @@ function test_settings_mail_sending_fold_campaign_route()
 	pg_assert_same(array('kind' => 'system', 'service' => true), pg_mail_kind_route('campaign', 'system'), 'the same way as system e-mail');
 	pg_assert_same(array('kind' => 'campaign', 'service' => false), pg_mail_kind_route('campaign', 'server'), 'their own server, no service');
 	pg_assert_same(array('kind' => 'system', 'service' => true), pg_mail_kind_route('system', 'server'), 'system e-mail never reads the campaigns\' way');
-	pg_assert_same('', pg_mail_kind_route('workspace', 'system')['kind'], 'another type has no kind\'s account or server');
+	pg_assert_same(array('kind' => 'system', 'service' => true), pg_mail_kind_route('workspace', 'campaign'), 'another type leaves as system e-mail does');
+	pg_assert_same(array('kind' => 'system', 'service' => true), pg_mail_kind_route('', ''), 'so does a type nobody knows yet');
+}
+
+// A message with no server and no connected account of its own leaves the
+// way its kind does; one with its own keeps it, with no kind and no service.
+function test_settings_mail_sending_fold_message_route()
+{
+	$smtp = array('host' => 'mail.example.com', 'port' => 587, 'user' => 'box@example.com', 'secret' => 'x');
+
+	pg_assert_same(array('own' => '', 'kind' => 'system', 'service' => true), pg_mail_message_route(array('type' => 'workspace', 'smtp' => null), ''), 'a mailbox answer through the site');
+	pg_assert_same(array('own' => '', 'kind' => 'system', 'service' => true), pg_mail_message_route(array(), ''), 'no type is system e-mail');
+	pg_assert_same(array('own' => '', 'kind' => 'campaign', 'service' => false), pg_mail_message_route(array('type' => 'campaign'), 'server'));
+	pg_assert_same(array('own' => 'smtp', 'kind' => '', 'service' => false), pg_mail_message_route(array('type' => 'workspace', 'smtp' => $smtp), ''), 'the box\'s own server');
+	pg_assert_same(array('own' => 'connection', 'kind' => '', 'service' => false), pg_mail_message_route(array('type' => 'workspace', 'connection' => 12), ''), 'the box\'s own account');
+	pg_assert_same(array('own' => 'smtp', 'kind' => '', 'service' => false), pg_mail_message_route(array('type' => 'workspace', 'smtp' => $smtp, 'connection' => 12), ''), 'its server comes before its account');
+	pg_assert_same(array('own' => '', 'kind' => 'system', 'service' => true), pg_mail_message_route(array('type' => 'workspace', 'smtp' => array('host' => '')), ''), 'a server with no host is none');
 }
 
 function test_settings_mail_sending_fold_campaign_way_sentence_and_start()

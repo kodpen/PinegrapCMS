@@ -10,6 +10,7 @@ description: How campaign e-mail leaves: the layers email() reads, the campaigns
 ## What does the campaigns' ways sheet store?
 - config_text `campaign_mail_way` (no schema): `system`, `google`, `microsoft`, `service` or `server`; missing on a site that never chose. Read by `pg_mail_campaign_way()` (`includes/fn/mail.php`), cached per request.
 - `pg_mail_kind_route()` (pure) turns it into the kind whose account and server `email()` reads and whether a service may take the message: `system` reads system e-mail's account, service and server; `server` reads the campaign server and skips the service; the rest and nothing keep the order above (the account or service way is in the defines already).
+- Every type but `campaign` is kind `system` (`system`, a Workspace mailbox's answer through the site `workspace`, a type nobody knows yet): `mail-route-other-types.md`.
 - `pg_mail_way_read('campaign')` follows the same route, so the Campaigns sentence is what `email()` does.
 
 ## Why is nothing switched by itself?

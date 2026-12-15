@@ -19,7 +19,9 @@
  * line (assistant_talk_attach, the Workspace's upload).
  *
  * The holder holds .pg-assistant-about, .pg-assistant-talk and
- * .pg-assistant-foot. mount() returns {focus, pause, resume}: a paused
+ * .pg-assistant-foot. opts: id (the field's id prefix), screen (the panel
+ * screen's file), view (a list's line), place ("workspace" where no screen
+ * is behind the talk). mount() returns {focus, pause, resume}: a paused
  * talk stops reading; resumed, it reads what came meanwhile.
  *
  * @author      Erdal Güral (Kodpen)
@@ -471,7 +473,9 @@
         function read() {
             timer = 0;
 
-            if (!live) {
+            // A holder taken off the page (the Workspace moved to another
+            // view) asks nothing more.
+            if (!live || !holder.isConnected) {
                 return;
             }
 
@@ -517,6 +521,12 @@
         function ask(text) {
             var file = staged;
             var request = {action: file ? "assistant_talk_attach" : "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
+
+            // A holder with no screen behind it names its own place (the
+            // Workspace's talk: "workspace").
+            if (opts.place) {
+                request.place = opts.place;
+            }
 
             // The record the about line names goes as the line's place; a
             // list's or report's line, the server's words, after the text.

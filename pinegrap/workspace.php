@@ -99,6 +99,10 @@ pg_chat_frame_assets() . ws_screen_assets($viewer, 'channels', array(
     // (staff's AI Chat) or ?chat_with=N (a new talk with an account outside
     // the team), while the chat is on.
     'chat_talk'    => ws_chat_talk_asked($_GET, pg_chat_enabled()),
+    // A talk with an assistant in the channel view's place:
+    // ?assistant=<tag>, the first assistant for an empty or unknown tag;
+    // '' when the person may ask none (assistant_talk_side.php).
+    'assistant_talk' => $ws_talks_only ? '' : ws_talk_side_asked($_GET, ws_talk_side_assistants($viewer)),
     'headings'     => $headings,
     'today_look'   => ws_today_look_for($user),
     // Back from connecting an account to an MCP server, or asked to offer it.

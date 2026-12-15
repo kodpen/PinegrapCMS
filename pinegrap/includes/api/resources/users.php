@@ -146,7 +146,8 @@ function api_user_optional_columns($present = null) {
 			'erp'          => pg_user_has_erp_columns(),
 			'erp_readonly' => pg_user_has_erp_readonly_column(),
 			'workspace'    => pg_user_has_ws_columns(),
-			'workspace_replies' => (pg_user_has_ws_columns() && pg_user_permission_ws_replies_column())
+			'workspace_replies' => (pg_user_has_ws_columns() && pg_user_permission_ws_replies_column()),
+			'assistants'   => pg_user_permission_assistants_available()
 		);
 
 	}
@@ -158,7 +159,8 @@ function api_user_optional_columns($present = null) {
 		'erp'          => !empty($present['erp']),
 		'erp_readonly' => !empty($present['erp_readonly']),
 		'workspace'    => !empty($present['workspace']),
-		'workspace_replies' => !empty($present['workspace_replies'])
+		'workspace_replies' => !empty($present['workspace_replies']),
+		'assistants'   => !empty($present['assistants'])
 	);
 
 }
@@ -199,6 +201,13 @@ function api_users_select_sql($optional) {
 			$columns[] = 'user.' . $column[0];
 
 		}
+
+	}
+
+	// "May use assistants", read only (core/assistant-right.md).
+	if (!empty($optional['assistants'])) {
+
+		$columns[] = 'user.use_assistants';
 
 	}
 
@@ -329,6 +338,9 @@ function api_user_permissions_schema() {
 
 	}
 
+	// "May use assistants": read, never written through the API.
+	$schema['use_assistants'] = 'boolean';
+
 	$schema['page_types'] = 'string[]';
 
 	return $schema;
@@ -360,6 +372,10 @@ function api_user_permissions_present($row) {
 		$rights[$field] = ($column[1] === 'enum') ? ($value === 'yes') : ((int)$value === 1);
 
 	}
+
+	// "May use assistants": on until the column holds 0, and on before the
+	// column exists (ws_assistants_right_verdict()).
+	$rights['use_assistants'] = !isset($row['use_assistants']) || ((string)$row['use_assistants'] === '1');
 
 	$rights['page_types'] = array();
 

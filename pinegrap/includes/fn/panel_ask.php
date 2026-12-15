@@ -298,10 +298,12 @@ if (!defined('PG_PANEL_ASK_AGENTS_TTL')) {
 
 /**
  * Is the top bar's "Ask the assistant" button drawn? For a member of the
- * Workspace while the site has an assistant switched on: Pinegrap AI or
- * Claude with its application (the config row init.php has already read),
- * or a registered agent. Whether the person has a channel to ask in is
- * learned when the drawer opens (pg_panel_ask_open()). Pure.
+ * Workspace who may use the assistants (ws_user_may_use_assistants(), asked
+ * for the person ws_rights() names) while the site has an assistant
+ * switched on: Pinegrap AI or Claude with its application (the config row
+ * init.php has already read), or a registered agent. Whether the person has
+ * a channel to ask in is learned when the drawer opens
+ * (pg_panel_ask_open()).
  *
  * @param array|null $rights ws_rights() of the person, null without the Workspace
  * @param array|null $config the config row
@@ -311,6 +313,11 @@ if (!defined('PG_PANEL_ASK_AGENTS_TTL')) {
 function pg_panel_ask_shown($rights, $config, $agents)
 {
     if (empty($rights['member'])) {
+        return false;
+    }
+
+    // "May use assistants" switched off: no button and no account menu row.
+    if (isset($rights['id']) && function_exists('ws_user_may_use_assistants') && !ws_user_may_use_assistants((int) $rights['id'])) {
         return false;
     }
 

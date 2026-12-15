@@ -16,6 +16,9 @@ description: Adding a user right: column type and naming, the role-3 ladder file
 - Through `pg_user_permission_ui($config)`, `pg_user_role_cards()`, `pg_user_permission_everything()` (`includes/user_permissions.php`) on `add_user.php`, `edit_user.php`, `import_users.php` (`ui/user-permission-rows.md`).
 - Keep the field name and its exact value: some switches post `'yes'` (`manage_calendars`), others `'1'` (`view_card_data`), and the POST handlers of all three screens compare the exact value.
 
+## Is there a right that stands apart from the role?
+- "May use assistants" (`user.use_assistants`, default 1): drawn for every role in its own card, saved only when the form drew it, asked through `ws_user_may_use_assistants()` alone (`assistant-right.md`).
+
 ## Can one right gate a card and its links?
 - Gate them apart when they need different rights: the dashboard's sales report card is `USER_MANAGE_ECOMMERCE_REPORTS`, its links to orders need `manage_ecommerce`, and a user can hold one without the other; rows are then drawn without links (`ui/dashboard-sales-map-panel.md`).
 

@@ -562,6 +562,9 @@
             // The person's direct messages (null while they are off) and the
             // chat's "Site visitors" row (null while the chat is off).
             directs: (live && live.directs) || data.directs || null,
+            // The person's talks with the assistants (null with none to
+            // ask): the group "Assistants".
+            assistants: (live && live.assistants) || data.assistants || null,
             // While they are off, the way to the Chat switch for a person
             // who may turn it on (ws_direct_door()).
             directDoor: data.direct_door || '',
@@ -681,6 +684,7 @@
             view: query.get('view') || '',
             channel: parseInt(query.get('channel') || '0', 10) || 0,
             thread: parseInt(query.get('thread') || '0', 10) || 0,
+            assistant: query.get('assistant') !== null ? (query.get('assistant') || '') : '',
             screen: screen
         };
     }
@@ -1769,6 +1773,75 @@
             }
 
             scroll.appendChild(door);
+        }
+
+        // ── Assistants (includes/workspace/assistant_talk_side.php), below
+        // the direct messages and their "Site visitors": one
+        // row for each assistant the person may ask, their own talk with
+        // it; the last line's time and a dot while an answer waits unread.
+        // No count, drag, pin or row menu ──
+
+        if (data.assistants && data.assistants.rows && data.assistants.rows.length && !talksOnly) {
+            drawAssistants(data.assistants.rows);
+        }
+
+        function drawAssistants(rows) {
+            var box = el('div', 'ws-side-section ws-side-assistants');
+            var head = el('div', 'ws-side-title');
+            var shut = !!closedParts.assistants;
+            var open = (now.view === 'assistant') ? (now.assistant || '') : '';
+            var waiting = rows.filter(function (row) { return row.unread; }).length;
+            var shown = rows.filter(function (row) {
+                return (!shut || (open === row.key)) && (!unreadOnly || row.unread || (open === row.key));
+            });
+
+            sectionToggle(head, 'assistants', t('as_title'), '', shut, waiting ? el('span', 'ws-side-dot') : null);
+            box.appendChild(head);
+
+            shown.forEach(function (row) {
+                var item = link('ws-channel-link ws-assistant-link' + ((open === row.key) ? ' active' : '') + (row.unread ? ' ws-unread' : ''),
+                    workspaceUrl('assistant=' + encodeURIComponent(row.key)));
+                var face = el('span', 'avatar ws-side-face ws-assistant-face');
+                var img = el('img', 'avatar-img');
+
+                img.src = row.avatar || '';
+                img.alt = '';
+                face.setAttribute('aria-hidden', 'true');
+                face.appendChild(img);
+
+                item.classList.add('no-popover');
+                item.title = row.name;
+                item.setAttribute('data-ws-side-key', 'a:' + row.key);
+                item.setAttribute('data-pg-menu-label', row.name);
+
+                if (open === row.key) {
+                    item.setAttribute('aria-current', 'page');
+                }
+
+                item.appendChild(face);
+                item.appendChild(el('span', 'ws-channel-name', row.name));
+
+                var marks = el('span', 'ws-side-marks');
+
+                if (row.time) {
+                    marks.appendChild(el('span', 'ws-assistant-time', row.time));
+                }
+
+                if (row.unread) {
+                    marks.appendChild(el('span', 'ws-side-dot'));
+                    marks.appendChild(el('span', 'visually-hidden', t('side_unread')));
+                }
+
+                item.appendChild(marks);
+
+                if (typeof hooks.openAssistant === 'function') {
+                    inPlace(item, function () { hooks.openAssistant(row.key); });
+                }
+
+                box.appendChild(item);
+            });
+
+            scroll.appendChild(box);
         }
 
         // ── "New channel" at the list's foot: a pill across its width, the

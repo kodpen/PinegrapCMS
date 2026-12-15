@@ -151,6 +151,10 @@ function ws_channel_detail($viewer, $channel)
     // A direct message: the other person, as its head draws them
     // (direct.php); null for any other channel.
     $brief['direct'] = function_exists('ws_direct_present') ? ws_direct_present($viewer, $channel) : null;
+    // A talk with an assistant: its tag, so the screen draws the talk as
+    // the Workspace shows it (assistant_talk_side.php) instead of a
+    // channel; null for any other channel.
+    $brief['assistant_talk'] = (ws_channel_is_assistant_talk($channel) && ws_talk_assistant_known((string) ($channel['assistant'] ?? ''))) ? (string) $channel['assistant'] : null;
 
     // The channel's agents beside its people (channel_agents_panel.php),
     // and a person's last seen, which only a manager reads.

@@ -131,6 +131,8 @@ if (!$_POST) {
         'values' => array('create_pages' => '1', 'delete_pages' => '1', 'publish_calendar_events' => 'yes'),
         'panels' => $permission_panels,
         'counts' => array(),
+        // "May use assistants" starts on for a new person.
+        'assistants' => null,
     ));
 
     $output_hidden_role = '';
@@ -236,7 +238,7 @@ if (!$_POST) {
                         </div>
                     </div>
 
-                    ' . pg_user_form_rights_cards($permission_ui['rows']), '
+                    ' . pg_user_form_rights_cards($permission_ui['rows'], $permission_ui['assistants']), '
                     <div class="card mb-5">
                         <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                             <span>' . lang('Password') . '</span>

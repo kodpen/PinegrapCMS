@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_calendar.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
 
 $user = validate_user();
 validate_email_access($user);
@@ -189,13 +190,14 @@ if ($sends_manager) {
     $sends_run = (is_array($sends_runs) && isset($sends_runs['mail_job'])) ? (int) $sends_runs['mail_job'] : 0;
 
     // The newest message the queue tried: while it failed because PHP mail()
-    // cannot send, nothing goes out until an SMTP server is set up.
+    // cannot send and the site has no other way, nothing goes out until an
+    // SMTP server is set up.
     if (pg_mail_queue_ready() && pg_mail_transport_warning_shown(db_item(
         "SELECT status, last_error
         FROM mail_outbox
         WHERE (status = 'sent') OR (attempts > 0)
         ORDER BY id DESC
-        LIMIT 1"))) {
+        LIMIT 1"), pg_mail_way_read('system')['way'])) {
         $sends_transport_warning = pg_messages_note(pg_mail_transport_failure_sentence(), lang('Open E-mail sending'), PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_link('mail_sending', 'pgset-mail-system'), 'amber', 'alert');
     }
 
