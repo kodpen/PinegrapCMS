@@ -130,6 +130,20 @@ function test_maintenance_scan_schedule_told_after()
 	pg_assert_same(1000, pg_maintenance_scan_told_after(1000, 5000, true, 2, false), 'held back, silenced or alerts off: told at a later run');
 }
 
+function test_maintenance_scan_schedule_daily_alert_not_held_by_the_day_rule()
+{
+	// A daily run is due half an hour before the day is over and may end in
+	// less time than the run before, so its alert can come a little under a
+	// day after the last one; it still goes out.
+	$sent = mktime(3, 2, 0, 3, 10, 2027);
+	$next = $sent + 86400 - PG_MAINTENANCE_SCAN_DUE_EARLY - 600;
+
+	pg_assert_true(pg_ops_alert_due($sent, $next, pg_ops_alert_window('maintenance_scan')), 'the next daily run tells its new lines');
+	pg_assert_false(pg_ops_alert_due($sent, $sent + 3600, pg_ops_alert_window('maintenance_scan')), 'never twice within a day');
+	pg_assert_same(86400, pg_ops_alert_window('backup_stale'), 'other alerts keep their day');
+	pg_assert_same(86400, pg_ops_alert_window('no_such_code'), 'an unknown code keeps the day');
+}
+
 function test_maintenance_scan_schedule_told_seeded_from_the_run_before()
 {
 	pg_assert_same(3000, pg_maintenance_scan_state(array('finished' => 3000))['told'], 'a row from before: the run before counts as told');

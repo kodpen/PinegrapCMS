@@ -431,15 +431,99 @@ function pg_ap_inbox_apply($actions, $site)
  * (pg_ap_block_add()) come here.
  *
  * @param string $actor_id
+ * @param bool   $exact    match the address byte for byte (pg_ap_actor_condition())
  */
-function pg_ap_forget_actor($actor_id)
+function pg_ap_forget_actor($actor_id, $exact = false)
 {
-    db_q("DELETE FROM ap_followers WHERE actor_id = ?", array($actor_id));
-    db_q("DELETE FROM ap_reactions WHERE actor_id = ?", array($actor_id));
+    $condition = pg_ap_actor_condition('actor_id', $actor_id, $exact);
+
+    db_q("DELETE FROM ap_followers WHERE " . $condition[0], $condition[1]);
+    db_q("DELETE FROM ap_reactions WHERE " . $condition[0], $condition[1]);
 
     if (function_exists('pg_ap_forget_comments')) {
-        pg_ap_forget_comments($actor_id);
+        pg_ap_forget_comments($actor_id, $exact);
     }
+}
+
+/**
+ * A condition that selects one actor's rows by an address column. The
+ * columns compare without regard to case; an exact condition also compares
+ * the bytes, so a differently cased address selects nothing. The plain
+ * equality stays first so the column's index is still used.
+ *
+ * @param string $column a trusted column name
+ * @param string $actor_id
+ * @param bool   $exact
+ * @return array the condition with ? placeholders, and its values
+ */
+function pg_ap_actor_condition($column, $actor_id, $exact)
+{
+    $actor_id = (string) $actor_id;
+
+    if (!$exact) {
+        return array($column . ' = ?', array($actor_id));
+    }
+
+    return array(
+        $column . ' = ? AND CAST(' . $column . ' AS BINARY) = CAST(? AS BINARY)',
+        array($actor_id, $actor_id),
+    );
+}
+
+/**
+ * The addresses the site keeps for an actor, as stored, found without
+ * regard to case: follower rows, reactions and Fediverse comments
+ * (pg_ap_comment_actor_ids(), loaded with activitypub_moderation.php).
+ *
+ * @param string $actor_id
+ * @return string[]
+ */
+function pg_ap_stored_actor_ids($actor_id)
+{
+    $ids = array();
+    $queries = array(
+        "SELECT actor_id AS id FROM ap_followers WHERE actor_id = ?",
+        "SELECT actor_id AS id FROM ap_reactions WHERE actor_id = ? LIMIT 50",
+    );
+
+    foreach ($queries as $sql) {
+        $result = db_q($sql, array((string) $actor_id));
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $ids[] = (string) $row['id'];
+        }
+    }
+
+    if (function_exists('pg_ap_comment_actor_ids')) {
+        $ids = array_merge($ids, pg_ap_comment_actor_ids($actor_id));
+    }
+
+    return array_values(array_unique($ids));
+}
+
+/**
+ * Whether an unsigned Delete of a gone actor names an address the site
+ * keeps exactly, byte for byte. Without a signature the address is all
+ * there is to go by, and the database would match it without regard to
+ * case.
+ *
+ * @param string   $actor
+ * @param string[] $stored_ids pg_ap_stored_actor_ids()
+ * @return bool
+ */
+function pg_ap_inbox_gone_actor_matches($actor, $stored_ids)
+{
+    if (!is_string($actor) || ($actor === '')) {
+        return false;
+    }
+
+    foreach ((array) $stored_ids as $id) {
+        if (is_string($id) && ($id === $actor)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -670,13 +754,19 @@ function pg_ap_inbox_receive()
 
     if (!$verified['ok']) {
         // A deleted account's key is gone with it; its Delete is honoured
-        // when the actor's own address answers that it no longer exists.
+        // when the actor's own address answers that it no longer exists and
+        // the site keeps that address exactly as given.
         if (isset($activity['type']) && ($activity['type'] === 'Delete') && ($actor !== '')
             && (pg_ap_id(isset($activity['object']) ? $activity['object'] : '') === $actor)) {
             $answer = pg_ap_fetch($actor);
 
             if (in_array((int) $answer['status'], array(404, 410), true)) {
-                pg_ap_forget_actor($actor);
+                if (!pg_ap_inbox_gone_actor_matches($actor, pg_ap_stored_actor_ids($actor))) {
+                    pg_ap_inbox_log('202 Delete ' . $actor . ': actor gone, not stored as given, kept');
+                    pg_ap_inbox_answer(202);
+                }
+
+                pg_ap_forget_actor($actor, true);
                 pg_ap_inbox_log('202 Delete ' . $actor . ': actor gone');
                 pg_ap_inbox_answer(202);
             }

@@ -679,6 +679,7 @@
 - designer-interactions-panel.md: Interactions section of the properties panel and on the canvas: nodes, rows, _sdFxSet(), undo, canvas binding, Play button, code view back to props._fx.
 - designer-interactions-part.md: The Interactions section of the designer's properties panel as the part 'interactions' (D5 part 7): what moved, what the core keeps, when it loads
 - designer-interactions-script.md: What pg_fx.src.js does: entrance start states and the observer, stagger, hover and click, parallax, scroll-linked effects, the node's own styles, reduced motion, pgFxBind.
+- designer-interactions-values.md: How an interaction's number fields, Repeat and easing read a value that is not a plain number or bool (pg_fx_number(), the editor's twin), alike in the editor and on the page.
 - designer-interactions.md: Interactions of designer nodes: props._fx, data-pg-fx-* attributes, pg_fx.src.js (every effect), head style, fail-safe, twins, tests.
 - designer-interactive-blocks-hunt.md: Hunt of the designer's carousel, accordion, tabs, dropdown, offcanvas and modal (2026-12-13, PR #15337): fresh ids on copies, paired active state, delete repair, names
 - designer-layer-names.md: Rules for node customName (layer names) in designer blocks: one name per role, contextual generic names, no embedded numbers, no empty names.
@@ -791,6 +792,7 @@
 - designer-preview-overview.md: Start file for the designer-preview-* files: what the designer's Preview is, which file holds the menu, links, page scripts and each part of "Preview as"
 - designer-preview-page-scripts.md: Platform scripts a designer page gets from its markup (theme switcher, tooltips/popovers, scroller buttons) on the page and in the Preview; one Bootstrap bundle; Preview link guard and dark view.
 - designer-preview-play.md: Links in the designer's Preview (#1867): a page link plays the open tab of that name, unsaved too; others open the site in a new tab; the Hotspots toggle
+- designer-preview-stored-widget-for-content-roles.md: What the Preview endpoints (preview_widgets, preview_records, preview_record_open, widget_ghosts) take from a widget row by the caller's level; content roles draw the stored widget
 - designer-proposal-compare-card.md: Compare on an Assistant proposal card (#15380): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
 - designer-proposal-compare-channel.md: "Compare in the designer" on a proposal line in a Workspace channel (#15387): the link, the Studio opening on the card with Compare open, a page somebody else has open
 - designer-proposal-compare.md: An Assistant proposal compared in the Compare window as Now against After before Apply (start file): the parts and their PRs, the rules, the owner's decision, which file holds what, what was left out [decision: decisions-made-product-225.md]
@@ -1216,7 +1218,7 @@
 - responsive-images.md: Designer and widget images with srcset/sizes, AVIF/WebP <picture> on the Image element: which images, sizes rule, widget pass, variant swap, version stamp, e-mail strip (loading order: image-loading)
 - rich-text-profiles.md: pg_sanitize_rich_text() profiles: visitor (default, site output) drops class, layout styles and outside images and marks links ugc; staff keeps the shared allow-list; which callers pass staff. [decision: decisions-made-product-39.md]
 - search-index-item-parts.md: Parts inside a search index item (page render, events, classic records, a host's records): budget after each part, pause and resume, the part marker, what a tick that died keeps
-- search-index-panel-request.md: How update_search_index.php guards a panel request (POST with the form token, #5819) and closes the session before drawing pages (#5817)
+- search-index-panel-request.md: How update_search_index.php tells a background run from a web request, guards a web request (POST with the form token, #5819) and closes the session before drawing pages (#5817)
 - search-index-resumable-pass.md: update_search_index.php as a resumable pass (stages, cursor file, skip rule, run budgets, panel window requests, sweep against the pass start) and the hourly delta run between full passes
 - search-index-run-failures.md: How update_search_index.php survives a bad page, event, record or file (isolated render, old row kept) and reports failures and an early stop in the Site Log
 - search-results-catalog-detail-page.md: Search Results widget: a product is a result only when a page opens it (chosen, else a Catalog Detail page the visitor can open); the editor names a site without one (#2062, #4453)

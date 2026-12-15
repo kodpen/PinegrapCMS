@@ -48,6 +48,28 @@ function test_workspace_agent_card_usage_high()
 	pg_assert_false($drawn[0]['high']);
 	pg_assert_true($drawn[1]['high']);
 	pg_assert_same(90, $drawn[1]['percent']);
+
+	// A window whose reset time has come is used no more: its last percent
+	// marks nothing.
+	$reset = array(array('name' => 'five_hour', 'percent' => 95, 'resets_at' => $now - 60));
+	pg_assert_false(ws_agent_card_usage_high($reset, $now - 600, $now), 'a window past its reset time is not marked');
+	pg_assert_true(ws_agent_card_usage_high(array_merge($reset, array($windows[1])), $now - 600, $now), 'another window still at 90% is');
+	pg_assert_false(ws_agent_card_windows($reset, $now)[0]['high'], 'nor drawn as high on the card');
+	pg_assert_same(95, ws_agent_card_windows($reset, $now)[0]['percent'], 'the reported percent is still shown');
+	pg_assert_true(ws_agent_card_windows(array($windows[1]), $now)[0]['high']);
+
+	foreach (array(array('ws_agent_card', 'ws_agent_card_windows($windows, $now)'), array('ws_agents_settings_facts_html', 'ws_agent_card_windows(ws_agent_report_windows($agent[\'report_usage\'] ?? \'\'), $now)'), array('ws_channel_activity', 'ws_channel_activity_windows($agents, $now)')) as $call) {
+		pg_assert_contains($call[1], workspace_agent_card_test_source($call[0]), $call[0] . ' draws the windows at the time now');
+	}
+}
+
+// A function's source.
+function workspace_agent_card_test_source($function)
+{
+	$reflection = new ReflectionFunction($function);
+	$lines = file($reflection->getFileName());
+
+	return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 }
 
 function test_workspace_agent_request_counts_of()

@@ -65,3 +65,18 @@ function test_system_status_chip_with_rows_gates_repair_software()
 	pg_assert_contains('href="software_repair.php"', pg_system_status_chips($check, 0), 'an administrator off hosting gets the link');
 	pg_assert_false(strpos(pg_system_status_chips($check, 2), 'software_repair.php') !== false, 'a manager does not');
 }
+
+// The Backup Manager is the administrator's: the Last Backup chip, plain or
+// with rows, links it for an administrator only.
+function test_system_status_chip_gates_the_backup_manager()
+{
+	$plain = array(system_status_chip_links_check('Last Backup', 'fail', 'backups.php'));
+	$rows = array(system_status_chip_links_check('Last Backup', 'warn', 'backups.php', array(array('label' => 'Remote copy failed', 'state' => 'warn', 'when' => ''))));
+
+	foreach (array('plain' => $plain, 'with rows' => $rows) as $name => $check) {
+		pg_assert_contains('href="backups.php"', pg_system_status_chips($check, 0), $name . ': an administrator gets the link');
+		pg_assert_contains('href="backups.php"', pg_system_status_chips($check, '0'), $name . ': the role as the database gives it');
+		pg_assert_false(strpos(pg_system_status_chips($check, 1), 'backups.php') !== false, $name . ': a designer does not');
+		pg_assert_false(strpos(pg_system_status_chips($check, 2), 'backups.php') !== false, $name . ': a manager does not');
+	}
+}

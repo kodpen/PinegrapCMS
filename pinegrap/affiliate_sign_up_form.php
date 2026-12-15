@@ -57,7 +57,6 @@ if (!isset($_POST['submit'])) {
     $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
-    $current_email_address = $row['user_email'];
     $contact_id = $row['contact_id'];
     $existing_affiliate_approved = $row['affiliate_approved'];
     $existing_affiliate_code = $row['affiliate_code'];
@@ -325,16 +324,19 @@ if (!isset($_POST['submit'])) {
         pg_audience_door_join($contact_id, (int) AFFILIATE_CONTACT_GROUP_ID);
 
         // A pending reset or set password link went to the old address: a
-        // new address ends it, so the old mailbox cannot set the password.
-        $sql_clear_reset_link = ((string) $liveform->get_field_value('email_address') !== (string) $current_email_address) ? ', token = NULL, token_timestamp = 0' : '';
+        // new address ends it, so the old mailbox cannot set the password,
+        // and the new address is not proven yet. The fragment compares with
+        // the stored address, so it comes before user_email in the SET.
+        $sql_clear_reset_link = pg_user_reset_link_clear_sql((string) $liveform->get_field_value('email_address'));
 
         // update user
         $query = "UPDATE user
                  SET
+                    " . $sql_clear_reset_link . "
                     user_email = ?,
                     user_contact = ?,
                     user_user = ?,
-                    user_timestamp = UNIX_TIMESTAMP()" . $sql_clear_reset_link . "
+                    user_timestamp = UNIX_TIMESTAMP()
                  WHERE user_id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('email_address'), (string) $contact_id, (string) $user_id, (string) $user_id)) or output_error('Query failed.');
         

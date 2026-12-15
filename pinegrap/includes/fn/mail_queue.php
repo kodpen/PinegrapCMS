@@ -469,7 +469,8 @@ function pg_mail_source_kind(array $properties)
 // Sends a queued or failed message again (the Sends list's Retry). A message
 // being sent is left alone and a sent one is not sent again. While no
 // scheduled job works the queue, nothing would pick it up, so it is sent now
-// on its own. Returns 'queued', 'sent', 'unsent' or '' when no row changed.
+// on its own. Returns 'queued', '' when no row changed, or, for the send
+// made now, pg_mail_queue_retry_outcome().
 function pg_mail_queue_retry($id)
 {
     $id = (int) $id;
@@ -489,7 +490,31 @@ function pg_mail_queue_retry($id)
         return 'queued';
     }
 
-    return (pg_mail_queue_run(1, 20, $id)['sent'] > 0) ? 'sent' : 'unsent';
+    $sent = pg_mail_queue_run(1, 20, $id)['sent'];
+
+    return pg_mail_queue_retry_outcome($sent, (string) db_value("SELECT status FROM mail_outbox WHERE id = '" . $id . "'"));
+}
+
+// How a Retry sent at once ended, from the run's sent count and the row's
+// status after it: 'sent'; 'given_up' when the failure was permanent (the
+// queue tries it no more); 'blocked' when the send gate stopped every
+// recipient; otherwise 'unsent', a message that waits for its next try.
+// Pure.
+function pg_mail_queue_retry_outcome($sent, $status)
+{
+    if ((int) $sent > 0) {
+        return 'sent';
+    }
+
+    if ((string) $status === 'failed') {
+        return 'given_up';
+    }
+
+    if ((string) $status === 'suppressed') {
+        return 'blocked';
+    }
+
+    return 'unsent';
 }
 
 // The handlers a queued message may name in 'on_outcome': name =>

@@ -5088,6 +5088,17 @@ else {
 
 		}
 
+		// A username or e-mail address the user table cannot hold, or an address that is not one.
+		foreach (pg_install_admin_problems($liveform->get_field_value('admin_username'), $liveform->get_field_value('admin_email_address')) as $install_admin_field => $install_admin_problem) {
+
+			if ($liveform->check_field_error($install_admin_field) == false) {
+
+				$liveform->mark_error($install_admin_field, h($install_admin_problem));
+
+			}
+
+		}
+
 		// if there is not already an error for the admin e-mail address fields, check to see if admin e-mail address and confirm e-mail adress do not match
 		if (($liveform->check_field_error('admin_email_address') == false) && ($liveform->check_field_error('admin_confirm_email_address') == false)) {
 
@@ -5529,6 +5540,12 @@ else {
 		// the sign-in path reads those answers before it names a column.
 		if (function_exists('pg_schema_cache_clear')) {
 			pg_schema_cache_clear();
+		}
+
+		// The table sweep and the System Status checks cached for up to ten minutes are the
+		// replaced site's too, in its language: the new site's dashboard would show them.
+		if (function_exists('pg_db_forget_health_caches')) {
+			pg_db_forget_health_caches();
 		}
 
 		// If the MySQL server supports utf8mb4, then convert all tables that were
@@ -7746,15 +7763,46 @@ function output_install_lock_screen() {
 					&& isset($unlock_admin['user_id'])
 					&& pg_password_verify($unlock_admin['user_id'], $unlock_password, $unlock_admin['user_password'], pg_password_row_algo($unlock_admin))) {
 
-					clear_install_attempts();
+					// The lock keeps the control panel's sign-in rules: a disabled
+					// account is answered as a wrong password, and an account that
+					// owes a second step is handed to the panel's second-step screen,
+					// which signs it in and sends it back here. Every kept passkey
+					// counts, because this screen runs without init.php and cannot
+					// tell whether a ceremony runs on this host; mfa.php then offers
+					// what it can (a passkey or a recovery code).
+					$unlock_user_id = (int) $unlock_admin['user_id'];
 
-					set_install_unlocked($unlock_username);
+					$unlock_step = pg_mfa_install_unlock_step(
+						pg_user_id_is_disabled($unlock_user_id),
+						pg_mfa_enabled($unlock_user_id),
+						function_exists('pg_passkey_count') && (pg_passkey_count($unlock_user_id) > 0),
+						pg_mfa_install_factor_required());
 
-					log_activity(lang('unlocked the installation screen'), $unlock_username);
+					if ($unlock_step === 'open') {
 
-					header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/');
+						clear_install_attempts();
 
-					exit();
+						set_install_unlocked($unlock_username);
+
+						log_activity(lang('unlocked the installation screen'), $unlock_username);
+
+						header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/');
+
+						exit();
+
+					}
+
+					if ($unlock_step !== 'refuse') {
+
+						clear_install_attempts();
+
+						pg_mfa_pending_begin($unlock_user_id, $unlock_username, PATH . SOFTWARE_DIRECTORY . '/install/', false, $unlock_step, 'index.php');
+
+						header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/mfa.php');
+
+						exit();
+
+					}
 
 				}
 
@@ -7819,6 +7867,16 @@ function return_to_form()
 	if ($install_cli == true) {
 
 		install_cli_fail(is_object($liveform) ? array_merge($liveform->get_errors(), $liveform->get_notices()) : array());
+
+	}
+
+	// The screen posts the installation into its hidden frame with a progress id. A redirect
+	// there would load the installation screen in the frame, which the screen reads as a cut
+	// request ("Please check the server error log") while the reason, such as a config.php that
+	// cannot be written, is never shown. The answer is streamed instead, as below.
+	if (($install_streaming == false) && (headers_sent() == false) && (pg_install_posted_from_screen($_POST) == true)) {
+
+		start_install_stream();
 
 	}
 
@@ -7899,7 +7957,7 @@ function check_if_administrator_is_logged_in()
 
 				(user_role = '0')
 
-				AND (user_id = ?)",
+				AND (user_id = ?)" . pg_user_enabled_sql(),
 
 		array((string) (int) $_SESSION['sessionuserid'])) or exit(mysqli_error(db::$con));
 
@@ -7927,8 +7985,9 @@ function check_if_administrator_is_logged_in()
 	//             upgrade ran, but who had ticked "remember me".
 	//
 	// Both are checked the way that release checked them: bare MD5 against
-	// user_password, administrator role only. Refusing them locked 2026.4.3
-	// sites out of their own upgrade. Once config.version has caught up the
+	// user_password, administrator role only, enabled accounts with no second
+	// step set up (that account signs in on the lock below). Refusing them
+	// locked 2026.4.3 sites out of their own upgrade. Once config.version has caught up the
 	// bridge closes and this block is dead code; it can go when no supported
 	// site is below 2026.4.4.
 	if ((!isset($_SESSION['sessionuserid'])) && (install_bridge_open() == true)) {
@@ -7955,10 +8014,17 @@ function check_if_administrator_is_logged_in()
 				"SELECT user_id FROM user
 					WHERE (user_role = '0')
 						AND (user_username = '" . escape($legacy_pair[0]) . "')
-						AND (user_password = '" . escape($legacy_pair[1]) . "')
+						AND (user_password = '" . escape($legacy_pair[1]) . "')" . pg_user_enabled_sql() . "
 					LIMIT 1");
 
-			if ($legacy_admin_id) {
+			// The pair proves the password only: an account with a second step
+			// set up is left to the lock, which asks for it. Every kept passkey
+			// counts, as on the lock. Before the second-step tables exist both
+			// reads are false and the bridge opens as before.
+			if ($legacy_admin_id
+				&& pg_mfa_install_bridge_opens(
+					pg_mfa_enabled((int) $legacy_admin_id),
+					function_exists('pg_passkey_count') && (pg_passkey_count((int) $legacy_admin_id) > 0))) {
 
 				return true;
 

@@ -633,3 +633,59 @@ function test_signin_remembers_only_with_remember_me_on()
 	pg_assert_true(strpos($cb, 'pg_device_limit_gate($user_id, $username, $send_to, $remember)') !== false, 'the device limit carries the flag');
 	pg_assert_true(preg_match('/if \(REMEMBER_ME == TRUE\) \{\s*setcookie\(\'software\[remember_me\]\', \'true\'/', $cb) === 1, 'the remember-me box cookie only while the setting is on');
 }
+
+// What tying a provider identity to an existing account by its address does
+// to the account (user.user_email_verified_at: 0 not proven, 1 counted at the
+// upgrade, a later time proven then; null while the column is not there yet).
+// A member whose address was not proven loses the password, the pending link
+// and its other sign-ins; staff keep them; both are stamped as proven. An
+// address proven before ties as it did.
+function test_signin_address_tie_plan()
+{
+	$close = array('close' => true, 'stamp' => true);
+	$stamp = array('close' => false, 'stamp' => true);
+	$none = array('close' => false, 'stamp' => false);
+
+	pg_assert_same($close, pg_signin_address_tie_plan(0, 3), 'member, not proven');
+	pg_assert_same($close, pg_signin_address_tie_plan(1, 3), 'member, counted at the upgrade');
+	pg_assert_same($close, pg_signin_address_tie_plan('1', '3'), 'values as the database gives them');
+	pg_assert_same($close, pg_signin_address_tie_plan(0, null), 'an account without a role is no staff');
+	pg_assert_same($stamp, pg_signin_address_tie_plan(0, 2), 'Manager');
+	pg_assert_same($stamp, pg_signin_address_tie_plan(1, 1), 'Designer');
+	pg_assert_same($stamp, pg_signin_address_tie_plan('0', '0'), 'Administrator');
+	pg_assert_same($none, pg_signin_address_tie_plan(1765800000, 3), 'member, proven before');
+	pg_assert_same($none, pg_signin_address_tie_plan(1765800000, 0), 'staff, proven before');
+	pg_assert_same(array('close' => true, 'stamp' => false), pg_signin_address_tie_plan(null, 3), 'no column yet: closed, nothing written');
+	pg_assert_same($none, pg_signin_address_tie_plan(null, 1), 'no column yet, staff');
+}
+
+// The tie by address carries the plan out before anything else, and an
+// account opened by the sign-in starts proven.
+function test_signin_address_tie_applies_plan()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+	$start = strpos($source, "\nfunction pg_signin_match_user(");
+	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($source, $start, $end - $start);
+
+	pg_assert_true(strpos($body, 'pg_signin_address_tie_apply($match_id, $identity)') !== false, 'the address tie applies the plan');
+	pg_assert_true(strpos($body, 'pg_signin_address_tie_apply') > strpos($body, 'pg_signin_identity_add($match_id'), 'only once the identity is tied');
+
+	$start = strpos($source, "\nfunction pg_signin_address_tie_apply(");
+	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($source, $start, $end - $start);
+
+	pg_assert_true(strpos($body, 'pg_auth_token_revoke_user($user_id)') !== false, 'other sign-ins end');
+	pg_assert_true(strpos($body, 'user_password_algo = 3') !== false, 'the password is removed as for an account the sign-in opens');
+	pg_assert_true(strpos($body, 'token = NULL, token_timestamp = 0') !== false, 'the pending link ends');
+
+	$start = strpos($source, "\nfunction pg_signin_create_member(");
+	$end = ($start === false) ? false : strpos($source, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($source, $start, $end - $start);
+
+	pg_assert_true(strpos($body, 'pg_user_email_verified_stamp($user_id)') !== false, 'an opened account starts proven');
+
+	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	pg_assert_true(strpos($cb, 'pg_signin_address_tie_notice(') !== false, 'the sign-in says it once');
+	pg_assert_true(strpos($cb, 'pg_signin_address_tie_notice(') < strpos($cb, 'pg_mfa_gate('), 'before the second step, so it survives it');
+}

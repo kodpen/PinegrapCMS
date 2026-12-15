@@ -105,11 +105,17 @@ function api_auth_login($params) {
 
 	pg_login_throttle_pass($username);
 
-	// An account with a second step gives the code from its authenticator
-	// app (or a recovery code) in otp. The password was right, so a missing
+	// An account with an authenticator key gives the code from its app (or a
+	// recovery code) in otp. The password was right, so a missing
 	// or wrong code is not counted as a failed password; codes have their
 	// own allowance (pg_mfa_attempt_blocked(), shared with mfa.php).
-	if (pg_mfa_enabled((int)$user_id)) {
+	$second_step = pg_mfa_device_step(
+		pg_mfa_enabled((int)$user_id),
+		pg_mfa_has_passkey((int)$user_id),
+		pg_mfa_required_for_user((int)$user_id)
+	);
+
+	if ($second_step === 'otp') {
 
 		$otp = isset($params['otp']) ? trim((string)$params['otp']) : '';
 
@@ -137,7 +143,17 @@ function api_auth_login($params) {
 
 		pg_mfa_attempt_clear((int)$user_id);
 
-	} elseif (pg_mfa_required_for_user((int)$user_id)) {
+	} elseif ($second_step === 'unsupported') {
+
+		// The account's only second step is a passkey, which a device cannot
+		// present here. Signing in with the password alone would skip it, so
+		// the device is pointed at the site: an authenticator app added there
+		// works here, and Pair a device signs the device in without a password.
+		log_activity(lang('access denied from a device (two-step verification by passkey only)'), $username);
+
+		api_fail(403, 'mfa_unsupported', lang('This account\'s two-step verification uses a passkey, which cannot be used from a device. Add an authenticator app on the website, or use Pair a device there.'));
+
+	} elseif ($second_step === 'setup') {
 
 		// The site requires a second step for this role and the account has
 		// none yet. On the website the person is held at the setup screen

@@ -595,6 +595,71 @@ function pg_order_view_owner_matches($order_user_id, $user_id)
 }
 
 /**
+ * The liveform that carries the order history's Reorder and Retrieve notice
+ * to the retrieve order next page: the form that page prints its notices
+ * from. A classic shopping cart or express order page is known by its type;
+ * a page drawn in the visual designer keeps its own type and prints the
+ * notices of the cart or express order widget it places (the first of the
+ * two in tree order). '' when the page prints neither form. Pure.
+ *
+ * @param mixed $page_type    page.page_type, null when the page was not found
+ * @param mixed $widget_kinds the page's system widget kinds, in tree order
+ * @return string 'shopping_cart', 'express_order' or ''
+ */
+function pg_order_history_notice_form($page_type, $widget_kinds)
+{
+    if ($page_type === 'shopping cart') {
+        return 'shopping_cart';
+    }
+
+    if ($page_type === 'express order') {
+        return 'express_order';
+    }
+
+    if (!is_array($widget_kinds)) {
+        return '';
+    }
+
+    foreach ($widget_kinds as $kind) {
+        if (($kind === 'shopping_cart') || ($kind === 'express_order')) {
+            return $kind;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * pg_order_history_notice_form() for a page id: reads the page's type and
+ * the system widgets placed on it.
+ *
+ * @param mixed $page_id
+ * @return string 'shopping_cart', 'express_order' or ''
+ */
+function pg_order_history_next_page_form($page_id)
+{
+    $page_id = is_scalar($page_id) ? (int) $page_id : 0;
+
+    if ($page_id <= 0) {
+        return '';
+    }
+
+    $result = db_q("SELECT page_type FROM page WHERE page_id = ?", array((string) $page_id));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+    $page_type = is_array($row) ? (string) $row['page_type'] : null;
+
+    $kinds = array();
+
+    if (($page_type !== null) && function_exists('pg_sw_page_widgets')) {
+        foreach (pg_sw_page_widgets($page_id) as $widget) {
+            $kinds[] = pg_sw_widget_kind($widget['cfg']);
+        }
+    }
+
+    return pg_order_history_notice_form($page_type, $kinds);
+}
+
+/**
  * The Restore Order button of the order screen's save bar: only for a
  * cancelled order, whether or not the order has a shipping address. Its
  * confirm names the units the restore takes from the stock again.

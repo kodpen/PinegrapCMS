@@ -12,6 +12,9 @@ description: Single source for ERP due dates and aging (includes/erp/aging.php):
 - Readers of these functions: report `erp_aging.php` (`?csv=1` same table, no log; `erp_aging_csv()` passes the account title through `pg_csv_formula_guard()`, never the amounts), list badges, filters `?filter=overdue|due_week|open` plus `direction` / `account_id` / `bucket` / `as_of`, and dashboard cards.
 - The report reads only `due_date`.
 
+## Why is an invoice that reads paid still in today's aging?
+- A settlement dated after the as-of date (a cheque receipt keeps its own date, `erp-till-future-date.md`) already counts in `paid_total` and `status`, but not in the as-of sums. `erp_aging_where_sql()` narrows a today-or-later scan to open status OR a settlement dated after the as-of date; a past date is not narrowed. Before this, such an invoice vanished from today's aging. Test: `tests/erp_aging_future_settlement_test.php`.
+
 ## How is the due date defaulted? (4.53)
 - Sources: `erp_accounts.payment_days` and `config.erp_default_due_days` / `ERP_DEFAULT_DUE_DAYS`.
 - One helper, `erp_account_due_date($account_id, $issue_date)` (`accounts.php`): account > store > invoice date.

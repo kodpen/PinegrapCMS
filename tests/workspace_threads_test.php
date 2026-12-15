@@ -76,3 +76,33 @@ function test_ws_threads_leave_line_names_the_discussion()
 	pg_assert_true(strpos($source, "'{var:1} left the discussion'") !== false, 'a person leaving a discussion is told as leaving the discussion');
 	pg_assert_true(strpos($source, "['closed_at']") !== false, 'a concluded discussion takes no line');
 }
+
+// A discussion its last person leaves is concluded, whichever door they
+// left by: the discussion's own Leave and the channel's member removal
+// (DELETE /workspace/channels/{id}/members/{user_id}, which a discussion's
+// id reaches too) both go through ws_channel_leave(). Before, only
+// ws_thread_leave() concluded it; the other door archived the discussion
+// open, so it was never purged.
+function test_ws_threads_last_one_out_concludes_by_every_door()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+
+	pg_assert_true(ws_thread_left_concludes(0, 0), 'open, nobody left: concluded');
+	pg_assert_same(false, ws_thread_left_concludes(0, 1), 'somebody still in it: it stays open');
+	pg_assert_same(false, ws_thread_left_concludes(1700000000, 0), 'concluded already: written once');
+
+	$leave = ws_threads_test_source('ws_channel_leave');
+
+	pg_assert_true(strpos($leave, 'ws_thread_conclude_left(') !== false, 'leaving any discussion concludes it when nobody is left');
+
+	$conclude = ws_threads_test_source('ws_thread_conclude_left');
+
+	pg_assert_true(strpos($conclude, 'ws_thread_left_concludes(') !== false, 'the decision is the pure one');
+	pg_assert_true(strpos($conclude, 'purge_at') !== false && strpos($conclude, 'closed_at = 0') !== false, 'it sets the purge, once');
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$start = strpos($api, 'function ws_api_channel_members_remove(');
+	$end = ($start === false) ? false : strpos($api, "\n}\n", $start);
+
+	pg_assert_true(($start !== false) && ($end !== false), 'the API member removal is found');
+	pg_assert_true(strpos(substr($api, $start, $end - $start), 'ws_channel_leave(') !== false, 'the API member removal goes through ws_channel_leave()');
+}

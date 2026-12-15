@@ -121,6 +121,24 @@ function test_workspace_agent_page_routes()
 	pg_assert_true(in_array('workspace.channels.pages.create', array_column(ws_api_routes(), 'id'), true), 'merged into the workspace routes');
 }
 
+// The page a canvas carries beside its drawing is read and written by the
+// message's page address too, as the frame, the card and GET
+// /workspace/canvases/{id} take it: the message's own file is the drawing.
+function test_workspace_agent_page_routes_read_a_canvas_page_part()
+{
+	$source = function ($function) {
+		$reflection = new ReflectionFunction($function);
+		$lines = file($reflection->getFileName());
+
+		return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	};
+
+	pg_assert_true(function_exists('ws_api_page_message'), 'one reader of the page part');
+	pg_assert_contains("ws_canvas_part_message(\$message, 'page')", $source('ws_api_page_message'));
+	pg_assert_contains('ws_api_page_message(ws_api_message_or_404($viewer, $params[\'id\']))', $source('ws_api_page_get'));
+	pg_assert_contains('ws_api_page_message(ws_api_message_or_404($viewer, $params[\'id\']))', $source('ws_api_page_edit'));
+}
+
 function test_workspace_agent_page_html_is_never_an_upload()
 {
 	// The mark of a page rests on this: a person cannot post an .html file.

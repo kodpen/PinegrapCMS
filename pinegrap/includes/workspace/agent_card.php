@@ -80,9 +80,24 @@ function ws_agent_card_state_words($state)
 }
 
 /**
+ * Whether a reported window counts as at WS_AGENT_USAGE_HIGH or more: its
+ * percent is, and its reset time has not come (a window that started again
+ * is used no more). $now 0 leaves the reset time out. Pure.
+ *
+ * @param array $window name, percent, resets_at
+ * @param int   $now
+ * @return bool
+ */
+function ws_agent_card_window_high($window, $now)
+{
+    return ((int) ($window['percent'] ?? 0) >= WS_AGENT_USAGE_HIGH)
+        && (((int) $now <= 0) || ((int) ($window['resets_at'] ?? 0) > (int) $now));
+}
+
+/**
  * Whether the agent's last report has a window at WS_AGENT_USAGE_HIGH or
- * more. A stale report (WS_AGENT_REPORT_STALE_AFTER) or none gives no mark.
- * Pure.
+ * more whose reset time has not come. A stale report
+ * (WS_AGENT_REPORT_STALE_AFTER) or none gives no mark. Pure.
  *
  * @param array[] $windows   ws_agent_report_windows()
  * @param int     $report_at ws_agents.report_at
@@ -96,7 +111,7 @@ function ws_agent_card_usage_high($windows, $report_at, $now)
     }
 
     foreach ((array) $windows as $window) {
-        if ((int) ($window['percent'] ?? 0) >= WS_AGENT_USAGE_HIGH) {
+        if (ws_agent_card_window_high($window, $now)) {
             return true;
         }
     }
@@ -106,12 +121,14 @@ function ws_agent_card_usage_high($windows, $report_at, $now)
 
 /**
  * The windows of a report as the card draws them: label, percent, reset
- * time in words, and the mark. Pure but for lang() and date().
+ * time in words, and the mark (ws_agent_card_window_high()). Pure but for
+ * lang() and date().
  *
  * @param array[] $windows ws_agent_report_windows()
+ * @param int     $now     0 leaves the reset time out of the mark
  * @return array[] name, label, percent, resets_at, resets, high
  */
-function ws_agent_card_windows($windows)
+function ws_agent_card_windows($windows, $now = 0)
 {
     $labels = ws_agent_report_window_labels();
     $out = array();
@@ -123,7 +140,7 @@ function ws_agent_card_windows($windows)
             'percent'   => (int) $window['percent'],
             'resets_at' => (int) $window['resets_at'],
             'resets'    => lang(array('string' => 'resets {var:1}', 'vars' => date('d.m H:i', (int) $window['resets_at']))),
-            'high'      => ((int) $window['percent'] >= WS_AGENT_USAGE_HIGH),
+            'high'      => ws_agent_card_window_high($window, $now),
         );
     }
 
@@ -356,7 +373,7 @@ function ws_agent_card($viewer, $channel, $agent_id, $now)
         'seen'         => $member['seen'],
         'seen_state'   => $member['seen_state'],
         'model'        => $reported ? (string) ($agent['report_model'] ?? '') : '',
-        'windows'      => ws_agent_card_windows($windows),
+        'windows'      => ws_agent_card_windows($windows, $now),
         // The reported context: used, size, percent and its words; null
         // when the last report names none.
         'context'      => $reported ? ws_agent_report_context($agent) : null,

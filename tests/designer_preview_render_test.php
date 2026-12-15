@@ -227,7 +227,8 @@ function test_preview_render_wiring()
 	pg_assert_contains('pg_designer_page_access(', $case, 'a hidden page filters as unsaved');
 	pg_assert_contains('pg_preview_as_record_search(', $case);
 	pg_assert_contains('$user', $case, 'the search is the operator\'s');
-	$wcase = substr($panel, (int) strpos($panel, "case 'preview_widgets':"), 1800);
+	$wstart = (int) strpos($panel, "case 'preview_widgets':");
+	$wcase  = substr($panel, $wstart, (int) strpos($panel, 'break;', $wstart) - $wstart);
 	pg_assert_contains("'preview_as'", $wcase, 'the Preview takes the choice');
 	pg_assert_contains("'setups'", $wcase, 'and says what it drew');
 }

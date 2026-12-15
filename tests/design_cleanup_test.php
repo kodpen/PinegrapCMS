@@ -126,6 +126,16 @@ function test_design_cleanup_framework_and_state_classes_are_never_listed()
 	pg_assert_same(array('.lonely'), _dc_test_selectors($found['rows']), 'only the design\'s own unused class');
 }
 
+function test_design_cleanup_classes_the_site_draws_are_never_listed()
+{
+	// The site's renderers draw the classic software_* classes themselves
+	// (a sale price, a badge, a form's buttons): no tree or markup names them.
+	$state = pg_cleanup_state();
+	$css = ".software_discounted_price { color: red; }\n.software_badge { a: b; }\n.my_software_x { a: b; }";
+	$found = pg_cleanup_unused_rules($css, $state);
+	pg_assert_same(array('.my_software_x'), _dc_test_selectors($found['rows']), 'a class the site draws is never unused');
+}
+
 function test_design_cleanup_rules_matched_against_the_classes()
 {
 	$state = pg_cleanup_state();

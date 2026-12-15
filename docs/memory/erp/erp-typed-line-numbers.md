@@ -16,7 +16,7 @@ description: How the document editors refuse a signed or lettered quantity or ra
   keeps the sign and is refused as negative.
 
 ## What caps a line amount?
-- `ERP_MAX_LINE_AMOUNT` (10^15 kurus) and `ERP_MAX_QUANTITY` (10^12),
+- `ERP_MAX_LINE_AMOUNT` (10^15 kurus) and `ERP_MAX_QUANTITY` (10^11, so a quantity stays within its DECIMAL(15,4) column),
   checked by `erp_line_amount_fits()` in `erp_manual_lines_build()` before
   anything is multiplied: "Line N: the amount is too large." on the unit
   price box (quantity box when the quantity alone is past its cap).
@@ -26,3 +26,6 @@ description: How the document editors refuse a signed or lettered quantity or ra
   purchase orders all build lines there.
 - The posted unit price is clamped to ten times the cap before its `(int)`
   cast, so a price past PHP_INT_MAX does not warn either.
+
+## Why is the quantity cap 10^11 and not 10^12?
+- The `quantity` columns (`erp_invoice_items`, `erp_waybill_items`, `erp_stock_moves`) are `DECIMAL(15,4)`: at most 99,999,999,999.9999. With 10^12, 5e11 pieces at one kurus passed the check, was clipped when stored (sql_mode ''), and the issued invoice, priced again from the stored line, came to another total. The check runs on the quantity already rounded to four places (`erp_quantity_round()`), so 99,999,999,999.99995 is refused too.

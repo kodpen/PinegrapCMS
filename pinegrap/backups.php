@@ -10,7 +10,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 $user = validate_user();
-validate_area_access($user, 'manager');
+validate_area_access($user, 'administrator');
 
 include_once('liveform.class.php');
 $liveform = new liveform('backups');

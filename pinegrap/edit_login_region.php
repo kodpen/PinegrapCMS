@@ -23,15 +23,17 @@ validate_area_access($user, 'designer');
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_login_region_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_login_region_id) ? (int) $requested_login_region_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM login_regions WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/login_region_form.php');
-$liveform = new liveform('edit_login_region', $_REQUEST['id']);
+$liveform = new liveform('edit_login_region', $id);
 
 if (!$_POST) {
     // get login name, header and footer information to use for later
@@ -48,7 +50,7 @@ if (!$_POST) {
         FROM login_regions
         LEFT JOIN user ON login_regions.last_modified_user_id = user.user_id
         WHERE login_regions.id = ?";
-    $result = db_q($query, array((string) $_REQUEST['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     // If the login region does not exist, then output error.
@@ -57,7 +59,7 @@ if (!$_POST) {
     }
 
     // if edit login region screen has not been submitted already, pre-populate fields with data
-    if (isset($_SESSION['software']['liveforms']['edit_login_region'][$_GET['id']]) == false) {
+    if (isset($_SESSION['software']['liveforms']['edit_login_region'][$id]) == false) {
         // Assign the values to the fields.
         $liveform->assign_field_value('name', $row['name']);
         $liveform->assign_field_value('not_logged_in_header', $row['not_logged_in_header']);
@@ -90,7 +92,7 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
                 <form name="form" action="edit_login_region.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_login_region_form_layout(
                         pg_login_region_form_card($liveform)
                         . pg_login_region_form_status($liveform, false, pg_login_region_form_status_row(lang('Last Modified'), $last_modified)),
@@ -137,11 +139,11 @@ if (!$_POST) {
     } else {
         $liveform->add_fields_to_session();
         
-        pg_login_region_form_validate_name($liveform, (string) ($_POST['id'] ?? ''));
+        pg_login_region_form_validate_name($liveform, (string) $id);
         
         // if there is an error, forward user back to edit login region screen
         if ($liveform->check_form_errors() == true) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_login_region.php?id=' . $_POST['id']);
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_login_region.php?id=' . $id);
             exit();
         }
         
@@ -157,7 +159,7 @@ if (!$_POST) {
                 last_modified_user_id = ?,
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";
-        $result = db_q($query, array_merge(pg_login_region_form_values($liveform), array((string) $user['id'], (string) ($_POST['id'] ?? '')))) or output_error('Query failed');
+        $result = db_q($query, array_merge(pg_login_region_form_values($liveform), array((string) $user['id'], (string) $id))) or output_error('Query failed');
 
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('login region'), $_POST['name']) )), $_SESSION['sessionusername']);
      

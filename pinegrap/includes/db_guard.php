@@ -1077,12 +1077,12 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     /**
      * Match an address against one mirrored pattern.
      *
-     * Deliberately a reduced copy of waf_ip_matches(): exact match and CIDR
-     * only. The legacy asterisk form is not handled here, because this runs
-     * before waf.php is loaded and duplicating the whole matcher would create
-     * two implementations of one security decision that could drift apart.
-     * Patterns this cannot read are simply skipped - the firewall still
-     * enforces them a moment later, once the database is reachable.
+     * A reduced copy of waf_ip_matches(), which this file cannot load: an
+     * exact address, CIDR and the legacy IPv4 wildcard (1.2.3.*). The
+     * wildcard has to be read here too: an allow line the shield skipped
+     * left a visitor the firewall lets in (an allowed 203.0.113.* inside a
+     * blocked 203.0.0.0/16) turned away before the firewall was asked.
+     * tests/waf_ip_match_test.php runs both matchers on the same cases.
      */
     function waf_ip_matches_simple($ip, $pattern)
     {
@@ -1109,6 +1109,29 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         }
 
         $ip_bin = ((strlen($ip_raw) === 16) && (substr($ip_raw, 0, 12) === $mapped)) ? substr($ip_raw, 12) : $ip_raw;
+
+        // The legacy IPv4 wildcard, read as waf_ip_matches() reads it: part by
+        // part, and an all-wildcard pattern covers IPv6 as well.
+        if ((strpos($pattern, '*') !== false) && (strpos($pattern, '/') === false)) {
+            if (strlen($ip_bin) !== 4) {
+                return (bool) preg_match('/^\*(\.\*){0,3}$/', $pattern);
+            }
+
+            $ip_parts = explode('.', (string) inet_ntop($ip_bin));
+            $pattern_parts = explode('.', $pattern);
+
+            if (count($pattern_parts) !== 4) {
+                return false;
+            }
+
+            for ($i = 0; $i < 4; $i++) {
+                if (($pattern_parts[$i] !== '*') && ($pattern_parts[$i] !== $ip_parts[$i])) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         if (strpos($pattern, '/') === false) {
             $pattern_bin = @inet_pton($pattern);

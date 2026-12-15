@@ -164,6 +164,17 @@ function test_maintenance_scan_data_temp_alone_gives_no_line()
 	pg_assert_same(array('pi.php', 'settings.php'), $lines[0]['items'], 'its items, data/temp left out');
 }
 
+function test_maintenance_scan_php_error_log_alone_gives_no_line()
+{
+	// PHP writes error_log beside the script again at its next warning: it
+	// is a log, not a retired release file.
+	pg_assert_same(array(), maintenance_scan_test_merge(array(), array(), array('error_log', 'install/error_log', '../error_log')), 'an error_log is never a problem');
+
+	$lines = maintenance_scan_test_merge(array(), array(), array('error_log', 'pi.php'));
+	pg_assert_same(array('pi.php'), $lines[0]['items'], 'a retired file still makes the line, the log left out');
+	pg_assert_contains('1', $lines[0]['title'], 'counted without the log');
+}
+
 function test_maintenance_scan_quarantined_or_ignored_finding_gives_no_line()
 {
 	$lines = maintenance_scan_test_merge(array(), array(), array(), array(

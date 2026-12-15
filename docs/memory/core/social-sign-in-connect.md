@@ -10,7 +10,7 @@ description: Connecting Google, Microsoft or Apple to an account that is already
 ## How does the flow work?
 - One "Connect with {provider}" button per provider that is on, complete and not yet connected (`pg_signin_connect_buttons()`, the sign-in button markup, left-aligned). The link is `signin.php?provider=…&connect=<token>&send_to=<page>` (`&from=panel` on the panel screen).
 - The token is per session (`pg_signin_connect_token()`), not the CSRF token. No schema change: the intent travels in the session's pending sign-in (`connect_user`, `panel`), so the provider's return address stays the same.
-- On return, `pg_signin_connect_finish()` replaces matching/opening/signing in. The block list still applies. Success goes back to `send_to`; the account pages get a notice in the `my_account_profile` messages (the system profile screen prints notices now, not only errors); the panel shows the new "Connected · address" row.
+- On return, `pg_signin_connect_finish()` replaces matching/opening/signing in. The block list still applies. A new connection whose verified provider address is the account's own stamps `user_email_verified_at` with the time; nothing else changes ([[account-email-proven]]). Success goes back to `send_to`; the account pages get a notice in the `my_account_profile` messages (the system profile screen prints notices now, not only errors); the panel shows the new "Connected · address" row.
 
 ## What is refused, and where?
 - Start (`pg_signin_connect_problem()`): nobody signed in; an operator signed in as the person (`logged_in_as_different_user`: the provider account would be the operator's, a lasting way into the person's account); a token not from this session; a provider already connected (disconnect first).

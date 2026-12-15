@@ -58,7 +58,7 @@ function test_calendar_form_name_check_skips_own_row_on_edit()
 
 function test_calendar_form_screens_use_shared_form()
 {
-	foreach (array('add_calendar.php' => 'null', 'edit_calendar.php' => "(\$_POST['id'] ?? '')") as $file => $id) {
+	foreach (array('add_calendar.php' => 'null', 'edit_calendar.php' => '$id') as $file => $id) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/calendar_form.php', $source, $file . ' loads the form');

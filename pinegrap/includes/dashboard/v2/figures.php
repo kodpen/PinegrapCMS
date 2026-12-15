@@ -32,7 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
  */
 function pg_dashboard_v2_figure_gates()
 {
-    return array_merge(pg_dashboard_v2_gates(), array('forms', 'waf', 'flow_runs', 'manager_area', 'blog_form'));
+    return array_merge(pg_dashboard_v2_gates(), array('forms', 'waf', 'flow_runs', 'manager_area', 'backups', 'blog_form'));
 }
 
 /**
@@ -45,6 +45,8 @@ function pg_dashboard_v2_figure_gates()
  *               every run of the site); the card gate flows is that screen's
  *               own gate alone.
  * manager_area: the screens validate_area_access($user, 'manager') lets in.
+ * backups:      the Backup Manager's reach, the Administrator only
+ *               (pg_backup_role_allowed()).
  * blog_form:    the site has a blog form and the person may open it on the
  *               Add Submitted Form screen (pg_blog_form_allowed()).
  *
@@ -65,6 +67,8 @@ function pg_dashboard_v2_figure_gate($gate, $user)
             return ($role < 3) && pg_dashboard_v2_gate('flows', $user);
         case 'manager_area':
             return $role < 3;
+        case 'backups':
+            return pg_backup_role_allowed($role);
         case 'blog_form':
             return pg_blog_form_allowed($user);
     }
@@ -694,7 +698,7 @@ function pg_dashboard_v2_shortcuts()
         'add_user'        => $s(lang('Add user'), 'bi-person-plus', 'add_user.php', 'manager_area'),
         'start_flow'      => $s(lang('Start flow'), 'bi-diagram-3', 'workspace_flows.php', 'flows'),
         'get_report'      => $s(lang('Get report'), 'bi-file-earmark-bar-graph', 'view_visitor_reports.php', 'visitors'),
-        'back_up'         => $s(lang('Back up'), 'bi-cloud-arrow-up', 'backups.php', 'manager_area'),
+        'back_up'         => $s(lang('Back up'), 'bi-cloud-arrow-up', 'backups.php', 'backups'),
         'visual_editor'   => $s(lang('Page Design Studio'), 'bi-palette', 'view_system_styles.php', 'designer'),
         'forms'           => $s(lang('Forms'), 'bi-ui-checks', 'view_submitted_forms.php', 'forms', 'forms'),
         'orders'          => $s(lang('Orders'), 'bi-cart4', 'view_orders.php', 'shop', 'orders'),

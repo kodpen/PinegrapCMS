@@ -424,9 +424,11 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
         'currency'          => pg_payment_paytr_currency($settings['currency']),
         'test_mode'         => $settings['test_mode'],
         'debug_on'          => '0',
-        'user_name'         => substr(trim($value('billing_first_name') . ' ' . $value('billing_last_name')), 0, 60),
-        'user_address'      => substr(trim($value('billing_address_1') . ' ' . $value('billing_address_2') . ' ' . $value('billing_city') . ' ' . $value('billing_state') . ' ' . $value('billing_country')), 0, 400),
-        'user_phone'        => substr($value('billing_phone_number'), 0, 20),
+        // PayTR's limits count letters: cut in bytes, a Turkish letter at
+        // the limit was split and the text was no longer UTF-8.
+        'user_name'         => mb_substr(trim($value('billing_first_name') . ' ' . $value('billing_last_name')), 0, 60, 'UTF-8'),
+        'user_address'      => mb_substr(trim($value('billing_address_1') . ' ' . $value('billing_address_2') . ' ' . $value('billing_city') . ' ' . $value('billing_state') . ' ' . $value('billing_country')), 0, 400, 'UTF-8'),
+        'user_phone'        => mb_substr($value('billing_phone_number'), 0, 20, 'UTF-8'),
         'merchant_ok_url'   => $settings['ok_url'],
         'merchant_fail_url' => $settings['fail_url'],
         'timeout_limit'     => '30',
@@ -601,6 +603,10 @@ function pg_payment_paytr_notify_with($body, $settings)
     // the installment difference when the PayTR Merchant Panel bills it to
     // the customer.
     $installments = pg_payment_paytr_installment_count($post);
+    // Every attempt has its own merchant_oid and the order keeps only the
+    // last one: the visitor who opened the frame twice may pay in the first.
+    // The order the oid was made for lets the callback find it then.
+    $raw['attempt_order_id'] = (int) substr($oid, 2, strpos($oid, 'T') - 2);
 
     return array(
         'success'         => true,

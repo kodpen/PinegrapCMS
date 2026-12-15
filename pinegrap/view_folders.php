@@ -148,6 +148,19 @@ $initial_folder_id = isset($_GET['folder']) ? (int) $_GET['folder'] : 0;
 // ?file=N chooses that file once its folder is listed (Show in File
 // Manager on a product's picture).
 $initial_file_id = isset($_GET['file']) ? (int) $_GET['file'] : 0;
+
+// A file named without a folder or a view (?file=N&window=1, the links to a
+// file's window): the listing opens on the folder the file is in, when the
+// person may edit there. Otherwise it opens where it would anyway, and the
+// window's own refusal says why the file does not open.
+if (($explorer_area != 'catalog') && ($initial_file_id > 0) && ($initial_folder_id == 0) && !isset($_GET['view'])) {
+    $initial_file_folder = (int) db_value("SELECT folder FROM files WHERE id = '" . e($initial_file_id) . "'");
+
+    if (($initial_file_folder > 0) && check_edit_access($initial_file_folder)) {
+        $initial_folder_id = $initial_file_folder;
+    }
+}
+
 $initial_group_id = isset($_GET['group']) ? (int) $_GET['group'] : 0;
 $initial_mode = 'browse';
 
@@ -209,6 +222,9 @@ if ($explorer_area != 'catalog') {
         $initial_action = 'upload';
     } elseif (isset($_GET['create']) && ($_GET['create'] == 'file')) {
         $initial_action = 'create_file';
+    } elseif (($initial_file_id > 0) && isset($_GET['window']) && ($_GET['window'] == '1')) {
+        // ?file=N&window=1: arrive with the file's window open.
+        $initial_action = 'file_window';
     }
 }
 
@@ -320,6 +336,7 @@ $explorer_lang = array(
     'file_read_only' => lang('Shown for reference only. This file cannot be edited here.'),
     'syntax_error' => lang('Syntax error'),
     'save_copy_as' => lang('Save a copy as {var:1}'),
+    'svg_convert_failed' => lang('SVG could not be rendered for conversion. Make sure the SVG file is valid.'),
     'home_page' => lang('Homepage'),
     'draft' => lang('Draft'),
     'draft_hint' => lang('Draft: not on the site. Visitors cannot open it.'),
@@ -2064,6 +2081,31 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             <div class="switch"><input class="" type="checkbox" id="file_edit_design" /></div>
                             <label class="" for="file_edit_design"><?php echo lang('Design File'); ?></label>
                             <div class="form-text"><?php echo lang('Mark it as a design file managed by site designers'); ?></div>
+                        </div>
+                    </div>
+                    <!-- An SVG on the disk only: Save draws it onto a canvas
+                         and sends the picture (saveFileEditor()); the switch
+                         opens the format and the copy switch. -->
+                    <div class="col-12 d-none" id="file_edit_svg_convert_wrap">
+                        <div class="form-field">
+                            <div class="switch"><input class="" type="checkbox" id="file_edit_svg_convert" aria-controls="file_edit_svg_convert_options" /></div>
+                            <label class="" for="file_edit_svg_convert"><?php echo lang('Convert this SVG to PNG, JPEG or WebP'); ?></label>
+                        </div>
+                        <div class="row g-3 mt-0 d-none" id="file_edit_svg_convert_options">
+                            <div class="col-auto">
+                                <label class="form-label" for="file_edit_svg_convert_format"><?php echo lang('Format'); ?></label>
+                                <select class="form-control" id="file_edit_svg_convert_format">
+                                    <option value="png">PNG</option>
+                                    <option value="jpeg">JPEG</option>
+                                    <option value="webp">WebP</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-field">
+                                    <div class="switch"><input class="" type="checkbox" id="file_edit_svg_convert_copy" checked /></div>
+                                    <label class="" for="file_edit_svg_convert_copy"><?php echo lang('Create a copy instead of replacing the original'); ?></label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -15966,12 +16008,23 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // is still one click away.
         if (!item.can_edit) { window.open(item.url, '_blank'); return; }
 
-        api({ type: 'explorer_file_get', id: item.id }, function (response) {
+        fetchFileEditor(item.id, item);
+    }
+
+    // Reads the file and opens the window on it. item: the listing's row,
+    // or null for a file the listing does not hold (the window then stands
+    // on the file's own row). A file this person may not edit is refused by
+    // the server, and its sentence is the toast.
+    function fetchFileEditor(id, item) {
+
+        api({ type: 'explorer_file_get', id: id }, function (response) {
 
             if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
 
             var file = response.file;
             var kind = fileEditKind(file);
+
+            item = item || file;
 
             // The code editor is fetched only for a text file, and the window
             // waits for it: an empty box that fills in a moment later reads
@@ -16349,6 +16402,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('file_edit_design').checked = !!file.design;
         document.getElementById('file_edit_error').classList.add('d-none');
 
+        // "Convert this SVG…" for an SVG on the disk, off each time the
+        // window opens: PNG, a copy beside the SVG.
+        document.getElementById('file_edit_svg_convert_wrap').classList.toggle('d-none', !((file.type === 'svg') && file.on_disk));
+        document.getElementById('file_edit_svg_convert').checked = false;
+        document.getElementById('file_edit_svg_convert_options').classList.add('d-none');
+        document.getElementById('file_edit_svg_convert_format').value = 'png';
+        document.getElementById('file_edit_svg_convert_copy').checked = true;
+
         drawFileEditHead(false);
         renderFileEditFacts(file);
 
@@ -16419,8 +16480,64 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             description: document.getElementById('file_edit_description').value,
             design: document.getElementById('file_edit_design').checked,
             content: fileEdit.editor ? fileEdit.editor.getValue() : document.getElementById('file_edit_code').value,
-            office: (fileEdit.office && fileEdit.office.count()) ? fileEdit.office.edits() : []
+            office: (fileEdit.office && fileEdit.office.count()) ? fileEdit.office.edits() : [],
+            svg_convert: svgConvertChoice(fileEdit.file)
         });
+    }
+
+    // What "Convert this SVG…" asks of the next save: the format (png, jpeg
+    // or webp) and whether the picture is a copy, or null while it is off.
+    function svgConvertChoice(file) {
+
+        if (!file || (file.type !== 'svg') || !file.on_disk || !document.getElementById('file_edit_svg_convert').checked) { return null; }
+
+        return {
+            format: document.getElementById('file_edit_svg_convert_format').value,
+            copy: document.getElementById('file_edit_svg_convert_copy').checked
+        };
+    }
+
+    // The switch opens its two controls.
+    document.getElementById('file_edit_svg_convert').addEventListener('change', function () {
+        document.getElementById('file_edit_svg_convert_options').classList.toggle('d-none', !this.checked);
+    });
+
+    // The SVG drawn onto a canvas for Save, at its own size (the size the
+    // row remembers, or a square), at most 4096 px on its longest side; a
+    // JPEG gets white behind it, having no transparency to keep. done gets
+    // the picture as a data URL; fail is called when the drawing does not
+    // load or the canvas cannot export.
+    function drawSvgForSave(file, format, done, fail) {
+
+        var picture = new Image();
+
+        picture.onload = function () {
+
+            var width = picture.naturalWidth || file.image_width || 1024;
+            var height = picture.naturalHeight || file.image_height || width;
+            var longest = Math.max(width, height);
+
+            if (longest > 4096) { width = Math.round(width * 4096 / longest); height = Math.round(height * 4096 / longest); }
+
+            var canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+
+            var context = canvas.getContext('2d');
+
+            if (format === 'jpeg') { context.fillStyle = '#ffffff'; context.fillRect(0, 0, width, height); }
+
+            context.drawImage(picture, 0, 0, width, height);
+
+            var data;
+
+            try { data = canvas.toDataURL({ png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' }[format] || 'image/png', 0.92); } catch (e) { fail(); return; }
+
+            done(data);
+        };
+
+        picture.onerror = function () { fail(); };
+        picture.src = imageUrl(file);
     }
 
     function fileEditDirty() {
@@ -16496,8 +16613,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         // Text goes back only when the editor was allowed to change it; a
         // window on a picture, on a file too large to show or on text that
-        // is not UTF-8 (shown as nothing) sends none.
-        if (file.editable && file.on_disk && !file.content_too_large && !file.content_not_utf8) {
+        // is not UTF-8 (shown as nothing) sends none. An SVG is a text
+        // format the window shows as a picture: its empty text box would
+        // empty the file.
+        if ((fileEdit.kind === 'text') && file.editable && file.on_disk && !file.content_too_large && !file.content_not_utf8) {
             payload.content = fileEdit.editor ? fileEdit.editor.getValue() : document.getElementById('file_edit_code').value;
         }
 
@@ -16523,52 +16642,95 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             error.classList.remove('d-none');
         }
 
-        api(payload, function (response) {
+        // "Convert this SVG…" switched on: the drawing is drawn first, and
+        // the picture goes with the save.
+        var convert = svgConvertChoice(file);
 
-            if (response.status !== 'success') {
-                failed(response.message || L.request_failed);
+        if (convert) {
+            drawSvgForSave(file, convert.format, function (data) {
+                payload.svg_convert_data = data;
+                payload.svg_convert_create_copy = convert.copy ? '1' : '';
+                send();
+            }, function () {
+                failed(L.svg_convert_failed);
+            });
+        } else {
+            send();
+        }
 
-                // Under a sheet or the code editor the message sits below the
-                // fold of the window's body; it is brought up where it is read.
-                if (error.scrollIntoView) { error.scrollIntoView({ block: 'nearest' }); }
-                return;
-            }
+        function send() {
+            api(payload, function (response) {
 
-            // A drawing edited as text is a different picture now, under the
-            // same address.
-            if ((file.type === 'svg') && (payload.content !== undefined)) { imageVersions[file.id] = Date.now(); }
+                if (response.status !== 'success') {
+                    failed(response.message || L.request_failed);
 
-            // A file name is its address, so a name the server had to change
-            // (letters an address cannot carry) is said, as a rename says it.
-            if (response.file && response.file.name && (response.file.name !== payload.name.trim())) {
-                toast(fmt(L.renamed_as, [response.file.name]), true, null, { tone: 'warning' });
-            } else {
-                toast(response.message || fmt(L.saved_named, [payload.name]), true);
-            }
+                    // Under a sheet or the code editor the message sits below the
+                    // fold of the window's body; it is brought up where it is read.
+                    if (error.scrollIntoView) { error.scrollIntoView({ block: 'nearest' }); }
+                    return;
+                }
 
-            // The list behind shows the saved name, size and time.
-            reload();
+                // A drawing converted with this save: the window turns to the
+                // picture, the copy or the SVG made into it, as Edit File did.
+                if (payload.svg_convert_data !== undefined) {
+                    toast(response.message, true);
+                    reload();
 
-            // Save only saves: the window stays open on the saved file, Close
-            // closes it. A window closed or swapped while the server wrote
-            // is left alone.
-            if (!fileEdit || (fileEdit.file !== file)) { return; }
+                    if (!fileEdit || (fileEdit.file !== file)) { return; }
 
-            if (typeof closed === 'function') {
+                    // Off at once, so a second Save before the window turns
+                    // does not convert again.
+                    document.getElementById('file_edit_svg_convert').checked = false;
+                    document.getElementById('file_edit_svg_convert_options').classList.add('d-none');
+
+                    fileEdit.saving = false;
+                    fileEdit.baseline = fileEditSnapshot();
+
+                    if (typeof closed === 'function') { closed(); return; }
+
+                    if (head) { head.setMain({ disabled: false, dirty: false }); head.setState('saved', { time: Date.now() }); }
+
+                    var next = response.created || response.file;
+                    if (next) { fetchFileEditor(next.id, next); }
+                    return;
+                }
+
+                // A drawing edited as text is a different picture now, under the
+                // same address.
+                if ((file.type === 'svg') && (payload.content !== undefined)) { imageVersions[file.id] = Date.now(); }
+
+                // A file name is its address, so a name the server had to change
+                // (letters an address cannot carry) is said, as a rename says it.
+                if (response.file && response.file.name && (response.file.name !== payload.name.trim())) {
+                    toast(fmt(L.renamed_as, [response.file.name]), true, null, { tone: 'warning' });
+                } else {
+                    toast(response.message || fmt(L.saved_named, [payload.name]), true);
+                }
+
+                // The list behind shows the saved name, size and time.
+                reload();
+
+                // Save only saves: the window stays open on the saved file, Close
+                // closes it. A window closed or swapped while the server wrote
+                // is left alone.
+                if (!fileEdit || (fileEdit.file !== file)) { return; }
+
+                if (typeof closed === 'function') {
+                    fileEdit.saving = false;
+                    fileEdit.baseline = fileEditSnapshot();
+                    closed();
+                    return;
+                }
+
+                keepFileEditorOpen(file, response.file, (payload.cells || payload.paragraphs) ? officePlace(document.getElementById('file_edit_office'), fileEdit.office) : null);
+
                 fileEdit.saving = false;
                 fileEdit.baseline = fileEditSnapshot();
-                closed();
-                return;
-            }
-
-            keepFileEditorOpen(file, response.file, (payload.cells || payload.paragraphs) ? officePlace(document.getElementById('file_edit_office'), fileEdit.office) : null);
-
-            fileEdit.saving = false;
-            fileEdit.baseline = fileEditSnapshot();
-            if (head) { head.setMain({ disabled: false, dirty: false }); head.setState('saved', { time: Date.now() }); }
-        }, function () {
-            failed(L.request_failed);
-        });
+                if (head) { head.setMain({ disabled: false, dirty: false }); head.setState('saved', { time: Date.now() }); }
+            }, function () {
+                failed(L.request_failed);
+            });
+        }
     }
 
     // The window after a save, still open on the file: the saved row over
@@ -18019,6 +18181,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // by the listing, so a refresh does not ask again.
         var initialAction = '<?php echo $initial_action; ?>';
         var initialShortLink = <?php echo (int) $initial_short_link; ?>;
+        var initialFileId = <?php echo (int) $initial_file_id; ?>;
+
+        // ?file=N&window=1: the file's window, once its folder is listed (the
+        // listing has chosen it). The server reads the file again and decides
+        // whether this person may edit it; a refusal is its toast.
+        if ((initialAction === 'file_window') && (initialFileId > 0)) {
+            fetchFileEditor(initialFileId, findItem('file', initialFileId));
+        }
 
         if ((initialAction === 'upload') && newActions().upload) { openUploadModal(); }
         if ((initialAction === 'create_file') && newActions().file) { createFile(); }

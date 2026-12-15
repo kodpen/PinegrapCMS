@@ -82479,11 +82479,16 @@ const StyleDesigner = (function () {
     // y2) with x1 and x2 from 0 to 1 and y1, y2 held from -0.5 to 1.5, or a
     // stored curve var(--pg-var-c-<key>, cubic-bezier(...)); '' for
     // anything else. Twin of pg_fx_easing_clean().
+    // PHP's trim(): spaces, tabs, line breaks, NUL and vertical tab only;
+    // String.prototype.trim() would also take a no-break space.
+    function _sdPhpTrim(s) {
+        return String(s).replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '');
+    }
     function _sdEaseClean(easing) {
         if (typeof easing !== 'string') return '';
-        var s = easing.trim().toLowerCase(), key = '', m;
+        var s = _sdPhpTrim(easing).toLowerCase(), key = '', m;
         if (_sdFxSpec().easings.indexOf(s) !== -1) return s;
-        if ((m = /^var\(\s*--pg-var-c-([a-z0-9][a-z0-9-]{0,29})\s*,\s*([\s\S]+)\)$/.exec(s))) { key = m[1]; s = m[2].trim(); }
+        if ((m = /^var\([ \t\n\r\f\x0B]*--pg-var-c-([a-z0-9][a-z0-9-]{0,29})[ \t\n\r\f\x0B]*,[ \t\n\r\f\x0B]*([\s\S]+)\)$/.exec(s))) { key = m[1]; s = _sdPhpTrim(m[2]); }
         if (!(m = /^cubic-bezier\(([^()]*)\)$/.exec(s))) return '';
         var p = _sdCurveNums(m[1]);
         if (!p) return '';
@@ -82497,7 +82502,7 @@ const StyleDesigner = (function () {
         if (parts.length !== 4) return null;
         var out = [];
         for (var i = 0; i < 4; i++) {
-            var t = parts[i].trim();
+            var t = _sdPhpTrim(parts[i]);
             if (!/^-?(\d{1,3}(\.\d*)?|\.\d+)$/.test(t)) return null;
             var n = Number(t);
             if (i % 2 === 0 && (n < 0 || n > 1)) return null;
@@ -82514,9 +82519,15 @@ const StyleDesigner = (function () {
         if (spec.effects.indexOf(effect) === -1) return null;
         var num = function (name) {
             var r = name === 'from' ? spec.from[effect] : (effect === 'count' && spec.count[name]) || spec.numbers[name], v = fx[name];
-            if ((typeof v !== 'number' && typeof v !== 'string') || String(v).trim() === '' || !isFinite(Number(v))) return r[2];
+            // A number, or a decimal text with an optional sign, fraction
+            // and exponent and blanks around it; Number() alone would also
+            // read hex, binary and octal texts. Twin of pg_fx_number().
+            if (typeof v === 'string') {
+                if (!/^[ \t\n\r\x0B\x0C]*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?[ \t\n\r\x0B\x0C]*$/.test(v)) return r[2];
+                v = Number(v);
+            }
+            if (typeof v !== 'number' || !isFinite(v)) return r[2];
             // PHP's round() rounds halves away from zero.
-            v = Number(v);
             v = v < 0 ? -Math.round(-v) : Math.round(v);
             return Math.max(r[0], Math.min(r[1], v));
         };
@@ -82537,7 +82548,12 @@ const StyleDesigner = (function () {
         out.easing = easing || spec.easings[0];
         if (['fade', 'zoom-out', 'reveal'].indexOf(effect) === -1) out.distance = num('distance');
         if (out.trigger === 'load' || out.trigger === 'view') out.stagger = num('stagger');
-        if (out.trigger === 'view') out.repeat = !!fx.repeat;
+        // Off for false, 0, '0', '' and an empty list, as PHP's empty()
+        // reads them on the page.
+        if (out.trigger === 'view') {
+            var rep = fx.repeat;
+            out.repeat = !(!rep || rep === '0' || (typeof rep === 'object' && !Object.keys(rep).length));
+        }
         return out;
     }
 

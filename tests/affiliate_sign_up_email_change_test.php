@@ -32,13 +32,13 @@ function test_affiliate_sign_up_email_checked_against_usernames()
 	pg_assert_same(false, strpos($source, '(user_email = ?) AND (user_username != ?)'), 'the e-mail-only check is gone');
 }
 
-// A changed address clears user.token; an unchanged one leaves a link the
-// member just asked for alone.
+// A changed address clears user.token (pg_user_reset_link_clear_sql()
+// compares with the stored address, so it comes before user_email); an
+// unchanged one leaves a link the member just asked for alone.
 function test_affiliate_sign_up_email_change_clears_pending_reset_link()
 {
 	$source = _affiliate_sign_up_email_change_source();
 
-	pg_assert_contains('user.user_email,', $source, 'the stored address is read');
-	pg_assert_contains('$sql_clear_reset_link = ((string) $liveform->get_field_value(\'email_address\') !== (string) $current_email_address) ? \', token = NULL, token_timestamp = 0\' : \'\';', $source, 'cleared only when the address changes');
-	pg_assert_contains('user_timestamp = UNIX_TIMESTAMP()" . $sql_clear_reset_link', $source, 'the UPDATE carries it');
+	pg_assert_contains('$sql_clear_reset_link = pg_user_reset_link_clear_sql((string) $liveform->get_field_value(\'email_address\'));', $source, 'cleared only when the address changes');
+	pg_assert_same(1, preg_match('/SET\s+" \. \$sql_clear_reset_link \. "\s+user_email = \?,/', $source), 'the UPDATE carries it before the address');
 }

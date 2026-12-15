@@ -25,8 +25,10 @@ validate_area_access($user, 'designer');
 // Stop early when the screen is opened without an existing file (stale link,
 // hand-typed URL, file deleted meanwhile, an id sent as an array): a "not
 // found" screen instead of PHP notices from the unchecked row below or an
-// error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_theme_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_theme_id) ? (int) $requested_theme_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM files WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -65,7 +67,7 @@ if ((int) db_value("SELECT COUNT(*) FROM system_theme_css_rules WHERE file_id = 
 $liveform = new liveform('theme_designer');
 
 if (!empty($_GET['clear_theme_designer_session'])) {
-    unset($_SESSION['software']['theme_designer'][$_REQUEST['id']]);
+    unset($_SESSION['software']['theme_designer'][$id]);
 }
 
 if (!$_POST) {
@@ -76,7 +78,7 @@ if (!$_POST) {
             activated_desktop_theme
         FROM files
         WHERE id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_array($result);
     $file_name = $row['name'];
     $activated_desktop_theme = $row['activated_desktop_theme'];
@@ -90,13 +92,13 @@ if (!$_POST) {
     // (one sent as an array counts as not given: kept in the session, it gave
     // every later visit an error page)
     if (isset($_GET['page_to_preview_id']) && is_string($_GET['page_to_preview_id']) && ($_GET['page_to_preview_id'] != '')) {
-        $_SESSION['software']['theme_designer'][$_GET['id']]['page_to_preview_id'] = $_GET['page_to_preview_id'];
+        $_SESSION['software']['theme_designer'][$id]['page_to_preview_id'] = $_GET['page_to_preview_id'];
     }
     
     // if there is a page to preview id in the session, then get the pages data
-    if (!empty($_SESSION['software']['theme_designer'][$_GET['id']]['page_to_preview_id']) && is_scalar($_SESSION['software']['theme_designer'][$_GET['id']]['page_to_preview_id'])) {
+    if (!empty($_SESSION['software']['theme_designer'][$id]['page_to_preview_id']) && is_scalar($_SESSION['software']['theme_designer'][$id]['page_to_preview_id'])) {
         $where = "WHERE page_id = ?";
-        $where_values = array((string) $_SESSION['software']['theme_designer'][$_GET['id']]['page_to_preview_id']);
+        $where_values = array((string) $_SESSION['software']['theme_designer'][$id]['page_to_preview_id']);
         $limit = '';
     
     // else get the homepage, and set it to the page to preview
@@ -153,7 +155,7 @@ if (!$_POST) {
     // that is being edited in the theme designer now, then use preview style.
     if (
         (isset($_SESSION['software']['preview_theme_id']) == true)
-        && ($_SESSION['software']['preview_theme_id'] == $_GET['id'])
+        && ($_SESSION['software']['preview_theme_id'] == $id)
     ) {
         $device_type = $_SESSION['software']['device_type'];
         $page_id = $page_to_preview_id;
@@ -318,7 +320,7 @@ if (!$_POST) {
     }
     
     // set the page to preview session to the current page to preview page id
-    $_SESSION['software']['theme_designer'][$_GET['id']]['page_to_preview_id'] = $page_to_preview_id;
+    $_SESSION['software']['theme_designer'][$id]['page_to_preview_id'] = $page_to_preview_id;
     
     // get page style properties
     $query = "SELECT style_name, style_layout FROM style WHERE style_id = ?";
@@ -991,7 +993,7 @@ if (!$_POST) {
     }
     
     // if there is not already theme designer preview properties, then get the properties from the database
-    if ((isset($_SESSION['software']['theme_designer'][$_GET['id']]['preview_properties']) == FALSE) || ($_SESSION['software']['theme_designer'][$_GET['id']]['preview_properties'] == '')) {
+    if ((isset($_SESSION['software']['theme_designer'][$id]['preview_properties']) == FALSE) || ($_SESSION['software']['theme_designer'][$id]['preview_properties'] == '')) {
         // get the properties from the database, then loop through them to add them to the array
         $query = 
             "SELECT
@@ -1005,15 +1007,15 @@ if (!$_POST) {
                 region_name
             FROM system_theme_css_rules 
             WHERE file_id = ?";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         while($row = mysqli_fetch_array($result)) {
             // if this is an ad region, then set the properties in the ad regions area of the array
             if ($row['region_type'] == 'ad') {
-                $_SESSION['software']['theme_designer'][$_GET['id']]['preview_properties']['ad_region'][$row['region_name']][$row['module']][$row['property']] = $row['value'];
+                $_SESSION['software']['theme_designer'][$id]['preview_properties']['ad_region'][$row['region_name']][$row['module']][$row['property']] = $row['value'];
             
             // else if this is a menu region, then set the properties in the menu regions area of the array
             } elseif ($row['region_type'] == 'menu') {
-                $_SESSION['software']['theme_designer'][$_GET['id']]['preview_properties']['menu_region'][$row['region_name']][$row['module']][$row['property']] = $row['value'];
+                $_SESSION['software']['theme_designer'][$id]['preview_properties']['menu_region'][$row['region_name']][$row['module']][$row['property']] = $row['value'];
                 
             } else {
                 // if there is a row then output the object
@@ -1034,17 +1036,17 @@ if (!$_POST) {
                     $module = 'base_module';
                 }
                 
-                $_SESSION['software']['theme_designer'][$_GET['id']]['preview_properties'][$row['area']][$object][$module][$row['property']] = $row['value'];
+                $_SESSION['software']['theme_designer'][$id]['preview_properties'][$row['area']][$object][$module][$row['property']] = $row['value'];
             }
         }
     }
     
     // generate the system theme css and save the code in the edit theme code session
-    $_SESSION['software']['theme_designer'][$_GET['id']]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$_GET['id']]['preview_properties']);
+    $_SESSION['software']['theme_designer'][$id]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$id]['preview_properties']);
     
     // if there is a last open module, then output the javascript needed to open it
-    if (!empty($_SESSION['software']['theme_designer'][$_GET['id']]['last_opened_module'])) {
-        $output_javascript = 'open_theme_designer_accordion_module(\'' . escape_javascript($_SESSION['software']['theme_designer'][$_GET['id']]['last_opened_module']) . '\');';
+    if (!empty($_SESSION['software']['theme_designer'][$id]['last_opened_module'])) {
+        $output_javascript = 'open_theme_designer_accordion_module(\'' . escape_javascript($_SESSION['software']['theme_designer'][$id]['last_opened_module']) . '\');';
     }
     
     // if there is a send to, then set it as the send to value
@@ -1053,7 +1055,7 @@ if (!$_POST) {
     
     // else set the send to to the edit theme file script
     } else {
-        $send_to = PATH . SOFTWARE_DIRECTORY . '/edit_theme_file.php?id=' . $_GET['id'];
+        $send_to = PATH . SOFTWARE_DIRECTORY . '/edit_theme_file.php?id=' . $id;
     }
     
     $query_string_from = '';
@@ -1132,7 +1134,7 @@ if (!$_POST) {
                     <a href="javascript:void(0)" onclick="document.form.submit();">' . lang('Update Preview Pane') . '</a>
                     <a href="javascript:void(0)" onclick="open_view_source()">' . lang('View Source') . '</a>
                     <div id="view_source" style="display: none">
-                        <div style="margin-bottom: 1.5em"><textarea id="view_source_textarea">' . h($_SESSION['software']['theme_designer'][$_GET['id']]['code']) . '</textarea></div>
+                        <div style="margin-bottom: 1.5em"><textarea id="view_source_textarea">' . h($_SESSION['software']['theme_designer'][$id]['code']) . '</textarea></div>
                         <div><input type="button" value="' . lang('Close') . '" class="submit-primary" onclick="$(\'#view_source\').dialog(\'close\')" /></div>
                     </div>
                 </div>
@@ -1957,16 +1959,16 @@ if (!$_POST) {
                                 </div>
                             </div>
                         </div>
-                        <input type="hidden" id="file_id" name="id" value="' . h($_GET['id']) . '" />
+                        <input type="hidden" id="file_id" name="id" value="' . h($id) . '" />
                         ' . get_token_field() . '
                         <input type="hidden" name="send_to" value="' . h($send_to) . '" />
                         <div id="content_footer" class="buttons" style="padding-bottom: 1em\9;">
-                            <button type="submit" name="submit_button" value="Save" class="submit-primary">' . lang('Save') . '</button>&nbsp;&nbsp;&nbsp;<button type="submit" name="submit_button" value="Duplicate" class="submit-secondary">' . lang('Duplicate') . '</button>&nbsp;&nbsp;&nbsp;<a href="' . h('clear_theme_designer_session.php?file_id=' . urlencode($_GET['id']) . '&send_to=' . urlencode($send_to)) . '" class="submit-secondary" data-confirm-content="' . h(lang('WARNING: If you leave this page, then your unsaved changes will be lost.')) . '">' . lang('Cancel') . '</a>
+                            <button type="submit" name="submit_button" value="Save" class="submit-primary">' . lang('Save') . '</button>&nbsp;&nbsp;&nbsp;<button type="submit" name="submit_button" value="Duplicate" class="submit-secondary">' . lang('Duplicate') . '</button>&nbsp;&nbsp;&nbsp;<a href="' . h('clear_theme_designer_session.php?file_id=' . urlencode($id) . '&send_to=' . urlencode($send_to)) . '" class="submit-secondary" data-confirm-content="' . h(lang('WARNING: If you leave this page, then your unsaved changes will be lost.')) . '">' . lang('Cancel') . '</a>
                         </div>
                     </form>
                 </div>
             </div>
-            <iframe id="theme_preview_iframe" scrolling="auto" src="' . OUTPUT_PATH . h($page_to_preview_name) . '?edit_theme=true&theme_id=' . h(urlencode($_GET['id'])) . '&edit=no' . $query_string_from . '" frameborder="0"><p class="error">Your Browser does not support frames.</iframe>
+            <iframe id="theme_preview_iframe" scrolling="auto" src="' . OUTPUT_PATH . h($page_to_preview_name) . '?edit_theme=true&theme_id=' . h(urlencode($id)) . '&edit=no' . $query_string_from . '" frameborder="0"><p class="error">Your Browser does not support frames.</iframe>
             ' . pg_picker_script() . '
         </body>
     </html>';
@@ -1992,7 +1994,7 @@ if (!$_POST) {
     if (($_POST['submit_button'] ?? '') == 'Save') {
 
         // convert the post data into an array that contains the css rule's selector, property and value
-        $new_css_properties = prepare_theme_designer_post_data($_POST);
+        $new_css_properties = prepare_theme_designer_post_data($_POST, $id);
         
         // if there are new css properties, then merge them into the preview properties session
         if ((is_array($new_css_properties) == TRUE) && (empty($new_css_properties) == FALSE)) {
@@ -2002,7 +2004,7 @@ if (!$_POST) {
                     foreach($modules as $module => $properties) {
                         // if the properties are not empty, then add them to the session
                         if (empty($properties) == FALSE) {
-                            $_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties'][$area][$object][$module] = $properties;
+                            $_SESSION['software']['theme_designer'][$id]['preview_properties'][$area][$object][$module] = $properties;
                         }
                     }
                 }
@@ -2010,7 +2012,7 @@ if (!$_POST) {
         }
         
         // loop through the css properties in order to add them to the database
-        foreach($_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties'] as $area => $objects) {
+        foreach($_SESSION['software']['theme_designer'][$id]['preview_properties'] as $area => $objects) {
             // loop through the objects in order to continue to update the database
             foreach($objects as $object => $modules) {
                 $object_row = '';
@@ -2039,17 +2041,17 @@ if (!$_POST) {
                     // if this is an ad region, then remove the properties from for this module
                     if ($area == 'ad_region') {
                         $query = "DELETE FROM system_theme_css_rules WHERE ((file_id = ?) AND (region_type = 'ad') AND (region_name = ?) AND (module = ?))";
-                        $result = db_q($query, array((string) ($_POST['id'] ?? ''), (string) $object, (string) $module)) or output_error('Query failed.');
+                        $result = db_q($query, array((string) $id, (string) $object, (string) $module)) or output_error('Query failed.');
                     
                     // else if this is a menu region, then remove the properties from for this module
                     } elseif ($area == 'menu_region') {
                         $query = "DELETE FROM system_theme_css_rules WHERE ((file_id = ?) AND (region_type = 'menu') AND (region_name = ?) AND (module = ?))";
-                        $result = db_q($query, array((string) ($_POST['id'] ?? ''), (string) $object, (string) $module)) or output_error('Query failed.');
+                        $result = db_q($query, array((string) $id, (string) $object, (string) $module)) or output_error('Query failed.');
                         
                     // else delete all of the rules from the database for this module
                     } else {
                         $query = "DELETE FROM system_theme_css_rules WHERE ((file_id = ?) AND (area = ?) AND (`row` = ?) AND (col = ?) AND (module = ?))";
-                        $result = db_q($query, array((string) ($_POST['id'] ?? ''), (string) $area, (string) $object_row, (string) $object_column, (string) $module)) or output_error('Query failed.');
+                        $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module)) or output_error('Query failed.');
                     }
                     
                     // if there are properties then loop through each property and add it to the database
@@ -2082,7 +2084,7 @@ if (!$_POST) {
                                             ?,
                                             ?
                                         )";
-                                    $result = db_q($query, array((string) ($_POST['id'] ?? ''), (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $object, (string) $property, (string) $value)) or output_error('Query failed.');
+                                    $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $object, (string) $property, (string) $value)) or output_error('Query failed.');
                                 
                                 // else if this is a menu region property, then insert the property
                                 } elseif ($area == 'menu_region') {
@@ -2109,7 +2111,7 @@ if (!$_POST) {
                                             ?,
                                             ?
                                         )";
-                                    $result = db_q($query, array((string) ($_POST['id'] ?? ''), (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $object, (string) $property, (string) $value)) or output_error('Query failed.');
+                                    $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $object, (string) $property, (string) $value)) or output_error('Query failed.');
                                 
                                 // else insert the property as a regular property
                                 } else {
@@ -2132,7 +2134,7 @@ if (!$_POST) {
                                             ?,
                                             ?
                                         )";
-                                    $result = db_q($query, array((string) ($_POST['id'] ?? ''), (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $property, (string) $value)) or output_error('Query failed.');
+                                    $result = db_q($query, array((string) $id, (string) $area, (string) $object_row, (string) $object_column, (string) $module, (string) $property, (string) $value)) or output_error('Query failed.');
                                 }
                             }
                         }
@@ -2143,19 +2145,19 @@ if (!$_POST) {
         
         // get filename from the database
         $query = "SELECT name FROM files WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_array($result);
         $file_name = $row['name'];
         
         // generate the system theme css and save the code in the edit theme code session
-        $_SESSION['software']['theme_designer'][$_POST['id']]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties']);
+        $_SESSION['software']['theme_designer'][$id]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$id]['preview_properties']);
         
         // Write the css file as a whole over the stored one. The old file is
         // never deleted first, so a write that fails leaves it in place; the
         // user goes back to the designer with the changes still in the
         // session and the error, and Save can be tried again.
-        if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $_SESSION['software']['theme_designer'][$_POST['id']]['code'])) {
-            theme_designer_write_failed($liveform, $_POST['id'], $file_name);
+        if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $_SESSION['software']['theme_designer'][$id]['code'])) {
+            theme_designer_write_failed($liveform, $id, $file_name);
         }
         
         // update the last modified in the files tab
@@ -2165,7 +2167,7 @@ if (!$_POST) {
                 timestamp = UNIX_TIMESTAMP(), 
                 user = ? 
             WHERE id = ?";
-        $result = db_q($query, array((string) $user['id'], (string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $user['id'], (string) $id)) or output_error('Query failed.');
         
         // if the edit theme file script name is in the send to, then add a notice
         if (preg_match('/edit_theme_file.php/i', $_POST['send_to']) > 0) {
@@ -2178,7 +2180,7 @@ if (!$_POST) {
         log_activity(lang(array('string' => 'theme ({var:1}) was edited', 'vars' => $file_name)), $_SESSION['sessionusername']);
 
         // clear theme data from session
-        unset($_SESSION['software']['theme_designer'][$_POST['id']]);
+        unset($_SESSION['software']['theme_designer'][$id]);
 
         // send the user to a screen that will reload the theme so that it will clear the user's cache
         // so that the user does not view an old version of the theme
@@ -2197,7 +2199,7 @@ if (!$_POST) {
                 theme
             FROM files
             WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_array($result);
         $file_name = $row['name'];
         $folder = $row['folder'];
@@ -2246,7 +2248,7 @@ if (!$_POST) {
         $new_theme_id = mysqli_insert_id(db::$con);
         
         // convert the post data into an array that contains the css rule's selector, property and value
-        $new_css_properties = prepare_theme_designer_post_data($_POST);
+        $new_css_properties = prepare_theme_designer_post_data($_POST, $id);
         
         // if there are new css properties, then merge them into the preview properties session
         if ((is_array($new_css_properties) == TRUE) && (empty($new_css_properties) == FALSE)) {
@@ -2256,7 +2258,7 @@ if (!$_POST) {
                     foreach($modules as $module => $properties) {
                         // if the properties are not empty, then add them to the session
                         if (empty($properties) == FALSE) {
-                            $_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties'][$area][$object][$module] = $properties;
+                            $_SESSION['software']['theme_designer'][$id]['preview_properties'][$area][$object][$module] = $properties;
                         }
                     }
                 }
@@ -2264,14 +2266,14 @@ if (!$_POST) {
         }
         
         // generate the system theme css and save the code in the edit theme code session
-        $_SESSION['software']['theme_designer'][$_POST['id']]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties']);
+        $_SESSION['software']['theme_designer'][$id]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$id]['preview_properties']);
         
         // Save the css file to the files directory. A copy that could not be
         // written gets no record: the row inserted above is removed again
         // and the user goes back to the theme being duplicated.
-        if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $new_file_name, $_SESSION['software']['theme_designer'][$_POST['id']]['code'])) {
+        if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $new_file_name, $_SESSION['software']['theme_designer'][$id]['code'])) {
             db_q("DELETE FROM files WHERE id = ?", array((string) $new_theme_id));
-            theme_designer_write_failed($liveform, $_POST['id'], $new_file_name);
+            theme_designer_write_failed($liveform, $id, $new_file_name);
         }
         
         // update the filesize for this file in the database
@@ -2279,7 +2281,7 @@ if (!$_POST) {
         $result = db_q($query, array((string) filesize(FILE_DIRECTORY_PATH . '/' . $new_file_name), (string) $new_theme_id)) or output_error('Query failed.');
         
         // loop through the css properties in order to add them to the database
-        foreach($_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties'] as $area => $objects) {
+        foreach($_SESSION['software']['theme_designer'][$id]['preview_properties'] as $area => $objects) {
             // loop through the objects in order to continue to update the database
             foreach($objects as $object => $modules) {
                 $object_row = '';
@@ -2402,7 +2404,7 @@ if (!$_POST) {
                 style_id,
                 device_type
             FROM preview_styles
-            WHERE theme_id = '" . escape($_POST['id'] ?? '') . "'");
+            WHERE theme_id = '" . $id . "'");
         
         foreach ($preview_styles as $preview_style) {
             db(
@@ -2422,7 +2424,7 @@ if (!$_POST) {
         log_activity(lang(array('string' => 'a new copy of the theme ({var:1}) was created', 'vars' => $file_name)), $_SESSION['sessionusername']);
 
         // clear theme data from session
-        unset($_SESSION['software']['theme_designer'][$_POST['id']]);
+        unset($_SESSION['software']['theme_designer'][$id]);
 
         // Send the user to a screen that will reload the theme so that it will clear the user's cache
         // so that the user does not view an old version of the theme. Even though we are saving a new theme
@@ -2433,7 +2435,7 @@ if (!$_POST) {
     // else the user selected to preview the file, so process a preview
     } else {
         // convert the post data into an array that contains the css rule's selector, property and value
-        $new_css_properties = prepare_theme_designer_post_data($_POST);
+        $new_css_properties = prepare_theme_designer_post_data($_POST, $id);
 
         // if there are new css properties, then merge them into the preview properties session
         if ((is_array($new_css_properties) == TRUE) && (empty($new_css_properties) == FALSE)) {
@@ -2443,7 +2445,7 @@ if (!$_POST) {
                     foreach($modules as $module => $properties) {
                         // if the properties are not empty, then add them to the session
                         if (empty($properties) == FALSE) {
-                            $_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties'][$area][$object][$module] = $properties;
+                            $_SESSION['software']['theme_designer'][$id]['preview_properties'][$area][$object][$module] = $properties;
                         }
                     }
                 }
@@ -2451,7 +2453,7 @@ if (!$_POST) {
         }
 
         // generate the system theme css and save the code in the edit theme code session
-        $_SESSION['software']['theme_designer'][$_POST['id']]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties']);
+        $_SESSION['software']['theme_designer'][$id]['code'] = generate_system_theme_css($_SESSION['software']['theme_designer'][$id]['preview_properties']);
         
         $query_string_send_to = '';
         
@@ -2461,13 +2463,14 @@ if (!$_POST) {
         }
         
         // refresh the screen
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/theme_designer.php?id=' . urlencode($_POST['id']) . $query_string_send_to);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/theme_designer.php?id=' . urlencode($id) . $query_string_send_to);
         exit();
     }
 }
 
 // this function removes blank entries from the input array, and returns an array that contains all of the properties and their values
-function prepare_theme_designer_post_data($post_data = array()) 
+// ($theme_id names the theme whose preview properties in the session are blanked)
+function prepare_theme_designer_post_data($post_data = array(), $theme_id = 0)
 {
     $css_rules = array();
     
@@ -2640,8 +2643,8 @@ function prepare_theme_designer_post_data($post_data = array())
                         $css_rules[$area][$object][$module][$property] = $value;
                     
                     // else if the module is in the preview properties session, then set the property's value to blank
-                    } elseif (empty($_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties'][$area][$object][$module]) == FALSE) {
-                        $_SESSION['software']['theme_designer'][$_POST['id']]['preview_properties'][$area][$object][$module][$property] = '';
+                    } elseif (empty($_SESSION['software']['theme_designer'][$theme_id]['preview_properties'][$area][$object][$module]) == FALSE) {
+                        $_SESSION['software']['theme_designer'][$theme_id]['preview_properties'][$area][$object][$module][$property] = '';
                     }
                 }
             }

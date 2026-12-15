@@ -92,7 +92,7 @@ function test_seo_refresh_updates_every_indicator()
 	pg_assert_contains('pg_seo_render_fresh_indicators($record, $type, $id)', seo_panel_run_source('get_seo_analysis.php'), 'fragment sends them');
 
 	pg_assert_contains("data-pg-seo-badge=\"page:' . (int) \$page_id . '\"", seo_panel_run_source('edit_page.php'), 'Edit Page badge');
-	pg_assert_contains("data-pg-seo-badge=\"product_group:' . (int) \$_GET['id'] . '\"", seo_panel_run_source('edit_product_group.php'), 'group badge');
+	pg_assert_contains("data-pg-seo-badge=\"product_group:' . \$id . '\"", seo_panel_run_source('edit_product_group.php'), 'group badge');
 	pg_assert_contains("data-pg-seo-badge=\"product:' . (int) \$seo_record_id . '\"", seo_panel_run_source('product_builder.php'), 'product badge');
 
 	// The lists' SEO column carries the bar under the record's key.
