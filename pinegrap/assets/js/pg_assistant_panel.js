@@ -96,6 +96,14 @@
                 }
 
                 state = "drawn";
+
+                // "Open in Workspace" lands on this assistant's talk there.
+                var away = column.querySelector("[data-pg-assistant-workspace]");
+
+                if (away && data.assistant) {
+                    away.href = "workspace.php?assistant=" + encodeURIComponent(data.assistant);
+                }
+
                 talk = pgAssistantTalk.mount(column, data, {
                     id: "pg_assistant",
                     screen: column.getAttribute("data-pg-assistant-screen") || "",

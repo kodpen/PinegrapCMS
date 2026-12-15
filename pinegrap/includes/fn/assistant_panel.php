@@ -112,7 +112,7 @@ function pg_assistant_panel_column($open, $screen)
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
                 <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>
-                <a class="pg-icon-button pg-icon-button-sm no-popover" href="workspace.php" aria-label="' . $workspace . '" title="' . $workspace . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                <a class="pg-icon-button pg-icon-button-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace aria-label="' . $workspace . '" title="' . $workspace . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
                 <span class="pg-assistant-more"></span>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-close no-popover" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
@@ -122,6 +122,29 @@ function pg_assistant_panel_column($open, $screen)
             </div>
             <div class="pg-assistant-foot" hidden></div>
         </aside>';
+}
+
+/**
+ * The top bar's button on the Workspace screen, where no column is drawn:
+ * it opens the person's talk with the first assistant as a conversation
+ * there (workspace.php?assistant=, assistant_talk_side.php); the screen's
+ * script answers its click in place.
+ *
+ * @return string HTML
+ */
+function pg_assistant_panel_workspace_button()
+{
+    $label = h(lang('Ask the assistant'));
+
+    return '
+                <ul class="navbar-nav pg-ask-nav">
+                    <li class="nav-item no-popover" title="' . $label . '">
+                        <a id="ask_toggle" class="nav-link nav-link-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace>
+                            <span class="visually-hidden">' . $label . '</span>
+                            <span class="bi bi-stars" aria-hidden="true"></span>
+                        </a>
+                    </li>
+                </ul>';
 }
 
 /**
@@ -265,9 +288,17 @@ function pg_assistant_talk_open($user, $request)
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
     $data['assistant'] = $key;
+    // The talk's row, 0 before its first line: the Workspace's head menu
+    // asks New conversation of it.
+    $data['channel_id'] = $talk ? (int) $talk['id'] : 0;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
     $data['running'] = $talk ? (count(ws_talk_open_requests($viewer, $talk)) > 0) : false;
+
+    // Shown, the talk is read: the Workspace row's unread dot goes.
+    if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
+        ws_talk_side_read($viewer, $talk);
+    }
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
 
     if ((int) ($request['before_id'] ?? 0) <= 0) {
@@ -289,7 +320,7 @@ function pg_assistant_talk_open($user, $request)
  * (ws_talk_place_for()), never a text the browser sends.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, body, place_screen, place_kind, place_id
+ * @param array $request assistant, body, place (workspace, else the panel), place_screen, place_kind, place_id
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_send($user, $request)
@@ -307,7 +338,9 @@ function pg_assistant_talk_send($user, $request)
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
         // Posted as written: the talk's / commands come with its Context row.
         'as_text'      => 1,
-        'place'        => 'panel',
+        // The Workspace's talk names no screen or record: its line's
+        // place is the Workspace (ws_talk_place_for()).
+        'place'        => (($request['place'] ?? '') === 'workspace') ? 'workspace' : 'panel',
         'place_screen' => is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '',
         'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
         'place_id'     => is_scalar($request['place_id'] ?? null) ? (string) $request['place_id'] : '',
@@ -345,8 +378,15 @@ function pg_assistant_talk_sync($user, $request)
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
 
+    $lines = ws_talk_since($viewer, $talk, max(0, (int) ($request['after_id'] ?? 0)));
+
+    // An answer drawn in the open talk is read.
+    if ($lines) {
+        ws_talk_side_read($viewer, $talk);
+    }
+
     return array('status' => 'success', 'data' => array(
-        'lines'   => ws_talk_since($viewer, $talk, max(0, (int) ($request['after_id'] ?? 0))),
+        'lines'   => $lines,
         'running' => count(ws_talk_open_requests($viewer, $talk)) > 0,
     ));
 }
