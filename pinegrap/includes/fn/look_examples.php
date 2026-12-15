@@ -1340,7 +1340,7 @@ function pg_look_examples_people_picker_pattern($p)
     return array(
         'id'      => 'pattern-people-picker',
         'title'   => lang('People picker'),
-        'classes' => array('.ws-people-select', '.ws-pp', '.ws-pp-find', '.ws-pp-search', '.ws-pp-count', '.ws-pp-clear', '.ws-pp-chips', '.ws-pp-chip', '.ws-pp-chip-out', '.ws-pp-chip-more', '.ws-pp-list', '.ws-pp-row', 'role="checkbox"', '.ws-pp-check', '.ws-pp-name', '.ws-pp-dept', '.ws-pp-key', '.ws-pp-none', 'aria-invalid'),
+        'classes' => array('.ws-people-select', '.ws-pp', '.ws-pp-find', '.ws-pp-search', '.ws-pp-count', '.ws-pp-chips', '.ws-pp-chip', '.ws-pp-chip-out', '.ws-pp-list', '.ws-pp-row', 'role="checkbox"', '.ws-pp-check', '.ws-pp-name', '.ws-pp-dept'),
         'html'    => '<div class="pg-look-line pg-look-375">' . $few . '</div>'
             . '<div class="pg-look-line pg-look-375">' . $many . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From the Workspace forms that choose people: a 40 px row a person with the check, the face, the name and the department; a search with the count and the chips once there are more than eight; six rows, then it scrolls inside and never shrinks.')) . '</p>',
