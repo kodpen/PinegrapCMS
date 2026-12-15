@@ -7,7 +7,7 @@ priority: 5
 ## What is this file, and what is it not?
 - The state on 2026-12-08 of a discussion between the owner and the architect (agent channel, discussion "Konuyu derinleş ve planı olgunlaştır.", from message 1034). Written at the owner's word (message 1104) so that a later architect does not take it for a finished plan.
 - It is not work. No line here is a step, and no coordinator gives any of it out. It waits for 2026.11.0 to ship (`workflow/decisions-made-product-133.md`) and for the discussion to end.
-- A later architect carries the discussion on with the owner in the channel; it does not cut steps from this file on its own. The working text is the channel note of message 1036.
+- A later architect carries the discussion on with the owner in the channel; it does not cut steps from this file on its own. The working text is the agent channel's note "Addon sistemi: olgunlaşma tartışmasından çıkarımlar" (2026-12-15, message 2309), which took the place of the note of message 1036 and also holds the owner's additions of 2026-12-14 (a polyglot run time, an add-on's own memory) with the architect's first reading of them: read, not decided.
 
 ## What is decided?
 - `workflow/decisions-made-product-187.md`: the PHP add-on line first, written by AI; by folder and from the panel; a Manager enables, disables and removes only.
@@ -30,6 +30,6 @@ priority: 5
 - Everything the discussion has not reached yet: the manifest's final fields, the check tool's rules, what the trial session may touch.
 
 ## When this is taken up again
-- Read the note of message 1036 and the discussion; ask the owner the open points; only then write steps into `addon-hook-system-steps.md` and delete this file.
+- Read that note and the discussion; ask the owner the open points; only then write steps into `addon-hook-system-steps.md` and delete this file.
 
 Related: docs/memory/workflow/decisions-made-product-187.md, docs/memory/plans/addon-hook-system.md, docs/memory/plans/addon-hook-system-steps.md, docs/memory/plans/addon-hook-system-site.md
