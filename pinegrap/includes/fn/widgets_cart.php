@@ -2800,7 +2800,9 @@ function pg_gift_card_applied_discount($total, $gift_lines_part, $credit_balance
  * The applied cards' balances of an order, store credit apart from plain
  * gift cards: an applied_gift_cards row whose card has a user_id is credit;
  * a Givex card or a card of no account is plain. Each row counts its
- * old_balance, as the checkout totals read it.
+ * old_balance, as the checkout totals read it, turned from the base currency
+ * into the order's at the order's rate (pg_order_card_from_base()); when
+ * that rate is not known the cards pay nothing.
  *
  * @param int $order_id
  * @return array  credit, cards: minor units
@@ -2814,6 +2816,7 @@ function pg_gift_card_applied_balances($order_id)
     }
 
     $owner = (function_exists('pg_credit_ready') && pg_credit_ready()) ? 'gift_cards.user_id' : '0';
+    $rate = pg_order_card_rate_for($order_id);
 
     foreach ((array) db_items(
         "SELECT applied_gift_cards.old_balance, applied_gift_cards.givex, " . $owner . " AS user_id
@@ -2821,7 +2824,7 @@ function pg_gift_card_applied_balances($order_id)
         LEFT JOIN gift_cards ON gift_cards.id = applied_gift_cards.gift_card_id
         WHERE applied_gift_cards.order_id = '" . (int) $order_id . "'") as $row) {
         $credit = empty($row['givex']) && ((int) $row['user_id'] > 0);
-        $balances[$credit ? 'credit' : 'cards'] += (int) $row['old_balance'];
+        $balances[$credit ? 'credit' : 'cards'] += pg_order_card_from_base($row['old_balance'], $rate);
     }
 
     return $balances;

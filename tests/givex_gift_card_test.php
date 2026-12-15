@@ -73,7 +73,7 @@ function test_givex_redemption_reply()
 
 	// The redemption runs behind the order lock (pg_order_complete_gift_cards()).
 	$redemption = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
-	pg_assert_contains("\$new_balance = isset(\$result['balance']) ? pg_givex_minor_units(\$result['balance']) : \$applied_gift_card['old_balance'] - \$amount;", $redemption, 'new balance without one in the reply');
+	pg_assert_contains("\$new_balance = isset(\$result['balance']) ? pg_givex_minor_units(\$result['balance']) : \$applied_gift_card['old_balance'] - \$take['base'];", $redemption, 'new balance without one in the reply');
 	pg_assert_same(0, substr_count($redemption, "escape(\$result['balance'] * 100)"), 'reply balance multiplied unchecked');
 }
 

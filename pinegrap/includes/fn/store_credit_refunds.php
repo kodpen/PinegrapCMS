@@ -171,20 +171,65 @@ function pg_credit_refund_possible($user_id)
 }
 
 /**
- * Issues the card of a refund: kind 'refund', never expiring, the site's
- * bonus on top of the part that earns it.
+ * What the card of a refund holds in the base currency: the refund with the
+ * bonus on the part that earns it (pg_credit_refund_card_amount_on(), in the
+ * order's currency), turned into base at the order's own rate
+ * (pg_order_card_to_base()), never today's. null when that rate is not
+ * known: the refund cannot become credit. Pure.
  *
- * @param int    $user_id    the order's customer
- * @param int    $amount     the refund in minor units
- * @param string $reason     what the card is for (kept on the card)
- * @param int    $issued_by  the staff member
- * @param int    $bonus_base the part of the refund that earns the bonus (the
- *                           payment money in it), minor units
- * @return array card_id (0 when nothing was written), credit (minor units)
+ * @param int        $amount     the refund, minor units of the order's currency
+ * @param int        $bonus_base the part of it that earns the bonus
+ * @param mixed      $percent    the bonus percentage
+ * @param float|null $rate       pg_order_card_rate() of the order
+ * @return int|null  base minor units
  */
-function pg_credit_refund_issue($user_id, $amount, $reason, $issued_by, $bonus_base)
+function pg_credit_refund_card_base($amount, $bonus_base, $percent, $rate)
 {
-    $credit = pg_credit_refund_card_amount_on($amount, $bonus_base, pg_credit_refund_bonus());
+    return pg_order_card_to_base(pg_credit_refund_card_amount_on($amount, $bonus_base, $percent), $rate);
+}
+
+/**
+ * The refusal of a refund as store credit for an order in another currency
+ * whose rate is not known.
+ *
+ * @return string
+ */
+function pg_credit_refund_rate_error()
+{
+    return lang('This refund cannot be given as store credit, because the exchange rate of the order\'s currency is not known.');
+}
+
+/**
+ * A refund's amount as a log line or mail prints it: the plain base symbol
+ * for an order in the base currency, the order's own currency otherwise
+ * (the card beside it is always base).
+ *
+ * @param array $order  orders row
+ * @param int   $amount minor units of the order's currency
+ * @return string plain text
+ */
+function pg_credit_refund_order_money(array $order, $amount)
+{
+    return (pg_order_card_rate($order) === 1.0) ? pg_order_log_money($amount) : pg_order_money($order, $amount);
+}
+
+/**
+ * Issues the card of a refund: kind 'refund', never expiring, the site's
+ * bonus on top of the part that earns it, in the base currency at the
+ * order's rate (pg_credit_refund_card_base()).
+ *
+ * @param int        $user_id    the order's customer
+ * @param int        $amount     the refund, minor units of the order's currency
+ * @param string     $reason     what the card is for (kept on the card)
+ * @param int        $issued_by  the staff member
+ * @param int        $bonus_base the part of the refund that earns the bonus (the
+ *                               payment money in it), minor units
+ * @param float|null $rate       pg_order_card_rate() of the order; null writes no card
+ * @return array card_id (0 when nothing was written), credit (base minor units)
+ */
+function pg_credit_refund_issue($user_id, $amount, $reason, $issued_by, $bonus_base, $rate = 1.0)
+{
+    $credit = (int) pg_credit_refund_card_base($amount, $bonus_base, pg_credit_refund_bonus(), $rate);
 
     if ($credit <= 0) {
         return array('card_id' => 0, 'credit' => 0);
@@ -305,6 +350,13 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         return $fail(lang('The refund amount must be greater than 0.'));
     }
 
+    // The credit is kept in the base currency, at the order's own rate.
+    $rate = pg_order_card_rate($order);
+
+    if ($rate === null) {
+        return $fail(pg_credit_refund_rate_error());
+    }
+
     $now = time();
 
     db("UPDATE orders SET
@@ -319,7 +371,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
 
     $order_number = pg_order_log_number($order);
     $issued = pg_credit_refund_issue((int) $order['user_id'], $amount,
-        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment']);
+        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate);
 
     if ($issued['card_id'] <= 0) {
         db("UPDATE orders SET refund_status = '" . e((string) $order['refund_status']) . "', refunded_at = '" . (int) $order['refunded_at'] . "'
@@ -347,7 +399,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
 
     log_activity(lang(array(
         'string' => 'The refund of {var:1} for order #{var:2} was given as store credit of {var:3}.',
-        'vars'   => array(pg_order_log_money($amount), $order_number, pg_order_log_money($issued['credit'])))));
+        'vars'   => array(pg_credit_refund_order_money($order, $amount), $order_number, pg_order_log_money($issued['credit'])))));
 
     return array(
         'ok'      => true,
@@ -422,7 +474,7 @@ function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
         'body'               => pg_credit_refund_cancel_mail_body(array(
             'customer'     => $customer,
             'order_number' => $order_number,
-            'amount'       => pg_order_log_money($amount),
+            'amount'       => pg_credit_refund_order_money($order, $amount),
             'credit'       => pg_order_log_money($credit),
             'from_name'    => $from_name,
         )),

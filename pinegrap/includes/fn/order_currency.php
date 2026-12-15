@@ -277,6 +277,141 @@ function pg_order_base_amount($amount, $order, $base = null)
 }
 
 /**
+ * The rate a gift card or store credit balance, which is kept in the base
+ * currency, is spent at in an order and given back at: 1.0 for an order in
+ * the base currency, the order's own charged_rate (base units one charged
+ * unit is worth) for another, null when that rate is 0 or missing. A null
+ * rate means no card may pay the order and no refund of it may become
+ * credit: taking a base balance as units of another currency would give or
+ * take the wrong value. Pure.
+ *
+ * @param array       $order  charged_currency, charged_rate
+ * @param string|null $base   BASE_CURRENCY_CODE when omitted
+ * @return float|null
+ */
+function pg_order_card_rate($order, $base = null)
+{
+    $base = pg_order_currency_code(($base === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $base);
+    $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
+
+    if (($code === '') || ($code === $base)) {
+        return 1.0;
+    }
+
+    $rate = isset($order['charged_rate']) ? (float) $order['charged_rate'] : 0.0;
+
+    return ($rate > 0) ? $rate : null;
+}
+
+/**
+ * pg_order_card_rate() of an order read from the database. An order that is
+ * not found, and a site before the charged currency columns, count as base
+ * (1.0).
+ *
+ * @param int $order_id
+ * @return float|null
+ */
+function pg_order_card_rate_for($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_order_charged_ready()) {
+        return 1.0;
+    }
+
+    $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return $order ? pg_order_card_rate($order) : 1.0;
+}
+
+/**
+ * A card's base balance in the order's currency, at the order's rate,
+ * rounded half away from zero: what the card can pay of the order. 0 when
+ * the rate is not known. Pure.
+ *
+ * @param int        $base_minor  base minor units
+ * @param float|null $rate        pg_order_card_rate()
+ * @return int  minor units of the order's currency
+ */
+function pg_order_card_from_base($base_minor, $rate)
+{
+    $base_minor = max(0, (int) round((float) $base_minor));
+
+    if ($rate === null) {
+        return 0;
+    }
+
+    if ((float) $rate === 1.0) {
+        return $base_minor;
+    }
+
+    return ($rate > 0) ? (int) round($base_minor / (float) $rate) : 0;
+}
+
+/**
+ * An amount of the order's currency in base minor units, at the order's
+ * rate, rounded half away from zero: what a card gives up for it, or what a
+ * refund of it is worth as credit. null when the rate is not known. Pure.
+ *
+ * @param int        $order_minor  minor units of the order's currency
+ * @param float|null $rate         pg_order_card_rate()
+ * @return int|null  base minor units
+ */
+function pg_order_card_to_base($order_minor, $rate)
+{
+    $order_minor = max(0, (int) round((float) $order_minor));
+
+    if (($rate === null) || ($rate <= 0)) {
+        return null;
+    }
+
+    if ((float) $rate === 1.0) {
+        return $order_minor;
+    }
+
+    return (int) round($order_minor * (float) $rate);
+}
+
+/**
+ * What one applied card is asked for at redemption: in the order's currency
+ * the part of what is still to redeem its balance covers, and in base the
+ * amount taken off its balance for it, never more than the balance read at
+ * checkout. Pure.
+ *
+ * @param int        $remaining    still to redeem, minor units of the order's currency
+ * @param int        $old_balance  the card's balance at checkout, base minor units
+ * @param float|null $rate         pg_order_card_rate()
+ * @return array  order, base
+ */
+function pg_order_card_take($remaining, $old_balance, $rate)
+{
+    $old_balance = max(0, (int) round((float) $old_balance));
+    $order = min(max(0, (int) $remaining), pg_order_card_from_base($old_balance, $rate));
+    $base = pg_order_card_to_base($order, $rate);
+
+    return array('order' => $order, 'base' => ($base === null) ? 0 : min($old_balance, $base));
+}
+
+/**
+ * What a card gave in the order's currency once its base balance was taken:
+ * the whole amount asked when it gave the whole base asked, else what the
+ * base it gave is worth, never more than the amount asked. Pure.
+ *
+ * @param array      $take   pg_order_card_take()
+ * @param int        $taken  base minor units the card gave
+ * @param float|null $rate   pg_order_card_rate()
+ * @return int  minor units of the order's currency
+ */
+function pg_order_card_given($take, $taken, $rate)
+{
+    $taken = max(0, (int) $taken);
+
+    if ($taken >= (int) $take['base']) {
+        return (int) $take['order'];
+    }
+
+    return min((int) $take['order'], pg_order_card_from_base($taken, $rate));
+}
+
+/**
  * pg_order_base_amount() in SQL, for an expression over one order's amounts
  * (orders.total, or orders.total - orders.tax). The expression is returned
  * as it is while the columns are not there, which counts every order as
