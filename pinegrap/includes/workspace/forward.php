@@ -250,6 +250,11 @@ function ws_forward_to_channel_check($viewer, $message_ids, $target, $comment = 
         return $fail(lang('Choose a channel you can write in.'), 'channel');
     }
 
+    // A talk with an assistant takes the person's own lines only.
+    if ((string) $target['kind'] === 'assistant') {
+        return $fail(lang('A talk with an assistant takes messages only.'), 'channel');
+    }
+
     // What the team says to each other is not carried into a room a guest
     // reads.
     if ((string) $target['kind'] === 'guest') {

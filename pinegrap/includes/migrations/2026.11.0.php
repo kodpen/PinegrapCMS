@@ -310,6 +310,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_pi_php_removed();       // 11.0.321
 	upgrade_2026_11_0_gift_card_campaign();      // 11.0.322
 	upgrade_2026_11_0_user_email_verified();     // 11.0.324
+	upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323
 
 }
 
@@ -10879,5 +10880,70 @@ function upgrade_2026_11_0_user_email_verified() {
 	}
 
 	install_note('Accounts: each account records when its e-mail address was confirmed by a sign-in provider; existing accounts are counted as they are.');
+
+}
+
+// 11.0.323 - A person's talk with an assistant
+// (includes/workspace/assistant_talk.php). ws_channels.kind takes the value
+// 'assistant': a talk is a conversation of that kind whose one member is the
+// person, its lines ws_messages rows. ws_channels.assistant names the
+// assistant ('ai' Pinegrap AI, 'claude' Claude; '' on every other channel)
+// and assistant_compact_tokens the size at which the talk is compressed by
+// itself, 0 for the default. ws_messages.asked_place is the short tag of
+// the screen or record a line was asked from, '' for none.
+// user.use_assistants is the switch "May use assistants", 1 for every
+// existing person with no data update. ws_assistant_memory_choices keeps a
+// person's choice, for a channel and an assistant, whether the assistant
+// may remember their talk there. The enum is read first and every value it
+// holds is kept; every other statement is a guarded add, so a rerun changes
+// nothing.
+function upgrade_2026_11_0_ws_assistant_talk() {
+
+	$kind = install_table_exists('ws_channels') ? install_column_info('ws_channels', 'kind') : null;
+
+	if (!is_array($kind) || !install_table_exists('ws_messages')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_channels.kind')));
+
+		return;
+
+	}
+
+	if (strpos((string) $kind['Type'], "'assistant'") === false) {
+
+		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $kind['Type'], $matches);
+		$values = array();
+
+		foreach ($matches[1] as $value) {
+			$values[] = "'" . $value . "'";
+		}
+
+		$values[] = "'assistant'";
+
+		$default = ((string) $kind['Default'] !== '') ? (string) $kind['Default'] : 'public';
+
+		install_modify_column('ws_channels', 'kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
+
+	} else {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_channels.kind assistant')));
+
+	}
+
+	install_add_column('ws_channels', 'assistant', "VARCHAR(16) NOT NULL DEFAULT ''");
+	install_add_column('ws_channels', 'assistant_compact_tokens', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_messages', 'asked_place', "VARCHAR(100) NOT NULL DEFAULT ''");
+	install_add_column('user', 'use_assistants', "TINYINT UNSIGNED NOT NULL DEFAULT 1");
+
+	install_create_table('ws_assistant_memory_choices', "CREATE TABLE ws_assistant_memory_choices (
+		channel_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		assistant    VARCHAR(16) NOT NULL DEFAULT '',
+		remember     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		chosen_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (channel_id, user_id, assistant)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Workspace: the tables are ready for each person\'s own talk with Pinegrap AI and Claude, which only that person reads. Every person may use the assistants until an administrator switches it off for them.');
 
 }

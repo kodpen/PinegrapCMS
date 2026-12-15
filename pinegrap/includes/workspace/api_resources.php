@@ -2019,8 +2019,10 @@ function ws_api_channel_or_404($viewer, $id)
     // application either: its mail is read through the mail endpoints. A
     // direct message is read by its two people only, from their own team
     // devices session in a route that opened the reads (api_direct.php),
-    // never through a key or a connection.
-    if (!$channel || ws_channel_is_mailbox($channel) || (ws_channel_is_direct($channel) && !ws_direct_api_reach()) || !ws_can_read_channel($viewer, $channel)) {
+    // never through a key or a connection. A talk with an assistant is read
+    // the same way, only in a route that opened the talk's reads.
+    if (!$channel || ws_channel_is_mailbox($channel) || (ws_channel_is_direct($channel) && !ws_direct_api_reach()) || (ws_channel_is_assistant_talk($channel) && !ws_talk_api_reach())
+        || !ws_can_read_channel($viewer, $channel)) {
         api_fail_not_found(lang('Channel'));
     }
 
@@ -2132,6 +2134,10 @@ function ws_api_messages_create($params)
     // panel: no decision or note for a tab, no read receipts.
     if (ws_channel_is_direct($channel) && (($kind !== 'message') || $ack)) {
         api_fail_validation(lang('A direct message takes messages only.'), $ack ? 'ack' : 'kind');
+    }
+
+    if (ws_channel_is_assistant_talk($channel) && (($kind !== 'message') || $ack)) {
+        api_fail_validation(lang('A talk with an assistant takes messages only.'), $ack ? 'ack' : 'kind');
     }
 
     $writer = ws_api_message_writer();

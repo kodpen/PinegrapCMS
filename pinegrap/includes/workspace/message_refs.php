@@ -87,6 +87,8 @@ function ws_message_ref_place($channel, $parent = null)
     switch ((string) ($channel['kind'] ?? '')) {
         case 'direct':
             return lang('Direct message');
+        case 'assistant':
+            return lang('Assistant');
         case 'mailbox':
             return (string) ($channel['name'] ?? '');
     }

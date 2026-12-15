@@ -318,19 +318,26 @@ function ws_api_inbox_present_rows($viewer, $rows)
 /**
  * The condition on ws_inbox rows that keeps the lines a caller hears of, as
  * ws_api_direct_inbox_rows() keeps them in a list: every line for a caller
- * that reaches direct messages (the person's own team devices session), else
- * the lines about no direct message. Pure.
+ * that reaches direct messages (the person's own team devices session) in a
+ * route that also opened the reads of talks with an assistant; such a caller
+ * in any other route, the lines about no talk; else the lines about neither.
+ * Pure.
  *
- * @param bool $reach ws_direct_api_reach()
+ * @param bool $reach      ws_direct_api_reach()
+ * @param bool $talk_reach ws_talk_api_reach()
  * @return string '' or an " AND …" clause
  */
-function ws_api_inbox_reach_where($reach)
+function ws_api_inbox_reach_where($reach, $talk_reach = false)
 {
-    if ($reach) {
+    if ($reach && $talk_reach) {
         return '';
     }
 
-    return " AND NOT EXISTS (SELECT 1 FROM ws_channels WHERE ws_channels.id = ws_inbox.channel_id AND ws_channels.kind = 'direct')";
+    if ($reach) {
+        return " AND NOT EXISTS (SELECT 1 FROM ws_channels WHERE ws_channels.id = ws_inbox.channel_id AND ws_channels.kind = 'assistant')";
+    }
+
+    return " AND NOT EXISTS (SELECT 1 FROM ws_channels WHERE ws_channels.id = ws_inbox.channel_id AND ws_channels.kind IN ('direct', 'assistant'))";
 }
 
 /**
@@ -347,7 +354,7 @@ function ws_api_inbox_unread($user_id)
     ws_api_direct_reads_open();
 
     return (int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE user_id = '" . (int) $user_id . "' AND read_at = 0"
-        . ws_api_inbox_reach_where(ws_direct_api_reach()));
+        . ws_api_inbox_reach_where(ws_direct_api_reach(), ws_talk_api_reach()));
 }
 
 /**
@@ -800,7 +807,7 @@ function ws_api_inbox_read($params)
 
     $where = "user_id = '" . $user_id . "' AND read_at = 0"
         . (($ids === 'all') ? '' : " AND id IN (" . implode(',', $ids) . ")");
-    $reach_where = ws_api_inbox_reach_where(ws_direct_api_reach());
+    $reach_where = ws_api_inbox_reach_where(ws_direct_api_reach(), ws_talk_api_reach());
 
     if ($reach_where !== '') {
         // The rows are named one by one, as a person's unread rows are few.

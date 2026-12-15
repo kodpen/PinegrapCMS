@@ -198,7 +198,7 @@ function ws_palette_where($channel, $other_name)
 {
     $where = ws_record_ref_where($channel, $other_name);
 
-    return ((string) ($channel['kind'] ?? '') === 'direct') ? $where['name'] : '#' . $where['name'];
+    return in_array((string) ($channel['kind'] ?? ''), array('direct', 'assistant'), true) ? $where['name'] : '#' . $where['name'];
 }
 
 /**

@@ -375,7 +375,8 @@ function ws_runs_ai_read_flow_runs($asker, &$state, $args)
 /**
  * Whether whoever answers may tell of something in this channel for the
  * person who asked: a channel they read, open to Pinegrap AI and to the
- * answering model assistant, not a box's own room nor a direct message
+ * answering model assistant, not a box's own room, a direct message nor a
+ * talk with an assistant
  * (an application's key never reads a direct message's inbox lines,
  * ws_api_inbox_reach_where()).
  *
@@ -387,6 +388,7 @@ function ws_runs_ai_channel_reached($asker, $channel)
 {
     return is_array($channel) && $channel
         && ((string) ($channel['kind'] ?? '') !== 'direct')
+        && !ws_channel_is_assistant_talk($channel)
         && !ws_channel_is_mailbox($channel)
         && ws_ai_channel_allowed($channel)
         && ws_ai_loop_channel_allowed($channel)
@@ -445,7 +447,7 @@ function ws_runs_ai_inbox_reached($asker, $row)
 function ws_runs_ai_inbox($asker, $limit)
 {
     $rows = (array) db_items("SELECT * FROM ws_inbox WHERE user_id = '" . (int) $asker['id'] . "' AND read_at = 0
-        AND NOT EXISTS (SELECT 1 FROM ws_channels WHERE ws_channels.id = ws_inbox.channel_id AND ws_channels.kind = 'direct')
+        AND NOT EXISTS (SELECT 1 FROM ws_channels WHERE ws_channels.id = ws_inbox.channel_id AND ws_channels.kind IN ('direct', 'assistant'))
         ORDER BY id DESC LIMIT 100");
     $out = array();
 

@@ -280,7 +280,9 @@ function ws_api_direct_inbox_kept($rows, $direct_ids, $reach)
  * the person's own team devices session hears of their direct messages; a
  * key or an OAuth connection passes over those lines before
  * ws_inbox_visible_rows() reads them, which would mark them read as out of
- * reach and empty the person's own count.
+ * reach and empty the person's own count. The lines of a talk with an
+ * assistant are passed over the same way, but in a route that opened the
+ * talk's reads (ws_talk_api_reach()).
  *
  * @param array[] $rows ws_inbox rows
  * @return array[]
@@ -289,7 +291,10 @@ function ws_api_direct_inbox_rows($rows)
 {
     ws_api_direct_reads_open();
 
-    if (ws_direct_api_reach()) {
+    $reach = ws_direct_api_reach();
+    $talk_reach = function_exists('ws_talk_api_reach') && ws_talk_api_reach();
+
+    if ($reach && $talk_reach) {
         return array_values((array) $rows);
     }
 
@@ -304,8 +309,10 @@ function ws_api_direct_inbox_rows($rows)
     $direct_ids = array();
 
     if ($channel_ids) {
-        foreach ((array) db_items("SELECT id FROM ws_channels WHERE kind = 'direct' AND id IN (" . implode(',', $channel_ids) . ")") as $channel) {
-            $direct_ids[] = (int) $channel['id'];
+        foreach ((array) db_items("SELECT id, kind FROM ws_channels WHERE kind IN ('direct', 'assistant') AND id IN (" . implode(',', $channel_ids) . ")") as $channel) {
+            if (((string) $channel['kind'] === 'assistant') ? !$talk_reach : !$reach) {
+                $direct_ids[] = (int) $channel['id'];
+            }
         }
     }
 
