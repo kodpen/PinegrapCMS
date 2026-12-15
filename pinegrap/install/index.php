@@ -2473,7 +2473,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					// panel screen, Repair Software included, sends the administrator here. The
 					// archive the update took of the old files is offered here, so the old version
 					// can be put back without the panel (output_install_update_rollback()).
-					$upgrade_rollback_offers = pg_hosted() ? array() : pg_update_rollback_offers(pg_update_backup_list(), $database_version);
+					$upgrade_rollback_offers = pg_hosted() ? array() : pg_update_rollback_offers(pg_update_backup_list(), $database_version, pg_code_version());
 
 					$output_upgrade = pg_install_ui_upgrade(array(
 						'from' => $database_version,
@@ -7186,7 +7186,7 @@ function output_install_update_rollback() {
 
 	if ((pg_hosted() == false) && (install_bridge_open() == true)) {
 
-		foreach (pg_update_rollback_offers(pg_update_backup_list(), get_database_version()) as $offer) {
+		foreach (pg_update_rollback_offers(pg_update_backup_list(), get_database_version(), pg_code_version()) as $offer) {
 
 			if ($offer['name'] === $name) {
 
