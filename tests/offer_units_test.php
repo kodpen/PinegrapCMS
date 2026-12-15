@@ -119,3 +119,35 @@ function test_offer_units_spread_price_rounds_down()
 		}
 	}
 }
+
+// In a cart kept in a currency without decimals (step 100: whole yen) the
+// spread price rounds down to a whole unit, so the line and the order total
+// stay whole units a payment service can charge.
+function test_offer_units_spread_price_keeps_whole_units()
+{
+	pg_assert_same(66600, pg_offer_spread_unit_price(100000, 3, 0, 1, 100), 'Y x3 at 1000 yen, one free: 666 yen each');
+	pg_assert_same(50000, pg_offer_spread_unit_price(100000, 2, 0, 1, 100), 'X x2, one free: already whole');
+	pg_assert_same(83300, pg_offer_spread_unit_price(100000, 3, 50000, 1, 100), 'half off one of three');
+	pg_assert_same(666, pg_offer_spread_unit_price(1000, 3, 0, 1, 1), 'step 1: as before');
+	pg_assert_same(666, pg_offer_spread_unit_price(1000, 3, 0, 1), 'no step: as before');
+
+	foreach (array(100, 700, 9900, 149900) as $price) {
+		for ($quantity = 2; $quantity <= 7; $quantity++) {
+			for ($free = 1; $free < $quantity; $free++) {
+				$exact = ($price * ($quantity - $free));
+				$unit = pg_offer_spread_unit_price($price, $quantity, 0, $free, 100);
+				pg_assert_same(0, $unit % 100, "price $price, quantity $quantity, free $free: $unit is a whole unit");
+				pg_assert_true(($unit * $quantity <= $exact) && (($exact - $unit * $quantity) < $quantity * 100), "price $price, quantity $quantity, free $free: within a unit a line");
+			}
+		}
+	}
+}
+
+// A gift taken from a paid line in such a cart is spread in whole units too.
+function test_offer_units_gift_line_price_keeps_whole_units()
+{
+	pg_assert_same(133300, pg_offer_gift_line_unit_price(200000, 3, 200000, 0, 1, 100), 'Y x3 at 2000 yen, one free: 1333 yen each');
+	pg_assert_same(83300, pg_offer_gift_line_unit_price(100000, 3, 100000, 50000, 1, 100), 'half off one of three');
+	pg_assert_same(1333, pg_offer_gift_line_unit_price(2000, 3, 2000, 0, 1, 1), 'step 1: as before');
+	pg_assert_same(1333, pg_offer_gift_line_unit_price(2000, 3, 2000, 0, 1), 'no step: as before');
+}

@@ -1074,7 +1074,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
             $member_prices = pg_market_cart_member_prices(pg_erp_member_prices());
             $paid_unit_price = isset($member_prices[(int) $action['add_product_product_id']]) ? (int) $member_prices[(int) $action['add_product_product_id']]['price'] : (int) $action['product_price'];
         }
-        $line_price = pg_offer_gift_line_unit_price($paid_order_item['price'], $paid_order_item['quantity'], $paid_unit_price, $discounted_price, $action['add_product_quantity']);
+        $line_price = pg_offer_gift_line_unit_price($paid_order_item['price'], $paid_order_item['quantity'], $paid_unit_price, $discounted_price, $action['add_product_quantity'], pg_market_cart_step());
         db("UPDATE order_items
 
             SET
@@ -5806,8 +5806,11 @@ function pg_offer_action_discounted_units($offer_action, $quantity)
 // unit half. The spread price rounds down, so the line never costs more than
 // its units at their own prices; the customer keeps at most quantity - 1
 // minor units of the rounding. A line whose every unit is discounted gets the
-// discounted price unchanged.
-function pg_offer_spread_unit_price($unit_price, $quantity, $discounted_unit_price, $discounted_units)
+// discounted price unchanged. $step: the cart currency's smallest unit in
+// hundredths (pg_market_cart_step()); in a currency without decimals the
+// price rounds down to a whole unit, so the line and the order total stay
+// amounts a payment service charges.
+function pg_offer_spread_unit_price($unit_price, $quantity, $discounted_unit_price, $discounted_units, $step = 1)
 {
     $quantity = (int) $quantity;
     $discounted_units = (int) $discounted_units;
@@ -5818,7 +5821,15 @@ function pg_offer_spread_unit_price($unit_price, $quantity, $discounted_unit_pri
         return $unit_price;
     }
     $line_total = ((float) $unit_price * ($quantity - $discounted_units)) + (round((float) $discounted_unit_price) * $discounted_units);
-    return (int) floor($line_total / $quantity);
+    return pg_offer_unit_price_down($line_total / $quantity, $step);
+}
+
+// A spread unit price rounded down to the cart currency's smallest unit
+// ($step in hundredths, 1 for a currency with decimals). Pure.
+function pg_offer_unit_price_down($unit_price, $step = 1)
+{
+    $step = max(1, (int) $step);
+    return (int) (floor((float) $unit_price / $step) * $step);
 }
 
 // The unit price of a cart line after a gift (an 'add product' result) is
@@ -5833,8 +5844,9 @@ function pg_offer_spread_unit_price($unit_price, $quantity, $discounted_unit_pri
 // units' own price frees a second unit in full. The result rounds down, as
 // pg_offer_spread_unit_price() does (at most quantity - 1 minor units per
 // spread stay with the customer). A gift never raises the line's price, and
-// one as large as the line charges every unit the gift price.
-function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_price, $gift_unit_price, $gift_units)
+// one as large as the line charges every unit the gift price. $step as in
+// pg_offer_spread_unit_price().
+function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_price, $gift_unit_price, $gift_units, $step = 1)
 {
     $quantity = (int) $quantity;
     $gift_units = (int) $gift_units;
@@ -5849,7 +5861,7 @@ function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_p
     if ($line_total < 0) {
         $line_total = 0;
     }
-    return (int) floor($line_total / $quantity);
+    return pg_offer_unit_price_down($line_total / $quantity, $step);
 }
 
 // The unit price a gift (an 'add product' result) is charged at: the product's
@@ -7394,7 +7406,7 @@ function apply_offers_to_cart()
                                     }
                                     // The cheapest-item target discounts one unit; the
                                     // other units of its line keep the line's price.
-                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity']));
+                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity']), pg_market_cart_step());
                                     // if this offer is going to discount the product more than any previous offer so far, use this offer
                                     if ((isset($discounted_order_items[$order_item['id']]) == false) || ($discounted_price < $discounted_order_items[$order_item['id']]['price'])) {
                                         // if this is the first offer that has discounted this order item, then prepare array
@@ -8164,7 +8176,7 @@ function get_best_offer_id($offer_code, $scope = '')
                                     }
                                     // Worked out as apply_offers_to_cart() charges it: the
                                     // cheapest-item target is worth one unit of its line.
-                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity']));
+                                    $discounted_price = pg_offer_spread_unit_price($line_price, $order_item['quantity'], $discounted_price, pg_offer_action_discounted_units($offer_action, $order_item['quantity']), pg_market_cart_step());
                                     // if this offer is going to discount the product more than any previous offer so far, use this offer
                                     if ((isset($discounted_order_items[$order_item['id']]) == false) || ($discounted_price < $discounted_order_items[$order_item['id']]['price'])) {
                                         // if this is the first offer that has discounted this order item, then prepare array
