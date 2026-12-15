@@ -768,6 +768,10 @@ function pg_designer_screen_render($ctx)
                                  window, the site as saved, the prototype). Its rows
                                  are drawn by _sdPreviewMenuBuild(). -->
                             <button type="button" id="sd-preview-menu-btn" class="sd-icon-btn sd-preview-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="sd-preview-menu" title="' . h(lang('Preview')) . '"><span class="bi bi-window" aria-hidden="true"></span><span class="sd-preview-txt">' . h(lang('Preview')) . '</span><span class="bi bi-chevron-down sd-preview-caret" aria-hidden="true"></span></button>
+                            ' . (($access === PG_DESIGNER_ACCESS_FULL && pg_page_draft_ready() && !$sd_component) ? '<!-- "Check for issues": every page\'s findings in one
+                                 window (the issues part), where the Publish
+                                 check is. -->
+                            <button type="button" id="sd-issues-btn" class="sd-icon-btn sd-issues-btn" aria-haspopup="dialog" title="' . h(lang('Check for issues')) . '" aria-label="' . h(lang('Check for issues')) . '"><span class="bi bi-clipboard-check" aria-hidden="true"></span></button>' : '') . '
                             <!-- The main action puts every page of the design on the
                                  site, so it says so. The label drops to the icon on
                                  narrow screens; the title still names it. -->
