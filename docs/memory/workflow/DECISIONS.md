@@ -872,6 +872,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-65.md: What does applying a stock count do with movements made while it was open? (owner, 2026-12-05, agent channel poll 47, message 574)
 - decisions-made-schema-66.md: Where is the index verdict of a translated item address kept? (owner, 2026-12-10, channel message 1412, issue #13081)
 - decisions-made-schema-67.md: Where is a person's talk with an assistant kept? (owner, 2026-12-14, agent channel poll message 2300)
+- decisions-made-schema-68.md: Where is it kept that an account's e-mail address was proven? (owner, 2026-12-15, agent channel poll message 2344)
+- decisions-made-schema-68.md: What does a provider sign-in do when it ties an existing account? (owner, same poll)
+- decisions-made-schema-68.md: What counts as proof? (architect, 2026-12-15, agent channel message 2346)
+- decisions-made-schema-68.md: What reads the value?
+- decisions-made-schema-68.md: What is not decided?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
 - decisions-made-schema-7.md: A redacted Workspace replace hides the earlier version (owner, 2026-11-01, #4783)
