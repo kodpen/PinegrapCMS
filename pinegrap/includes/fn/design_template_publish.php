@@ -300,7 +300,7 @@ function pg_design_template_requirement_met($tpl, $requirement, $user, $met = '_
 
 /**
  * The set-ups Publish runs for a design opened from a template, in the
- * order the sheet lists them. Each: preview($tpl) => items, run($tpl, $user)
+ * order the sheet lists them. Each: preview($tpl, $user) => items, run($tpl, $user)
  * => items done, note => the line under the preview when it has items. An
  * item is array('setup', 'key', 'icon', 'label', 'line'); the line,
  * when not '', is drawn beside the label.
@@ -406,7 +406,7 @@ function pg_design_template_publish_preview($tpl, $user)
     $items = array();
 
     foreach (pg_design_template_publish_setups() as $setup) {
-        $items = array_merge($items, (array) call_user_func($setup['preview'], $tpl));
+        $items = array_merge($items, (array) call_user_func($setup['preview'], $tpl, $user));
     }
 
     return $items;
