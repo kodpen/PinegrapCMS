@@ -252,6 +252,22 @@ function erp_transfer_rate_pick($known, $sent)
 }
 
 /**
+ * The currency a till takes part in a transfer with: its stored code, or the
+ * store's currency for a till with none (tills made before foreign currency
+ * kept a blank default), so a blank till is still checked against the other.
+ *
+ * @param string|null $stored  erp_cash_accounts.currency
+ * @param string      $base    erp_base_currency()
+ * @return string
+ */
+function erp_transfer_till_currency($stored, $base)
+{
+    $currency = strtoupper(trim((string) $stored));
+
+    return ($currency !== '') ? $currency : (string) $base;
+}
+
+/**
  * Why a receipt's rate cannot be written, or '': a rate the rate column
  * cannot store, or an amount whose base figure at that rate is no longer a
  * true integer (a mistyped rate wrote a base figure nobody can read back).
@@ -791,19 +807,17 @@ function erp_post_transfer($data)
     $exchange_rate = 1.0;
 
     if (erp_fx_enabled()) {
-        $from_currency = strtoupper(trim((string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $from_id . "' LIMIT 1")));
-        $to_currency = strtoupper(trim((string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $to_id . "' LIMIT 1")));
+        $from_currency = erp_transfer_till_currency(db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $from_id . "' LIMIT 1"), $currency);
+        $to_currency = erp_transfer_till_currency(db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $to_id . "' LIMIT 1"), $currency);
 
-        if (($from_currency !== '') && ($to_currency !== '') && ($from_currency !== $to_currency)) {
+        if ($from_currency !== $to_currency) {
             return $fail(lang(array(
                 'string' => 'The two accounts are kept in different currencies ({var:1} and {var:2}); a transfer has to stay in one.',
                 'vars' => array($from_currency, $to_currency),
             )));
         }
 
-        if ($from_currency !== '') {
-            $currency = $from_currency;
-        }
+        $currency = $from_currency;
 
         if ($currency !== erp_base_currency()) {
             $exchange_rate = erp_transfer_rate_pick(erp_fx_rate_for($currency, (string) ($data['doc_date'] ?? date('Y-m-d'))), $data['exchange_rate'] ?? 0);
