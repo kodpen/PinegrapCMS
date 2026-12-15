@@ -94,7 +94,9 @@
             state = "loading";
             column.setAttribute("aria-busy", "true");
 
-            pgAssistantTalk.send(opening()).done(function (answer) {
+            var request = opening();
+
+            pgAssistantTalk.send(request).done(function (answer) {
                 var data = (answer && answer.status === "success") ? answer.data : null;
 
                 if (!data) {
@@ -115,6 +117,9 @@
                     id: "pg_assistant",
                     screen: column.getAttribute("data-pg-assistant-screen") || "",
                     view: viewLine(),
+                    // The list's or report's source, for the Context's
+                    // This screen.
+                    source: (request.view || ""),
                     // Lines asked in the Studio, the canvas, the Workspace or
                     // the dashboard fold.
                     here: "panel"

@@ -10,6 +10,7 @@
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
+ *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *
  * Every role with a seat in the Workspace may use them: they are exempt
  * from the general gate and check the session, the token and the
@@ -121,4 +122,11 @@ function pg_panel_assistant_talk_stop($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_stop(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_command($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_command(pg_panel_assistant_gate(), $request));
 }
