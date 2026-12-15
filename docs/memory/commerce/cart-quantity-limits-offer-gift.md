@@ -1,6 +1,6 @@
 ---
 name: cart-quantity-limits-offer-gift
-description: A product's minimum and maximum quantity hold the lines the shopper buys, never an offer's gift line; pg_cart_line_quantity_limit() is the rule check_quantity() asks
+description: A gift line's quantity follows only its offer: no product minimum or maximum (pg_cart_line_quantity_limit()) and no quantity posted from a cart screen (pg_cart_line_takes_posted_quantity()) changes it
 module: ecommerce
 ---
 
@@ -10,6 +10,14 @@ module: ecommerce
 
 ## What was the symptom? (#15468)
 - An offer giving 1 unit of a product whose minimum quantity is 2: the legacy cart's Checkout ran `apply_offers_to_cart()` and then `check_quantity()`, which raised the free line to 2 at the gift price, so the shopper got a second unit free. `submit_order.php` runs `check_quantity()` with no offer pass, so the next cart pass put 1 back and every checkout bounced on "we require a minimum quantity". A gift above a product's maximum bounced the same way.
+
+## What does a quantity posted from a cart screen do to a gift line?
+- Nothing: the line keeps the quantity its offer sets. Architect (2026-12-15): only the rule that gives a gift line decides its quantity.
+- `pg_cart_line_takes_posted_quantity($posted, $added_by_offer)` is the rule: a line with `added_by_offer` 1 takes only 0, every other line takes the posted value. The designer cart widget's Update and Checkout (`cart_action.php`), the classic cart (`shopping_cart.php`) and the express order's quantity boxes (`express_order.php`) skip the line and go on with the rest of the update.
+- 0 still takes the gift out. The two carts record it as refused (`pg_cart_remove_line()`, `cart-line-removal.md`, `offer-gift-refusal.md`); the express order removes it with `remove_order_item()`, so the next offer pass puts it back. An unreadable box on a gift line is ignored, with no error.
+- "Complete Order" is not held back by a figure posted for a gift line: `pg_express_order_quantities_changed()` asks the same rule.
+- Adding the gift's product never raises the gift line: `add_order_item()` raises only the shopper's own line (`cart-line-removal.md`).
+- Pinned by `tests/cart_gift_line_quantity_test.php`.
 
 ## Which uploads are dropped?
 - Only a lowered quantity calls `pg_pfu_quantity_lowered()`, once in `check_quantity()` (`product-form-upload-field.md`). Pinned by `tests/cart_quantity_limits_test.php`.

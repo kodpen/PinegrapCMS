@@ -927,6 +927,21 @@ function pg_cart_posted_quantity($raw, $separators = null)
     return (int) $raw;
 }
 
+// Whether a cart line takes the quantity a cart screen posts for it
+// ($posted: pg_cart_posted_quantity(), null for an unreadable box). A line
+// an offer placed (order_items.added_by_offer 1) holds the quantity its
+// offer sets, which apply_offers_to_cart() writes on every cart pass, so
+// any figure posted for it is ignored; only 0 is taken, which removes the
+// line and records the gift as refused (pg_cart_remove_line()). Every other
+// line takes the posted value. Pure.
+function pg_cart_line_takes_posted_quantity($posted, $added_by_offer)
+{
+    if ((int) $added_by_offer === 0) {
+        return true;
+    }
+    return $posted === 0;
+}
+
 // The shopper took a line out of the cart: a quantity of 0 on the cart
 // screens. A gift the offer placed by itself is remembered as refused, then
 // the line goes the way every removal does (remove_order_item()): with its

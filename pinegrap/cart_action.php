@@ -95,11 +95,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         if ($q === null) continue;
         if ($iid <= 0) continue;
         // Anti-tamper: the row must belong to THIS session's order.
-        $line = db_item("SELECT order_items.ship_to_id, order_items.quantity, ship_tos.complete
+        $line = db_item("SELECT order_items.ship_to_id, order_items.quantity, order_items.added_by_offer, ship_tos.complete
                          FROM order_items
                          LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
                          WHERE order_items.id = '$iid' AND order_items.order_id = '$oid' LIMIT 1");
         if (!$line) continue;
+        // A gift line keeps the quantity its offer sets; only 0 removes it.
+        if (!pg_cart_line_takes_posted_quantity($q, $line['added_by_offer'])) continue;
         if ($q <= 0) {
             // 0 = remove, the way every removal goes: the recipient it leaves
             // empty goes too (express order would ask an address for it and
