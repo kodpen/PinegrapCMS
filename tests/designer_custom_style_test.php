@@ -170,6 +170,38 @@ function test_designer_custom_style_split_copies_the_sizes()
 	pg_assert_contains("@media (min-width: 992px) {\n  .pgs-zzz999 {\n    width: 50%;\n  }\n}\n", $r['only'], 'a class with no base rule');
 }
 
+// Split copies the rules the Options panel's states write on the class
+// (Hover, Focus, Pressed, with their line fallbacks) and a pseudo-element's
+// rule: before, the split element lost every state's look. A rule that
+// reaches other elements (a descendant, a list with another selector) is
+// not the element's own and stays alone.
+function test_designer_custom_style_split_copies_the_states()
+{
+	$r = designer_custom_style_run(
+		'var t = ".pgs-abc123 {\n  color: red;\n}\n\n.pgs-abc123:hover {\n  color: blue !important;\n}\n\n'
+		. '.pgs-abc123:focus-visible:where(:not(.border-1, .border-2)) {\n  border-width: var(--bs-border-width) !important;\n}\n\n'
+		. '.pgs-abc123::before {\n  content: \"*\";\n}\n\n.pgs-abc123:active {\n  \n}\n\n.pgs-abc123 .child {\n  color: green;\n}\n\n.pgs-abc123, .other {\n  margin: 0;\n}\n\n'
+		. '@media (min-width: 768px) {\n  .pgs-abc123:active {\n    opacity: .5;\n  }\n}\n";'
+		. 'console.log(JSON.stringify({ out: C.split(t, "pgs-abc123", "pgs-zzz999"), was: t }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	$out = $r['out'];
+	pg_assert_same(0, strpos($out, $r['was']), 'the original rules stay as written');
+	pg_assert_contains(".pgs-zzz999 {\n  color: red;\n}\n", $out, 'the base rule');
+	pg_assert_contains(".pgs-zzz999:hover {\n  color: blue !important;\n}\n", $out, 'the Hover rule');
+	pg_assert_contains(".pgs-zzz999:focus-visible:where(:not(.border-1, .border-2)) {\n  border-width: var(--bs-border-width) !important;\n}\n", $out, 'the Focus line fallback');
+	pg_assert_contains(".pgs-zzz999::before {\n  content: \"*\";\n}\n", $out, 'a pseudo-element');
+	pg_assert_contains("@media (min-width: 768px) {\n  .pgs-zzz999:active {\n    opacity: .5;\n  }\n}\n", $out, 'a state inside a screen size');
+	pg_assert_true(strpos($out, "\n.pgs-zzz999:active {") === false, 'an empty rule is not copied');
+	pg_assert_true(strpos($out, '.pgs-zzz999 .child') === false, 'a descendant rule is not copied');
+	pg_assert_same(1, substr_count($out, '.other'), 'a rule listing another selector is not copied');
+	pg_assert_true(strpos($out, ".pgs-zzz999:hover") < strpos($out, ".pgs-zzz999:focus-visible"), 'the copies keep the order of the rules');
+}
+
 function test_designer_custom_style_warnings()
 {
 	$r = designer_custom_style_run(

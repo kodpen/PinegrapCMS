@@ -167,17 +167,34 @@
         return (kept ? kept + '\n\n' : '') + block;
     }
 
+    // Whether a selector is the class alone or with pseudo-classes and a
+    // pseudo-element on it (`.pgs-abc123:hover`, a state's line fallback
+    // `.pgs-abc123:focus-visible:where(:not(.border-1))`, `::before`): the
+    // element's own rule. A descendant, a sibling or a list with another
+    // selector reaches other elements and is not.
+    function ownSelector(selector, cls) {
+        var s = String(selector).trim(), prev;
+        do { prev = s; s = s.replace(/\([^()]*\)/g, ''); } while (s !== prev);
+        return new RegExp('^\\.' + cls + '(?::{1,2}[\\w-]+)*$').test(s);
+    }
+
     // A copy of cls's rules for next, so an element that shared the style
-    // gets its own: the base rule and each rule of an @media alone (a
-    // screen size's, assets/js/pg_size_style.js), added after it.
+    // gets its own: the base rule, then each rule of the element's own
+    // outside any at-rule or in an @media alone (a state's, the Options
+    // panel's, assets/js/pg_option_states.js; a screen size's,
+    // assets/js/pg_size_style.js), in their order, added after it.
     function split(text, cls, next) {
         text = String(text || '');
+        var own = new RegExp('\\.' + cls + '(?![\\w-])', 'g');
         var copies = CLASS_RE.test(next) ? rules(text).filter(function (r) {
-            return r.media && /^@media\b[^@]*$/.test(r.media) && r.selector.trim() === '.' + cls;
+            if (r.media ? !/^@media\b[^@]*$/.test(r.media) : r.selector.trim() === '.' + cls) return false;
+            return ownSelector(r.selector, cls) && !!text.slice(r.bodyFrom, r.bodyTo).trim();
         }).map(function (r) {
+            var sel = r.selector.trim().replace(own, '.' + next);
             var lines = format(text.slice(r.bodyFrom, r.bodyTo).split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n'))
                 .replace(/^\n|\n$/g, '').split('\n');
-            return r.media + ' {\n' + INDENT + '.' + next + ' {\n' + lines.map(function (l) { return INDENT + l; }).join('\n') + '\n' + INDENT + '}\n}\n';
+            if (!r.media) return sel + ' {\n' + lines.join('\n') + '\n}\n';
+            return r.media + ' {\n' + INDENT + sel + ' {\n' + lines.map(function (l) { return INDENT + l; }).join('\n') + '\n' + INDENT + '}\n}\n';
         }) : [];
         var out = write(text, next, body(text, cls));
         if (!copies.length) return out;

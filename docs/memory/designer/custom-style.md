@@ -19,7 +19,8 @@ description: Per-element custom style: a User Styles rule keyed by a pgs- class,
 - Locked with `_sdPanelLock` at content level (User Styles are never editable there, [[designer-content-roles-panels]]). Hidden while Find filters the panel.
 
 ## When is it shared or off?
-- A copied element keeps the class and so shares the rule; the card says "N elements use this style" (every page's tree) with Split (`_sdSplitCustomStyle()`: a new class, a copy of the base rule and of each rule of an `@media` alone, one undo step). Before the spacing bug hunt only the base rule was copied: the split element lost its screen-size values (a margin at MD, a width at LG). A rule in `@media` inside `@supports` is not copied.
+- A copied element keeps the class and so shares the rule; the card says "N elements use this style" (every page's tree) with Split (`_sdSplitCustomStyle()`: a new class, one undo step).
+- Split copies the base rule, then in order each rule of the element's own outside any at-rule or in an `@media` alone: the class alone or with pseudo-classes and a pseudo-element (`ownSelector()`: a state's `.pgs-x:hover`, its line fallback, `::before`, a screen size's rule). Not copied: a descendant, a list with another selector, an empty rule, `@media` inside `@supports` ([[custom-style-split-hunt]]).
 - Off, with the reason shown, for a component placement and inside a system widget or a shared component (`_sdCustomStyleOff()`): their trees are not the page's.
 
 ## Which choices are the owner's?
