@@ -7,6 +7,7 @@
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.
 - erp-account-csv-import-export.md: ERP account CSV import wizard (steps, matching, batches, defaults) and export profiles incl. Parasut XLSX templates and erp_export_log.
 - erp-account-csv-import-reading.md: How the ERP accounts CSV import reads a file (empty rows, sep= line, UTF-16) and matches rows: the e-mail rule across tax numbers, two rows of one file, TL/TRL currency, Turkish headings
+- erp-account-fc-position-side.md: An ERP account kept in another currency writes its own-currency position with erp_balance_fc_text(), which names its own side when it runs against the base balance.
 - erp-account-lead-days.md: erp_accounts.lead_days (11.0.251, #10654): the supplier's typed lead time, saved on every account save, clamped 0 to 365; the account card's Lead time field
 - erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them.
 - erp-account-save-partial-writes.md: Which columns erp_account_save() writes only when given and which it always writes, the full-row rule for every partial update (API PATCH, account sync), the CSV optional-column rule.
