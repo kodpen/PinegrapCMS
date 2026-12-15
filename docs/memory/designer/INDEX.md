@@ -201,6 +201,7 @@
 - custom-form-table.md: The "Table question" form field (kind table, board N3): each row a radio field of its own listed as "Table · Row", the markup, the Rows and Columns panel lists, the phone cards, what is stored
 - custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages [decision: here]
 - custom-form-url-prefill.md: A designed form control filled from a named page-address parameter (props._cf.url_param, ?post=…): where it is stored, names and value rules, order of sources, option matching, what never takes it
+- custom-style-split-hunt.md: Bug hunt of the custom style's Split (2026-12-15): the Hover, Focus and Pressed rules now go with the copy; what read clean nearby and what was left
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
 - describe-start.md: The "Describe it" start of the New design window (SB2): its row and disabled state, the brief's fields, their checks and the browser twin, where the brief is kept, what "Plan my site" does
