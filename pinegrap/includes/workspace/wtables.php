@@ -104,6 +104,33 @@ function ws_wtable_column_types()
 }
 
 /**
+ * A row's stage as a text: the label of the choice its first status column
+ * holds, the columns taken in their order. A status cell left empty, or one
+ * whose choice was removed since, gives way to the next status column.
+ * Nothing when no status column holds a choice. Pure.
+ *
+ * @param array $columns ws_wtable_columns(): column id => type, options
+ * @param array $cells   column id => value
+ * @return string
+ */
+function ws_wtable_row_status_text($columns, $cells)
+{
+    foreach ((array) $columns as $column_id => $column) {
+        if ((($column['type'] ?? '') !== 'status') || !is_scalar($cells[$column_id] ?? null)) {
+            continue;
+        }
+
+        foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
+            if ((string) ($choice['key'] ?? '') === (string) $cells[$column_id]) {
+                return (string) ($choice['label'] ?? '');
+            }
+        }
+    }
+
+    return '';
+}
+
+/**
  * What the items of a list column are: texts or numbers.
  *
  * @return array kind => label
