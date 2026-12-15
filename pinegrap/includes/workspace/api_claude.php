@@ -967,7 +967,13 @@ function ws_api_claude_talk($params)
     $channel = ws_channel((int) $row['channel_id']);
     $refused = ws_talk_read_refused($row, $channel);
 
-    if (($refused === 'not_talk') || ($refused === 'not_asker')) {
+    // Asked in a channel: the asker's own talk, once they chose "Remember"
+    // there (assistant_talk_channel.php).
+    if (($refused === 'not_talk') && function_exists('ws_talk_channel_read')) {
+        list($channel, $refused) = ws_talk_channel_read($row);
+    }
+
+    if (in_array($refused, array('not_talk', 'not_asker', 'not_remembered'), true)) {
         api_fail_not_found(lang('Request'));
     }
 

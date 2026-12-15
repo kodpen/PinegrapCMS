@@ -178,6 +178,10 @@ function ws_assistant_talk_action_classes()
         'ws_talk_compress' => 'message',
         'ws_talk_new'      => 'message',
         'ws_talk_limit'    => 'message',
+        // A channel's choice whether the assistant may remember the talk
+        // (assistant_talk_channel.php) has no place in the talk itself.
+        'ws_talk_memory_choose' => 'item',
+        'ws_talk_memory_list'   => 'item',
     ));
 }
 

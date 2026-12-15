@@ -10,7 +10,7 @@ description: Plan draft, not to be started (2026-12-15, the architect develops i
 - What the code uses today, place by place: `cryptography-strengthening-census.md`.
 
 ## What is in its scope?
-- Everything of the advisories that this repository's code answers. The release signature has its own draft, `release-signing-keys.md` (RK1 to RK3); this file holds the rest.
+- Everything of the advisories that this repository's code answers. The release signature has its own drafts, `release-signing-keys.md` and `release-signing-keys-second-signature.md` (RK1 to RK5); this file holds the rest.
 - The vendor side (key pairs, signing, what the API offers a beta site, its certificates) is not planned here.
 
 ## Steps proposed (not given out; the architect rewrites them)
