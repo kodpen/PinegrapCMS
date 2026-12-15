@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Workspace: the people picker and a discussion's two drawers, design (2026-12-15)</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<style>
+.stage { width: 1720px; }
+.part { margin: 0 4px 16px; padding: 0 0 10px; border-bottom: 1px solid var(--line); font: 650 20px/1.3 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
+.part em { font-style: normal; font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--fg2); margin-left: 10px; }
+.board { margin-bottom: 44px; }
+.cols { display: flex; gap: 28px; align-items: flex-start; }
+.col { flex: none; }
+.cap { margin-bottom: 10px; }
+.cap small { display: block; margin-top: 2px; color: var(--fg3); font-size: 12.5px; }
+.notes { margin: 18px 4px 0; padding: 0; list-style: none; counter-reset: none; font-size: 13px; color: var(--fg2); display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px 32px; }
+.notes li { display: flex; gap: 9px; align-items: baseline; }
+.notes b { color: var(--fg); font-weight: 600; }
+.notes code, .cap code { font: 500 12px/1 ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); padding: 2px 5px; border-radius: 5px; }
+.notes .same { color: var(--fg3); }
+.pin { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; font: 650 11px/1 Inter, sans-serif; color: var(--on-accent); background: var(--accent); }
+.pin.bad { color: #fff; background: var(--rose); }
+.at { position: absolute; z-index: 2; }
+
+/* the drawer of the look sheet (dialogs.html) */
+.drawer { position: relative; width: 430px; display: flex; flex-direction: column; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); background: linear-gradient(180deg, var(--surf1), var(--surf2)); }
+.drawer .head { display: flex; align-items: center; padding: 16px 12px 6px 20px; }
+.drawer .head h2 { margin: 0 auto 0 0; font: 650 17px/1.3 "Inter Display", Inter, sans-serif; letter-spacing: -.015em; }
+.sec { position: relative; padding: 10px 20px 14px; }
+.sec + .sec { border-top: 1px solid var(--line); padding-top: 14px; }
+.sl { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: 12px; font-weight: 550; color: var(--fg3); }
+.sl em { font-style: normal; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; color: var(--fg2); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); }
+.sl a { margin-left: auto; font-weight: 500; color: var(--accent); }
+.m { display: flex; align-items: center; gap: 12px; margin: 0 -8px; padding: 7px 8px; border-radius: 12px; }
+.m .t { flex: 1; min-width: 0; }
+.m b { display: flex; align-items: center; gap: 7px; font-weight: 550; white-space: nowrap; }
+.m small { display: block; font-size: 12.5px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { height: 17px; padding: 0 6px; border-radius: 6px; font-size: 10.5px; font-weight: 600; line-height: 17px; color: var(--violet); background: color-mix(in srgb, var(--violet) var(--t2), transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet) var(--tl), transparent); }
+.seen { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg3); white-space: nowrap; }
+.seen.on { color: var(--fg2); }
+.seen.on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 18%, transparent); }
+.face { position: relative; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: #fff; background: linear-gradient(135deg, #8b6cf6, #5b8def); }
+.face.b { background: linear-gradient(135deg, #2bb3a3, #3f8fd8); } .face.c { background: linear-gradient(135deg, #e08a4f, #d4577b); } .face.d { background: linear-gradient(135deg, #5b8def, #2bb3a3); } .face.e { background: linear-gradient(135deg, #d4577b, #8b6cf6); }
+.face.s24 { width: 24px; height: 24px; font-size: 9px; }
+.face.s16 { width: 16px; height: 16px; font-size: 7px; }
+.face.ag { border-radius: 10px; font-size: 15px; color: var(--c, var(--gray)); background: linear-gradient(140deg, color-mix(in srgb, var(--c, var(--gray)) 34%, var(--surf1)), color-mix(in srgb, var(--c, var(--gray)) 16%, var(--surf1))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--gray)) var(--tl), transparent); }
+.face u { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 2px var(--surf1); }
+.face.s24 u { width: 8px; height: 8px; }
+.face u.away { background: var(--amber); }
+.help { margin: 0 0 10px; }
+.more { font-size: 12.5px; color: var(--fg3); padding: 4px 0 0; }
+.sec .btn { margin-top: 10px; }
+
+/* today's picker: pills in a box that the drawer squeezes */
+.old { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px; border: 1px solid var(--field-line); border-radius: 10px; overflow: hidden; }
+.old.flat { height: 12px; }
+.old span { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px 0 3px; border: 1px solid var(--field-line); border-radius: 13px; font-size: 12.5px; white-space: nowrap; }
+
+/* the people picker */
+.pp { flex: none; border-radius: 12px; border: 1px solid var(--field-line); background: var(--field); box-shadow: var(--field-shadow); overflow: hidden; }
+.pp.err { border-color: var(--rose); }
+.pp-find { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.pp-find i { color: var(--fg3); font-size: 14px; }
+.pp-find .ph { color: var(--fg3); }
+.pp-find .q { flex: 1; }
+.pp-find .q::after { content: ""; display: inline-block; width: 1px; height: 15px; margin-left: 1px; vertical-align: -2px; background: var(--accent); }
+.pp-find .cnt { margin-left: auto; font-size: 12px; color: var(--fg2); white-space: nowrap; }
+.pp-find .x { color: var(--fg3); font-size: 12px; }
+.pp.focus { border-color: var(--accent); box-shadow: var(--field-shadow), 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent); }
+.pp-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 0; }
+.pp-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 7px 0 4px; border-radius: 12px; font-size: 12px; font-weight: 500; background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+.pp-chip i { font-size: 10px; color: var(--fg3); }
+.pp-list { padding: 4px; max-height: 248px; overflow: hidden; position: relative; }
+.pp-list.cut::after { content: ""; position: absolute; right: 3px; top: 6px; width: 4px; height: 96px; border-radius: 2px; background: var(--sk); }
+.pp-row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border-radius: 8px; }
+.pp-row b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-row b mark { background: none; color: var(--accent); font-weight: 650; }
+.pp-row small { margin-left: auto; padding-left: 8px; font-size: 12px; color: var(--fg3); white-space: nowrap; }
+.pp-row.on { background: color-mix(in srgb, var(--accent) var(--sel), transparent); }
+.pp-row.on b { font-weight: 550; }
+.pp-row.hov { background: var(--hover); }
+.pp-row.key { box-shadow: inset 0 0 0 2px var(--accent); }
+.pp-none { padding: 14px 12px; font-size: 13px; color: var(--fg3); }
+.w390 { width: 390px; }
+.w300 { width: 300px; }
+.gapv { height: 22px; }
+
+/* the row three times enlarged */
+.big { position: relative; width: 1170px; height: 150px; border-radius: 14px; border: 1px solid var(--line); background: var(--surf2); overflow: hidden; }
+.big .pp-row { transform: scale(3); transform-origin: 0 0; width: 390px; position: absolute; left: 0; top: 15px; }
+.dim { position: absolute; font: 500 11.5px/1 Inter, sans-serif; color: var(--amber); white-space: nowrap; }
+
+/* the menu */
+.cm { width: 240px; padding: 5px; border-radius: 12px; background: var(--float); border: 1px solid var(--line); box-shadow: var(--shadow-float); }
+.cm div { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 9px; border-radius: 8px; font-size: 13.5px; }
+.cm div i { font-size: 14px; color: var(--fg2); }
+.cm div.hov { background: var(--hover); }
+.cm div.red, .cm div.red i { color: var(--rose); }
+.cm hr { margin: 5px 4px; border: 0; border-top: 1px solid var(--line); }
+.cm .gone { opacity: .45; text-decoration: line-through; }
+
+/* the agent's settings card and the channel's agents, as they stand */
+.acard { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
+.acard .t { flex: 1; min-width: 0; }
+.acard b { display: flex; align-items: baseline; gap: 7px; font-weight: 600; }
+.acard b span { font-weight: 400; font-size: 12.5px; color: var(--fg3); }
+.acard small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--fg2); }
+.ckrow { display: flex; align-items: center; gap: 9px; margin-top: 9px; font-size: 13px; }
+.sub { margin: 16px 0 4px; font-size: 13px; font-weight: 600; }
+.rowf { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.rowf .in { flex: 1; }
+.rowf .btn { margin-top: 0; }
+.btn.off { opacity: .45; }
+.phone { width: 360px; border-radius: 26px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--surf1), var(--surf2)); box-shadow: var(--shadow); overflow: hidden; }
+.phone .pp-row { height: 44px; }
+</style>
+<script>
+// ?theme=light draws the light sheet.
+if (/[?&]theme=light/.test(location.search)) { document.documentElement.setAttribute('data-theme', 'light'); }
+</script>
+</head>
+<body>
+<div class="stage">
+
+<!-- ─────────────── A ─────────────── -->
+<div class="board">
+  <div class="part">A · Bugün <em>today's state, for the difference</em></div>
+  <div class="cols">
+    <div class="col">
+      <div class="cap"><b>People in the discussion</b><small>one drawer for everything: who is here, bringing people in, the agents' settings</small></div>
+      <section class="drawer">
+        <div class="head"><h2>Tartışmadaki kişiler</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+        <div class="sec">
+          <div class="sl">KİŞİLER · 1</div>
+          <div class="m"><span class="face">EG<u></u></span><div class="t"><b>Erdal Güral</b><small>Sahibi</small></div></div>
+          <div class="sub">Kişi ekle</div>
+          <p class="help">Yalnız kanalı okuyabilen kişiler katılabilir.</p>
+          <div class="old flat"><span><i class="face s16 b">EY</i>Elçin Yılmaz</span><span><i class="face s16 c">TA</i>Tuğba Açıkgöz</span></div>
+          <span class="pin bad at" style="right: 8px; top: 132px">1</span>
+        </div>
+        <div class="sec">
+          <div class="sl">AJANLAR · 7</div>
+          <div class="m"><span class="face ag t-violet"><i class="bi bi-stars"></i></span><div class="t"><b>Claude<span class="badge">Asistan</span></b><small>Yapay zekâ asistanı · @Claude ile çağrılır</small></div><span class="seen">Her zaman hazır</span></div>
+          <div class="m"><span class="face ag"><i class="bi bi-robot"></i></span><div class="t"><b>Yerel Mimar<span class="badge">Ajan</span></b><small>@yerelmimar · anılınca uyanır</small></div><span class="seen">az önce</span></div>
+          <div class="more">… beş ajan daha</div>
+        </div>
+        <div class="sec">
+          <div class="sl">BU TARTIŞMADAKİ AJANLAR</div>
+          <div class="acard"><span class="face ag"><i class="bi bi-robot"></i></span><div class="t"><b>Yerel Mimar <span>@yerelmimar</span></b><small>anılınca uyanır · her değişiklikten önce sorar</small></div><i class="bi bi-chevron-down" style="color: var(--fg3)"></i></div>
+          <div class="more">Kanalın ajanları · Bir ajan seçin · Bir ajan ekle</div>
+          <span class="pin bad at" style="right: 8px; top: 10px">2</span>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <div class="cap"><b>The discussion's ⋮ menu</b><small>the only named way into that drawer is "Bring people in"</small></div>
+      <div class="cm" style="position: relative">
+        <div><i class="bi bi-pencil"></i>Yeniden adlandır</div>
+        <div class="hov"><i class="bi bi-person-plus"></i>Kişi ekle</div>
+        <hr>
+        <div><i class="bi bi-check2-circle"></i>Tartışmayı sonuçlandır</div>
+        <div class="red"><i class="bi bi-box-arrow-right"></i>Tartışmadan ayrıl</div>
+        <span class="pin bad at" style="right: -10px; top: 38px">3</span>
+      </div>
+    </div>
+    <div class="col" style="width: 560px">
+      <div class="cap"><b>What is wrong</b></div>
+      <ul class="notes" style="grid-template-columns: 1fr; margin-top: 0">
+        <li><span class="pin bad">1</span><span><b>The picker is squeezed to a strip.</b> <code>.ws-people-select</code> scrolls inside itself, so the drawer's column shrinks it to nothing once the agents fill the drawer: two cut pills and a scroll arrow. Even at full height it is a box of pills: no search, no order, hard to scan past a dozen people.</span></li>
+        <li><span class="pin bad">2</span><span><b>The agents' settings hide under a list of people.</b> "Agents in this discussion", the channel's agents and "Add an agent" stand at the foot of a drawer named for people.</span></li>
+        <li><span class="pin bad">3</span><span><b>No menu item says "edit".</b> To change an agent a person presses "Bring people in" (or the faces) and scrolls past the people and the agents' list.</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────── B ─────────────── -->
+<div class="board">
+  <div class="part">B · Kişi seçici <em>the people picker (<code style="font-size: 12px">peoplePicker()</code>), every screen that uses it · step DED1</em></div>
+  <div class="cols">
+    <div class="col w390">
+      <div class="cap"><b>B1 · Eight people or fewer</b><small>rows only: no search, no chips</small></div>
+      <div class="pp">
+        <div class="pp-list">
+          <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 b">EY<u></u></span><b>Elçin Yılmaz</b><small>Satış</small></div>
+          <div class="pp-row hov"><span class="ck"></span><span class="face s24 c">TA</span><b>Tuğba Açıkgöz</b><small>Muhasebe</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 d">MK<u class="away"></u></span><b>Mehmet Kaya</b><small>Depo</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 e">ZA</span><b>Zeynep Arslan</b></div>
+        </div>
+      </div>
+      <span class="pin at" style="margin: -150px 0 0 395px">1</span>
+      <div class="gapv"></div>
+      <div class="cap"><b>B5 · Nobody matches</b></div>
+      <div class="pp">
+        <div class="pp-find"><i class="bi bi-search"></i><span class="q">xyz</span><i class="bi bi-x-lg x"></i></div>
+        <div class="pp-none">"xyz" ile eşleşen kimse yok.</div>
+      </div>
+      <span class="pin at" style="margin: -34px 0 0 395px">7</span>
+    </div>
+    <div class="col w390">
+      <div class="cap"><b>B2 · More than eight, as it opens</b><small>search on top; six rows, the rest scroll inside</small></div>
+      <div class="pp">
+        <div class="pp-find"><i class="bi bi-search"></i><span class="ph">Kişi ara</span></div>
+        <div class="pp-list cut">
+          <div class="pp-row"><span class="ck"></span><span class="face s24">AD<u></u></span><b>Ayşe Demir</b><small>Satış</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 b">AK</span><b>Ayhan Koç</b><small>Destek</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 c">BT<u></u></span><b>Burak Tekin</b></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 d">CÖ</span><b>Canan Öztürk</b><small>Muhasebe</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 e">DŞ<u class="away"></u></span><b>Deniz Şahin</b><small>Depo</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 b">EY<u></u></span><b>Elçin Yılmaz</b><small>Satış</small></div>
+        </div>
+      </div>
+      <span class="pin at" style="margin: -282px 0 0 395px">2</span>
+      <span class="pin at" style="margin: -130px 0 0 395px">3</span>
+    </div>
+    <div class="col w390">
+      <div class="cap"><b>B3 · Two chosen</b><small>chips under the search, the count at its right; rows keep their place</small></div>
+      <div class="pp">
+        <div class="pp-find"><i class="bi bi-search"></i><span class="ph">Kişi ara</span><span class="cnt">2 seçili</span></div>
+        <div class="pp-chips"><span class="pp-chip"><span class="face s16 b">AK</span>Ayhan Koç<i class="bi bi-x-lg"></i></span><span class="pp-chip"><span class="face s16 d">CÖ</span>Canan Öztürk<i class="bi bi-x-lg"></i></span></div>
+        <div class="pp-list cut">
+          <div class="pp-row"><span class="ck"></span><span class="face s24">AD<u></u></span><b>Ayşe Demir</b><small>Satış</small></div>
+          <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 b">AK</span><b>Ayhan Koç</b><small>Destek</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 c">BT<u></u></span><b>Burak Tekin</b></div>
+          <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 d">CÖ</span><b>Canan Öztürk</b><small>Muhasebe</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 e">DŞ<u class="away"></u></span><b>Deniz Şahin</b><small>Depo</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 b">EY<u></u></span><b>Elçin Yılmaz</b><small>Satış</small></div>
+        </div>
+      </div>
+      <span class="pin at" style="margin: -314px 0 0 395px">4</span>
+      <span class="pin at" style="margin: -280px 0 0 395px">5</span>
+    </div>
+    <div class="col w390">
+      <div class="cap"><b>B4 · Searching, keys</b><small>the box wears the field's focus ring; the matched letters are accent</small></div>
+      <div class="pp focus">
+        <div class="pp-find"><i class="bi bi-search"></i><span class="q">ay</span><span class="cnt">2 seçili</span><i class="bi bi-x-lg x"></i></div>
+        <div class="pp-chips"><span class="pp-chip"><span class="face s16 b">AK</span>Ayhan Koç<i class="bi bi-x-lg"></i></span><span class="pp-chip"><span class="face s16 d">CÖ</span>Canan Öztürk<i class="bi bi-x-lg"></i></span></div>
+        <div class="pp-list">
+          <div class="pp-row key"><span class="ck"></span><span class="face s24">AD<u></u></span><b><mark>Ay</mark>şe Demir</b><small>Satış</small></div>
+          <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 b">AK</span><b><mark>Ay</mark>han Koç</b><small>Destek</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 c">MK</span><b>Mehmet K<mark>ay</mark>a</b><small>Depo</small></div>
+        </div>
+      </div>
+      <span class="pin at" style="margin: -196px 0 0 395px">6</span>
+      <span class="pin at" style="margin: -116px 0 0 395px">8</span>
+      <div class="gapv"></div>
+      <div class="cap"><b>B6 · Refused</b><small>a form that needs somebody: the box's line turns rose</small></div>
+      <div class="pp err">
+        <div class="pp-list">
+          <div class="pp-row"><span class="ck"></span><span class="face s24 b">EY<u></u></span><b>Elçin Yılmaz</b><small>Satış</small></div>
+          <div class="pp-row"><span class="ck"></span><span class="face s24 c">TA</span><b>Tuğba Açıkgöz</b><small>Muhasebe</small></div>
+        </div>
+      </div>
+      <span class="pin at" style="margin: -70px 0 0 395px">9</span>
+    </div>
+  </div>
+
+  <div class="cap" style="margin-top: 26px"><b>The row, three times enlarged</b><small>the measures in px of the real size</small></div>
+  <div class="big">
+    <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 b">AK<u></u></span><b>Ayhan Koç</b><small>Destek</small></div>
+    <span class="dim" style="left: 6px; top: 4px">pad 8</span>
+    <span class="dim" style="left: 30px; top: 136px">check 17</span>
+    <span class="dim" style="left: 96px; top: 4px">gap 10</span>
+    <span class="dim" style="left: 120px; top: 136px">face 24 · dot 8</span>
+    <span class="dim" style="left: 222px; top: 4px">name 14 / 500 (chosen 550)</span>
+    <span class="dim" style="left: 1010px; top: 4px">second text 12, fg3</span>
+    <span class="dim" style="left: 560px; top: 136px">row 40 high (44 under 576 px) · radius 8 · chosen: accent at 10 % dark, 7 % light</span>
+  </div>
+
+  <ul class="notes">
+    <li><span class="pin">1</span><span><b>A list of rows, not pills.</b> Today: bordered pills that wrap. Becomes: one row a person, 40 high: check 17 (the look's check), face 24 with the presence dot, name 14/500, at the right the person's department in 12 px <code>fg3</code> (nothing when none). The whole row is the button; chosen: check on, name 550, the row tinted.</span></li>
+    <li><span class="pin">2</span><span><b>Search.</b> New: with more than eight people a row 36 high on top: magnifier, placeholder "Search people" (Kişi ara), a line under it. It filters by name as typed, case and Turkish letters folded (<code>İ/i</code>, <code>I/ı</code>). Eight or fewer: no search row.</span></li>
+    <li><span class="pin">3</span><span><b>Height.</b> Today: <code>max-height: 12rem</code> and the box shrinks in a drawer (A1). Becomes: the list shows six rows (248 px with its padding of 4) and scrolls inside; the box is <code>flex: none</code> and never shrinks. Box: radius 12, the field's line, ground and inner shadow.</span></li>
+    <li><span class="pin">4</span><span><b>The count.</b> New: "{n} chosen" ({n} seçili) at the search row's right end in 12 px <code>fg2</code>, only while somebody is chosen.</span></li>
+    <li><span class="pin">5</span><span><b>Chips.</b> New, only with the search row: a chip for each chosen person under it (24 high, radius 12, face 16, name 12/500, an ✕ that takes the person out), wrapping to two lines at most, then one chip "+{n}". A chosen row stays where it is in the list; the list never jumps.</span></li>
+    <li><span class="pin">6</span><span><b>Focus.</b> The box wears the field's focus ring while the search has the focus. The ✕ at the row's end (and Esc) clears the search.</span></li>
+    <li><span class="pin">7</span><span><b>No match.</b> New: one line "Nobody matches "{text}"." ("{text}" ile eşleşen kimse yok.) in 13 px <code>fg3</code>, padding 14 12.</span></li>
+    <li><span class="pin">8</span><span><b>Keys.</b> Tab reaches the search (or the first row when there is none); Down and Up walk the rows with a 2 px accent ring inside the row; Space or Enter turns the row; typing goes on filtering. Each row is <code>role="checkbox"</code> with <code>aria-checked</code>; the box keeps <code>role="group"</code> and the name its caller gives it.</span></li>
+    <li><span class="pin">9</span><span><b>Refused.</b> Unchanged: <code>aria-invalid="true"</code> turns the box's line rose.</span></li>
+    <li><span class="pin">10</span><span><b>Its callers do not change.</b> <code>peoplePicker(selected, allowed)</code> still gives a box with <code>value()</code>, <code>set(ids)</code> and a <code>change</code> event; people chosen as it opens stand first, then the rest by name. A "People picker" recipe on the Design examples screen shows B1 and B3.</span></li>
+  </ul>
+</div>
+
+<!-- ─────────────── C ─────────────── -->
+<div class="board">
+  <div class="part">C · Tartışmadaki kişiler ve menü <em>who is here; the ways into "Edit discussion" · step DED2</em></div>
+  <div class="cols">
+    <div class="col">
+      <div class="cap"><b>C1 · People in the discussion</b><small>opened by the faces in the head; it only shows</small></div>
+      <section class="drawer">
+        <div class="head"><h2>Tartışmadaki kişiler</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+        <div class="sec">
+          <div class="sl">Kişiler <em>1</em></div>
+          <div class="m"><span class="face">EG<u></u></span><div class="t"><b>Erdal Güral</b><small>Sahibi</small></div></div>
+          <button class="btn quiet sm"><i class="bi bi-person-plus"></i>Kişi ekle</button>
+          <span class="pin at" style="right: 8px; top: 92px">1</span>
+        </div>
+        <div class="sec">
+          <div class="sl">Ajanlar <em>7</em><a>Yönet</a></div>
+          <span class="pin at" style="right: 8px; top: -9px">2</span>
+          <div class="m"><span class="face ag t-violet"><i class="bi bi-stars"></i></span><div class="t"><b>Claude<span class="badge">Asistan</span></b><small>Yapay zekâ asistanı · @Claude ile çağrılır</small></div><span class="seen">Her zaman hazır</span></div>
+          <div class="m"><span class="face ag t-blue"><i class="bi bi-stars"></i></span><div class="t"><b>Pinegrap AI<span class="badge">Asistan</span></b><small>Pinegrap AI · @ai ile çağrılır</small></div><span class="seen">Her zaman hazır</span></div>
+          <div class="m"><span class="face ag"><i class="bi bi-robot"></i></span><div class="t"><b>Yerel Mimar<span class="badge">Ajan</span></b><small>@yerelmimar · anılınca uyanır</small></div><span class="seen on">az önce</span></div>
+          <div class="m"><span class="face ag t-amber"><i class="bi bi-robot"></i></span><div class="t"><b>PR Merge<span class="badge">Ajan</span></b><small>@pr · kanaldan, adı yazılınca yanıtlar</small></div><span class="seen on">1 dk önce</span></div>
+          <div class="more">… üç ajan daha, bugünkü satırlarıyla</div>
+          <span class="pin at" style="right: 8px; bottom: 6px">3</span>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <div class="cap"><b>C2 · The ⋮ menu</b><small>"Edit discussion" first; "Rename" leaves</small></div>
+      <div class="cm" style="position: relative">
+        <div class="hov"><i class="bi bi-sliders"></i>Tartışmayı düzenle</div>
+        <div><i class="bi bi-person-plus"></i>Kişi ekle</div>
+        <hr>
+        <div><i class="bi bi-check2-circle"></i>Tartışmayı sonuçlandır</div>
+        <div class="red"><i class="bi bi-box-arrow-right"></i>Tartışmadan ayrıl</div>
+        <span class="pin at" style="right: -10px; top: 6px">4</span>
+        <span class="pin at" style="right: -10px; top: 38px">5</span>
+      </div>
+    </div>
+    <div class="col" style="width: 660px">
+      <ul class="notes" style="grid-template-columns: 1fr; margin-top: 30px">
+        <li><span class="pin">1</span><span><b>"Bring people in" is a button, not a picker.</b> Today: the label, the help line and the picker stand in this drawer with a foot button. Becomes: a quiet small button under the people's rows (icon <code>bi-person-plus</code>) that opens "Edit discussion" (D) at its "Bring people in" part. Shown as the picker is today: the viewer may post, the discussion is open, somebody who reads the channel is not in it. The drawer has no foot.</span></li>
+        <li><span class="pin">2</span><span><b>"Manage" at the agents' head.</b> New: the look's section link (12/500, accent) at the right end of "Agents here"; it opens "Edit discussion" at its "Agents in this discussion" part. Shown only to whoever the server's <code>can_edit</code> lets change them; anybody else sees no link.</span></li>
+        <li><span class="pin">3</span><span><b>The settings leave this drawer.</b> Today: "Agents in this discussion", "The channel's agents" and "Add an agent" are mounted under the list. Becomes: nothing under the agents' rows; they are in D. The section heads become the look's: the name in 12/550 <code>fg3</code> with the count in a pill (Kişiler <b>1</b>, Ajanlar <b>7</b>), a line between sections. <span class="same">The rows are unchanged (<code>agentInfoRow()</code>, the person rows).</span></span></li>
+        <li><span class="pin">4</span><span><b>"Edit discussion" (Tartışmayı düzenle).</b> New, first in the menu, icon <code>bi-sliders</code>; opens D from its top. Shown when D would hold at least one part for the viewer. "Rename" leaves the menu: the name is D's first field; its dialog (<code>view.rename</code>) and the strings only it used are deleted.</span></li>
+        <li><span class="pin">5</span><span><b>"Bring people in" stays</b> and opens D at that part with the search (or the first row) focused. <span class="same">"Conclude the discussion" and "Leave the discussion" are unchanged.</span></span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────── D ─────────────── -->
+<div class="board">
+  <div class="part">D · Tartışmayı düzenle <em>the new drawer: its name, bringing people in, its agents · step DED2</em></div>
+  <div class="cols">
+    <div class="col">
+      <div class="cap"><b>D1 · Edit discussion</b><small>three parts, each saving by itself; no foot</small></div>
+      <section class="drawer">
+        <div class="head"><h2>Tartışmayı düzenle</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+        <div class="sec">
+          <label class="lab">Ad</label>
+          <div class="rowf" style="margin-top: 0"><div class="in">İş dağıtım tartışması</div><button class="btn quiet off">Kaydet</button></div>
+          <span class="pin at" style="right: 8px; top: 6px">1</span>
+        </div>
+        <div class="sec">
+          <label class="lab">Kişi ekle</label>
+          <p class="help">Yalnız kanalı okuyabilen kişiler katılabilir.</p>
+          <div class="pp">
+            <div class="pp-find"><i class="bi bi-search"></i><span class="ph">Kişi ara</span><span class="cnt">2 seçili</span></div>
+            <div class="pp-chips"><span class="pp-chip"><span class="face s16 b">AK</span>Ayhan Koç<i class="bi bi-x-lg"></i></span><span class="pp-chip"><span class="face s16 d">CÖ</span>Canan Öztürk<i class="bi bi-x-lg"></i></span></div>
+            <div class="pp-list cut" style="max-height: 168px">
+              <div class="pp-row"><span class="ck"></span><span class="face s24">AD<u></u></span><b>Ayşe Demir</b><small>Satış</small></div>
+              <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 b">AK</span><b>Ayhan Koç</b><small>Destek</small></div>
+              <div class="pp-row"><span class="ck"></span><span class="face s24 c">BT<u></u></span><b>Burak Tekin</b></div>
+              <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 d">CÖ</span><b>Canan Öztürk</b><small>Muhasebe</small></div>
+            </div>
+          </div>
+          <button class="btn fill sm"><i class="bi bi-person-plus"></i>2 kişiyi ekle</button>
+          <span class="pin at" style="right: 8px; top: 6px">2</span>
+          <span class="pin at" style="right: 8px; bottom: 14px">3</span>
+        </div>
+        <div class="sec">
+          <label class="lab">Bu tartışmadaki ajanlar</label>
+          <p class="help">Buraya eklenen ajanı bu tartışmanın mesajları seçtiğiniz gibi uyandırır. Kanalın ajanları burada yalnızca adları yazılınca yanıtlar.</p>
+          <div class="acard"><span class="face ag"><i class="bi bi-robot"></i></span><div class="t"><b>Yerel Mimar <span>@yerelmimar</span></b><small>anılınca uyanır · her değişiklikten önce sorar</small></div><i class="bi bi-chevron-down" style="color: var(--fg3)"></i></div>
+          <div class="sub">Kanalın ajanları</div>
+          <p class="help" style="margin-bottom: 0">Burada yalnızca adları yazılınca yanıtlarlar.</p>
+          <label class="ckrow"><span class="ck on"><i class="bi bi-check"></i></span>Koordinatör Alpha (@koopa)</label>
+          <label class="ckrow"><span class="ck on"><i class="bi bi-check"></i></span>Koordinatör Beta (@koopb)</label>
+          <label class="ckrow"><span class="ck on"><i class="bi bi-check"></i></span>PR Merge (@pr)</label>
+          <div class="rowf"><button class="btn quiet sm"><i class="bi bi-plus-lg"></i>Tümünü ekle</button><button class="btn ghost sm"><i class="bi bi-check2"></i>Seçilenleri ekle</button></div>
+          <div class="rowf"><div class="in"><span class="ph">Bir ajan seçin</span><i class="bi bi-chevron-down end"></i></div><button class="btn quiet off"><i class="bi bi-plus-lg"></i>Bir ajan ekle</button></div>
+          <span class="pin at" style="right: 8px; top: 6px">4</span>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <div class="cap"><b>D2 · On a phone</b><small>under 576 px: the drawer is the sheet every drawer is there; rows 44</small></div>
+      <div class="phone">
+        <div class="drawer" style="width: auto; border: 0; box-shadow: none; border-radius: 0; background: none">
+          <div class="head"><h2>Tartışmayı düzenle</h2><button class="ib"><i class="bi bi-x-lg"></i></button></div>
+          <div class="sec">
+            <label class="lab">Ad</label>
+            <div class="in">İş dağıtım tartışması</div>
+            <button class="btn quiet off" style="width: 100%; justify-content: center">Kaydet</button>
+          </div>
+          <div class="sec">
+            <label class="lab">Kişi ekle</label>
+            <div class="pp">
+              <div class="pp-list">
+                <div class="pp-row on"><span class="ck on"><i class="bi bi-check"></i></span><span class="face s24 b">EY<u></u></span><b>Elçin Yılmaz</b><small>Satış</small></div>
+                <div class="pp-row"><span class="ck"></span><span class="face s24 c">TA</span><b>Tuğba Açıkgöz</b><small>Muhasebe</small></div>
+              </div>
+            </div>
+            <button class="btn fill sm" style="width: 100%; justify-content: center; height: 36px"><i class="bi bi-person-plus"></i>1 kişiyi ekle</button>
+          </div>
+        </div>
+      </div>
+      <span class="pin at" style="margin: -150px 0 0 344px">5</span>
+    </div>
+    <div class="col" style="width: 660px">
+      <ul class="notes" style="grid-template-columns: 1fr; margin-top: 30px">
+        <li><span class="pin">1</span><span><b>Name (Ad).</b> New here: the field that "Rename" asked in a dialog, 80 characters at most, with a quiet "Save" (Kaydet) at its right, dimmed until the text differs; Enter saves too. It calls what the dialog called (<code>ws_thread_rename</code>), toasts, and the drawer stays open. Shown when the viewer may post and the discussion is open.</span></li>
+        <li><span class="pin">2</span><span><b>Bring people in (Kişi ekle).</b> Moved from "People in the discussion": the label, the help line "Only people who read the channel can take part." and the people picker of board B over the people who read the channel and are not in the discussion. Same condition as the name; with nobody left to bring in the part is not drawn.</span></li>
+        <li><span class="pin">3</span><span><b>Its button counts.</b> Today: a foot button "Bring people in". Becomes: a small filled button under the picker, "Bring in {n} people" ({n} kişiyi ekle; "Bring in 1 person"), dimmed and reading "Bring people in" while nobody is chosen. It calls what the foot button called (<code>ws_channel_members_add</code>), then closes the drawer and reads the discussion again, as today.</span></li>
+        <li><span class="pin">4</span><span><b>Agents in this discussion.</b> Moved whole from "People in the discussion": <code>PGWsChannelAgents.mount(…, { discussion: true })</code> with its help line, each agent's settings card, "The channel's agents" with "Add all" and "Add the chosen", and "Add an agent". <span class="same">Nothing inside it changes, nor who may see it (<code>can_edit</code>, <code>can_add</code>).</span> A change redraws "Agents here" of C1 when that drawer is opened next.</span></li>
+        <li><span class="pin">5</span><span><b>Narrow.</b> Under 576 px a button of the name and of the picker takes the full width under its field; the picker's rows are 44 high.</span></li>
+        <li><span class="pin">6</span><span><b>Arriving at a part.</b> From C1's "Bring people in", "Manage" or the menu's "Bring people in" the drawer opens scrolled to that part with the focus in it; from "Edit discussion" at the top with the focus on the name.</span></li>
+        <li><span class="pin">7</span><span><b>A part the viewer may not change is not drawn</b>; a concluded discussion draws only the agents' part for whoever may change them. With no part at all "Edit discussion" is not in the menu.</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
