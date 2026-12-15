@@ -101,7 +101,7 @@ function ws_talk_line($payload, $place, $now)
  * @param array[] $rows   ws_messages rows of the talk
  * @return array[] ws_talk_line()
  */
-function ws_talk_lines($viewer, $rows)
+function ws_talk_view_lines($viewer, $rows)
 {
     $rows = (array) $rows;
     $tags = array();
@@ -148,7 +148,7 @@ function ws_talk_page($viewer, $channel, $before_id = 0)
         $rows = array_slice($rows, 1);
     }
 
-    return array('lines' => ws_talk_lines($viewer, $rows), 'earlier' => $earlier);
+    return array('lines' => ws_talk_view_lines($viewer, $rows), 'earlier' => $earlier);
 }
 
 /**
@@ -161,7 +161,7 @@ function ws_talk_page($viewer, $channel, $before_id = 0)
  */
 function ws_talk_since($viewer, $channel, $after_id)
 {
-    return ws_talk_lines($viewer, ws_messages_since((int) $channel['id'], (int) $after_id));
+    return ws_talk_view_lines($viewer, ws_messages_since((int) $channel['id'], (int) $after_id));
 }
 
 /**
