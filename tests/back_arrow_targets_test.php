@@ -114,7 +114,7 @@ function test_back_arrow_visit_details_goes_to_its_report()
 
 function test_back_arrow_edit_calendar_goes_to_the_calendar()
 {
-	pg_assert_contains("'url' => 'calendars.php?calendar_id=' . (int) \$_GET['id']", back_arrow_targets_cancel_line('edit_calendar.php'), 'Edit Calendar Properties goes back to that calendar like its Save');
+	pg_assert_contains("'url' => 'calendars.php?calendar_id=' . \$id", back_arrow_targets_cancel_line('edit_calendar.php'), 'Edit Calendar Properties goes back to that calendar like its Save');
 }
 
 // The way back is the arrow and the breadcrumb: a screen draws no copy of it

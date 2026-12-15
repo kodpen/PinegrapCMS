@@ -115,7 +115,7 @@ function test_login_region_form_default_only_on_create()
 
 function test_login_region_form_screens_use_shared_form()
 {
-	foreach (array('add_login_region.php' => 'null', 'edit_login_region.php' => "(string) (\$_POST['id'] ?? '')") as $file => $id) {
+	foreach (array('add_login_region.php' => 'null', 'edit_login_region.php' => '(string) $id') as $file => $id) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/login_region_form.php', $source, $file . ' loads the form');

@@ -24,8 +24,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/designer_region_form.php');
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_designer_region_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_designer_region_id) ? (int) $requested_designer_region_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM cregion WHERE cregion_id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -52,7 +54,7 @@ if (!isset($_POST['name'])) {
             ."FROM cregion "
             ."LEFT JOIN user ON cregion.cregion_user = user.user_id "
             ."WHERE cregion_id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_array($result);
     $cregion_name = $row['cregion_name'];
     $cregion_content = $row['cregion_content'];
@@ -89,7 +91,7 @@ if (!isset($_POST['name'])) {
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
         'secondary' => array(
-            '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_designer_region.php?id=' . h(escape_javascript(urlencode($_REQUEST['id']))) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
+            '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_designer_region.php?id=' . h(escape_javascript(urlencode($id))) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
         ),
     )) . '
             <div class="row">
@@ -98,7 +100,7 @@ if (!isset($_POST['name'])) {
                 ' . $liveform->output_notices() . '
                 <form name="form" action="edit_designer_region.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '">
+                    <input type="hidden" name="id" value="' . h($id) . '">
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     ' . pg_common_region_form_layout(
                         pg_designer_region_form_cards($form_name, $form_content, array(
@@ -212,7 +214,7 @@ $liveform->remove_form();
             $content,
             (string) $cregion_designer_type,
             (string) $user['id'],
-            (string) ($_POST['id'] ?? ''),
+            (string) $id,
         )) or output_error('Query failed');
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('designer region'), $name) )), $_SESSION['sessionusername']);
         
