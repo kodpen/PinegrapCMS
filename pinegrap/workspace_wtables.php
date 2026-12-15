@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($result['ok']) {
                     $liveform->add_notice(h(lang('The table was made from the starter.')));
-                    $back = $self_url . '?id=' . (int) $result['table_id'] . ws_wtable_starter_view_query($starter);
+                    $back = $self_url . '?id=' . (int) $result['table_id'];
                 } else {
                     $refused($result);
                     $back = $self_url;
