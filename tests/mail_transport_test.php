@@ -142,3 +142,19 @@ function test_mail_transport_warning_rule()
 	pg_assert_false(pg_mail_transport_warning_shown(array('status' => 'queued', 'last_error' => pg_mail_transport_failure_sentence())));
 	pg_assert_false(pg_mail_transport_warning_shown(null));
 }
+
+// The warning stands only while the site has no way to send but PHP mail():
+// a row that failed while an account, a service or a server was set (a
+// mailbox answer that fell to PHP mail() before it followed system e-mail)
+// does not raise it.
+function test_mail_transport_warning_only_without_a_way()
+{
+	$row = array('status' => 'failed', 'last_error' => pg_mail_transport_failure_sentence());
+
+	pg_assert_true(pg_mail_transport_warning_shown($row, 'mail'));
+	pg_assert_true(pg_mail_transport_warning_shown($row, 'none'));
+	pg_assert_false(pg_mail_transport_warning_shown($row, 'server'));
+	pg_assert_false(pg_mail_transport_warning_shown($row, 'service'));
+	pg_assert_false(pg_mail_transport_warning_shown($row, 'google'));
+	pg_assert_false(pg_mail_transport_warning_shown($row, 'microsoft'));
+}
