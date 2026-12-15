@@ -269,7 +269,7 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 
 	pg_assert_contains('here: "panel"', $panel, 'the panel is the column\'s own place');
 	pg_assert_contains('button.setAttribute("aria-expanded"', $talk, 'the fold says whether it is open');
-	pg_assert_contains('"· " + ((n === 1) ? words.fold_one : String(words.fold || "").replace("{n}", n))', $talk, '"Studio · Home page · 6 lines"');
+	pg_assert_contains('" · " + ((n === 1) ? words.fold_one : String(words.fold || "").replace("{n}", n))', $talk, '"Studio · Home page · 6 lines"');
 
 	$words = pg_assistant_panel_words();
 	pg_assert_same('1 line', $words['fold_one']);

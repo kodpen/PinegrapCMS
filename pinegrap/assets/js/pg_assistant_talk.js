@@ -250,8 +250,10 @@
 
             button.type = "button";
             button.setAttribute("aria-expanded", open ? "true" : "false");
-            button.appendChild(el("span", "pg-assistant-fold-place", row.place));
-            button.appendChild(el("span", "", "· " + ((n === 1) ? words.fold_one : String(words.fold || "").replace("{n}", n))));
+            var what = el("span", "");
+            what.appendChild(el("span", "pg-assistant-fold-place", row.place));
+            what.appendChild(document.createTextNode(" · " + ((n === 1) ? words.fold_one : String(words.fold || "").replace("{n}", n))));
+            button.appendChild(what);
             button.appendChild(chevron);
             box.hidden = !open;
             row.lines.forEach(function (item) {
