@@ -69,3 +69,97 @@ function test_calendar_event_page_checks_the_occurrence()
 	pg_assert_true($render !== false, 'calendar event widget not found');
 	pg_assert_true(strpos($widgets, 'pg_calendar_event_occurrence_takes_place($event, $recurrence)', $render) !== false, 'widget does not check the occurrence');
 }
+
+// Draws an event's date words with pg_calendar_event_date_range() in a
+// fresh PHP, in the given site language (the constants cannot be defined
+// twice in one test run); null when PHP cannot be started again.
+function calendar_event_page_test_ranges($language)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgcalrange');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('SOFTWARE_LANGUAGE', $language);
+define('DATE_FORMAT', 'day_month');
+define('TIME_FORMAT', 'twenty_four_hours');
+date_default_timezone_set('Europe/Istanbul');
+require $pg_dir . '/functions.php';
+
+echo json_encode(array(
+	'timed' => pg_calendar_event_date_range('0', '2026-12-16', '2026-12-16', '2026-12-16 10:00:00', '2026-12-16 12:30:00', '1', '1'),
+	'days' => pg_calendar_event_date_range('0', '2026-12-16', '2026-12-17', '2026-12-16 21:00:00', '2026-12-17 02:00:00', '1', '1'),
+	'all_day' => pg_calendar_event_date_range('1', '2026-12-31', '2027-01-01', '2026-12-31 00:00:00', '2027-01-01 23:59:59', '0', '0'),
+));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$language = ' . var_export($language, true) . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	if (($code !== 0) || !is_array($result) || !isset($result['timed'], $result['days'], $result['all_day'])) {
+		return array('error' => implode("\n", $lines));
+	}
+
+	return $result;
+}
+
+// On a Turkish site the event page, the cart and the order write the
+// event's day and month names in Turkish, as the calendar view does; they
+// were always English (date('l, j F, Y')).
+function test_calendar_event_page_dates_in_the_site_language()
+{
+	$result = calendar_event_page_test_ranges('tr');
+
+	if ($result === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), $result['error'] ?? '');
+
+	if (isset($result['error'])) {
+		return;
+	}
+
+	pg_assert_same('Çarşamba, 16 Aralık, 2026 10:00 - 12:30', $result['timed']['date_and_time_range'], 'one day');
+	pg_assert_same('10:00 - 12:30', $result['timed']['time_range'], 'one day, times');
+	pg_assert_same('Çarşamba, 16 Aralık, 2026 21:00 - Perşembe, 17 Aralık, 2026 02:00', $result['days']['date_and_time_range'], 'two days');
+	pg_assert_same('Perşembe, 31 Aralık, 2026 - Cuma, 1 Ocak, 2027', $result['all_day']['date_and_time_range'], 'all day over the new year');
+	pg_assert_same('', $result['all_day']['time_range'], 'all day, no times');
+}
+
+// An English site keeps the words it always had.
+function test_calendar_event_page_dates_in_english_unchanged()
+{
+	$result = calendar_event_page_test_ranges('en');
+
+	if ($result === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), $result['error'] ?? '');
+
+	if (isset($result['error'])) {
+		return;
+	}
+
+	pg_assert_same('Wednesday, 16 December, 2026 10:00 - 12:30', $result['timed']['date_and_time_range'], 'one day');
+	pg_assert_same('Wednesday, 16 December, 2026 21:00 - Thursday, 17 December, 2026 02:00', $result['days']['date_and_time_range'], 'two days');
+	pg_assert_same('Thursday, 31 December, 2026 - Friday, 1 January, 2027', $result['all_day']['date_and_time_range'], 'all day over the new year');
+}

@@ -2187,6 +2187,99 @@ function check_calendar_event_location_availability($location_id, $event_start, 
     return 'available';
 }
 // create function that gets data for a calendar event and unique data for a recurring instance
+/**
+ * The words a calendar event's date is written in (get_calendar_event()):
+ * the date and time range the event page, the cart, the order and its
+ * e-mails print, and the time range. The long date ("Wednesday, 16
+ * December, 2026") comes from get_absolute_time(), so its day and month
+ * names follow the site's language like the calendar view's, and its order
+ * follows the site's date format. A time follows the site's clock.
+ *
+ * @param mixed  $all_day             1 for an all-day event
+ * @param string $start_date          the event's first start date, YYYY-MM-DD
+ * @param string $end_date            the event's first end date, YYYY-MM-DD
+ * @param string $start_date_and_time the occurrence's start, YYYY-MM-DD HH:MM:SS
+ * @param string $end_date_and_time   the occurrence's end, YYYY-MM-DD HH:MM:SS
+ * @param mixed  $show_start_time     the event's Show Start Time
+ * @param mixed  $show_end_time       the event's Show End Time
+ * @return array array('date_and_time_range' => string, 'time_range' => string)
+ */
+function pg_calendar_event_date_range($all_day, $start_date, $end_date, $start_date_and_time, $end_date_and_time, $show_start_time, $show_end_time)
+{
+    $long_date = function ($date_and_time) {
+        return get_absolute_time(array(
+            'timestamp' => strtotime($date_and_time),
+            'format' => 'plain_text',
+            'type' => 'date',
+            'size' => 'long',
+        ));
+    };
+    $date_and_time_range = '';
+    $time_range = '';
+    // If the time format is twelve hour system, then use that format.
+    if (TIME_FORMAT == 'twelve_hours') {
+        $hour_system_format = 'g:i A';
+        // Otherwise the time format is twenty hour system, so use that format.
+    } else {
+        $hour_system_format = 'H:i';
+    }
+    // If this is not an all day event then deal with both dates & times.
+    if ($all_day == 0) {
+        // if start date is equal to end date, then date and time range and time range in a certain way
+        if ($start_date == $end_date) {
+            // If the start and end times should both be shown, then do that.
+            if ($show_start_time && $show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time) . ' ' . date($hour_system_format, strtotime($start_date_and_time)) . ' - ' . date($hour_system_format, strtotime($end_date_and_time));
+                $time_range = date($hour_system_format, strtotime($start_date_and_time)) . ' - ' . date($hour_system_format, strtotime($end_date_and_time));
+                // Otherwise if both the start and end times should not be shown, then do that.
+            } else if (!$show_start_time && !$show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time);
+                $time_range = '';
+                // Otherwise if only the start time should be shown, then do that.
+            } else if ($show_start_time && !$show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time) . ' ' . date($hour_system_format, strtotime($start_date_and_time));
+                $time_range = date($hour_system_format, strtotime($start_date_and_time));
+                // Otherwise if only the end time should be shown, then do that.
+            } else if (!$show_start_time && $show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time) . ' (' . lang(array('string' => 'ends at {var:1}', 'vars' => date($hour_system_format, strtotime($end_date_and_time)))) . ')';
+                $time_range = lang(array('string' => 'Ends at {var:1}', 'vars' => date($hour_system_format, strtotime($end_date_and_time))));
+            }
+            // else start date is not equal to end date, so prepare date and time range and time range in a certain way
+        } else {
+            // If the start and end times should both be shown, then do that.
+            if ($show_start_time && $show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time) . ' ' . date($hour_system_format, strtotime($start_date_and_time)) . ' - ' . $long_date($end_date_and_time) . ' ' . date($hour_system_format, strtotime($end_date_and_time));
+                $time_range = date($hour_system_format, strtotime($start_date_and_time));
+                // Otherwise if both the start and end times should not be shown, then do that.
+            } else if (!$show_start_time && !$show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time) . ' - ' . $long_date($end_date_and_time);
+                $time_range = '';
+                // Otherwise if only the start time should be shown, then do that.
+            } else if ($show_start_time && !$show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time) . ' ' . date($hour_system_format, strtotime($start_date_and_time)) . ' - ' . $long_date($end_date_and_time);
+                $time_range = date($hour_system_format, strtotime($start_date_and_time));
+                // Otherwise if only the end time should be shown, then do that.
+            } else if (!$show_start_time && $show_end_time) {
+                $date_and_time_range = $long_date($start_date_and_time) . ' - ' . $long_date($end_date_and_time) . ' ' . date($hour_system_format, strtotime($end_date_and_time));
+                $time_range = '';
+            }
+        }
+        // Otherwise this is an all day event, so just deal with dates.
+    } else {
+        // if start date is equal to end date, then prepare date and time range with only one date
+        if ($start_date == $end_date) {
+            $date_and_time_range = $long_date($start_date_and_time);
+            $time_range = '';
+            // else start date is not equal to end date, so prepare date and time range with two dates
+        } else {
+            $date_and_time_range = $long_date($start_date_and_time) . ' - ' . $long_date($end_date_and_time);
+            $time_range = '';
+        }
+    }
+
+    return array('date_and_time_range' => $date_and_time_range, 'time_range' => $time_range);
+}
+
 function get_calendar_event($event_id, $recurrence_number)
 {
     // get calendar event data
@@ -2417,75 +2510,10 @@ function get_calendar_event($event_id, $recurrence_number)
         $start_date_and_time = $event_start_date . ' ' . $start_time;
         $end_date_and_time = date('Y-m-d H:i:s', $occurrence_end);
     }
-    // If the date format is month and then day, then use that format.
-    if (DATE_FORMAT == 'month_day') {
-        $month_and_day_format = 'F j';
-        // Otherwise the date format is day and then month, so use that format.
-    } else {
-        $month_and_day_format = 'j F';
-    }
-    $date_and_time_range = '';
-    $time_range = '';
-    // If the time format is twelve hour system, then use that format.
-    if (TIME_FORMAT == 'twelve_hours') {
-        $hour_system_format = 'g:i A';
-        // Otherwise the time format is twenty hour system, so use that format.
-    } else {
-        $hour_system_format = 'H:i';
-    }
-    // If this is not an all day event then deal with both dates & times.
-    if ($all_day == 0) {
-        // if start date is equal to end date, then date and time range and time range in a certain way
-        if ($start_date == $end_date) {
-            // If the start and end times should both be shown, then do that.
-            if ($show_start_time && $show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y ' . $hour_system_format, strtotime($start_date_and_time)) . ' - ' . date($hour_system_format, strtotime($end_date_and_time));
-                $time_range = date($hour_system_format, strtotime($start_date_and_time)) . ' - ' . date($hour_system_format, strtotime($end_date_and_time));
-                // Otherwise if both the start and end times should not be shown, then do that.
-            } else if (!$show_start_time && !$show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y', strtotime($start_date_and_time));
-                $time_range = '';
-                // Otherwise if only the start time should be shown, then do that.
-            } else if ($show_start_time && !$show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y ' . $hour_system_format, strtotime($start_date_and_time));
-                $time_range = date($hour_system_format, strtotime($start_date_and_time));
-                // Otherwise if only the end time should be shown, then do that.
-            } else if (!$show_start_time && $show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y', strtotime($start_date_and_time)) . ' (' . lang(array('string' => 'ends at {var:1}', 'vars' => date($hour_system_format, strtotime($end_date_and_time)))) . ')';
-                $time_range = lang(array('string' => 'Ends at {var:1}', 'vars' => date($hour_system_format, strtotime($end_date_and_time))));
-            }
-            // else start date is not equal to end date, so prepare date and time range and time range in a certain way
-        } else {
-            // If the start and end times should both be shown, then do that.
-            if ($show_start_time && $show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y ' . $hour_system_format, strtotime($start_date_and_time)) . ' - ' . date('l, ' . $month_and_day_format . ', Y ' . $hour_system_format, strtotime($end_date_and_time));
-                $time_range = date($hour_system_format, strtotime($start_date_and_time));
-                // Otherwise if both the start and end times should not be shown, then do that.
-            } else if (!$show_start_time && !$show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y', strtotime($start_date_and_time)) . ' - ' . date('l, ' . $month_and_day_format . ', Y', strtotime($end_date_and_time));
-                $time_range = '';
-                // Otherwise if only the start time should be shown, then do that.
-            } else if ($show_start_time && !$show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y ' . $hour_system_format, strtotime($start_date_and_time)) . ' - ' . date('l, ' . $month_and_day_format . ', Y', strtotime($end_date_and_time));
-                $time_range = date($hour_system_format, strtotime($start_date_and_time));
-                // Otherwise if only the end time should be shown, then do that.
-            } else if (!$show_start_time && $show_end_time) {
-                $date_and_time_range = date('l, ' . $month_and_day_format . ', Y', strtotime($start_date_and_time)) . ' - ' . date('l, ' . $month_and_day_format . ', Y ' . $hour_system_format, strtotime($end_date_and_time));
-                $time_range = '';
-            }
-        }
-        // Otherwise this is an all day event, so just deal with dates.
-    } else {
-        // if start date is equal to end date, then prepare date and time range with only one date
-        if ($start_date == $end_date) {
-            $date_and_time_range = date('l, ' . $month_and_day_format . ', Y', strtotime($start_date_and_time));
-            $time_range = '';
-            // else start date is not equal to end date, so prepare date and time range with two dates
-        } else {
-            $date_and_time_range = date('l, ' . $month_and_day_format . ', Y', strtotime($start_date_and_time)) . ' - ' . date('l, ' . $month_and_day_format . ', Y', strtotime($end_date_and_time));
-            $time_range = '';
-        }
-    }
+    // The dates in the site's language (day and month names through lang()).
+    $ranges = pg_calendar_event_date_range($all_day, $start_date, $end_date, $start_date_and_time, $end_date_and_time, $show_start_time, $show_end_time);
+    $date_and_time_range = $ranges['date_and_time_range'];
+    $time_range = $ranges['time_range'];
     // return array
     return array(
         'id' => $id,
