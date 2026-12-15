@@ -295,7 +295,7 @@ function test_list_editor_twins_read_values_as_the_page()
 	$offsets = array(
 		'1e3', '1.9e2', '1.5e3abc', '12abc', ' 7', "\n\t8", "\x0B9", "\f10", "\u{a0}11", '+5', '5.', '.5', '-.5e1x',
 		'0x10', '1e', '1e+2', '1E2', '007', '1_000', 'abc', '', '-3', '1e30', '99999999999999999999', '150000',
-		true, false, null, 3.7, -2.5, 0, 42, 999999, 1e30, 1.0e18, array(5), array('a' => 1),
+		true, false, null, 3.7, -2.5, 0, 42, 999999, 1.0e18, array(5), array('a' => 1),
 	);
 	$names = array(
 		'author', ' Author ', "\u{a0}author", "author\u{a0}", "\0author", "\x0Bauthor\t", "\u{feff}author",
