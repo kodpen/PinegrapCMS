@@ -28,9 +28,26 @@ if (!defined('PG_PANEL_ACTIONS')) {
     exit;
 }
 
+// Loaded with the file: a handler names its function before the gate runs.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
 /**
- * The session, the token, then the person with a seat in the Workspace:
- * the person, or a refusal answered and the request ended.
+ * The session before anything else: a request without one gets the JSON
+ * refusal, never a redirect to the sign-in page.
+ *
+ * @return void
+ */
+function pg_panel_assistant_session()
+{
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+}
+
+/**
+ * After the session and the token (checked by each handler): the person
+ * with a seat in the Workspace, or a refusal answered and the request
+ * ended.
  *
  * @param bool $session_kept keep the session open to write it
  * @return array validate_user()
@@ -38,12 +55,6 @@ if (!defined('PG_PANEL_ACTIONS')) {
 function pg_panel_assistant_gate($session_kept = false)
 {
     global $user;
-
-    if (!USER_LOGGED_IN) {
-        respond(panel_login_refusal());
-    }
-
-    validate_token();
 
     $user = validate_user();
 
@@ -59,13 +70,14 @@ function pg_panel_assistant_gate($session_kept = false)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
     return $user;
 }
 
 function pg_panel_assistant_panel_state($request, $action)
 {
+    pg_panel_assistant_session();
+    validate_token();
     pg_panel_assistant_gate(true);
 
     pg_assistant_panel_keep(!empty($request['open']));
@@ -75,20 +87,28 @@ function pg_panel_assistant_panel_state($request, $action)
 
 function pg_panel_assistant_talk_open($request, $action)
 {
+    pg_panel_assistant_session();
+    validate_token();
     respond(pg_assistant_talk_open(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_send($request, $action)
 {
+    pg_panel_assistant_session();
+    validate_token();
     respond(pg_assistant_talk_send(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_sync($request, $action)
 {
+    pg_panel_assistant_session();
+    validate_token();
     respond(pg_assistant_talk_sync(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_stop($request, $action)
 {
+    pg_panel_assistant_session();
+    validate_token();
     respond(pg_assistant_talk_stop(pg_panel_assistant_gate(), $request));
 }

@@ -6076,10 +6076,12 @@ body.toolbar {
 /* The panel's Assistant column (pg_assistant_panel_column(),
    includes/fn/assistant_panel.php), drawn by pgAssistantTalk.mount()
    (pg_assistant_talk.js): below the top bar at the screen's right edge,
-   the screen's full height, only its talk scrolls. From 1200 px it is
-   docked: the page narrows by its width and nothing lies over it. From
-   768 px it lies over the page's right edge; below that it covers the
-   screen, with a back arrow in place of Close. */
+   the screen's full height, only its talk scrolls. A column at every
+   width, never a card or a drawer: square corners, no shadow, no gap to
+   the top bar or the screen's edges, one line on its left. From 1200 px
+   it is docked: the page narrows by its width and nothing lies over it.
+   From 768 px the same column stays on top of the page's right edge;
+   below that it covers the screen, with a back arrow in place of Close. */
 .pg-assistant {
   --pg-assistant-w: clamp(18rem, 24vw, 22.5rem);
   position: fixed;
@@ -6106,7 +6108,6 @@ body.toolbar {
 @media (max-width: 1199.98px) {
   .pg-assistant {
     --pg-assistant-w: 22.5rem;
-    box-shadow: var(--pg-shadow-float);
   }
 }
 @media (max-width: 767.98px) {
@@ -6129,17 +6130,17 @@ body.toolbar {
 .pg-assistant-title {
   margin: 0 auto 0 0;
 }
-.pg-assistant-back {
+.pg-assistant .pg-assistant-back {
   display: none;
 }
 @media (max-width: 767.98px) {
   .pg-assistant-head {
     padding-left: 8px;
   }
-  .pg-assistant-back {
+  .pg-assistant .pg-assistant-back {
     display: inline-flex;
   }
-  .pg-assistant-close {
+  .pg-assistant .pg-assistant-close {
     display: none;
   }
 }
@@ -6151,6 +6152,14 @@ body.toolbar {
   min-width: 0;
   padding: 9px 10px 0 16px;
   color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+}
+.pg-assistant-about-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--pg-weight-strong);
 }
 .pg-assistant-about-name {
   flex: 1;
@@ -6300,7 +6309,7 @@ body.toolbar {
   border-color: var(--pg-accent);
   box-shadow: var(--pg-field-shadow), 0 0 0 4px color-mix(in srgb, var(--pg-accent) 24%, transparent);
 }
-.pg-assistant-field {
+.pg-assistant-box .pg-assistant-field {
   display: block;
   width: 100%;
   min-height: 40px;
@@ -6313,6 +6322,11 @@ body.toolbar {
   background: transparent;
   font-size: var(--pg-text-2);
   line-height: var(--pg-leading);
+}
+.pg-assistant-box .pg-assistant-field:focus,
+.pg-assistant-box .pg-assistant-field:focus-visible {
+  outline: 0;
+  box-shadow: none;
 }
 .pg-assistant-field::placeholder {
   color: var(--pg-fg-3);

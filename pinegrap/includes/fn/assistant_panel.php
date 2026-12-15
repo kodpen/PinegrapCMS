@@ -162,7 +162,8 @@ function pg_assistant_panel_words()
         'send'       => lang('Send'),
         'stop'       => lang('Stop'),
         'hint'       => lang('Only you see this · type / for commands'),
-        'about'      => lang('About'),
+        // Not "About", whose Turkish is a site's "About us".
+        'about'      => lang('Asking about'),
         'remove'     => lang('Remove'),
         'earlier'    => lang('Show earlier'),
         'empty'      => lang('What shall we look at?'),

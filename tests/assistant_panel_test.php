@@ -94,13 +94,14 @@ function test_assistant_panel_actions_gate()
 	}
 	require_once(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php');
 
-	$gate = pg_test_function_source('pg_panel_assistant_gate');
-	pg_assert_true(strpos($gate, 'respond(panel_login_refusal());') < strpos($gate, 'validate_token();'), 'the session, then the token');
-	pg_assert_true(strpos($gate, 'validate_token();') < strpos($gate, 'pg_dashboard_workspace_rights($user) === null'), 'the token, then the Workspace\'s gate');
-
 	foreach (array('pg_panel_assistant_panel_state', 'pg_panel_assistant_talk_open', 'pg_panel_assistant_talk_send', 'pg_panel_assistant_talk_sync', 'pg_panel_assistant_talk_stop') as $handler) {
-		pg_assert_contains('pg_panel_assistant_gate(', pg_test_function_source($handler), $handler . ' passes the gate first');
+		$body = pg_test_function_source($handler);
+		pg_assert_true(strpos($body, 'pg_panel_assistant_session();') < strpos($body, 'validate_token();'), $handler . ': the session, then the token');
+		pg_assert_true(strpos($body, 'validate_token();') < strpos($body, 'pg_panel_assistant_gate('), $handler . ': the token before anything is read');
 	}
+
+	pg_assert_contains('respond(panel_login_refusal());', pg_test_function_source('pg_panel_assistant_session'));
+	pg_assert_contains('pg_dashboard_workspace_rights($user) === null', pg_test_function_source('pg_panel_assistant_gate'), 'the Workspace\'s gate');
 
 	// The talk is read only through its module, behind its gates.
 	pg_assert_contains('ws_can_read_channel($viewer, $channel)', pg_test_function_source('ws_talk_find'), 'only its person reads it');

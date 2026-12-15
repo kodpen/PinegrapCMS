@@ -147,7 +147,7 @@
                 return;
             }
 
-            var tag = el("span", "pg-pill");
+            var tag = el("span", "pg-assistant-about-tag");
             tag.appendChild(icon(about.icon || "bi-tag"));
             tag.appendChild(document.createTextNode(words.about));
             var name = el("span", "pg-assistant-about-name", about.view ? viewLine : about.label);
