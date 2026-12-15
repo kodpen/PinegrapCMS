@@ -11,7 +11,7 @@ priority: 6
 ## What stays?
 - Every rule of the redraw but that list: the rail and the card, one filled button, the List view first under 768 px, new parts as patterns on Design examples.
 - The run's limits: 200 boxes a run, `WS_FLOW_MAX_BOX_RUNS`, the side-effect cap, the 5-minute floor of a schedule (`workflow/decisions-made-product-30.md`).
-- No schema but the variables' table, asked of the owner (below). A step that needs another column or table stops and asks.
+- No schema but the variables' table (`workflow/decisions-made-schema-71.md`). A step that needs another column or table stops and asks.
 
 ## Steps (claim as `[plan:flows-more] FX<n> — <topic>`)
 Canvas steps (FX1, FX2, FX3, FX5, FX7) change one screen and go one after another; FX4 and FX6 touch no screen and may run beside them.
@@ -35,4 +35,4 @@ Canvas steps (FX1, FX2, FX3, FX5, FX7) change one screen and go one after anothe
 - FX9 (S) after FX8: Close-out, by the architect: `workspace-flows-editor-decisions.md` and `workspace-flows-overview.md` corrected, the `[NEW]` line named, this plan's files deleted.
 
 ## Open questions (asked when the step is claimed)
-- FX4: the table for a flow's variables, asked of the owner on 2026-12-15.
+- None.
