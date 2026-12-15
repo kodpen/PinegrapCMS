@@ -2357,6 +2357,21 @@ function ws_app_mention_unread_line($labels)
 }
 
 /**
+ * The line a send's or an edit's answer carries for its writer alone: the
+ * applications that may not read the channel (ws_app_mention_unread_line())
+ * and the assistants not asked while "May use assistants" is off
+ * (ws_message_ask_assistants()'s off), one after the other. Pure.
+ *
+ * @param string[] $labels ws_message_send()'s apps_unread
+ * @param array    $asked  ws_message_ask_assistants()
+ * @return string
+ */
+function ws_message_writer_notice($labels, $asked)
+{
+    return trim(ws_app_mention_unread_line($labels) . ' ' . (is_array($asked) ? (string) ($asked['off'] ?? '') : ''));
+}
+
+/**
  * The one application a workspace event is for, as the webhook queue asks
  * it (api_webhook_event_app_id()): the application a mention names
  * (workspace.app.mentioned) or whose command was typed

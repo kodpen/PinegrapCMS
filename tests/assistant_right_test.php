@@ -96,6 +96,12 @@ function test_assistant_right_channel_line()
 	pg_assert_same('Assistants are switched off for your account, so Claude was not asked.', ws_assistants_off_line(array('claude' => true, 'ai' => false)), 'Claude named');
 	pg_assert_same('Assistants are switched off for your account, so Claude and Pinegrap AI were not asked.', ws_assistants_off_line(array('claude' => true, 'ai' => true)), 'both named');
 
+	// The send's and the edit's answer carry it for the writer alone.
+	pg_assert_same('', ws_message_writer_notice(array(), array('ai' => false)), 'nothing to say');
+	pg_assert_same('Off line.', ws_message_writer_notice(array(), array('off' => 'Off line.')), 'the off line');
+	pg_assert_contains(' Off line.', ws_message_writer_notice(array('Shop bot'), array('off' => 'Off line.')), 'after the applications\' line');
+	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "ws_message_writer_notice(\$result['apps_unread'] ?? array(), \$asked)"), 'send and edit');
+
 	// No request is queued: both are skipped before anything is asked.
 	$body = assistant_right_test_body('includes/workspace/messages.php', 'ws_message_ask_assistants');
 	$gate = strpos($body, '!ws_user_may_use_assistants($viewer)');
