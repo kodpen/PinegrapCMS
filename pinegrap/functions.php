@@ -446,3 +446,4 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/component_overrides.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
