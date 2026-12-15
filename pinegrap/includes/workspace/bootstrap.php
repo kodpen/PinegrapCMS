@@ -162,6 +162,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_send_hours.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_leave.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_loops.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_trial.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_counts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');

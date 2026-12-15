@@ -11,7 +11,7 @@ description: Workspace flows store (graph check, API; runs: workspace-flows-runn
 - `{"v":1, "nodes":[{id, kind, label, x, y, config}], "edges":[{from, to, on}], "notes":[…], "frames":[…]}` (`workspace-flows-notes-frames.md`). Ids `^[a-z][a-z0-9_]{0,31}$`.
 - Kinds: `ws_flow_kinds()`; `task` (title, description, assignees or an assign rule of `ws_template_assign_valid()`, due_in, priority).
 - `ws_flow_graph_normalize()` (pure): casts, drops unknown keys, cuts texts by characters, valid UTF-8 everywhere, a missing `on` is the box's first outcome.
-- `ws_flow_graph_check()` (pure) codes: too_many, bad_id, duplicate_id, unknown_kind, bad_config, no_trigger, two_triggers, bad_edge, arrow_into_trigger, bad_outcome, duplicate_edge, cycle (Kahn, boxes on the loop only), unreachable, bad_reference (`workspace-flows-references.md`). Notes and frames: counts only. `ws_flow_problems()` adds the subject against `ws_scheduled_record_types()`.
+- `ws_flow_graph_check()` (pure) codes: too_many, bad_id, duplicate_id, unknown_kind, bad_config, no_trigger, two_triggers, bad_edge, arrow_into_trigger, bad_outcome, duplicate_edge, cycle (Kahn), unreachable, bad_return, bad_reference (`workspace-flows-references.md`). Notes and frames: counts only. `ws_flow_problems()` adds the subject against `ws_scheduled_record_types()`.
 - bad_id, bad_config beyond the plan: an id becomes `run_steps.node_id`; a task box needs a title.
 
 ## Who may do what?
