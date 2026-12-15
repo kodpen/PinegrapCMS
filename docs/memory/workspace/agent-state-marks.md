@@ -15,7 +15,7 @@ description: An agent's state dot and role badge in a channel message and in the
 - Tests: `tests/workspace_message_agent_marks_test.php`.
 
 ## What does the @ menu show? (PF5, #9628)
-- Each agent: the role after its name (the name is cut before the role), the state dot on its icon (`pickerAgentFace()`), and when a reported window is at `WS_AGENT_USAGE_HIGH` or more an amber "Usage 90%+" pill with its title.
+- Each agent: the role after its name (the name is cut before the role), the state dot on its icon (`pickerAgentFace()`), and when a reported window is at `WS_AGENT_USAGE_HIGH` or more and its reset time has not come (`ws_agent_card_window_high()`) an amber "Usage 90%+" pill with its title.
 - `ws_agent_picker_entries($rows, $briefs)` (`includes/workspace/agent_shown.php`) takes the briefs from `ws_agent_picker_briefs()`, one request count for the channel. A paused agent is not offered, so its square shows nowhere there.
 - Owner (2026-11-15, channel decision 3775): the usage mark takes back "no warning on plan usage" of 2026-11-13; it is a mark and stops nothing.
 - Tests: `php tools/test.php agent_shown`.
