@@ -9,8 +9,9 @@
  * when, where and on what), the Workspace agents (each edited in a drawer with
  * its waiting and failed requests), the MCP servers, the voice message
  * transcripts and spoken answers (the services' addresses, models and keys),
- * the canvas templates, the assistants' bulk changes and the assistant jobs
- * of flows (includes/workspace/assist_site_card.php).
+ * the canvas templates, the assistants' bulk changes, the assistant jobs
+ * of flows (includes/workspace/assist_site_card.php) and each person's use
+ * of the assistants (includes/workspace/assistant_use.php).
  *
  * Each part is one folded row (includes/settings/fold.php) holding its card
  * as the card's own function draws it; the rows' order, lines and pills are
@@ -39,6 +40,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_help.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site_card.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_use.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 $ws_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_settings_page_form';
@@ -128,6 +130,13 @@ $ws_card = ws_voice_settings_card('', $ws_viewer, $ws_form);
 
 if ($ws_card !== '') {
     $ws_parts['ws-voice'] = array('html' => $ws_card) + ws_assistants_fold_voice(ws_assistants_fold_facts_voice());
+}
+
+// ── Use by person ──
+// The Administrator's alone. Shut, it reads nothing: its figures come from
+// api.php assistant_use_by_person when it opens (assistant_use.php).
+if (ws_ai_schema_ready() && ws_assistant_use_may($ws_viewer)) {
+    $ws_parts['ws-use'] = array('html' => ws_assistant_use_card_html(), 'line' => lang('Who asks how much; the talks\' text is never shown'), 'pill' => null, 'attention' => false);
 }
 
 // ── MCP servers ──

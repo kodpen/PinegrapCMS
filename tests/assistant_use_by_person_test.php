@@ -67,7 +67,7 @@ function test_assistant_use_query()
 {
 	$sql = ws_assistant_use_sql(1000, 2000, true);
 
-	pg_assert_contains('FROM ws_ai_requests', $sql);
+	pg_assert_contains('FROM ws_ai_requests USE INDEX (idx_status)', $sql, 'bounded on the status index');
 	pg_assert_contains('created_at >= 1000', $sql, 'the period\'s start');
 	pg_assert_contains('created_at <= 2000', $sql, 'the period\'s end');
 	pg_assert_contains('GROUP BY requested_by', $sql, 'one row a person');
@@ -84,7 +84,9 @@ function test_assistant_use_query()
 	}
 
 	// Bounds are numbers.
-	pg_assert_contains('created_at >= 0 ', ws_assistant_use_sql('1; DROP', 'x', true), 'a bound is an integer');
+	$cast = ws_assistant_use_sql('1; DROP', 'x', true);
+	pg_assert_same(false, strpos($cast, 'DROP'), 'a bound is an integer');
+	pg_assert_contains('created_at <= 0', $cast, 'a bound that is no number is 0');
 }
 
 function test_assistant_use_shares_round_to_100()

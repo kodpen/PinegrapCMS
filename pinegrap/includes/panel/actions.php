@@ -323,6 +323,10 @@ function pg_panel_actions()
         // role and the token.
         'clean_up_list' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'clean_up_run' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        // Site Settings > Assistants and agents > Use by person: the figures,
+        // and a person's switch saved at once; the handler checks the token,
+        // then Administrators only.
+        'assistant_use_by_person' => array('file' => 'assistant_use.php', 'handler' => 'pg_panel_assistant_use_by_person', 'exempt' => false, 'token' => true, 'write' => true),
     );
 
     // Live chat in the panel is open to every backend role, role 3 included;

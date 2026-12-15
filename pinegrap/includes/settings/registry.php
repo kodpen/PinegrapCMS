@@ -578,6 +578,7 @@ function pg_settings_categories()
             'sections' => array(
                 'pgset-ws-claude'            => lang('Claude in the channels'),
                 'pgset-ws-agents'            => lang('Workspace agents'),
+                'pgset-ws-use'               => lang('Use by person'),
                 'pgset-ws-ai'                => lang('Pinegrap AI in the channels'),
                 'pgset-ws-digest'            => lang('Daily digest'),
                 'pgset-ws-voice'             => lang('Voice message transcripts'),
@@ -589,6 +590,7 @@ function pg_settings_categories()
             'keywords' => array(
                 'pgset-ws-claude'            => pg_settings_keywords(lang('workspace, claude, assistant, routine, key, secret, daily summary, connection')),
                 'pgset-ws-agents'            => pg_settings_keywords(lang('workspace, agent, agents, handle, push door, poll door, model, provider, token limit')),
+                'pgset-ws-use'               => pg_settings_keywords(lang('workspace, assistant, use by person, tokens, requests, may use assistants, usage')),
                 'pgset-ws-ai'                => pg_settings_keywords(lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
                 'pgset-ws-digest'            => pg_settings_keywords(lang('workspace, daily digest, daily summary, claude, pinegrap ai, channel, hour')),
                 'pgset-ws-voice'             => pg_settings_keywords(lang('workspace, voice, transcript, speech, spoken answers, key')),
