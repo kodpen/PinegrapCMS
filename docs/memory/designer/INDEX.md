@@ -1075,7 +1075,7 @@
 - overview-long-page.md: Designer Overview on a long page (#10207): section rows with counts, only the selection's section open on opening, 12 px indents and a depth badge, the sticky path, the pure functions
 - overview-move-without-drag.md: Designer Overview, moving without dragging (DP16): row buttons, keys on a focused row, Ctrl+X / Ctrl+V, the "Move…" window part, one undo step, a refused move said in words
 - overview-search-map.md: Designer Overview (DP13): the tree search part (name, text, class, id; Turkish letters folded; results with their path; Ctrl+F) and the page map at the tree's right edge [decision: here]
-- page-comments-hunt.md: Bug hunt of page comments (2026-12-13): the bell's new comment entry on a page with the default label, what read clean in moderation, watchers, mails and the comments API
+- page-comments-hunt.md: Bug hunts of page comments (2026-12-13, 2026-12-15): the bell's comment label, the moderators' e-mail addresses and language, the comment e-mails' source in Sends, what read clean, what was left
 - page-conditions.md: W18: an element outside a widget shown by visit facts (signed in, cart) or the page's record (found, allow-listed values); stored-body markers decided per request, cache, editor
 - page-designer-retired.md: The legacy page designer (page_designer.php) retired in 2026.11.0: the owner's decision, where each of its jobs went, what was removed and kept, the rules that stay, what is left [decision: decisions-made-product-2.md, decisions-made-product-40.md]
 - page-drafts.md: Drafts of visual-designer pages (2026.4.7): the private Drafts folder, page_drafts and the folder a page returns to, how a save sets the state, new pages start as drafts, Save vs Publish, copies. [decision: here]

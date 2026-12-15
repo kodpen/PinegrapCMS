@@ -107,6 +107,7 @@
 - assist-notes-answers-hunt.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
+- assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: here]
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
 - automation-flows-bell.md: The panel's bell with the Workspace off (#9288): it shows the inbox lines flows write (a run of one's flow ended or failed, Let people know) and no other Workspace line; Let people know runs again [decision: here]
@@ -174,6 +175,7 @@
 - channel-notes-tab.md: A channel's Notes tab (PGWsChannelNotes.tab()), the panel action ws_channel_notes, GET /workspace/channels/{id}/notes, the notes count on the tabs, owner_channel_id on the note object
 - channel-notes-written.md: A document in a channel is a note written there: Write a note, POST /workspace/channels/{id}/notes, edit through the channel's share, the card touched on a save, note_card's fields [decision: decisions-made-workspace-42.md]
 - channel-open-items-line.md: The open items line under a channel's pin (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions, the running check-in, waiting approvals; whose answer each waits for [decision: decisions-made-workspace-33.md, decisions-made-workspace-34.md]
+- channel-pin-archive-hunt.md: Bug hunt of a Workspace channel's pin, archive switch, reactions and scheduled messages (2026-12-15): a message pinned again stayed closed, archiving again wrote a second line
 - channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info [decision: decisions-made-workspace-32.md]
 - channel-stages-hunt.md: Bug hunt of a channel's own board columns (2026-12-08): what was read, the two faults fixed (doubled default columns, a typed work limit lost), what was left and why
 - channel-status-hunt.md: Bug hunt of a channel's status updates and check-ins (2026-12-08): the check-in card's can_answer in an earlier version of a cleared conversation, what read clean, what was left
