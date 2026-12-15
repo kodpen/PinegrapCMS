@@ -24,7 +24,7 @@ priority: 6
 - The Context row and the ring read `ws_talk_context()` for Conversation; Pages read, Recipes and Tools stay the request's own figures.
 
 ## What does "New conversation" do here?
-- It is the talk's (`talk_new`, AT3): one press resets the memory in every place. The sub `ai_new_conversation` calls it; `pg_design_ai_talk_mark()` and the marks in `data/design_ai/page-<page id>.json` are no longer written or read.
+- It is the talk's (`ws_talk_new`, AT3): one press resets the memory in every place. The sub `ai_new_conversation` calls it; `pg_design_ai_talk_mark()` and the marks in `data/design_ai/page-<page id>.json` are no longer written or read.
 - The mark row and the folded row "Previous conversation · n lines" are drawn as in the panel (AT5), in the tab's look.
 - "Compress" keeps its two acts: the running request's fold as today, and AT3's mark for the talk.
 

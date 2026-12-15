@@ -6,7 +6,8 @@ priority: 6
 
 ## What is the right?
 - Sheet 4, boards C and D (`assistant-talk-drawing.md`). Owner (2026-12-14): one switch a person, on by default, no daily limit for a person (`workflow/decisions-made-product-234.md`). Its column is AT1's (`workflow/decisions-made-schema-67.md`).
-- One function, `pg_user_may_use_assistants($user)`, answers for every place. Until the migration step has run it says yes for everybody, behind a probe as `pg_user_has_ws_columns()` is (`core/permission-columns.md`); the sign-in query never names the column.
+- One function answers for every place: `ws_user_may_use_assistants($user_id)`, built by AT1 (`includes/workspace/access.php`). This step checks what it says before the migration step has run and keeps the sign-in query from naming the column (`core/permission-columns.md`).
+- It runs beside AT4a: in the panel it changes `pg_panel_ask_shown()` alone. The docked column, the Workspace's group and the talk there ask the same function in the steps that build them; the screen check covers the places that stand when this step runs.
 - It is not a right that lets somebody into the panel: the role-3 ladder files are not touched.
 
 ## Where is it drawn?
