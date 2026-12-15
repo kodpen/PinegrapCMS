@@ -126,8 +126,15 @@ function ws_agent_wake_parse($text, $now)
         $day = '';
         $word = (string) array_shift($words);
 
+        // A word before the time must be a day that reads: a misspelt one
+        // is refused rather than dropped, which would wake it on another day.
         if (ws_parse_time_word($word) === '') {
             $day = ws_parse_date_word($word, $today);
+
+            if ($day === '') {
+                return $fail(lang('Say when: at 21:00, or at tomorrow 09:00.'));
+            }
+
             $word = (string) array_shift($words);
         }
 
@@ -231,6 +238,21 @@ function ws_agent_wake_channel($channel_ids)
     $ids = array_values(array_unique(array_map('intval', (array) $channel_ids)));
 
     return (count($ids) === 1) ? $ids[0] : 0;
+}
+
+/**
+ * The channels a wake reaches, as the FROM and WHERE of a query on
+ * ws_channel_agents (ca) joined to ws_channels (c): those the agent is
+ * allowed in that are not archived, where an answer can still be written.
+ * Pure.
+ *
+ * @param int $agent_id
+ * @return string SQL
+ */
+function ws_agent_wake_channels_from($agent_id)
+{
+    return "ws_channel_agents ca INNER JOIN ws_channels c ON c.id = ca.channel_id
+        WHERE ca.agent_id = '" . (int) $agent_id . "' AND ca.allowed = 1 AND c.archived_at = 0";
 }
 
 /**
@@ -495,15 +517,16 @@ function ws_agent_wakes_run($now = null)
 
 /**
  * The rows of an agent's wakes still waiting to be claimed: queued or
- * knocked, made by a schedule (no message and no task: a run on a task
- * handed to the agent has neither, and holds no wake). Pure.
+ * knocked, made by a schedule (no message, no task, and the wake's state,
+ * ws_agent_wake_state(): a run on a task handed to the agent or a flow
+ * job's request has no message either, and holds no wake). Pure.
  *
  * @param string $value ws_agent_request_value()
  * @return string SQL condition on ws_ai_requests
  */
 function ws_agent_wake_waiting_where($value)
 {
-    return "agent = '" . e((string) $value) . "' AND message_id = 0 AND task_id = 0 AND status IN ('queued', 'sent')";
+    return "agent = '" . e((string) $value) . "' AND message_id = 0 AND task_id = 0 AND ai_state LIKE '{\"wake\":%' AND status IN ('queued', 'sent')";
 }
 
 /**
@@ -523,11 +546,11 @@ function ws_agent_wake_request($agent, $now)
     }
 
     $channels = array_map(function ($row) {
-        return (int) $row['channel_id'];
-    }, (array) db_items("SELECT channel_id FROM ws_channel_agents WHERE agent_id = '" . (int) $agent['id'] . "' AND allowed = 1 LIMIT 2"));
+        return (int) $row['id'];
+    }, (array) db_items("SELECT c.id FROM " . ws_agent_wake_channels_from((int) $agent['id']) . " LIMIT 2"));
 
-    // In no channel: the schedule has moved on and is kept for when the
-    // agent is added again.
+    // In no open channel (none, or only archived ones): the schedule has
+    // moved on and is kept for when the agent is added again.
     if (!ws_agent_wake_may_make($channels)) {
         return 0;
     }
