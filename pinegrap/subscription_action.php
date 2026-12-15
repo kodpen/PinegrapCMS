@@ -38,8 +38,8 @@ if ($subscription_user_id <= 0) {
     output_error(h(lang('You must be logged in to view this page.')), 403);
 }
 
-$subscription_account_url = (string) get_page_type_url('my account');
-$subscription_send_to = pg_safe_redirect_path($_POST['send_to'] ?? '', ($subscription_account_url !== '') ? $subscription_account_url : '');
+$subscription_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
+$subscription_send_to = pg_safe_redirect_path($_POST['send_to'] ?? '', $subscription_account_url);
 
 $subscription_result = pg_subscription_customer_action(
     $subscription_user_id,

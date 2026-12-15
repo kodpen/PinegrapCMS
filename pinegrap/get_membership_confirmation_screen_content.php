@@ -34,22 +34,24 @@ function get_membership_confirmation_screen_content($host = null)
     $username = '';
     $ended_notice = '';
 
-    // if the user is logged in, then get user's e-mail address and username
-    if (isset($_SESSION['sessionusername']) == true) {
+    // The signed-in account, found by the session's user id: the session's
+    // username is a copy taken at sign-in and goes stale when the account is
+    // renamed.
+    $user_id = pg_session_user_id($_SESSION);
+
+    if ($user_id > 0) {
         // The e-mail address, and the membership of the account's contact:
         // an expired membership can be activated, and its member pages stay
         // closed, so the screen says so instead of only confirming.
-        $query = "SELECT user.user_email, contacts.member_id, contacts.expiration_date
+        $query = "SELECT user.user_username, user.user_email, contacts.member_id, contacts.expiration_date
             FROM user
             LEFT JOIN contacts ON contacts.id = user.user_contact
-            WHERE user.user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+            WHERE user.user_id = ?";
+        $result = db_q($query, array($user_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $email_address = $row['user_email'] ?? '';
+        $username = $row['user_username'] ?? '';
         $ended_notice = pg_membership_confirmation_ended_notice($row['member_id'] ?? '', $row['expiration_date'] ?? '', date('Y-m-d'));
-
-        // set username
-        $username = $_SESSION['sessionusername'];
     }
 
     return

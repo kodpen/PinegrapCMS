@@ -454,9 +454,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-237.md: Does Flows take what its redraw left out? (owner, 2026-12-15, agent channel message 2447)
 - decisions-made-product-237.md: Is the visitor assistant opened? (owner, same message)
 - decisions-made-product-238.md: What does the forgotten password link remove when it first proves an address? (owner, 2026-12-15, agent channel poll message 2478)
+- decisions-made-product-239.md: What happens to e-mail consent where the question was not asked? (owner, 2026-12-15, agent channel poll message 2514)
+- decisions-made-product-239.md: What does it not cover?
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - decisions-made-product-24.md: Image editor: new tools and video editing inside it (2026-11-03)
+- decisions-made-product-240.md: What does the site do when the SMTP port it was given does not answer? (owner, 2026-12-15, said to the architect)
+- decisions-made-product-240.md: Which way does a mail leave that is neither system nor campaign? (owner, 2026-12-15, said to the architect)
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
@@ -892,6 +896,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-70.md: Where are the tokens an assistant request read from the provider's cache kept? (owner, 2026-12-15, agent channel poll message 2437)
 - decisions-made-schema-71.md: Where are the values of a flow's variables kept? (owner, 2026-12-15, agent channel poll message 2452)
 - decisions-made-schema-71.md: Do a data table's saved views get a table? (owner, 2026-12-15, agent channel poll message 2460)
+- decisions-made-schema-72.md: Where is a talk's Compress mark kept? (owner, 2026-12-15, agent channel poll message 2510)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
