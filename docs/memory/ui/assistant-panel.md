@@ -9,7 +9,7 @@ module: assistant_panel
 - Frame: `pg_assistant_panel_column()` (`includes/fn/assistant_panel.php`), printed by `output_header()` where the drawer was. Talk and box: `pgAssistantTalk.mount(holder, data, opts)` (`assets/js/pg_assistant_talk.js`); column, toggle, state: `assets/js/pg_assistant_panel.js`. One bundle `pg_assistant.min.js`.
 
 ## When is it drawn?
-- With the top bar's button `#ask_toggle` (`pg_panel_ask_shown()`, `ui/panel-ask-top-bar.md`) and only for a person whose "May use assistants" is on: `pg_assistant_panel_shown()` reads `use_assistants` off the row `validate_user()` loaded (null before step 11.0.323). No query on a screen load: the Orders list ran 122 queries before and after, shut and open (#AT4a PR).
+- With the top bar's button `#ask_toggle` (`pg_panel_ask_shown()`, `ui/panel-ask-top-bar.md`) and only for a person whose "May use assistants" is on: `pg_assistant_panel_shown()` reads `use_assistants` off the row `validate_user()` loaded (null before step 11.0.323). No query on a screen load: the Orders list ran 122 queries before and after, shut and open (sandbox, 2026-12-15).
 - Not in toolbar mode, the Page Design Studio (bar in the menu's drawer) or the Workspace screen (`workspace.php`: no button there until the talk is opened in the Workspace).
 
 ## How does it sit on the screen?
