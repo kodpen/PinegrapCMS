@@ -191,6 +191,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer_ai_picture`: [[assistant-draw-picture]]
 - `designer_ai_place`: [[studio-assistant-replace-place]]
 - `designer_ai_recipe`: [[assistant-recipes]]
+- `designer_ai_talk`: [[assistant-page-conversation]]
 - `designer_fx`: [[designer-interactions]], [[designer-interactions-chapter]], [[designer-interactions-count]], [[designer-interactions-more-entrances]], [[designer-interactions-values]], [[designer-options-curve]], [[designer-video-autoplay]]
 - `designer_library`: [[designer-library-item]], [[designer-library-missing-pictures]], [[designer-my-library-manage]], [[my-library-hunt]]
 - `designer_library_io`: [[designer-library-export-import]], [[designer-library-import-checks]], [[my-library-hunt]]
