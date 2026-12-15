@@ -2518,7 +2518,7 @@ function test_ws_api_rehearsal_stops_before_the_write()
 		'ws_api_mcp_servers_probe'    => array('ws_api_mcp_admin(', 'ws_mcp_probe_check(', 'api_dry_run_stop(', 'ws_mcp_probe_address('),
 		'ws_api_channel_apply_template' => array('ws_template_apply_check(', 'api_dry_run_stop(', 'ws_template_apply('),
 		'ws_api_claude_claim'         => array('api_dry_run_stop(', 'UPDATE ws_ai_requests'),
-		'ws_api_claude_fail'          => array('api_dry_run_stop(', 'ws_message_send('),
+		'ws_api_claude_fail'          => array('api_dry_run_stop(', 'ws_talk_answer_send('),
 	);
 
 	foreach ($order as $handler => $needles) {
@@ -2543,13 +2543,13 @@ function test_ws_api_rehearsal_stops_before_the_write()
 
 	// The answer in a channel is written through ws_assistant_writer(): the
 	// owner of the application, or the person who asked.
-	foreach (array('ws_assist_claude_answer(', 'pg_design_ai_request_answer(', "UPDATE ws_ai_requests", 'ws_task_delegation_answer(', 'ws_message_send($place[\'writer\']') as $write) {
+	foreach (array('ws_assist_claude_answer(', 'pg_design_ai_request_answer(', "UPDATE ws_ai_requests", 'ws_task_delegation_answer(', 'ws_talk_answer_send($place[\'writer\']') as $write) {
 		$before = substr($answer, 0, (int) strpos($answer, $write));
 
 		pg_assert_true(strrpos($before, 'api_dry_run_stop(') > (int) strrpos($before, 'api_fail_validation('), $write . ' follows its own stop');
 	}
 
-	pg_assert_true(strpos($answer, 'ws_message_send_check(') < strpos($answer, 'ws_message_send($place[\'writer\']'), 'the answer in a channel is checked as a message first');
+	pg_assert_true(strpos($answer, 'ws_message_send_check(') < strpos($answer, 'ws_talk_answer_send($place[\'writer\']'), 'the answer in a channel is checked as a message first');
 }
 
 // A decision that records an applied change says who proposed it in its
