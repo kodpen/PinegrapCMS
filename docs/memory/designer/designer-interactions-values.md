@@ -18,4 +18,4 @@ module: designer_fx
 
 ## What did this fix?
 - The editor read `'0x10'` as 16 and a Repeat of `'0'` as on, while the published page used the default and had Repeat off: an interaction typed into the code view or brought in by an import showed one way on the canvas and another on the site. A stored curve broken across lines played on the canvas and fell back to ease-out on the site.
-- Tests: the twin cases and `test_designer_fx_loose_values()` in `tests/designer_fx_test.php`.
+- PR #15482. Tests: the twin cases and `test_designer_fx_loose_values()` in `tests/designer_fx_test.php`.
