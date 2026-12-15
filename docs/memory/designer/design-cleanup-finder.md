@@ -19,7 +19,7 @@ module: design_cleanup
 ## Which cases can it not tell?
 - A class bound to a value (`_bindings.cssClass` or `class`): `blocked = bound_class`, nothing listed. A class attribute that starts with a token or code (`{…}`, `<?php`): `dynamic_class`. A token after plain text (`badge-{__kind}`) only covers names with that start.
 - A sheet it cannot read (unclosed block, stray `}`, unclosed comment or string): `unreadable`, nothing listed.
-- Never listed: a selector alternative with no class (`h1`, `#main`, `[class*=x]`), classes only inside `:not()`, `:is()`, `:has()` or brackets, state classes (`active`, `show`, `collapse`, `is-invalid`, …), `pg-*`, `bi`/`bi-*`, a known class, a rule or at-block right after a comment containing the word "keep".
+- Never listed: a selector alternative with no class (`h1`, `#main`, `[class*=x]`), classes only inside `:not()`, `:is()`, `:has()` or brackets, state classes (`active`, `show`, `collapse`, `is-invalid`, …), `pg-*`, `bi`/`bi-*`, the classic `software_*` classes the site's renderers draw (a sale price, a badge; no tree names them, so before #PR they were listed and their rules could be removed), a known class, a rule or at-block right after a comment containing the word "keep".
 - Read: rules inside `@media`, `@supports`, `@layer`, `@container` (row's `media` is the chain); `@keyframes`, `@font-face`, `@import` hold no class rule and are skipped.
 
 ## What is a row?
