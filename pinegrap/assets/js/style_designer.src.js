@@ -28679,6 +28679,14 @@ const StyleDesigner = (function () {
         return press ? ['hover', 'focus', 'pressed'] : ['hover'];
     }
 
+    // The states several elements share: those each takes (_sdStatesFor()),
+    // in the row's order. `list`: [tag, cssClass] per element.
+    function _sdStatesForAll(list) {
+        if (!list || !list.length) return [];
+        var each = list.map(function (e) { return _sdStatesFor(e[0], e[1]); });
+        return each[0].filter(function (st) { return each.every(function (l) { return l.indexOf(st) !== -1; }); });
+    }
+
     var _SD_STATE_PSEUDO = { hover: ':hover', focus: ':focus-visible', pressed: ':active' };
     var _sdOwnParsed = { text: null, list: [] };
 
