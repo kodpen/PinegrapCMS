@@ -6076,6 +6076,7 @@
     "The message could not be found.": "Mesaj bulunamadı.",
     "The message could not be queued.": "Mesaj kuyruğa alınamadı.",
     "The message could not be saved.": "Mesaj kaydedilemedi.",
+    "The message could not be sent and will not be tried again; its reason is in the list.": "İleti gönderilemedi ve yeniden denenmeyecek; nedeni listede.",
     "The message could not be sent; its last error is in the list. While the queue is inactive it waits until Run now is pressed.": "İleti gönderilemedi; son hatası listede. Kuyruk devre dışıyken Şimdi çalıştır'a basılana kadar bekler.",
     "The message could not be translated.": "Mesaj çevrilemedi.",
     "The message expired before it could be sent.": "Mesajın süresi gönderilemeden doldu.",
