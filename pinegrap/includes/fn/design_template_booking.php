@@ -219,12 +219,25 @@ function pg_design_template_booking_items($booking)
 }
 
 /**
- * @param array $tpl
+ * @param array      $tpl
+ * @param array|null $user the publishing person: hours of their own as staff
+ *                         are the ones listed, as Publish keeps them
  * @return array items
  */
-function pg_design_template_booking_preview($tpl)
+function pg_design_template_booking_preview($tpl, $user = null)
 {
-    return pg_design_template_booking_due($tpl) ? pg_design_template_booking_items(pg_design_template_booking($tpl)) : array();
+    if (!pg_design_template_booking_due($tpl)) {
+        return array();
+    }
+
+    $booking = pg_design_template_booking($tpl);
+
+    if (!empty($user['id'])) {
+        $own = db_value("SELECT hours FROM booking_staff WHERE user_id = '" . (int) $user['id'] . "'");
+        $booking = pg_design_template_booking_staff_hours($booking, $own);
+    }
+
+    return pg_design_template_booking_items($booking);
 }
 
 /**
