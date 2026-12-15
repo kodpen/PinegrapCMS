@@ -7100,10 +7100,14 @@ function _pg_sw_current_path()
 // router puts the page's name into $_GET['page'] itself; carrying it into our
 // own links and forms would only repeat the path. On /index.php?page=… and
 // on the site's root (/?page=…, which the router hands on as it came) it is
-// the address and stays.
+// the address and stays. cart_added is the one-off notice of an add to
+// cart that came back to the page (pg_sw_cart_toast_script()): a page,
+// sort or filter link carrying it would show the notice again on the next
+// page with nothing added.
 function _pg_sw_query_params()
 {
     $params = is_array($_GET) ? $_GET : array();
+    unset($params['cart_added']);
     $path   = _pg_sw_current_path();
     $root   = defined('OUTPUT_PATH') ? (string)OUTPUT_PATH : '/';
     if (isset($params['page']) && !preg_match('/\.php$/i', $path) && $path !== $root && $path !== '/') unset($params['page']);

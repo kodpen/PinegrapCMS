@@ -2161,7 +2161,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // Pagination math — guarded for the $no_products case so we don't end up
     // with $total_pages=0 + $current_page>0 producing negative offsets.
     $total_pages = $no_products ? 0 : (int)ceil($total_records / $items_per_page);
-    if ($total_pages > 0 && $current_page > $total_pages) $current_page = $total_pages;
+    // A page past the last one shows the last; with no pages it is page 1,
+    // so an empty listing asked for ?page_number=5 links no page 4.
+    $current_page = pg_sw_list_current_page($current_page, $total_pages);
     $offset = $no_products ? 0 : ($current_page - 1) * $items_per_page;
     $page_limit = $no_products ? 0 : $items_per_page;
     if (!$no_products && $max_results > 0) {

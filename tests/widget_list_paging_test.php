@@ -322,3 +322,19 @@ function test_list_editor_twins_read_values_as_the_page()
 		pg_assert_same(pg_sw_url_param_name($v), $res[1][$i] ?? null, 'name ' . json_encode($v));
 	}
 }
+
+// A catalog listing with nothing to show (an empty search, a group with no
+// products) asked for ?page_number=5 has no pages: it shows page 1, with no
+// previous-page link to a page 4 that does not exist either.
+function test_catalog_listing_empty_page_has_no_previous_link()
+{
+	$body = _widget_list_paging_fn('widgets_catalog.php', '_render_system_widget_catalog_listing');
+	pg_assert_contains('$current_page = pg_sw_list_current_page($current_page, $total_pages);', $body);
+	pg_assert_true(strpos($body, '$current_page = pg_sw_list_current_page($current_page, $total_pages);')
+		< strpos($body, '$paging = pg_sw_list_paging($page_param, $current_page, $total_pages);'), 'clamped before the paging tokens');
+
+	$paging = pg_sw_list_paging('page_number', pg_sw_list_current_page(5, 0), 0);
+	pg_assert_false($paging['flags']['has_prev_page'], 'no previous page');
+	pg_assert_same('', $paging['tokens']['__prev_page_url']);
+	pg_assert_same('1', $paging['tokens']['__page_number']);
+}
