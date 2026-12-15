@@ -22,7 +22,7 @@ module: design_cleanup_list
 
 ## What does the window show?
 - Head "Clean up" and the design's name; the lead sentence; four lists in fixed order, the first with rows open (from the Publish check: the rules). A list head: fold, a box ticking the list (dash while some), name, count, size for rules and files. Past eight rows the list scrolls.
-- A row: box, picture/swatch/icon, name (selector or token, fixed-width), why, size, "Show"/"Hide": a rule's text (cut at 4,000 bytes on a letter boundary), a picture, another file in a new tab, a component in a sandboxed frame with the canvas's stylesheets. A variable has no Show.
+- A row: box, picture/swatch/icon, name (selector or token, fixed-width), why, size, "Show"/"Hide": a rule's text (cut at 4,000 bytes on a letter boundary, #15460), a picture, another file in a new tab, a component in a sandboxed frame with the canvas's stylesheets. A variable has no Show.
 - States: unsaved changes ("Save the design first", "Save and look again" saves, then reads); a spinner while reading; a failed read with "Try again"; "This design has nothing unused" with Close; under 768 px it fills the screen.
 - Foot: "Nothing is ticked." or "{n} ticked · {size} lighter." with what can be brought back, Close, "Remove {n}" (off while nothing is ticked). What Remove does: `designer-cleanup-removal.md`.
 
