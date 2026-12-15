@@ -59,8 +59,9 @@ function test_ws_poll_person_asked()
 	pg_assert_false(ws_poll_person_asked($poll, 4, 21), 'the application\'s owner on the application\'s poll');
 
 	$source = ws_poll_again_test_source('ws_polls_map');
-	pg_assert_true(strpos($source, "'can_edit'   => !\$closed && !\$withdrawn && \$own_question && \$can_post") !== false, 'can_edit uses the asker test');
-	pg_assert_true(strpos($source, '$asker = $own_question && $can_post') !== false, 'can_withdraw uses the same test');
+	pg_assert_contains("'own_question'   => \$own_question", $source, 'can_edit and can_withdraw use the asker test');
+	pg_assert_contains("'can_edit'   => \$rights['can_edit']", $source, 'can_edit comes from the rights');
+	pg_assert_contains("'can_withdraw'        => \$rights['can_withdraw']", $source, 'can_withdraw comes from the same rights');
 }
 
 // A poll taken back takes no vote, before its closing time is looked at.
@@ -199,4 +200,47 @@ function test_ws_poll_parts_keep_pictures()
 	pg_assert_same(0, $kept[2]['file_id']);
 
 	pg_assert_contains('ws_poll_parts_keep_pictures(', ws_poll_again_test_source('ws_poll_again_check'), 'the ask-again carries only the pictures still posted');
+}
+
+// A poll of an earlier version of a cleared conversation is kept as it was:
+// its box offers no change, take-back, ask-again or close, which would each
+// be refused, as it offers no vote.
+function test_ws_poll_asker_rights_in_past()
+{
+	$open = array('closed' => false, 'withdrawn' => false, 'in_past' => false, 'agent_question' => false,
+		'own_question' => true, 'can_post' => true, 'again_ready' => true, 'closer' => true);
+	$rights = ws_poll_asker_rights($open);
+
+	pg_assert_true($rights['can_edit'], 'the asker changes an open poll');
+	pg_assert_true($rights['can_close'], 'the asker closes an open poll');
+	pg_assert_true($rights['can_withdraw'], 'the asker takes an open poll back');
+	pg_assert_true($rights['can_ask_again'], 'the asker asks again');
+
+	$past = ws_poll_asker_rights(array('in_past' => true) + $open);
+
+	pg_assert_false($past['can_edit'], 'no change in an earlier version');
+	pg_assert_false($past['can_close'], 'no close in an earlier version');
+	pg_assert_false($past['can_withdraw'], 'no take-back in an earlier version');
+	pg_assert_false($past['can_ask_again'], 'no ask-again in an earlier version');
+
+	$closed = ws_poll_asker_rights(array('closed' => true) + $open);
+
+	pg_assert_false($closed['can_edit'], 'a closed poll is not changed');
+	pg_assert_false($closed['can_close'], 'a closed poll is not closed again');
+	pg_assert_false($closed['can_withdraw'], 'a closed poll keeps its result');
+	pg_assert_true($closed['can_ask_again'], 'a closed poll may be asked again');
+
+	$question = ws_poll_asker_rights(array('agent_question' => true) + $open);
+
+	pg_assert_false($question['can_close'], 'an agent question closes itself');
+
+	$other = ws_poll_asker_rights(array('own_question' => false) + $open);
+
+	pg_assert_false($other['can_edit'], 'only the asker changes it');
+	pg_assert_false($other['can_withdraw'], 'only the asker takes it back');
+	pg_assert_false($other['can_ask_again'], 'only the asker asks again');
+	pg_assert_true($other['can_close'], 'whoever runs the channel closes it');
+
+	$map = ws_poll_again_test_source('ws_polls_map');
+	pg_assert_contains('ws_poll_asker_rights(', $map, 'the box asks the rights');
 }
