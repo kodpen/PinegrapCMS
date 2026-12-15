@@ -499,8 +499,8 @@ function ws_model_anthropic_input($arguments)
  * ws_ai_step() reads: choices[0].message with the text blocks as content
  * and the tool_use blocks as tool_calls (arguments as JSON); thinking
  * blocks are left out (they are never sent back, which the API accepts).
- * usage stays as it came (input_tokens and output_tokens, which
- * ws_ai_usage_tokens() reads); stop_reason gives finish_reason. Anything
+ * usage stays as it came (input_tokens, output_tokens and the cache
+ * fields, which ws_ai_usage_tokens() reads); stop_reason gives finish_reason. Anything
  * else (an error body) is returned as it came. Pure.
  *
  * @param mixed $json the decoded answer

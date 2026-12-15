@@ -1262,6 +1262,8 @@ define('WS_FLOW_PATCH_MAX', 40);
 define('WS_FLOW_LAYOUT_STEP_X', 288);
 define('WS_FLOW_LAYOUT_STEP_Y', 128);
 define('WS_FLOW_LAYOUT_ORIGIN', 96);
+/** Canvas units between two rows of a top to bottom layout: a box, its data row and an arrow's pill. */
+define('WS_FLOW_LAYOUT_DOWN_STEP', 176);
 
 /**
  * May Pinegrap AI draft a flow for this request? Only for a request in a
@@ -2058,16 +2060,18 @@ function ws_flow_patch_apply($graph, $ops, $keys)
 }
 
 /**
- * Places on the canvas for the boxes not placed yet (pure): each one a
- * column after the box it follows, else after the boxes placed, one row
- * lower while that spot is taken. A graph with none placed is laid out in
- * columns from its start; with $columns each box stands in the column of
- * its longest way in from a box with none (Tidy), else after the first box
- * it follows.
+ * Places on the canvas for the boxes not placed yet (pure): each one a step
+ * after the box it follows, else after the boxes placed, one place across
+ * while that spot is taken. A graph with none placed is laid out in steps
+ * from its start; with $columns each box stands in the step of its longest
+ * way in from a box with none (Tidy), else after the first box it follows.
+ * Left to right a step is a column and across is a row lower; a graph laid
+ * out top to bottom (layout 'down') makes a step a row and across a column
+ * further right.
  *
  * @param array    $graph   ws_flow_graph_normalize()
  * @param string[] $placed  ids of the boxes that keep their places
- * @param bool     $columns with none placed, a column per step of the longest way in
+ * @param bool     $columns with none placed, a step per step of the longest way in
  * @return array the graph
  */
 function ws_flow_auto_layout($graph, $placed, $columns = false)
@@ -2077,6 +2081,13 @@ function ws_flow_auto_layout($graph, $placed, $columns = false)
     $count = count($nodes);
     $before = array();
     $layer = array();
+    $down = (($graph['layout'] ?? '') === 'down');
+    // The axis a step goes along (main) and the one across it, as keys of
+    // a box, with the distance of one step on each.
+    $main = $down ? 'y' : 'x';
+    $cross = $down ? 'x' : 'y';
+    $step = $down ? WS_FLOW_LAYOUT_DOWN_STEP : WS_FLOW_LAYOUT_STEP_X;
+    $aside = $down ? WS_FLOW_LAYOUT_STEP_X : WS_FLOW_LAYOUT_STEP_Y;
 
     foreach ($nodes as $node) {
         $before[$node['id']] = array();
@@ -2108,15 +2119,16 @@ function ws_flow_auto_layout($graph, $placed, $columns = false)
         }
     }
 
+    // Places as array(main, cross).
     $at = array();
-    $right = null;
+    $far = null;
     $top = WS_FLOW_LAYOUT_ORIGIN;
 
     foreach ($nodes as $node) {
         if (isset($placed[$node['id']])) {
-            $at[$node['id']] = array($node['x'], $node['y']);
-            $right = ($right === null) ? $node['x'] : max($right, $node['x']);
-            $top = min($top, $node['y']);
+            $at[$node['id']] = array($node[$main], $node[$cross]);
+            $far = ($far === null) ? $node[$main] : max($far, $node[$main]);
+            $top = min($top, $node[$cross]);
         }
     }
 
@@ -2126,9 +2138,9 @@ function ws_flow_auto_layout($graph, $placed, $columns = false)
         return ($layer[$nodes[$a]['id']] <=> $layer[$nodes[$b]['id']]) ?: ($a <=> $b);
     });
 
-    $taken = function ($x, $y) use (&$at) {
+    $taken = function ($m, $c) use (&$at, $step, $aside) {
         foreach ($at as $spot) {
-            if ((abs($spot[0] - $x) < WS_FLOW_LAYOUT_STEP_X) && (abs($spot[1] - $y) < WS_FLOW_LAYOUT_STEP_Y)) {
+            if ((abs($spot[0] - $m) < $step) && (abs($spot[1] - $c) < $aside)) {
                 return true;
             }
         }
@@ -2143,30 +2155,30 @@ function ws_flow_auto_layout($graph, $placed, $columns = false)
             continue;
         }
 
-        $x = null;
-        $y = $top;
+        $m = null;
+        $c = $top;
 
         foreach ($before[$id] as $from) {
             if (isset($at[$from])) {
-                $x = $at[$from][0] + WS_FLOW_LAYOUT_STEP_X;
-                $y = $at[$from][1];
+                $m = $at[$from][0] + $step;
+                $c = $at[$from][1];
                 break;
             }
         }
 
-        if (($x === null) || ($columns && ($right === null))) {
-            $x = ($right === null) ? WS_FLOW_LAYOUT_ORIGIN + $layer[$id] * WS_FLOW_LAYOUT_STEP_X : $right + WS_FLOW_LAYOUT_STEP_X;
+        if (($m === null) || ($columns && ($far === null))) {
+            $m = ($far === null) ? WS_FLOW_LAYOUT_ORIGIN + $layer[$id] * $step : $far + $step;
         }
 
-        $x = min(WS_FLOW_COORD_MAX, $x);
+        $m = min(WS_FLOW_COORD_MAX, $m);
 
-        for ($tries = 0; $taken($x, $y) && ($tries < WS_FLOW_MAX_NODES); $tries++) {
-            $y += WS_FLOW_LAYOUT_STEP_Y;
+        for ($tries = 0; $taken($m, $c) && ($tries < WS_FLOW_MAX_NODES); $tries++) {
+            $c += $aside;
         }
 
-        $at[$id] = array($x, min(WS_FLOW_COORD_MAX, $y));
-        $nodes[$index]['x'] = $at[$id][0];
-        $nodes[$index]['y'] = $at[$id][1];
+        $at[$id] = array($m, min(WS_FLOW_COORD_MAX, $c));
+        $nodes[$index][$main] = $at[$id][0];
+        $nodes[$index][$cross] = $at[$id][1];
     }
 
     $graph['nodes'] = $nodes;
@@ -2176,7 +2188,8 @@ function ws_flow_auto_layout($graph, $placed, $columns = false)
 
 /**
  * Tidy on the Flows canvas (pure): the boxes placed again by
- * ws_flow_auto_layout(), every one in the column of its longest way in, or,
+ * ws_flow_auto_layout(), every one in the column (the row, top to bottom)
+ * of its longest way in, or,
  * with two boxes or more chosen, only those, the others kept. Notes and
  * frames are the editor's: it draws the frames again round their boxes.
  *

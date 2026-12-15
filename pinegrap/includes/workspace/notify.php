@@ -826,8 +826,14 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-envelope-exclamation',
             );
 
-        // An MCP agent answered what the person asked it (mcp_agent.php).
+        // An MCP agent answered what the person asked it (mcp_agent.php);
+        // in a talk with an assistant, the assistant answered while the
+        // panel's Assistant was shut (assistant_talk_ask.php).
         case 'agent_answer':
+            if (ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_inbox_describe')) {
+                return ws_talk_inbox_describe($channel, $channel_name, $base) + array('place' => $place);
+            }
+
             if (function_exists('ws_mcp_agent_inbox_describe')) {
                 return ws_mcp_agent_inbox_describe($viewer, $row, $channel_name, $base) + array('place' => $place);
             }

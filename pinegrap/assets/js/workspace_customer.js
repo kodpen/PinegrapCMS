@@ -164,6 +164,16 @@
             shown = true;
         }
 
+        // The table rows that link the customer, a sales pipeline's deals
+        // among them: the row, its stage and table, the day it last changed.
+        if (sections.table_rows) {
+            body.appendChild(sectionTitle(h, h.t('cust_table_rows'), 'bi-table', 0));
+            sections.table_rows.forEach(function (row) {
+                body.appendChild(line(h, row.title, row.url, [row.status_text, row.table, row.date_text], ''));
+            });
+            shown = true;
+        }
+
         // The person's own roadmaps for the customer, and those opened to
         // them: sent only to readers the plans' gate lets see them.
         if (sections.roadmaps) {

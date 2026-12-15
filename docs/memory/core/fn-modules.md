@@ -564,7 +564,7 @@ description: Generated from the module field of the memory files: each includes/
 - `sms_codes`: [[sms-codes]]
 - `sms_inbox`: [[sms-incoming]], [[sms-incoming-stop-words]]
 - `sms_reply`: [[mail-sms-reply]]
-- `smtp_tls`: [[smtp-certificate-repair]], [[smtp-tls-mail-html-hunt]]
+- `smtp_tls`: [[smtp-certificate-repair]], [[smtp-port-repair]], [[smtp-tls-mail-html-hunt]]
 - `software_languages`: [[lang-pack-german]], [[language-first-day]], [[software-language-setting]], [[software-languages]]
 - `speculation`: [[speculation-prefetch]], [[speculation-prefetch-left-out]]
 - `state_list_edit`: [[list-table-quick-edit-states]]

@@ -313,6 +313,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323
 	upgrade_2026_11_0_order_gift_card_short();   // 11.0.325
 	upgrade_2026_11_0_ws_talk_compact_after();   // 11.0.326
+	upgrade_2026_11_0_ws_ai_tokens_cached();     // 11.0.327
 	upgrade_2026_11_0_ws_flow_variables();       // 11.0.328
 
 }
@@ -10981,6 +10982,39 @@ function upgrade_2026_11_0_ws_talk_compact_after() {
 	}
 
 	install_add_column('ws_channels', 'assistant_compact_after', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.327 - The input tokens a provider read from its prompt cache
+// (includes/workspace/agent_activity.php, ws_ai_usage_tokens()):
+// tokens_cached beside tokens_in and tokens_out in ws_ai_requests and
+// ws_assist_jobs. tokens_in keeps holding everything that was sent, the
+// cached part included; tokens_cached is that part. Rows that exist read 0.
+// Guarded adds, so a rerun changes nothing; no data update.
+function upgrade_2026_11_0_ws_ai_tokens_cached() {
+
+	$added = false;
+
+	foreach (array('ws_ai_requests', 'ws_assist_jobs') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			continue;
+
+		}
+
+		install_add_column($table, 'tokens_cached', "INT UNSIGNED NOT NULL DEFAULT 0");
+		$added = true;
+
+	}
+
+	if ($added) {
+
+		install_note('Workspace: the tokens an assistant read from the provider\'s cache are counted beside the tokens in and out of each request and job.');
+
+	}
 
 }
 

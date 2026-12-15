@@ -116,6 +116,7 @@ function pg_panel_actions()
         'assistant_panel_state' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_panel_state', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_open' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_open', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_send' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_send', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_talk_attach' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_attach', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_sync', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_stop' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_stop', 'exempt' => true, 'token' => true, 'write' => true),
         // The caller's own layout of the new dashboard, every backend role;

@@ -29,18 +29,32 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * How long a column that was open counts as open for the process that
+ * writes an assistant's answer, in seconds: an open column refreshes its
+ * stamp on every reading of the talk, at most 10 s apart while a request
+ * runs (pg_assistant_talk.js); a tab closed without shutting it stops
+ * refreshing and counts as shut after this.
+ */
+if (!defined('PG_ASSISTANT_PANEL_OPEN_TTL')) {
+    define('PG_ASSISTANT_PANEL_OPEN_TTL', 60);
+}
+
+/**
  * Is the column drawn? Where the top bar's button is drawn
- * (pg_panel_ask_shown()) for a person who may use the assistants: the
- * user row's use_assistants, read by validate_user() (null before the
- * talk's schema step, when there is no talk to show). Pure.
+ * (pg_panel_ask_shown()) for a person who may use the assistants
+ * (ws_user_may_use_assistants(), answered off the user row validate_user()
+ * loaded, with no query), once the talk's schema step has run
+ * (ws_talk_ready()): before it there is no talk to show, and nothing more
+ * is asked.
  *
- * @param bool     $button        pg_panel_ask_shown() said yes
- * @param int|null $use_assistant validate_user()'s use_assistants
+ * @param bool  $button pg_panel_ask_shown() said yes
+ * @param array $user   validate_user()
  * @return bool
  */
-function pg_assistant_panel_shown($button, $use_assistant)
+function pg_assistant_panel_shown($button, $user)
 {
-    return $button && ($use_assistant !== null) && ((int) $use_assistant === 1);
+    // The row itself, not its id: it carries use_assistants, read with no query.
+    return $button && is_array($user) && ws_talk_ready() && ws_user_may_use_assistants($user);
 }
 
 /**
@@ -62,6 +76,78 @@ function pg_assistant_panel_is_open()
 function pg_assistant_panel_keep($open)
 {
     $_SESSION['pg_assistant_panel_open'] = $open ? 1 : 0;
+}
+
+/**
+ * The file that says a person's column is open, for the process that
+ * writes an assistant's answer and cannot read their session: one a
+ * person, beside the site's other stamps in data/temp. No table or column.
+ *
+ * @param int $user_id
+ * @return string '' for no person
+ */
+function pg_assistant_panel_store($user_id)
+{
+    return ((int) $user_id > 0) ? PG_FUNCTIONS_DIR . '/data/temp/assistant_open_' . (int) $user_id : '';
+}
+
+/**
+ * Writes the person's column open (stamped now) or shut (the stamp taken
+ * away). Called by assistant_panel_state and refreshed by every reading of
+ * an open column (open, send, sync).
+ *
+ * @param int  $user_id
+ * @param bool $open
+ * @return void
+ */
+function pg_assistant_panel_mark($user_id, $open)
+{
+    $file = pg_assistant_panel_store($user_id);
+
+    if (($file === '') || !is_dir(dirname($file))) {
+        return;
+    }
+
+    if ($open) {
+        @file_put_contents($file, (string) time(), LOCK_EX);
+    } elseif (is_file($file)) {
+        @unlink($file);
+    }
+
+    clearstatcache(true, $file);
+}
+
+/**
+ * Does a stamp say the column is open now: written, not in the future and
+ * refreshed within PG_ASSISTANT_PANEL_OPEN_TTL. Pure.
+ *
+ * @param int $stamp the time written, 0 for none
+ * @param int $now
+ * @return bool
+ */
+function pg_assistant_panel_fresh($stamp, $now)
+{
+    $stamp = (int) $stamp;
+
+    return ($stamp > 0) && ($stamp <= (int) $now + 5) && (((int) $now - $stamp) <= PG_ASSISTANT_PANEL_OPEN_TTL);
+}
+
+/**
+ * Is the person's column open now, as its stamp says (one file read, no
+ * query)?
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_assistant_panel_open_for($user_id)
+{
+    $file = pg_assistant_panel_store($user_id);
+
+    if (($file === '') || !is_file($file)) {
+        return false;
+    }
+
+    return pg_assistant_panel_fresh((int) @file_get_contents($file), time());
 }
 
 /**
@@ -209,7 +295,24 @@ function pg_assistant_panel_words()
         'failed'     => lang('That could not be sent. Please try again.'),
         'again'      => lang('Try again'),
         'none'       => lang('No assistant is switched on.'),
+        // A run of lines asked in another place, folded: "Studio · Home
+        // page · 6 lines"; {n} is the count.
+        'fold_one'   => lang('1 line'),
+        'fold'       => lang(array('string' => '{var:1} lines', 'vars' => '{n}')),
+        'add_file'   => lang('Add a file'),
+        'too_large'  => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(pg_assistant_panel_upload_max() / 1048576))),
     );
+}
+
+/**
+ * The largest file "+" sends, in bytes: the Workspace's upload limit
+ * (ws_upload_form_max_bytes()), 0 where it is not known.
+ *
+ * @return int
+ */
+function pg_assistant_panel_upload_max()
+{
+    return function_exists('ws_upload_form_max_bytes') ? (int) ws_upload_form_max_bytes() : 0;
 }
 
 /**
@@ -313,8 +416,19 @@ function pg_assistant_talk_open($user, $request)
         ws_talk_side_read($viewer, $talk);
     }
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
+    $data['upload_max'] = pg_assistant_panel_upload_max();
+
+    // The column is open: an answer now is read here, not rung in the bell.
+    pg_assistant_panel_mark((int) $viewer['id'], true);
 
     if ((int) ($request['before_id'] ?? 0) <= 0) {
+        // Read in the column: the talk, and the bell's line about it.
+        $newest = $page['lines'] ? (int) $page['lines'][count($page['lines']) - 1]['id'] : 0;
+
+        if ($talk && ($newest > 0)) {
+            ws_channel_mark_read((int) $talk['id'], (int) $viewer['id'], $newest);
+        }
+
         $about = pg_assistant_panel_about($user, $viewer, (string) ($request['kind'] ?? ''), (int) ($request['id'] ?? 0), (string) ($request['view'] ?? ''));
 
         if ($about) {
@@ -341,6 +455,13 @@ function pg_assistant_talk_open($user, $request)
 function pg_assistant_talk_send($user, $request)
 {
     $viewer = ws_viewer($user);
+
+    // Sent from the open column; the dashboard's card opens it itself
+    // (assistant_panel_state) where the screen has one.
+    if (pg_assistant_panel_place($request['place'] ?? '') === 'panel') {
+        pg_assistant_panel_mark((int) $viewer['id'], true);
+    }
+
     $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
     $opened = ws_talk_open($viewer, ($key !== '') ? $key : '-');
 
@@ -373,6 +494,51 @@ function pg_assistant_talk_send($user, $request)
 }
 
 /**
+ * assistant_talk_attach: "+" in the writing box, a file with the words
+ * written beside it, sent into the person's talk as the Workspace sends a
+ * file (ws_attach: its limits, its refusals, its form part), made on its
+ * first line; the place is built on the server as for a line.
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant, body, place_screen, place_kind, place_id; the file as the form part "file"
+ * @return array a respond() answer: message_id, ai, claude
+ */
+function pg_assistant_talk_attach($user, $request)
+{
+    $viewer = ws_viewer($user);
+    pg_assistant_panel_mark((int) $viewer['id'], true);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $opened = ws_talk_open($viewer, ($key !== '') ? $key : '-');
+
+    if (!$opened['ok']) {
+        return array('status' => 'error', 'message' => $opened['error']);
+    }
+
+    $sent = ws_handle_action('ws_attach', array(
+        'channel_id'   => $opened['channel_id'],
+        'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
+        'name'         => is_string($request['name'] ?? null) ? $request['name'] : '',
+        'place'        => 'panel',
+        'place_screen' => is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '',
+        'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
+        'place_id'     => is_scalar($request['place_id'] ?? null) ? (string) $request['place_id'] : '',
+    ));
+
+    if (($sent['status'] ?? '') !== 'success') {
+        return array('status' => 'error', 'message' => (string) ($sent['message'] ?? lang('An error occurred.')));
+    }
+
+    $made = $sent['data'] ?? array();
+
+    // ws_attach starts Claude's run itself.
+    return array('status' => 'success', 'data' => array(
+        'message_id' => (int) ($made['message_id'] ?? 0),
+        'ai'         => !empty($made['ai']),
+        'claude'     => false,
+    ));
+}
+
+/**
  * assistant_talk_sync: the lines of the person's talk after the last one
  * the column has, and whether a request of it is still open. Asked only
  * while one runs.
@@ -390,6 +556,9 @@ function pg_assistant_talk_sync($user, $request)
     if (!$talk) {
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
+
+    // Read by an open column: it stays open for the answer's writer.
+    pg_assistant_panel_mark((int) $viewer['id'], true);
 
     $lines = ws_talk_since($viewer, $talk, max(0, (int) ($request['after_id'] ?? 0)));
 

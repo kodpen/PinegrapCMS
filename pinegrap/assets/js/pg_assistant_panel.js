@@ -14,6 +14,9 @@
  * same bundle) draws it; the talk is read again only while a request of it
  * runs.
  *
+ * The address's #assistant (the bell's line for an answer that came while
+ * it was shut) opens it.
+ *
  * window.pgAssistantPanel.open(from, fresh) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
  * fresh is set: a line was just written into it.
@@ -111,7 +114,10 @@
                 talk = pgAssistantTalk.mount(column, data, {
                     id: "pg_assistant",
                     screen: column.getAttribute("data-pg-assistant-screen") || "",
-                    view: viewLine()
+                    view: viewLine(),
+                    // Lines asked in the Studio, the canvas, the Workspace or
+                    // the dashboard fold.
+                    here: "panel"
                 });
 
                 if (talk && !isOpen()) {
@@ -237,11 +243,32 @@
             }
         };
 
+        // The bell's line opens the column with #assistant; the mark is
+        // taken off the address so a reload does not open it again.
+        function openFromAddress() {
+            if (window.location.hash !== "#assistant") {
+                return false;
+            }
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, "", window.location.pathname + window.location.search);
+            }
+            if (!isOpen()) {
+                open(toggle);
+            } else if (talk) {
+                talk.focus();
+            }
+
+            return true;
+        }
+
+        window.addEventListener("hashchange", openFromAddress);
+
         // Printed open by the header: the talk is read, the focus stays
         // where the screen puts it.
         if (isOpen()) {
             load();
         }
+        openFromAddress();
     }
 
     if (document.readyState === "loading") {

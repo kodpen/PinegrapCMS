@@ -1089,6 +1089,23 @@ if (!$table) {
     // The channel the table belongs to, null for a person's own.
     $home = ws_wtable_home($table);
     $columns = ws_wtable_columns($id);
+
+    // A record link column's picker searches the records of a kind the
+    // column takes and the reader may tag: a writer's search, answered in
+    // JSON (assets/js/workspace_wtable_grid.js).
+    if (isset($_GET['wt_pick'])) {
+        $pick_column = $columns[(string) (int) $_GET['wt_pick']] ?? null;
+        $pick_kind = is_string($_GET['kind'] ?? null) ? (string) $_GET['kind'] : '';
+        $pick_kinds = $pick_column ? array_column(ws_wtable_pick_kinds($pick_column, ws_ref_types($viewer)), 'key') : array();
+        $pick_ok = $can_write && in_array($pick_kind, $pick_kinds, true);
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo pg_json_encode_answer(array(
+            'ok'    => $pick_ok,
+            'items' => $pick_ok ? ws_wtable_pick_rows(ws_ref_search($viewer, $pick_kind, is_string($_GET['q'] ?? null) ? mb_substr((string) $_GET['q'], 0, 100) : '', 8)) : array(),
+        ));
+        exit;
+    }
     $after = (is_string($_GET['after'] ?? null) && ((int) $_GET['after'] > 0)) ? (int) $_GET['after'] : 0;
     // Two rows may share a position: the page goes on after the last row's id too.
     $after_id = ($after && is_string($_GET['after_id'] ?? null) && ((int) $_GET['after_id'] > 0)) ? (int) $_GET['after_id'] : 0;
@@ -1310,13 +1327,14 @@ if (!$table) {
         </table></div>' . ((($pager !== '') || ($totals_switch !== '')) ? '<div class="pg-round d-flex flex-wrap align-items-center gap-3 p-4 border-top">' . $totals_switch . $pager . '</div>' : '');
         // The grid fills the card: the card's line is its only frame.
         $rows_grid = true;
+    }
 
-        // A writer changes a cell in the grid: the script of this screen
-        // alone, with the columns it turns into fields.
-        if ($can_write) {
-            $grid_script = pg_js_bundle_tags('assets/js/workspace_wtable_grid.min.js') . '
-<script type="application/json" id="ws-wt-grid-config">' . str_replace('</', '<\\/', (string) pg_json_encode_answer(ws_wtable_grid_script_config($self_url, $id, (string) ($_SESSION['software']['token'] ?? ''), $columns))) . '</script>';
-        }
+    // A writer changes a cell in the grid, and picks a person or a record
+    // in the row drawer: the script of this screen alone, with the columns
+    // it turns into fields.
+    if ($can_write && !empty($columns)) {
+        $grid_script = ws_wtable_pick_style() . pg_js_bundle_tags('assets/js/workspace_wtable_grid.min.js') . '
+<script type="application/json" id="ws-wt-grid-config">' . str_replace('</', '<\\/', (string) pg_json_encode_answer(ws_wtable_grid_script_config($self_url, $id, (string) ($_SESSION['software']['token'] ?? ''), $columns, ws_ref_types($viewer), $team))) . '</script>';
     }
 
     // "Filter" in the bar holds the query bar; what it sets is a tag under
@@ -1455,6 +1473,14 @@ if (!$table) {
                     if (($column['type'] === 'money') && ((string) ($options['currency'] ?? '') !== '')) {
                         $input = '<div class="input-group input-group-sm">' . $input . '<span class="input-group-text">' . h((string) $options['currency']) . '</span></div>';
                     } elseif ($column['type'] === 'link') {
+                        // The record search takes this field over: the
+                        // chosen record as a chip by its name. Typed
+                        // kind:id stays the field's value.
+                        $pick_ref = preg_match('/^([a-z_]{1,32}):([0-9]{1,18})$/', $value, $pick_parts)
+                            ? (ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => $pick_parts[1], 'id' => (int) $pick_parts[2])))[$value] ?? null)
+                            : null;
+                        $input = str_replace(' id="' . $field_id . '"', ' id="' . $field_id . '" data-ws-wt-pick="' . (int) $column_id . '" data-ws-wt-pick-label="'
+                            . h(($pick_ref && !empty($pick_ref['known']) && empty($pick_ref['gone'])) ? (string) $pick_ref['label'] : '') . '"', $input);
                         $hint = lang('kind:id, such as contact:12');
                     }
             }

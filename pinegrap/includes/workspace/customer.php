@@ -584,6 +584,7 @@ function ws_customer_js_strings()
         'cust_cart_quote_new' => lang('New cart quote'),
         'cust_forms'      => lang('Form submissions'),
         'cust_visits'     => lang('Customer visits'),
+        'cust_table_rows' => lang('Table rows'),
         'cust_roadmaps'      => lang('Roadmaps'),
         'cust_roadmap_new'   => lang('New roadmap'),
         'cust_roadmap_empty' => lang('Empty roadmap'),
@@ -1066,6 +1067,14 @@ function ws_customer_card($viewer, $channel)
         $card['sections']['visits'] = $visits;
     }
 
+    // The workflow table rows that link the customer or a tie, as a sales
+    // pipeline keeps its deals: on the card only, as the visits.
+    $table_rows = ws_customer_card_table_rows(ws_customer_table_rows_read($viewer, $identity, WS_CUSTOMER_SUMMARY_ROWS), $base);
+
+    if (!empty($table_rows)) {
+        $card['sections']['table_rows'] = $table_rows;
+    }
+
     // The reader's roadmaps for the customer, and those opened to them
     // (personal_plan_contact.php): nobody else learns of a plan here.
     if (function_exists('ws_personal_plans_of_contact')) {
@@ -1107,6 +1116,106 @@ function ws_customer_card_visits($rows, $base)
             'title'     => (string) ($row['title'] ?? ''),
             'date_text' => ws_customer_date_text($at),
             'url'       => $base . 'workspace_calendar.php?month=' . date('Y-m', $at) . '&event=' . (int) $row['id'],
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The workflow table rows that link the customer or one of its ties (a
+ * record link cell, kept as a tag in ws_refs), the latest changed first and
+ * at most $limit of them. Each row only where the reader reaches its table
+ * (ws_ref_rows_open()), and only for a member of the Workspace. The newest
+ * 500 tags are read, as the customer's history reads them.
+ *
+ * @param array $viewer
+ * @param array $identity ws_customer_identity()
+ * @param int   $limit
+ * @return array[] ws_ref_rows_open(): id, table_id, table, access, title,
+ *                 status, updated_at
+ */
+function ws_customer_table_rows_read($viewer, $identity, $limit)
+{
+    if (empty($viewer['member']) || !is_array($identity) || !ws_wtables_ready()) {
+        return array();
+    }
+
+    $where = array();
+    $keys = array();
+
+    foreach (ws_customer_ref_records($identity) as $type => $ids) {
+        $where[] = "(ref_type = '" . e($type) . "' AND ref_id IN ('" . implode("','", $ids) . "'))";
+
+        foreach ($ids as $id) {
+            $keys[] = $type . ':' . $id;
+        }
+    }
+
+    if (empty($where)) {
+        return array();
+    }
+
+    $sources = ws_ref_sources(db_items("SELECT source_type, source_id FROM ws_refs
+        WHERE source_type = 'wtable_row' AND (" . implode(' OR ', $where) . ") ORDER BY id DESC LIMIT 500"));
+
+    return array_slice(ws_ref_rows_open($viewer, $sources['wtable_row'], $keys), 0, max(0, (int) $limit));
+}
+
+/**
+ * The records a customer stands for, as ws_refs tags them: the customer
+ * itself and its ties (its contact, users and current accounts), each id
+ * once, kinds without an id left out. Pure.
+ *
+ * @param array $identity ws_customer_identity()
+ * @return array type => int[]
+ */
+function ws_customer_ref_records($identity)
+{
+    $records = array(
+        'contact'      => ws_customer_ids(array($identity['contact_id'] ?? 0)),
+        'user_account' => ws_customer_ids($identity['user_ids'] ?? array()),
+        'erp_account'  => ws_customer_ids($identity['erp_account_ids'] ?? array()),
+    );
+    $type = (string) ($identity['customer']['type'] ?? '');
+
+    if ($type !== '') {
+        $records[$type][] = (int) ($identity['customer']['id'] ?? 0);
+    }
+
+    $out = array();
+
+    foreach ($records as $type => $ids) {
+        $ids = ws_customer_ids($ids);
+
+        if (!empty($ids)) {
+            $out[$type] = $ids;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The table rows section of the customer card: each row with its table,
+ * its stage, the day it last changed and the row form that opens it. Pure.
+ *
+ * @param array[] $rows ws_customer_table_rows_read()
+ * @param string  $base the panel's address, ending in /
+ * @return array[] id, title, table, status_text, date_text, url
+ */
+function ws_customer_card_table_rows($rows, $base)
+{
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $out[] = array(
+            'id'          => (int) $row['id'],
+            'title'       => (string) ($row['title'] ?? ''),
+            'table'       => (string) ($row['table'] ?? ''),
+            'status_text' => (string) ($row['status'] ?? ''),
+            'date_text'   => ws_customer_date_text((int) ($row['updated_at'] ?? 0)),
+            'url'         => $base . 'workspace_wtables.php?id=' . (int) $row['table_id'] . '&row=' . (int) $row['id'] . '#ws-wt-row-form',
         );
     }
 

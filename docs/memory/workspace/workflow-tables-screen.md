@@ -13,7 +13,7 @@ description: The workflow tables screen workspace_wtables.php (T1e #2966, redraw
 ## How are rows shown and written?
 - 100 rows a page (`ws_wtable_rows_page()`, `?after=`/`after_id=` the last row; with a query bar filter or sort, `?from=` an offset: `workflow-tables-query.md`, which also has the totals line), formulas as read (`#CODE` on an error), status as a badge in its colour, person by name (`ws_people()`).
 - The row drawer (`#ws-wt-row-form`, `workflow-tables-grid-drawer.md`): a new row, or `?row=M` with its `revision`; formula columns have no field. A refusal brings the typed values back once through `$_SESSION['software']['ws_wtable_row']`.
-- `includes/workspace/wtable_screen.php` turns fields into cells: money and numbers read the site's way (`workflow-tables-numbers.md`), money → minor units with `round()`, a datetime's `T` → space, a checkbox `1`/hidden `0`, a record link `kind:id` or `kind #id`. What it cannot read goes to the store as typed, so the store's code answers.
+- `includes/workspace/wtable_screen.php` turns fields into cells: money and numbers read the site's way (`workflow-tables-numbers.md`), money → minor units with `round()`, a datetime's `T` → space, a checkbox `1`/hidden `0`, a record link `kind:id` or `kind #id` (chosen from a search: `workflow-tables-pickers.md`). What it cannot read goes to the store as typed, so the store's code answers.
 - A date cell is a native `type="date"`/`"datetime-local"` input (`data-pg-date`/`data-pg-datetime`, the store takes ISO); `ws_wtable_screen_cell_to_form()` gives it `Y-m-d`/`Y-m-d\TH:i`; lists and board cards show dates in the site format (`ws_wtable_screen_date_text()`). Tests: `tests/workspace_wtable_screen_test.php`.
 
 ## How are columns and shares edited?
@@ -26,4 +26,4 @@ description: The workflow tables screen workspace_wtables.php (T1e #2966, redraw
 - `?view=board`: cards by a status column (`workflow-table-board.md`). Import: `workflow-table-import.md`; Run from table: `workspace-flows-from-table.md`.
 
 ## What is left out?
-- Pickers (a record link typed `kind:id`, shown `kind #id`; a person), saved views, calendar and gallery views: `workflow-tables-later.md`. The bin: `workflow-tables-bin-screens.md`.
+- Saved views, calendar and gallery views: `workflow-tables-later.md`. The bin: `workflow-tables-bin-screens.md`.

@@ -10,9 +10,13 @@
  * The talk: a day line when the day changes, a place line when the place a
  * line was asked from changes, the person's words in a filled bubble at the
  * right and the answer as plain text at the left; the newest lines, with
- * "Show earlier" above them. While a request of the talk runs a line says
- * "Working…" (later, that the answer will come here), Send is Stop and the
- * talk is read again every few seconds; nothing is asked otherwise.
+ * "Show earlier" above them. Lines asked in another place than the
+ * holder's (opts.here: "panel") are one folded row a run, "Studio · Home
+ * page · 6 lines", that opens them where it stands. While a request of the
+ * talk runs a line says "Working…" (later, that the answer will come
+ * here), Send is Stop and the talk is read again every few seconds;
+ * nothing is asked otherwise. "+" picks a file that goes with the next
+ * line (assistant_talk_attach, the Workspace's upload).
  *
  * The holder holds .pg-assistant-about, .pg-assistant-talk and
  * .pg-assistant-foot. opts: id (the field's id prefix), screen (the panel
@@ -44,6 +48,60 @@
             type: "POST",
             dataType: "json"
         });
+    }
+
+    // A request with a file, as a form part (the Workspace's upload).
+    function sendFile(request, file) {
+        var form = new FormData();
+
+        request.token = (typeof software_token !== "undefined") ? software_token : "";
+        Object.keys(request).forEach(function (key) {
+            form.append(key, request[key]);
+        });
+        form.append("file", file, file.name);
+
+        return $.ajax({
+            url: "api.php",
+            data: form,
+            type: "POST",
+            dataType: "json",
+            processData: false,
+            contentType: false
+        });
+    }
+
+    // The talk's lines as rows, oldest first: a line, or a fold holding a
+    // run of lines asked in another place than here. A line with no place
+    // stays with the run before it. Pure.
+    function rows(lines, here) {
+        var out = [];
+        var fold = null;
+        var day = "";
+
+        lines.forEach(function (item) {
+            if (item.day !== day) {
+                day = item.day;
+                fold = null;
+            }
+
+            var away = !!(here && item.origin && (item.origin !== here));
+
+            if (away || (fold && !item.origin)) {
+                if (fold && (!item.origin || (fold.place === item.place))) {
+                    fold.lines.push(item);
+                    return;
+                }
+
+                fold = {fold: true, key: item.id, day: item.day, day_label: item.day_label, place: item.place, lines: [item]};
+                out.push(fold);
+                return;
+            }
+
+            fold = null;
+            out.push(item);
+        });
+
+        return out;
     }
 
     function el(tag, className, text) {
@@ -124,8 +182,14 @@
         // When the last line was asked, and the text kept for "Try again"
         // with the server's sentence, if it gave one.
         var askedAt = 0;
+        var failed = false;
         var failedText = "";
         var failedSay = "";
+        // The file "+" picked for the next line, and the folds opened (the
+        // first line's id), kept across redraws.
+        var staged = null;
+        var opened = {};
+        var here = opts.here || "";
         var live = true;
         var timer = 0;
         var screen = opts.screen || "";
@@ -177,6 +241,36 @@
             return node;
         }
 
+        // A folded run: "place · n lines" and a chevron; a click opens
+        // its lines under it.
+        function foldRow(row) {
+            var open = !!opened[row.key];
+            var n = row.lines.length;
+            var button = el("button", "pg-text-meta pg-assistant-place pg-assistant-fold");
+            var box = el("div", "pg-assistant-folded");
+            var chevron = icon(open ? "bi-chevron-up" : "bi-chevron-down");
+
+            button.type = "button";
+            button.setAttribute("aria-expanded", open ? "true" : "false");
+            var what = el("span", "");
+            what.appendChild(el("span", "pg-assistant-fold-place", row.place));
+            what.appendChild(document.createTextNode(" · " + ((n === 1) ? words.fold_one : String(words.fold || "").replace("{n}", n))));
+            button.appendChild(what);
+            button.appendChild(chevron);
+            box.hidden = !open;
+            row.lines.forEach(function (item) {
+                box.appendChild(line(item));
+            });
+            button.addEventListener("click", function () {
+                opened[row.key] = box.hidden;
+                box.hidden = !box.hidden;
+                button.setAttribute("aria-expanded", box.hidden ? "false" : "true");
+                chevron.className = "bi " + (box.hidden ? "bi-chevron-down" : "bi-chevron-up");
+            });
+            log.appendChild(button);
+            log.appendChild(box);
+        }
+
         function draw(keepPlace) {
             var fromFoot = talkBox.scrollHeight - talkBox.scrollTop;
             log.textContent = "";
@@ -188,7 +282,7 @@
                 log.appendChild(more);
             }
 
-            if (!lines.length && !running && !failedText) {
+            if (!lines.length && !running && !failed) {
                 var empty = el("div", "pg-assistant-empty");
                 empty.appendChild(picture(assistant, "pg-assistant-face pg-assistant-face-lg"));
                 empty.appendChild(el("p", "pg-title-status", words.empty));
@@ -199,11 +293,16 @@
             var day = "";
             var place = "";
 
-            lines.forEach(function (item) {
+            rows(lines, here).forEach(function (item) {
                 if (item.day !== day) {
                     day = item.day;
                     place = "";
                     log.appendChild(el("div", "pg-text-meta pg-assistant-day", item.day_label));
+                }
+                if (item.fold) {
+                    place = item.place;
+                    foldRow(item);
+                    return;
                 }
                 if (item.place && (item.place !== place)) {
                     place = item.place;
@@ -226,19 +325,20 @@
                 log.appendChild(wait);
             }
 
-            if (failedText) {
-                var failed = el("div", "pg-assistant-failed");
-                failed.setAttribute("role", "alert");
-                failed.appendChild(el("p", "pg-text-2", failedSay || words.failed));
+            if (failed) {
+                var trouble = el("div", "pg-assistant-failed");
+                trouble.setAttribute("role", "alert");
+                trouble.appendChild(el("p", "pg-text-2", failedSay || words.failed));
                 var again = el("button", "pg-button pg-button-quiet pg-button-sm", words.again);
                 again.type = "button";
                 again.addEventListener("click", function () {
                     var text = failedText;
+                    failed = false;
                     failedText = "";
                     ask(text);
                 });
-                failed.appendChild(again);
-                log.appendChild(failed);
+                trouble.appendChild(again);
+                log.appendChild(trouble);
             }
 
             // The newest line stays in sight; earlier lines put above keep
@@ -247,8 +347,8 @@
             drawBox();
         }
 
-        // The writing box: the field, then the assistant's picture and name
-        // and the round Send, which is Stop while a request runs.
+        // The writing box: the field, then "+", the assistant's picture and
+        // name and the round Send, which is Stop while a request runs.
         var form = el("form", "pg-assistant-box");
         var label = el("label", "visually-hidden", words.field);
         var field = el("textarea", "pg-assistant-field");
@@ -258,6 +358,19 @@
         field.placeholder = words.field;
         field.maxLength = data.max || 4000;
         var row = el("div", "pg-assistant-box-row");
+        // "+": a file for the next line, shown above the field until sent.
+        var chip = el("div", "pg-assistant-file");
+        chip.hidden = true;
+        var picker = el("input", "");
+        picker.type = "file";
+        picker.hidden = true;
+        picker.tabIndex = -1;
+        var plus = el("button", "pg-icon-button pg-icon-button-sm pg-assistant-add no-popover");
+        plus.type = "button";
+        plus.setAttribute("aria-label", words.add_file);
+        plus.title = words.add_file;
+        plus.appendChild(icon("bi-plus-lg"));
+        row.appendChild(plus);
         var who = el("span", "pg-assistant-who");
         who.appendChild(picture(assistant, "pg-assistant-face"));
         who.appendChild(el("span", "", assistant.name));
@@ -267,9 +380,11 @@
         row.appendChild(who);
         row.appendChild(ring);
         row.appendChild(go);
+        form.appendChild(chip);
         form.appendChild(label);
         form.appendChild(field);
         form.appendChild(row);
+        form.appendChild(picker);
         var hint = el("p", "pg-text-meta pg-assistant-hint");
         hint.appendChild(icon("bi-lock"));
         hint.appendChild(el("span", "", words.hint));
@@ -277,6 +392,58 @@
         foot.appendChild(form);
         foot.appendChild(hint);
         foot.hidden = false;
+
+        // The file waiting for the next line, or why it was not taken.
+        function drawFile(refusal) {
+            chip.textContent = "";
+            chip.hidden = !staged && !refusal;
+
+            if (refusal) {
+                var note = el("p", "pg-text-meta pg-assistant-file-note", refusal);
+                note.setAttribute("role", "alert");
+                chip.appendChild(note);
+                return;
+            }
+            if (!staged) {
+                return;
+            }
+
+            chip.appendChild(icon("bi-paperclip"));
+            chip.appendChild(el("span", "pg-assistant-file-name", staged.name));
+            var off = el("button", "pg-icon-button pg-icon-button-sm no-popover");
+            off.type = "button";
+            off.setAttribute("aria-label", words.remove);
+            off.title = words.remove;
+            off.appendChild(icon("bi-x-lg"));
+            off.addEventListener("click", function () {
+                staged = null;
+                drawFile("");
+                field.focus();
+            });
+            chip.appendChild(off);
+        }
+
+        plus.addEventListener("click", function () {
+            picker.value = "";
+            picker.click();
+        });
+
+        picker.addEventListener("change", function () {
+            var file = (picker.files && picker.files[0]) ? picker.files[0] : null;
+
+            if (!file) {
+                return;
+            }
+            if (data.upload_max && (file.size > data.upload_max)) {
+                staged = null;
+                drawFile(words.too_large);
+                return;
+            }
+
+            staged = file;
+            drawFile("");
+            field.focus();
+        });
 
         function drawBox() {
             var stop = running;
@@ -352,7 +519,8 @@
         }
 
         function ask(text) {
-            var request = {action: "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
+            var file = staged;
+            var request = {action: file ? "assistant_talk_attach" : "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
 
             // A holder with no screen behind it names its own place (the
             // Workspace's talk: "workspace").
@@ -372,13 +540,15 @@
             running = true;
             askedAt = Date.now();
             go.disabled = true;
+            plus.disabled = true;
             draw(false);
 
-            send(request).done(function (answer) {
+            (file ? sendFile(request, file) : send(request)).done(function (answer) {
                 var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (!sent || !sent.message_id) {
                     running = false;
+                    failed = true;
                     failedText = text;
                     failedSay = (answer && answer.message) || "";
                     draw(false);
@@ -386,17 +556,23 @@
                 }
 
                 field.value = "";
+                if (file && (staged === file)) {
+                    staged = null;
+                    drawFile("");
+                }
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
                 }
                 read();
             }).fail(function () {
                 running = false;
+                failed = true;
                 failedText = text;
                 failedSay = "";
                 draw(false);
             }).always(function () {
                 go.disabled = false;
+                plus.disabled = false;
             });
         }
 
@@ -410,7 +586,8 @@
 
             var text = field.value.trim();
 
-            if (text) {
+            if (text || staged) {
+                failed = false;
                 failedText = "";
                 ask(text);
             }
@@ -450,5 +627,5 @@
         };
     }
 
-    window.pgAssistantTalk = {mount: mount, send: send};
+    window.pgAssistantTalk = {mount: mount, send: send, rows: rows};
 })();

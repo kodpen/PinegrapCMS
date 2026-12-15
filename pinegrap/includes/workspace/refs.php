@@ -809,14 +809,14 @@ function ws_ref_notes_open($viewer, $ids, $before = 0)
  * at one of $records (a link column deleted since, or a cell an erasure
  * emptied, no longer counts), the latest changed first; with $before, only
  * those last changed before it. Each comes with its table's name, the
- * reader's access to the table and a title: its first filled text cell, else
- * "Row n".
+ * reader's access to the table, a title (its first filled text cell, else
+ * "Row n") and its stage (ws_wtable_row_status_text(), '' for none).
  *
  * @param array    $viewer
  * @param int[]    $ids
  * @param string[] $records the records asked about, as type:id
  * @param int      $before  0 for any
- * @return array[] id, table_id, table, access, title, updated_at
+ * @return array[] id, table_id, table, access, title, status, updated_at
  */
 function ws_ref_rows_open($viewer, $ids, $records, $before = 0)
 {
@@ -871,6 +871,7 @@ function ws_ref_rows_open($viewer, $ids, $records, $before = 0)
             'table'      => $tables[$table_id]['name'],
             'access'     => $tables[$table_id]['access'],
             'title'      => ($title !== '') ? $title : lang(array('string' => 'Row {var:1}', 'vars' => ws_wtable_row_label($row))),
+            'status'     => ws_wtable_row_status_text($columns, $cells),
             'updated_at' => (int) $row['updated_at'],
         );
     }

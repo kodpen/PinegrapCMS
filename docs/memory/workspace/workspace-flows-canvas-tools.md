@@ -16,9 +16,10 @@ description: The flow canvas's tools: the add rail and its list card; the bottom
 - Keyboard: Tab reaches the rail; F6 stops on the open card; the Keyboard list names it (`fl_key_rail`).
 
 ## What is the bottom strip? (drawStrip())
-- 44 px, centred 16 px over the canvas's bottom, on the floating surface: Undo and Redo (while the draft is edited), a divider, zoom out, the percent, zoom in, Fit, a divider, Tidy with its word (while the draft may change), Data threads, Note (while the draft may change, `workspace-flows-notes-frames.md`), Map (`workspace-flows-tidy-map.md`). `pg-icon-button pg-icon-button-sm`, name as tooltip and `aria-label`; a pressed one by the quiet fill. Its group is named "Canvas tools" (`fl_strip`).
+- 44 px, centred 16 px over the canvas's bottom: Undo, Redo (while the draft is edited), a divider, zoom out, the percent, zoom in, Fit, a divider, Tidy with its word and the layout (while the draft may change, `-layout-down.md`), Data threads, Note (as Tidy, `-notes-frames.md`), Map (`-tidy-map.md`).
+- `pg-icon-button pg-icon-button-sm`, name as tooltip and `aria-label`; a pressed one by the quiet fill. Its group is named "Canvas tools" (`fl_strip`).
 - Redrawn with the bar (`drawBar()`): a run shown has no Undo. Hidden with the List view.
-- An embedded drawing (`workspace-flow-embed.md`) has the zoom and Fit alone, at every width.
+- An embedded drawing has the zoom and Fit alone, at every width (`workspace-flow-embed.md`).
 
 ## What about a narrow canvas?
 - Under 480 px of canvas width: Undo, Redo, the percent, Fit, Tidy as an icon, More; at every width 8 px inside the canvas, one scrolling line (`workspace-flows-canvas-strip-narrow.md`).

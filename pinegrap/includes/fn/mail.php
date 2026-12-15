@@ -2567,10 +2567,11 @@ function email($properties)
         try {
             $sent = pg_mail_send_built($mail, $transport_failed);
         } catch (Exception $e) {
-            // A server whose certificate fails on its port may verify on the
-            // same host's other secure port: the message goes out there and
-            // the route keeps that port. Otherwise the error says what is
-            // wrong with the certificate.
+            // A server whose certificate fails, or whose port does not
+            // answer, may verify on the same host's other secure port: the
+            // message goes out there and the route keeps that port.
+            // Otherwise the error says what is wrong with the certificate,
+            // or that both ports were tried.
             $repair = ($smtp_route !== '')
                 ? pg_smtp_tls_repair($mail, $smtp_route, $smtp_box, ($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $smtp_cafile)
                 : null;

@@ -575,6 +575,50 @@ function test_ws_flow_tidy()
 	pg_assert_same(array(), ws_flow_tidy(null, array()), 'no graph: nothing');
 }
 
+// Top to bottom: the graph keeps its layout, Tidy puts each box in the row
+// of its longest way in and spreads the boxes of one row across, and a box
+// a patch adds goes under the box it follows.
+function test_ws_flow_tidy_down()
+{
+	$node = function ($id, $x, $y) {
+		return array('id' => $id, 'kind' => 'task', 'label' => '', 'x' => $x, 'y' => $y, 'config' => array('title' => $id));
+	};
+	$graph = array(
+		'layout' => 'down',
+		'nodes' => array($node('s', 900, 40), $node('a', 0, 700), $node('b', 50, 50), $node('c', 3000, 3000)),
+		'edges' => array(
+			array('from' => 's', 'to' => 'a', 'on' => 'done'),
+			array('from' => 's', 'to' => 'b', 'on' => 'done'),
+			array('from' => 'a', 'to' => 'c', 'on' => 'done'),
+		),
+	);
+	$o = WS_FLOW_LAYOUT_ORIGIN;
+	$sx = WS_FLOW_LAYOUT_STEP_X;
+	$sy = WS_FLOW_LAYOUT_DOWN_STEP;
+
+	pg_assert_same('down', ws_flow_graph_normalize($graph)['layout'] ?? null, 'top to bottom is kept');
+	pg_assert_true(!array_key_exists('layout', ws_flow_graph_normalize(array('layout' => 'right'))), 'left to right is no key');
+	pg_assert_true(!array_key_exists('layout', ws_flow_graph_normalize(array('layout' => array('down')))), 'anything else is no key');
+	pg_assert_same('down', ws_flow_graph_present(ws_flow_graph_normalize($graph))['layout'] ?? null, 'the editor reads it');
+	pg_assert_same(array(
+		's' => array($o, $o),
+		'a' => array($o, $o + $sy),
+		'b' => array($o + $sx, $o + $sy),
+		'c' => array($o, $o + 2 * $sy),
+	), ws_flow_tidy($graph, array()), 'a row per step of the longest way in, the boxes of a row side by side');
+
+	$keys = workspace_flow_draft_keys();
+	$placed = ws_flow_graph_normalize(array(
+		'layout' => 'down',
+		'nodes' => array(array('id' => 'start', 'kind' => 'manual', 'x' => 400, 'y' => 32)),
+	));
+	$made = ws_flow_patch_apply($placed, array(array('op' => 'add', 'id' => 't', 'kind' => 'notify', 'settings' => array('text' => 'Hi')), array('op' => 'connect', 'from' => 'start', 'to' => 't')), $keys);
+
+	pg_assert_true($made['ok'], 'the patch is made: ' . $made['error']);
+	pg_assert_same(array(400, 32 + $sy), array($made['graph']['nodes'][1]['x'], $made['graph']['nodes'][1]['y']), 'a box added goes under the one it follows');
+	pg_assert_same('down', $made['graph']['layout'] ?? null, 'a patch keeps the layout');
+}
+
 // A patch is made in order on the flow; the boxes there keep their places,
 // a box added goes after the one it follows, and the changes kept make the
 // same flow again.

@@ -98,11 +98,23 @@
             box.setAttribute("data-low", "");
         }
         box.appendChild(dial);
-        box.appendChild(pgDash.el("span", "pg-dash-goal-ring-value", value));
+        var figure = pgDash.el("span", "pg-dash-goal-ring-value", value);
+        // A long figure ("%6.866") is set smaller so it stays inside the ring.
+        var length = String(value || "").length;
+        if (length > 3) {
+            figure.style.setProperty("--pg-dash-ring-fit", length > 5 ? ".6" : (length > 4 ? ".7" : ".85"));
+        }
+        box.appendChild(figure);
         return box;
     }
 
     // ── My goals ───────────────────────────────────────────────────────────
+
+    function announce(text) {
+        if (typeof window.pgAnnounce === "function") {
+            window.pgAnnounce(text);
+        }
+    }
 
     function goalForm(body, data, entry, list) {
         var el = pgDash.el;
@@ -132,6 +144,33 @@
             return node;
         }
 
+        // The span as a segmented control: one pressed button, month first.
+        function segment(choices, picked) {
+            var row = el("div", "pg-dash-goal-field pg-dash-goal-span");
+            var text = el("span", "form-label", L.span);
+            text.id = "pg_dash_goal_span_label";
+            var group = el("div", "pg-seg pg-seg-wrap pg-dash-goal-spans");
+            group.setAttribute("role", "group");
+            group.setAttribute("aria-labelledby", text.id);
+            var value = {key: picked};
+            Object.keys(choices).forEach(function (key) {
+                var pick = button("pg-seg-item", choices[key]);
+                pick.setAttribute("data-span", key);
+                pick.setAttribute("aria-pressed", key === picked ? "true" : "false");
+                pick.addEventListener("click", function () {
+                    value.key = key;
+                    group.querySelectorAll("[data-span]").forEach(function (other) {
+                        other.setAttribute("aria-pressed", other === pick ? "true" : "false");
+                    });
+                });
+                group.appendChild(pick);
+            });
+            row.appendChild(text);
+            row.appendChild(group);
+            form.appendChild(row);
+            return value;
+        }
+
         var name = field("name", L.name, el("input", "form-control form-control-sm"));
         name.type = "text";
         name.maxLength = 60;
@@ -144,7 +183,7 @@
         target.max = "1000000000";
         target.step = "1";
         target.required = true;
-        var span = field("span", L.span, select({month: L.month, week: L.week}));
+        var span = segment(data.spans || {}, "month");
 
         var actions = el("div", "pg-dash-goal-actions");
         var keep = el("button", "btn btn-solid theme-primary btn-sm", L.save);
@@ -176,7 +215,7 @@
                 name: name.value.trim(),
                 metric: metric.value,
                 target: parseInt(target.value, 10) || 0,
-                span: span.value
+                span: span.key
             }]);
             keep.disabled = true;
             save("goals", goals, function () {
@@ -191,60 +230,396 @@
         name.focus();
     }
 
+    // The goals list after the drawn goals were put in a new order: order
+    // holds their indexes in the list as it was. Pure.
+    function goalsReordered(stored, order) {
+        return order.map(function (index) {
+            return stored[index];
+        });
+    }
+
+    // Reordering the goals of one list: a drag on a grip (a hold first on a
+    // touch screen) or the arrow keys on it, Left and Up earlier, Right and
+    // Down later. moved(item, grip) runs after each move; until(item) tells
+    // how many items from the start a move may reach.
+    function goalSorter(list, moved, until) {
+        function items() {
+            return Array.prototype.slice.call(list.querySelectorAll(":scope > [data-goal]"));
+        }
+
+        function step(item, by, grip) {
+            var all = items();
+            var at = all.indexOf(item);
+            var to = at + by;
+            var last = Math.min(all.length, until ? until() : all.length) - 1;
+            if ((at < 0) || (to < 0) || (to > last)) {
+                return;
+            }
+            list.insertBefore(item, (by > 0) ? all[to].nextSibling : all[to]);
+            grip.focus();
+            moved(item, grip);
+        }
+
+        function drag(event, item, grip) {
+            if ((event.pointerType === "mouse") && (event.button !== 0)) {
+                return;
+            }
+
+            var touch = event.pointerType !== "mouse";
+            var x = event.clientX;
+            var y = event.clientY;
+            var active = false;
+            var target = null;
+            var timer = touch ? window.setTimeout(begin, 200) : null;
+
+            grip.setPointerCapture(event.pointerId);
+
+            function begin() {
+                active = true;
+                item.classList.add("pg-dash-goal-dragging");
+            }
+
+            function over(next) {
+                if (target) {
+                    target.classList.remove("pg-dash-goal-drop");
+                }
+                target = next;
+                if (target) {
+                    target.classList.add("pg-dash-goal-drop");
+                }
+            }
+
+            function onMove(e) {
+                var far = Math.abs(e.clientX - x) + Math.abs(e.clientY - y) > 5;
+                if (!active) {
+                    if (far && touch) {
+                        end(false);
+                    } else if (far) {
+                        begin();
+                    }
+                    return;
+                }
+                e.preventDefault();
+                var under = document.elementFromPoint(e.clientX, e.clientY);
+                var box = under && under.closest("[data-goal]");
+                over((box && (box !== item) && (box.parentNode === list) && !box.hidden) ? box : null);
+            }
+
+            function end(drop) {
+                window.clearTimeout(timer);
+                grip.removeEventListener("pointermove", onMove);
+                grip.removeEventListener("pointerup", onUp);
+                grip.removeEventListener("pointercancel", onCancel);
+                item.classList.remove("pg-dash-goal-dragging");
+                if (drop && active && target) {
+                    var all = items();
+                    var later = all.indexOf(item) < all.indexOf(target);
+                    list.insertBefore(item, later ? target.nextSibling : target);
+                    moved(item, grip);
+                }
+                over(null);
+            }
+
+            function onUp() {
+                end(true);
+            }
+
+            function onCancel() {
+                end(false);
+            }
+
+            grip.addEventListener("pointermove", onMove);
+            grip.addEventListener("pointerup", onUp);
+            grip.addEventListener("pointercancel", onCancel);
+        }
+
+        return function (item, grip) {
+            grip.addEventListener("keydown", function (event) {
+                var by = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1}[event.key];
+                if (by) {
+                    event.preventDefault();
+                    step(item, by, grip);
+                }
+            });
+            grip.addEventListener("pointerdown", function (event) {
+                drag(event, item, grip);
+            });
+        };
+    }
+
+    // One goal: its ring over its name, figure and toned state; with the
+    // grip and Remove when the dashboard is not locked.
+    function goalItem(goal, data, state, className) {
+        var el = pgDash.el;
+        var L = data.labels;
+        var item = el("li", className);
+        item.setAttribute("data-goal", String(goal.index));
+        item.appendChild(ring(goal.ring, goal.label, goal.pct, goal.tone));
+
+        var main = el("div", "pg-dash-goal-main");
+        main.appendChild(el("span", "pg-dash-goal-name", goal.name));
+        main.appendChild(el("span", "pg-dash-goal-figure", goal.value + " " + goal.of));
+        var tone = el("span", "pg-dash-item-note", goal.note);
+        tone.setAttribute("data-tone", goal.tone);
+        main.appendChild(tone);
+        item.appendChild(main);
+
+        if (data.locked) {
+            return item;
+        }
+
+        var grip = button("pg-icon-button pg-dash-goal-grip", "", fill(L.move, goal.name));
+        grip.setAttribute("aria-describedby", state.hintId);
+        grip.appendChild(icon("bi-grip-vertical"));
+        item.appendChild(grip);
+
+        var remove = button("btn btn-icon btn-sm pg-dash-goal-remove", "", fill(L.remove, goal.name));
+        remove.appendChild(icon("bi-x-lg"));
+        remove.addEventListener("click", function () {
+            var index = parseInt(item.getAttribute("data-goal"), 10);
+            remove.disabled = true;
+            state.write(state.stored.filter(function (_goal, i) {
+                return i !== index;
+            }), function () {
+                state.removed(item, index);
+            }, function () {
+                remove.disabled = false;
+            });
+        });
+        item.appendChild(remove);
+
+        return {item: item, grip: grip};
+    }
+
     pgDash.renderers.goals = function (body, data, entry) {
         var el = pgDash.el;
         var L = data.labels || {};
-        var stored = data.stored || [];
+        var goals = data.goals || [];
         var note = status();
+        var hint = el("span", "visually-hidden", L.hint);
+        // The list the card edits holds the drawn goals only, each at its
+        // drawn place: a save drops a goal the person can no longer count
+        // anyway (pg_dashboard_v2_goals_clean()).
+        var state = {
+            stored: goals.map(function (goal) {
+                return (data.stored || [])[goal.index];
+            }).filter(Boolean),
+            hintId: "pg_dash_goals_hint_" + entry.id,
+            busy: false,
+            queue: []
+        };
 
-        if (!(data.goals || []).length) {
+        hint.id = state.hintId;
+
+        // Saves go one at a time, in the order made. The list is taken at
+        // once, so a second move reads the order the first one made; a
+        // refused one puts back the list before it.
+        state.write = function (value, done, failed) {
+            state.queue.push({value: value, before: state.stored, done: done, failed: failed});
+            state.stored = value;
+            if (!state.busy) {
+                next();
+            }
+        };
+
+        function next() {
+            var job = state.queue.shift();
+            if (!job) {
+                return;
+            }
+            state.busy = true;
+            note.textContent = "";
+            save("goals", job.value, function () {
+                state.busy = false;
+                job.done();
+                next();
+            }, function (message) {
+                // A refused list ends the ones made after it.
+                state.busy = false;
+                state.stored = job.before;
+                state.queue = [];
+                note.textContent = message || L.failed;
+                if (job.failed) {
+                    job.failed();
+                }
+                next();
+            });
+        }
+
+        state.removed = function () {
+            pgDash.reload(entry);
+        };
+
+        if (!goals.length) {
             body.appendChild(el("p", "pg-dash-item-none", L.none));
         }
 
         var list = el("ul", "pg-dash-goals");
-        (data.goals || []).forEach(function (goal) {
-            var item = el("li", "pg-dash-goal");
-            item.appendChild(ring(goal.ring, goal.label, goal.pct, goal.tone));
+        var more = el("li", "pg-dash-goal-more");
+        var moreButton = button("pg-button pg-button-ghost pg-button-sm pg-dash-goal-more-btn", "");
+        more.appendChild(moreButton);
+        var shown = goals.length;
 
-            var main = el("div", "pg-dash-goal-main");
-            main.appendChild(el("span", "pg-dash-goal-name", goal.name));
-            main.appendChild(el("span", "pg-dash-goal-figure", goal.value + " " + goal.of));
-            var state = el("span", "pg-dash-item-note", goal.note);
-            state.setAttribute("data-tone", goal.tone);
-            main.appendChild(state);
-            item.appendChild(main);
-
-            if (!data.locked) {
-                var remove = button("btn btn-icon btn-sm pg-dash-goal-remove", "", fill(L.remove, goal.name));
-                remove.appendChild(icon("bi-x-lg"));
-                remove.addEventListener("click", function () {
-                    remove.disabled = true;
-                    save("goals", stored.filter(function (_goal, i) {
-                        return i !== goal.index;
-                    }), function () {
-                        pgDash.reload(entry);
-                    }, function (message) {
-                        remove.disabled = false;
-                        note.textContent = message || L.failed;
-                    });
-                });
-                item.appendChild(remove);
+        // How many goals the card holds: two rows of as many rings as its
+        // width takes (the stylesheet sizes the ring by the card's width).
+        // Past that the last place says "+{n} more" and opens the list.
+        function fit() {
+            if (!list.isConnected) {
+                return;
             }
-            list.appendChild(item);
-        });
-        body.appendChild(list);
+            var columns = window.getComputedStyle(list).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+            var room = columns * 2;
+            var items = list.querySelectorAll(":scope > [data-goal]");
+            shown = (items.length > room) ? room - 1 : items.length;
+            items.forEach(function (item, i) {
+                item.hidden = i >= shown;
+            });
+            more.hidden = items.length <= room;
+            moreButton.textContent = fill(L.more, String(items.length - shown));
+            moreButton.setAttribute("aria-label", fill(L.all, String(items.length)));
+        }
 
-        if (!data.locked && (stored.length < (data.most || 3)) && Object.keys(data.metrics || {}).length) {
+        // After a move: the new place is read out and the order saved.
+        function moved(drawnList) {
+            return function (item) {
+                var all = Array.prototype.slice.call(drawnList.querySelectorAll(":scope > [data-goal]"));
+                var order = all.map(function (node) {
+                    return parseInt(node.getAttribute("data-goal"), 10);
+                });
+                var next = goalsReordered(state.stored, order);
+                announce(String(L.place || "").replace("{position}", String(all.indexOf(item) + 1)).replace("{total}", String(all.length)));
+                all.forEach(function (node, i) {
+                    node.setAttribute("data-goal", String(i));
+                });
+                state.write(next, function () {}, function () {
+                    pgDash.reload(entry);
+                });
+            };
+        }
+
+        var sortCard = goalSorter(list, moved(list), function () {
+            return shown;
+        });
+
+        goals.forEach(function (goal, i) {
+            goal = Object.assign({}, goal, {index: i});
+            var made = goalItem(goal, data, state, "pg-dash-goal");
+            (made.item || made).pgGoal = goal;
+            if (made.item) {
+                sortCard(made.item, made.grip);
+                list.appendChild(made.item);
+            } else {
+                list.appendChild(made);
+            }
+        });
+        more.hidden = true;
+        list.appendChild(more);
+        body.appendChild(list);
+        body.appendChild(hint);
+
+        moreButton.addEventListener("click", function () {
+            goalsDrawer(data, entry, state, moved, moreButton);
+        });
+
+        if (typeof window.ResizeObserver === "function") {
+            var watch = new window.ResizeObserver(function () {
+                if (!list.isConnected) {
+                    watch.disconnect();
+                    return;
+                }
+                fit();
+            });
+            watch.observe(list);
+        }
+        window.requestAnimationFrame(fit);
+
+        if (!data.locked && (state.stored.length < (data.most || 12)) && Object.keys(data.metrics || {}).length) {
             var add = button("btn btn-outline theme-secondary btn-sm pg-dash-personal-add", " " + L.add);
             add.insertBefore(icon("bi-plus-lg"), add.firstChild);
             add.addEventListener("click", function () {
                 add.remove();
-                goalForm(body, data, entry, stored);
+                goalForm(body, data, entry, state.stored);
             });
             body.appendChild(add);
         }
         body.appendChild(note);
     };
+
+    // Every goal as a list in the dashboard's drawer, from the side (a
+    // sheet from the bottom on a phone): moved and removed as on the card;
+    // the card is drawn again when it closes.
+    function goalsDrawer(data, entry, state, moved, opener) {
+        var el = pgDash.el;
+        var L = data.labels;
+        var old = document.getElementById("pg_dash_goals_all");
+        if (old) {
+            old.remove();
+        }
+
+        var phone = window.matchMedia("(max-width: 575.98px)").matches;
+        var root = el("dialog", "drawer pg-dash-goals-drawer " + (phone ? "drawer-bottom" : "drawer-end"));
+        root.id = "pg_dash_goals_all";
+        root.style.width = "min(420px,100%)";
+        root.style.setProperty("--pg-drawer-height", "88vh");
+        root.setAttribute("aria-labelledby", "pg_dash_goals_all_title");
+
+        var header = el("div", "drawer-header");
+        var title = el("h5", "drawer-title mb-0 flex-grow-1", L.title);
+        title.id = "pg_dash_goals_all_title";
+        header.appendChild(title);
+        var close = el("button", "btn-close ms-auto");
+        close.type = "button";
+        close.setAttribute("data-bs-dismiss", "drawer");
+        close.setAttribute("aria-label", L.close);
+        header.appendChild(close);
+        root.appendChild(header);
+
+        var body = el("div", "drawer-body flex-grow-1 overflow-auto");
+        var list = el("ul", "pg-dash-goals-all");
+        var drawerState = {
+            hintId: state.hintId + "_all",
+            write: state.write,
+            removed: function (item, index) {
+                item.remove();
+                list.querySelectorAll(":scope > [data-goal]").forEach(function (node) {
+                    var at = parseInt(node.getAttribute("data-goal"), 10);
+                    if (at > index) {
+                        node.setAttribute("data-goal", String(at - 1));
+                    }
+                });
+            },
+            get stored() {
+                return state.stored;
+            }
+        };
+        var hint = el("span", "visually-hidden", L.hint);
+        hint.id = drawerState.hintId;
+        var sortAll = goalSorter(list, moved(list));
+
+        // In the card's order, which a move on the card may have changed:
+        // each card item carries its goal and its stored index now.
+        opener.closest(".pg-dash-goals").querySelectorAll(":scope > [data-goal]").forEach(function (node) {
+            var goal = Object.assign({}, node.pgGoal, {index: parseInt(node.getAttribute("data-goal"), 10)});
+            var made = goalItem(goal, data, drawerState, "pg-dash-goal pg-dash-goal-row");
+            if (made.item) {
+                sortAll(made.item, made.grip);
+                list.appendChild(made.item);
+            } else {
+                list.appendChild(made);
+            }
+        });
+        body.appendChild(list);
+        body.appendChild(hint);
+        root.appendChild(body);
+
+        pgUI.drawer.on(root, "hidden", function () {
+            root.remove();
+            pgDash.reload(entry);
+        });
+
+        document.body.appendChild(root);
+        pgUI.drawer.show(root);
+    }
 
     // ── Pinned ─────────────────────────────────────────────────────────────
 

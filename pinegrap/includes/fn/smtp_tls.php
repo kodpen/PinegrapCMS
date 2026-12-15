@@ -131,6 +131,57 @@ function pg_smtp_tls_failure_suspected($error, $secure = 'tls', $connect_text = 
 }
 
 /**
+ * Whether a failed send's error says the connection itself failed: the port
+ * could not be reached, timed out, refused, or did not speak its TLS mode
+ * (PHPMailer then says only that it could not connect). A refused sign-in,
+ * sender, recipient or message is the server answering: never a port
+ * failure, whatever else the error holds.
+ *
+ * @param string $error PHPMailer's ErrorInfo
+ * @param array  $texts PHPMailer's translations (getTranslations()), in the language it speaks
+ * @return bool
+ */
+function pg_smtp_tls_port_failure($error, $texts = array())
+{
+    $error = (string) $error;
+
+    if (trim($error) === '') {
+        return false;
+    }
+
+    $english = array(
+        'authenticate'        => 'SMTP Error: Could not authenticate.',
+        'recipients_failed'   => 'SMTP Error: The following recipients failed:',
+        'data_not_accepted'   => 'SMTP Error: data not accepted.',
+        'from_failed'         => 'The following From address failed:',
+        'connect_host'        => 'SMTP Error: Could not connect to SMTP host.',
+        'smtp_connect_failed' => 'SMTP connect() failed.',
+    );
+
+    $contains = function ($key) use ($error, $texts, $english) {
+        foreach (array(isset($texts[$key]) ? (string) $texts[$key] : '', $english[$key]) as $text) {
+            if ((trim($text) !== '') && (stripos($error, trim($text)) !== false)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    foreach (array('authenticate', 'recipients_failed', 'data_not_accepted', 'from_failed') as $key) {
+        if ($contains($key)) {
+            return false;
+        }
+    }
+
+    if ($contains('connect_host') || $contains('smtp_connect_failed')) {
+        return true;
+    }
+
+    return (bool) preg_match('/timed? ?out|connection refused|failed to connect|unable to connect|network is unreachable|no route to host|connection reset/i', $error);
+}
+
+/**
  * The names a certificate is issued for: its subjectAltName DNS and IP
  * entries, or the subject's common name when it has none.
  *
@@ -340,6 +391,42 @@ function pg_smtp_tls_failed_sentence($host, $port, $reason, $sibling_port, $sibl
     }
 
     return $sentence . ' ' . lang('Ask the mail provider to renew the server\'s certificate.');
+}
+
+/**
+ * The sentence told when a port that did not answer was replaced by the
+ * same host's other secure port.
+ *
+ * @param string $host
+ * @param int    $failed_port
+ * @param int    $new_port
+ * @return string
+ */
+function pg_smtp_tls_unanswered_repaired_sentence($host, $failed_port, $new_port)
+{
+    return lang(array('string' => 'Port {var:1} of {var:2} did not answer. Port {var:3} verified, so the site now sends through port {var:3}.',
+        'vars' => array((int) $failed_port, $host, (int) $new_port)));
+}
+
+/**
+ * The sentence for a send whose port did not answer and whose sibling port
+ * did not verify either: both were tried.
+ *
+ * @param string $host
+ * @param int    $port
+ * @param int    $sibling_port
+ * @param bool   $sibling_reached the sibling answered up to its handshake, which then failed
+ * @return string
+ */
+function pg_smtp_tls_unanswered_sentence($host, $port, $sibling_port, $sibling_reached = false)
+{
+    if ($sibling_reached) {
+        return lang(array('string' => 'The mail server {var:1} did not answer on port {var:2}.', 'vars' => array($host, (int) $port)))
+            . ' ' . lang(array('string' => 'Port {var:1} answered, but its connection could not be verified.', 'vars' => array((int) $sibling_port)));
+    }
+
+    return lang(array('string' => 'The mail server {var:1} did not answer on port {var:2} or on port {var:3}.', 'vars' => array($host, (int) $port, (int) $sibling_port)))
+        . ' ' . lang('Outgoing mail ports may be closed on this server; ask the hosting provider to open them.');
 }
 
 /**
@@ -670,16 +757,47 @@ function pg_smtp_tls_store_port($route, $box_id, $host, $from_port, $to_port)
 }
 
 /**
- * After a send over SMTP failed: when the server's certificate is why, finds
- * out what is wrong with it and readies the same host's sibling port when
- * that verifies, storing it for the route.
+ * Points PHPMailer at the sibling port that verified, stores the port for
+ * the route and tells it in the Site Log and on the test screen.
+ *
+ * @param object $mail
+ * @param string $route
+ * @param int    $box_id
+ * @param string $host
+ * @param int    $port     the port that failed
+ * @param array  $sibling  pg_smtp_tls_sibling()
+ * @param string $sentence
+ * @return array repaired, sentence
+ */
+function pg_smtp_tls_move_to_sibling($mail, $route, $box_id, $host, $port, $sibling, $sentence)
+{
+    $mail->smtpClose();
+    $mail->Port = $sibling['port'];
+    $mail->SMTPSecure = $sibling['secure'];
+    $mail->SMTPAutoTLS = true;
+
+    // A port that cannot be stored (config.php not writable) is still used
+    // for this message; the next send probes again.
+    pg_smtp_tls_store_port($route, $box_id, $host, $port, $sibling['port']);
+    pg_smtp_tls_moved_port($host, $port, $sibling['port']);
+    log_activity($sentence);
+
+    pg_smtp_tls_last_repair($sentence);
+
+    return array('repaired' => true, 'sentence' => $sentence);
+}
+
+/**
+ * After a send over SMTP failed: when the server's certificate is why, or
+ * the port did not answer, readies the same host's sibling port when that
+ * verifies, storing it for the route.
  *
  * @param object $mail   PHPMailer, set to the failed server
  * @param string $route  system | campaign | mailbox
  * @param int    $box_id
  * @param string $error  the failed send's error
  * @param string $cafile
- * @return array|null null when it was no certificate failure (the error stands);
+ * @return array|null null when it was neither a certificate nor a port failure (the error stands);
  *                    else repaired (bool: $mail now points at the sibling), sentence
  */
 function pg_smtp_tls_repair($mail, $route, $box_id, $error, $cafile)
@@ -689,43 +807,50 @@ function pg_smtp_tls_repair($mail, $route, $box_id, $error, $cafile)
 
     $translations = $mail->getTranslations();
     $connect_text = isset($translations['connect_host']) ? (string) $translations['connect_host'] : '';
+    $port_failure = pg_smtp_tls_port_failure($error, $translations);
 
-    if (!pg_smtp_tls_failure_suspected($error, pg_smtp_tls_secure_of($port), $connect_text) || !pg_smtp_tls_plain_host($host)) {
+    if ((!$port_failure && !pg_smtp_tls_failure_suspected($error, pg_smtp_tls_secure_of($port), $connect_text)) || !pg_smtp_tls_plain_host($host)) {
         return null;
     }
 
-    $timeout = max(5, min(15, (int) $mail->Timeout));
-    $probe = pg_smtp_tls_probe($host, $port, pg_smtp_tls_secure_of($port), $cafile, $timeout);
+    // A port that did not answer is probed with a short wait, so a host with
+    // both ports closed does not hold the request for two more full timeouts.
+    $short = 5;
+    $timeout = max($short, min(15, (int) $mail->Timeout));
+    $probe = pg_smtp_tls_probe($host, $port, pg_smtp_tls_secure_of($port), $cafile, $port_failure ? $short : $timeout);
 
-    // Unreachable now, or it verifies: not the certificate, the error stands.
-    if (!$probe['reached'] || $probe['verified']) {
+    // It verifies now: not the certificate nor the port, the error stands.
+    if ($probe['verified']) {
         return null;
+    }
+
+    $sibling = pg_smtp_tls_sibling($port);
+
+    if (!$probe['reached']) {
+        // The port did not answer, or not in its TLS mode.
+        if ($sibling === null) {
+            return null;
+        }
+
+        $tried = pg_smtp_tls_probe($host, $sibling['port'], $sibling['secure'], $cafile, $short);
+
+        if ($tried['verified']) {
+            return pg_smtp_tls_move_to_sibling($mail, $route, $box_id, $host, $port, $sibling,
+                pg_smtp_tls_unanswered_repaired_sentence($host, $port, $sibling['port']));
+        }
+
+        return array('repaired' => false, 'sentence' => pg_smtp_tls_unanswered_sentence($host, $port, $sibling['port'], $tried['reached']));
     }
 
     $reason = pg_smtp_tls_reason($probe['cert'], $host, false, time());
-    $sibling = pg_smtp_tls_sibling($port);
     $tried = null;
 
     if ($sibling !== null) {
         $tried = pg_smtp_tls_probe($host, $sibling['port'], $sibling['secure'], $cafile, $timeout);
 
         if ($tried['verified']) {
-            $mail->smtpClose();
-            $mail->Port = $sibling['port'];
-            $mail->SMTPSecure = $sibling['secure'];
-            $mail->SMTPAutoTLS = true;
-
-            $sentence = pg_smtp_tls_repaired_sentence($host, $port, $reason, $sibling['port']);
-
-            // A port that cannot be stored (config.php not writable) is
-            // still used for this message; the next send probes again.
-            pg_smtp_tls_store_port($route, $box_id, $host, $port, $sibling['port']);
-            pg_smtp_tls_moved_port($host, $port, $sibling['port']);
-            log_activity($sentence);
-
-            pg_smtp_tls_last_repair($sentence);
-
-            return array('repaired' => true, 'sentence' => $sentence);
+            return pg_smtp_tls_move_to_sibling($mail, $route, $box_id, $host, $port, $sibling,
+                pg_smtp_tls_repaired_sentence($host, $port, $reason, $sibling['port']));
         }
     }
 

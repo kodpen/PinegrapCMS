@@ -99,3 +99,45 @@ function test_workspace_wtable_grid_js_incomplete()
 
 	pg_assert_same(array(true, true, false, false, false), $result);
 }
+
+// Typing kind:id in a picker's search keeps working: the kinds it takes,
+// written kind:id or kind #id; anything else is a search.
+function test_workspace_wtable_grid_js_typed_link()
+{
+	$result = workspace_wtable_grid_js_test_node('console.log(JSON.stringify([
+	G.typedLink("contact:12", ["contact", "order"]),
+	G.typedLink(" Order #7 ", ["contact", "order"]),
+	G.typedLink("invoice:3", ["contact"]),
+	G.typedLink("invoice:3", []),
+	G.typedLink("Ayşe", ["contact"]),
+	G.typedLink("contact:0", ["contact"])
+]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('contact:12', 'order:7', '', 'invoice:3', '', ''), $result);
+}
+
+// The people picker's rows: names holding the typed words, case and
+// Turkish letters folded, the chosen person first, eight at most.
+function test_workspace_wtable_grid_js_match_people()
+{
+	$result = workspace_wtable_grid_js_test_node('var team = [
+	{ id: 1, name: "Ayşe Kaya" }, { id: 2, name: "İlker Şen" }, { id: 3, name: "Can" },
+	{ id: 4, name: "a4" }, { id: 5, name: "a5" }, { id: 6, name: "a6" }, { id: 7, name: "a7" }, { id: 8, name: "a8" }, { id: 9, name: "a9" }
+];
+console.log(JSON.stringify([
+	G.matchPeople(team, "ayse", "").map(function (p) { return p.id; }),
+	G.matchPeople(team, "ilker", "").map(function (p) { return p.id; }),
+	G.matchPeople(team, "", "3").map(function (p) { return p.id; }),
+	G.matchPeople(team, "zzz", "").length
+]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1), array(2), array(3, 1, 2, 4, 5, 6, 7, 8), 0), $result);
+}

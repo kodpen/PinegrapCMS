@@ -68,16 +68,19 @@ function ws_talk_day_label($timestamp, $now)
 
 /**
  * One line of a talk as a screen draws it, from its message payload: whose
- * it is, its markup, its day, and the words of its place. A system line (a
- * refusal under the person's words) is drawn as a quiet line. Pure but for
+ * it is, its markup, its day, the words of its place and where it was
+ * asked (panel, studio, canvas, workspace, dashboard: a screen folds the
+ * lines asked in another place than its own). A system line (a refusal
+ * under the person's words) is drawn as a quiet line. Pure but for
  * ws_talk_day_label().
  *
  * @param array  $payload ws_message_payloads() row
  * @param string $place   ws_talk_place_label() of its asked place, '' for none
  * @param int    $now
- * @return array id, mine, quiet, html, time, day, day_label, place
+ * @param string $origin  ws_talk_place_parse()'s origin, '' for none
+ * @return array id, mine, quiet, html, time, day, day_label, place, origin
  */
-function ws_talk_line($payload, $place, $now)
+function ws_talk_line($payload, $place, $now, $origin = '')
 {
     $timestamp = (int) ($payload['timestamp'] ?? 0);
 
@@ -90,6 +93,7 @@ function ws_talk_line($payload, $place, $now)
         'day'       => date('Y-m-d', $timestamp),
         'day_label' => ws_talk_day_label($timestamp, $now),
         'place'     => (string) $place,
+        'origin'    => (string) $origin,
     );
 }
 
@@ -124,7 +128,8 @@ function ws_talk_view_lines($viewer, $rows)
             $places[$tag] = ws_talk_place_label($tag, $viewer);
         }
 
-        $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now);
+        $parsed = ($tag !== '') ? ws_talk_place_parse($tag) : null;
+        $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now, $parsed ? $parsed['origin'] : '');
     }
 
     return $out;
