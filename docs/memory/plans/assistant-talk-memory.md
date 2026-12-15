@@ -22,7 +22,7 @@ priority: 6
 - The assistant decides whether to look; the brief says the tool exists.
 
 ## What do Compress and New conversation do?
-- Compress (`/compact`, the button of the Context row): every turn but the newest 2 becomes a line from the next request on. A mark on the talk, kept where AT1's answer puts a talk's values; pressed twice with no line between is one.
+- Compress (`/compact`, the button of the Context row): every turn but the newest 2 becomes a line from the next request on. The mark is the column of `workflow/decisions-made-schema-72.md`, added by this step; pressed twice with no line between is one.
 - New conversation (`/clear`): a kept version of the conversation, made by `ws_channel_clear()` as a channel's clear makes one (`workspace/agent-requests-kept-version.md`): open requests of the talk are cancelled with that file's sentence, the lines before it stay for the person, the assistant is told and reads nothing before it.
 - A talk with no line since the last version makes no second one.
 
