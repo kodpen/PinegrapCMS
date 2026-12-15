@@ -1589,7 +1589,8 @@
     var askUp = false;
 
     // options.info: a notice with nothing to cancel (a link already made)
-    // shows only its OK button.
+    // shows only its OK button; options.cancel names the other answer
+    // where it is a choice of its own, not a cancel.
     function ask(message, okLabel, danger, details, options) {
         return new Promise(function (resolve) {
             if (!dialog) {
@@ -1631,7 +1632,7 @@
 
             ok.textContent = okLabel || t('ok');
             ok.className = 'pg-button pg-button-sm ' + (danger ? 'pg-button-danger' : 'pg-button-fill');
-            cancel.textContent = t('cancel');
+            cancel.textContent = (options && options.cancel) || t('cancel');
             cancel.hidden = !!(options && options.info);
 
             var modal = pgUI.dialog.get(dialog);
@@ -8650,52 +8651,389 @@
 
     // ── Picking people ─────────────────────────────────────────────────
 
-    function peoplePicker(selected, allowed) {
-        var box = el('div', 'ws-people-select');
-        var chosen = {};
+    // A name or a search folded for the people picker: lower case, the
+    // Turkish dotted and dotless i read as one letter, marks taken off (ş
+    // as s). Each letter folds to exactly one letter, so a match's place in
+    // the folded name is its place in the name.
+    function peopleFold(text) {
+        return Array.prototype.map.call(String(text || ''), function (letter) {
+            if ('İIı'.indexOf(letter) !== -1) {
+                return 'i';
+            }
 
-        box.setAttribute('role', 'group');
+            var low = letter.toLowerCase();
+
+            return (low.normalize ? low.normalize('NFD') : low).charAt(0) || letter;
+        }).join('');
+    }
+
+    // Where the search starts in the name, folded; -1 when it is not there
+    // and 0 for an empty search.
+    function peopleMatch(name, query) {
+        return peopleFold(name).indexOf(peopleFold(query));
+    }
+
+    // The people a picker lists: only those the caller allows, the ones
+    // chosen as it opens first, each group in the order of the team list
+    // (by name).
+    function peopleOrder(people, selected, allowed) {
+        var chosen = {};
+        var first = [];
+        var rest = [];
 
         (selected || []).forEach(function (id) { chosen[id] = true; });
 
-        ((BOOT && BOOT.people) || []).forEach(function (member) {
+        (people || []).forEach(function (member) {
             if (allowed && allowed.indexOf(member.id) === -1) {
                 return;
             }
 
-            var toggle = el('button', 'ws-person-toggle' + (chosen[member.id] ? ' active' : ''));
-            toggle.type = 'button';
-            toggle.setAttribute('aria-pressed', chosen[member.id] ? 'true' : 'false');
-            toggle.appendChild(avatar(member));
-            toggle.appendChild(document.createTextNode(member.name));
-            toggle.addEventListener('click', function () {
-                chosen[member.id] = !chosen[member.id];
-                toggle.classList.toggle('active', chosen[member.id]);
-                toggle.setAttribute('aria-pressed', chosen[member.id] ? 'true' : 'false');
-                box.dispatchEvent(new Event('change'));
-            });
-            box.appendChild(toggle);
+            (chosen[member.id] ? first : rest).push(member);
         });
 
-        box.value = function () {
+        return first.concat(rest);
+    }
+
+    // The name of the first department that holds a person; '' for none.
+    function peopleDepartment(id, departments) {
+        var list = departments || [];
+
+        for (var i = 0; i < list.length; i++) {
+            if ((list[i].members || []).indexOf(id) !== -1) {
+                return String(list[i].name || '');
+            }
+        }
+
+        return '';
+    }
+
+    var peoplePickerCount = 0;
+
+    // A box of rows, one a person: the check, the face with its presence
+    // dot, the name and the department. Above eight people a search row
+    // stands on top with the count and a chip for each chosen person. A row
+    // never moves when it is chosen; the list shows six rows and scrolls
+    // inside. value() gives the chosen ids, set(ids) chooses again without
+    // a change event, a toggle sends one.
+    function peoplePicker(selected, allowed) {
+        var box = el('div', 'ws-people-select ws-pp');
+        var listBox = el('div', 'ws-pp-list');
+        var none = el('div', 'ws-pp-none');
+        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var searchable = list.length > 8;
+        var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
+        var chosen = {};
+        var rows = [];
+        var keyed = -1;
+        var walking = false;
+        var search = null;
+        var count = null;
+        var clear = null;
+        var chips = null;
+        var chipsWidth = 0;
+
+        box.setAttribute('role', 'group');
+        listBox.id = prefix + 'list';
+        none.hidden = true;
+
+        (selected || []).forEach(function (id) { chosen[id] = true; });
+
+        function drawRow(row) {
+            var on = !!chosen[row.member.id];
+
+            row.node.classList.toggle('active', on);
+            row.node.setAttribute('aria-checked', on ? 'true' : 'false');
+        }
+
+        function drawName(row, query) {
+            var name = String(row.member.name || '');
+            var at = query ? peopleMatch(name, query) : -1;
+
+            row.name.textContent = '';
+
+            if (at < 0) {
+                row.name.textContent = name;
+                return;
+            }
+
+            row.name.appendChild(document.createTextNode(name.slice(0, at)));
+            row.name.appendChild(el('mark', '', name.slice(at, at + query.length)));
+            row.name.appendChild(document.createTextNode(name.slice(at + query.length)));
+        }
+
+        function chosenIds() {
             return Object.keys(chosen).filter(function (id) { return chosen[id]; }).map(Number);
+        }
+
+        // Two lines of chips at most: the last ones give way to "+n".
+        function chipLines() {
+            var tops = {};
+
+            Array.prototype.forEach.call(chips.children, function (chip) {
+                if (!chip.hidden) {
+                    tops[chip.offsetTop] = true;
+                }
+            });
+
+            return Object.keys(tops).length;
+        }
+
+        function fitChips() {
+            if (!chips || !chips.clientWidth) {
+                return;
+            }
+
+            chipsWidth = chips.clientWidth;
+
+            var all = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip:not(.ws-pp-chip-more)'));
+            var more = chips.querySelector('.ws-pp-chip-more');
+
+            all.forEach(function (chip) { chip.hidden = false; });
+
+            if (more) {
+                more.remove();
+            }
+
+            if (chipLines() <= 2) {
+                return;
+            }
+
+            more = el('span', 'ws-pp-chip ws-pp-chip-more');
+            chips.appendChild(more);
+
+            for (var hidden = 1; hidden < all.length; hidden++) {
+                all[all.length - hidden].hidden = true;
+                more.textContent = t('pp_more', hidden);
+
+                if (chipLines() <= 2) {
+                    break;
+                }
+            }
+        }
+
+        function drawChips() {
+            if (!chips) {
+                return;
+            }
+
+            chips.textContent = '';
+
+            rows.forEach(function (row) {
+                if (!chosen[row.member.id]) {
+                    return;
+                }
+
+                var chip = el('span', 'ws-pp-chip');
+                var out = el('button', 'ws-pp-chip-out');
+
+                out.type = 'button';
+                out.setAttribute('aria-label', t('pp_take_out', row.member.name));
+                out.title = out.getAttribute('aria-label');
+                out.appendChild(icon('bi-x-lg'));
+                out.addEventListener('click', function () { turn(row); });
+
+                chip.appendChild(avatar(row.member, '16px'));
+                chip.appendChild(el('span', 'ws-pp-chip-name', row.member.name));
+                chip.appendChild(out);
+                chips.appendChild(chip);
+            });
+
+            chips.hidden = !chips.firstChild;
+            window.requestAnimationFrame(fitChips);
+        }
+
+        function drawCount() {
+            if (count) {
+                var n = chosenIds().length;
+
+                count.textContent = n ? t('pp_selected', n) : '';
+                count.hidden = !n;
+            }
+        }
+
+        function drawAll() {
+            rows.forEach(drawRow);
+            drawChips();
+            drawCount();
+        }
+
+        function turn(row) {
+            chosen[row.member.id] = !chosen[row.member.id];
+            drawAll();
+            box.dispatchEvent(new Event('change'));
+        }
+
+        function shown() {
+            return rows.filter(function (row) { return !row.node.hidden; });
+        }
+
+        function setKeyed(index) {
+            var visible = shown();
+
+            rows.forEach(function (row) { row.node.classList.remove('ws-pp-key'); });
+            keyed = ((index >= 0) && (index < visible.length)) ? index : -1;
+
+            if (keyed < 0) {
+                search.removeAttribute('aria-activedescendant');
+                return;
+            }
+
+            visible[keyed].node.classList.add('ws-pp-key');
+            search.setAttribute('aria-activedescendant', visible[keyed].node.id);
+            visible[keyed].node.scrollIntoView({ block: 'nearest' });
+        }
+
+        function filter() {
+            var query = search.value.trim();
+            var any = false;
+
+            rows.forEach(function (row) {
+                var match = !query || (peopleMatch(row.member.name, query) !== -1);
+
+                row.node.hidden = !match;
+                any = any || match;
+                drawName(row, query);
+            });
+
+            none.textContent = any ? '' : t('pp_none', query);
+            none.hidden = any;
+            clear.hidden = !search.value;
+            walking = false;
+            setKeyed(-1);
+        }
+
+        list.forEach(function (member, index) {
+            var node = el('button', 'ws-pp-row');
+            var name = el('span', 'ws-pp-name');
+            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var row = { member: member, node: node, name: name };
+
+            node.type = 'button';
+            node.id = prefix + index;
+            node.setAttribute('role', 'checkbox');
+            node.appendChild(el('span', 'ws-pp-check'));
+            node.lastChild.setAttribute('aria-hidden', 'true');
+            node.appendChild(avatar(member, '24px', true));
+            node.appendChild(name);
+
+            if (department) {
+                node.appendChild(el('span', 'ws-pp-dept', department));
+            }
+
+            drawName(row, '');
+            node.addEventListener('click', function () { turn(row); });
+            rows.push(row);
+            listBox.appendChild(node);
+        });
+
+        if (searchable) {
+            var find = el('div', 'ws-pp-find');
+
+            search = el('input', 'ws-pp-search');
+            search.type = 'search';
+            search.placeholder = t('pp_search');
+            search.setAttribute('aria-label', t('pp_search'));
+            search.setAttribute('aria-controls', listBox.id);
+            search.autocomplete = 'off';
+            count = el('span', 'ws-pp-count');
+            count.setAttribute('aria-live', 'polite');
+            clear = el('button', 'ws-pp-clear');
+            clear.type = 'button';
+            clear.hidden = true;
+            clear.setAttribute('aria-label', t('pp_clear'));
+            clear.title = t('pp_clear');
+            clear.appendChild(icon('bi-x-lg'));
+            chips = el('div', 'ws-pp-chips');
+
+            find.appendChild(icon('bi-search'));
+            find.appendChild(search);
+            find.appendChild(count);
+            find.appendChild(clear);
+            box.appendChild(find);
+            box.appendChild(chips);
+
+            // The rows are reached from the search: Tab stops there once.
+            rows.forEach(function (row) { row.node.tabIndex = -1; });
+
+            search.addEventListener('input', filter);
+            clear.addEventListener('click', function () {
+                search.value = '';
+                filter();
+                search.focus();
+            });
+            search.addEventListener('keydown', function (event) {
+                var visible = shown();
+
+                if ((event.key === 'ArrowDown') || (event.key === 'ArrowUp')) {
+                    event.preventDefault();
+                    walking = true;
+
+                    if (visible.length) {
+                        setKeyed((event.key === 'ArrowDown')
+                            ? ((keyed + 1) % visible.length)
+                            : ((keyed <= 0) ? visible.length - 1 : keyed - 1));
+                    }
+                } else if (((event.key === 'Enter') || ((event.key === ' ') && walking)) && (keyed >= 0) && visible[keyed]) {
+                    // A space types a space until the arrows walk the rows.
+                    event.preventDefault();
+                    turn(visible[keyed]);
+                } else if ((event.key === 'Escape') && search.value) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    search.value = '';
+                    filter();
+                } else if (event.key === 'Enter') {
+                    // Enter never sends the form the picker stands in.
+                    event.preventDefault();
+                }
+            });
+            search.addEventListener('blur', function () { setKeyed(-1); });
+
+            // A drawer that opens or a window that turns changes the width
+            // the chips wrap in.
+            if (window.ResizeObserver) {
+                new window.ResizeObserver(function () {
+                    if (chips.clientWidth && (chips.clientWidth !== chipsWidth)) {
+                        fitChips();
+                    }
+                }).observe(chips);
+            }
+        } else {
+            // No search: one row takes Tab, the arrows move between rows.
+            rows.forEach(function (row, index) { row.node.tabIndex = index ? -1 : 0; });
+
+            listBox.addEventListener('keydown', function (event) {
+                if ((event.key !== 'ArrowDown') && (event.key !== 'ArrowUp')) {
+                    return;
+                }
+
+                var at = rows.map(function (row) { return row.node; }).indexOf(document.activeElement);
+
+                if (at === -1) {
+                    return;
+                }
+
+                var next = rows[(event.key === 'ArrowDown') ? Math.min(rows.length - 1, at + 1) : Math.max(0, at - 1)];
+
+                event.preventDefault();
+                rows.forEach(function (row) { row.node.tabIndex = -1; });
+                next.node.tabIndex = 0;
+                next.node.focus();
+            });
+        }
+
+        box.appendChild(listBox);
+        box.appendChild(none);
+        drawAll();
+
+        box.value = function () {
+            return chosenIds();
         };
 
         box.set = function (ids) {
             chosen = {};
             (ids || []).forEach(function (id) { chosen[id] = true; });
-
-            Array.prototype.forEach.call(box.children, function (toggle, index) {
-                var list = ((BOOT && BOOT.people) || []).filter(function (member) {
-                    return !allowed || allowed.indexOf(member.id) !== -1;
-                });
-                var member = list[index];
-
-                if (member) {
-                    toggle.classList.toggle('active', !!chosen[member.id]);
-                    toggle.setAttribute('aria-pressed', chosen[member.id] ? 'true' : 'false');
-                }
-            });
+            drawAll();
         };
 
         return box;
@@ -9241,7 +9579,7 @@
             f.people.addEventListener('change', recheck);
 
             if (!editable) {
-                Array.prototype.forEach.call(body.querySelectorAll('input, textarea, select, .ws-person-toggle'), function (input) {
+                Array.prototype.forEach.call(body.querySelectorAll('input, textarea, select, .ws-person-toggle, .ws-pp-row, .ws-pp-chip button'), function (input) {
                     input.disabled = true;
                 });
             }
@@ -11746,7 +12084,7 @@
             // Straight into the first pinned channel; without one, or when it
             // is asked for, the overview. A talk of the chat's asked for
             // (?chat=N) takes the channel view's place instead.
-            if (!target && !CFG.chat_talk && query.view !== 'home' && query.view !== 'scheduled') {
+            if (!target && !CFG.chat_talk && !CFG.assistant_talk && query.view !== 'home' && query.view !== 'scheduled') {
                 var pinned = BOOT.channels.filter(function (channel) { return channel.joined && channel.pinned; });
                 target = pinned.length ? pinned[0].id : 0;
             }
@@ -11766,8 +12104,13 @@
                 self.pendingThread = { id: parseInt(query.thread, 10), message: 0 };
             }
 
+            // The top bar's button: the talk with an assistant, opened here.
+            self.bindAssistantButton();
+
             if (CFG.chat_talk && !target) {
                 self.showChat(CFG.chat_talk);
+            } else if (CFG.assistant_talk && !target) {
+                self.showAssistant(CFG.assistant_talk);
             } else if (target) {
                 self.open(target, parseInt(query.message || 0, 10), parseInt(query.era || 0, 10));
             } else if ((query.view === 'scheduled') && (CFG.scheduled || CFG.scheduled_messages)) {
@@ -11897,7 +12240,7 @@
 
             return {
                 data: function () {
-                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tool_notices: BOOT.tool_notices || null, tasks_due: BOOT.tasks_due, directs: BOOT.directs || null };
+                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tool_notices: BOOT.tool_notices || null, tasks_due: BOOT.tasks_due, directs: BOOT.directs || null, assistants: BOOT.assistants || null };
                 },
                 // The list's sum after a screen read what a tools dock cell
                 // counted (PGWsSide.notices(key, count)), until the next sync.
@@ -11905,7 +12248,7 @@
                     BOOT.notices = count;
                 },
                 current: function () {
-                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
+                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId(), assistant: self.assistantKey || '' };
                 },
                 manage: manage,
                 nav: {
@@ -11918,6 +12261,8 @@
                 // The list asked for again after Mark all as read.
                 reload: function () { self.reloadChannels(0); },
                 openChannel: function (id) { self.open(id, 0); },
+                // A row of "Assistants": the person's talk with it.
+                openAssistant: function (key) { self.showAssistant(key); },
                 // A row the list adds for a notice of a discussion the
                 // reader is not in (mine false) joins it first.
                 openThread: function (thread) { self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: thread.mine !== false, can_join: !!thread.can_join }); },
@@ -13371,6 +13716,171 @@
             });
         },
 
+        // The person's talk with an assistant in the conversation's place
+        // (includes/workspace/assistant_talk_side.php): a head with the
+        // assistant's picture and name over the lock and "Only you see
+        // this", and a menu with New conversation; no members, Channel
+        // info, call, pin or discussion. The body is the talk the panel's
+        // Assistant draws (pgAssistantTalk.mount(), pg_assistant_talk.js),
+        // read through the same api.php actions; its lines carry the place
+        // "Workspace". Not the screen's composer, commands or mention list.
+        showAssistant: function (key) {
+            var self = this;
+            var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
+            var row = null;
+
+            rows.forEach(function (one) {
+                if (one.key === key) {
+                    row = one;
+                }
+            });
+
+            if (!row && rows.length) {
+                row = rows[0];
+            }
+
+            self.stop();
+            self.closeThread();
+            self.closeInfo();
+            self.channel = null;
+            self.view = 'assistant';
+            self.assistantKey = row ? row.key : '';
+
+            if (self.assistantTalk) {
+                self.assistantTalk.pause();
+                self.assistantTalk = null;
+            }
+
+            // Opened, an answer waiting is read: the row's dot goes.
+            if (row) {
+                row.unread = false;
+            }
+
+            self.drawSide();
+            screenHeading('channel');
+
+            if (row && window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', CFG.urls.workspace + '?assistant=' + encodeURIComponent(row.key));
+            }
+
+            var center = clear(self.center);
+
+            if (!row || !window.pgAssistantTalk) {
+                center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
+                return;
+            }
+
+            var card = el('div', 'ws-channel-card ws-assistant-card');
+            var head = el('div', 'ws-head ws-head-channel ws-head-assistant');
+            var title = el('div', 'ws-head-title ws-head-row');
+            var heading = el('h2', 'ws-assistant-heading');
+            var face = el('img', 'ws-assistant-head-face');
+            var names = el('span', 'ws-direct-names');
+            var sub = el('span', 'ws-direct-seen ws-assistant-private');
+            var actions = el('div', 'ws-head-actions');
+            var holder = el('div', 'ws-assistant-talk');
+            var channelId = 0;
+
+            head.appendChild(channelsToggle());
+            face.src = row.avatar || '';
+            face.alt = '';
+            heading.appendChild(face);
+            names.appendChild(el('span', 'ws-head-name', row.name));
+            sub.appendChild(icon('bi-lock'));
+            sub.appendChild(document.createTextNode(t('as_private')));
+            names.appendChild(sub);
+            heading.appendChild(names);
+            title.appendChild(heading);
+            head.appendChild(title);
+
+            // "…": New conversation, once the talk has a line.
+            var wrap = el('div', 'pg-menu-wrap');
+            var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
+            var menu = el('ul', 'menu pg-menu-end ws-head-menu');
+            var fresh = button('menu-item pg-link-body-emphasis', t('as_new'), 'bi-plus-circle');
+            var freshItem = el('li');
+
+            toggle.setAttribute('data-bs-toggle', 'menu');
+            toggle.setAttribute('data-bs-placement', 'bottom-end');
+            toggle.disabled = true;
+            fresh.addEventListener('click', function () {
+                if (!channelId) {
+                    return;
+                }
+
+                api('ws_talk_new', { channel_id: channelId }).then(function () {
+                    self.showAssistant(row.key);
+                }).catch(fail);
+            });
+            freshItem.appendChild(fresh);
+            menu.appendChild(freshItem);
+            wrap.appendChild(toggle);
+            wrap.appendChild(menu);
+            actions.appendChild(wrap);
+            head.appendChild(actions);
+            card.appendChild(head);
+            center.appendChild(card);
+
+            // The parts pgAssistantTalk.mount() draws into.
+            var about = el('div', 'pg-assistant-about');
+            var talk = el('div', 'pg-assistant-talk');
+            var foot = el('div', 'pg-assistant-foot');
+
+            about.hidden = true;
+            foot.hidden = true;
+            talk.appendChild(el('p', 'pg-text-meta pg-assistant-loading', t('loading')));
+            holder.appendChild(about);
+            holder.appendChild(talk);
+            holder.appendChild(foot);
+            center.appendChild(holder);
+
+            window.pgAssistantTalk.send({ action: 'assistant_talk_open', assistant: row.key }).done(function (answer) {
+                // Gone meanwhile: another view or talk took the place.
+                if ((self.view !== 'assistant') || (self.assistantKey !== row.key) || !holder.parentNode) {
+                    return;
+                }
+
+                var data = (answer && (answer.status === 'success')) ? answer.data : null;
+
+                if (!data) {
+                    clear(talk).appendChild(el('p', 'pg-text-2', (answer && answer.message) || t('error_generic')));
+                    return;
+                }
+
+                channelId = parseInt(data.channel_id || 0, 10) || 0;
+                toggle.disabled = !channelId;
+                // No screen is behind the question here: no about line.
+                delete data.about;
+                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, { id: 'ws_assistant', place: 'workspace' });
+
+                if (self.assistantTalk) {
+                    self.assistantTalk.focus();
+                }
+            }).fail(function () {
+                clear(talk).appendChild(el('p', 'pg-text-2', t('error_generic')));
+            });
+        },
+
+        // The top bar's "Ask the assistant" on this screen is a link to the
+        // talk (pg_assistant_panel_workspace_button()): answered in place.
+        bindAssistantButton: function () {
+            var self = this;
+            var link = document.querySelector('a[data-pg-assistant-workspace]');
+
+            if (!link || !BOOT.assistants || !(BOOT.assistants.rows || []).length) {
+                return;
+            }
+
+            link.addEventListener('click', function (event) {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                    return;
+                }
+
+                event.preventDefault();
+                self.showAssistant(self.assistantKey || BOOT.assistants.rows[0].key);
+            });
+        },
+
         showHome: function (asked) {
             var self = this;
 
@@ -14764,6 +15274,13 @@
         drawCenter: function () {
             var self = this;
             var channel = self.channel;
+
+            // A talk with an assistant is drawn as the Workspace shows it,
+            // whatever address led to it.
+            if (channel.assistant_talk) {
+                self.showAssistant(channel.assistant_talk);
+                return;
+            }
 
             // A direct message has a head of its own and messages only.
             if (channel.direct) {
@@ -28260,20 +28777,39 @@
                     body.appendChild(el('div', 'ws-empty', t('nothing_found')));
                 }
 
-                data.messages.forEach(function (message) {
+                // The person's own talks with the assistants come last, under
+                // "Assistants" (ws_talk_side_search_hit()), each opening its
+                // talk rather than a channel.
+                var channelHits = data.messages.filter(function (message) { return !message.assistant; });
+                var talkHits = data.messages.filter(function (message) { return !!message.assistant; });
+
+                function hit(message) {
                     var row = el('button', 'ws-record-item w-100 text-start border-0 bg-transparent');
                     row.type = 'button';
                     var head = el('div', 'd-flex gap-3');
-                    head.appendChild(el('b', '', '#' + message.channel));
-                    head.appendChild(el('span', 'fg-secondary', (message.sender ? message.sender.name + ' · ' : '') + message.time));
+                    head.appendChild(el('b', '', message.assistant ? message.assistant_name : '#' + message.channel));
+                    // A talk's line: its assistant names it, the time alone.
+                    head.appendChild(el('span', 'fg-secondary', ((message.sender && !message.assistant) ? message.sender.name + ' · ' : '') + message.time));
                     row.appendChild(head);
                     row.appendChild(el('small', '', self.plain(message.html)));
                     row.addEventListener('click', function () {
                         hideOffcanvas(node);
-                        self.open(message.channel_id, message.id);
+
+                        if (message.assistant) {
+                            self.showAssistant(message.assistant);
+                        } else {
+                            self.open(message.channel_id, message.id);
+                        }
                     });
                     body.appendChild(row);
-                });
+                }
+
+                channelHits.forEach(hit);
+
+                if (talkHits.length) {
+                    body.appendChild(el('h3', 'pg-text-meta ws-search-heading', t('as_title')));
+                    talkHits.forEach(hit);
+                }
 
                 showOffcanvas(node);
             }).catch(fail);
@@ -38394,6 +38930,7 @@
                 BOOT.notices = inline.notices || 0;
                 BOOT.tasks_due = inline.tasks_due || 0;
                 BOOT.directs = inline.directs || null;
+                BOOT.assistants = inline.assistants || null;
             }
 
             var root = document.getElementById('ws-root');

@@ -237,7 +237,7 @@ function test_workspace_flow_assist_record_item_tokens()
 
 	$source = workspace_flow_assist_record_test_source('ws_assist_request_tokens');
 	pg_assert_contains('UPDATE ws_assist_items SET tokens', $source);
-	pg_assert_contains('SUM(tokens_in)', $source);
+	pg_assert_contains('ws_assist_job_tokens_set($job_id)', $source);
 	pg_assert_contains('ws_assist_request_tokens($row);', workspace_flow_assist_record_test_source('ws_assist_answered'));
 	pg_assert_contains('ws_assist_request_tokens($row);', workspace_flow_assist_record_test_source('ws_assist_request_failed'));
 }

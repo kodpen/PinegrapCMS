@@ -9,9 +9,9 @@ module: smtp_tls
 - `email()` (`includes/fn/mail.php`) catches the failed send on an SMTP route (system, campaign, a Workspace mailbox's `smtp`) and calls `pg_smtp_tls_repair()` (`includes/fn/smtp_tls.php`), on a test and a real send alike.
 
 ## What does the probe do, and what does it never do?
-- Only when the error may be TLS (`pg_smtp_tls_failure_suspected()`: "certificate", "ssl" or "tls" in it; on 465 also PHPMailer's "could not connect", the only text implicit TLS gives) and the host is one plain name (no list, prefix or `:port`).
+- When the error may be TLS (`pg_smtp_tls_failure_suspected()`: "certificate", "ssl" or "tls" in it; on 465 also PHPMailer's "could not connect") or the port did not answer (`smtp-port-repair.md`), and the host is one plain name (no list, prefix or `:port`).
 - `pg_smtp_tls_probe()`: a handshake with full verification (store as below, host name checked); when it fails, one more handshake without verification only to read the certificate (`capture_peer_cert`). Over STARTTLS it sends the greeting's EHLO and STARTTLS, nothing else; the socket closes right after the handshake. No sign-in, no message ever goes over an unverified connection; verification is never switched off.
-- Port unreachable, or it verifies now: not a certificate failure, PHPMailer's error stands.
+- It verifies now: PHPMailer's error stands. It does not answer (or not in its TLS mode): the port rule, `smtp-port-repair.md`.
 - `pg_smtp_tls_reason()` (pure): `expired` (with the date; names too when none covers the host), `not_yet` (validity not begun: check this server's clock, #13580), `name` (the certificate's names), `issuer` (in date, right name, still failed), `unknown` (no certificate read).
 
 ## When is the other port used and stored?
@@ -20,7 +20,7 @@ module: smtp_tls
 - A Site Log line says which port failed and why; the test screen shows the same sentence as a notice, and the port box drawn after it shows the new port (`pg_smtp_tls_stored_port()`). The next send connects straight to it: no probe.
 - In the same request too: `pg_smtp_tls_moved_port()` sends a batch's later messages (campaign job, mail queue) to the new port.
 - A queued mailbox message keeps its own copy of the port and may probe once more; the box is already stored.
-- Neither verifies: the send fails with `pg_smtp_tls_failed_sentence()` (what is wrong, that the other port did not verify either, that it could not be reached, e.g. outbound 465 blocked, or that it answered without TLS; what to do: renew, the right host name, or update the CA bundle for an unknown issuer), never the raw OpenSSL text. Nothing is stored.
+- Neither verifies: the send fails with `pg_smtp_tls_failed_sentence()` (what is wrong, that the other port did not verify, was not reached or offered no TLS; what to do: renew, the right host name, or update the CA bundle), never the raw OpenSSL text. Nothing is stored.
 - A port that verifies is never probed or touched.
 
 ## What is the error's detail line now?

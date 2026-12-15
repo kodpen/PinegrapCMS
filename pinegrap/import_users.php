@@ -167,6 +167,8 @@ if (!$_POST) {
         'values' => $choices['values'],
         'panels' => $permission_panels,
         'counts' => $choices['counts'],
+        // "May use assistants": on, or as a refused file's form had it.
+        'assistants' => $choices['use_assistants'],
     ));
 
     $output_hidden_role  = '';
@@ -222,7 +224,7 @@ if (!$_POST) {
                             <label for="file" class="form-label">' . lang('Select Formatted Text File to Upload') . '</label>
                             ' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'size'=>'60', 'id'=>'file', 'class'=>'form-control', 'required'=>'required')) . '
                             <div class="form-text">' . lang('The first row holds the column names: email_address (or email) is required, username is optional, and the other columns fill the contact, such as first_name, last_name and company.') . '</div>
-                            ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
+                            ' . (pg_user_permission_assistants_available() ? '<div class="form-text">' . h(lang('A use_assistants column sets "May use assistants" for each row with yes or no; an empty cell follows the switch on this screen.')) . '</div>' : '') . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                         </div>
                     </div>
 
@@ -265,7 +267,7 @@ if (!$_POST) {
                         </div>
                     </div>
 
-                    ' . pg_user_form_rights_cards($permission_ui['rows']) . '
+                    ' . pg_user_form_rights_cards($permission_ui['rows'], $permission_ui['assistants']) . '
                     ' . $output_contact_groups_card, '
                     <div class="card mb-5">
                         <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
@@ -410,6 +412,15 @@ if (!$_POST) {
 
     foreach ($unique_columns['repeated'] as $key) {
         $repeated_headings[] = $columns[$key];
+    }
+
+    // "May use assistants" is read for each row and is no contact field.
+    $use_assistants_key = array_search('use_assistants', $column_names, true);
+
+    if ($use_assistants_key !== false) {
+        unset($column_names[$use_assistants_key]);
+    } else {
+        $use_assistants_key = null;
     }
 
     foreach ($column_names as $key => $value) {
@@ -737,6 +748,17 @@ if (!$_POST) {
         $sql_packing_column = pg_user_packing_sql('columns');
         $sql_packing_value = pg_user_packing_sql('values');
 
+        // "May use assistants": the row's cell, an empty one as the form's
+        // switch (on unless switched off there).
+        $sql_assistants_column = '';
+        $sql_assistants_value = '';
+
+        if (pg_user_permission_assistants_available()) {
+            $form_assistants = pg_user_permission_assistants_posted($_POST);
+            $sql_assistants_column = 'use_assistants,';
+            $sql_assistants_value = "'" . pg_user_import_use_assistants($import_cell($user_to_be_imported, $use_assistants_key), $form_assistants !== 0) . "',";
+        }
+
         // insert row into user table
         $query =
             "INSERT INTO user (
@@ -764,6 +786,7 @@ if (!$_POST) {
                 manage_erp_settings,
                 $sql_erp_readonly_column
                 $sql_packing_column
+                $sql_assistants_column
                 $sql_ws_columns
                 user_set_offline_payment,
                 user_publish_calendar_events,
@@ -798,6 +821,7 @@ if (!$_POST) {
                 '" . e($_POST['manage_erp_settings'] ?? '') . "',
                 $sql_erp_readonly_value
                 $sql_packing_value
+                $sql_assistants_value
                 $sql_ws_values
                 '" . escape($_POST['set_offline_payment'] ?? '') . "',
                 '" . escape($_POST['publish_calendar_events'] ?? '') . "',
@@ -1128,6 +1152,11 @@ function convert_column_name($column_name)
     $column_name = str_replace('_', '', $column_name);
     // remove dashes from column name
     $column_name = str_replace('-', '', $column_name);
+
+    // "May use assistants", a column of the user row, once it is there.
+    if (pg_user_import_assistants_heading($column_name)) {
+        return pg_user_permission_assistants_available() ? 'use_assistants' : false;
+    }
 
     switch ($column_name) {
         case 'emailaddress':

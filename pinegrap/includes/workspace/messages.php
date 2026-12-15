@@ -1173,7 +1173,8 @@ function ws_message_send($viewer, $channel, $body, $options = array())
  * @return array claude, agent, ai: whether a request was queued for each;
  *               agents: the registry agents woken (agent:<id>, model:<id>),
  *               the followed one included; models: a model agent among
- *               them, carried on as ai is
+ *               them, carried on as ai is; off, only while the writer may
+ *               not use the assistants: ws_assistants_off_line()
  */
 function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip = array())
 {
@@ -1184,6 +1185,22 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
     // name written; a name of another one asks nobody (assistant_talk_ask.php).
     if (function_exists('ws_talk_ask') && ws_channel_is_assistant_talk($channel)) {
         return ws_talk_ask($viewer, $channel, $message_id, $body, $skip);
+    }
+
+    // "May use assistants" switched off for the writer
+    // (ws_user_may_use_assistants()): Claude and Pinegrap AI are neither
+    // asked nor followed in a discussion and no request is queued. The
+    // message stays as written; the answer carries, under off, the line only
+    // the writer sees naming the assistants it named.
+    $off = '';
+
+    if (((int) ($viewer['id'] ?? 0) > 0) && !ws_user_may_use_assistants($viewer)) {
+        $skip['claude'] = true;
+        $skip['ai'] = true;
+        $off = ws_assistants_off_line(array(
+            'claude' => function_exists('ws_claude_asked') && ws_claude_asked($body),
+            'ai'     => function_exists('ws_ai_asked') && ws_ai_asked($body),
+        ));
     }
 
     // A reply under an assistant's work card is the job's (a decider's while
@@ -1247,7 +1264,38 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
         ws_thread_assistant_asked($channel, $claude ? 'claude' : 'ai');
     }
 
-    return array('claude' => $claude, 'agent' => ($agent === true), 'ai' => $ai, 'agents' => $woken, 'models' => $models);
+    $asked = array('claude' => $claude, 'agent' => ($agent === true), 'ai' => $ai, 'agents' => $woken, 'models' => $models);
+
+    return ($off !== '') ? $asked + array('off' => $off) : $asked;
+}
+
+/**
+ * The line only the writer sees under a message that named an assistant
+ * while "May use assistants" is off for them: the assistants it named, by
+ * name; '' when it named none. Pure.
+ *
+ * @param array $named claude, ai: whether the message named each
+ * @return string
+ */
+function ws_assistants_off_line($named)
+{
+    $names = array();
+
+    foreach (array('claude' => 'Claude', 'ai' => 'Pinegrap AI') as $key => $name) {
+        if (!empty($named[$key])) {
+            $names[] = $name;
+        }
+    }
+
+    if (empty($names)) {
+        return '';
+    }
+
+    if (count($names) === 1) {
+        return lang(array('string' => 'Assistants are switched off for your account, so {var:1} was not asked.', 'vars' => $names[0]));
+    }
+
+    return lang(array('string' => 'Assistants are switched off for your account, so {var:1} and {var:2} were not asked.', 'vars' => $names));
 }
 
 /**
@@ -2306,6 +2354,21 @@ function ws_app_mention_unread_line($labels)
     }
 
     return lang(array('string' => 'These applications cannot read this channel, so they were not told about your message: {var:1}', 'vars' => implode(', ', $labels)));
+}
+
+/**
+ * The line a send's or an edit's answer carries for its writer alone: the
+ * applications that may not read the channel (ws_app_mention_unread_line())
+ * and the assistants not asked while "May use assistants" is off
+ * (ws_message_ask_assistants()'s off), one after the other. Pure.
+ *
+ * @param string[] $labels ws_message_send()'s apps_unread
+ * @param array    $asked  ws_message_ask_assistants()
+ * @return string
+ */
+function ws_message_writer_notice($labels, $asked)
+{
+    return trim(ws_app_mention_unread_line($labels) . ' ' . (is_array($asked) ? (string) ($asked['off'] ?? '') : ''));
 }
 
 /**
@@ -3404,6 +3467,9 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 
     foreach ($out as $index => $message) {
         $out[$index]['channel'] = $channels[$message['channel_id']]['name'] ?? '';
+        // A line of the person's own talk with an assistant is drawn under
+        // "Assistants" (assistant_talk_side.php).
+        $out[$index] = ws_talk_side_search_hit($out[$index], $channels[$message['channel_id']] ?? null);
     }
 
     return $out;

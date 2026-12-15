@@ -25,7 +25,7 @@ if (!defined('PG_DASHBOARD_V2')) {
  * At most this many goals, pins and note characters.
  */
 if (!defined('PG_DASHBOARD_V2_MAX_GOALS')) {
-    define('PG_DASHBOARD_V2_MAX_GOALS', 3);
+    define('PG_DASHBOARD_V2_MAX_GOALS', 12);
 }
 
 if (!defined('PG_DASHBOARD_V2_MAX_PINS')) {
@@ -37,7 +37,18 @@ if (!defined('PG_DASHBOARD_V2_MAX_NOTES')) {
 }
 
 /**
- * What a goal may count over its week or month: the "since your last
+ * The spans a goal may run over, shortest first. A goal stored with any
+ * other span runs over a month.
+ *
+ * @return string[]
+ */
+function pg_dashboard_v2_goal_spans()
+{
+    return array('day', 'week', 'month', 'quarter', 'year');
+}
+
+/**
+ * What a goal may count over its span: the "since your last
  * sign-in" chips' counts (pg_dashboard_v2_chip_count()) that make sense as
  * a goal, and the revenue of completed orders.
  *
@@ -99,9 +110,10 @@ function pg_dashboard_v2_line_clean($text, $most)
 }
 
 /**
- * Goals sent by the card, cleaned: at most three, each with a name, a
- * metric the person may count, a whole target above zero and a span of a
- * week or a month. A goal missing any of them is dropped. Pure.
+ * Goals sent by the card, cleaned: at most twelve, in the order sent, each
+ * with a name, a metric the person may count, a whole target above zero and
+ * a span of pg_dashboard_v2_goal_spans() (an unknown one is a month). A
+ * goal missing any of them is dropped. Pure.
  *
  * @param mixed    $goals
  * @param string[] $metrics the metric keys the person may count
@@ -129,7 +141,7 @@ function pg_dashboard_v2_goals_clean($goals, $metrics)
             'name'   => $name,
             'metric' => $metric,
             'target' => $target,
-            'span'   => (($goal['span'] ?? '') === 'week') ? 'week' : 'month',
+            'span'   => in_array($goal['span'] ?? '', pg_dashboard_v2_goal_spans(), true) ? $goal['span'] : 'month',
         );
 
         if (count($out) >= PG_DASHBOARD_V2_MAX_GOALS) {
@@ -390,24 +402,35 @@ function pg_dashboard_v2_notes_move_stored($user, $viewer)
 }
 
 /**
- * When a goal's span began and ends: Monday 00:00 to the next Monday, or
- * the first of the month to the first of the next, in the site's time.
+ * When a goal's span began and ends, in the site's time: today from 00:00,
+ * the week from Monday 00:00, the month, the quarter (January, April, July,
+ * October) or the year from its first day; each to the start of the next.
  * Pure.
  *
- * @param string $span week or month
+ * @param string $span a key of pg_dashboard_v2_goal_spans()
  * @param int    $now  unix time
  * @return array start, end (unix times)
  */
 function pg_dashboard_v2_goal_span($span, $now)
 {
-    if ($span === 'week') {
-        $start = strtotime('monday this week', $now);
-        return array('start' => $start, 'end' => strtotime('+1 week', $start));
+    $year = (int) date('Y', $now);
+    $month = (int) date('n', $now);
+
+    switch ($span) {
+        case 'day':
+            $start = mktime(0, 0, 0, $month, (int) date('j', $now), $year);
+            return array('start' => $start, 'end' => mktime(0, 0, 0, $month, (int) date('j', $now) + 1, $year));
+        case 'week':
+            $start = strtotime('monday this week', $now);
+            return array('start' => $start, 'end' => strtotime('+1 week', $start));
+        case 'quarter':
+            $first = (int) (floor(($month - 1) / 3) * 3) + 1;
+            return array('start' => mktime(0, 0, 0, $first, 1, $year), 'end' => mktime(0, 0, 0, $first + 3, 1, $year));
+        case 'year':
+            return array('start' => mktime(0, 0, 0, 1, 1, $year), 'end' => mktime(0, 0, 0, 1, 1, $year + 1));
     }
 
-    $start = strtotime(date('Y-m-01', $now));
-
-    return array('start' => $start, 'end' => strtotime('+1 month', $start));
+    return array('start' => mktime(0, 0, 0, $month, 1, $year), 'end' => mktime(0, 0, 0, $month + 1, 1, $year));
 }
 
 /**

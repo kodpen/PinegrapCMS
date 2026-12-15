@@ -2950,9 +2950,10 @@ function ws_handle_action($action, $request)
                 ws_flow_mention_after_send($viewer, $channel, $result['message_id'], $body);
             }
 
-            // Applications it mentions that may not read the channel: a line
-            // for the writer alone (ws_message_tell_apps()).
-            return ws_action_ok(array('message_id' => $result['message_id'], 'claude' => $asked['claude'], 'ai' => $asked['ai'] || !empty($asked['models']), 'agent' => $asked['agent'], 'notice' => ws_app_mention_unread_line($result['apps_unread'] ?? array()),
+            // Applications it mentions that may not read the channel, and
+            // assistants not asked while "May use assistants" is off: a line
+            // for the writer alone (ws_message_writer_notice()).
+            return ws_action_ok(array('message_id' => $result['message_id'], 'claude' => $asked['claude'], 'ai' => $asked['ai'] || !empty($asked['models']), 'agent' => $asked['agent'], 'notice' => ws_message_writer_notice($result['apps_unread'] ?? array(), $asked),
                 'memory_ask' => $held ? ws_talk_memory_cards($held, $channel, $result['message_id']) : array()));
 
         case 'ws_edit':
@@ -2980,7 +2981,7 @@ function ws_handle_action($action, $request)
 
             $payload = ws_message_payloads($viewer, array($edited));
 
-            return ws_action_ok(array('message' => $payload[0], 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent']), 'notice' => ws_app_mention_unread_line($result['apps_unread'] ?? array())));
+            return ws_action_ok(array('message' => $payload[0], 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent']), 'notice' => ws_message_writer_notice($result['apps_unread'] ?? array(), $asked)));
 
         // The writer's edit box of a message that asked an agent is open,
         // or they typed (beat), or they closed it unsaved (release): the
@@ -4227,6 +4228,8 @@ function ws_handle_action($action, $request)
             $result = ws_message_send_file_bytes($viewer, $channel, $body, $file['name'], $file['binary'], array(
                 'parent_id' => $parent_id,
                 'file_group' => $asked_group,
+                // A talk's file: where it was sent from, as for a line (ws_send).
+                'asked_place' => ws_channel_is_assistant_talk($channel) ? ws_talk_place_for($viewer, $request) : '',
                 'voice'     => array(
                     'duration_ms' => $request['voice_duration_ms'] ?? 0,
                     'peaks'       => $request['voice_peaks'] ?? '',

@@ -115,6 +115,9 @@ function workspace_mail_room_hidden_test_readers()
 		// second of two made at once, by its id.
 		'includes/workspace/assistant_talk.php::ws_talk_ids'               => array('talk'),
 		'includes/workspace/assistant_talk.php::ws_talk_open'              => array('id'),
+		// The Workspace list's group "Assistants": the person's own talks,
+		// by the kind.
+		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
 		// The questions of a talk answered one after the other, and the
 		// requests asked in one, by the kind.
 		'includes/workspace/assistant_talk_ask.php::ws_talk_queue_free_sql' => array('talk'),

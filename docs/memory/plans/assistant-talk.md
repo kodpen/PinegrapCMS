@@ -12,7 +12,7 @@ priority: 6
 ## Where is each step written?
 - `assistant-talk-rules.md`: what every step keeps. Read it first.
 - `assistant-talk-store.md` (AT1), `assistant-talk-asking.md` (AT2), `assistant-talk-memory.md` (AT3), `assistant-talk-panel.md` and `assistant-talk-panel-states.md` (AT4a, AT4b), `assistant-talk-panel-context.md` (AT5), `assistant-talk-panel-cards.md` (AT6), `assistant-talk-studio.md` (AT7), `assistant-talk-workspace.md` (AT8), `assistant-talk-channel.md` (AT9), `assistant-talk-right.md` (AT10), `assistant-talk-use.md` (AT11), `assistant-talk-leftovers.md` (AT12, AT13).
-- The plan's holder marks lines `free`; a line without the word waits. `free` after a step: start it once that step has landed. AT4b, AT5 and AT6 share AT4a's files; AT8 follows AT9 (one file) and needs AT4a.
+- The plan's holder marks lines `free`; a line without the word waits. `free` after a step: start it once that step has landed. AT5 and AT6 share AT4a's files: the second to land merges; AT8 follows AT9 (one file) and needs AT4a.
 
 ## Steps (claim as `[plan:assistant-talk] AT<n> — <topic>`)
 - AT1 (M) The talk's store: the schema step, a person's talk with an assistant found or made, who reads and writes it, every list that must leave it out. No screen.
@@ -27,7 +27,7 @@ priority: 6
 
 - AT5 (M) `free` after AT4b, AT3: The panel's Context row, the ring's popover, the commands typed with `/`, New conversation.
 
-- AT6 (M) `free` after AT5: The panel's cards and picker: a proposal's card with Apply, Compare and Dismiss, link buttons in an answer, the assistant picker.
+- AT6 (M) `free` after AT4b: The panel's cards and picker: a proposal's card with Apply, Compare and Dismiss, link buttons in an answer, the assistant picker.
 
 - AT7 (M) `free` after AT3: The Studio's Assistant tab shows the one talk: place lines, folded rows, one New conversation; the memory for each page goes.
 

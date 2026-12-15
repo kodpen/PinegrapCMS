@@ -8,10 +8,12 @@
  * (number, money, date and checkbox narrow, text wide) and figures stand
  * right. The grid scrolls in its own box with the head row, the "#" column
  * and the totals rows held in view. A row opens in a form drawer, which is
- * also the New row form. A cell of a text, number, money, date, checkbox or
- * status column is changed in the grid itself
+ * also the New row form. A cell of a text, number, money, date, checkbox,
+ * status, person or record link column is changed in the grid itself
  * (assets/js/workspace_wtable_grid.js), one cell a post through the
- * screen's row_cell action. Nothing here reads the database.
+ * screen's row_cell action; a person is chosen from the team and a record
+ * link from a search, in a dropdown under the cell. Nothing here reads the
+ * database.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -78,11 +80,13 @@ function ws_wtable_grid_cell_html($shape, $html, $title, $attrs = '')
  * The field a cell turns into when it is changed in the grid, '' when the
  * cell opens the row drawer instead: formula, lookup, rollup, person, record
  * link, row link and list cells, and a text that has more than one line
- * (one line of the grid would lose its breaks). Pure.
+ * (one line of the grid would lose its breaks). A person cell opens the
+ * people picker and a record link cell the record search. Pure.
  *
  * @param array $column type, options
  * @param mixed $value  the stored cell
- * @return string text, number, money, date, datetime, checkbox, status or ''
+ * @return string text, number, money, date, datetime, checkbox, status,
+ *                person, link or ''
  */
 function ws_wtable_grid_cell_editor($column, $value = null)
 {
@@ -99,10 +103,77 @@ function ws_wtable_grid_cell_editor($column, $value = null)
         case 'money':
         case 'checkbox':
         case 'status':
+        case 'person':
+        case 'link':
             return $type;
     }
 
     return '';
+}
+
+/**
+ * The kinds a record link column's picker searches, as the kind control
+ * lists them: the column's own kinds in its order, of those the reader may
+ * tag; every record kind the reader may tag when the column names none.
+ * Pure.
+ *
+ * @param array $column type, options (kinds)
+ * @param array $types  ws_ref_types() of the reader: key => label, record
+ * @return array list of array('key', 'label')
+ */
+function ws_wtable_pick_kinds($column, $types)
+{
+    if ((string) ($column['type'] ?? '') !== 'link') {
+        return array();
+    }
+
+    $named = array_values(array_filter((array) ($column['options']['kinds'] ?? array()), 'is_string'));
+    $keys = empty($named) ? array_map('strval', array_keys((array) $types)) : $named;
+    $out = array();
+
+    foreach ($keys as $key) {
+        if (isset($types[$key]) && (($types[$key]['record'] ?? true) !== false)) {
+            $out[] = array('key' => $key, 'label' => (string) ($types[$key]['label'] ?? $key));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The record search's answer (ws_ref_search() rows) as the picker draws
+ * its rows: the value a link cell takes (kind:id), the kind, the id, the
+ * name and a detail line. A row with no kind or id is left out. Pure.
+ *
+ * @param array $items
+ * @return array list of array('value', 'kind', 'id', 'label', 'detail')
+ */
+function ws_wtable_pick_rows($items)
+{
+    $out = array();
+
+    foreach ((array) $items as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+
+        $kind = (string) ($item['type'] ?? '');
+        $id = (int) ($item['id'] ?? 0);
+
+        if (!preg_match('/^[a-z_]{1,32}$/', $kind) || ($id <= 0)) {
+            continue;
+        }
+
+        $out[] = array(
+            'value'  => $kind . ':' . $id,
+            'kind'   => $kind,
+            'id'     => $id,
+            'label'  => (string) ($item['label'] ?? ''),
+            'detail' => (string) ($item['meta'] ?? ''),
+        );
+    }
+
+    return $out;
 }
 
 /**
@@ -206,18 +277,23 @@ function ws_wtable_grid_row_cells($columns, $shapes, $row, $people, $can_write)
 
 /**
  * What the grid's script needs to turn a cell into its field: where it
- * posts, the table, each column's name, a money column's currency and a
- * status column's choices, and its texts. Pure but for lang().
+ * posts, the table, each column's name, a money column's currency, a
+ * status column's choices, a record link column's kinds
+ * (ws_wtable_pick_kinds()), the team a person column picks from, and its
+ * texts. Pure but for lang().
  *
  * @param string $url      the screen's address
  * @param int    $table_id
  * @param string $token    the form token
  * @param array  $columns  column id => column
+ * @param array  $types    ws_ref_types() of the reader
+ * @param array  $team     ws_team_members(): id, name, title
  * @return array
  */
-function ws_wtable_grid_script_config($url, $table_id, $token, $columns)
+function ws_wtable_grid_script_config($url, $table_id, $token, $columns, $types = array(), $team = array())
 {
     $out = array();
+    $person = false;
 
     foreach ($columns as $column_id => $column) {
         if (ws_wtable_grid_cell_editor($column) === '') {
@@ -238,7 +314,18 @@ function ws_wtable_grid_script_config($url, $table_id, $token, $columns)
             }
         }
 
+        if ($column['type'] === 'link') {
+            $item['kinds'] = ws_wtable_pick_kinds($column, $types);
+        }
+
+        $person = $person || ($column['type'] === 'person');
         $out[(string) (int) $column_id] = $item;
+    }
+
+    $people = array();
+
+    foreach ($person ? (array) $team : array() as $member) {
+        $people[] = array('id' => (int) $member['id'], 'name' => (string) $member['name'], 'detail' => (string) ($member['title'] ?? ''));
     }
 
     return array(
@@ -246,13 +333,20 @@ function ws_wtable_grid_script_config($url, $table_id, $token, $columns)
         'table'   => (int) $table_id,
         'token'   => (string) $token,
         'columns' => $out,
+        'people'  => $people,
         'texts'   => array(
-            'none'    => lang('(none)'),
-            'saving'  => lang('Saving…'),
-            'saved'   => lang('The cell was saved.'),
-            'error'   => lang('Something went wrong. Please try again.'),
-            'keys'    => lang('Enter saves, Escape gives it up, Tab goes to the next cell.'),
-            'date'    => ws_wtable_screen_error_text('not_date'),
+            'none'      => lang('(none)'),
+            'saving'    => lang('Saving…'),
+            'saved'     => lang('The cell was saved.'),
+            'error'     => lang('Something went wrong. Please try again.'),
+            'keys'      => lang('Enter saves, Escape gives it up, Tab goes to the next cell.'),
+            'date'      => ws_wtable_screen_error_text('not_date'),
+            'search'    => lang('Search'),
+            'searching' => lang('Searching…'),
+            'nothing'   => lang('Nothing found.'),
+            'remove'    => lang('Remove'),
+            'kind'      => lang('Kind'),
+            'pick_keys' => lang('Up and down arrows to move, Enter to choose, Escape to close. kind:id, such as contact:12, is taken as typed.'),
         ),
     );
 }
@@ -652,6 +746,126 @@ function ws_wtable_grid_style()
     }
     .ws-wt-grid tbody tr.ws-wt-drop-after > * {
         box-shadow: inset 0 -2px 0 var(--pg-link-color);
+    }
+}
+</style>';
+}
+
+/**
+ * The rules of the person and record link pickers
+ * (assets/js/workspace_wtable_grid.js), printed with the script on this
+ * screen only, in the custom layer with the look's tokens: the dropdown
+ * floats under a grid cell, or opens under the row drawer's field. Pure.
+ *
+ * @return string a <style> element
+ */
+function ws_wtable_pick_style()
+{
+    return '<style>
+@layer custom {
+    .ws-wt-pick {
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+    }
+    .ws-wt-pick.ws-wt-pick-float {
+        position: fixed;
+        z-index: 1060;
+        max-width: 28rem;
+        padding: .5rem;
+    }
+    .ws-wt-pick-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .25rem;
+    }
+    .ws-wt-pick-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        max-width: 100%;
+        border-radius: var(--pg-radius-chip);
+    }
+    .ws-wt-pick-chip-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .ws-wt-pick-search {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+    }
+    .ws-wt-pick-search > input {
+        flex: 1 1 auto;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: inherit;
+    }
+    .ws-wt-pick-list {
+        max-height: 16rem;
+        margin: 0;
+        padding: 0;
+        overflow-y: auto;
+        list-style: none;
+    }
+    .ws-wt-pick-list.is-waiting {
+        opacity: .6;
+    }
+    .ws-wt-pick-row {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        cursor: pointer;
+    }
+    .ws-wt-pick-row.ws-wt-pick-chosen {
+        font-weight: var(--pg-weight-medium, 500);
+    }
+    .ws-wt-pick-name {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .ws-wt-pick-label,
+    .ws-wt-pick-detail {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .ws-wt-pick-detail,
+    .ws-wt-pick-id,
+    .ws-wt-pick-status,
+    .ws-wt-pick-keys {
+        font-size: var(--pg-text-meta);
+        color: var(--pg-fg-3);
+    }
+    .ws-wt-pick-id {
+        font-variant-numeric: tabular-nums;
+    }
+    .ws-wt-pick-status:empty {
+        display: none;
+    }
+    .ws-wt-pick-field {
+        position: relative;
+    }
+    .ws-wt-pick-field .ws-wt-pick-results {
+        position: absolute;
+        inset-inline: 0;
+        top: 100%;
+        z-index: 5;
+        margin-top: .25rem;
+        padding: .5rem;
+    }
+    .ws-wt-pick-field:not(.is-open) .ws-wt-pick-results {
+        display: none;
+    }
+    @media (max-width: 575.98px), (hover: none) {
+        .ws-wt-pick-keys {
+            display: none;
+        }
     }
 }
 </style>';

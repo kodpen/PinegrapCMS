@@ -7,6 +7,7 @@
  *   pg_panel_assistant_panel_state  the column open or shut for the session
  *   pg_panel_assistant_talk_open    the talk as the column first draws it
  *   pg_panel_assistant_talk_send    a line into the talk
+ *   pg_panel_assistant_talk_attach  a file into the talk ("+")
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
  *
@@ -78,9 +79,11 @@ function pg_panel_assistant_panel_state($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    pg_panel_assistant_gate(true);
+    $user = pg_panel_assistant_gate(true);
 
     pg_assistant_panel_keep(!empty($request['open']));
+    // Kept for the process that writes an answer too: it cannot read the session.
+    pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
 
     respond(array('status' => 'success', 'data' => array('open' => pg_assistant_panel_is_open())));
 }
@@ -97,6 +100,13 @@ function pg_panel_assistant_talk_send($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_send(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_attach($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_attach(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_sync($request, $action)

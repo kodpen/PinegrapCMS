@@ -250,3 +250,53 @@ function test_smtp_tls_failed_sentence_sibling_answered_without_tls()
 	pg_assert_contains("'connected' => true", $source);
 	pg_assert_contains("(\$tried !== null) && \$tried['reached'], (\$tried !== null) && \$tried['connected'])", $source);
 }
+
+function test_smtp_tls_port_failure_which_failures_count()
+{
+	$en = array(
+		'connect_host'        => 'SMTP Error: Could not connect to SMTP host.',
+		'smtp_connect_failed' => 'SMTP connect() failed.',
+		'authenticate'        => 'SMTP Error: Could not authenticate.',
+		'recipients_failed'   => 'SMTP Error: The following recipients failed: ',
+		'data_not_accepted'   => 'SMTP Error: data not accepted.',
+		'from_failed'         => 'The following From address failed: ',
+	);
+
+	// The connection itself failed: cannot connect, timed out, refused, or the
+	// port does not speak its TLS mode (no greeting, no STARTTLS).
+	pg_assert_true(pg_smtp_tls_port_failure('SMTP Error: Could not connect to SMTP host. Failed to connect to server', $en), 'cannot connect');
+	pg_assert_true(pg_smtp_tls_port_failure('SMTP connect() failed. https://github.com/PHPMailer/PHPMailer/wiki/Troubleshooting', $en));
+	pg_assert_true(pg_smtp_tls_port_failure('Connection failed. Error #2: stream_socket_client(): Unable to connect to mail.shop.test:587 (Connection timed out)', array()), 'timed out');
+	pg_assert_true(pg_smtp_tls_port_failure('Connection failed. Error #2: Connection refused', array()), 'refused');
+	pg_assert_true(pg_smtp_tls_port_failure('Network is unreachable', array()));
+	pg_assert_true(pg_smtp_tls_port_failure('SMTP Hatası: SMTP sunucusuna bağlanılamadı.', array('connect_host' => 'SMTP Hatası: SMTP sunucusuna bağlanılamadı.')), 'in the language PHPMailer speaks');
+	pg_assert_true(pg_smtp_tls_port_failure('SMTP Error: Could not connect to SMTP host.', array()), 'the English text without translations');
+
+	// A refused sign-in or a refused message is no port failure.
+	pg_assert_false(pg_smtp_tls_port_failure('SMTP Error: Could not authenticate.', $en), 'sign-in');
+	pg_assert_false(pg_smtp_tls_port_failure('SMTP Error: The following recipients failed: a@shop.test: 550 No such user', $en), 'refused recipient');
+	pg_assert_false(pg_smtp_tls_port_failure('SMTP Error: data not accepted. SMTP server error: DATA END command failed', $en), 'refused message');
+	pg_assert_false(pg_smtp_tls_port_failure('The following From address failed: a@shop.test : MAIL FROM command failed', $en), 'refused sender');
+	pg_assert_false(pg_smtp_tls_port_failure('SMTP Hatası: Oturum açılamadı. Connection timed out', array('authenticate' => 'SMTP Hatası: Oturum açılamadı.')), 'a translated sign-in failure wins');
+	pg_assert_false(pg_smtp_tls_port_failure('', $en));
+
+	// No probe for a refused sign-in, even on a port with a sibling.
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->Host = 'mail.shop.test';
+	$mail->Port = 465;
+	pg_assert_same(null, pg_smtp_tls_repair($mail, 'system', 0, 'SMTP Error: Could not authenticate.', ''));
+}
+
+function test_smtp_tls_unanswered_sentences()
+{
+	pg_assert_same('Port 587 of mail.shop.test did not answer. Port 465 verified, so the site now sends through port 465.',
+		pg_smtp_tls_unanswered_repaired_sentence('mail.shop.test', 587, 465));
+
+	$sentence = pg_smtp_tls_unanswered_sentence('mail.shop.test', 587, 465, false);
+	pg_assert_same('The mail server mail.shop.test did not answer on port 587 or on port 465. Outgoing mail ports may be closed on this server; ask the hosting provider to open them.', $sentence, 'both tried');
+
+	$sentence = pg_smtp_tls_unanswered_sentence('mail.shop.test', 465, 587, true);
+	pg_assert_contains('did not answer on port 465.', $sentence);
+	pg_assert_contains('Port 587 answered, but its connection could not be verified.', $sentence, 'the sibling answered without verifying');
+	pg_assert_false(strpos($sentence, 'may be closed') !== false, 'a port that answered is not closed');
+}

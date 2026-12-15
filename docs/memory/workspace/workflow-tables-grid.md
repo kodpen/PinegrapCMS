@@ -4,8 +4,8 @@ description: A Data table's cells changed in the grid (workspace_wtables.php?id=
 ---
 
 ## Which cells change in the grid?
-- For a person who may write the table, a cell of a text, number, money, date (with or without time), checkbox or status column: `ws_wtable_grid_cell_editor()` marks its `td` with `data-ws-wt-edit` (the field) and `data-ws-wt-value` (the drawer's form value, `ws_wtable_screen_cell_to_form()`).
-- A text holding a line break, and formula, lookup, rollup, person, record link, row link and list cells open the row drawer instead: one line of the grid would lose a break, and those fields need a picker or are worked out.
+- For a person who may write the table, a cell of a text, number, money, date (with or without time), checkbox, status, person or record link column (the last two a search dropdown, `workflow-tables-pickers.md`): `ws_wtable_grid_cell_editor()` marks its `td` with `data-ws-wt-edit` (the field) and `data-ws-wt-value` (the drawer's form value, `ws_wtable_screen_cell_to_form()`).
+- A text holding a line break, and formula, lookup, rollup, row link and list cells open the row drawer instead: one line of the grid would lose a break, and those fields are worked out or take a list.
 - Every cell of a writer's row carries `data-ws-wt-col` and `tabindex="-1"`; the row carries `data-ws-wt-row` and `data-ws-wt-revision`. A reader's grid has none of them (`ws_wtable_grid_row_cells()`).
 
 ## How is a cell opened and saved?
@@ -28,6 +28,6 @@ description: A Data table's cells changed in the grid (workspace_wtables.php?id=
 - Save and Delete of the row drawer, Delete of a row's "⋯" menu, and a column's Move left/right and Delete from its head post `wt_back`, the page's query (conditions, sort, totals switch, `from` or `after`/`after_id`); `ws_wtable_grid_back_qs()` reads it again and the screen goes back to that page (PR #12362). Before, they went to the first page with no filter. A row move carried its page already.
 
 ## Where is it?
-- `assets/js/workspace_wtable_grid.js`, its own bundle `workspace_wtable_grid.min.js`, printed with its settings (`ws_wtable_grid_script_config()`, `#ws-wt-grid-config`) on a writer's table view only; the row click left the screen's inline script for it.
+- `assets/js/workspace_wtable_grid.js`, its own bundle `workspace_wtable_grid.min.js`, printed with its settings (`ws_wtable_grid_script_config()`, `#ws-wt-grid-config`) for a writer of a table with columns.
 - The totals rows are not worked out again after a cell is saved: they follow on the next page load.
 - Tests: `tests/workspace_wtable_grid_test.php` (the PHP parts) and `tests/workspace_wtable_grid_js_test.php` (sameValue, step, incomplete in Node).

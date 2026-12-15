@@ -842,6 +842,31 @@ function pg_dashboard_v2_ai_on_data($parts)
     return $data;
 }
 
+/**
+ * The card of a person whose "May use assistants" is off: the digest and
+ * what waits stay; no field asks (no talk field, no job box, no "Ask about it"),
+ * and the job box's place holds the note. Pure.
+ *
+ * @param array  $data pg_dashboard_v2_ai_on_data() or _off_data()
+ * @param string $note ws_assistants_off_note()
+ * @return array
+ */
+function pg_dashboard_v2_ai_switched_off($data, $note)
+{
+    unset($data['talk']);
+
+    if (!empty($data['connected'])) {
+        $data['job'] = null;
+        $data['no_job'] = (string) $note;
+    }
+
+    if (isset($data['digest']) && is_array($data['digest']) && array_key_exists('ask', $data['digest'])) {
+        $data['digest']['ask'] = null;
+    }
+
+    return $data;
+}
+
 function pg_dashboard_v2_card_ai($user, $period, $compare)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
@@ -853,6 +878,9 @@ function pg_dashboard_v2_card_ai($user, $period, $compare)
     $viewer = ws_viewer($user);
     $ready = ws_claude_schema_ready() && ws_claude_ready();
     $settings = !empty($viewer['settings']);
+    // "May use assistants" (ws_user_may_use_assistants()): off, the card
+    // asks nothing (pg_dashboard_v2_ai_switched_off()).
+    $may_use = ws_user_may_use_assistants($user);
     $parts = array(
         'chips'        => pg_dashboard_v2_ai_proposals($viewer),
         // Agent questions asked of the person (agent_question.php), above the proposals.
@@ -864,12 +892,15 @@ function pg_dashboard_v2_card_ai($user, $period, $compare)
     $parts['digest'] = pg_dashboard_v2_ai_digest($viewer, $parts['talk']);
 
     if (!$ready) {
-        return array('status' => 'success', 'data' => pg_dashboard_v2_ai_off_data($settings, ((int) $user['role'] < 3), $parts));
+        $data = pg_dashboard_v2_ai_off_data($settings, ((int) $user['role'] < 3), $parts);
+
+        return array('status' => 'success', 'data' => $may_use ? $data : pg_dashboard_v2_ai_switched_off($data, ws_assistants_off_note()));
     }
 
-    $parts['job_channel'] = pg_dashboard_v2_ai_job_channel($viewer);
+    $parts['job_channel'] = $may_use ? pg_dashboard_v2_ai_job_channel($viewer) : null;
     $parts['tag'] = ws_claude_tag();
     $parts['settings'] = $settings;
+    $data = pg_dashboard_v2_ai_on_data($parts);
 
-    return array('status' => 'success', 'data' => pg_dashboard_v2_ai_on_data($parts));
+    return array('status' => 'success', 'data' => $may_use ? $data : pg_dashboard_v2_ai_switched_off($data, ws_assistants_off_note()));
 }

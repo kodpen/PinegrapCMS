@@ -744,7 +744,7 @@ function ws_flow_tell_of($graph)
  * Nothing is refused here; ws_flow_graph_check() says what is wrong.
  *
  * @param array|string $graph
- * @return array v, nodes, edges, notes, frames, leave (ws_flow_leave_normalize())
+ * @return array v, nodes, edges, notes, frames, leave (ws_flow_leave_normalize()), layout 'down' when top to bottom
  */
 function ws_flow_graph_normalize($graph)
 {
@@ -855,6 +855,12 @@ function ws_flow_graph_normalize($graph)
     }
 
     $out['leave'] = ws_flow_leave_normalize($graph['leave'] ?? array());
+
+    // Top to bottom (FX1) is the one other layout; left to right is kept as
+    // no key, so a graph written before the choice existed reads the same.
+    if (($graph['layout'] ?? '') === 'down') {
+        $out['layout'] = 'down';
+    }
 
     return $out;
 }
@@ -3133,7 +3139,7 @@ function ws_flow_graph_present($graph, $edit = false)
         'notes' => $graph['notes'],
         'frames' => $graph['frames'] ?? array(),
         'leave'  => $graph['leave'] ?? array(),
-    );
+    ) + ((($graph['layout'] ?? '') === 'down') ? array('layout' => 'down') : array());
 }
 
 /**
@@ -4445,6 +4451,14 @@ function ws_flow_js_strings()
         'fl_tidy_hint'        => lang('Place the boxes in columns by the order of their steps; with several boxes chosen, only those'),
         'fl_tidied'           => lang('Boxes placed again'),
         'fl_tidy_none'        => lang('The boxes are tidy already'),
+        'fl_layout'           => lang('Layout'),
+        'fl_layout_right'     => lang('Left to right'),
+        'fl_layout_down'      => lang('Top to bottom'),
+        'fl_layout_ask'       => lang('Lay the boxes out again?'),
+        'fl_layout_again'     => lang('Lay them out again'),
+        'fl_layout_keep'      => lang('Keep their places'),
+        'fl_layout_right_now' => lang('The boxes go left to right'),
+        'fl_layout_down_now'  => lang('The boxes go top to bottom'),
         'fl_map'              => lang('Map of the flow'),
         'fl_key_tab'          => lang('Tab: from box to box, in the order of the arrows'),
         'fl_key_areas'        => lang('F6, Shift+F6: the bar, the boxes to add, the canvas and the chosen box, in turn'),

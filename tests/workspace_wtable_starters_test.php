@@ -26,7 +26,7 @@ function test_workspace_wtable_starters_columns()
 {
 	$starters = ws_wtable_starters();
 
-	pg_assert_same(array('contacts', 'checklist'), array_keys($starters));
+	pg_assert_same(array('contacts', 'sales', 'checklist'), array_keys($starters));
 
 	foreach ($starters as $key => $starter) {
 		pg_assert_true(($starter['name'] !== '') && (mb_strlen($starter['name']) <= ws_wtable_limits()['name']), $key . ' name');

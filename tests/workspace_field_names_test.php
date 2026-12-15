@@ -93,7 +93,8 @@ function test_workspace_field_names_pickers_are_named_groups()
 
 	$set = workspace_field_names_test_block('box.set = function (ids)');
 
-	pg_assert_true(strpos($set, "setAttribute('aria-pressed'") !== false, 'peoplePicker().set() (a task-check suggestion) keeps aria-pressed with .active');
+	pg_assert_true(strpos($set, 'drawAll()') !== false, 'peoplePicker().set() (a task-check suggestion) draws the rows again');
+	pg_assert_true(strpos($people, "setAttribute('aria-checked'") !== false, 'a row keeps aria-checked with .active');
 
 	$color = workspace_field_names_test_block('function colorPicker(');
 

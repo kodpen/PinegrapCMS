@@ -5,10 +5,12 @@
  * Tests for the panel's Assistant column (includes/fn/assistant_panel.php,
  * includes/panel/assistant.php, includes/workspace/assistant_talk_view.php,
  * assets/js/pg_assistant_talk.js and pg_assistant_panel.js): when it is
- * drawn, the open state the header prints, each api.php action's gate, the
- * place a line carries built on the server, and the talk's lines as the
- * column draws them. Reading and writing the talk needs the database and is
- * held in source here.
+ * drawn, the open state the header prints and the stamp the answer's writer
+ * reads, each api.php action's gate, the place a line or a file carries
+ * built on the server, the talk's lines as the column draws them with the
+ * folded runs, and the bell's line of an answer that came while it was
+ * shut. Reading and writing the talk needs the database and is held in
+ * source here.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,15 +35,101 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_assistant_panel_shown_for_whom()
 {
-	pg_assert_true(pg_assistant_panel_shown(true, 1), 'the button is drawn and the person may use the assistants');
-	pg_assert_false(pg_assistant_panel_shown(true, 0), '"May use assistants" off');
-	pg_assert_false(pg_assistant_panel_shown(true, null), 'before the talk\'s schema step');
-	pg_assert_false(pg_assistant_panel_shown(false, 1), 'where the top bar draws no button');
+	$person = array('id' => 7, 'use_assistants' => 1);
 
-	// The right comes off the row validate_user() read: no query on a screen load.
-	$user = pg_test_function_source('validate_user');
-	pg_assert_contains("'use_assistants' => ((is_array(\$row) && array_key_exists('use_assistants', \$row)) ? (int) \$row['use_assistants'] : null)", $user, 'the user row carries it');
-	pg_assert_false(strpos(pg_test_function_source('output_header'), 'ws_user_may_use_assistants(') !== false, 'the header asks no query for it');
+	// Before the talk's schema step (no database here: ws_talk_ready() is
+	// false) the column stays hidden, whatever the row says.
+	pg_assert_false(ws_talk_ready(), 'no talk before the migration');
+	pg_assert_false(pg_assistant_panel_shown(true, $person), 'before the talk\'s schema step');
+	pg_assert_false(pg_assistant_panel_shown(false, $person), 'where the top bar draws no button');
+	pg_assert_false(pg_assistant_panel_shown(true, null), 'nobody signed in');
+
+	// The right is the one answer every place asks, and asked only once
+	// the step has run.
+	$shown = pg_test_function_source('pg_assistant_panel_shown');
+	pg_assert_contains('$button && is_array($user) && ws_talk_ready() && ws_user_may_use_assistants($user);', $shown, 'the button, the schema step, then "May use assistants" off the row');
+	pg_assert_contains('pg_assistant_panel_shown(true, $user)', pg_test_function_source('output_header'), 'asked before the button\'s own question');
+	pg_assert_false(strpos(pg_test_function_source('output_header'), 'ws_user_may_use_assistants(') !== false, 'the header asks it only through the gate');
+}
+
+function test_assistant_panel_right_costs_no_query_on_a_screen()
+{
+	// The row validate_user() loaded carries use_assistants: the answer
+	// comes off it. No database here, so a query would answer "everybody
+	// may" (the column unknown); the row's 0 must win.
+	$id = 990000007;
+	pg_assert_false(ws_user_may_use_assistants(array('id' => $id, 'use_assistants' => 0)), 'switched off, read off the row');
+
+	// Kept: the top bar's own question by the id (pg_panel_ask_shown())
+	// finds the answer and asks nothing.
+	pg_assert_false(ws_user_may_use_assistants($id), 'the id alone gets the kept answer, not a query');
+	pg_assert_contains('ws_user_may_use_assistants((int) $rights[\'id\'])', pg_test_function_source('pg_panel_ask_shown'), 'the button asks by the id after the gate has kept the row\'s answer');
+
+	// The header's user row carries it.
+	pg_assert_contains("'use_assistants' => ((is_array(\$row) && array_key_exists('use_assistants', \$row)) ? (int) \$row['use_assistants'] : null)", pg_test_function_source('validate_user'), 'validate_user() reads it with the row');
+}
+
+function test_assistant_panel_open_stamp_for_the_answer_writer()
+{
+	$now = 1800000000;
+
+	pg_assert_true(pg_assistant_panel_fresh($now, $now), 'just written');
+	pg_assert_true(pg_assistant_panel_fresh($now - PG_ASSISTANT_PANEL_OPEN_TTL, $now), 'refreshed within the time');
+	pg_assert_false(pg_assistant_panel_fresh($now - PG_ASSISTANT_PANEL_OPEN_TTL - 1, $now), 'not refreshed lately: shut');
+	pg_assert_false(pg_assistant_panel_fresh(0, $now), 'never written: shut');
+	pg_assert_false(pg_assistant_panel_fresh($now + 600, $now), 'a stamp from the future is not trusted');
+	pg_assert_true(PG_ASSISTANT_PANEL_OPEN_TTL >= 20, 'longer than the slowest reading of a running request (10 s)');
+
+	pg_assert_same('', pg_assistant_panel_store(0), 'nobody');
+	pg_assert_same(PG_FUNCTIONS_DIR . '/data/temp/assistant_open_42', pg_assistant_panel_store(42), 'one file a person in data/temp: no table or column');
+
+	// Written open and shut, read back with no query.
+	if (is_dir(PG_FUNCTIONS_DIR . '/data/temp') && is_writable(PG_FUNCTIONS_DIR . '/data/temp')) {
+		$id = 990000001;
+		pg_assistant_panel_mark($id, true);
+		pg_assert_true(pg_assistant_panel_open_for($id), 'marked open');
+		pg_assistant_panel_mark($id, false);
+		pg_assert_false(pg_assistant_panel_open_for($id), 'marked shut');
+		pg_assert_false(is_file(pg_assistant_panel_store($id)), 'shut takes the stamp away');
+	}
+
+	// assistant_panel_state writes it beside the session; every reading of
+	// an open column refreshes it.
+	pg_assert_contains('pg_assistant_panel_mark((int) $user[\'id\'], !empty($request[\'open\']));', file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php'));
+	foreach (array('pg_assistant_talk_open', 'pg_assistant_talk_send', 'pg_assistant_talk_attach', 'pg_assistant_talk_sync') as $function) {
+		pg_assert_contains('pg_assistant_panel_mark((int) $viewer[\'id\'], true);', pg_test_function_source($function), $function . ' refreshes it');
+	}
+	pg_assert_contains("if (pg_assistant_panel_place(\$request['place'] ?? '') === 'panel') {\n        pg_assistant_panel_mark(", pg_test_function_source('pg_assistant_talk_send'), 'the dashboard card\'s line does not: the card opens the column itself');
+}
+
+function test_assistant_panel_answer_rings_the_bell_only_while_shut()
+{
+	pg_assert_true(ws_talk_answer_rings(5, 5, false), 'shut: the bell\'s line');
+	pg_assert_false(ws_talk_answer_rings(5, 5, true), 'open: no inbox line, bell or push');
+	pg_assert_false(ws_talk_answer_rings(6, 5, false), 'only the talk\'s own person');
+	pg_assert_false(ws_talk_answer_rings(0, 0, false), 'nobody asked');
+
+	// Raised once: one unread line for the talk, as ws_notify() keeps one.
+	$notice = pg_test_function_source('ws_talk_answer_notice');
+	pg_assert_contains("ws_notify((int) \$asker_id, 'agent_answer', array('channel_id' => (int) \$channel['id'], 'message_id' => 0, 'actor_id' => 0));", $notice);
+	pg_assert_contains('pg_assistant_panel_open_for($asker_id)', $notice, 'read from the stamp, never the session');
+	pg_assert_contains("ws_talk_answer_notice((int) (\$row['requested_by'] ?? 0), \$channel);", pg_test_function_source('ws_talk_answer_send'), 'every answer written into a talk');
+
+	// Its words: who answered, the place "Assistant", the column opened.
+	$place = ws_inbox_place(array('kind' => 'assistant', 'name' => ''), null);
+	pg_assert_same('Assistant', $place['name']);
+	pg_assert_same(array('title' => 'Pinegrap AI answered you', 'place' => 'Assistant'), ws_bell_title('agent_answer', 'Pinegrap AI', $place));
+
+	$line = ws_talk_inbox_describe(array('id' => 3, 'kind' => 'assistant', 'assistant' => 'claude'), 'Assistant', '/pinegrap/');
+	pg_assert_same('Claude answered you in Assistant', $line['title']);
+	pg_assert_same('', $line['body'], 'no word of the answer');
+	pg_assert_same('/pinegrap/welcome.php#assistant', $line['url'], 'opens the column');
+	pg_assert_same('Claude', $line['who']);
+	pg_assert_contains('ws_talk_inbox_describe($channel, $channel_name, $base)', pg_test_function_source('ws_inbox_describe'));
+
+	// Reading the talk in the column reads the line.
+	pg_assert_contains('ws_channel_mark_read((int) $talk[\'id\'], (int) $viewer[\'id\'], $newest);', pg_test_function_source('pg_assistant_talk_open'));
+	pg_assert_contains('window.location.hash !== "#assistant"', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js'));
 }
 
 function test_assistant_panel_header_prints_the_state()
@@ -79,6 +167,7 @@ function test_assistant_panel_actions_gate()
 		'assistant_panel_state' => array('pg_panel_assistant_panel_state', false),
 		'assistant_talk_open'   => array('pg_panel_assistant_talk_open', false),
 		'assistant_talk_send'   => array('pg_panel_assistant_talk_send', true),
+		'assistant_talk_attach' => array('pg_panel_assistant_talk_attach', true),
 		'assistant_talk_sync'   => array('pg_panel_assistant_talk_sync', false),
 		'assistant_talk_stop'   => array('pg_panel_assistant_talk_stop', true),
 	);
@@ -94,7 +183,7 @@ function test_assistant_panel_actions_gate()
 	}
 	require_once(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php');
 
-	foreach (array('pg_panel_assistant_panel_state', 'pg_panel_assistant_talk_open', 'pg_panel_assistant_talk_send', 'pg_panel_assistant_talk_sync', 'pg_panel_assistant_talk_stop') as $handler) {
+	foreach (array('pg_panel_assistant_panel_state', 'pg_panel_assistant_talk_open', 'pg_panel_assistant_talk_send', 'pg_panel_assistant_talk_attach', 'pg_panel_assistant_talk_sync', 'pg_panel_assistant_talk_stop') as $handler) {
 		$body = pg_test_function_source($handler);
 		pg_assert_true(strpos($body, 'pg_panel_assistant_session();') < strpos($body, 'validate_token();'), $handler . ': the session, then the token');
 		pg_assert_true(strpos($body, 'validate_token();') < strpos($body, 'pg_panel_assistant_gate('), $handler . ': the token before anything is read');
@@ -120,6 +209,7 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_contains("'place'        => pg_assistant_panel_place(\$request['place'] ?? ''),", $send, 'the place\'s origin is the server\'s');
 	pg_assert_same('panel', pg_assistant_panel_place('panel:view_orders.php'), 'a text the browser sends is no place: the panel');
 	pg_assert_same('dashboard', pg_assistant_panel_place('dashboard'), 'the dashboard\'s card names its own');
+	pg_assert_same('workspace', pg_assistant_panel_place('workspace'), 'the Workspace\'s talk names its own');
 	pg_assert_false(strpos($send, 'asked_place') !== false, 'no tag from the browser');
 
 	// ws_send builds the tag from the parts, and keeps only what it knows.
@@ -129,6 +219,14 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_same('panel', ws_talk_place_tag('panel', 'evil.php', null, $screens), 'a screen the server does not know is left out');
 	pg_assert_true(isset(ws_talk_place_screens()['view_orders.php']), 'the Orders list is a known screen');
 	pg_assert_same('Orders', ws_talk_place_words(ws_talk_place_parse('panel:view_orders.php'), lang((string) ws_talk_place_screens()['view_orders.php']), '', ''), 'its place line reads Orders');
+
+	// "+": the file goes as the Workspace sends one, with the place built
+	// the same way.
+	$attach = pg_test_function_source('pg_assistant_talk_attach');
+	pg_assert_contains("ws_handle_action('ws_attach', array(", $attach, 'the Workspace\'s upload');
+	pg_assert_contains("'place'        => 'panel',", $attach);
+	pg_assert_false(strpos($attach, 'asked_place') !== false, 'no tag from the browser');
+	pg_assert_same(2, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',"), 'a line and a file');
 }
 
 function test_assistant_panel_pick_and_assistants()
@@ -154,7 +252,9 @@ function test_assistant_panel_talk_lines()
 	pg_assert_same(ws_day_label('2026-12-01'), ws_talk_day_label(mktime(9, 0, 0, 12, 1, 2026), $now));
 
 	$line = ws_talk_line(array('id' => 9, 'mine' => true, 'kind' => 'message', 'html' => '<p>Hi</p>', 'time' => '11:00', 'timestamp' => $now - 3600), 'Orders', $now);
-	pg_assert_same(array('id' => 9, 'mine' => true, 'quiet' => false, 'html' => '<p>Hi</p>', 'time' => '11:00', 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Orders'), $line);
+	pg_assert_same(array('id' => 9, 'mine' => true, 'quiet' => false, 'html' => '<p>Hi</p>', 'time' => '11:00', 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Orders', 'origin' => ''), $line);
+	pg_assert_same('studio', ws_talk_line(array('id' => 11, 'html' => 'x', 'timestamp' => $now), 'Studio · Home page', $now, 'studio')['origin'], 'where it was asked, for the fold');
+	pg_assert_contains("ws_talk_place_parse(\$tag)", pg_test_function_source('ws_talk_view_lines'));
 	pg_assert_true(ws_talk_line(array('id' => 10, 'kind' => 'system', 'html' => 'x', 'timestamp' => $now), '', $now)['quiet'], 'a refusal is a quiet line');
 }
 
@@ -181,4 +281,71 @@ function test_assistant_panel_script()
 	// The talk is a log; a new answer is said once.
 	pg_assert_contains('log.setAttribute("role", "log");', $talk);
 	pg_assert_contains('say.setAttribute("aria-live", "polite");', $talk);
+}
+
+function test_assistant_panel_folds_lines_asked_elsewhere()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+
+	pg_assert_contains('here: "panel"', $panel, 'the panel is the column\'s own place');
+	pg_assert_contains('button.setAttribute("aria-expanded"', $talk, 'the fold says whether it is open');
+	pg_assert_contains('" · " + ((n === 1) ? words.fold_one : String(words.fold || "").replace("{n}", n))', $talk, '"Studio · Home page · 6 lines"');
+
+	$words = pg_assistant_panel_words();
+	pg_assert_same('1 line', $words['fold_one']);
+	pg_assert_same('{n} lines', $words['fold']);
+	pg_assert_same('Add a file', $words['add_file']);
+
+	// "+" sends the file as a form part with the next line.
+	pg_assert_contains('form.append("file", file, file.name);', $talk);
+	pg_assert_contains('action: file ? "assistant_talk_attach" : "assistant_talk_send"', $talk);
+
+	$node = function_exists('exec') ? 0 : 1;
+	$version = array();
+
+	if ($node === 0) {
+		@exec('node --version 2>&1', $version, $node);
+	}
+
+	$file = ($node === 0) ? @tempnam(sys_get_temp_dir(), 'pgasstalk') : false;
+
+	if ($file === false) {
+		return;
+	}
+
+	$line = function ($id, $origin, $place, $day = '2026-12-15') {
+		return array('id' => $id, 'origin' => $origin, 'place' => $place, 'day' => $day, 'day_label' => $day);
+	};
+	$lines = array(
+		$line(1, 'studio', 'Studio · Home page'),
+		$line(2, 'studio', 'Studio · Home page'),
+		$line(3, '', ''),
+		$line(4, 'studio', 'Studio · About'),
+		$line(5, 'panel', 'Orders'),
+		$line(6, 'panel', 'Orders'),
+		$line(7, 'workspace', 'Workspace'),
+		$line(8, 'workspace', 'Workspace', '2026-12-16'),
+		$line(9, '', '', '2026-12-16'),
+	);
+
+	file_put_contents($file, 'var window = {};' . "\n" . $talk . "\n"
+		. 'var rows = window.pgAssistantTalk.rows(' . json_encode($lines) . ', "panel");' . "\n"
+		. 'console.log(JSON.stringify(rows.map(function (r) { return r.fold ? ["fold", r.place, r.lines.map(function (l) { return l.id; })] : ["line", r.id]; })));' . "\n"
+		. 'console.log(JSON.stringify(window.pgAssistantTalk.rows(' . json_encode($lines) . ', "").length));');
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array(
+		array('fold', 'Studio · Home page', array(1, 2, 3)),
+		array('fold', 'Studio · About', array(4)),
+		array('line', 5),
+		array('line', 6),
+		array('fold', 'Workspace', array(7)),
+		array('fold', 'Workspace', array(8, 9)),
+	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines stand, a new day starts a new row');
+	pg_assert_same(9, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
 }

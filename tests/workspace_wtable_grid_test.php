@@ -91,8 +91,10 @@ function test_ws_wtable_grid_cell_editor()
 	pg_assert_same('datetime', ws_wtable_grid_cell_editor(array('type' => 'date', 'options' => array('time' => true))));
 	pg_assert_same('checkbox', ws_wtable_grid_cell_editor(array('type' => 'checkbox')));
 	pg_assert_same('status', ws_wtable_grid_cell_editor(array('type' => 'status')));
+	pg_assert_same('person', ws_wtable_grid_cell_editor(array('type' => 'person')), 'the people picker');
+	pg_assert_same('link', ws_wtable_grid_cell_editor(array('type' => 'link')), 'the record search');
 
-	foreach (array('formula', 'lookup', 'rollup', 'person', 'link', 'row', 'list', '') as $type) {
+	foreach (array('formula', 'lookup', 'rollup', 'row', 'list', '') as $type) {
 		pg_assert_same('', ws_wtable_grid_cell_editor(array('type' => $type)), $type);
 	}
 }
@@ -113,7 +115,10 @@ function test_ws_wtable_grid_cell_change()
 	pg_assert_same(array('cells' => array('6' => 'abc'), 'revision' => 2), ws_wtable_grid_cell_change(6, array('type' => 'number'), 'abc', 2), 'unread: the store refuses it');
 	pg_assert_same(array('cells' => array('6' => null), 'revision' => 0), ws_wtable_grid_cell_change(6, array('type' => 'text'), array('x'), array()), 'no scalar');
 	pg_assert_same(null, ws_wtable_grid_cell_change(8, array('type' => 'formula'), '1', 1));
-	pg_assert_same(null, ws_wtable_grid_cell_change(8, array('type' => 'person'), '12', 1));
+	pg_assert_same(array('cells' => array('8' => 12), 'revision' => 1), ws_wtable_grid_cell_change(8, array('type' => 'person'), '12', 1));
+	pg_assert_same(array('cells' => array('8' => null), 'revision' => 1), ws_wtable_grid_cell_change(8, array('type' => 'person'), '', 1), 'taken off');
+	pg_assert_same(array('cells' => array('9' => array('kind' => 'contact', 'id' => 12)), 'revision' => 2), ws_wtable_grid_cell_change(9, array('type' => 'link', 'options' => array()), 'contact:12', 2));
+	pg_assert_same(array('cells' => array('9' => 'contact'), 'revision' => 2), ws_wtable_grid_cell_change(9, array('type' => 'link', 'options' => array()), 'contact', 2), 'unread: the store refuses it');
 	pg_assert_same(null, ws_wtable_grid_cell_change(8, array('type' => 'list'), 'a', 1));
 
 	// Money to minor units, rounded, as the drawer reads it.
@@ -164,23 +169,75 @@ function test_ws_wtable_grid_row_cells()
 }
 
 // The script's settings: the columns the grid changes, a money column's
-// currency and a status column's choices, nothing of the others.
+// currency, a status column's choices, a record link's kinds the reader
+// may search, and the team for a person column; nothing of the others.
 function test_ws_wtable_grid_script_config()
 {
+	$types = array(
+		'contact' => array('label' => 'Contact', 'record' => true),
+		'product' => array('label' => 'Product', 'record' => true),
+	);
+	$team = array(
+		array('id' => 5, 'name' => 'Ayşe', 'username' => 'ayse', 'title' => 'Sales'),
+		array('id' => 9, 'name' => 'Can', 'username' => 'can', 'title' => ''),
+	);
 	$config = ws_wtable_grid_script_config('workspace_wtables.php', 4, 'tok', array(
 		'1' => array('type' => 'money', 'name' => 'Price', 'options' => array('currency' => 'EUR')),
 		'2' => array('type' => 'status', 'name' => 'Stage', 'options' => array('choices' => array(array('key' => 's1', 'label' => 'Open', 'color' => 'red')))),
 		'3' => array('type' => 'person', 'name' => 'Owner', 'options' => array()),
-	));
+		'4' => array('type' => 'link', 'name' => 'Customer', 'options' => array('kinds' => array('contact', 'order'))),
+		'5' => array('type' => 'formula', 'name' => 'Sum', 'options' => array()),
+	), $types, $team);
 
 	pg_assert_same(4, $config['table']);
 	pg_assert_same('tok', $config['token']);
 	pg_assert_same(array(
 		'1' => array('name' => 'Price', 'currency' => 'EUR'),
 		'2' => array('name' => 'Stage', 'choices' => array(array('key' => 's1', 'label' => 'Open'))),
+		'3' => array('name' => 'Owner'),
+		'4' => array('name' => 'Customer', 'kinds' => array(array('key' => 'contact', 'label' => 'Contact'))),
 	), $config['columns']);
-	pg_assert_same(array('none', 'saving', 'saved', 'error', 'keys', 'date'), array_keys($config['texts']));
+	pg_assert_same(array(array('id' => 5, 'name' => 'Ayşe', 'detail' => 'Sales'), array('id' => 9, 'name' => 'Can', 'detail' => '')), $config['people']);
+	pg_assert_same(array('none', 'saving', 'saved', 'error', 'keys', 'date', 'search', 'searching', 'nothing', 'remove', 'kind', 'pick_keys'), array_keys($config['texts']));
 	pg_assert_same('Write a date.', $config['texts']['date']);
+
+	// No person column: the team is not printed.
+	pg_assert_same(array(), ws_wtable_grid_script_config('u', 4, 't', array('1' => array('type' => 'text', 'name' => 'A', 'options' => array())), $types, $team)['people']);
+}
+
+// The kinds a record link's picker searches: the column's own, in its
+// order, among those the reader may tag; every kind the reader may tag
+// when the column names none.
+function test_ws_wtable_pick_kinds()
+{
+	$types = array(
+		'order'   => array('label' => 'Order', 'record' => true),
+		'contact' => array('label' => 'Contact', 'record' => true),
+		'channel' => array('label' => 'Channel', 'record' => false),
+	);
+
+	pg_assert_same(array(array('key' => 'contact', 'label' => 'Contact'), array('key' => 'order', 'label' => 'Order')),
+		ws_wtable_pick_kinds(array('type' => 'link', 'options' => array('kinds' => array('contact', 'invoice', 'order'))), $types));
+	pg_assert_same(array(array('key' => 'order', 'label' => 'Order'), array('key' => 'contact', 'label' => 'Contact')),
+		ws_wtable_pick_kinds(array('type' => 'link', 'options' => array()), $types), 'every record kind');
+	pg_assert_same(array(), ws_wtable_pick_kinds(array('type' => 'link', 'options' => array('kinds' => array('channel'))), $types), 'not a record');
+	pg_assert_same(array(), ws_wtable_pick_kinds(array('type' => 'text', 'options' => array()), $types), 'not a link');
+}
+
+// The search's rows as the picker draws them: the value a cell takes, the
+// name, the detail; anything with no kind or id is left out.
+function test_ws_wtable_pick_rows()
+{
+	pg_assert_same(array(
+		array('value' => 'contact:12', 'kind' => 'contact', 'id' => 12, 'label' => 'Ayşe Kaya', 'detail' => 'ACME'),
+		array('value' => 'order:7', 'kind' => 'order', 'id' => 7, 'label' => 'Order #7', 'detail' => ''),
+	), ws_wtable_pick_rows(array(
+		array('type' => 'contact', 'id' => '12', 'label' => 'Ayşe Kaya', 'meta' => 'ACME'),
+		array('type' => 'order', 'id' => 7, 'label' => 'Order #7'),
+		array('type' => '', 'id' => 3, 'label' => 'x'),
+		array('type' => 'product', 'id' => 0, 'label' => 'y'),
+		'junk',
+	)));
 }
 
 // A column's head menu: the sorts and Filter for every reader, the

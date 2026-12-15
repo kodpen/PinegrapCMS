@@ -7,8 +7,11 @@
  * assistant with no name written, and nobody else; its request is an
  * ordinary ws_ai_requests row of the talk, and the answer, or the reason it
  * failed, comes back as the talk's next line, written through the talk's
- * person (ws_talk_answer_writer()) with no mention, so it raises no inbox
- * line. The questions of one talk are answered one after the other.
+ * person (ws_talk_answer_writer()) with no mention. While the person's
+ * panel Assistant is open the answer is read there and raises nothing;
+ * shut, it raises the bell's line once, with the place "Assistant"
+ * (ws_talk_answer_notice()). The questions of one talk are answered one
+ * after the other.
  *
  * Each line carries where it was asked (ws_messages.asked_place): a short
  * tag the server builds from the screens it knows (ws_talk_place_for()),
@@ -211,9 +214,75 @@ function ws_talk_answer_send($writer, $channel, $row, $text, $options = array())
     $options['parent_id'] = 0;
     $options['asked_place'] = is_array($question) ? (string) ($question['asked_place'] ?? '') : '';
 
-    return ws_talk_answering($channel, function () use ($writer, $channel, $text, $options) {
+    $sent = ws_talk_answering($channel, function () use ($writer, $channel, $text, $options) {
         return ws_message_send($writer, $channel, $text, $options);
     });
+
+    if (!empty($sent['ok'])) {
+        ws_talk_answer_notice((int) ($row['requested_by'] ?? 0), $channel);
+    }
+
+    return $sent;
+}
+
+/**
+ * Should an answer written into a talk raise the bell's line: not while the
+ * person's panel Assistant is open (it is read there), nor for anybody but
+ * the talk's person. Pure.
+ *
+ * @param int  $asker_id the request's asker
+ * @param int  $owner_id the talk's one person (ws_channels.created_by)
+ * @param bool $open     pg_assistant_panel_open_for() of the asker
+ * @return bool
+ */
+function ws_talk_answer_rings($asker_id, $owner_id, $open)
+{
+    return ((int) $asker_id > 0) && ((int) $asker_id === (int) $owner_id) && !$open;
+}
+
+/**
+ * The bell's line for an answer that came while the person's panel
+ * Assistant was shut: one unread line for the talk (message 0, so the
+ * answers that come before it is read do not add more), named
+ * "Assistant" (ws_inbox_place()). Reading the talk in the column reads it
+ * (pg_assistant_talk_open()).
+ *
+ * @param int   $asker_id the request's asker
+ * @param array $channel  the talk
+ * @return int the inbox line, 0 for none
+ */
+function ws_talk_answer_notice($asker_id, $channel)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+    if (!ws_talk_answer_rings($asker_id, (int) ($channel['created_by'] ?? 0), pg_assistant_panel_open_for($asker_id))) {
+        return 0;
+    }
+
+    return ws_notify((int) $asker_id, 'agent_answer', array('channel_id' => (int) $channel['id'], 'message_id' => 0, 'actor_id' => 0));
+}
+
+/**
+ * What the bell's line of a talk's answer says (ws_inbox_describe()): who
+ * answered, with the place "Assistant", and the Assistant column opened by
+ * the link. No word of the answer: it is read in the column.
+ *
+ * @param array  $channel the talk
+ * @param string $place   ws_inbox_place()'s name: "Assistant"
+ * @param string $base    the panel's address, with its slash
+ * @return array title, body, url, icon, who
+ */
+function ws_talk_inbox_describe($channel, $place, $base)
+{
+    $who = ws_talk_assistant_name((string) ($channel['assistant'] ?? ''));
+
+    return array(
+        'title' => lang(array('string' => '{var:1} answered you in {var:2}', 'vars' => array($who, $place))),
+        'body'  => '',
+        'url'   => $base . 'welcome.php#assistant',
+        'icon'  => 'bi-stars',
+        'who'   => $who,
+    );
 }
 
 /**
