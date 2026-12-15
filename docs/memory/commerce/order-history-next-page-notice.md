@@ -13,7 +13,7 @@ module: order_view
 - Any other type (a visual designer page keeps `standard`): the first `shopping_cart` or `express_order` widget in tree order names the form; the cart widget's Messages node prints `shopping_cart`, the express order widget prints `express_order`.
 - Neither: no notice is added (nothing would print it), and the visitor is still redirected.
 
-## What did it fix?
+## What did it fix (PR #15461)?
 - Before, a designer next page got no notice, and the endpoints read an undefined `$liveform` (PHP 8 warning "Undefined variable $liveform"); a missing page also read `page_type` of null.
 
 Test: `tests/order_history_next_page_notice_test.php`.
