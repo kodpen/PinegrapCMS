@@ -71,6 +71,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_fix.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
 // The Studio's Console rows a request is asked with, read by console_read.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_console.php');
+// The person's one talk with an assistant, which the tab shows and asks in.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_talk.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -3605,16 +3607,16 @@ function pg_design_ai_user_role($user_id)
    --------------------------------------------------------------------------- */
 
 /**
- * Is this request about a page, asked from the editor (no channel message,
- * no note)?
+ * Is this request about a page, asked from the editor? Only the editor's
+ * ask writes a page_id; its line of the asker's talk is its message_id
+ * (none for a request asked before the tab joined the talk).
  *
  * @param array $row ws_ai_requests
  * @return bool
  */
 function pg_design_ai_is_design_request($row)
 {
-    return is_array($row) && ((int) ($row['page_id'] ?? 0) > 0)
-        && ((int) ($row['message_id'] ?? 0) === 0) && ((int) ($row['note_id'] ?? 0) === 0);
+    return is_array($row) && ((int) ($row['page_id'] ?? 0) > 0) && ((int) ($row['note_id'] ?? 0) === 0);
 }
 
 /**
@@ -3849,10 +3851,18 @@ function pg_design_ai_ask($user, $args)
         return $fail(lang(array('string' => 'You already have {var:1} requests waiting. Please wait for those to be answered.', 'vars' => $limit)));
     }
 
+    // The words are a line of the asker's talk with the assistant, asked on
+    // this page; the request beside it is the tab's own, asked of nobody else.
+    $line = pg_design_ai_tab_ask_line($user, $agent, $page_id, $prompt);
+
+    if (!$line['ok']) {
+        return $fail($line['error']);
+    }
+
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
     db("INSERT INTO ws_ai_requests (channel_id, message_id, note_id, note_text, requested_by, status, agent, page_id, node_id, design_base, created_at" . $pv_column . ")
-        VALUES (0, 0, 0, '" . e($prompt) . "', '" . (int) $user['id'] . "', 'queued', '" . e($agent) . "',
+        VALUES ('" . (int) $line['channel_id'] . "', '" . (int) $line['message_id'] . "', 0, '" . e($prompt) . "', '" . (int) $user['id'] . "', 'queued', '" . e($agent) . "',
             '" . $page_id . "', '" . e($node_id) . "', '" . e(pg_designer_tree_encode($tree)) . "', '" . time() . "'" . $pv_value . ")");
 
     $id = (int) mysqli_insert_id(db::$con);
@@ -3936,6 +3946,10 @@ function pg_design_ai_request_present($row, $viewer_id = 0)
 
     return array_merge(array(
         'id'           => (int) $row['id'],
+        // Its line in the talk (0 for a request asked before the tab
+        // joined the talk, or one a channel's proposal was made in).
+        'message_id'   => (int) $row['message_id'],
+        'talk_id'      => (int) $row['channel_id'],
         'agent'        => (string) $row['agent'],
         'status'       => $status,
         'waiting'      => in_array($status, array('queued', 'sent', 'running'), true),
@@ -3952,79 +3966,6 @@ function pg_design_ai_request_present($row, $viewer_id = 0)
         // A call waiting for this Studio (a Console line): the card asks.
         'wait'         => pg_design_ai_wait_present($row, $viewer_id, time()),
     ), pg_design_ai_work_for_card($row, $viewer_id));
-}
-
-/**
- * The editor's latest requests about a page, newest first. A request for
- * the whole site is about every page: the person who asked it sees it on
- * each page they open, so a set stays in reach while its pages are opened.
- *
- * @param int $page_id
- * @param int $limit
- * @param int $viewer_id the person whose site requests are added (0: none)
- * @return array[]
- */
-function pg_design_ai_requests_for_page($page_id, $limit = 10, $viewer_id = 0)
-{
-    return pg_design_ai_requests_page($page_id, $limit, $viewer_id)['requests'];
-}
-
-/**
- * One page of the tab's list, newest first: the requests asked before
- * request `$before` (0: the newest), and whether older ones are left, which
- * keeps the list's "Show earlier" row.
- *
- * @param int $page_id
- * @param int $limit
- * @param int $viewer_id the person whose site requests are added (0: none)
- * @param int $before    the oldest request the tab shows (0: none yet)
- * @return array requests, more
- */
-function pg_design_ai_requests_page($page_id, $limit = 10, $viewer_id = 0, $before = 0)
-{
-    if (!pg_design_ai_ready()) {
-        return array('requests' => array(), 'more' => false);
-    }
-
-    $limit = max(1, min(50, (int) $limit));
-    $where = "page_id = '" . (int) $page_id . "'";
-
-    if ((int) $viewer_id > 0) {
-        $where = "(" . $where . " OR (node_id = '" . e(PG_DESIGN_AI_SITE) . "' AND requested_by = '" . (int) $viewer_id . "'))";
-    }
-
-    if ((int) $before > 0) {
-        $where .= " AND id < '" . (int) $before . "'";
-    }
-
-    // One row past the page says whether more are left.
-    $cut = pg_design_ai_requests_cut((array) db_items("SELECT * FROM ws_ai_requests
-        WHERE " . $where . " AND message_id = 0 AND note_id = 0
-        ORDER BY id DESC LIMIT " . ($limit + 1)), $limit);
-
-    $out = array();
-
-    foreach ($cut['rows'] as $row) {
-        $out[] = pg_design_ai_request_present($row, $viewer_id);
-    }
-
-    return array('requests' => $out, 'more' => $cut['more']);
-}
-
-/**
- * The page's rows out of a read of one past the page: the first `$limit`,
- * and whether a row was left over.
- *
- * @param array[] $rows  newest first, at most $limit + 1
- * @param int     $limit
- * @return array rows, more
- */
-function pg_design_ai_requests_cut($rows, $limit)
-{
-    $rows = array_values((array) $rows);
-    $limit = max(1, (int) $limit);
-
-    return array('rows' => array_slice($rows, 0, $limit), 'more' => count($rows) > $limit);
 }
 
 /**
@@ -4201,7 +4142,8 @@ function pg_design_ai_first_words($text, $max)
 
 /**
  * Closes a request from the editor with the assistant's words: the answer
- * stays on the request, where the editor shows it.
+ * stays on the request, where the editor shows it, and is written as the
+ * next line of the asker's talk.
  *
  * @param array  $row
  * @param string $text
@@ -4217,6 +4159,8 @@ function pg_design_ai_request_answer($row, $text)
 
     if (mysqli_affected_rows(db::$con) > 0) {
         pg_design_ai_work_answered((int) $row['id']);
+        // The answer is the talk's next line, so every place shows it.
+        pg_design_ai_tab_answer($row, $text);
     }
 }
 
@@ -5553,7 +5497,10 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_state':
             $page_id = (int) ($request['page_id'] ?? 0);
             $problem = ($page_id > 0) ? pg_design_ai_page_problem($page_id) : '';
-            $list = ($page_id > 0) ? pg_design_ai_requests_page($page_id, 10, (int) $user['id']) : array('requests' => array(), 'more' => false);
+            $agents = array_values(pg_design_ai_agents(false, $user));
+            // The person's talk with the chosen assistant: its lines since
+            // the last New conversation, the page's own as cards.
+            $list = pg_design_ai_tab_state($user, pg_design_ai_tab_agent($agents, (string) ($request['agent'] ?? '')), $page_id);
             // Opened from a channel's proposal line: the request it was
             // made in joins the list, so its card is there.
             $linked = ($page_id > 0) ? pg_design_ai_linked_request($user, (int) ($request['proposal_id'] ?? 0), $page_id) : null;
@@ -5562,15 +5509,15 @@ function pg_design_ai_panel($sub, $request, $user)
             return array(
                 'status'   => 'success',
                 'ready'    => pg_design_ai_ready(),
-                'agents'   => array_values(pg_design_ai_agents(false, $user)),
+                'agents'   => $agents,
                 'page_ok'  => ($page_id > 0) && ($problem === ''),
                 'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
+                'talk'     => $list['talk'],
+                'lines'    => $list['lines'],
                 'requests' => $list['requests'],
-                // Older requests are left: the list's "Show earlier" row.
+                // Earlier lines are left: the list's "Show earlier" row.
                 'more'     => $list['more'],
                 'usage'    => pg_design_ai_usage(),
-                // "New conversation" marks: the tab draws a separator row.
-                'marks'    => pg_design_ai_talk_marks($page_id),
             );
 
         // "Give the permission" on a not ready assistant of the picker,
@@ -5648,37 +5595,52 @@ function pg_design_ai_panel($sub, $request, $user)
 
             return $cancelled['ok'] ? array('status' => 'success') : $error($cancelled['error']);
 
+        // Compress: the running request's own fold (Pinegrap AI), and the
+        // talk's mark, from which older turns are told as lines.
         case 'ai_compress':
-            $compressed = pg_design_ai_compress($user, (int) ($request['request_id'] ?? 0));
+            $id = (int) ($request['request_id'] ?? 0);
+            $agent = (string) ($request['agent'] ?? '');
 
-            if (!$compressed['ok']) {
-                return $error($compressed['error']);
+            if ($id > 0) {
+                $compressed = pg_design_ai_compress($user, $id);
+
+                if (!$compressed['ok']) {
+                    return $error($compressed['error']);
+                }
             }
 
-            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
+            $marked = pg_design_ai_tab_act($user, $agent, 'compress');
 
-            return $state['ok'] ? array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage()) : $error($state['error']);
+            if (!$marked['ok'] && ($id <= 0)) {
+                return $error($marked['error']);
+            }
 
-        // "Show earlier" under the list's oldest card: the 10 requests
-        // asked before it, and whether more are left.
+            $state = ($id > 0) ? pg_design_ai_status($user, $id) : array('ok' => true, 'request' => null);
+
+            return $state['ok'] ? array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage(),
+                'talk' => pg_design_ai_tab_state($user, $agent, (int) ($request['page_id'] ?? 0), 0, false, false)['talk']) : $error($state['error']);
+
+        // "Show earlier" above the list's oldest line: the lines of the
+        // talk before it, and whether more are left; with past, those of
+        // the conversations before the last New conversation.
         case 'ai_earlier':
-            $page_id = (int) ($request['page_id'] ?? 0);
             $before = (int) ($request['before'] ?? 0);
+            $past = !empty($request['past']);
 
-            if ($page_id <= 0 || $before <= 0) {
+            if (($before <= 0) && !$past) {
                 return $error(lang('The request was not found.'));
             }
 
-            $list = pg_design_ai_requests_page($page_id, 10, (int) $user['id'], $before);
+            $list = pg_design_ai_tab_state($user, (string) ($request['agent'] ?? ''), (int) ($request['page_id'] ?? 0), $before, $past);
 
-            return array('status' => 'success', 'requests' => $list['requests'], 'more' => $list['more']);
+            return array('status' => 'success', 'lines' => $list['lines'], 'requests' => $list['requests'], 'more' => $list['more']);
 
-        // "New conversation" on the Context row: the page's next request
-        // is told nothing from before it.
+        // "New conversation": the talk's, wherever it is pressed; the tab
+        // reads the talk again.
         case 'ai_new_conversation':
-            $marked = pg_design_ai_talk_mark($user, (int) ($request['page_id'] ?? 0));
+            $made = pg_design_ai_tab_act($user, (string) ($request['agent'] ?? ''), 'new');
 
-            return $marked['ok'] ? array('status' => 'success', 'marks' => $marked['marks']) : $error($marked['error']);
+            return $made['ok'] ? array('status' => 'success') : $error($made['error']);
 
         case 'ai_apply':
             $applied = pg_design_ai_apply_to_editor($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['tree_json'] ?? ''), (string) ($request['details_json'] ?? ''));
@@ -8124,9 +8086,14 @@ function pg_design_ai_editor_config($user)
             'compress'         => lang('Compress'),
             'new_conversation'    => lang('New conversation'),
             'new_conversation_at' => lang('New conversation · {time}'),
-            // The list's row under its oldest card, while older requests
-            // are left.
+            // The list's row above its oldest line, while earlier lines of
+            // the talk are left.
             'show_earlier'        => lang('Show earlier'),
+            // The talk's folded rows: lines asked elsewhere, and the
+            // conversations before the last New conversation.
+            'previous_conversation' => lang('Previous conversation'),
+            'lines_n'             => lang('{n} lines'),
+            'one_line'            => lang('1 line'),
             'summarised'       => lang('Older steps were summarised'),
             'usage_hint'       => lang('Context and allowance'),
             'usage_sub'        => lang('Licence allowance'),

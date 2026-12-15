@@ -80,7 +80,7 @@ function pg_design_ai_context_tool_kind($name)
 }
 
 /**
- * The tokens of the page's conversation inside a brief: its data block
+ * The tokens of the talk's conversation inside a brief: its data block
  * (pg_design_ai_work_brief()), counted as Conversation, not as a page read.
  * Pure.
  *
@@ -89,7 +89,7 @@ function pg_design_ai_context_tool_kind($name)
  */
 function pg_design_ai_context_talk_tokens($text)
 {
-    $name = defined('PG_DESIGN_AI_TALK_BLOCK') ? PG_DESIGN_AI_TALK_BLOCK : 'conversation';
+    $name = defined('WS_TALK_TOLD_BLOCK') ? WS_TALK_TOLD_BLOCK : 'conversation';
     $text = is_string($text) ? $text : '';
     $start = strpos($text, '<<<' . $name . '>>>');
     $end = ($start === false) ? false : strpos($text, '<<<end ' . $name . '>>>', $start);

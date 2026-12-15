@@ -30,6 +30,6 @@ description: Plan cryptography-strengthening, census of 2026-12-15: the curve, k
 - The form token and other tokens come from `random_bytes()`.
 
 ## What was not read?
-- The certificate chains of real sites, PHP's ML-DSA support (the reading ran on PHP 8.3 with OpenSSL 3.0.13, which has none; P-384 with SHA-384 signed and verified there), and the RFC 3161 stamps' long-term value.
+- The certificate chains of real sites and the RFC 3161 stamps' long-term value. P-384 with SHA-384 signed and verified on PHP 8.3 with OpenSSL 3.0.13 only; PHP 7.1 is tried by RK1's test in CI. What PHP verifies of the post-quantum signatures: `release-signing-keys-second-signature.md`.
 
 Related: docs/memory/plans/cryptography-strengthening.md, docs/memory/plans/release-signing-keys.md
