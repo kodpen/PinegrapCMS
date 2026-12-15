@@ -448,6 +448,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-234.md: Who may use the assistants, and who sees the use? (owner, 2026-12-14, poll message 2293: "Evet, böyle olsun")
 - decisions-made-product-234.md: Who draws a video the assistant makes? (owner, 2026-12-14, agent channel)
 - decisions-made-product-234.md: What did the architect choose inside these?
+- decisions-made-product-235.md: Which installation id does a feedback carry? (owner, 2026-12-15, agent channel poll message 2371)
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - decisions-made-product-24.md: Image editor: new tools and video editing inside it (2026-11-03)

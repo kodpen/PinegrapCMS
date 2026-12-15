@@ -219,6 +219,7 @@
 - decisions-made-product-232.md: Decisions made, product part 232 (2026-12-14): after the security review: legacy file screens removed, no backups for a Manager, guest orders join verified accounts only, the API sign-in's second step
 - decisions-made-product-233.md: Decisions made, product part 233 (2026-12-14): one talk between a person and an assistant, the docked panel, the Studio's memory, New conversation, the Workspace row, a channel's first naming
 - decisions-made-product-234.md: Decisions made, product part 234 (2026-12-14): the assistant's leave for a job, its steps on the Artifact Canvas, who may use assistants, usage by person, the dashboard card, who draws a video
+- decisions-made-product-235.md: Decisions made, product part 235 (2026-12-15): Send feedback carries an installation id of its own, never the problem report's
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
