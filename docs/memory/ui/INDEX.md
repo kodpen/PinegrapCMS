@@ -94,6 +94,7 @@
 - chart-destroy-before-markup-change.md: Destroy Chart.js charts (destroy_widget_charts in welcome.php) before .html()/.remove()/.append() replaces markup with canvases, or instances leak.
 - chart-text-equivalents.md: Text copies of canvas-only and tooltip-only figures: orders Summary bars, Search Console by day, Daily Traffic, Sales Map table, seven-day bars; Sales Map role=img on the map layer
 - chat-entry-drawing.md: Drawing (2026-11-29) of the panel chat opened from a main menu row in the Workspace's frame with no floating launcher; the owner's words, where talks are stored (poll 274), what waits [decision: decisions-made-schema-59.md]
+- chat-last-seen-for-members.md: Who the chat gives a person's last seen time: a signed-in member (role 3) never a staff member's; presence stays; pg_chat_last_seen_shown() in chat.php
 - chat-page.md: The panel chat's own page (conversations.php, #12558): no launcher, the main menu's "Chat" row (slot 30) and its count, the list and the talk, the doors
 - chat-push-recipient.md: Who a chat message wakes on their devices; a member who started a site conversation is woken when staff answer
 - chat-window-close-delete-ai.md: Panel chat page: close/delete leave only on success, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
