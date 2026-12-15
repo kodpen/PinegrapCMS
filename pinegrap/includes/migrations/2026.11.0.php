@@ -313,6 +313,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323
 	upgrade_2026_11_0_order_gift_card_short();   // 11.0.325
 	upgrade_2026_11_0_ws_talk_compact_after();   // 11.0.326
+	upgrade_2026_11_0_ws_flow_variables();       // 11.0.327
 
 }
 
@@ -10980,5 +10981,34 @@ function upgrade_2026_11_0_ws_talk_compact_after() {
 	}
 
 	install_add_column('ws_channels', 'assistant_compact_after', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.327 - The values of a flow's variables
+// (includes/workspace/flow_variables.php; owner, decisions-made-schema-71):
+// ws_flow_variables, one row a variable of a published flow: its name and
+// kind as the live version declares them, the value now (num_value for a
+// number, text_value for a text of up to 255 characters), when it last
+// changed and who changed it (changed_by a person, changed_run a run; both 0
+// when publishing wrote the start value). A flow declares twenty at most.
+// Add and Subtract are one UPDATE of num_value, so two runs at once both
+// count. A new table, so a rerun finds it and changes nothing.
+function upgrade_2026_11_0_ws_flow_variables() {
+
+	install_create_table('ws_flow_variables', "CREATE TABLE ws_flow_variables (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		flow_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(32) NOT NULL DEFAULT '',
+		kind         VARCHAR(8) NOT NULL DEFAULT 'number',
+		num_value    DECIMAL(24,6) NOT NULL DEFAULT 0,
+		text_value   VARCHAR(255) NOT NULL DEFAULT '',
+		changed_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		changed_by   INT UNSIGNED NOT NULL DEFAULT 0,
+		changed_run  INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_flow_name (flow_id, name)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Workspace: flows can keep named values between their runs, which a flow\'s editors see and correct; nothing changes until a flow declares one.');
 
 }

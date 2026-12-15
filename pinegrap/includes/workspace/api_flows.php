@@ -86,6 +86,7 @@ function ws_api_flow_graph_schema()
         'notes' => array(array('id' => 'string', 'text' => 'string', 'x' => 'integer', 'y' => 'integer', 'w' => 'integer', 'h' => 'integer', 'by' => 'string', 'day' => 'string')),
         'frames' => array(array('id' => 'string', 'name' => 'string', 'x' => 'integer', 'y' => 'integer', 'w' => 'integer', 'h' => 'integer', 'folded' => 'boolean')),
         'leave'  => array(array('event' => 'string')),
+        'variables' => array(array('name' => 'string', 'kind' => 'string', 'start' => 'string')),
     );
 }
 
@@ -542,7 +543,7 @@ function ws_api_flow_version_numbers($runs)
 
 /**
  * The fields of a flow write, in the shape ws_flow_save() reads; only those
- * sent. nodes, edges, notes, frames and leave are the parts of the draft: a part not
+ * sent. nodes, edges, notes, frames, leave and variables are the parts of the draft: a part not
  * sent is kept from the draft as it is ($current), or empty on a new flow.
  * Boxes sent without a place are laid out (ws_flow_draft_place()).
  *
@@ -560,7 +561,7 @@ function ws_api_flow_input($params, $current = null)
         }
     }
 
-    $sent = array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave'), array_keys($params));
+    $sent = array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave', 'variables'), array_keys($params));
 
     if (($current === null) || !empty($sent)) {
         $graph = ($current !== null) ? ws_flow_graph_of($current) : ws_flow_graph_empty();
@@ -1007,6 +1008,74 @@ function ws_api_flow_versions_restore($params)
 }
 
 /* ---------------------------------------------------------------------------
+   A flow's variables (flow_variables.php)
+   --------------------------------------------------------------------------- */
+
+// A stored variable as the API answers it (flow_variables.php).
+function ws_api_flow_variable_present($row)
+{
+    return ws_flow_variable_present($row);
+}
+
+// What ws_api_flow_variable_present() returns.
+function ws_api_flow_variable_schema()
+{
+    return array(
+        'name'        => 'string',
+        'kind'        => 'string',
+        'value'       => 'string',
+        'changed_at'  => 'integer',
+        'changed_by'  => 'integer?',
+        'changed_run' => 'integer?',
+    );
+}
+
+// The values of a flow's variables now, as its live version declares them:
+// read by whoever reaches the flow, as its graph is.
+function ws_api_flow_variables_list($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_or_404($viewer, $params['id']);
+
+    api_ok(array_values(array_map('ws_api_flow_variable_present', ws_flow_variable_rows($flow['id']))));
+}
+
+// A correction of a value by whoever may change the flow; runs read the new
+// value from their next box on.
+function ws_api_flow_variables_update($params)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_editable($viewer, $params['id']);
+    $checked = ws_flow_variable_correct_check($viewer, $flow, (string) $params['name'], $params['value'] ?? null);
+
+    if (!$checked['ok']) {
+        if ((int) $checked['status'] === 404) {
+            api_fail_not_found(lang('Flow variable'));
+        }
+
+        ws_api_flow_refused($checked);
+    }
+
+    api_dry_run_stop('changed', 'workspace_flow_variable', array('id' => (int) $flow['id'], 'name' => (string) $params['name'], 'value' => $checked['value']));
+
+    $result = ws_api_as_owner(function () use ($viewer, $flow, $params) {
+        return ws_flow_variable_correct($viewer, $flow, (string) $params['name'], $params['value'] ?? null);
+    });
+
+    if (!$result['ok']) {
+        ws_api_flow_refused($result);
+    }
+
+    api_ok($result['variable']);
+}
+
+/* ---------------------------------------------------------------------------
    Ready-made flows (flow_templates.php)
    --------------------------------------------------------------------------- */
 
@@ -1031,7 +1100,7 @@ function ws_api_flow_from_template($templates, $params, $data)
         return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'data' => array());
     };
 
-    if (array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave'), array_keys($params))) {
+    if (array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave', 'variables'), array_keys($params))) {
         return $refused(lang('Send a template or boxes, not both.'), 422, 'template');
     }
 
