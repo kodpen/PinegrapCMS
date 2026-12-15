@@ -265,6 +265,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_room.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_blocks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');

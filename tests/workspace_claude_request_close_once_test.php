@@ -57,7 +57,7 @@ function test_workspace_claude_answer_in_channel_closes_before_writing()
 {
 	$answer = workspace_claude_close_once_test_source('ws_api_claude_answer');
 	$channel = (string) substr($answer, (int) strpos($answer, '$place = ws_api_claude_channel('));
-	$checked = workspace_claude_close_once_test_order($channel, "UPDATE ws_ai_requests SET status = 'answered'", 'ws_message_send($', 'a channel answer');
+	$checked = workspace_claude_close_once_test_order($channel, "UPDATE ws_ai_requests SET status = 'answered'", 'ws_talk_answer_send($', 'a channel answer');
 
 	pg_assert_contains("api_fail(409, 'closed'", (string) substr($channel, $checked, 200), 'a second answer gets 409 closed');
 	pg_assert_contains("ws_agent_request_reopen_sql(\$row, 'answered')", $channel, 'a reply that cannot be written opens the request again');
@@ -86,7 +86,7 @@ function test_workspace_claude_fail_closes_before_writing()
 {
 	$fail = workspace_claude_close_once_test_source('ws_api_claude_fail');
 	$channel = (string) substr($fail, (int) strpos($fail, '$told = '));
-	$checked = workspace_claude_close_once_test_order($channel, "UPDATE ws_ai_requests SET status = 'failed'", 'ws_message_send(', 'a fail');
+	$checked = workspace_claude_close_once_test_order($channel, "UPDATE ws_ai_requests SET status = 'failed'", 'ws_talk_answer_send(', 'a fail');
 
 	pg_assert_contains("api_fail(409, 'closed'", (string) substr($channel, $checked, 200), 'a second fail gets 409 closed');
 	pg_assert_true(strpos($channel, "ws_task_delegation_told(\$row, 'failed')") > $checked, 'the task\'s asker is told once');
@@ -96,7 +96,7 @@ function test_workspace_ai_finish_fail_closes_before_writing()
 {
 	$fail = workspace_claude_close_once_test_source('ws_ai_finish_fail');
 	$close = strpos($fail, "UPDATE ws_ai_requests SET status = 'failed'");
-	$write = strpos($fail, 'ws_message_send(');
+	$write = strpos($fail, 'ws_talk_answer_send(');
 	$checked = ($close === false) ? false : strpos($fail, '$closed = (mysqli_affected_rows(db::$con) > 0);', $close);
 
 	pg_assert_true(($close !== false) && ($write !== false) && ($close < $write), 'closed before the reason is written');

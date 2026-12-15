@@ -984,7 +984,9 @@ function ws_message_parent_check($channel, $parent_id)
  *                        written through that OAuth client, app_id 0),
  *                        file_group (the head a file joins, checked by
  *                        ws_file_group_head(): written into the group, no
- *                        mention, ring or application notice of its own)
+ *                        mention, ring or application notice of its own),
+ *                        asked_place (in a talk with an assistant: where the
+ *                        line was asked, ws_talk_place_for())
  * @return array ok, error, message_id, apps_unread (the tags of the applications
  *               it mentions that may not read the channel, for the writer)
  */
@@ -1030,8 +1032,12 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     // written into it; it sends no notice of its own.
     $group = (((int) ($options['file_group'] ?? 0) > 0) && ($file_id > 0) && ws_file_group_ready()) ? (int) $options['file_group'] : 0;
 
+    // Where a line of a talk with an assistant was asked: a tag the server
+    // built (ws_talk_place_for(), assistant_talk_ask.php).
+    $place = (ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_place_clean')) ? ws_talk_place_clean($options['asked_place'] ?? '') : '';
+
     db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
-            marked_by, marked_at, created_at" . ($app_mark ? ', marked_by_kind' : '') . (($via > 0) ? ', via_client_id' : '') . (($group > 0) ? ', file_group' : '') . ")
+            marked_by, marked_at, created_at" . ($app_mark ? ', marked_by_kind' : '') . (($via > 0) ? ', via_client_id' : '') . (($group > 0) ? ', file_group' : '') . (($place !== '') ? ', asked_place' : '') . ")
         VALUES (
             '" . (int) $channel['id'] . "',
             '" . $parent_id . "',
@@ -1044,7 +1050,7 @@ function ws_message_send($viewer, $channel, $body, $options = array())
             '" . e(mb_substr((string) ($options['file_name'] ?? ''), 0, 255)) . "',
             '" . ($marked ? ($app_mark ? $app_id : (int) $viewer['id']) : 0) . "',
             '" . ($marked ? $now : 0) . "',
-            '" . $now . "'" . ($app_mark ? ", 'app'" : '') . (($via > 0) ? ", '" . $via . "'" : '') . (($group > 0) ? ", '" . $group . "'" : '') . ")");
+            '" . $now . "'" . ($app_mark ? ", 'app'" : '') . (($via > 0) ? ", '" . $via . "'" : '') . (($group > 0) ? ", '" . $group . "'" : '') . (($place !== '') ? ", '" . e($place) . "'" : '') . ")");
 
     $message_id = (int) mysqli_insert_id(db::$con);
 
@@ -1173,6 +1179,12 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
 {
     $body = ws_tokens_normalise(trim((string) $body));
     $skip = ws_message_ask_skip($skip);
+
+    // A line of a talk with an assistant asks that assistant alone, with no
+    // name written; a name of another one asks nobody (assistant_talk_ask.php).
+    if (function_exists('ws_talk_ask') && ws_channel_is_assistant_talk($channel)) {
+        return ws_talk_ask($viewer, $channel, $message_id, $body, $skip);
+    }
 
     // A reply under an assistant's work card is the job's (a decider's while
     // it waits is a further instruction, assist_answers.php), not a request
@@ -1407,7 +1419,9 @@ function ws_message_ask_added($viewer, $channel, $message_id, $old, $new, $by_ap
     $added = ws_message_tags_added(ws_mentions_typed_channel(ws_tokens_normalise((string) $old), $channel), ws_mentions_typed_channel(ws_tokens_normalise((string) $new), $channel));
     $asked = ws_message_asked_none();
 
-    if ($added === '') {
+    // A talk's line asked its assistant when it was written; a name added
+    // later asks nobody (assistant_talk_ask.php).
+    if (($added === '') || ws_channel_is_assistant_talk($channel)) {
         return $asked;
     }
 
@@ -2086,6 +2100,12 @@ function ws_app_reads_channel($reader, $channel)
  */
 function ws_assistant_writer($owner, $asker, $channel)
 {
+    // A talk with an assistant is answered through its one person alone
+    // (assistant_talk_ask.php).
+    if (function_exists('ws_talk_answer_writer') && ws_channel_is_assistant_talk($channel)) {
+        return ws_talk_answer_writer($asker, $channel);
+    }
+
     foreach (array($owner, $asker) as $reader) {
         if (is_array($reader) && is_array($channel) && ws_can_post_channel(array('role' => 3) + $reader, $channel)) {
             return $reader;

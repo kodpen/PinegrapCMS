@@ -411,7 +411,7 @@ function test_workspace_flow_assist_card_wiring()
 	pg_assert_contains("'flow_name'", $start);
 
 	$deliver = workspace_flow_assist_card_test_source('ws_ai_deliver');
-	pg_assert_true(strpos($deliver, 'ws_assist_deliver(') < strpos($deliver, 'ws_message_send('), 'no answer is posted for a job');
+	pg_assert_true(strpos($deliver, 'ws_assist_deliver(') < strpos($deliver, 'ws_talk_answer_send('), 'no answer is posted for a job');
 	pg_assert_contains('ws_changes_store($row, $card, $rows);', workspace_flow_assist_card_test_source('ws_assist_deliver'), 'proposals under the card');
 	pg_assert_contains("\$writer = (!\$job && (", workspace_flow_assist_card_test_source('ws_ai_finish_fail'), 'no failure post for a job');
 	pg_assert_contains("\$job = ((int) (\$row['assist_job_id'] ?? 0) > 0);", workspace_flow_assist_card_test_source('ws_ai_finish_fail'));
