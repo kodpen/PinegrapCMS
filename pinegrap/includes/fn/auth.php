@@ -2874,7 +2874,10 @@ function validate_user()
         // cannot come back as a key, which saves pg_tour_ready() a SHOW
         // COLUMNS on every screen that carries a tour.
         'tours_seen' => (isset($row['tours_seen']) ? (string) $row['tours_seen'] : ''),
-        'tours_ready' => (is_array($row) && array_key_exists('tours_seen', $row))
+        'tours_ready' => (is_array($row) && array_key_exists('tours_seen', $row)),
+        // "May use assistants", read off the same row so the top bar asks
+        // no query for the Assistant column; null before the column exists.
+        'use_assistants' => ((is_array($row) && array_key_exists('use_assistants', $row)) ? (int) $row['use_assistants'] : null)
     );
     return ($user);
 }
