@@ -383,13 +383,21 @@
             timer = window.setTimeout(run, opts.person ? 0 : 200);
         });
 
-        input.addEventListener('keydown', function (e) {
+        // Its keys on the window, ahead of Bootstrap's handler of every
+        // .menu (ui/own-menu-dropdown-keydown.md); a closed drawer field
+        // leaves Enter and Escape to its form and drawer.
+        function keys(e) {
+            if (e.target !== input || (box.isOpen && !box.isOpen())) {
+                return;
+            }
+
+            e.stopPropagation();
+
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
                 mark(Math.max(0, Math.min(rows.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))));
             } else if (e.key === 'Enter') {
                 e.preventDefault();
-                e.stopPropagation();
                 window.clearTimeout(timer);
 
                 var typed = opts.person ? '' : typedLink(input.value, kinds.map(function (item) { return item.key; }));
@@ -401,12 +409,17 @@
                 }
             } else if (e.key === 'Escape') {
                 e.preventDefault();
-                e.stopPropagation();
                 opts.close(true);
             } else if (e.key === 'Tab') {
                 opts.close(false);
             }
-        });
+        }
+
+        window.addEventListener('keydown', keys, true);
+        box.dispose = function () {
+            window.removeEventListener('keydown', keys, true);
+            box.remove();
+        };
 
         input.addEventListener('blur', function () {
             window.setTimeout(function () {
@@ -451,6 +464,7 @@
         });
 
         box.list.classList.add('menu', 'show');
+        box.isOpen = function () { return holder.classList.contains('is-open'); };
         box.input.id = field.id;
         field.removeAttribute('id');
         field.type = 'hidden';
@@ -596,7 +610,7 @@
         if (state.box) {
             window.removeEventListener('scroll', state.place, true);
             window.removeEventListener('resize', state.place);
-            state.box.remove();
+            state.box.dispose();
         }
     }
 
