@@ -452,7 +452,15 @@ function ws_guest_end($viewer, $channel)
 
     $now = time();
 
-    db("UPDATE ws_guests SET ended_at = '" . $now . "', ended_by = '" . (int) $viewer['id'] . "' WHERE id = '" . (int) $guest['id'] . "'");
+    // Claimed where it is still open: a room ended already (by another
+    // member, or from a screen that missed it) gets no second line, and who
+    // ended it and when stay as they were.
+    db("UPDATE ws_guests SET ended_at = '" . $now . "', ended_by = '" . (int) $viewer['id'] . "' WHERE id = '" . (int) $guest['id'] . "' AND ended_at = 0");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return array('ok' => true, 'error' => '');
+    }
+
     db("UPDATE ws_guest_sessions SET ended_at = '" . $now . "' WHERE guest_id = '" . (int) $guest['id'] . "' AND ended_at = 0");
     db("UPDATE short_links SET expires_at = '" . $now . "'
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
@@ -710,7 +718,13 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
 
     $now = time();
 
-    db("UPDATE ws_guests SET ended_at = '" . $now . "', ended_by = '" . (int) $viewer['id'] . "' WHERE id = '" . (int) $guest['id'] . "'");
+    // Claimed where it is still open, as a room's end is (ws_guest_end()).
+    db("UPDATE ws_guests SET ended_at = '" . $now . "', ended_by = '" . (int) $viewer['id'] . "' WHERE id = '" . (int) $guest['id'] . "' AND ended_at = 0");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return array('ok' => true, 'error' => '', 'url' => '');
+    }
+
     db("UPDATE ws_guest_sessions SET ended_at = '" . $now . "' WHERE guest_id = '" . (int) $guest['id'] . "' AND ended_at = 0");
     db("UPDATE short_links SET expires_at = '" . $now . "'
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
