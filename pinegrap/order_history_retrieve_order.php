@@ -166,21 +166,11 @@ include_once('liveform.class.php');
 
 // if there is a retrieve order next page set, then prepare notice for page
 if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
-    // get page type for page, in order to determine which liveform to set
-    $query = "SELECT page_type FROM page WHERE page_id = ?";
-    $result = db_q($query, array((string) ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
-    $page_type = $row['page_type'];
-    
-    switch ($page_type) {
-        case 'shopping cart':
-            $liveform = new liveform('shopping_cart');
-            break;
-            
-        case 'express order':
-            $liveform = new liveform('express_order');
-            break;
-    }
+    // The form the next page prints its notices from: a classic cart or
+    // express order page by its type, a designer page by the cart or express
+    // order widget it places; none when the page prints neither.
+    $notice_form = pg_order_history_next_page_form(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID);
+    $liveform = ($notice_form !== '') ? new liveform($notice_form) : null;
     
     // if a liveform was set, then prepare notice
     if ($liveform) {

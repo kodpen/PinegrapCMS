@@ -7,7 +7,7 @@ description: Live pages an agent makes (#8815): what one is for and is not, the 
 - An HTML document an agent writes (styles and script inside), kept as an `.html` file of the channel, carried by a message of the application; shown only in the guarded frame (`platform/guarded-frame.md`, `live_page.php`). Owner decision in `workflow/decisions-made-workspace-16.md` (#8762).
 - What a still picture cannot be: a chart that shows a value on hover, a filter, a small tool, a presentation. A picture stays a canvas (`agent-canvas-svg.md`).
 - A page is treated as hostile whoever made it (the agent may have read hostile words first): the guard holds before it is shown anywhere (`platform/guarded-frame.md`).
-- It runs only once a person opens it and stops when the channel is left, so its script costs no reader who did not ask; team accounts open it, a guest sees it without Open (`agent-page-card.md`).
+- It runs only once a person opens it and stops when the channel is left; team accounts open it, a guest sees it without Open (`agent-page-card.md`).
 - Code: `includes/workspace/page.php` (storage, versions, the mark), `api_page.php` (routes), `page_card.php` (the card), `page_ai.php` (the assistants' tools, `agent-page-assistants.md`). Built in #8815, #8830, #8851, #8852.
 
 ## What is not in it?
@@ -20,7 +20,7 @@ description: Live pages an agent makes (#8815): what one is for and is not, the 
 
 ## What do the routes do?
 - `POST /workspace/channels/{id}/pages` (`workspace.channels.pages.create`, 201): `html` (required), `text`, `name` (`ws_page_file_name()`: "Page" when empty, always `.html`), `parent_id`. The message checks run before anything is kept; dry run stops before the write.
-- `GET /workspace/messages/{id}/page` (`workspace:read`, any reader): `html`, `size`, `version` (newest `version_no`), `versions` (version, source, user_id, agent_id, agent handle, size, created_at). 404 when the message carries no page.
+- `GET /workspace/messages/{id}/page` (`workspace:read`, any reader): `html`, `size`, `version` (newest `version_no`), `versions` (version, source, user_id, agent_id, agent handle, size, created_at). A canvas's page beside its drawing is read and written here too (`ws_api_page_message()`, `canvas-parts.md`). 404 when the message carries no page.
 - `PATCH /workspace/messages/{id}/page` (also POST): `version` and `html`, the whole document anew. `version` not the newest: 409 `conflict`. The file is rewritten in the file directory (`pg_file_write_whole()`), its size updated, a version added, then pruned; `ws_message_touch()`.
 - MCP tools come from the rows (`workspace_channels_pages_create`, `workspace_messages_page_get`, `workspace_messages_page_edit`).
 

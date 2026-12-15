@@ -1,0 +1,25 @@
+---
+name: account-email-proven
+description: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
+module: signin, auth
+---
+
+## What does the column hold?
+- `user.user_email_verified_at` (INT UNSIGNED, step 11.0.324 of 2026.11.0): 0 the address was never proven, 1 the account existed before the step, a later value the time a sign-in provider vouched for the address.
+- Owner (2026-12-15, `workflow/decisions-made-schema-68.md`): a column; accounts that exist at the upgrade count (1); the password goes at the first provider sign-in that ties by address.
+- The step adds the column with default 1 (every row there reads 1), then changes the default to 0 without an UPDATE: a rerun finds both done and accounts opened in between stay 0.
+- Code probes it with `pg_user_email_verified_at_column()` (`includes/fn/auth.php`); before the upgrade nothing reads or writes it.
+
+## Who writes it?
+- `pg_user_email_verified_stamp($user_id)` (now): an account opened by a provider sign-in (`pg_signin_create_member()`), the membership hand-over when the member kept the provider's address (`pg_member_activate()`), a Connect whose verified provider address is the account's own (`pg_signin_connect_finish()`), and the tie by address below.
+- Back to 0 with every change of address: `pg_user_reset_link_clear_sql()` sets it in the same SET as the reset link ([[reset-link-revoked-on-change]]).
+
+## What does a provider sign-in tied by address do?
+- `pg_signin_match_user()` ties the identity, then `pg_signin_address_tie_apply()` follows the pure `pg_signin_address_tie_plan($verified_at, $role)` (`tests/signin_test.php`):
+- Value 0 or 1, member (role 3 or none): the password is removed (empty, algo 3, as an account the sign-in opens), the pending set password link ends (`token`, `token_timestamp`), `pg_auth_token_revoke_user()` revokes its tokens so its other sessions end on their next request, and the value becomes now. Done also when the account had no password.
+- Value 0 or 1, staff (role 0-2): nothing is removed; the value becomes now.
+- A real time already: ties as before, nothing changes.
+- Without the column (upgrade not run): a member is treated as 0 and nothing is written.
+
+## What does the person see?
+- When a password was removed, `pg_signin_address_tie_notice()` (called in `signin.php` before the second step, so it survives it) leaves one notice on the `my_account` messages and lands on the My Account page instead of `send_to` (unchanged when the site has no such page). The notice points to the forgotten password e-mail for a new password (owner, `workflow/decisions-made-schema-68.md`).

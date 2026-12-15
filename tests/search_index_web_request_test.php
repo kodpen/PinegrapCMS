@@ -54,3 +54,24 @@ function test_search_audits_screen_posts_index_step()
 	pg_assert_contains('fetch("update_search_index.php", { method: "POST", body: indexBody, credentials: "same-origin" })', $src);
 	pg_assert_contains('indexBody.append("token", token);', $src);
 }
+
+function test_search_index_background_run_like_other_jobs()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
+
+	// The Host header says nothing about who started the run: only the
+	// command line and the general job's dispatcher are background runs.
+	pg_assert_false(strpos($src, 'HTTP_HOST'), 'no run decision read from the Host header');
+
+	$kind = strpos($src, '$search_index_web = !pg_cron_is_background_run();');
+	$gate = strpos($src, 'if ($search_index_web) {');
+	$read = strpos($src, "\$userid = \$_SESSION['sessionuserid']");
+	$check = strpos($src, 'pg_user_row_runs_manager_tools(pg_session_manager_row(');
+	$render = strpos($src, 'get_page_content(');
+	pg_assert_true($kind !== false && $gate !== false && $read !== false && $check !== false && $render !== false, 'wiring present');
+	pg_assert_true($kind < $gate && $gate < $read && $read < $check && $check < $render, 'a web run is checked before any page is drawn');
+
+	pg_assert_contains("pg_cron_claim('update_search_index', pg_search_index_claim_seconds(\$search_index_web))", $src);
+	pg_assert_contains('} elseif ($search_index_web) {' . "\n" . '    $search_index_budget = ', $src);
+	pg_assert_false(strpos($src, "if (!defined('PG_CRON_DISPATCH')\n        && !pg_search_index_web_request_valid("), 'every web run posts the token');
+}

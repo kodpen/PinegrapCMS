@@ -68,7 +68,7 @@ function ws_page_api_routes()
             'handler'     => 'ws_api_page_get',
             'returns'     => ws_api_page_returns(),
             'summary'     => 'Read the live page of a message',
-            'description' => 'The live page a message carries: its HTML as it is now, the number of its newest version and who made each version kept (the agent\'s handle). A message that carries no live page answers 404 not_found.',
+            'description' => 'The live page a message carries, a canvas\'s page beside its drawing too: its HTML as it is now, the number of its newest version and who made each version kept (the agent\'s handle). A message that carries no live page answers 404 not_found.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -270,10 +270,34 @@ function ws_api_pages_create($params)
     ), 201);
 }
 
+/**
+ * The message as its live page is read and written: the message's own page,
+ * or the page a canvas carries beside its drawing (canvas_parts.php), as the
+ * frame (live_page.php) and the card take it. A page added beside a drawing
+ * keeps its own file, so it is named by that file, not by the drawing.
+ *
+ * @param array $message ws_messages row
+ * @return array the row with the page's file as its file_id
+ */
+function ws_api_page_message($message)
+{
+    $part = function_exists('ws_canvas_part_message') ? ws_canvas_part_message($message, 'page') : null;
+
+    if (!$part) {
+        return $message;
+    }
+
+    if ((int) $part['file_id'] !== (int) $message['file_id']) {
+        $part['file_name'] = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $part['file_id'] . "'");
+    }
+
+    return $part;
+}
+
 function ws_api_page_get($params)
 {
     $viewer = ws_api_viewer();
-    $message = ws_api_message_or_404($viewer, $params['id']);
+    $message = ws_api_page_message(ws_api_message_or_404($viewer, $params['id']));
     $page = ws_api_page_present($message);
 
     if ($page === null) {
@@ -286,7 +310,7 @@ function ws_api_page_get($params)
 function ws_api_page_edit($params)
 {
     $viewer = ws_api_viewer();
-    $message = ws_api_message_or_404($viewer, $params['id']);
+    $message = ws_api_page_message(ws_api_message_or_404($viewer, $params['id']));
     $channel = ws_api_channel_or_404($viewer, $message['channel_id']);
 
     if (!ws_can_post_channel($viewer, $channel)) {

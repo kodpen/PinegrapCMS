@@ -1917,10 +1917,139 @@ function pg_signin_match_user($identity)
             'string' => '{var:1} sign-in was tied to the account with the same verified e-mail address ({var:2})',
             'vars'   => array($identity['label'], $identity['email']))), '');
 
+        pg_signin_address_tie_apply($match_id, $identity);
+
         return $match_id;
     }
 
     return 0;
+}
+
+/**
+ * What tying a provider identity to an existing account by its address does
+ * to that account, from user.user_email_verified_at (0: the address was
+ * never proven; 1: the account existed before the column did; a later
+ * value: the time it was proven) and the account's role. Pure.
+ *
+ * - close: the password, a pending set password link, the remember-me
+ *   tokens and the other sessions end, and the account signs in with the
+ *   provider from now on. Only for an address not proven before and an
+ *   account that is not staff (role below 3 keeps everything).
+ * - stamp: user_email_verified_at becomes the current time.
+ *
+ * An address proven before ties as it always did. $verified_at null means
+ * the column is not there yet (the upgrade has not run): a member is closed
+ * all the same and nothing is written.
+ *
+ * @param int|string|null $verified_at
+ * @param int|string|null $role
+ * @return array array('close' => bool, 'stamp' => bool)
+ */
+function pg_signin_address_tie_plan($verified_at, $role)
+{
+    if (($verified_at !== null) && ((int) $verified_at > 1)) {
+        return array('close' => false, 'stamp' => false);
+    }
+
+    $staff = ($role !== null) && ($role !== '') && ((int) $role < 3);
+
+    return array('close' => !$staff, 'stamp' => ($verified_at !== null));
+}
+
+/**
+ * Carries out pg_signin_address_tie_plan() on an account an identity was
+ * just tied to by its address. Closing an account leaves it with no
+ * password (empty, algo 3, as pg_signin_create_member() opens one) and no
+ * pending link, and revokes its tokens, so every other session of it ends
+ * on its next request; the sign-in that follows mints its own. Done even
+ * when the account had no password. pg_signin_address_tie_notice() then
+ * tells the person once.
+ *
+ * @param int   $user_id
+ * @param array $identity what pg_signin_finish() returned
+ * @return void
+ */
+function pg_signin_address_tie_apply($user_id, $identity)
+{
+    $user_id = (int) $user_id;
+    $column = pg_user_email_verified_at_column();
+
+    $row = db_item(
+        "SELECT user_role, " . pg_password_select_columns() . ($column ? ', user_email_verified_at' : '') . "
+        FROM user WHERE user_id = '" . $user_id . "'");
+
+    if (!is_array($row)) {
+        return;
+    }
+
+    $plan = pg_signin_address_tie_plan($column ? $row['user_email_verified_at'] : null, $row['user_role']);
+
+    if ($plan['close']) {
+        $had_password = ((string) $row['user_password'] !== '') && (pg_password_row_algo($row) !== 3);
+
+        db("UPDATE user
+            SET user_password = ''" . (pg_user_has_password_algo() ? ', user_password_algo = 3' : '') . ", token = NULL, token_timestamp = 0
+            WHERE user_id = '" . $user_id . "'");
+
+        pg_auth_token_revoke_user($user_id);
+
+        log_activity(pg_log_lang(array(
+            'string' => '{var:1} sign-in removed the password, the pending password link and the other sign-ins of the account with the e-mail address {var:2}',
+            'vars'   => array($identity['label'], $identity['email']))), '');
+
+        if ($had_password) {
+            pg_signin_address_tie_closed(true);
+        }
+    }
+
+    if ($plan['stamp']) {
+        pg_user_email_verified_stamp($user_id);
+    }
+}
+
+/**
+ * Whether this request's address tie removed a password: set by
+ * pg_signin_address_tie_apply(), read by pg_signin_address_tie_notice().
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function pg_signin_address_tie_closed($set = null)
+{
+    static $closed = false;
+
+    if ($set !== null) {
+        $closed = (bool) $set;
+    }
+
+    return $closed;
+}
+
+/**
+ * When this request's address tie removed the account's password, leaves
+ * the notice that says so on the account page's messages and returns that
+ * page as the place to land (the given one when the site has none);
+ * otherwise returns $send_to unchanged. Called before the second step, which
+ * carries the landing on.
+ *
+ * @param string $label   the provider's name
+ * @param string $send_to
+ * @return string
+ */
+function pg_signin_address_tie_notice($label, $send_to)
+{
+    if (!pg_signin_address_tie_closed()) {
+        return $send_to;
+    }
+
+    $notice = new liveform('my_account');
+    $notice->add_notice(lang(array(
+        'string' => 'You are signed in with {var:1}, and from now on this account signs in with {var:1}. Its earlier password was removed and other devices were signed out. To sign in with a password again, set a new one with the forgotten password e-mail.',
+        'vars'   => $label)));
+
+    $account = (string) get_page_type_url('my account');
+
+    return ($account !== '') ? $account : $send_to;
 }
 
 /**
@@ -1962,6 +2091,8 @@ function pg_signin_create_member($identity)
 
     if ($user_id) {
         pg_signin_identity_add($user_id, $identity['provider'], $identity['subject'], $email);
+        // The provider vouched for the address the account is opened with.
+        pg_user_email_verified_stamp($user_id);
         pg_ad_conversion_registration($user_id, $email);
     }
 
@@ -2278,6 +2409,13 @@ function pg_signin_connect_finish($identity)
 
     if ($outcome === 'connected') {
         log_activity(pg_log_lang(array('string' => 'user connected {var:1} ({var:2})', 'vars' => array($label, $reported))), $username);
+
+        // The provider vouched for the account's own address: it counts as
+        // proven from now on. Another address proves nothing about it.
+        if ($identity['email_verified'] && ($email !== '')
+            && pg_email_address_matches($email, (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'"))) {
+            pg_user_email_verified_stamp($user_id);
+        }
         $notice = lang(array('string' => '{var:1} is connected. From now on you can sign in with {var:1} too.', 'vars' => $label));
     } else {
         pg_signin_identity_touch($provider_key, $identity['subject'], $identity['email_verified'] ? $email : '');

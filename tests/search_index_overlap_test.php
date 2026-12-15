@@ -64,5 +64,5 @@ function test_search_index_claims_its_length()
 	pg_assert_same(2, $claim->getNumberOfParameters());
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
-	pg_assert_contains("pg_cron_claim('update_search_index', pg_search_index_claim_seconds(isset(\$_SERVER['HTTP_HOST'])))", $source);
+	pg_assert_contains("pg_cron_claim('update_search_index', pg_search_index_claim_seconds(\$search_index_web))", $source);
 }

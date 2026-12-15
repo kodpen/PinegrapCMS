@@ -353,6 +353,22 @@ function ws_era_present($era)
 }
 
 /**
+ * The SQL sum of the messages written in a span of a channel's conversation,
+ * as the conversation shows them: not deleted, no line of the system, and
+ * files sent together once, by their group's head.
+ *
+ * @param string|null $grouped the group condition (ws_file_group_counted_sql());
+ *                             null reads it from the schema
+ * @return string
+ */
+function ws_era_written_sql($grouped = null)
+{
+    $grouped = ($grouped === null) ? ws_file_group_counted_sql() : (string) $grouped;
+
+    return "SUM(deleted_at = 0 AND sender_kind <> 'system'" . $grouped . ")";
+}
+
+/**
  * What clearing the channel would keep as a version: the current
  * conversation's first and last message ids, when it began and how many
  * messages were written in it. Null when nothing has been written since it
@@ -365,8 +381,7 @@ function ws_channel_clear_span($channel_id)
 {
     $channel_id = (int) $channel_id;
     $floor = ws_channel_floor($channel_id);
-    $span = db_item("SELECT MIN(id) AS first_id, MAX(id) AS last_id, MIN(created_at) AS started_at,
-            SUM(deleted_at = 0 AND sender_kind <> 'system') AS written
+    $span = db_item("SELECT MIN(id) AS first_id, MAX(id) AS last_id, MIN(created_at) AS started_at, " . ws_era_written_sql() . " AS written
         FROM ws_messages WHERE channel_id = '" . $channel_id . "' AND id > '" . $floor . "'");
 
     if (!is_array($span) || ((int) $span['last_id'] <= $floor) || ((int) $span['written'] === 0)) {

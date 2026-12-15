@@ -38,7 +38,14 @@ function test_dashboard_brief_health_advice_links_worst_check()
 	pg_assert_same(array(
 		'System health is pulled down by ' . $link . ' first, so I would start there.',
 		'The shortest way back up that score runs through ' . $link . '.',
-	), pg_dashboard_brief_health_advice($checks, 1, false), 'worst check named and linked');
+	), pg_dashboard_brief_health_advice($checks, 0, false), 'worst check named and linked');
+
+	// The Backup Manager is the administrator's: a designer or a manager is
+	// sent to the next check.
+	foreach (array(1, 2, '2') as $role) {
+		$advice = pg_dashboard_brief_health_advice($checks, $role, false);
+		pg_assert_true(strpos($advice[0], 'href="settings_maintenance.php#pgset-cron">Scheduled tasks</a>') !== false, 'role ' . $role . ' gets the next check');
+	}
 }
 
 // No failing or warning check with a screen: no health advice.

@@ -2486,6 +2486,7 @@
     "{var:1} sign-in refused: the account with the address {var:2} is connected to another {var:1} account": "{var:1} girişi reddedildi: {var:2} adresli hesap başka bir {var:1} hesabına bağlı",
     "{var:1} sign-in refused: {var:2}": "{var:1} ile giriş reddedildi: {var:2}",
     "{var:1} sign-in refused: {var:2} differs from the address of an existing account only in accents or similar letters, so it was not tied to that account": "{var:1} girişi reddedildi: {var:2} adresi mevcut bir hesabın adresinden yalnızca aksanlı ya da benzer harflerle ayrılıyor, bu yüzden o hesaba bağlanmadı",
+    "{var:1} sign-in removed the password, the pending password link and the other sign-ins of the account with the e-mail address {var:2}": "{var:1} girişi, {var:2} e-posta adresli hesabın parolasını, bekleyen parola bağlantısını ve diğer oturumlarını kaldırdı",
     "{var:1} sign-in token exchange failed ({var:2})": "{var:1} ile giriş: belirteç değişimi başarısız ({var:2})",
     "{var:1} sign-in was tied to the account with the same verified e-mail address ({var:2})": "{var:1} girişi aynı doğrulanmış e-posta adresli hesaba bağlandı ({var:2})",
     "{var:1} similar elements selected: {var:2}, {var:3}.": "{var:1} benzer öğe seçildi: {var:2}, {var:3}.",

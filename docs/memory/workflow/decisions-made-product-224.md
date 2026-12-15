@@ -16,7 +16,7 @@ description: Decisions made, product part 224 (2026-12-13): no Report this error
 ## What was passed on about the call? (owner, 2026-12-13, agent channel message 2102)
 - The path, the headers, the body's fields and the answers, as the vendor's side settled them, passed on by the owner before the feedback intake is open; he says in the channel when it answers.
 - Feedback is kept 90 days and no IP address is stored with it; the window says so.
-- A site whose report is off still sends an installation id with feedback: it makes one and uses the report's own.
+- Feedback sends an installation id. Owner (2026-12-15), product part 235: it is feedback's own id, never the report's (`platform/send-feedback.md`).
 - So step SR6 is given out now and tested against a stand-in; one feedback end to end after his word. The vendor's own limits, storage and screens stay out of this repository (`decisions-made-product-220.md`).
 
 Related: docs/memory/platform/send-feedback.md, docs/memory/platform/problem-report.md, docs/memory/platform/problem-report-send.md

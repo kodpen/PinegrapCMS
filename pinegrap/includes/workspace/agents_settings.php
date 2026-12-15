@@ -792,7 +792,7 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
     // The windows as the agent reported them, muted once a day old.
     $windows = '';
 
-    foreach (ws_agent_card_windows(ws_agent_report_windows($agent['report_usage'] ?? '')) as $window) {
+    foreach (ws_agent_card_windows(ws_agent_report_windows($agent['report_usage'] ?? ''), $now) as $window) {
         $percent = max(0, min(100, (int) $window['percent']));
         $windows .= '<div class="ws-agent-card-window' . ($window['high'] ? ' is-high' : '') . '"' . ($window['high'] ? ' title="' . h(lang('This window is at 90% or more of its limit.')) . '"' : '') . '>'
             . $row($window['label'], '<span class="pg-tabular">' . $percent . '%</span><span class="pg-text-meta">' . h($window['resets']) . '</span>')

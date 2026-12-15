@@ -52,6 +52,30 @@ function test_ws_agent_question_waits_for()
 	pg_assert_false(ws_agent_question_waits_for(array('agent_question' => 0) + $open, array(7), 7), 'a person\'s poll');
 }
 
+// A question the reader can no longer answer - its conversation cleared, its
+// channel archived or written in by others only - waits for nobody: the
+// vote refuses it (ws_poll_vote_check()), so Today, the Assistant card and
+// the box's can_answer leave it out.
+function test_ws_agent_question_answerable()
+{
+	$open = array('agent_question' => 1, 'closed_at' => 0, 'withdrawn_at' => 0);
+
+	pg_assert_true(ws_agent_question_answerable($open, false, true));
+	pg_assert_false(ws_agent_question_answerable($open, true, true), 'in an earlier version of the conversation');
+	pg_assert_false(ws_agent_question_answerable($open, false, false), 'a channel the reader may not write in');
+	pg_assert_false(ws_agent_question_answerable(array('closed_at' => 50) + $open, false, true), 'answered');
+	pg_assert_false(ws_agent_question_answerable(array('withdrawn_at' => 50) + $open, false, true), 'taken back');
+
+	$waiting = ws_agent_question_reach_test_source('ws_agent_questions_for');
+
+	pg_assert_contains('ws_can_post_channel($viewer, $channel)', $waiting, 'Today reads the channels the reader may write in');
+	pg_assert_contains('ws_poll_in_past($row)', $waiting, 'Today leaves out a cleared conversation\'s questions');
+
+	$fields = ws_agent_question_reach_test_source('ws_agent_question_map_fields');
+
+	pg_assert_contains('ws_agent_question_answerable($poll, ws_poll_in_past($poll)', $fields, 'can_answer as the vote decides it');
+}
+
 // Today's count line names the questions waiting, between the read receipts and the tasks.
 function test_ws_home_lead_questions()
 {

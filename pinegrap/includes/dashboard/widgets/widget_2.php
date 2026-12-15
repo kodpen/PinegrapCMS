@@ -43,8 +43,9 @@ function pg_dashboard_widget_2($request, $user)
     // there for ten minutes -- several of them stat the filesystem
     // or open a socket. This widget only renders.
     //
-    // Role gate matches the screens the rows link to: backups.php
-    // and software_update.php both require manager or above.
+    // Role gate matches the screens the rows link to: software_update.php
+    // requires manager or above; the Backup line links to backups.php for
+    // the Administrator only (pg_maintenance_tools_list()).
     if ($user['role'] < 3) {
 
         $status = get_system_status_checks();

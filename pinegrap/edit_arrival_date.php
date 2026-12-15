@@ -23,8 +23,10 @@ validate_ecommerce_access($user);
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_arrival_date_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_arrival_date_id) ? (int) $requested_arrival_date_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM arrival_dates WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -36,7 +38,7 @@ $liveform = new liveform('edit_arrival_date');
 if (!$_POST) {
     // get arrival date data
     $query = "SELECT * FROM arrival_dates WHERE id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     $arrival_date_row = $row;
@@ -49,7 +51,7 @@ if (!$_POST) {
         FROM shipping_cutoffs
         WHERE arrival_date_id = ?
         ORDER BY id ASC";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
     $shipping_cutoffs = array();
 
@@ -143,7 +145,7 @@ if (!$_POST) {
     if ($shipping_cutoff_error == TRUE) {
         $liveform->add_notice(lang('The arrival date has been saved, however one or more shipping cut-offs were removed because of an error. It is recommended that you review the shipping cut-offs. Please make sure you select a shipping method, enter a valid cut-off date &amp; time that falls between the start date and end date, and make sure you do not enter multiple shipping cut-offs for the same shipping method.'));
         
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_arrival_date.php?id=' . urlencode($_POST['id']));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_arrival_date.php?id=' . urlencode($id));
         
     // else there was not a shipping cut-off error, so forward user to view arrival dates screen
     } else {

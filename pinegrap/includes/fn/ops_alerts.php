@@ -121,10 +121,15 @@ function pg_ops_alert_codes()
         // A scheduled maintenance scan ended with problems not told yet
         // (pg_maintenance_scan_report()); sent by the scan's job, not by
         // the ops pass.
+        // A daily scan is due half an hour before its day is over
+        // (PG_MAINTENANCE_SCAN_DUE_EARLY) and runs on the hourly tick, so
+        // two runs come a little under a day apart: the window is 23 hours,
+        // still one alert a run and never two within a day.
         'maintenance_scan' => array(
-            'label' => lang('The maintenance scan found new problems'),
-            'type'  => 'warning',
-            'url'   => 'settings_maintenance_scan.php#pgset-scan',
+            'label'  => lang('The maintenance scan found new problems'),
+            'type'   => 'warning',
+            'url'    => 'settings_maintenance_scan.php#pgset-scan',
+            'window' => 82800,
         ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
@@ -356,6 +361,21 @@ function pg_ops_alert_due($last_sent, $now, $window = 86400)
     }
 
     return (abs((int) $now - $last_sent) >= (int) $window);
+}
+
+/**
+ * The window of a code's once-a-day rule: a day, or the code's own 'window'
+ * in pg_ops_alert_codes() for an alert its sender raises on a schedule of its
+ * own.
+ *
+ * @param string $code
+ * @return int seconds
+ */
+function pg_ops_alert_window($code)
+{
+    $codes = pg_ops_alert_codes();
+
+    return (isset($codes[$code]['window']) && ((int) $codes[$code]['window'] > 0)) ? (int) $codes[$code]['window'] : 86400;
 }
 
 /**
@@ -750,16 +770,18 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
 
     $now = time();
 
-    if (!pg_ops_alert_due(pg_ops_alert_last_sent($code, $subject), $now)) {
+    $window = pg_ops_alert_window($code);
+
+    if (!pg_ops_alert_due(pg_ops_alert_last_sent($code, $subject), $now, $window)) {
         return $result;
     }
 
     $key = pg_ops_alert_key($code, $subject);
     $claimed = true;
 
-    $state = pg_ops_alert_state(function ($state) use ($key, $now, &$claimed) {
+    $state = pg_ops_alert_state(function ($state) use ($key, $now, $window, &$claimed) {
 
-        if (!pg_ops_alert_due(isset($state['sent'][$key]) ? $state['sent'][$key] : 0, $now)) {
+        if (!pg_ops_alert_due(isset($state['sent'][$key]) ? $state['sent'][$key] : 0, $now, $window)) {
             $claimed = false;
             return $state;
         }

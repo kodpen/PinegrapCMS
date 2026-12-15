@@ -24,19 +24,22 @@ validate_calendars_access($user);
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile): a "not found" screen instead
 // of a half-empty form and PHP notices from the unchecked row below.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// The id is the one the handlers below act on: POST on a submit, GET on
+// the form.
+$requested_calendar_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_calendar_id) ? (int) $requested_calendar_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM calendars WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
 // if user does not have access to edit calendar, output error
-if (validate_calendar_access($_REQUEST['id']) == false) {
+if (validate_calendar_access($id) == false) {
     log_activity(lang('access denied to edit calendar'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.'));
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_form.php');
-$liveform = new liveform('edit_calendar', $_REQUEST['id']);
+$liveform = new liveform('edit_calendar', $id);
 
 // get number of calendar events in this calendar
 $number_of_calendar_events = pg_calendar_event_count($id);
@@ -52,7 +55,7 @@ if (!$_POST) {
         FROM calendars
         LEFT JOIN user ON calendars.last_modified_user_id = user.user_id
         WHERE calendars.id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     // A name sent back by a refused save stays as it was typed.
@@ -90,10 +93,10 @@ if (!$_POST) {
             'icon'=>'calendar',
             'heading'=> lang(array('string'=>'Edit Calendar Properties') ),
             'heading_description' => lang('Edit the properties for this calendar.'),
-            'cancel'=>array('enable'=>'true','title'=>lang('Return to Calendars'),'url' => 'calendars.php?calendar_id=' . (int) $_GET['id']),
+            'cancel'=>array('enable'=>'true','title'=>lang('Return to Calendars'),'url' => 'calendars.php?calendar_id=' . $id),
             'breadcrumb' => array(
                 array('label' => lang('Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_calendars.php'),
-                array('label' => lang('View Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/calendars.php?calendar_id=' . h($_GET['id'])),
+                array('label' => lang('View Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/calendars.php?calendar_id=' . h($id)),
                 array('label' => lang(array('string'=>'Edit Calendar Properties'))),
             ),
         )
@@ -106,7 +109,7 @@ if (!$_POST) {
                 
                 <form name="form" action="edit_calendar.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_calendar_form_layout(
                         pg_calendar_form_cards($liveform, $output_status),
                         '
@@ -132,7 +135,7 @@ if (!$_POST) {
         if ($number_of_calendar_events == 0) {
             // get calendar name for log
             $query = "SELECT name FROM calendars WHERE id = ?";
-            $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+            $result = db_q($query, array((string) $id)) or output_error('Query failed.');
             $row = mysqli_fetch_assoc($result);
             $calendar_name = $row['name'];
             
@@ -167,18 +170,18 @@ if (!$_POST) {
             $liveform->mark_error('', lang('Please delete or remove all calendar events from this calendar before deleting this calendar.'));
             
             // forward user to edit calendar screen
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_calendar.php?id=' . $_POST['id']);
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_calendar.php?id=' . $id);
         }
         
     // else calendar was not selected for delete
     } else {
         $liveform->add_fields_to_session();
         
-        pg_calendar_form_validate_name($liveform, ($_POST['id'] ?? ''));
+        pg_calendar_form_validate_name($liveform, $id);
         
         // if there is an error, forward user back to edit calendar screen
         if ($liveform->check_form_errors() == true) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_calendar.php?id=' . $_POST['id']);
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_calendar.php?id=' . $id);
             exit();
         }
         
@@ -191,7 +194,7 @@ if (!$_POST) {
         $liveform_calendars = new liveform('calendars');
         $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Calendar') )));
         
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php?calendar_id=' . $_POST['id']);
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php?calendar_id=' . $id);
         
         
     }

@@ -24,8 +24,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/dynamic_region_form.php');
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_dynamic_region_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_dynamic_region_id) ? (int) $requested_dynamic_region_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM dregion WHERE dregion_id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -38,7 +40,7 @@ if (!isset($_POST['name'])) {
             ."FROM dregion "
             ."LEFT JOIN user ON dregion.dregion_user = user.user_id "
             ."WHERE dregion_id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_array($result);
     $dregion_name = $row['dregion_name'];
     $dregion_code = $row['dregion_code'];
@@ -77,7 +79,7 @@ if (!isset($_POST['name'])) {
                 ' . $liveform->output_errors() . '
                 <form action="edit_dynamic_region.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_common_region_form_layout(
                         pg_dynamic_region_form_cards($form_name, $form_code, array('name_error' => $name_error, 'status' => $output_status)),
                         '
@@ -132,7 +134,7 @@ if (!isset($_POST['name'])) {
             $name,
             $code,
             (int) $user['id'],
-            (string) ($_POST['id'] ?? ''),
+            (string) $id,
         )) or output_error('Query failed');
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('dynamic region'), $name) )), $_SESSION['sessionusername']);
         $notice = lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Dynamic Region') ));

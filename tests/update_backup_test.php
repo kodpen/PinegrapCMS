@@ -240,3 +240,26 @@ function test_update_rollback_offers()
 	pg_assert_same(array(), pg_update_rollback_offers($list, ''), 'no database version');
 	pg_assert_same(array(), pg_update_rollback_offers(array(array('name' => 'x', 'recorded' => true)), '2026.11.0'), 'a row without a version');
 }
+
+// A rollback sets config.version back to the version of the files it put
+// back when the database is ahead of them: an upgrade that stopped half way
+// left the database at a version between the two. The installer, where
+// that rollback is offered, defines VERSION as true, so the database's own
+// value is what is compared, never the constant.
+function test_update_rollback_sets_the_database_back()
+{
+	pg_assert_true(pg_update_rollback_version_reset('2026.4.10', '2026.4.9'), 'the database ran a version past the files');
+	pg_assert_true(pg_update_rollback_version_reset('2026.11.0', '2026.4.10'));
+	pg_assert_false(pg_update_rollback_version_reset('2026.4.9', '2026.4.9'), 'the same version');
+	pg_assert_false(pg_update_rollback_version_reset('2026.4.9', '2026.4.10'), 'the database is behind the files');
+	pg_assert_false(pg_update_rollback_version_reset('1', '2026.4.9'), 'VERSION as the installer defines it');
+	pg_assert_false(pg_update_rollback_version_reset('', '2026.4.9'), 'no database version');
+	pg_assert_false(pg_update_rollback_version_reset(true, '2026.4.9'), 'not a string');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$start = strpos($source, 'function pg_update_rollback($name)');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, 'pg_update_rollback_version_reset(') !== false, 'the rollback asks the helper');
+	pg_assert_true(strpos($body, "version_compare((string) VERSION") === false, 'the rollback does not compare the VERSION constant');
+}

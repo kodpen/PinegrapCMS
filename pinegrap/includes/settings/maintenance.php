@@ -404,12 +404,14 @@ if ($backup_settings_ready) {
 
 $maintenance_backup_newest = function_exists('pg_backup_newest') ? pg_backup_newest() : array('newest' => 0);
 
+// The card's settings are for everybody who opens this category; the link to
+// the Backup Manager only for the Administrator, whom it lets in.
 $maintenance_parts['backup'] = array('html' => '
     <div id="pgset-backup" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center">
                 <span class="pg-title-section">' . lang('Backups') . '</span>
-                <a href="backups.php" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-archive" aria-hidden="true"></i>' . lang('Backup Manager') . '</a>
+                ' . ((defined('USER_ROLE') && pg_backup_role_allowed(USER_ROLE)) ? '<a href="backups.php" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-archive" aria-hidden="true"></i>' . lang('Backup Manager') . '</a>' : '') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . $output_backup_settings . '

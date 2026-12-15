@@ -178,9 +178,8 @@ function test_product_attribute_form_help_lines()
 	pg_assert_contains("placeholder=\"' + esc(label('Option')) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'the dialog\'s option box reads Option');
 }
 
-// The edit screen's gate checks the id its load, delete and save act on: a
-// cookie "id" fed $_REQUEST while the posted id was the one changed, so a
-// save could unlink another attribute's options from its products.
+// The edit screen's gate checks the id its load, delete and save act on,
+// read from one source, never $_REQUEST.
 function test_product_attribute_edit_screen_checks_handler_id()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');

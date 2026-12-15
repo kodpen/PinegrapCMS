@@ -660,7 +660,7 @@ function ws_api_channel_eras_list($params)
 
     // The current conversation, counted as the panel's list counts it
     // (the ws_channel_eras action).
-    $span = db_item("SELECT MIN(created_at) AS since, SUM(deleted_at = 0 AND sender_kind <> 'system') AS written
+    $span = db_item("SELECT MIN(created_at) AS since, " . ws_era_written_sql() . " AS written
         FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'");
     $since = is_array($span) ? (int) $span['since'] : 0;
 

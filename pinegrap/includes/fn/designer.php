@@ -11282,6 +11282,29 @@ function pg_designer_preview_override_rows($widgets)
 }
 
 /**
+ * One widget row of a Preview request, by the caller's level. A full
+ * designer previews the tree and settings the editor holds, saved or not;
+ * anyone else names the widget, its case and its record only, and the
+ * widget is drawn from its stored tree and settings
+ * (pg_designer_preview_override_rows() reads the missing ones as "stored").
+ * Pure.
+ *
+ * @param mixed $widget {id, tree_json, system_region_config, case, record}
+ * @param bool  $full   pg_designer_is_full() of the caller
+ * @return array the row the Preview may use
+ */
+function pg_designer_preview_request_widget($widget, $full)
+{
+    if (!is_array($widget)) return array();
+    if ($full) return $widget;
+    $out = array();
+    foreach (array('id', 'case', 'record') as $key) {
+        if (array_key_exists($key, $widget)) $out[$key] = $widget[$key];
+    }
+    return $out;
+}
+
+/**
  * The editor's Preview: the system widgets on a page, rendered by the server,
  * which the blob page the editor opens cannot do.
  *
@@ -11461,7 +11484,8 @@ function pg_designer_resolve_output_placeholders($html, $path = null, $software_
  * the first record the page shows, so this returns the rest of the page's
  * first page (its items per page, capped by its maximum), at most $limit.
  *
- * The widget renders from the editor's tree and settings (saved or not) with
+ * The widget renders from the editor's tree and settings (saved or not; the
+ * stored ones where the row carries none) with
  * a marker around every repetition of its loop area, and the repetitions are
  * cut out of the answer; whatever the widget draws once - search box,
  * pagination, headings - is left behind. Same background render as the
@@ -11478,7 +11502,11 @@ function pg_designer_widget_ghosts($page_id, $widget, $limit = 10)
     if (!is_array($widget)) return array();
     $sid   = isset($widget['id']) ? (int)$widget['id'] : 0;
     $limit = max(1, min(24, (int)$limit));
-    $tree  = isset($widget['tree_json']) ? json_decode((string)$widget['tree_json'], true) : null;
+    // A row without a tree (a caller who may not change the widget) draws
+    // the stored one.
+    $tree_json = isset($widget['tree_json']) ? (string)$widget['tree_json']
+               : (($sid > 0) ? (string)db_value("SELECT tree_json FROM shared_components WHERE id = '" . $sid . "' LIMIT 1") : '');
+    $tree  = ($tree_json !== '') ? json_decode($tree_json, true) : null;
     if ($sid <= 0 || !is_array($tree)) return array();
 
     $cfg = isset($widget['system_region_config']) ? json_decode((string)$widget['system_region_config'], true) : null;

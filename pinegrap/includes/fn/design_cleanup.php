@@ -52,7 +52,9 @@ function pg_cleanup_state($opts = array())
 
 /**
  * Classes the browser or the site's own scripts set at run time, and the
- * families the site and the icon sheet own: never counted as unused.
+ * families the site and the icon sheet own: never counted as unused. The
+ * classic software_* classes (a sale price, a badge, a form's buttons) are
+ * drawn by the site's renderers, which no tree or markup names.
  *
  * @param string $class
  * @return bool
@@ -67,7 +69,7 @@ function pg_cleanup_class_is_state($class)
     if (isset($states[$class])) {
         return true;
     }
-    return strpos($class, 'pg-') === 0 || strpos($class, 'bi-') === 0;
+    return strpos($class, 'pg-') === 0 || strpos($class, 'bi-') === 0 || strpos($class, 'software_') === 0;
 }
 
 /**

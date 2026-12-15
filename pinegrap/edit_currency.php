@@ -23,14 +23,17 @@ validate_ecommerce_access($user);
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile): a "not found" screen instead
 // of a half-empty form and PHP notices from the unchecked row below.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// The id is the one the handlers below act on: POST on a submit, GET on
+// the form.
+$requested_currency_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_currency_id) ? (int) $requested_currency_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM currencies WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
-$liveform = new liveform('edit_currency', $_REQUEST['id']);
+$liveform = new liveform('edit_currency', $id);
 
 // Whether the stored row is the base currency: it can be neither deleted nor
 // switched off, or the store falls back to USD for every price and payment.
@@ -40,7 +43,7 @@ if (!$_POST) {
     // if edit currency screen has not been submitted already, pre-populate fields with data
     // A refused Delete leaves only its message in the session: the stored
     // values still fill the boxes then.
-    if (!isset($_SESSION['software']['liveforms']['edit_currency'][$_GET['id']]['name']['value'])) {
+    if (!isset($_SESSION['software']['liveforms']['edit_currency'][$id]['name']['value'])) {
         // get currency information
         $query =
             "SELECT
@@ -51,7 +54,7 @@ if (!$_POST) {
                 exchange_rate
             FROM currencies
             WHERE id = ?";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         
         // Assign the values to the fields.
@@ -84,7 +87,7 @@ if (!$_POST) {
                 
                 <form name="form" action="edit_currency.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_currency_form_layout(
                         pg_currency_form_cards($liveform, $stored_base == 1),
                         '
@@ -120,7 +123,7 @@ if (!$_POST) {
 
         // get currency name for the log
         $query = "SELECT name FROM currencies WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $currency_name = $row['name'];
         
@@ -166,7 +169,7 @@ if (!$_POST) {
         }
         
         // if code is already in use, prepare error and forward user back to screen
-        if (pg_currency_form_code_in_use($liveform->get_field_value('code'), (string) ($_POST['id'] ?? ''))) {
+        if (pg_currency_form_code_in_use($liveform->get_field_value('code'), (string) $id)) {
             $liveform->mark_error('code', lang('The code that you entered is already in use by another currency, please enter a different code.'));
             // forward user to edit currency screen
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_currency.php?id=' . $id);

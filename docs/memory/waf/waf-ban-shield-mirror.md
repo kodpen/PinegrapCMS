@@ -17,12 +17,13 @@ description: The ban shield mirror data/temp/ban_shield.txt: line types B/P/A/L,
   - A stale ban is dangerous (applies what the operator removed, from a file with no screen).
   - A stale proxy range is not (CDN blocks change rarely; it only decides WHICH address the request is written under).
   - A stale allow admits someone one layer early to be checked later; a stale ban gives an unexplainable rejection. Only one of these takes a site down.
-- Ageing proxy lines together with blocks would leave the shield silently useless behind a CDN: with no proxy line it falls to `REMOTE_ADDR` (the edge) and bans are tried against an address in no ban list. A long outage is exactly when the mirror cannot refresh (refresh needs the DB).
+- Ageing proxy lines together with blocks would leave the shield silently useless behind a CDN: with no proxy line it falls to `REMOTE_ADDR` (the edge) and bans are tried against an address in no ban list.
 
 ## Does the shield obey the allow list and is it logged?
 - Yes. The shield checks `A` lines BEFORE the block check. Otherwise an operator who bans a range and allows their own address inside it would be turned away by the one layer with no screen.
-- The shield answers 403 with `pg_ban_shield_page()`, an English-only twin of `waf_deny()`'s page (no `lang()` before the DB): it names the firewall, shows the ban's end and a reference (`pg_ban_shield_reference()`, the shape of `waf_reference()`), plus `Retry-After` for a ban with an end. Before #2157 it answered plain `Forbidden`.
+- Its matcher `waf_ip_matches_simple()` (db_guard.php) reads an address, CIDR and the IPv4 wildcard (`1.2.3.*`): skipping the wildcard refused an allowed `203.0.113.*` inside a blocked /16 (2026-12-15 hunt).
+- The shield answers 403 with `pg_ban_shield_page()`, an English-only twin of `waf_deny()`'s page (no `lang()` before the DB): it names the firewall, shows the ban's end and a reference (`pg_ban_shield_reference()`, the shape of `waf_reference()`), plus `Retry-After` for a ban with an end.
 - The shield has no DB: a rejection appends one line to `data/temp/shield_pending.log` (`ts \t ip \t path \t reference`, 256 KB cap; `waf_shield_pending_line()` still reads the old three-field line). The first request that has a DB runs `waf_shield_drain()` and writes it to `waf_log` in bulk (`ip-list-shield`, `action=block`, same 5-minute bucket key, the group's latest reference in `reference`, at most 200 groups per drain).
-- A rule applied unconditionally must be visible unconditionally. The drain also runs BEFORE the mode check: what happened is a fact, not a decision.
+- The drain runs BEFORE the mode check: what happened is a fact, not a decision.
 
 Related: docs/memory/waf/waf-no-counters-before-db.md

@@ -97,6 +97,22 @@ function ws_agent_question_answer_refusal($viewer_id, $guest, $asked)
 }
 
 /**
+ * May the agent question still be answered: open (not answered, not taken
+ * back), in the channel's current conversation and in a channel the reader
+ * may write in. ws_poll_vote_check() refuses the vote otherwise, so a
+ * question past any of these waits for nobody. Pure.
+ *
+ * @param array $poll     ws_polls row
+ * @param bool  $in_past  its message is in an earlier version of the conversation
+ * @param bool  $can_post the reader may write in its channel
+ * @return bool
+ */
+function ws_agent_question_answerable($poll, $in_past, $can_post)
+{
+    return ((int) ($poll['closed_at'] ?? 0) === 0) && !ws_poll_withdrawn($poll) && !$in_past && $can_post;
+}
+
+/**
  * Why a choice cannot settle the agent question, or '': the answer cannot be
  * taken back, so an empty one is refused. Pure.
  *
@@ -533,7 +549,8 @@ function ws_agent_question_map_fields($poll, $viewer)
     }
 
     $guest = (int) ($viewer['guest_id'] ?? 0) > 0;
-    $out['can_answer'] = ((int) $poll['closed_at'] === 0) && !ws_poll_withdrawn($poll)
+    $channel = ws_channel($poll['channel_id']);
+    $out['can_answer'] = ws_agent_question_answerable($poll, ws_poll_in_past($poll), $channel && ws_can_post_channel($viewer, $channel))
         && (ws_agent_question_answer_refusal((int) $viewer['id'], $guest, $asked) === '');
 
     // Everyone asked is away or in quiet hours: when an answer can be
@@ -612,7 +629,7 @@ function ws_agent_questions_collect($fetch, $keep, $limit, $page = 100)
 
 /**
  * The agent questions waiting for this person's answer, newest first, from
- * the channels they read: for Today's "Waiting for you" card and the
+ * the channels they may write in: for Today's "Waiting for you" card and the
  * dashboard's Assistant card. Each: poll id, message id, the question cut
  * to 160 characters, the asking agent as a sender, the channel, the time
  * and the address of the message.
@@ -645,12 +662,16 @@ function ws_agent_questions_for($viewer, $limit = 5)
     $keep = function ($row) use ($viewer, $me, &$channels) {
         $channel_id = (int) $row['channel_id'];
 
+        // Only where the answer can still be given: a channel the reader may
+        // write in (not archived), and the current conversation, as the vote
+        // refuses it elsewhere (ws_agent_question_answerable()).
         if (!array_key_exists($channel_id, $channels)) {
             $channel = ws_channel($channel_id);
-            $channels[$channel_id] = ($channel && ws_can_read_channel($viewer, $channel)) ? $channel : null;
+            $channels[$channel_id] = ($channel && ws_can_post_channel($viewer, $channel)) ? $channel : null;
         }
 
-        return ($channels[$channel_id] !== null) && ws_agent_question_waits_for($row, ws_question_asked_ids($channels[$channel_id], ws_tokens($row['body'])), $me);
+        return ($channels[$channel_id] !== null) && !ws_poll_in_past($row)
+            && ws_agent_question_waits_for($row, ws_question_asked_ids($channels[$channel_id], ws_tokens($row['body'])), $me);
     };
     $kept = ws_agent_questions_collect($fetch, $keep, $limit, 100);
 

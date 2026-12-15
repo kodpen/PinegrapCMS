@@ -28,15 +28,17 @@ if ($user['role'] == 3) {
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_calendar_event_location_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_calendar_event_location_id) ? (int) $requested_calendar_event_location_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM calendar_event_locations WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_location_form.php');
-$liveform = new liveform('edit_calendar_event_location', $_REQUEST['id']);
+$liveform = new liveform('edit_calendar_event_location', $id);
 
 if (!$_POST) {
     // The stored record, with the number of events booking the location and
@@ -87,7 +89,7 @@ if (!$_POST) {
                 
                 <form name="form" action="edit_calendar_event_location.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_calendar_event_location_form_layout(
                         pg_calendar_event_location_form_cards($liveform, $output_status),
                         '
@@ -111,7 +113,7 @@ if (!$_POST) {
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
         // get calendar event location name for log
         $query = "SELECT name FROM calendar_event_locations WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $calendar_event_location_name = $row['name'];
         
@@ -142,7 +144,7 @@ if (!$_POST) {
         }
         
         // if name is already in use by a different calendar event location, prepare error and forward user back to screen
-        if (pg_calendar_event_location_form_name_in_use($liveform->get_field_value('name'), (string) ($_POST['id'] ?? ''))) {
+        if (pg_calendar_event_location_form_name_in_use($liveform->get_field_value('name'), (string) $id)) {
             $liveform->mark_error('name', lang('The name that you entered is already in use, so please enter a different name.'));
             
             // forward user to edit calendar event location screen

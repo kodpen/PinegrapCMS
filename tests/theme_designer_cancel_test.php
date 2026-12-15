@@ -33,7 +33,7 @@ function test_theme_designer_cancel_clears_the_session_and_goes_back()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/theme_designer.php');
 
-	$cancel = strpos($source, "h('clear_theme_designer_session.php?file_id=' . urlencode(\$_GET['id']) . '&send_to=' . urlencode(\$send_to))");
+	$cancel = strpos($source, "h('clear_theme_designer_session.php?file_id=' . urlencode(\$id) . '&send_to=' . urlencode(\$send_to))");
 	pg_assert_true($cancel !== false, 'Cancel links to clear_theme_designer_session.php with file_id and send_to');
 
 	$tag = substr($source, $cancel, 400);

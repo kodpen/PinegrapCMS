@@ -59,6 +59,24 @@ function test_waf_ip_match_keeps_refusals()
 	pg_assert_false(waf_ip_matches_simple('1.2.3.4', '1.2.3.4/'), 'shield: an empty prefix');
 }
 
+// The legacy IPv4 wildcard means the same at the shield as in the firewall.
+// The shield skipped it, so an allowed 203.0.113.* inside a blocked
+// 203.0.0.0/16 was let in by the firewall and the Settings save, and turned
+// away at the shield before either was asked.
+function test_waf_ip_match_wildcard_at_the_shield()
+{
+	foreach (array('waf_ip_matches', 'waf_ip_matches_simple') as $match) {
+		pg_assert_true($match('203.0.113.7', '203.0.113.*'), $match . ': the last part');
+		pg_assert_true($match('203.0.113.7', '203.*.*.*'), $match . ': three parts');
+		pg_assert_true($match('203.0.113.7', '203.*.113.7'), $match . ': a middle part');
+		pg_assert_true($match('::ffff:203.0.113.7', '203.0.113.*'), $match . ': a mapped visitor');
+		pg_assert_false($match('203.0.114.7', '203.0.113.*'), $match . ': another network');
+		pg_assert_false($match('2001:db8::1', '203.0.113.*'), $match . ': an IPv6 visitor');
+		pg_assert_true($match('2001:db8::1', '*.*.*.*'), $match . ': every address, IPv6 too');
+		pg_assert_false($match('203.0.113.7', '203.0.*'), $match . ': too few parts');
+	}
+}
+
 // The resolved visitor is in one written form.
 function test_waf_ip_normalize_forms()
 {

@@ -22,7 +22,7 @@ module: maintenance_scan, maintenance_scan_pane
 ## When is the alert sent?
 - Code `maintenance_scan` (warning, opens `#pgset-scan`), sent by `pg_maintenance_scan_report()` at the end of a scheduled run only; a run by hand never sends it. Silenced in development mode (`pg_ops_alert_silenced()`), as `integrity` and `security_finding`.
 - New lines (`pg_maintenance_scan_new_lines()`): `found_at` after the state's `told` time. High and critical findings are left out: `security_finding` tells each once by its told set `security_alert_told` (`waf/security-scan-card.md`), so nothing is told twice and no second told set exists.
-- `told` (`pg_maintenance_scan_told_after()`): the run's end after a run by hand, a scheduled run with nothing new, or a sent alert; kept when the alert was not sent (once-a-day rule, development mode, alerts off), so those lines are told later. A row from before the schedule: `told` = `finished`.
+- `told` (`pg_maintenance_scan_told_after()`): the run's end after a run by hand, a scheduled run with nothing new, or a sent alert; kept when not sent (the code's 23 h rule, development mode, alerts off), so those lines are told later. A row from before the schedule: `told` = `finished`.
 - Text (`pg_maintenance_scan_alert_text()`): one new line by its title, several by their count, then "Open now: N (1 high, 2 warning)." and "Review them under Site Settings > Maintenance scan."; '' with nothing new.
 
 ## Why?

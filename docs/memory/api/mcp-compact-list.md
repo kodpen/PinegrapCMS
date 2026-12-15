@@ -11,7 +11,7 @@ description: The MCP server's compact list (mcp_compact.php, AG7): guide_read, t
 ## What do the four tools do?
 - `tools_find` (words, area): at most 20 names, best match first, with the description's first sentence (200 characters); `more` true when others match. Area = the route id's first part; the enum lists the caller's areas. Ranking: words matched, then name > summary > description; a plural's s is dropped.
 - `tools_describe` (names, 1 to 5): each tool's description, input schema and `run_with` (`tools_read`, `tools_write` or `own_name`); `unknown` lists names the caller does not hold.
-- `tools_read` (name, arguments): GET routes only. `tools_write` (name, arguments, dry_run): the rest; a top-level `dry_run` goes into the arguments, read as the tool reads it.
+- `tools_read` (name, arguments): GET routes only. `tools_write` (name, arguments, dry_run): the rest; a top-level `dry_run` goes into the arguments, read as the tool reads it; a top-level null or false never cancels the arguments' own (`mcp-server-tools-hunt.md`).
 - Both run the route through `pg_mcp_route_run()`: its own scope, validation, dry run, rate limit and request log. `pg_mcp_compact_target()` decides without running (tested).
 
 ## How are wrong calls refused?
