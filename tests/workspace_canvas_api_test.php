@@ -27,6 +27,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function ws_test_canvas_one_routes()
 {
@@ -195,6 +196,17 @@ function test_workspace_canvas_one_part_file_pick()
 	pg_assert_same(23, ws_canvas_part_file_pick('drawing', 10, 'page', array('drawing' => 23)), 'a drawing added beside the page');
 	pg_assert_same(0, ws_canvas_part_file_pick('page', 0, '', array()), 'no file, no part');
 	pg_assert_same(array('drawing', 'page'), ws_canvas_part_names());
+}
+
+// The drawing a canvas carries beside its live page is read and edited by
+// the message's canvas address too, as GET /workspace/canvases/{id} lists
+// it: the message's own file is the page.
+function test_workspace_canvas_one_message_canvas_reads_the_drawing_part()
+{
+	pg_assert_true(function_exists('ws_api_canvas_message'), 'one reader of the drawing part');
+	pg_assert_contains('ws_canvas_part_message($message, \'drawing\')', pg_test_function_source('ws_api_canvas_message'));
+	pg_assert_contains('ws_api_canvas_message(ws_api_message_or_404($viewer, $params[\'id\']))', pg_test_function_source('ws_api_canvas_get'));
+	pg_assert_contains('ws_api_canvas_message(ws_api_message_or_404($viewer, $id))', pg_test_function_source('ws_api_canvas_edit_target'));
 }
 
 function test_workspace_canvas_one_parts_step()
