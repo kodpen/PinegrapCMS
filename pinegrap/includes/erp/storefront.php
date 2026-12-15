@@ -237,7 +237,7 @@ function erp_storefront_documents($account_id, $limit = 50)
     }
 
     $rows = (array) db_items("SELECT i.id, i.doc_type, i.full_number, i.issue_date, i.due_date, i.currency,
-            i.grand_total, i.paid_total, i.status, i.order_id,
+            i.grand_total, i.grand_total_base, i.paid_total, i.status, i.order_id,
             " . erp_aging_due_sql('i') . " AS effective_due,
             o.order_number
         FROM erp_invoices i
@@ -252,16 +252,53 @@ function erp_storefront_documents($account_id, $limit = 50)
 
     foreach ($rows as $index => $row) {
         $aged = isset($open[(int) $row['id']]) ? $open[(int) $row['id']] : null;
+        $future = ($aged === null) && ((string) $row['doc_type'] === 'invoice') && ((string) $row['issue_date'] > $today);
+        $returned = $future ? erp_invoice_returned_total((int) $row['id']) : 0;
 
-        $row['open'] = ($aged !== null) ? (int) $aged['open'] : 0;
-        $row['open_base'] = ($aged !== null) ? (int) $aged['open_base'] : 0;
-        $row['days'] = ($aged !== null) ? (int) $aged['days'] : 0;
-        $row['state'] = erp_storefront_document_state($row['doc_type'], $row['open'], $row['days'], (int) $row['paid_total']);
-
-        $rows[$index] = $row;
+        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned) + $row;
     }
 
     return $rows;
+}
+
+/**
+ * What one document of the "My Invoices" widget is owed and how it reads.
+ * Pure.
+ *
+ * The aging row gives the figures when there is one. The aging scan stops
+ * at today, so an invoice dated after today has none: it is owed all the
+ * same, so what it asks for less what was collected and returned on it is
+ * open, and it is not late. Anything else without an aging row owes nothing.
+ *
+ * @param array      $row       erp_invoices row: doc_type, issue_date,
+ *                              grand_total, grand_total_base, paid_total
+ * @param array|null $aged      Its erp_aging_invoices() row, null for none
+ * @param string     $today     Y-m-d
+ * @param int        $returned  erp_invoice_returned_total() of a future-dated invoice
+ * @return array  open, open_base, days, state (erp_storefront_document_state())
+ */
+function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
+{
+    $open = 0;
+    $open_base = 0;
+    $days = 0;
+
+    if ($aged !== null) {
+        $open = (int) $aged['open'];
+        $open_base = (int) $aged['open_base'];
+        $days = (int) $aged['days'];
+    } elseif (((string) $row['doc_type'] === 'invoice') && ((string) $row['issue_date'] > (string) $today)) {
+        $total = (int) $row['grand_total'];
+        $open = max(0, $total - (int) $row['paid_total'] - (int) $returned);
+        $open_base = ($total > 0) ? (int) round((int) ($row['grand_total_base'] ?? $total) * ($open / $total)) : 0;
+    }
+
+    return array(
+        'open' => $open,
+        'open_base' => $open_base,
+        'days' => $days,
+        'state' => erp_storefront_document_state($row['doc_type'], $open, $days, (int) $row['paid_total']),
+    );
 }
 
 /**
