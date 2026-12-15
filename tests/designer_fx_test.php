@@ -34,6 +34,13 @@ function _test_fx_cases()
 		'clamped' => array('effect' => 'slide-left', 'duration' => 1, 'delay' => 99999, 'stagger' => -5, 'distance' => 1000),
 		'rounded' => array('effect' => 'scale', 'duration' => 650.5, 'delay' => '2.4'),
 		'not numbers' => array('effect' => 'scale', 'duration' => 'fast', 'delay' => true, 'distance' => array(5), 'stagger' => ''),
+		'number texts PHP does not read' => array('effect' => 'slide-up', 'duration' => '0x10', 'delay' => '0b11', 'distance' => '0o7', 'stagger' => 'Infinity'),
+		'number texts both read' => array('effect' => 'slide-up', 'duration' => '1e3', 'delay' => ' 250 ', 'distance' => '+12', 'stagger' => '.5e2'),
+		'a number text past any float' => array('effect' => 'slide-up', 'duration' => '1e400', 'delay' => '-1e400'),
+		'repeat as zero text' => array('effect' => 'fade', 'repeat' => '0'),
+		'repeat as an empty list' => array('effect' => 'fade', 'repeat' => array()),
+		'repeat as zero' => array('effect' => 'fade', 'repeat' => 0),
+		'repeat as text' => array('effect' => 'fade', 'repeat' => 'yes'),
 		'unknown trigger and easing' => array('effect' => 'fade', 'trigger' => 'scroll', 'easing' => 'bounce'),
 		'hover drops stagger and repeat' => array('effect' => 'slide-up', 'trigger' => 'hover', 'stagger' => 100, 'repeat' => true, 'offset' => 5),
 		'click' => array('effect' => 'scale', 'trigger' => 'click', 'duration' => 300),
@@ -95,6 +102,22 @@ function test_designer_fx_normalize()
 // stagger as the first six. Zoom out and Reveal have no distance; Blur in
 // reads it as the blur in px, Rotate in as the angle in degrees. Reveal
 // is an entrance only: a hover or click trigger is read as view.
+// A number field reads a number, or a decimal text with an optional
+// exponent and spaces around it; a hex, binary or octal text, a word and a
+// value past any float take the default. `repeat` is off for false, 0, '0',
+// '' and an empty list. The editor's twin keeps the same rules.
+function test_designer_fx_loose_values()
+{
+	$c = _test_fx_cases();
+	pg_assert_same(array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'delay' => 0, 'easing' => 'ease-out', 'distance' => 0, 'stagger' => 0, 'repeat' => false), pg_fx_normalize($c['number texts PHP does not read']), 'hex, binary, octal and Infinity take the default');
+	pg_assert_same(array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 1000, 'delay' => 250, 'easing' => 'ease-out', 'distance' => 12, 'stagger' => 50, 'repeat' => false), pg_fx_normalize($c['number texts both read']), 'exponents, spaces and a sign are read');
+	pg_assert_same(array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'delay' => 0, 'easing' => 'ease-out', 'distance' => 0, 'stagger' => 0, 'repeat' => false), pg_fx_normalize($c['a number text past any float']), 'past any float: the default');
+	pg_assert_same(false, pg_fx_normalize($c['repeat as zero text'])['repeat']);
+	pg_assert_same(false, pg_fx_normalize($c['repeat as an empty list'])['repeat']);
+	pg_assert_same(false, pg_fx_normalize($c['repeat as zero'])['repeat']);
+	pg_assert_same(true, pg_fx_normalize($c['repeat as text'])['repeat']);
+}
+
 function test_designer_fx_more_entrances()
 {
 	foreach (array('zoom-out', 'blur-in', 'rotate-in', 'reveal') as $effect) {
