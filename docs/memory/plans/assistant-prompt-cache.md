@@ -16,7 +16,7 @@ priority: 6
 - A step checks each field name against the provider's documentation of the day before it builds on it.
 
 ## Steps (claim as `[plan:assistant-prompt-cache] APC<n> — <topic>`)
-- APC1 (M) Count: `ws_ai_usage_tokens()` also gives the cached tokens read and written for each provider's shape, and `in` holds everything that was sent. Where the use is stored and shown waits for the owner's answer on a column (below).
+- APC1 (M) Count: `ws_ai_usage_tokens()` also gives the cached tokens read and written for each provider's shape, and `in` holds everything that was sent. The tokens read from the cache are stored in the new column of `ws_ai_requests` and `ws_assist_jobs` (`workflow/decisions-made-schema-70.md`), added by this step's migration.
 
 - APC2 (M) after APC1: a stable start. What changes between two requests of one talk (the moment, presence, the latest messages) stands after what does not (rules, tools, the channel's standing text); a pure test builds two requests of one talk and compares their starts byte for byte.
 
@@ -30,4 +30,4 @@ priority: 6
 - The plan `assistant-talk` works in the same files: an APC step is given out only while no assistant-talk step is open on its files, and APC4's use screens come after AT11.
 
 ## Open questions (asked when the step is claimed)
-- One integer column for the cached tokens beside `tokens_in` and `tokens_out`: asked of the owner on 2026-12-15.
+- None.
