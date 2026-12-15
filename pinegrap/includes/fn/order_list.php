@@ -1034,16 +1034,24 @@ function pg_order_list_quick_value($value)
  * @param string $today        Y-m-d
  * @param bool   $paid_known   orders.paid_at exists
  * @param bool   $status_ready shipping_tracking_numbers.status exists
+ * @param bool|null $short_known orders.gift_card_short exists; null asks
+ *                               the schema
  * @return string '' for All or an unknown code
  */
-function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready)
+function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null)
 {
     $today = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) ? (string) $today : date('Y-m-d');
+    $short_known = ($short_known === null) ? pg_order_gift_card_short_ready() : (bool) $short_known;
 
-    // Without paid_at nothing is known to be unpaid, as on View Order.
+    // Without paid_at nothing is known to be unpaid, as on View Order. A part
+    // the gift cards left unpaid waits whatever the total.
     $awaiting = $paid_known
         ? "(((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0))"
         : '(1 = 0)';
+
+    if ($short_known) {
+        $awaiting = "(" . $awaiting . " OR " . pg_order_gift_card_short_waits_sql('orders') . ")";
+    }
 
     // One address (a.ship_to_id) of the order, and its state.
     $has_address = "EXISTS (SELECT 1 FROM order_items AS a WHERE a.order_id = orders.id AND a.ship_to_id > 0)";

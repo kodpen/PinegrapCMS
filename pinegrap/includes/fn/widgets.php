@@ -9127,6 +9127,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $paid_at_ts = (int)db_value("SELECT paid_at FROM orders WHERE id = '$oid_esc' LIMIT 1");
     }
     $order['paid_at'] = $paid_at_ts;
+    // A part the gift cards left unpaid keeps the order awaiting payment too.
+    $order['gift_card_short'] = pg_order_gift_card_short_ready()
+        ? (int)db_value("SELECT gift_card_short FROM orders WHERE id = '$oid_esc' LIMIT 1")
+        : 0;
 
     // A complete bank transfer order whose money has not arrived reads as
     // "awaiting payment" to the customer, not as complete: the status text is

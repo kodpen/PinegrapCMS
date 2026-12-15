@@ -598,7 +598,7 @@ if (!$_POST) {
         } else {
             $audit_before = pg_audit_fetch('orders', $payment_order['id']);
 
-            pg_order_mark_paid($payment_order['id'], (int) $user['id']);
+            pg_order_record_payment($payment_order['id'], (int) $user['id']);
 
             pg_audit_record('update', 'orders', $payment_order['id'], $audit_before);
 

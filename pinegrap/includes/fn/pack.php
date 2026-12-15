@@ -598,7 +598,7 @@ function pg_pack_held_rows($product_id)
     $product_id = (int) $product_id;
     $line_taken = pg_schema_has('order_items', 'stock_taken') ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity';
     $waiting = "orders.status IN ('complete', 'exported')
-            AND orders.paid_at > 0
+            AND orders.paid_at > 0" . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready()) . "
             AND orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id)
             AND NOT EXISTS (SELECT 1 FROM order_items AS sent WHERE sent.ship_to_id = ship_tos.id AND sent.shipped_quantity > 0)" . pg_order_item_active_sql();

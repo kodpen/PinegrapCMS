@@ -262,9 +262,11 @@ function pg_booking_deposit_outcome($row, $now, $free)
  * @param string $from     the booking's status when it was read
  * @param string $outcome  confirm, rebook, lost or record
  * @param int    $now
+ * @param bool   $short_known orders.gift_card_short exists: a part the
+ *                            order's gift cards left unpaid holds it too
  * @return array|null sql, params; null for no order or an unknown outcome
  */
-function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now)
+function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now, $short_known = false)
 {
     $order_id = (int) $order_id;
     $sets = array(
@@ -283,7 +285,8 @@ function pg_booking_deposit_mark_paid_query($order_id, $from, $outcome, $now)
     return array(
         'sql'    => 'UPDATE bookings INNER JOIN orders ON orders.id = bookings.order_id'
             . ' SET ' . $sets[(string) $outcome] . 'bookings.hold_until = 0, bookings.paid_at = ?, bookings.updated_at = ?'
-            . ' WHERE bookings.order_id = ? AND bookings.status = ? AND bookings.paid_at = 0 AND orders.paid_at > 0',
+            . ' WHERE bookings.order_id = ? AND bookings.status = ? AND bookings.paid_at = 0 AND orders.paid_at > 0'
+            . pg_order_gift_card_short_none_sql('orders', (bool) $short_known),
         'params' => array($now, $now, $order_id, (string) $from),
     );
 }
@@ -371,14 +374,14 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     if ($before) {
         $free = $locked && pg_booking_deposit_lapsed($before, $now) && pg_booking_deposit_time_free($before, $now);
         $outcome = pg_booking_deposit_outcome($before, $now, $free);
-        $query = pg_booking_deposit_mark_paid_query($order_id, (string) $before['status'], $outcome, $now);
+        $query = pg_booking_deposit_mark_paid_query($order_id, (string) $before['status'], $outcome, $now, pg_order_gift_card_short_ready());
         $result = db_q($query['sql'], $query['params']);
 
         // The start was taken by a write that does not take the lock: the
         // unique key refused the slot, so the time is gone after all.
         if (!$result && ($outcome === 'rebook') && ((int) mysqli_errno(db::$con) === 1062)) {
             $outcome = 'lost';
-            $query = pg_booking_deposit_mark_paid_query($order_id, (string) $before['status'], $outcome, $now);
+            $query = pg_booking_deposit_mark_paid_query($order_id, (string) $before['status'], $outcome, $now, pg_order_gift_card_short_ready());
             $result = db_q($query['sql'], $query['params']);
         }
     }

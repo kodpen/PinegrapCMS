@@ -14,7 +14,7 @@ module: store_credit
 - On a payment's return (`pg_payment_is_return_mode()`) the submit waits for the lock as well but is never sent back: the payment may already be taken.
 
 ## What does it not cover?
-- The lock ends with the request. A payment that completes on a later request (3-D Secure, a bank's page, a payment callback) locks again there and reads the balance again; the redemption then gives what the card holds (`redeem-partly-spent-card.md`).
+- The lock ends with the request. A payment that completes on a later request (3-D Secure, a bank's page, a payment callback) locks again there and reads the balance again; the redemption then gives what the card holds (`redeem-partly-spent-card.md`), and what the cards left unpaid holds the order as awaiting payment (`gift-card-short-awaiting-payment.md`).
 - Other writers of a card's balance (staff edits, the API, refunds) take no such lock.
 - On MySQL older than 5.7 a connection holds one named lock, so the last lock taken (a card, or later the offer lock of `offer-use-at-submit.md`) is the one held.
 

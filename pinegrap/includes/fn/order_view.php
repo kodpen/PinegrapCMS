@@ -974,7 +974,7 @@ function pg_order_status_pill($status)
  *
  * @param array  $order     the orders row: status, total and refunded_amount
  *                          in minor units, payment_method, paid_at,
- *                          erp_on_account
+ *                          erp_on_account, gift_card_short (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d
  * @return array order, payment, shipping, addresses (ship_to_id => pill)
@@ -989,7 +989,11 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $payment = null;
     $total = (int) ($order['total'] ?? 0);
     $refunded = (int) ($order['refunded_amount'] ?? 0);
-    if (($status !== 'incomplete') && ($total > 0)) {
+    // The part the gift cards left unpaid comes first, with its amount, also
+    // on an order the cards were to pay in full (total 0).
+    if (pg_order_gift_card_short_waits($order)) {
+        $payment = array(pg_order_gift_card_short_label((int) $order['gift_card_short']), 'amber');
+    } elseif (($status !== 'incomplete') && ($total > 0)) {
         if (isset($order['paid_at']) && pg_order_awaiting_payment($order)) {
             if (!empty($order['erp_on_account'])) {
                 $payment = array(lang('On account'), 'amber');

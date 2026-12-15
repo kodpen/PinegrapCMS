@@ -1462,25 +1462,185 @@ function _pg_order_status_stage($status)
 
 /**
  * Whether an order is still waiting for its money: a bank transfer that has
- * not arrived, or a payment its service left pending (a PayPal Checkout
- * capture under review, a Stripe payment still processing).
+ * not arrived, a payment its service left pending (a PayPal Checkout capture
+ * under review, a Stripe payment still processing), or the part its gift
+ * cards left unpaid at completion (pg_order_gift_card_short_waits()).
  *
  * Derived, not a status of its own: the order stays 'complete' (or 'exported')
  * so every report, filter and export keyed on orders.status keeps working, and
- * paid_at is the fact that says whether the money arrived. An offline order
- * whose paid_at is still 0 is awaiting payment; a cancelled or incomplete one
- * is not, whatever its payment method.
+ * paid_at is the fact that says whether the payment's money arrived. An
+ * offline order whose paid_at is still 0 is awaiting payment; a cancelled or
+ * incomplete one is not, whatever its payment method.
  *
- * @param array $order Row carrying payment_method, paid_at and status
+ * @param array $order Row carrying payment_method, transaction_id, paid_at,
+ *                     status and gift_card_short (absent: none)
  * @return bool
  */
 function pg_order_awaiting_payment(array $order): bool
+{
+    return pg_order_payment_not_arrived($order) || pg_order_gift_card_short_waits($order);
+}
+
+/**
+ * Whether the money of an order's payment has not arrived: a bank transfer
+ * or a payment that may pend (pg_order_payment_may_pend()) with paid_at
+ * still 0, on a complete or exported order. Pure.
+ *
+ * @param array $order Row carrying payment_method, transaction_id, paid_at
+ *                     and status
+ * @return bool
+ */
+function pg_order_payment_not_arrived(array $order): bool
 {
     $method = (string) ($order['payment_method'] ?? '');
 
     return (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')))
         && ((int) ($order['paid_at'] ?? 0) === 0)
         && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true);
+}
+
+/**
+ * What an order's gift cards left unpaid at completion, in minor units: what
+ * was asked of them less what they gave, never below 0. Pure.
+ *
+ * @param int|float|string $required minor units asked of the cards
+ *                                   (orders.gift_card_discount)
+ * @param int|float|string $redeemed minor units the cards gave
+ * @return int
+ */
+function pg_order_gift_card_short_amount($required, $redeemed): int
+{
+    return max(0, (int) round((float) $required) - (int) round((float) $redeemed));
+}
+
+/**
+ * Whether an order waits for the part its gift cards left unpaid:
+ * orders.gift_card_short above 0 on a complete or exported order. paid_at is
+ * not read: the payment's own money may have arrived. Pure.
+ *
+ * @param array $order Row carrying status and gift_card_short (absent: none)
+ * @return bool
+ */
+function pg_order_gift_card_short_waits(array $order): bool
+{
+    return ((int) ($order['gift_card_short'] ?? 0) > 0)
+        && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true);
+}
+
+/**
+ * Whether orders.gift_card_short exists (2026.11.0): before the upgrade no
+ * order is known to wait for its gift cards.
+ *
+ * @return bool
+ */
+function pg_order_gift_card_short_ready(): bool
+{
+    return pg_schema_has('orders', 'gift_card_short');
+}
+
+/**
+ * pg_order_gift_card_short_waits() as a SQL condition over an orders row.
+ *
+ * @param string $table the orders table's name or alias in the query
+ * @return string
+ */
+function pg_order_gift_card_short_waits_sql(string $table = 'orders'): string
+{
+    return "((" . $table . ".gift_card_short > 0) AND (" . $table . ".status IN ('complete', 'exported')))";
+}
+
+/**
+ * The condition a path that acts on a paid order (picking, packing, the
+ * automatic label, the held stock) adds beside its paid_at test: no part the
+ * gift cards left unpaid. '' on a schema without the column.
+ *
+ * @param string $table the orders table's name or alias in the query
+ * @param bool   $ready pg_order_gift_card_short_ready()
+ * @return string ' AND (...)' or ''
+ */
+function pg_order_gift_card_short_none_sql(string $table = 'orders', bool $ready = true): string
+{
+    return $ready ? ' AND (' . $table . '.gift_card_short = 0)' : '';
+}
+
+/**
+ * The select-list item of orders.gift_card_short, 0 on a schema without it.
+ *
+ * @param string $table the orders table's name or alias in the query
+ * @param bool   $ready pg_order_gift_card_short_ready()
+ * @return string
+ */
+function pg_order_gift_card_short_select_sql(string $table = 'orders', bool $ready = true): string
+{
+    return $ready ? $table . '.gift_card_short' : '0 AS gift_card_short';
+}
+
+/**
+ * The words that name an order waiting for the part its gift cards left
+ * unpaid, with the amount (minor units, the base currency).
+ *
+ * @param int $amount
+ * @return string
+ */
+function pg_order_gift_card_short_label($amount): string
+{
+    return lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(pg_order_log_money((int) $amount))));
+}
+
+/**
+ * The store records that the part an order's gift cards left unpaid was
+ * paid: orders.gift_card_short goes to 0 (paid_at is not touched) and an
+ * activity log line names the amount. A payment whose own money had arrived
+ * then runs what waited for it (pg_order_paid_steps()). A no-op when the
+ * order waits for nothing of the kind.
+ *
+ * @param int $order_id
+ * @param int $user_id the operator recording the payment
+ * @return int the amount recorded, minor units; 0 when nothing changed
+ */
+function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
+{
+    if (($order_id <= 0) || !pg_order_gift_card_short_ready()) {
+        return 0;
+    }
+
+    $order = db_item("SELECT order_number, paid_at, gift_card_short FROM orders WHERE id = '" . $order_id . "'");
+    $amount = (int) ($order['gift_card_short'] ?? 0);
+
+    if ($amount <= 0) {
+        return 0;
+    }
+
+    // Written over the amount read: a second click changes nothing.
+    db("UPDATE orders SET gift_card_short = 0 WHERE id = '" . $order_id . "' AND gift_card_short = '" . $amount . "'");
+
+    if (mysqli_affected_rows(db::$con) <= 0) {
+        return 0;
+    }
+
+    log_activity(lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the gift cards did not cover was recorded.', 'vars' => array((string) $order['order_number'], pg_order_log_money($amount)))));
+
+    if ((int) $order['paid_at'] > 0) {
+        pg_order_paid_steps($order_id);
+    }
+
+    return $amount;
+}
+
+/**
+ * The order screen's Payment Received: the part the gift cards left unpaid
+ * (pg_order_gift_card_short_paid()), then a payment whose money had not
+ * arrived (pg_order_mark_paid()).
+ *
+ * @param int $order_id
+ * @param int $user_id the operator recording the payment
+ * @return bool whether anything was recorded
+ */
+function pg_order_record_payment(int $order_id, int $user_id = 0): bool
+{
+    $short = pg_order_gift_card_short_paid($order_id, $user_id);
+
+    return pg_order_mark_paid($order_id, $user_id) || ($short > 0);
 }
 
 /**
@@ -1565,7 +1725,7 @@ function pg_order_payment_may_pend_sql(string $table = 'orders'): string
 function pg_order_payment_pending(array $order): bool
 {
     return pg_order_payment_may_pend((string) ($order['payment_method'] ?? ''), (string) ($order['transaction_id'] ?? ''))
-        && pg_order_awaiting_payment($order);
+        && pg_order_payment_not_arrived($order);
 }
 
 /**
@@ -1667,6 +1827,26 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 
     log_activity(pg_order_paid_log_text($order_number, $user_id));
 
+    // A part the gift cards left unpaid still holds what waits for a paid
+    // order; recording that part runs it (pg_order_gift_card_short_paid()).
+    if (!pg_order_gift_card_short_ready() || ((int) db_value("SELECT gift_card_short FROM orders WHERE id = '" . e($order_id) . "'") <= 0)) {
+        pg_order_paid_steps($order_id);
+    }
+
+    return true;
+}
+
+/**
+ * What waits for an order to be paid, run once it is: the invoice a store
+ * issues on its own (pg_erp_auto_invoice()), the designed form's record whose
+ * fee the order charged, the booking whose deposit it charged, and the sale
+ * and its payment for the connected accounting service.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_order_paid_steps(int $order_id)
+{
     pg_erp_auto_invoice($order_id, 'order_paid');
 
     // A designed form's record whose fee this order charged, or a booking
@@ -1677,8 +1857,6 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
     // The sale and its payment wait for the connected accounting service.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
     pg_accounting_sync_order_paid($order_id);
-
-    return true;
 }
 
 /**

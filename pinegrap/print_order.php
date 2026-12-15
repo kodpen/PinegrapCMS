@@ -138,7 +138,9 @@ $order_cancellation_reason = isset($row['cancellation_reason']) ? trim((string) 
 // The unpaid state and the cancellation reason beside the status line.
 $output_status_note = '';
 if ($order_awaiting_payment) {
-    if ($order_on_account) {
+    if (pg_order_gift_card_short_waits($row)) {
+        $output_status_note = ' (' . h(lang('Awaiting payment') . ': ' . pg_order_log_money((int) $row['gift_card_short'])) . ')';
+    } elseif ($order_on_account) {
         $output_status_note = ' (' . lang('On account') . ')';
     } elseif ($order_payment_pending) {
         $output_status_note = ' (' . pg_order_payment_pending_label($row) . ')';

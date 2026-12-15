@@ -249,5 +249,6 @@ function test_form_payment_wiring()
 	pg_assert_contains("\$_SESSION['software']['form_payment_sent'][(int) \$page_id] = array(", $step, 'the submission charged is kept for the check');
 
 	$completion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
-	pg_assert_contains("if ((int) (\$values['paid_at'] ?? 0) > 0) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
+	pg_assert_contains("\$paid_in_full = ((int) (\$values['paid_at'] ?? 0) > 0) && (\$gift_card_short <= 0);", $completion, 'paid in full: paid_at and nothing the gift cards left unpaid');
+	pg_assert_contains("if (\$paid_in_full) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
 }

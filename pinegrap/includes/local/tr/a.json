@@ -9377,6 +9377,7 @@
     "Awaiting payment": "Ödeme bekleyen",
     "Awaiting review": "İnceleme bekliyor",
     "Awaiting your approval": "Onayını bekleyen",
+    "Awaiting {var:1} (gift cards)": "{var:1} bekleniyor (hediye kartı)",
     "Award": "Ödül",
     "Awards": "Ödüller",
     "Awards and Press": "Ödüller ve Basın",

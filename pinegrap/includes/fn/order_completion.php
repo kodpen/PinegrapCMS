@@ -884,8 +884,10 @@ function pg_order_complete_keeps_legal_documents(array $context)
  * returns null having written nothing. A failed query ends the request, as
  * the checkout always did.
  *
- * Then, in this order: the key code used up, the gift cards redeemed, the
- * affiliate's commission, the receipt e-mail, the ship dates and address
+ * Then, in this order: the key code used up, the gift cards redeemed (a
+ * shortfall kept in orders.gift_card_short), the form record and booking
+ * deposit marked paid when the order is paid in full, the affiliate's
+ * commission, the receipt e-mail, the ship dates and address
  * book, the order_completed campaigns, each line's stage functions (stock,
  * spots, membership, access, gift cards, forms, comments, page, campaigns),
  * private access, reward points, contact groups, the abandoned campaigns
@@ -975,14 +977,6 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // A cart quote whose link filled this cart is now ordered.
     pg_cart_quote_order_completed($order_id);
 
-    // A designed form's record whose fee this order charged, or a booking
-    // whose deposit it charged, is now paid; an offline payment (no paid_at
-    // yet) leaves it unpaid.
-    if ((int) ($values['paid_at'] ?? 0) > 0) {
-        pg_form_payment_mark_paid($order_id);
-        pg_booking_deposit_mark_paid($order_id);
-    }
-
     // Keep the checkout documents with the order as the customer saw them,
     // now that the order has its number. Only reads the order; its totals are
     // final by this point.
@@ -1061,8 +1055,23 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_cart_recovery_key_used($order_id, $context['key_code']);
     }
 
+    // What the cards left unpaid (orders.gift_card_short) holds the order as
+    // awaiting payment: what waits for a paid order waits for it too.
+    $gift_card_short = 0;
+
     if (ECOMMERCE_GIFT_CARD == TRUE) {
-        pg_order_complete_gift_cards($order_id, $order_number, $values['gift_card_discount'], $context['created_user_id'], $context['actor']);
+        $gift_card_short = pg_order_complete_gift_cards($order_id, $order_number, $values['gift_card_discount'], $context['created_user_id'], $context['actor']);
+    }
+
+    $paid_in_full = ((int) ($values['paid_at'] ?? 0) > 0) && ($gift_card_short <= 0);
+
+    // A designed form's record whose fee this order charged, or a booking
+    // whose deposit it charged, is now paid; an offline payment (no paid_at
+    // yet) or a part the gift cards left unpaid leaves it unpaid. After the
+    // gift cards, so a shortfall is known first.
+    if ($paid_in_full) {
+        pg_form_payment_mark_paid($order_id);
+        pg_booking_deposit_mark_paid($order_id);
     }
 
     pg_order_complete_commission($order_id, $values['affiliate_code'], $context['affiliate_rate'], $values['commission'], $context['recurring_products'], $user_id);
@@ -1137,9 +1146,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     pg_ad_conversion_order_completed($order_id, $values['total'], $order_number);
 
     // A checkout that took the money: the sale and its payment wait for the
-    // connected accounting service. An offline payment waits for Payment
-    // Received (pg_order_mark_paid()).
-    if ((int) ($values['paid_at'] ?? 0) > 0) {
+    // connected accounting service. An offline payment, or a part the gift
+    // cards left unpaid, waits for Payment Received (pg_order_record_payment()).
+    if ($paid_in_full) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
         pg_accounting_sync_order_paid($order_id);
     }
@@ -4394,14 +4403,17 @@ function pg_order_complete_key_code($key_code, $actor)
  * applied_gift_cards.old_balance; a card no longer needed is removed. A card
  * that fails (deleted, its balance changed meanwhile, a Givex error) is
  * removed too and the order is still accepted (the payment may already be
- * taken): the shortfall is logged and e-mailed to the store.
+ * taken): the shortfall (pg_order_gift_card_short_amount()) is written to
+ * orders.gift_card_short, which holds the order as awaiting payment until
+ * the store records it (pg_order_gift_card_short_paid()), and is logged and
+ * e-mailed to the store. paid_at is not touched.
  *
  * @param int    $order_id
  * @param string $order_number
  * @param int    $required_amount the order's gift_card_discount, minor units
  * @param int    $actor           the signed-in user (0 for a guest or a service)
  * @param string $log_user        the user name the log line names
- * @return void
+ * @return int the shortfall, minor units; 0 when the cards gave all
  */
 function pg_order_complete_gift_cards($order_id, $order_number, $required_amount, $actor, $log_user)
 {
@@ -4572,8 +4584,14 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
         }
     }
 
-    if ($current_redemption_amount >= $required_amount) {
-        return;
+    $short = pg_order_gift_card_short_amount($required_amount, $current_redemption_amount);
+
+    if ($short <= 0) {
+        return 0;
+    }
+
+    if (pg_order_gift_card_short_ready()) {
+        db_q("UPDATE orders SET gift_card_short = ? WHERE id = ?", array((string) $short, (string) $order_id)) or output_error('Query failed.');
     }
 
     $error_message = pg_order_gift_card_error_message($order_number, $required_amount, $current_redemption_amount, $gift_card_errors);
@@ -4592,6 +4610,8 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
             pg_log_lang(array('string' => 'View the order: {var:1}', 'vars' => array(
                 URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order_id
             ))) . "\n"));
+
+    return $short;
 }
 
 /**
