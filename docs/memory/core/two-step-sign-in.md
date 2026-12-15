@@ -24,7 +24,8 @@ description: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where
 - `api.php` with `API_USERNAME`/`API_PASSWORD` (barcode screens): defines `API_MFA_REQUIRED`, no user is loaded, answer `mfa_required`.
 - `shipworks.php`: refuses accounts with a second factor (plain English XML error).
 - A right password with a missing code is not counted as a failed password.
-- The install screen lock (`install/index.php`) stays password only; `developer_lock.php` (global PIN) is not a second factor.
+- Install screen lock: `install-lock-sign-in-rules.md`.
+- `developer_lock.php` (global PIN) is not a factor.
 
 ## How is an account recovered?
 - Recovery codes; `edit_user.php` "reset two-step verification" (`pg_mfa_reset`, also removes passkeys): own account or a lower role (administrators: any); a requiring role sets it up again at next sign-in.

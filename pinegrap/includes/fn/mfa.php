@@ -653,9 +653,20 @@ function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin)
         return false;
     }
 
-    // The password was right: a session id that may have been planted before
-    // it was typed must not carry the half-signed-in state.
-    // pg_session_sign_in() renews the id once more when the sign-in completes.
+    pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin);
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mfa.php');
+    exit();
+}
+
+// Stashes the verified identity as the short-lived pending record mfa.php
+// reads. Used by pg_mfa_gate() and by the install screen's lock, which runs
+// without init.php and so redirects on its own. The password was right: a
+// session id that may have been planted before it was typed must not carry
+// the half-signed-in state; pg_session_sign_in() renews the id once more when
+// the sign-in completes.
+function pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin)
+{
     if ((session_status() === PHP_SESSION_ACTIVE) && !headers_sent()) {
         session_regenerate_id(true);
     }
@@ -665,13 +676,52 @@ function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin)
         'username' => (string) $username,
         'send_to'  => (string) $send_to,
         'remember' => $remember ? 1 : 0,
-        'mode'     => $mode,
+        'mode'     => (string) $mode,
         'origin'   => (string) $origin,
         'time'     => time(),
     );
+}
 
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mfa.php');
-    exit();
+/**
+ * Whether the site requires administrators to have a second factor, read
+ * for the install screen, which runs without init.php and so has no
+ * MFA_REQUIRED_ROLE. Every required role value (0 and up, below 99) covers
+ * the administrator role 0. False before the column exists and while a key
+ * cannot be set up, as pg_mfa_required_for_user() answers.
+ *
+ * @return bool
+ */
+function pg_mfa_install_factor_required()
+{
+    if (!pg_mfa_available() || !pg_schema_has('config', 'mfa_required_role')) {
+        return false;
+    }
+
+    return (int) db_value("SELECT mfa_required_role FROM config LIMIT 1") < 99;
+}
+
+/**
+ * What a right password on the install screen's lock leads to, by the
+ * control panel's sign-in rules: 'refuse' for a disabled account (answered
+ * as a wrong password), 'verify' when the account has an authenticator key
+ * or a passkey, 'setup' when its role must have a factor and it has none,
+ * 'open' when nothing more is owed. Pure.
+ *
+ * @param bool $disabled
+ * @param bool $totp_on
+ * @param bool $passkey
+ * @param bool $required
+ * @return string
+ */
+function pg_mfa_install_unlock_step($disabled, $totp_on, $passkey, $required)
+{
+    if ($disabled) {
+        return 'refuse';
+    }
+
+    $mode = pg_mfa_gate_mode($totp_on, $passkey, $required);
+
+    return ($mode === '') ? 'open' : $mode;
 }
 
 /**

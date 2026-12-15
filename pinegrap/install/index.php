@@ -7746,15 +7746,46 @@ function output_install_lock_screen() {
 					&& isset($unlock_admin['user_id'])
 					&& pg_password_verify($unlock_admin['user_id'], $unlock_password, $unlock_admin['user_password'], pg_password_row_algo($unlock_admin))) {
 
-					clear_install_attempts();
+					// The lock keeps the control panel's sign-in rules: a disabled
+					// account is answered as a wrong password, and an account that
+					// owes a second step is handed to the panel's second-step screen,
+					// which signs it in and sends it back here. Every kept passkey
+					// counts, because this screen runs without init.php and cannot
+					// tell whether a ceremony runs on this host; mfa.php then offers
+					// what it can (a passkey or a recovery code).
+					$unlock_user_id = (int) $unlock_admin['user_id'];
 
-					set_install_unlocked($unlock_username);
+					$unlock_step = pg_mfa_install_unlock_step(
+						pg_user_id_is_disabled($unlock_user_id),
+						pg_mfa_enabled($unlock_user_id),
+						function_exists('pg_passkey_count') && (pg_passkey_count($unlock_user_id) > 0),
+						pg_mfa_install_factor_required());
 
-					log_activity(lang('unlocked the installation screen'), $unlock_username);
+					if ($unlock_step === 'open') {
 
-					header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/');
+						clear_install_attempts();
 
-					exit();
+						set_install_unlocked($unlock_username);
+
+						log_activity(lang('unlocked the installation screen'), $unlock_username);
+
+						header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/');
+
+						exit();
+
+					}
+
+					if ($unlock_step !== 'refuse') {
+
+						clear_install_attempts();
+
+						pg_mfa_pending_begin($unlock_user_id, $unlock_username, PATH . SOFTWARE_DIRECTORY . '/install/', false, $unlock_step, 'index.php');
+
+						header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/mfa.php');
+
+						exit();
+
+					}
 
 				}
 
@@ -7899,7 +7930,7 @@ function check_if_administrator_is_logged_in()
 
 				(user_role = '0')
 
-				AND (user_id = ?)",
+				AND (user_id = ?)" . pg_user_enabled_sql(),
 
 		array((string) (int) $_SESSION['sessionuserid'])) or exit(mysqli_error(db::$con));
 
@@ -7955,7 +7986,7 @@ function check_if_administrator_is_logged_in()
 				"SELECT user_id FROM user
 					WHERE (user_role = '0')
 						AND (user_username = '" . escape($legacy_pair[0]) . "')
-						AND (user_password = '" . escape($legacy_pair[1]) . "')
+						AND (user_password = '" . escape($legacy_pair[1]) . "')" . pg_user_enabled_sql() . "
 					LIMIT 1");
 
 			if ($legacy_admin_id) {
