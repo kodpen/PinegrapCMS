@@ -281,7 +281,7 @@
     "You are sending messages too quickly. Please wait a moment.": "Çok hızlı mesaj gönderiyorsunuz. Lütfen biraz bekleyin.",
     "You are sharing your screen": "Ekranınızı paylaşıyorsunuz",
     "You are signed in already.": "Zaten oturum açtınız.",
-    "You are signed in with {var:1}, and from now on this account signs in with {var:1}. Its earlier password was removed and other devices were signed out. To sign in with a password again, set a new one with the forgotten password e-mail.": "{var:1} ile oturum açtınız; bu hesap bundan sonra {var:1} ile oturum açar. Önceki parolası kaldırıldı ve diğer cihazlardaki oturumlar kapatıldı. Yeniden parolayla oturum açmak için parolamı unuttum e-postasıyla yeni bir parola belirleyin.",
+    "You are signed in with {var:1}, and from now on this account signs in with {var:1}. Other devices were signed out.": "{var:1} ile oturum açtınız; bu hesap bundan sonra {var:1} ile oturum açar. Diğer cihazlardaki oturumlar kapatıldı.",
     "You are signed in. Keep these details, and choose a password of your own.": "Oturumunuz açık. Bu bilgileri saklayın ve kendinize bir şifre belirleyin.",
     "You are signed out, so the message was not sent. What you wrote stays in the box: sign in again, then send it.": "Oturumunuz kapandığı için mesaj gönderilmedi. Yazdıklarınız kutuda duruyor: yeniden giriş yapıp gönderin.",
     "You are signed up for the shift.": "Vardiyaya kaydınız yapıldı.",

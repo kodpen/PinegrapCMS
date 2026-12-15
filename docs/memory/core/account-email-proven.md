@@ -16,10 +16,13 @@ module: signin, auth
 
 ## What does a provider sign-in tied by address do?
 - `pg_signin_match_user()` ties the identity, then `pg_signin_address_tie_apply()` follows the pure `pg_signin_address_tie_plan($verified_at, $role)` (`tests/signin_test.php`):
-- Value 0 or 1, member (role 3 or none): the password is removed (empty, algo 3, as an account the sign-in opens), the pending set password link ends (`token`, `token_timestamp`), `pg_auth_token_revoke_user()` revokes its tokens so its other sessions end on their next request, and the value becomes now. Done also when the account had no password.
+- Value 0 or 1, member (role 3 or none): only the provider of this sign-in stays a way in. The password goes (empty, algo 3), the pending set password link ends (`token`, `token_timestamp`), `pg_mfa_reset()` removes the passkeys, the authenticator key or its setup and the recovery codes, every other provider link goes (`user_identities`, an old `user_google_id`), and `pg_auth_token_revoke_user()` ends every remembered device and session.
+- The value becomes now. Done also when the account had none of them.
+- Owner (2026-12-15): every other way in is removed, not only the password.
 - Value 0 or 1, staff (role 0-2): nothing is removed; the value becomes now.
 - A real time already: ties as before, nothing changes.
 - Without the column (upgrade not run): a member is treated as 0 and nothing is written.
 
 ## What does the person see?
-- When a password was removed, `pg_signin_address_tie_notice()` (called in `signin.php` before the second step, so it survives it) leaves one notice on the `my_account` messages and lands on the My Account page instead of `send_to` (unchanged when the site has no such page). The notice points to the forgotten password e-mail for a new password (owner, `workflow/decisions-made-schema-68.md`).
+- When the tie removed a password, passkeys, two-step sign-in or other provider links, `pg_signin_address_tie_notice()` (called in `signin.php` before the second step, so it survives it) leaves one notice on the `my_account` messages and lands on the My Account page instead of `send_to` (unchanged when the site has no such page).
+- The notice names only those the account had (`pg_signin_address_tie_told()`), says each can be added again later, and, when the password went, points to the forgotten password e-mail.

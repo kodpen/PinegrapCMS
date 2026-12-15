@@ -1931,11 +1931,15 @@ function pg_signin_match_user($identity)
  * never proven; 1: the account existed before the column did; a later
  * value: the time it was proven) and the account's role. Pure.
  *
- * - close: the password, a pending set password link, the remember-me
- *   tokens and the other sessions end, and the account signs in with the
- *   provider from now on. Only for an address not proven before and an
- *   account that is not staff (role below 3 keeps everything).
+ * - close: the account signs in with the provider from now on and with
+ *   nothing else. Only for an address not proven before and an account that
+ *   is not staff (role below 3 keeps everything).
  * - stamp: user_email_verified_at becomes the current time.
+ * - remove: what closing takes away, in this order: the password, a pending
+ *   set password link, the remember-me tokens and other sessions, the
+ *   passkeys, the second step (its setup, recovery codes and remembered
+ *   devices) and the links to every other sign-in provider. The link to the
+ *   provider of this sign-in stays.
  *
  * An address proven before ties as it always did. $verified_at null means
  * the column is not there yet (the upgrade has not run): a member is closed
@@ -1943,27 +1947,82 @@ function pg_signin_match_user($identity)
  *
  * @param int|string|null $verified_at
  * @param int|string|null $role
- * @return array array('close' => bool, 'stamp' => bool)
+ * @return array array('close' => bool, 'stamp' => bool, 'remove' => list)
  */
 function pg_signin_address_tie_plan($verified_at, $role)
 {
     if (($verified_at !== null) && ((int) $verified_at > 1)) {
-        return array('close' => false, 'stamp' => false);
+        return array('close' => false, 'stamp' => false, 'remove' => array());
     }
 
     $staff = ($role !== null) && ($role !== '') && ((int) $role < 3);
 
-    return array('close' => !$staff, 'stamp' => ($verified_at !== null));
+    return array(
+        'close'  => !$staff,
+        'stamp'  => ($verified_at !== null),
+        'remove' => $staff ? array() : array('password', 'password_link', 'sessions', 'passkeys', 'two_step', 'other_providers'),
+    );
+}
+
+/**
+ * The ways in that a tie removed and the notice names: those of $remove the
+ * account had, in the order password, passkeys, two_step, other_providers.
+ * A pending link and the sessions are not named one by one. Pure.
+ *
+ * @param array $remove pg_signin_address_tie_plan()'s remove
+ * @param array $had    key => bool, what the account had before the tie
+ * @return array
+ */
+function pg_signin_address_tie_told($remove, $had)
+{
+    $told = array();
+
+    foreach (array('password', 'passkeys', 'two_step', 'other_providers') as $key) {
+        if (in_array($key, (array) $remove, true) && !empty($had[$key])) {
+            $told[] = $key;
+        }
+    }
+
+    return $told;
+}
+
+/**
+ * The providers other than $provider_key an account is linked to: its
+ * user_identities rows, and a Google link still kept in user.user_google_id.
+ *
+ * @param int    $user_id
+ * @param string $provider_key
+ * @return array provider keys
+ */
+function pg_signin_other_identities($user_id, $provider_key)
+{
+    $others = array();
+
+    foreach (array_keys(pg_signin_identities($user_id)) as $key) {
+        if ($key !== $provider_key) {
+            $others[] = (string) $key;
+        }
+    }
+
+    // A Google link 10.75 has not moved yet: the identity of this sign-in is
+    // in user_identities, so the old column is always another link.
+    if (!in_array('google', $others, true) && pg_signin_google_legacy_column()
+        && ((string) db_value("SELECT user_google_id FROM user WHERE user_id = '" . (int) $user_id . "'") !== '')) {
+        $others[] = 'google';
+    }
+
+    return $others;
 }
 
 /**
  * Carries out pg_signin_address_tie_plan() on an account an identity was
  * just tied to by its address. Closing an account leaves it with no
- * password (empty, algo 3, as pg_signin_create_member() opens one) and no
- * pending link, and revokes its tokens, so every other session of it ends
- * on its next request; the sign-in that follows mints its own. Done even
- * when the account had no password. pg_signin_address_tie_notice() then
- * tells the person once.
+ * password (empty, algo 3, as pg_signin_create_member() opens one), no
+ * pending link, no passkeys, no second step and no link to another provider,
+ * and revokes its tokens, so every other session of it ends on its next
+ * request; the sign-in that follows mints its own. Done even when the
+ * account had none of them. pg_signin_address_tie_notice() then tells the
+ * person once what went.
  *
  * @param int   $user_id
  * @param array $identity what pg_signin_finish() returned
@@ -1985,21 +2044,36 @@ function pg_signin_address_tie_apply($user_id, $identity)
     $plan = pg_signin_address_tie_plan($column ? $row['user_email_verified_at'] : null, $row['user_role']);
 
     if ($plan['close']) {
-        $had_password = ((string) $row['user_password'] !== '') && (pg_password_row_algo($row) !== 3);
+        $others = pg_signin_other_identities($user_id, (string) $identity['provider']);
+
+        $had = array(
+            'password'        => ((string) $row['user_password'] !== '') && (pg_password_row_algo($row) !== 3),
+            'passkeys'        => pg_passkey_count($user_id) > 0,
+            'two_step'        => pg_mfa_enabled($user_id),
+            'other_providers' => (bool) $others,
+        );
 
         db("UPDATE user
             SET user_password = ''" . (pg_user_has_password_algo() ? ', user_password_algo = 3' : '') . ", token = NULL, token_timestamp = 0
             WHERE user_id = '" . $user_id . "'");
 
+        // The authenticator key or its setup, the recovery codes and the
+        // passkeys with the sessions they opened.
+        pg_mfa_reset($user_id);
+
+        foreach ($others as $provider_key) {
+            pg_signin_identity_remove($user_id, $provider_key);
+        }
+
+        // Last, so no session is kept: every remembered device, the pinned
+        // ones and this browser's included.
         pg_auth_token_revoke_user($user_id);
 
         log_activity(pg_log_lang(array(
-            'string' => '{var:1} sign-in removed the password, the pending password link and the other sign-ins of the account with the e-mail address {var:2}',
+            'string' => '{var:1} sign-in removed the password, the pending password link, the passkeys, the two-step sign-in, the links to other sign-in providers and the other sessions of the account with the e-mail address {var:2}',
             'vars'   => array($identity['label'], $identity['email']))), '');
 
-        if ($had_password) {
-            pg_signin_address_tie_closed(true);
-        }
+        pg_signin_address_tie_removed(pg_signin_address_tie_told($plan['remove'], $had));
     }
 
     if ($plan['stamp']) {
@@ -2008,26 +2082,71 @@ function pg_signin_address_tie_apply($user_id, $identity)
 }
 
 /**
- * Whether this request's address tie removed a password: set by
- * pg_signin_address_tie_apply(), read by pg_signin_address_tie_notice().
+ * What this request's address tie removed, as pg_signin_address_tie_told()
+ * names it: set by pg_signin_address_tie_apply(), read by
+ * pg_signin_address_tie_notice().
  *
- * @param bool|null $set
- * @return bool
+ * @param array|null $set
+ * @return array
  */
-function pg_signin_address_tie_closed($set = null)
+function pg_signin_address_tie_removed($set = null)
 {
-    static $closed = false;
+    static $removed = array();
 
     if ($set !== null) {
-        $closed = (bool) $set;
+        $removed = array_values((array) $set);
     }
 
-    return $closed;
+    return $removed;
 }
 
 /**
- * When this request's address tie removed the account's password, leaves
- * the notice that says so on the account page's messages and returns that
+ * The notice of a tie that removed $told (pg_signin_address_tie_told()):
+ * the account signs in with the provider from now on, what went, that each
+ * can be added again later, and how a new password is set when the password
+ * went.
+ *
+ * @param string $label the provider's name
+ * @param array  $told
+ * @return string
+ */
+function pg_signin_address_tie_notice_text($label, $told)
+{
+    $names = array(
+        'password'        => lang('password'),
+        'passkeys'        => lang('passkeys'),
+        'two_step'        => lang('two-step sign-in'),
+        'other_providers' => lang('links to other sign-in providers'),
+    );
+
+    $listed = array();
+
+    foreach ((array) $told as $key) {
+        if (isset($names[$key])) {
+            $listed[] = $names[$key];
+        }
+    }
+
+    $text = lang(array(
+        'string' => 'You are signed in with {var:1}, and from now on this account signs in with {var:1}. Other devices were signed out.',
+        'vars'   => $label));
+
+    if ($listed) {
+        $text .= ' ' . lang(array(
+            'string' => 'Removed from the account, and can be added again later: {var:1}.',
+            'vars'   => implode(', ', $listed)));
+    }
+
+    if (in_array('password', (array) $told, true)) {
+        $text .= ' ' . lang('To sign in with a password again, set a new one with the forgotten password e-mail.');
+    }
+
+    return $text;
+}
+
+/**
+ * When this request's address tie removed a way in from the account, leaves
+ * the notice that says what on the account page's messages and returns that
  * page as the place to land (the given one when the site has none);
  * otherwise returns $send_to unchanged. Called before the second step, which
  * carries the landing on.
@@ -2038,14 +2157,14 @@ function pg_signin_address_tie_closed($set = null)
  */
 function pg_signin_address_tie_notice($label, $send_to)
 {
-    if (!pg_signin_address_tie_closed()) {
+    $told = pg_signin_address_tie_removed();
+
+    if (!$told) {
         return $send_to;
     }
 
     $notice = new liveform('my_account');
-    $notice->add_notice(lang(array(
-        'string' => 'You are signed in with {var:1}, and from now on this account signs in with {var:1}. Its earlier password was removed and other devices were signed out. To sign in with a password again, set a new one with the forgotten password e-mail.',
-        'vars'   => $label)));
+    $notice->add_notice(pg_signin_address_tie_notice_text($label, $told));
 
     $account = (string) get_page_type_url('my account');
 

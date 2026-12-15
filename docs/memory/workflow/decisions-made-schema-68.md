@@ -16,6 +16,7 @@ description: Decisions list, schema part 68 (2026-12-15): the user column that k
 ## What does a provider sign-in do when it ties an existing account? (owner, same poll)
 - Value 0 or 1 and a member (role 3): the password is removed, a waiting set password link is cleared, tokens and sessions are closed, then the person is signed in and told once on the screen. A new password is set through the forgotten password mail.
 - Staff (Administrator, Designer, Manager): nothing is removed. Architect: an administrator opens a staff account, a visitor cannot.
+- Owner (2026-12-15, later the same day, through the architect: "Hepsi kalksın"): for that member every other way in goes too: passkeys, the second step (setup, recovery codes, remembered devices) and links to other providers. Only the provider of the sign-in stays; the notice names what went and that it can be added again.
 - Either way the value becomes the time of the tie. An account that already holds a real time is only tied, as before.
 
 ## What counts as proof? (architect, 2026-12-15, agent channel message 2346)
