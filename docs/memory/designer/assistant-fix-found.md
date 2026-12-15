@@ -22,7 +22,8 @@ module: designer_ai_fix
 
 ## What does a size bind?
 - The brief tells the size's own `@media` range (`pg_design_ai_fix_sizes()`, Bootstrap 5.3's breakpoints, XS `(max-width: 575.98px)` to XXL `(min-width: 1400px)`).
-- `pg_design_ai_fix_size_refusal()` refuses the proposal (`design_op_invalid`) when an operation sets a style attribute or the page CSS changes outside its `@media` blocks (`pg_design_ai_fix_css_outside()`). Words, a picture's text and names stay for every size.
+- `pg_design_ai_fix_size_refusal()` refuses the proposal (`design_op_invalid`) when an operation sets a style attribute or the page CSS changes outside the size's own `@media` blocks (`pg_design_ai_fix_css_outside($css, $media)`). Words, a picture's text and names stay for every size.
+- Another condition's `@media` block is outside too: an XS request writing into `(min-width: 1400px)` is refused (bug hunt fix; before, every `@media` block was skipped). The own condition matches with case and white space aside.
 
 ## What is left?
 - Board C1's "Check this page" with its two lists and "Fix what was found" under them: not built; the start row is the way in.
