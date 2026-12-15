@@ -772,10 +772,7 @@ function ws_assist_second_keep($row, $verdicts)
     }
 
     db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ?", array((string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $job['id']));
-    db("UPDATE ws_assist_jobs SET
-            tokens_in = (SELECT COALESCE(SUM(tokens_in), 0) FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'),
-            tokens_out = (SELECT COALESCE(SUM(tokens_out), 0) FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "')
-        WHERE id = '" . (int) $job['id'] . "'");
+    db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set((int) $job['id']) . " WHERE id = '" . (int) $job['id'] . "'");
 
     $job = ws_assist_job((int) $job['id']);
     $actor = ws_ai_viewer((int) $job['actor_id']);

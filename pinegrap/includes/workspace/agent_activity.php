@@ -198,31 +198,75 @@ function ws_agent_activity_counts_text($counts)
 }
 
 /**
- * The tokens one answer used, from its usage: prompt_tokens and
- * completion_tokens in the OpenAI shape, input_tokens and output_tokens
- * where a provider names them so. A provider that sends no usage counts
- * nothing. Pure.
+ * The tokens one answer used, from its usage, with the part of the input the
+ * provider read from or wrote to its prompt cache. Pure.
+ *
+ * - OpenAI shape (chat completions, also Gemini's OpenAI endpoint):
+ *   prompt_tokens and completion_tokens; prompt_tokens already holds
+ *   prompt_tokens_details.cached_tokens, the part read from the cache.
+ * - Responses shape: input_tokens and output_tokens, with
+ *   input_tokens_details.cached_tokens inside input_tokens.
+ * - Anthropic shape: input_tokens holds only what came after the last cache
+ *   mark; cache_read_input_tokens and cache_creation_input_tokens are beside
+ *   it, so they are added to give everything that was sent.
+ * - Gemini's own shape (usageMetadata at the top): promptTokenCount holds
+ *   cachedContentTokenCount; the output is candidatesTokenCount plus
+ *   thoughtsTokenCount.
+ *
+ * A provider that sends no usage counts nothing.
  *
  * @param mixed $json the decoded answer
- * @return array in, out (int, never below 0)
+ * @return array in (everything sent, the cached part included), out,
+ *               cache_read, cache_written (int, never below 0)
  */
 function ws_ai_usage_tokens($json)
 {
+    $number = function ($value) {
+        return is_numeric($value) ? max(0, (int) $value) : 0;
+    };
+
+    if (is_array($json) && !isset($json['usage']) && isset($json['usageMetadata']) && is_array($json['usageMetadata'])) {
+        $meta = $json['usageMetadata'];
+
+        return array(
+            'in'            => $number($meta['promptTokenCount'] ?? 0),
+            'out'           => $number($meta['candidatesTokenCount'] ?? 0) + $number($meta['thoughtsTokenCount'] ?? 0),
+            'cache_read'    => $number($meta['cachedContentTokenCount'] ?? 0),
+            'cache_written' => 0,
+        );
+    }
+
     $usage = (is_array($json) && isset($json['usage']) && is_array($json['usage'])) ? $json['usage'] : array();
-    $read = function ($names) use ($usage) {
+    $read = function ($names) use ($usage, $number) {
         foreach ($names as $name) {
             if (isset($usage[$name]) && is_numeric($usage[$name])) {
-                return max(0, (int) $usage[$name]);
+                return $number($usage[$name]);
             }
         }
 
         return 0;
     };
 
-    return array(
-        'in'  => $read(array('prompt_tokens', 'input_tokens')),
-        'out' => $read(array('completion_tokens', 'output_tokens')),
-    );
+    $in = $read(array('prompt_tokens', 'input_tokens'));
+    $out = $read(array('completion_tokens', 'output_tokens'));
+
+    if (array_key_exists('cache_read_input_tokens', $usage) || array_key_exists('cache_creation_input_tokens', $usage)) {
+        $cache_read = $read(array('cache_read_input_tokens'));
+        $cache_written = $read(array('cache_creation_input_tokens'));
+
+        return array('in' => $in + $cache_read + $cache_written, 'out' => $out, 'cache_read' => $cache_read, 'cache_written' => $cache_written);
+    }
+
+    $cache_read = 0;
+
+    foreach (array('prompt_tokens_details', 'input_tokens_details') as $details) {
+        if (isset($usage[$details]) && is_array($usage[$details]) && isset($usage[$details]['cached_tokens'])) {
+            $cache_read = $number($usage[$details]['cached_tokens']);
+            break;
+        }
+    }
+
+    return array('in' => $in, 'out' => $out, 'cache_read' => min($cache_read, $in), 'cache_written' => 0);
 }
 
 /**
@@ -590,7 +634,52 @@ function ws_ai_usage_add($response)
         return;
     }
 
+    if (ws_ai_tokens_cached_ready()) {
+        db_q("UPDATE ws_ai_requests SET tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, tokens_cached = tokens_cached + ? WHERE id = ?",
+            array($tokens['in'], $tokens['out'], $tokens['cache_read'], $request_id));
+
+        return;
+    }
+
     db_q("UPDATE ws_ai_requests SET tokens_in = tokens_in + ?, tokens_out = tokens_out + ? WHERE id = ?", array($tokens['in'], $tokens['out'], $request_id));
+}
+
+/**
+ * Whether the schema step that added tokens_cached (the input tokens a
+ * provider read from its prompt cache) to ws_ai_requests and ws_assist_jobs
+ * has run.
+ *
+ * @return bool
+ */
+function ws_ai_tokens_cached_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = ws_ai_tokens_ready() && pg_schema_has('ws_ai_requests', 'tokens_cached') && pg_schema_has('ws_assist_jobs', 'tokens_cached');
+    }
+
+    return $ready;
+}
+
+/**
+ * The SQL that sets a job's token columns to the sums of its requests:
+ * tokens_in, tokens_out and, once its schema step ran, tokens_cached.
+ *
+ * @param int $job_id ws_assist_jobs.id
+ * @return string the SET list, without the word SET
+ */
+function ws_assist_job_tokens_set($job_id)
+{
+    $job_id = (int) $job_id;
+    $set = array();
+    $columns = ws_ai_tokens_cached_ready() ? array('tokens_in', 'tokens_out', 'tokens_cached') : array('tokens_in', 'tokens_out');
+
+    foreach ($columns as $column) {
+        $set[] = $column . " = (SELECT COALESCE(SUM(" . $column . "), 0) FROM ws_ai_requests WHERE assist_job_id = '" . $job_id . "')";
+    }
+
+    return implode(', ', $set);
 }
 
 /**
