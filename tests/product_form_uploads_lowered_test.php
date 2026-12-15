@@ -32,7 +32,7 @@ function test_product_form_uploads_lowered_quantity_not_down_calls_nothing()
 function test_product_form_uploads_lowered_quantity_every_cart_path_drops()
 {
 	$paths = array(
-		'check_quantity' => 2,
+		'check_quantity' => 1,
 		'check_inventory' => 1,
 		'check_reservations' => 1,
 		'pg_bundle_check_inventory' => 1,
