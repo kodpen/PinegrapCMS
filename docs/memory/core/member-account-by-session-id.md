@@ -1,7 +1,7 @@
 ---
 name: member-account-by-session-id
 description: Member screens find the signed-in account by the session's user id (pg_session_user_id()), never by the session's username copy, which goes stale on a rename (issue #13983)
-module: auth
+module: auth, membership
 ---
 
 ## How does a member screen find the signed-in account?
@@ -9,7 +9,7 @@ module: auth
 - E-mail Preferences (`email_preferences.php`, `get_email_preferences.php`), Update Address Book (`update_address_book.php`, `get_update_address_book.php`) and the address book's remove link (`remove_recipient.php`) read and write the member's rows by it.
 - The Affiliate Sign Up Form widget prefills from the account of `pg_session_user_id()`, only for a signed-in viewer (`_pg_acct_signed_in()`), the sample account in a Preview (`designer/affiliate-sign-up-widget.md`).
 - E-mail Preferences takes its signed-in path only when `pg_session_signed_in()` is true; a session without a valid account takes the signed link path. Its "already in use" check leaves out the account by `user_id`, and it renames the username with the address only when the stored `user_username` equals the stored `user_email`.
-- A page in a membership folder (`get_page.php`) checks the loaded account's own membership: `USER_MEMBER_ID` and `USER_EXPIRATION_DATE`, each read only when `defined()`, through `pg_membership_refusal()` (`includes/fn/auth.php`), as `get_file.php` does. No member id (an account without a contact too) refuses; a blank or zero end date is a lifetime membership; the end date itself still counts.
+- A page in a membership folder (`get_page.php`) checks the loaded account's own membership: `USER_MEMBER_ID` and `USER_EXPIRATION_DATE`, each read only when `defined()`, through `pg_membership_refusal()` (`includes/fn/membership.php`), as `get_file.php` does. No member id (an account without a contact too) refuses; a blank or zero end date is a lifetime membership; the end date itself still counts.
 
 ## Why not `$_SESSION['sessionusername']`?
 - It is a copy taken at sign-in. Changing the e-mail address on E-mail Preferences renames the account (the username is the address) and updates only that browser's session. Another browser still signed in kept the old name: these screens found no account, or, once a new sign-up had taken the old address, read and wrote that account's preferences and address book.

@@ -5,7 +5,8 @@
  * Tests that a page in a membership folder (get_page.php) checks the
  * signed-in account's own membership: its member id and membership end date
  * as the account was loaded by its user id (USER_MEMBER_ID,
- * USER_EXPIRATION_DATE), read through pg_membership_refusal(), the way
+ * USER_EXPIRATION_DATE), read through pg_membership_refusal()
+ * (includes/fn/membership.php), the way
  * get_file.php reads a membership file.
  *
  * @author      Erdal Güral (Kodpen)
