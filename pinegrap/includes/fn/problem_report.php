@@ -15,7 +15,8 @@
  * (numbers, quoted values, addresses, URLs and server paths replaced), files
  * are named relative to the software directory, and the finished report is
  * scanned once more (pg_problem_report_leaks()) and any string that still
- * carries an e-mail address, an IP address or a full path is folded again.
+ * carries an e-mail address, an IP address, a host name or a full path is
+ * folded again.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -86,6 +87,83 @@ function pg_problem_report_roots()
 }
 
 /**
+ * The site's own host names from its addresses (a host, a URL, a host with a
+ * port): lower case, without scheme, port, path or a trailing dot, each with
+ * its "www." and bare form, longest first. An IP address and a name without
+ * a dot ("localhost") are left out: the IP rule folds the one, and the other
+ * would fold a plain word. Pure.
+ *
+ * @param string[] $names
+ * @return string[]
+ */
+function pg_problem_report_own_hosts(array $names)
+{
+    $hosts = array();
+
+    foreach ($names as $name) {
+        $name = strtolower(trim((string) $name));
+
+        if (strpos($name, '://') !== false) {
+            $host = @parse_url($name, PHP_URL_HOST);
+            $name = is_string($host) ? $host : '';
+        }
+
+        $name = preg_replace('#[/?\#].*$#s', '', $name);
+        $name = rtrim(preg_replace('/:\d+$/', '', $name), '.');
+
+        if (($name === '') || (strpos($name, '.') === false)
+            || !preg_match('/^[\w\-\x80-\xFF]+(?:\.[\w\-\x80-\xFF]+)+$/', $name)
+            || filter_var($name, FILTER_VALIDATE_IP)) {
+            continue;
+        }
+
+        $bare = (strpos($name, 'www.') === 0) ? substr($name, 4) : $name;
+
+        if (strpos($bare, '.') !== false) {
+            $hosts[] = 'www.' . $bare;
+            $hosts[] = $bare;
+        } else {
+            $hosts[] = $name;
+        }
+    }
+
+    $hosts = array_values(array_unique($hosts));
+
+    usort($hosts, function ($a, $b) {
+        return (strlen($b) - strlen($a)) ?: strcmp($a, $b);
+    });
+
+    return $hosts;
+}
+
+/**
+ * The addresses the site knows itself by: the saved Hostname, the host of
+ * the request building the report (the panel's, or an alias it is opened
+ * on), the server's name, the database and SMTP hosts and the ERP web
+ * address, as pg_problem_report_own_hosts() names.
+ *
+ * @return string[]
+ */
+function pg_problem_report_site_hosts()
+{
+    $names = array();
+
+    foreach (array('HOSTNAME_SETTING', 'HOSTNAME', 'DB_HOST', 'SYSTEM_SMTP_HOSTNAME', 'CAMPAIGN_SMTP_HOSTNAME', 'ERP_WEB_ADDRESS') as $constant) {
+        if (defined($constant)) {
+            $names[] = (string) constant($constant);
+        }
+    }
+
+    foreach (array('HTTP_HOST', 'SERVER_NAME') as $key) {
+        if (isset($_SERVER[$key]) && is_string($_SERVER[$key])) {
+            $names[] = $_SERVER[$key];
+        }
+    }
+
+    return pg_problem_report_own_hosts($names);
+}
+
+/**
  * Build the report. Reads files and the database.
  *
  * @param int $now
@@ -115,7 +193,7 @@ function pg_problem_report_build($now)
         }
     }
 
-    return pg_problem_report_scrub($report, pg_problem_report_roots());
+    return pg_problem_report_scrub($report, pg_problem_report_roots(), pg_problem_report_site_hosts());
 }
 
 /**
@@ -142,15 +220,95 @@ function pg_problem_report_json(array $report)
 // ── Folding ──────────────────────────────────────────────────────────────────
 
 /**
+ * The pattern of a host name: two or more dot-separated labels whose last
+ * label is a top-level domain ("db.mysite.com", "mysite.com.tr",
+ * "mysite.co.id"). The fold and the leak check share it.
+ *
+ * The last label decides: a file name ends in an extension ("feed.class.php",
+ * "jquery.min.js"), a version or decimal in digits, and a JavaScript name
+ * ("this.form.submit") in a property that is no domain. Two-letter country
+ * domains that are also common file extensions or JavaScript properties
+ * ("x.md", "redis.so", "e.target.id", "arr.at") count only after a second
+ * level such as "co" or "com" ("mysite.co.id"). A name followed by another
+ * label is judged by its last one, so "mysite.com.php" stays a file. Pure.
+ *
+ * @return string
+ */
+function pg_problem_report_host_pattern()
+{
+    static $pattern = null;
+
+    if ($pattern !== null) {
+        return $pattern;
+    }
+
+    // Two-letter country domains (ICANN), without those kept for a second level below.
+    $countries = 'ac ad ae af ag ai al am ao aq ar as au aw ax az ba bb bd be bf bg bh bi bj bm bn bo br bs bt bv bw by bz '
+        . 'ca cc cd cf cg ch ci cl cm cn co cr cu cv cw cx cy cz de dj dk dm dz ec ee eg es et eu fi fj fm fo fr '
+        . 'gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu ie il im in io iq ir it je jo jp '
+        . 'ke kg ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc me mg mh mk ml mn mp mq mr ms mt mu '
+        . 'mv mw mx my mz na nc ne nf ng ni nl no nr nu nz om pa pe pf ph pk pl pm pn pr ps pt pw qa re ro rs ru rw '
+        . 'sa sb sc sd se sg si sj sk sl sm sn sr ss st su sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz '
+        . 'ua ug uk us uy uz va vc ve vg vi vn vu wf yt ye zm zw';
+    // Country domains that are also file extensions (md, so, sh, py, mo) or
+    // JavaScript names (id, is, at, do, ga, ws): a host only after a second level.
+    $shared = 'id is at do ga ws md so sh py mo';
+    // Generic domains sites are commonly on, and the names of local networks.
+    $generic = 'com net org info biz edu gov mil int pro mobi asia xyz online site website shop store app dev cloud tech '
+        . 'blog digital agency studio design club life live world today news media academy art global center company '
+        . 'solutions services systems network space istanbul ist local localhost localdomain lan internal intranet corp example';
+    $second = 'com co net org gov edu ac or go web biz info gen ltd plc sch mil nom ne gob gouv';
+
+    $list = function ($words) {
+        return implode('|', preg_split('/\s+/', trim($words)));
+    };
+
+    // A label: letters, digits, "_" and "-", and letters outside ASCII
+    // (bytes 0x80-0xFF), so "çiçek.com.tr" goes whole. An e-mail address's
+    // domain is left to the e-mail rule.
+    $pattern = '#(?<![\w.\-\x80-\xFF@])(?:[\w\-\x80-\xFF]+\.)+'
+        . '(?:(?:' . $list($second) . ')\.(?:' . $list($countries . ' ' . $shared) . ')|' . $list($generic . ' ' . $countries) . ')'
+        . '(?![\w\-\x80-\xFF]|\.[\w\-\x80-\xFF])#i';
+
+    return $pattern;
+}
+
+/**
+ * The pattern of the site's own names (pg_problem_report_own_hosts()) and
+ * any name under them, whatever their top-level domain; '' when there is
+ * none. The fold and the leak check share it. Pure.
+ *
+ * @param string[] $hosts
+ * @return string
+ */
+function pg_problem_report_own_host_pattern(array $hosts)
+{
+    $quoted = array();
+
+    foreach ($hosts as $host) {
+        if ((string) $host !== '') {
+            $quoted[] = preg_quote((string) $host, '#');
+        }
+    }
+
+    if (!$quoted) {
+        return '';
+    }
+
+    return '#(?<![\w.\-\x80-\xFF@])(?:[\w\-\x80-\xFF]+\.)*(?:' . implode('|', $quoted) . ')(?![\w\-\x80-\xFF]|\.[\w\-\x80-\xFF])#i';
+}
+
+/**
  * A message with everything that could name a person, a request or the
  * server taken out: "Duplicate entry 'a@b.c' for key 5" becomes
  * "Duplicate entry '?' for key N". Pure.
  *
  * @param string   $message
  * @param string[] $roots pg_problem_report_roots(); paths under them become relative
+ * @param string[] $hosts pg_problem_report_site_hosts(); they and names under them become <host>
  * @return string
  */
-function pg_problem_report_fold_message($message, array $roots = array())
+function pg_problem_report_fold_message($message, array $roots = array(), array $hosts = array())
 {
     $text = (string) $message;
 
@@ -191,6 +349,10 @@ function pg_problem_report_fold_message($message, array $roots = array())
         '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
         '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
         '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)+:(?![\w:])#i' => '<ip>',
+        // A host name, whatever the report names the site by: the site's own
+        // names first, on any top-level domain, then any name on a listed one.
+        pg_problem_report_own_host_pattern($hosts) => '<host>',
+        pg_problem_report_host_pattern() => '<host>',
         // A licence key, with its dashes or as saved without them.
         '#\b[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}\b#i' => '<key>',
         '#\b[0-9A-HJKMNP-TV-Z]{16}\b#' => '<key>',
@@ -202,6 +364,10 @@ function pg_problem_report_fold_message($message, array $roots = array())
     );
 
     foreach ($rules as $pattern => $replacement) {
+        if ($pattern === '') {
+            continue;
+        }
+
         $folded = preg_replace($pattern, $replacement, $text);
 
         // Broken UTF-8 fails a /u pattern; that rule is then skipped.
@@ -311,9 +477,10 @@ function pg_problem_report_trace_function(array $trace, $file, $line)
  * @param int      $since
  * @param string[] $roots
  * @param int      $limit signatures kept, the most frequent first
+ * @param string[] $hosts the site's own names (pg_problem_report_site_hosts())
  * @return array lines (entries counted), signatures, more (signatures left out)
  */
-function pg_problem_report_php_signatures(array $lines, $since, array $roots, $limit = 50)
+function pg_problem_report_php_signatures(array $lines, $since, array $roots, $limit = 50, array $hosts = array())
 {
     $signatures = array();
     $counted = 0;
@@ -344,7 +511,7 @@ function pg_problem_report_php_signatures(array $lines, $since, array $roots, $l
         $signature = array(
             'level' => isset($entry['level']) ? preg_replace('/[^a-z]/', '', strtolower((string) $entry['level'])) : '',
             'type' => preg_match('/^[A-Za-z0-9_\\\\]{1,100}$/', $type) ? $type : '',
-            'message' => pg_problem_report_fold_message((string) $entry['message'], $roots),
+            'message' => pg_problem_report_fold_message((string) $entry['message'], $roots, $hosts),
             'file' => pg_problem_report_file($file, $roots),
             'function' => pg_problem_report_trace_function((isset($entry['trace']) && is_array($entry['trace'])) ? $entry['trace'] : array(), $file, $line),
         );
@@ -404,7 +571,7 @@ function pg_problem_report_source_php_errors($since, $now)
         }
     }
 
-    return pg_problem_report_php_signatures(preg_split('/\r?\n/', $text), $since, pg_problem_report_roots());
+    return pg_problem_report_php_signatures(preg_split('/\r?\n/', $text), $since, pg_problem_report_roots(), 50, pg_problem_report_site_hosts());
 }
 
 // ── Panel JavaScript errors ──────────────────────────────────────────────────
@@ -425,9 +592,10 @@ function pg_problem_report_source_php_errors($since, $now)
  * @param int      $since
  * @param string[] $roots
  * @param int      $limit signatures kept, the most seen first
+ * @param string[] $hosts the site's own names (pg_problem_report_site_hosts())
  * @return array reports (counts summed), signatures, more (signatures left out)
  */
-function pg_problem_report_js_signatures(array $entries, $since, array $roots, $limit = 50)
+function pg_problem_report_js_signatures(array $entries, $since, array $roots, $limit = 50, array $hosts = array())
 {
     $seen = array();
 
@@ -450,13 +618,15 @@ function pg_problem_report_js_signatures(array $entries, $since, array $roots, $
     foreach (array_slice($seen, 0, max(0, (int) $limit)) as $entry) {
         $script = isset($entry['s']) ? (string) $entry['s'] : '';
 
-        if (($script !== '(site)') && !preg_match('#^[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*(?:/[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*)*$#', $script)) {
-            $script = pg_problem_report_fold_message($script, $roots);
+        // A host (a script from another address) is folded like a message,
+        // so the same fault counts once whichever host served the script.
+        if (($script !== '(site)') && (!preg_match('#^[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*(?:/[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*)*$#', $script) || pg_problem_report_leaks($script, $roots, $hosts))) {
+            $script = pg_problem_report_fold_message($script, $roots, $hosts);
         }
 
         $signature = array(
             'kind' => (isset($entry['k']) && ($entry['k'] === 'rejection')) ? 'rejection' : 'error',
-            'message' => pg_problem_report_fold_message((string) $entry['m'], $roots),
+            'message' => pg_problem_report_fold_message((string) $entry['m'], $roots, $hosts),
             'script' => $script,
             'function' => (isset($entry['fn']) && preg_match('/^[A-Za-z0-9_$.<>\/\[\]]{1,80}$/', (string) $entry['fn'])) ? (string) $entry['fn'] : '',
         );
@@ -482,7 +652,7 @@ function pg_problem_report_js_signatures(array $entries, $since, array $roots, $
  */
 function pg_problem_report_source_js_errors($since, $now)
 {
-    return pg_problem_report_js_signatures(pg_js_error_read(), $since, pg_problem_report_roots());
+    return pg_problem_report_js_signatures(pg_js_error_read(), $since, pg_problem_report_roots(), 50, pg_problem_report_site_hosts());
 }
 
 // ── Slow panel screens ───────────────────────────────────────────────────────
@@ -628,9 +798,10 @@ function pg_problem_report_source_stopped_jobs($since, $now)
  *
  * @param array|null $marker
  * @param string[]   $roots
+ * @param string[]   $hosts the site's own names (pg_problem_report_site_hosts())
  * @return array empty when no step failed
  */
-function pg_problem_report_upgrade($marker = null, array $roots = array())
+function pg_problem_report_upgrade($marker = null, array $roots = array(), array $hosts = array())
 {
     if (!is_array($marker) || empty($marker['version'])) {
         return array();
@@ -644,7 +815,7 @@ function pg_problem_report_upgrade($marker = null, array $roots = array())
         // follows, so a step file's line ("step.php:1234") or a year is not
         // taken for it.
         'mysql_error' => preg_match('/(?<![\d.:])\b([1-9]\d{3}): /', $message, $match) ? (int) $match[1] : 0,
-        'message' => pg_problem_report_fold_message($message, $roots),
+        'message' => pg_problem_report_fold_message($message, $roots, $hosts),
         'at' => !empty($marker['time']) ? gmdate('Y-m-d\TH:i:s\Z', (int) $marker['time']) : '',
     );
 }
@@ -661,7 +832,7 @@ function pg_problem_report_source_upgrade($since, $now)
     $path = PG_FUNCTIONS_DIR . '/data/temp/upgrade_last.json';
     $marker = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
 
-    return array('failed' => pg_problem_report_upgrade(is_array($marker) ? $marker : null, pg_problem_report_roots()));
+    return array('failed' => pg_problem_report_upgrade(is_array($marker) ? $marker : null, pg_problem_report_roots(), pg_problem_report_site_hosts()));
 }
 
 /**
@@ -717,14 +888,15 @@ function pg_problem_report_source_integrity($since, $now)
 
 /**
  * What in a text could still name a person or the server: e-mail
- * addresses, IP addresses, the software directory, a full path, a query
- * string. Pure.
+ * addresses, IP addresses, host names, the software directory, a full path,
+ * a query string. Pure.
  *
  * @param string   $text
  * @param string[] $roots
- * @return string[] the kinds found: email, ip, path, query
+ * @param string[] $hosts the site's own names (pg_problem_report_site_hosts())
+ * @return string[] the kinds found: email, ip, host, path, query
  */
-function pg_problem_report_leaks($text, array $roots = array())
+function pg_problem_report_leaks($text, array $roots = array(), array $hosts = array())
 {
     $text = (string) $text;
     $found = array();
@@ -738,6 +910,12 @@ function pg_problem_report_leaks($text, array $roots = array())
         || preg_match('#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i', $text)
         || preg_match('#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)+:(?![\w:])#i', $text)) {
         $found[] = 'ip';
+    }
+
+    $own = pg_problem_report_own_host_pattern($hosts);
+
+    if ((($own !== '') && preg_match($own, $text)) || preg_match(pg_problem_report_host_pattern(), $text)) {
+        $found[] = 'host';
     }
 
     $path = preg_match('#\b[A-Z]:[\\\\/]#i', $text)
@@ -766,15 +944,16 @@ function pg_problem_report_leaks($text, array $roots = array())
  *
  * @param array    $report
  * @param string[] $roots
+ * @param string[] $hosts the site's own names (pg_problem_report_site_hosts())
  * @return array
  */
-function pg_problem_report_scrub(array $report, array $roots)
+function pg_problem_report_scrub(array $report, array $roots, array $hosts = array())
 {
     foreach ($report as $key => $value) {
         if (is_array($value)) {
-            $report[$key] = pg_problem_report_scrub($value, $roots);
-        } elseif (is_string($value) && pg_problem_report_leaks($value, $roots)) {
-            $report[$key] = pg_problem_report_fold_message($value, $roots);
+            $report[$key] = pg_problem_report_scrub($value, $roots, $hosts);
+        } elseif (is_string($value) && pg_problem_report_leaks($value, $roots, $hosts)) {
+            $report[$key] = pg_problem_report_fold_message($value, $roots, $hosts);
         }
     }
 
