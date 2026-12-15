@@ -168,3 +168,20 @@ function test_ws_guest_trace_line_is_bare()
 	pg_assert_true(strpos($part, 'pg-guest-tool') === false, 'nothing to act on in a trace line');
 	pg_assert_true(strpos($part, 'message.html') === false, 'never the words of the message');
 }
+
+// Ending a share or a room that is ended already (a second manager, a drawer
+// left open) writes nothing: the end is claimed where ended_at is still 0,
+// so no second "stopped sharing" or "ended the conversation" line is posted
+// and who ended it and when stay as they were.
+function test_ws_guest_end_and_share_end_claim_an_open_share_only()
+{
+	$claim = "SET ended_at = '\" . \$now . \"', ended_by = '\" . (int) \$viewer['id'] . \"' WHERE id = '\" . (int) \$guest['id'] . \"' AND ended_at = 0\"";
+
+	foreach (array('ws_guest_end', 'ws_channel_share_change') as $function) {
+		$body = pg_test_function_source($function);
+
+		pg_assert_contains($claim, $body, $function . ': the end is claimed on an open share');
+		pg_assert_contains("if (mysqli_affected_rows(db::\$con) !== 1) {\n        return array('ok' => true, 'error' => ''", $body, $function . ': an ended one writes nothing more');
+		pg_assert_true(strpos($body, 'AND ended_at = 0"') < strpos($body, 'ws_message_system('), $function . ': claimed before the line is posted');
+	}
+}
