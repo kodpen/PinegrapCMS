@@ -12,16 +12,16 @@ priority: 6
 ## Where is each step written?
 - `assistant-talk-rules.md`: what every step keeps. Read it first, whichever step is yours.
 - `assistant-talk-store.md` (AT1), `assistant-talk-asking.md` (AT2), `assistant-talk-memory.md` (AT3), `assistant-talk-panel.md` and `assistant-talk-panel-states.md` (AT4), `assistant-talk-panel-context.md` (AT5), `assistant-talk-panel-cards.md` (AT6), `assistant-talk-studio.md` (AT7), `assistant-talk-workspace.md` (AT8), `assistant-talk-channel.md` (AT9), `assistant-talk-right.md` (AT10), `assistant-talk-use.md` (AT11), `assistant-talk-leftovers.md` (AT12, AT13).
-- The steps run one after the other: each waits for the one before it.
+- The plan's holder marks lines `free`; a line without the word waits. The architect frees a line when what it needs has landed: AT5 needs AT3 and AT4; AT6 and AT12 need AT4; AT7 needs AT3; AT9 follows AT8 (one file); AT10 and AT11 follow the screens; AT13 is last.
 
 ## Steps (claim as `[plan:assistant-talk] AT<n> — <topic>`)
 - AT1 (M) The talk's store: the schema step, a person's talk with an assistant found or made, who reads and writes it, every list that must leave it out. No screen.
 
 - AT2 (M) Asking in the talk: a line asks its assistant with no name written, carries its place, and the answer comes back as a line of the talk; Pinegrap AI and Claude.
 
-- AT3 (M) What the assistant is told: the newest lines whole, older ones as a summary, the rest read on demand; Compress, the person's limit, New conversation as a mark.
+- AT3 (M) `free` What the assistant is told: the newest lines whole, older ones as a summary, the rest read on demand; Compress, the person's limit, New conversation as a mark.
 
-- AT4 (M) The panel's Assistant: a third column docked at the right of every panel screen, open from screen to screen; head, about line, talk, writing box, the empty talk, the phone.
+- AT4 (M) `free` The panel's Assistant: a third column docked at the right of every panel screen, open from screen to screen; head, about line, talk, writing box, the empty talk, the phone.
 
 - AT5 (M) The panel's Context row, the ring's popover, the commands typed with `/`, New conversation.
 
@@ -29,7 +29,7 @@ priority: 6
 
 - AT7 (M) The Studio's Assistant tab shows the one talk: place lines, folded rows, one New conversation; the memory for each page goes.
 
-- AT8 (M) The Workspace: the group "Assistants" and the talk opened as a conversation.
+- AT8 (M) `free` The Workspace: the group "Assistants" and the talk opened as a conversation.
 
 - AT9 (M) A channel's first naming of an assistant: the card only the asker sees, the choice kept, Channel info's group, what a channel request is told.
 
