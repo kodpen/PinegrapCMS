@@ -1577,14 +1577,15 @@ function pg_order_gift_card_short_select_sql(string $table = 'orders', bool $rea
 
 /**
  * The words that name an order waiting for the part its gift cards left
- * unpaid, with the amount (minor units, the base currency).
+ * unpaid, with the amount in the order's own currency (pg_order_money()).
+ * Plain text the caller escapes.
  *
- * @param int $amount
+ * @param array $order Row carrying gift_card_short and charged_currency
  * @return string
  */
-function pg_order_gift_card_short_label($amount): string
+function pg_order_gift_card_short_label(array $order): string
 {
-    return lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(pg_order_log_money((int) $amount))));
+    return lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(pg_order_money($order, (int) ($order['gift_card_short'] ?? 0)))));
 }
 
 /**
@@ -1604,7 +1605,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    $order = db_item("SELECT order_number, paid_at, gift_card_short FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT order_number, paid_at, gift_card_short" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
     $amount = (int) ($order['gift_card_short'] ?? 0);
 
     if ($amount <= 0) {
@@ -1618,7 +1619,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    log_activity(lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the gift cards did not cover was recorded.', 'vars' => array((string) $order['order_number'], pg_order_log_money($amount)))));
+    log_activity(lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the gift cards did not cover was recorded.', 'vars' => array((string) $order['order_number'], pg_order_money($order, $amount)))));
 
     if ((int) $order['paid_at'] > 0) {
         pg_order_paid_steps($order_id);
@@ -1628,9 +1629,31 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
 }
 
 /**
- * The order screen's Payment Received: the part the gift cards left unpaid
- * (pg_order_gift_card_short_paid()), then a payment whose money had not
- * arrived (pg_order_mark_paid()).
+ * Which payment one press of Payment Received records on an order: the part
+ * its gift cards left unpaid while it waits ('gift_card_short'), else a
+ * payment whose money has not arrived ('payment'), else nothing (''). One
+ * press records one payment, the one the screen names. Pure.
+ *
+ * @param array $order Row carrying payment_method, transaction_id, paid_at,
+ *                     status and gift_card_short
+ * @return string
+ */
+function pg_order_record_payment_plan(array $order): string
+{
+    if (pg_order_gift_card_short_waits($order)) {
+        return 'gift_card_short';
+    }
+
+    return pg_order_payment_not_arrived($order) ? 'payment' : '';
+}
+
+/**
+ * The order screen's Payment Received, and a form record's Record an offline
+ * payment: records the one payment pg_order_record_payment_plan() names, the
+ * part the gift cards left unpaid (pg_order_gift_card_short_paid()) or a
+ * payment whose money had not arrived (pg_order_mark_paid()). A bank transfer
+ * still awaited after the shortfall is recorded takes a second press, which
+ * the screen then words as the transfer.
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
@@ -1638,9 +1661,17 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
  */
 function pg_order_record_payment(int $order_id, int $user_id = 0): bool
 {
-    $short = pg_order_gift_card_short_paid($order_id, $user_id);
+    $order = db_item("SELECT payment_method, transaction_id, paid_at, status"
+        . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
+        . " FROM orders WHERE id = '" . $order_id . "'");
 
-    return pg_order_mark_paid($order_id, $user_id) || ($short > 0);
+    $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
+
+    if ($plan === 'gift_card_short') {
+        return pg_order_gift_card_short_paid($order_id, $user_id) > 0;
+    }
+
+    return ($plan === 'payment') && pg_order_mark_paid($order_id, $user_id);
 }
 
 /**

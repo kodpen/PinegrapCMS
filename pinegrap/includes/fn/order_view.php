@@ -1057,7 +1057,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
     // The part the gift cards left unpaid comes first, with its amount, also
     // on an order the cards were to pay in full (total 0).
     if (pg_order_gift_card_short_waits($order)) {
-        $payment = array(pg_order_gift_card_short_label((int) $order['gift_card_short']), 'amber');
+        $payment = array(pg_order_gift_card_short_label($order), 'amber');
     } elseif (($status !== 'incomplete') && ($total > 0)) {
         if (isset($order['paid_at']) && pg_order_awaiting_payment($order)) {
             if (!empty($order['erp_on_account'])) {

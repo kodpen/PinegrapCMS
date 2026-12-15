@@ -7,12 +7,12 @@ module: ecommerce, order_completion
 ## What happens when the gift cards give less than asked at completion?
 - Owner (2026-12-15): the order waits as awaiting payment ("Ödeme bekleniyor olarak beklesin", schema decision 69). It is accepted, stays `complete`, and the "Gift card error" mail to the store stays.
 - `pg_order_complete_gift_cards()` computes the shortfall with `pg_order_gift_card_short_amount($required, $redeemed)` (pure, minor units, never below 0), writes it to `orders.gift_card_short` (2026.11.0, step 11.0.325, `INT UNSIGNED` default 0) and returns it. Every card counts the same: this system's cards, store credit, Givex.
-- Architect (2026-12-15): `paid_at` is never set to 0 for it. The payment service's money arrived and `paid_at` says so; the cancel plan, refund figures, service callbacks and `job.php` read it unchanged.
+- Architect (2026-12-15): `paid_at` is never set to 0 for it. The service's money arrived; the cancel plan, refunds, callbacks and `job.php` read `paid_at` unchanged.
 
 ## How is the wait read?
 - `pg_order_awaiting_payment()` = `pg_order_payment_not_arrived()` (bank transfer or a pending method with `paid_at` 0, the earlier rule) OR `pg_order_gift_card_short_waits()` (column above 0, status complete or exported). `pg_order_payment_pending()` reads only the first, so a Stripe payment that arrived is not shown as pending on Stripe.
-- SQL: `pg_order_gift_card_short_waits_sql()`; paths that act on a paid order add `pg_order_gift_card_short_none_sql()` beside their `paid_at > 0`; `pg_order_gift_card_short_select_sql()` gives `0 AS gift_card_short` before the upgrade (`pg_order_gift_card_short_ready()`).
-- Readers: the orders list (Awaiting Bank Transfer status filter, quick filters Awaiting payment and To ship, the menu's To ship count, the status pill), the contact's orders, the order screen's payment pill and print, the customer's order widget, the API's `awaiting_payment` (no new field), the ERP invoice picker and its count.
+- SQL: `pg_order_gift_card_short_waits_sql()`; paid-order paths add `pg_order_gift_card_short_none_sql()` beside `paid_at > 0`; `pg_order_gift_card_short_select_sql()` reads 0 before the upgrade.
+- Readers: the orders list (Awaiting Bank Transfer filter, Awaiting payment and To ship quick filters, menu count, pills), the contact's orders, the order screen and print, the customer's order widget, the API's `awaiting_payment` (no new field), the ERP invoice picker.
 
 ## What waits like a bank transfer?
 - Picking (`pg_pick_waiting_addresses()`), packing and its held units (`pg_pack_held_rows()`), the automatic label (`pg_shipment_label_auto_candidates()`), review requests and verified purchases (`pg_review_bought_sql()`), the automatic ERP invoice (`erp_auto_invoice_decision()` answers `unpaid`).
@@ -20,9 +20,12 @@ module: ecommerce, order_completion
 - The ERP invoice's payment date still follows `paid_at` (`pg_invoice_order_form_created_notice()` reads `pg_order_payment_not_arrived()`).
 
 ## How does the wait end?
-- Payment Received on the order screen, and Record an offline payment on a form record, call `pg_order_record_payment()`: `pg_order_gift_card_short_paid()` sets the column to 0 (over the amount read), logs "Order (#n): the payment of X the gift cards did not cover was recorded." and runs `pg_order_paid_steps()` when `paid_at` is set; then `pg_order_mark_paid()` for a payment not yet arrived.
-- `pg_order_mark_paid()` (also the service callback and the ERP receipt) runs `pg_order_paid_steps()` only while the column is 0.
-- The automatic label still wants `paid_at` within 3 days: a shortfall recorded later gets Create Label by hand.
+- Payment Received on the order screen, and Record an offline payment on a form record, call `pg_order_record_payment()`. One press records one payment, the one `pg_order_record_payment_plan()` (pure) names: the shortfall while it waits, else a payment not yet arrived.
+- The shortfall: `pg_order_gift_card_short_paid()` sets the column to 0 (over the amount read), logs "Order (#n): the payment of X the gift cards did not cover was recorded." and runs `pg_order_paid_steps()` when `paid_at` is set. `paid_at` is not written.
+- A transfer or pending payment of the same order still waits, named as before; a second press records it (`pg_order_mark_paid()`).
+- `pg_order_mark_paid()` (also the service callback, the ERP receipt) runs the paid steps only while the column is 0.
+- The amount is in the order's currency: the pill (`pg_order_gift_card_short_label($order)`), confirm text, print note and log line write it with `pg_order_money()`.
+- The automatic label wants `paid_at` within 3 days: a shortfall recorded later needs Create Label.
 
 ## What does a cancellation do?
 - As every cancellation (`order-cancel-gift-cards.md`, `order-cancel-refunded-payment.md`): the payment is voided or flagged by `paid_at`; what the cards gave is not put back by itself (REFUND ACTION REQUIRED line, Give it as store credit). Nothing new.

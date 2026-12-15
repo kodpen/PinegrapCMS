@@ -102,7 +102,7 @@ function test_gift_card_short_payment_pill()
 	$states = pg_order_view_states($order, array(), '2026-12-15');
 
 	pg_assert_true(is_array($states['payment']), 'shown on an order the cards were to pay in full');
-	pg_assert_contains(pg_order_gift_card_short_label(2000), $states['payment'][0]);
+	pg_assert_contains(pg_order_gift_card_short_label($order), $states['payment'][0]);
 	pg_assert_same('amber', $states['payment'][1]);
 }
 
@@ -124,4 +124,47 @@ function test_gift_card_short_holds_form_and_booking_payments()
 
 	$booking = pg_booking_deposit_mark_paid_query(7, 'held', 'confirm', 1700000000, true);
 	pg_assert_contains('orders.gift_card_short = 0', $booking['sql']);
+}
+
+// One press of Payment Received records one payment: the part the gift cards
+// left unpaid first, while it waits; a bank transfer or a pending service
+// payment of the same order only on the next press, with its own words.
+function test_gift_card_short_one_press_records_one_payment()
+{
+	$transfer = array('payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0, 'status' => 'complete', 'gift_card_short' => 500);
+
+	pg_assert_same('gift_card_short', pg_order_record_payment_plan($transfer), 'the shortfall first');
+	pg_assert_same('payment', pg_order_record_payment_plan(array('gift_card_short' => 0) + $transfer), 'then the transfer');
+	pg_assert_same('gift_card_short', pg_order_record_payment_plan(array('payment_method' => 'Credit/Debit Card', 'transaction_id' => 'ch_1', 'paid_at' => 1700000000) + $transfer), 'a card order');
+	pg_assert_same('', pg_order_record_payment_plan(array('payment_method' => 'Credit/Debit Card', 'transaction_id' => 'ch_1', 'paid_at' => 1700000000, 'gift_card_short' => 0) + $transfer), 'nothing waits');
+	pg_assert_same('', pg_order_record_payment_plan(array('status' => 'cancelled') + $transfer), 'cancelled');
+
+	// Once the shortfall is recorded the pill names the transfer.
+	$states = pg_order_view_states(array('gift_card_short' => 0, 'total' => 3000, 'refunded_amount' => 0) + $transfer, array(), '2026-12-15');
+	pg_assert_same(lang('Awaiting bank transfer'), $states['payment'][0]);
+
+	// The press records the shortfall and returns before pg_order_mark_paid().
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$start = strpos($source, 'function pg_order_record_payment(');
+	$body = ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	pg_assert_contains("if (\$plan === 'gift_card_short') {\n        return pg_order_gift_card_short_paid(\$order_id, \$user_id) > 0;\n    }", $body);
+}
+
+// The amount is written in the order's own currency, never the base symbol.
+function test_gift_card_short_amount_in_the_order_currency()
+{
+	// The label takes the order row and writes the amount with pg_order_money()
+	// (an order in another currency reads its symbol from the database).
+	$order = array('gift_card_short' => 500, 'charged_currency' => '');
+	pg_assert_contains(pg_order_money($order, 500), pg_order_gift_card_short_label($order));
+
+	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	pg_assert_contains("pg_order_money(\$order, (int) (\$order['gift_card_short'] ?? 0))", $ecommerce, 'the label');
+	pg_assert_contains("pg_order_money(\$order, \$amount)", $ecommerce, 'the log line of the recorded payment');
+
+	$print = (string) file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php');
+	pg_assert_contains("pg_order_money(\$row, (int) \$row['gift_card_short'])", $print, 'the printed order');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains("pg_order_money(\$head_order, (int) \$head_order['gift_card_short'])", $screen, 'the confirm text');
 }
