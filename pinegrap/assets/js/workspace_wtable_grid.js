@@ -13,8 +13,17 @@
  * cell. Any other cell opens the row drawer, as a single click on a row
  * does; the arrow keys move between the cells.
  *
- * sameValue(), step() and incomplete() are pure (tests/workspace_wtable_grid_js_test.php
- * runs them in Node). Its own bundle, workspace_wtable_grid.min.js
+ * A person cell and a record link cell open a search dropdown under the
+ * cell instead (td[data-ws-wt-edit="person"|"link"]): the team searched in
+ * the page, or the records of the column's kinds searched on the server
+ * (the screen's ?wt_pick= answer), the kind as a segmented control when
+ * the column takes several, the chosen one as a chip with a remove button.
+ * Choosing saves the cell; kind:id typed in the search is taken as it is.
+ * The row drawer's record link field (input[data-ws-wt-pick]) gets the
+ * same search under it, and keeps kind:id as its value.
+ *
+ * sameValue(), step(), incomplete(), typedLink() and matchPeople() are
+ * pure (tests/workspace_wtable_grid_js_test.php runs them in Node). Its own bundle, workspace_wtable_grid.min.js
  * (pg_js_bundles(), includes/fn/output.php), printed by this screen only.
  *
  * @author      Erdal Güral (Kodpen)
@@ -62,7 +71,47 @@
         return (kind === 'date' || kind === 'datetime') && !!badInput;
     }
 
-    var pure = { sameValue: sameValue, step: step, incomplete: incomplete };
+    /**
+     * The record a search's text names as kind:id (or kind #id), when the
+     * column takes that kind (any kind when it names none); '' when the
+     * text is a search.
+     */
+    function typedLink(text, kinds) {
+        var parts = /^([a-z_]{1,32})\s*[:#]\s*([0-9]{1,18})$/.exec(String(text == null ? '' : text).trim().toLowerCase());
+        var id = parts ? parts[2].replace(/^0+/, '') : '';
+
+        if (!parts || id === '' || (kinds && kinds.length && kinds.indexOf(parts[1]) === -1)) {
+            return '';
+        }
+
+        return parts[1] + ':' + id;
+    }
+
+    // A text without case or accents, the Turkish dotless i as i.
+    function fold(text) {
+        return String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\u0131/g, 'i');
+    }
+
+    /**
+     * The people the picker lists for a query: every word in the name, the
+     * chosen person first, eight at most.
+     */
+    function matchPeople(people, query, chosen) {
+        var words = fold(query).split(/\s+/).filter(Boolean);
+        var found = (people || []).filter(function (person) {
+            var name = fold(person.name);
+
+            return words.every(function (word) { return name.indexOf(word) !== -1; });
+        });
+
+        found.sort(function (a, b) {
+            return (String(b.id) === String(chosen) ? 1 : 0) - (String(a.id) === String(chosen) ? 1 : 0);
+        });
+
+        return found.slice(0, 8);
+    }
+
+    var pure = { sameValue: sameValue, step: step, incomplete: incomplete, typedLink: typedLink, matchPeople: matchPeople };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = pure;
@@ -79,14 +128,352 @@
     // ------------------------------------------------------------------
 
     var node = document.getElementById('ws-wt-grid-config');
-    var grid = document.querySelector('.ws-wt-grid');
 
-    if (!node || !grid) {
+    if (!node) {
         return;
     }
 
     var config = JSON.parse(node.textContent);
     var texts = config.texts || {};
+    var pickCount = 0;
+
+    // ------------------------------------------------------------------
+    // The search dropdown of a person or a record link.
+    // ------------------------------------------------------------------
+
+    function make(tag, className, text) {
+        var item = document.createElement(tag);
+
+        if (className) {
+            item.className = className;
+        }
+
+        if (text != null) {
+            item.textContent = text;
+        }
+
+        return item;
+    }
+
+    /**
+     * Builds a picker: the chosen one as a chip, the kinds as a segmented
+     * control, the search, the rows. opts: column (its name and kinds),
+     * person (the team instead of records), value and label (the chosen
+     * one), choose(value, label), close(). The list waits in box.list;
+     * the caller places the box.
+     */
+    function picker(opts) {
+        var id = 'ws-wt-pick-' + (++pickCount);
+        var column = opts.column || {};
+        var kinds = opts.person ? [] : (column.kinds || []);
+        var kind = kinds.length ? kinds[0].key : '';
+        var rows = [];
+        var active = -1;
+        var timer = 0;
+        var asked = 0;
+        var box = make('div', 'ws-wt-pick');
+        var chips = make('div', 'ws-wt-pick-chips');
+        var search = make('label', 'pg-input pg-input-sm ws-wt-pick-search');
+        var input = make('input');
+        var list = make('ul', 'ws-wt-pick-list');
+        var status = make('div', 'ws-wt-pick-status');
+        var keyLine = make('div', 'ws-wt-pick-keys', texts.pick_keys || '');
+
+        keyLine.id = id + '-keys';
+        input.type = 'search';
+        input.autocomplete = 'off';
+        input.placeholder = texts.search || '';
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-expanded', 'true');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-controls', id + '-list');
+        input.setAttribute('aria-label', (column.name || '') + ': ' + (texts.search || ''));
+        input.setAttribute('aria-describedby', keyLine.id);
+        search.appendChild(make('i', 'bi bi-search'));
+        search.firstChild.setAttribute('aria-hidden', 'true');
+        search.appendChild(input);
+        list.id = id + '-list';
+        list.setAttribute('role', 'listbox');
+        list.setAttribute('aria-label', column.name || '');
+        status.setAttribute('role', 'status');
+
+        function drawChip() {
+            chips.textContent = '';
+
+            if (!opts.value) {
+                chips.hidden = true;
+
+                return;
+            }
+
+            var chip = make('span', 'pg-pill ws-wt-pick-chip');
+            var remove = make('button', 'pg-icon-button pg-icon-button-sm');
+
+            chip.appendChild(make('span', 'ws-wt-pick-chip-name', opts.label || opts.value));
+            remove.type = 'button';
+            remove.setAttribute('aria-label', (texts.remove || '') + ': ' + (opts.label || opts.value));
+            remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+            remove.addEventListener('click', function () { opts.choose('', ''); });
+            chip.appendChild(remove);
+            chips.appendChild(chip);
+            chips.hidden = false;
+        }
+
+        function kindLabel(key) {
+            for (var i = 0; i < kinds.length; i++) {
+                if (kinds[i].key === key) {
+                    return kinds[i].label;
+                }
+            }
+
+            return key;
+        }
+
+        function mark(index) {
+            var items = list.children;
+            active = (index < 0 || index >= items.length) ? -1 : index;
+
+            Array.prototype.forEach.call(items, function (item, place) {
+                item.classList.toggle('active', place === active);
+                item.setAttribute('aria-selected', place === active ? 'true' : 'false');
+            });
+
+            if (active >= 0) {
+                input.setAttribute('aria-activedescendant', items[active].id);
+                items[active].scrollIntoView({ block: 'nearest' });
+            } else {
+                input.removeAttribute('aria-activedescendant');
+            }
+        }
+
+        function draw(found) {
+            rows = found;
+            list.textContent = '';
+            status.textContent = found.length ? '' : (texts.nothing || '');
+
+            found.forEach(function (row, place) {
+                var item = make('li', 'menu-item ws-wt-pick-row');
+                var name = make('span', 'ws-wt-pick-name');
+
+                item.id = id + '-' + place;
+                item.setAttribute('role', 'option');
+                name.appendChild(make('span', 'ws-wt-pick-label', row.label));
+
+                if (row.detail) {
+                    name.appendChild(make('span', 'ws-wt-pick-detail', row.detail));
+                }
+
+                item.appendChild(name);
+
+                if (row.kind) {
+                    item.appendChild(make('span', 'pg-pill pg-tone-gray', kindLabel(row.kind)));
+                    item.appendChild(make('span', 'ws-wt-pick-id', '#' + row.id));
+                }
+
+                if (row.value === String(opts.value || '')) {
+                    item.classList.add('ws-wt-pick-chosen');
+                }
+
+                item.addEventListener('click', function () { pick(place); });
+                list.appendChild(item);
+            });
+
+            mark(found.length ? 0 : -1);
+        }
+
+        function run() {
+            var query = input.value;
+            var typed = opts.person ? '' : typedLink(query, kinds.map(function (item) { return item.key; }));
+
+            if (opts.person) {
+                draw(matchPeople(config.people || [], query, opts.value).map(function (person) {
+                    return { value: String(person.id), label: person.name, detail: person.detail || '' };
+                }));
+
+                return;
+            }
+
+            if (typed) {
+                var parts = typed.split(':');
+                draw([{ value: typed, kind: parts[0], id: parts[1], label: typed, detail: '' }]);
+
+                return;
+            }
+
+            if (!kind) {
+                draw([]);
+
+                return;
+            }
+
+            var ask = ++asked;
+            status.textContent = rows.length ? '' : (texts.searching || '');
+            list.classList.add('is-waiting');
+
+            fetch(config.url + '?id=' + encodeURIComponent(config.table) + '&wt_pick=' + encodeURIComponent(opts.columnId)
+                + '&kind=' + encodeURIComponent(kind) + '&q=' + encodeURIComponent(query.trim()), { credentials: 'same-origin' })
+                .then(function (response) { return response.json(); })
+                .catch(function () { return { ok: false, items: [] }; })
+                .then(function (answer) {
+                    if (ask === asked) {
+                        list.classList.remove('is-waiting');
+                        draw((answer && answer.items) || []);
+                    }
+                });
+        }
+
+        function pick(place) {
+            var row = rows[place];
+
+            if (row) {
+                opts.choose(row.value, row.kind ? row.label + ' (' + kindLabel(row.kind) + ' #' + row.id + ')' : row.label);
+            }
+        }
+
+        drawChip();
+        box.appendChild(chips);
+
+        if (kinds.length > 1) {
+            var seg = make('div', 'pg-seg ws-wt-pick-kinds');
+            seg.setAttribute('role', 'group');
+            seg.setAttribute('aria-label', texts.kind || '');
+
+            kinds.forEach(function (item) {
+                var button = make('button', 'pg-seg-item', item.label);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', item.key === kind ? 'true' : 'false');
+                button.addEventListener('click', function () {
+                    kind = item.key;
+                    Array.prototype.forEach.call(seg.children, function (other) {
+                        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+                    });
+                    rows = [];
+                    run();
+                    input.focus();
+                });
+                seg.appendChild(button);
+            });
+
+            box.appendChild(seg);
+        }
+
+        box.appendChild(search);
+        box.list = make('div', 'ws-wt-pick-results');
+        box.list.appendChild(list);
+        box.list.appendChild(status);
+        box.list.appendChild(keyLine);
+        box.appendChild(box.list);
+        box.input = input;
+        box.run = run;
+        box.setValue = function (value, label) {
+            opts.value = value;
+            opts.label = label;
+            drawChip();
+        };
+
+        // A press inside the dropdown keeps the focus in its search.
+        box.addEventListener('mousedown', function (e) {
+            if (e.target !== input) {
+                e.preventDefault();
+            }
+        });
+
+        input.addEventListener('input', function () {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(run, opts.person ? 0 : 200);
+        });
+
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                mark(Math.max(0, Math.min(rows.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))));
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                window.clearTimeout(timer);
+
+                var typed = opts.person ? '' : typedLink(input.value, kinds.map(function (item) { return item.key; }));
+
+                if (typed) {
+                    opts.choose(typed, typed);
+                } else if (active >= 0) {
+                    pick(active);
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                opts.close(true);
+            } else if (e.key === 'Tab') {
+                opts.close(false);
+            }
+        });
+
+        input.addEventListener('blur', function () {
+            window.setTimeout(function () {
+                if (document.activeElement !== input && !box.contains(document.activeElement)) {
+                    opts.close(false);
+                }
+            }, 0);
+        });
+
+        return box;
+    }
+
+    // Under the cell, within the window.
+    function placeUnder(box, anchor) {
+        var rect = anchor.getBoundingClientRect();
+        var width = Math.min(Math.max(rect.width, 288), window.innerWidth - 16);
+
+        box.style.width = width + 'px';
+        box.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
+        box.style.top = Math.min(rect.bottom + 4, Math.max(8, window.innerHeight - box.offsetHeight - 8)) + 'px';
+    }
+
+    // The row drawer's record link fields: the typed field becomes the
+    // value the form posts, the chip and the search stand in its place.
+    Array.prototype.forEach.call(document.querySelectorAll('input[data-ws-wt-pick]'), function (field) {
+        var columnId = field.dataset.wsWtPick;
+        var holder = make('div', 'ws-wt-pick-field');
+        var box = picker({
+            column: (config.columns || {})[columnId] || {},
+            columnId: columnId,
+            value: field.value,
+            label: field.dataset.wsWtPickLabel || field.value,
+            choose: function (value, label) {
+                field.value = value;
+                field.classList.remove('is-invalid');
+                box.setValue(value, label);
+                box.input.value = '';
+                holder.classList.remove('is-open');
+                box.input.focus();
+            },
+            close: function () { holder.classList.remove('is-open'); }
+        });
+
+        box.list.classList.add('menu', 'show');
+        box.input.id = field.id;
+        field.removeAttribute('id');
+        field.type = 'hidden';
+        field.parentNode.insertBefore(holder, field);
+        holder.appendChild(box);
+
+        function open() {
+            if (!holder.classList.contains('is-open')) {
+                holder.classList.add('is-open');
+                box.run();
+            }
+        }
+
+        box.input.addEventListener('focus', open);
+        box.input.addEventListener('input', open);
+    });
+
+    var grid = document.querySelector('.ws-wt-grid');
+
+    if (!grid) {
+        return;
+    }
+
     var editing = null;
     var pending = Promise.resolve(true);
     var openTimer = 0;
@@ -163,7 +550,54 @@
     }
 
     function fieldValue(state) {
+        if (state.box) {
+            return state.value;
+        }
+
         return (state.kind === 'checkbox') ? (state.field.checked ? '1' : '0') : state.field.value;
+    }
+
+    // A person or a record link cell: its dropdown over the page, under
+    // the cell; choosing saves the cell, Escape or leaving gives it up.
+    function startPick(state) {
+        var cell = state.cell;
+        var shown = cell.querySelector('.ws-wt-cell');
+
+        state.value = cell.dataset.wsWtValue || '';
+        state.box = picker({
+            column: (config.columns || {})[cell.dataset.wsWtCol] || {},
+            columnId: cell.dataset.wsWtCol,
+            person: state.kind === 'person',
+            value: state.value,
+            label: shown ? (shown.title || shown.textContent) : state.value,
+            choose: function (value) {
+                state.value = value;
+                finish(state, 0);
+            },
+            close: function (focus) {
+                if (editing === state && !state.busy) {
+                    close(state, focus);
+                }
+            }
+        });
+        state.box.classList.add('menu', 'show', 'ws-wt-pick-float');
+        state.field = state.box.input;
+        document.body.appendChild(state.box);
+        placeUnder(state.box, cell);
+        // It follows its cell while the grid or the page scrolls.
+        state.place = function () { placeUnder(state.box, cell); };
+        window.addEventListener('scroll', state.place, true);
+        window.addEventListener('resize', state.place);
+        state.box.run();
+        state.field.focus();
+    }
+
+    function dropPick(state) {
+        if (state.box) {
+            window.removeEventListener('scroll', state.place, true);
+            window.removeEventListener('resize', state.place);
+            state.box.remove();
+        }
     }
 
     function dropNotes(cell) {
@@ -197,6 +631,15 @@
         dropNotes(cell);
 
         var state = { cell: cell, kind: cell.dataset.wsWtEdit, view: cell.innerHTML, busy: false };
+        editing = state;
+
+        if (state.kind === 'person' || state.kind === 'link') {
+            cell.classList.add('ws-wt-editing');
+            startPick(state);
+
+            return;
+        }
+
         state.field = makeField(cell);
         cell.textContent = '';
         cell.classList.add('ws-wt-editing');
@@ -215,6 +658,7 @@
             editing = null;
         }
 
+        dropPick(state);
         state.cell.classList.remove('ws-wt-editing');
         state.cell.innerHTML = state.view;
 
@@ -327,6 +771,7 @@
                     editing = null;
                 }
 
+                dropPick(state);
                 redraw(row, answer, null);
 
                 var cell = row.querySelector('td[data-ws-wt-col="' + columnId + '"]');
@@ -389,7 +834,7 @@
     grid.addEventListener('keydown', function (e) {
         var state = editing;
 
-        if (!state || e.target !== state.field) {
+        if (!state || state.box || e.target !== state.field) {
             return;
         }
 
@@ -413,7 +858,7 @@
     grid.addEventListener('focusout', function (e) {
         var state = editing;
 
-        if (!state || e.target !== state.field || (e.relatedTarget && state.cell.contains(e.relatedTarget))) {
+        if (!state || state.box || e.target !== state.field || (e.relatedTarget && state.cell.contains(e.relatedTarget))) {
             return;
         }
 
