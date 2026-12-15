@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-personal-cards
-description: New dashboard cards goals, pins, perf (N12b): where goals and pins are kept and saved, what a goal counts, what a pin opens, perf's helpers shared with widget 23; the notes card has its own file
+description: New dashboard cards goals, pins, perf (N12b): where goals and pins are kept and saved, what a pin opens, perf's helpers shared with widget 23; the goals card and the notes card have their own files
 ---
 
 ## Where are goals and pins kept and saved?
@@ -9,10 +9,8 @@ description: New dashboard cards goals, pins, perf (N12b): where goals and pins 
 - The part `notes` is refused since PR #8693; the notes card writes into My Notes (`dashboard-v2-notes-card.md`).
 - Drawn by `assets/js/pg_dash_cards_personal.js`.
 
-## What may a goal count?
-- At most three goals: name (60 characters), metric, whole target, span `week` (Monday 00:00) or `month`. Metrics are the sign-in chip counts that make sense as goals (`pg_dashboard_v2_chip_count()`: visits, forms, comments, subscribers, files, tasks_done, orders) and `revenue` (complete and exported orders, minor units turned into whole ones; gate `shop_summary`).
-- `files` (goal and sign-in chip) counts only the files the person's Files card and file list show (`pg_dashboard_files_where()`: no archived folders, design files only for roles 0-1, a User only their granted folders, 0 with none) through `pg_dashboard_v2_files_count_sql()`; it counted every file on the site, so a User's chip named uploads in folders they cannot open.
-- The tone compares the share reached with the share of the span gone by: ahead (good), behind (warn), reached (good). A goal on a metric the person can no longer count stays stored but is not drawn; the next goal save drops it.
+## Where is the goals card written up?
+- What a goal counts, its spans, the ring by the card's width, "+{n} more" and the order: `dashboard-v2-goals-card.md`.
 
 ## What may a pin open?
 - At most eight; a record `{t, id, l}` of a type in `pg_dashboard_v2_pin_types()` (the panel search's types with a plain `?id=` editor; files and styles left out), or a panel screen `{t: "screen", u, l, i}` whose `u` is a bare `*.php` with an optional query, never a path, scheme or host. "+ Pin" asks `backend_search` and offers the shortcuts whose label or keys match the query (the search sends the role's whole list unfiltered; three at most) and then its records, none already pinned; the opened screen checks access itself.

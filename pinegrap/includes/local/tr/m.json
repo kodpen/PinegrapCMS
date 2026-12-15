@@ -1922,6 +1922,7 @@
     "Move earlier": "Öne al",
     "Move existing files": "Mevcut dosyaları taşı",
     "Move files": "Dosyaları taşı",
+    "Move goal {var:1}": "Hedefi taşı: {var:1}",
     "Move here": "Buraya taşı",
     "Move into group": "Gruba taşı",
     "Move it anyway": "Yine de taşı",
