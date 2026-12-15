@@ -520,9 +520,14 @@ if (isset($_POST['submit_special_offer_code']) && $oid > 0) {
         db("UPDATE orders SET special_offer_code = '' WHERE id = '$oid'");
         $did_mutate = true;
     } else {
+        // A code is kept only while one of its offers runs today, as the
+        // classic cart decides: a disabled or expired offer's code would
+        // replace the code already applied, give no discount and stop the
+        // checkout with "not available at this time". A refused code leaves
+        // the order's code as it was.
         $offer_code = function_exists('get_offer_code_for_special_offer_code')
                           ? get_offer_code_for_special_offer_code($code) : '';
-        if ($offer_code) {
+        if ($offer_code && pg_special_offer_code_running($code)) {
             db("UPDATE orders SET special_offer_code = '" . e($code) . "' WHERE id = '$oid'");
             $lf->add_notice(lang(array(
                 'string' => 'Coupon "{var:1}" applied.',
