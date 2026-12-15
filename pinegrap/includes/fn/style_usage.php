@@ -199,3 +199,27 @@ function pg_style_holder_name($row)
 
     return ($original !== '') ? $original : $name;
 }
+
+/**
+ * The style ids posted from the Page Styles list (delete_styles.php): whole
+ * numbers above zero, each once, in the order posted. A value that is not a
+ * list, and any entry that is a list, null or anything but digits, is left
+ * out, so nothing but an integer reaches a query. Pure.
+ *
+ * @param mixed $posted $_POST['styles']
+ * @return int[]
+ */
+function pg_style_posted_ids($posted)
+{
+    $ids = array();
+    if (!is_array($posted)) return $ids;
+    foreach ($posted as $value) {
+        if (is_int($value)) {
+            $value = (string)$value;
+        }
+        if (!is_string($value) || !preg_match('/^[0-9]{1,10}$/', $value)) continue;
+        $id = (int)$value;
+        if ($id > 0 && !in_array($id, $ids, true)) $ids[] = $id;
+    }
+    return $ids;
+}
