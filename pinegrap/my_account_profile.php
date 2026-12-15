@@ -212,7 +212,7 @@ if (!$_POST) {
 
         $my_account->add_notice(lang('Your profile has been updated.'));
 
-        go(get_page_type_url('my account'));
+        go(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
 
     // else an error does exist
     } else {

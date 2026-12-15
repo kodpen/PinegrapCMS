@@ -235,7 +235,7 @@ function get_update_address_book($properties = array()) {
                         <td>' . $form->output_field(array('type'=>'tel', 'name'=>'phone_number', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                     </tr>
                 </table>
-                <input type="submit" name="submit" value="' . h(lang('Submit')) . '" class="software_input_submit_primary submit_button" />&nbsp;&nbsp;&nbsp;<input type="button" name="cancel" value="' . h(lang('Cancel')) . '" onclick="javascript:window.location.href=\'' . h(escape_javascript(get_page_type_url('my account'))) . '\'" class="software_input_submit_secondary cancel_button">
+                <input type="submit" name="submit" value="' . h(lang('Submit')) . '" class="software_input_submit_primary submit_button" />&nbsp;&nbsp;&nbsp;<input type="button" name="cancel" value="' . h(lang('Cancel')) . '" onclick="javascript:window.location.href=\'' . h(escape_javascript(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY))) . '\'" class="software_input_submit_secondary cancel_button">
                 ' . $system . '
             </form>';
 
@@ -308,7 +308,7 @@ function get_update_address_book($properties = array()) {
             'address_type' => $address_type,
             'address_type_url' => $address_type_url,
             'system' => $system,
-            'my_account_url' => get_page_type_url('my account')));
+            'my_account_url' => pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
 
         $output = $form->prepare($output);
 

@@ -237,7 +237,7 @@ if (!$_POST) {
             go(($pg_send_to !== '/__none__') ? $pg_send_to : $pg_return_to);
         }
 
-        go(get_page_type_url('my account'));
+        go(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
 
     // else an error does exist
     } else {

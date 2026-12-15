@@ -517,6 +517,24 @@ function pg_my_account_answer($page_url, $signed_in, $login_url)
     return array('screen' => true);
 }
 
+/**
+ * Where a member's account screens send them back to My Account: the site's
+ * account page, else the built-in account screen (my_account.php). Pure.
+ *
+ * Without the page, get_page_type_url() answers false: a save went to the
+ * site root (a 404 on a site without a home page) and a Cancel button
+ * reloaded the form it stood on.
+ *
+ * @param string|false $page_url      get_page_type_url('my account')
+ * @param string       $software_path PATH . SOFTWARE_DIRECTORY
+ * @return string
+ */
+function pg_my_account_url($page_url, $software_path)
+{
+    if (is_string($page_url) && $page_url !== '') return $page_url;
+    return rtrim((string)$software_path, '/') . '/my_account.php';
+}
+
 // The built-in account screen of a site without a my account page: who is
 // signed in and the account's own screens.
 function pg_my_account_screen()

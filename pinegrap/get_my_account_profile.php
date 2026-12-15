@@ -359,7 +359,7 @@ function get_my_account_profile($properties = array()) {
                         </td>
                     </tr>
                 </table>
-                <input type="submit" name="submit" value="' . h(lang('Update')) . '" class="software_input_submit_primary update_button" />&nbsp;&nbsp;&nbsp;<input type="button" name="cancel" value="' . h(lang('Cancel')) . '" onclick="javascript:window.location.href=\'' . h(escape_javascript(get_page_type_url('my account'))) . '\'" class="software_input_submit_secondary cancel_button">
+                <input type="submit" name="submit" value="' . h(lang('Update')) . '" class="software_input_submit_primary update_button" />&nbsp;&nbsp;&nbsp;<input type="button" name="cancel" value="' . h(lang('Cancel')) . '" onclick="javascript:window.location.href=\'' . h(escape_javascript(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY))) . '\'" class="software_input_submit_secondary cancel_button">
                 ' . $system . '
             </form>' . pg_account_security_section();
 
@@ -423,7 +423,7 @@ function get_my_account_profile($properties = array()) {
             // all devices" and "disconnect Google" controls exist only on the
             // default design.
             'account_security' => $account_security,
-            'my_account_url' => get_page_type_url('my account')));
+            'my_account_url' => pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
 
         $output = $form->prepare($output);
 

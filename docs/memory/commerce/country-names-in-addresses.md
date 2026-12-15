@@ -11,6 +11,7 @@ module: geo
 ## Where is it used?
 - The order view (`_render_system_widget_order_view()`, `widgets.php`): the address parts only, so `__billing_full_address`, `__billing_address_html`, `__shipping_full_address`, `__shipping_address_html` and the legacy `__shipping_address`. `__billing_country` / `__shipping_country` keep the stored code.
 - The address book widget (`widgets_account.php`): the recipient's country, `__recipient_country` included ([[widget-entity-fields-address]]).
+- The classic My Account screen (`get_my_account.php`, system and custom layouts): each address book recipient's `country` and the profile's `business_country`. Before, it printed the stored English name ("Turkey" on a Turkish site), and nothing for a code missing from the countries table.
 - Checkout's country lists: [[country-names-display]].
 
 ## Why?
