@@ -713,7 +713,7 @@ function pg_health_gauge($health_score, $palette = 'classic', $alert = false)
  * one, or a required missing rule from a recommended one. Info rows carry
  * no word: their time already says Never or Missing.
  *
- * @param array $detail_row label, state, when
+ * @param array $detail_row label, state, when; optional word, href, note
  * @return string HTML
  */
 function pg_system_status_detail_row($detail_row)
@@ -746,6 +746,16 @@ function pg_system_status_detail_row($detail_row)
     $row_text = ($row_href !== '')
         ? '<a class="pg-job-panel-text" href="' . h($row_href) . '">' . $row_label . '</a>'
         : '<span class="pg-job-panel-text">' . $row_label . '</span>';
+
+    // A row may carry a line to read and pass on (the General job's stop
+    // point, pg_job_stop_text()): under the label, with a Copy button.
+    $row_note = isset($detail_row['note']) ? (string) $detail_row['note'] : '';
+
+    if ($row_note !== '') {
+        $row_text = '<span class="pg-job-panel-text">' . $row_text . '
+                            <span class="d-flex align-items-start gap-1"><span class="pg-job-panel-text fg-danger">' . h($row_note) . '</span>' . pg_copy_button($row_note, lang('Copy')) . '</span>
+                        </span>';
+    }
 
     return '
                     <div class="pg-job-panel-row">

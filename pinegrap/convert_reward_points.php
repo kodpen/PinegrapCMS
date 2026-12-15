@@ -37,8 +37,8 @@ if ($points_user_id <= 0) {
     output_error(h(lang('You must be logged in to view this page.')), 403);
 }
 
-$points_account_url = (string) get_page_type_url('my account');
-$points_send_to = pg_safe_redirect_path($_POST['send_to'] ?? '', ($points_account_url !== '') ? $points_account_url : '');
+$points_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
+$points_send_to = pg_safe_redirect_path($_POST['send_to'] ?? '', $points_account_url);
 
 $points_result = pg_credit_points_convert($points_user_id, trim((string) ($_POST['points'] ?? '')));
 

@@ -1340,10 +1340,20 @@ function pg_ops_alerts_check_cron($now)
         ));
     }
 
-    pg_ops_alert('cron_stalled', lang(array(
+    $detail = lang(array(
         'string' => 'Stopped: {var:1}.',
         'vars'   => array(implode(', ', $names)),
-    )));
+    ));
+
+    // The general job names the part its last tick ended in, when one did
+    // (includes/fn/job_parts.php).
+    $stop = ($stalled === array('job')) ? pg_job_stop_now() : null;
+
+    if ($stop !== null) {
+        $detail .= ' ' . pg_job_stop_text($stop);
+    }
+
+    pg_ops_alert('cron_stalled', $detail);
 
     return 'cron_stalled';
 }

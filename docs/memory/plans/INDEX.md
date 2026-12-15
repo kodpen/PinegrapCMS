@@ -33,7 +33,7 @@
 - assistant-talk-panel-cards.md: Plan assistant-talk, step AT6 in detail: the panel Assistant's work list, a proposal's card with Apply, Compare and Dismiss, link buttons under an answer, the assistant picker
 - assistant-talk-panel-context.md: Plan assistant-talk, step AT5 in detail: the panel Assistant's Context row, the ring's popover, the five commands typed with a slash and their answers, New conversation's mark row
 - assistant-talk-panel-states.md: Plan assistant-talk, step AT4 in detail, part 2: the panel Assistant's states in words, where its code lives, what must not be skipped, the screen check
-- assistant-talk-panel.md: Plan assistant-talk, step AT4 in detail, part 1: the panel's Assistant as a docked third column, when it docks and when it covers, what keeps it open, its head, about line, talk and writing box
+- assistant-talk-panel.md: Plan assistant-talk, steps AT4a and AT4b, part 1: the panel's Assistant as a docked third column, when it docks and when it covers, what keeps it open, its head, about line, talk and writing box
 - assistant-talk-right.md: Plan assistant-talk, step AT10 in detail: the right "May use assistants" on the user screens, the one function every place asks, what a person with it off meets in each place
 - assistant-talk-rules.md: Plans assistant-talk and assistant-capabilities, the rules every step keeps: whose talk, what an assistant is told, whose rights act, one server module and two drawings, cost, names, the PR body
 - assistant-talk-store.md: Plan assistant-talk, step AT1 in detail: the talk as a Workspace conversation of its own kind with one person, found or made, its gates copied from the direct message, every reader that leaves it out

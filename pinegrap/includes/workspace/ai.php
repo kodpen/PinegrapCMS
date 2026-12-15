@@ -2238,7 +2238,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting');
+    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk');
 }
 
 /**
@@ -4231,8 +4231,15 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         // reads a long prompt slowly, and a call that ran out of time is
         // tried again with less.
         $tries = (int) ($row['ai_attempts'] ?? 0);
-        $parts[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more));
-        $parts[] = '';
+
+        // A talk with an assistant is told as its own conversation
+        // (assistant_talk_told.php): the person's turns, never a channel's.
+        if (ws_channel_is_assistant_talk($channel)) {
+            $parts = array_merge($parts, ws_talk_told_parts($asker, $channel, $row, $claude));
+        } else {
+            $parts[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more));
+            $parts[] = '';
+        }
 
         // A discussion (threads.php) talks over one message of a channel:
         // that message, and where it was written.
@@ -4574,7 +4581,13 @@ function ws_ai_tools($row)
         return array_merge($tools, function_exists('ws_mcp_ask_tools') ? ws_mcp_ask_tools($row) : array());
     }
 
-    if (!$note && (!$task || ws_ai_request_channel($row, $asker))) {
+    // A talk with an assistant is read with read_talk, as its asker only
+    // (assistant_talk_told.php).
+    $talk = !$note && !$task && ((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']));
+
+    if ($talk) {
+        $tools[] = ws_talk_read_tool($tool);
+    } elseif (!$note && (!$task || ws_ai_request_channel($row, $asker))) {
         $tools[] = $tool('read_channel', $task ? 'Read more of the task\'s channel: its summary, decisions, latest messages and open tasks.' : 'Read more of the channel the request came from: its summary, decisions, latest messages and open tasks.', array(
             'limit' => array('type' => 'integer', 'description' => 'How many of the latest messages, 1 to 100.'),
         ), array());
@@ -4789,11 +4802,18 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     $readable += $kinds;
 
     switch ($name) {
+        case 'read_talk':
+            return ws_talk_read_tool_run($row, $asker, (array) $args);
+
         case 'read_channel':
             $channel = ws_ai_request_channel($row, $asker);
 
             if (!$channel) {
                 return array('error' => 'This request did not come from a channel.');
+            }
+
+            if (ws_channel_is_assistant_talk($channel)) {
+                return array('error' => 'A talk with an assistant is read with read_talk.');
             }
 
             $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60));

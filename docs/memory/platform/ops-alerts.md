@@ -31,6 +31,6 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `cert_expiring`: https and a public host only; read daily (`pg_ops_certificate_end()`), judged every pass; a failed read says nothing.
 
 ## Which scheduled jobs count as stopped?
-- The catalogue's `stale_after`, as on the tile; the general job's is 2 h. Stopped, it is the only one named; as it cannot report its own death System Status and `health.php` call `pg_ops_alerts_check_cron()` too.
+- The catalogue's `stale_after`, as on the tile; the general job's is 2 h. Stopped, it alone is named, with its part (`general-job-parts.md`); System Status and `health.php` call `pg_ops_alerts_check_cron()` too.
 - Inline job only while switched on (the mail pass always); dispatched job when selected or while dispatching is off; silent a week past its limit = retired; never run is not a failure; a job its own setting stops (`pg_cron_inactive_jobs()`: campaign mail off) never counts.
 

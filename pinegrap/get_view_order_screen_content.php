@@ -1710,7 +1710,7 @@ function get_view_order_screen_content($properties)
             '<div class="software_order_view">
                 '  . $output_return_messages . $output . $output_returns . '
             </div>
-            <div>' . $output_primary_button . '<a href="' . h(get_page_type_url('my account')) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
+            <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
     // Otherwise this is a custom layout.
     } else {
@@ -2717,7 +2717,7 @@ function get_view_order_screen_content($properties)
             'currencies' => $currencies,
             'shipped_quantities_exist' => $shipped_quantities_exist,
             'number_of_shipped_quantity_columns' => $number_of_shipped_quantity_columns,
-            'my_account_url' => get_page_type_url('my account'),
+            'my_account_url' => pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY),
             'currency_system' => $currency_system));
 
         $content = $form->prepare($content);

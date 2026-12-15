@@ -288,6 +288,7 @@ description: Generated from the module field of the memory files: each includes/
 - `install_seed`: [[install-seed-words]]
 - `install_starter_leftovers`: [[install-starter-leftovers]]
 - `integrations_settings_fold`: [[settings-integrations]]
+- `job_parts`: [[general-job-parts]]
 - `js_errors`: [[panel-js-errors]]
 - `kb_votes`: [[kb-votes-helpful]]
 - `key_code_list_edit`: [[list-table-quick-edit-key-codes]]

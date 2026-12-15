@@ -50,6 +50,33 @@ function test_my_account_forms_go_back_through_my_account_url()
 	}
 }
 
+// Every other way back to My Account (a redirect after an account action,
+// a Back or Cancel link, a plain member's sign-in landing) goes through
+// pg_my_account_url() as well, so a site without the page reaches the
+// built-in account screen instead of the site root or an empty link.
+function test_my_account_ways_back_go_through_my_account_url()
+{
+	foreach (array(
+		'change_password.php' => 1,
+		'get_change_password.php' => 1,
+		'get_email_preferences.php' => 1,
+		'order_history_delete_order.php' => 1,
+		'order_history_reorder.php' => 1,
+		'order_history_retrieve_order.php' => 1,
+		'convert_reward_points.php' => 1,
+		'subscription_action.php' => 1,
+		'volunteer.php' => 1,
+		'get_view_order_screen_content.php' => 2,
+		'my_account_link.php' => 1,
+		'account_security.php' => 5,
+		'includes/fn/content.php' => 1) as $file => $uses) {
+		$source = _test_mah_source($file);
+
+		pg_assert_same($uses, substr_count($source, "get_page_type_url('my account')"), $file . ': every page type lookup');
+		pg_assert_same($uses, substr_count($source, "pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)"), $file . ': goes back through pg_my_account_url()');
+	}
+}
+
 // The My Account screen names an address's country in the site language,
 // as the address book widget does: the stored English name printed
 // "Turkey" on a Turkish site.
