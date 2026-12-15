@@ -167,6 +167,39 @@ function pg_market_cart_base_for($state, $minor)
 }
 
 /**
+ * A placed order's amount carried into a cart (the order history's Reorder
+ * of a donation line, which update_order_item_prices() never prices
+ * again): as it is when the order was charged in the cart's currency,
+ * else back to base at the order's own rate and into the cart at the
+ * cart's rate. null when the order's rate is not known. Pure.
+ *
+ * @param array|null $state  the cart's pg_market_cart_state_for()
+ * @param int|string $amount minor units of the placed order's currency
+ * @param array      $order  charged_currency, charged_rate (missing = base)
+ * @param string     $base   BASE_CURRENCY_CODE
+ * @return int|null
+ */
+function pg_market_cart_carried_amount_for($state, $amount, $order, $base)
+{
+    $amount = (int) round(is_numeric($amount) ? (float) $amount : 0.0);
+    $base = pg_order_currency_code($base);
+    $from = pg_order_amount_currency((array) $order, $base);
+    $to = (($state === null) || ($state['code'] === '')) ? $base : $state['code'];
+
+    if ($from === $to) {
+        return pg_round_to_step($amount, pg_market_cart_step_for($state));
+    }
+
+    $base_minor = pg_order_base_amount($amount, (array) $order, $base);
+
+    if (($base_minor === 0) && ($amount !== 0)) {
+        return null;
+    }
+
+    return pg_market_cart_amount_for($state, $base_minor);
+}
+
+/**
  * The keys of an offer row read with its products that hold a product's
  * list price (converted as a line is) and those that hold an amount or a
  * threshold (converted at the rate).
