@@ -31,7 +31,7 @@ priority: 6
 
 - AT7 (M) `free` after AT3: The Studio's Assistant tab shows the one talk: place lines, folded rows, one New conversation; the memory for each page goes.
 
-- AT8 (M) The Workspace: the group "Assistants" and the talk opened as a conversation.
+- AT8 (M) `free` The Workspace: the group "Assistants" and the talk opened as a conversation.
 
 - AT9 (M) `free` after AT3: A channel's first naming of an assistant: the card only the asker sees, the choice kept, Channel info's group, what a channel request is told.
 
