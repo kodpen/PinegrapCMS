@@ -1,0 +1,102 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A Workspace discussion's two drawers (assets/js/workspace.js):
+ * "People in the discussion", which only shows its people and agents, and
+ * "Edit discussion", which holds its name, the people picker and the
+ * agents' settings; sections with a line between them, a section head with
+ * its count in a pill and a link at its right end. A source of
+ * backend.min.css (includes/asset_lists/css/backend.txt).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+@layer custom {
+
+  /* A discussion's two drawers (People in the discussion, Edit discussion):
+     sections with a line between them; a section head is the name in the
+     meta size with its count in a pill and a link at its right end. */
+  .ws-dsc-sec {
+    padding: 0 0 var(--ws-space-4);
+  }
+  .ws-dsc-sec + .ws-dsc-sec {
+    padding-top: var(--ws-space-4);
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  .ws-dsc-sec[hidden],
+  .ws-dsc-agents:has(> .ws-channel-agents.d-none:only-child) {
+    display: none;
+  }
+  .ws-dsc-sec.ws-dsc-agents {
+    padding-bottom: 0;
+  }
+  .ws-dsc-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 24px;
+    margin-bottom: 8px;
+  }
+  .ws-dsc-title {
+    margin: 0;
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+    color: var(--pg-fg-3);
+  }
+  .ws-dsc-count {
+    padding: 0 6px;
+    border-radius: 9px;
+    font-size: var(--pg-text-count);
+    font-weight: var(--pg-weight-strong);
+    line-height: 17px;
+    color: var(--pg-fg-2);
+    background: var(--pg-quiet);
+    box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+    font-variant-numeric: tabular-nums;
+  }
+  .ws-dsc-link {
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-medium);
+    color: var(--pg-accent);
+  }
+  .ws-dsc-link:hover {
+    text-decoration: underline;
+  }
+  .ws-dsc-help {
+    margin: 0 0 10px;
+  }
+  .ws-dsc-bring {
+    margin-top: 10px;
+  }
+  .ws-dsc-row {
+    display: flex;
+    gap: 8px;
+  }
+  .ws-dsc-row > .pg-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ws-dsc-row > .pg-button {
+    flex: none;
+  }
+  /* On a phone the name's and the picker's buttons take the full width under
+     their field (the picker's rows grow to 44 by themselves). */
+  @media (max-width: 575.98px) {
+    .ws-dsc-row {
+      flex-direction: column;
+    }
+    .ws-dsc-row > .pg-button,
+    #ws-thread-edit .ws-dsc-bring {
+      justify-content: center;
+      width: 100%;
+    }
+  }
+
+}

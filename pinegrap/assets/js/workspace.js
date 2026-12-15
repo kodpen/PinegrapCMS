@@ -6889,9 +6889,45 @@
         }
     }, true);
 
+    // The people who read the channel a discussion is about and are not in
+    // it: everybody of a public channel, a private channel's members; none
+    // when the channel open beside it (parent) is another one. Pure
+    // (tests/workspace_discussion_edit_test.php).
+    function discussionOutside(channel, parent, people) {
+        if (!parent || (parent.id !== (channel.thread || {}).channel_id)) {
+            return [];
+        }
+
+        var inside = (channel.members || []).map(function (member) { return member.id; });
+        var readers = (parent.kind === 'public') ? (people || []) : (parent.members || []);
+
+        return readers.filter(function (member) { return inside.indexOf(member.id) === -1; }).map(function (member) { return member.id; });
+    }
+
+    // The parts "Edit discussion" draws for the viewer: the name and the
+    // people for whoever may post in an open discussion (the people only
+    // with somebody left to bring in), the agents for whoever the server
+    // lets change them (agents_can_edit; never in a room with a guest).
+    // any: whether the menu offers the drawer at all. Pure
+    // (tests/workspace_discussion_edit_test.php).
+    function discussionEditParts(channel, outside) {
+        var open = !!channel.can_post && !(channel.thread || {}).closed;
+        var parts = {
+            name: open,
+            people: open && ((outside || []).length > 0),
+            agents: !!channel.agents_can_edit && !channel.guest
+        };
+
+        parts.any = parts.name || parts.people || parts.agents;
+
+        return parts;
+    }
+
     // The channel head's faces: its people, then its agents as squares, and
-    // one count for both.
-    function memberFaces(node, channel) {
+    // one count for both. The channel's head counts only the rest beyond the
+    // faces; a discussion's head (total) counts everybody, as it has no line
+    // under its name for the count.
+    function memberFaces(node, channel, total) {
         var agents = channelAgents(channel);
 
         node.appendChild(avatarStack('', channel.members, 4));
@@ -6912,7 +6948,9 @@
         // in the head's muted line (headTitle()).
         var rest = Math.max(0, channel.members.length - 4) + Math.max(0, agents.length - 4);
 
-        if (rest) {
+        if (total) {
+            node.appendChild(el('span', 'ws-head-faces-rest', String(channel.members.length + agents.length)));
+        } else if (rest) {
             node.appendChild(el('span', 'ws-head-faces-rest', '+' + rest));
         }
     }
@@ -29627,9 +29665,8 @@
             head.appendChild(title);
 
             var actions = el('div', 'ws-head-actions');
-            var faces = button('pg-button pg-button-ghost pg-button-sm', '', '', t('th_people'));
-            faces.appendChild(avatarStack('', channel.members, 4));
-            faces.appendChild(el('span', 'small', (channel.members || []).length));
+            var faces = button('pg-button pg-button-ghost pg-button-sm ws-head-faces', '', '', t('th_people'));
+            memberFaces(faces, channel, true);
             faces.addEventListener('click', function () { self.showPeople(); });
             actions.appendChild(faces);
             actions.appendChild(self.threadMenu());
@@ -29721,8 +29758,8 @@
 
                 event.stopPropagation();
                 ctxMenu(Math.max(8, place.right - 240), place.bottom + 4, [
-                    (channel.can_post && !thread.closed) ? { icon: 'bi-pencil', label: t('th_rename'), action: function () { self.rename(); } } : null,
-                    (channel.can_post && !thread.closed) ? { icon: 'bi-person-plus', label: t('th_add_people'), action: function () { self.showPeople(); } } : null,
+                    self.editParts().any ? { icon: 'bi-sliders', label: t('th_edit'), action: function () { self.editDiscussion(''); } } : null,
+                    (channel.can_post && !thread.closed) ? { icon: 'bi-person-plus', label: t('th_add_people'), action: function () { self.editDiscussion('people'); } } : null,
                     '-',
                     (thread.mine && !thread.closed) ? { icon: 'bi-check2-circle', label: t('th_conclude'), action: function () { self.conclude(); } } : null,
                     thread.mine ? { icon: 'bi-box-arrow-right', label: t('th_leave'), danger: true, action: function () { self.leave(); } } : null
@@ -29778,12 +29815,14 @@
             return line;
         };
 
-        // The follow line drawn again in its place under the head, and the
-        // agents of the people drawer when it is open.
+        // The follow line drawn again in its place under the head, the
+        // head's faces, and the agents of the people drawer when it is open.
         view.redrawFollow = function () {
             var self = this;
             var fresh = self.followLine();
             var head = panel.querySelector('.ws-thread-head');
+
+            self.redrawFaces();
 
             if (self.followNode && self.followNode.parentNode) {
                 if (fresh) {
@@ -29802,23 +29841,24 @@
             }
         };
 
-        view.rename = function () {
-            var self = this;
-            var field = el('input', 'pg-input');
+        // The head's faces drawn again: the people and the agents as they
+        // are now.
+        view.redrawFaces = function () {
+            var faces = panel.querySelector('.ws-thread-head .ws-head-faces');
 
-            field.maxLength = 80;
-            field.value = self.channel.name;
+            if (faces && this.channel) {
+                memberFaces(clear(faces), this.channel, true);
+            }
+        };
 
-            ask(t('th_rename_title'), t('save'), false, field).then(function (yes) {
-                if (!yes) {
-                    return;
-                }
+        // The people who could be brought in, and the parts of "Edit
+        // discussion" the viewer may change.
+        view.outside = function () {
+            return discussionOutside(this.channel, main.channel, BOOT.people);
+        };
 
-                api('ws_thread_rename', { thread_id: self.channel.id, title: field.value }).then(function () {
-                    self.load(self.channel.id, 0);
-                    main.sync();
-                }).catch(fail);
-            });
+        view.editParts = function () {
+            return discussionEditParts(this.channel, this.outside());
         };
 
         view.conclude = function () {
@@ -29852,19 +29892,34 @@
             });
         };
 
-        // The people in it, and the people of the channel who could be
-        // brought in; then its agents as Channel info lists them, and for
-        // whoever the server lets change them its own agents' settings.
+        // A section head of the discussion's drawers: the name with its
+        // count in a pill, and a link at its right end when given.
+        function discussionSectionHead(label, count, link) {
+            var head = el('div', 'ws-dsc-head');
+
+            head.appendChild(el('h3', 'ws-dsc-title', label));
+            head.appendChild(el('span', 'ws-dsc-count', String(count)));
+
+            if (link) {
+                head.appendChild(link);
+            }
+
+            return head;
+        }
+
+        // Who is in it and which agents answer there; it only shows. "Bring
+        // people in" and "Manage" open "Edit discussion" at their part.
         view.showPeople = function () {
             var self = this;
             var channel = self.channel;
+            var parts = self.editParts();
             var node = offcanvas('ws-thread-people', t('th_people'));
             var body = clear(node.querySelector('.drawer-body'));
-            var footer = clear(node.querySelector('.drawer-footer'));
             var people = el('div', 'ws-info-people');
+            var peopleSection = body.appendChild(el('div', 'ws-dsc-sec'));
 
-            footer.classList.add('d-none');
-            body.appendChild(el('h3', 'ws-panel-kicker', t('cm_people') + ' · ' + (channel.members || []).length));
+            clear(node.querySelector('.drawer-footer')).classList.add('d-none');
+            peopleSection.appendChild(discussionSectionHead(t('cm_people'), (channel.members || []).length));
 
             (channel.members || []).forEach(function (member) {
                 var row = people.appendChild(el('div', 'ws-info-person'));
@@ -29889,54 +29944,41 @@
                 row.appendChild(text);
             });
 
-            body.appendChild(people);
+            peopleSection.appendChild(people);
 
-            var parent = main.channel;
+            if (parts.people) {
+                var bring = button('pg-button pg-button-quiet pg-button-sm ws-dsc-bring', t('th_add_people'), 'bi-person-plus');
 
-            if (channel.can_post && parent && (parent.id === (channel.thread || {}).channel_id)) {
-                var inside = (channel.members || []).map(function (member) { return member.id; });
-                var readers = (parent.kind === 'public') ? BOOT.people : (parent.members || []);
-                var outside = readers.filter(function (member) { return inside.indexOf(member.id) === -1; }).map(function (member) { return member.id; });
-
-                if (outside.length) {
-                    body.appendChild(el('div', 'pg-field-label mt-5', t('th_add_people')));
-                    body.appendChild(el('div', 'form-text mt-0 mb-3', t('th_add_people_help')));
-
-                    var picker = peoplePicker([], outside);
-                    body.appendChild(picker);
-                    footer.classList.remove('d-none');
-
-                    var add = button('pg-button pg-button-fill pg-button-sm', t('th_add_people'), 'bi-person-plus');
-                    add.addEventListener('click', function () {
-                        var ids = picker.value();
-
-                        if (!ids.length) {
-                            return;
-                        }
-
-                        api('ws_channel_members_add', { channel_id: channel.id, user_ids: ids }).then(function () {
-                            hideOffcanvas(node);
-                            self.load(channel.id, 0);
-                        }).catch(fail);
-                    });
-                    footer.appendChild(add);
-                }
+                bring.addEventListener('click', function () {
+                    hideOffcanvas(node, function () { self.editDiscussion('people'); });
+                });
+                peopleSection.appendChild(bring);
             }
 
             // Its own agents, the channel's asked here by name, Claude and
             // Pinegrap AI where they can be asked, the one it follows.
-            var agentsBox = body.appendChild(el('div'));
+            var agentsBox = body.appendChild(el('div', 'ws-dsc-sec'));
 
             function drawAgents() {
                 var agents = channelAgents(channel);
+                var manage = null;
 
                 clear(agentsBox);
+                agentsBox.hidden = !agents.length && !parts.agents;
 
-                if (!agents.length) {
+                if (agentsBox.hidden) {
                     return;
                 }
 
-                agentsBox.appendChild(el('h3', 'ws-panel-kicker mt-5', t('cm_agents') + ' · ' + agents.length));
+                // Only for whoever the server lets change them.
+                if (parts.agents) {
+                    manage = button('ws-dsc-link', t('cm_manage'));
+                    manage.addEventListener('click', function () {
+                        hideOffcanvas(node, function () { self.editDiscussion('agents'); });
+                    });
+                }
+
+                agentsBox.appendChild(discussionSectionHead(t('cm_agents'), agents.length, manage));
 
                 var list = agentsBox.appendChild(el('div', 'ws-info-people ws-info-agents'));
 
@@ -29948,19 +29990,156 @@
             drawAgents();
             self.peopleAgents = drawAgents;
 
-            // Drawn only for whoever may change them (the server's can_edit);
-            // an add or a removal redraws the list above.
-            if (window.PGWsChannelAgents && !channel.guest) {
-                window.PGWsChannelAgents.mount(body, channel, {
+            showOffcanvas(node);
+        };
+
+        // "Edit discussion": its name, bringing people in and its agents,
+        // each part saving by itself and drawn only for whoever may change
+        // it. at ('people', 'agents') opens it scrolled to that part with the
+        // focus in it; '' at the top with the focus on the name.
+        view.editDiscussion = function (at) {
+            var self = this;
+            var channel = self.channel;
+            var outside = self.outside();
+            var parts = discussionEditParts(channel, outside);
+            var node = offcanvas('ws-thread-edit', t('th_edit'));
+            var body = clear(node.querySelector('.drawer-body'));
+            var target = null;
+            var focus = null;
+
+            clear(node.querySelector('.drawer-footer')).classList.add('d-none');
+
+            if (!parts.any) {
+                return;
+            }
+
+            if (parts.name) {
+                var nameSection = body.appendChild(el('div', 'ws-dsc-sec'));
+                var nameId = 'ws-thread-edit-name';
+                var nameLabel = nameSection.appendChild(el('label', 'pg-field-label', t('th_name')));
+                var nameRow = nameSection.appendChild(el('div', 'ws-dsc-row'));
+                var field = nameRow.appendChild(el('input', 'pg-input'));
+                var save = nameRow.appendChild(button('pg-button pg-button-quiet', t('save')));
+                var saved = channel.name;
+
+                nameLabel.htmlFor = nameId;
+                field.id = nameId;
+                field.type = 'text';
+                field.maxLength = 80;
+                field.value = saved;
+                save.disabled = true;
+
+                var sync = function () {
+                    save.disabled = !field.value.trim() || (field.value.trim() === saved);
+                };
+
+                var rename = function () {
+                    if (save.disabled) {
+                        return;
+                    }
+
+                    save.disabled = true;
+
+                    api('ws_thread_rename', { thread_id: channel.id, title: field.value }).then(function () {
+                        saved = field.value.trim();
+                        toast(t('saved'), 'success');
+                        self.load(channel.id, 0);
+                        main.sync();
+                    }).catch(function (error) {
+                        sync();
+                        fail(error);
+                    });
+                };
+
+                field.addEventListener('input', sync);
+                field.addEventListener('keydown', function (event) {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        rename();
+                    }
+                });
+                save.addEventListener('click', rename);
+
+                if (!at) {
+                    focus = field;
+                }
+            }
+
+            if (parts.people) {
+                var peopleSection = body.appendChild(el('div', 'ws-dsc-sec'));
+                var picker = peoplePicker([], outside);
+                var add = button('pg-button pg-button-fill pg-button-sm ws-dsc-bring', t('th_add_people'), 'bi-person-plus');
+                var addText = document.createTextNode(t('th_add_people'));
+
+                peopleSection.appendChild(el('div', 'pg-field-label', t('th_add_people')));
+                peopleSection.appendChild(el('div', 'pg-field-help ws-dsc-help', t('th_add_people_help')));
+                picker.setAttribute('aria-label', t('th_add_people'));
+                peopleSection.appendChild(picker);
+
+                // The button counts the people chosen; dimmed while nobody is.
+                add.replaceChild(addText, add.lastChild);
+
+                var count = function () {
+                    var n = picker.value().length;
+
+                    add.disabled = !n;
+                    addText.nodeValue = !n ? t('th_add_people') : ((n === 1) ? t('th_bring_one') : t('th_bring_n', n));
+                };
+
+                picker.addEventListener('change', count);
+                count();
+
+                add.addEventListener('click', function () {
+                    var ids = picker.value();
+
+                    if (!ids.length) {
+                        return;
+                    }
+
+                    add.disabled = true;
+
+                    api('ws_channel_members_add', { channel_id: channel.id, user_ids: ids }).then(function () {
+                        hideOffcanvas(node);
+                        self.load(channel.id, 0);
+                    }).catch(function (error) {
+                        count();
+                        fail(error);
+                    });
+                });
+                peopleSection.appendChild(add);
+
+                if (at === 'people') {
+                    target = peopleSection;
+                    focus = picker.querySelector('input') || picker.querySelector('[tabindex="0"]');
+                }
+            }
+
+            // Drawn by the agents' module as a discussion's; it stays hidden
+            // for whoever the server does not let change them. A change
+            // redraws the head's faces, and "Agents here" when that drawer
+            // is opened next.
+            if (parts.agents && window.PGWsChannelAgents) {
+                var agentsSection = body.appendChild(el('div', 'ws-dsc-sec ws-dsc-agents'));
+
+                window.PGWsChannelAgents.mount(agentsSection, channel, {
                     discussion: true,
+                    reveal: at === 'agents',
                     changed: function (fresh) {
                         channel.agents = fresh.agents || [];
-                        drawAgents();
+                        self.redrawFaces();
                     }
                 });
             }
 
-            showOffcanvas(node);
+            pgUI.drawer.show(node).then(function () {
+                if (target) {
+                    target.scrollIntoView({ block: 'start' });
+                }
+
+                if (focus) {
+                    focus.focus({ preventScroll: !!target });
+                }
+            });
         };
 
         return view;

@@ -87,7 +87,7 @@ function test_workspace_rounder_head_actions()
 
 	$js = workspace_rounder_head_js();
 
-	preg_match('/\n    function memberFaces\(node, channel\) \{\n(.*?)\n    \}\n/s', $js, $faces);
+	preg_match('/\n    function memberFaces\(node, channel, total\) \{\n(.*?)\n    \}\n/s', $js, $faces);
 	pg_assert_contains("el('span', 'ws-head-faces-rest', '+' + rest)", $faces[1] ?? '', 'the faces end in "+N" for the rest');
 
 	$css = workspace_rounder_head_css();
