@@ -354,22 +354,25 @@ function pg_panel_ask_agents()
 }
 
 /**
- * The top bar's button, a navbar-nav list printed just before the bell's.
- * Below 576 px it is hidden (backend.src.css) and the account menu's item
- * (pg_panel_ask_menu_row()) opens the same drawer. It carries the record the
- * screen named (pg_panel_ask_subject()), or else the list or report it shows
- * (pg_panel_ask_view()), which the drawer script reads.
+ * The top bar's button, a navbar-nav list printed just before the bell's:
+ * a toggle of the Assistant column (#assistant_panel,
+ * includes/fn/assistant_panel.php), pressed while it is open. Below 576 px
+ * it is hidden (backend.src.css) and the account menu's item
+ * (pg_panel_ask_menu_row()) opens the column. It carries the record the
+ * screen named (pg_panel_ask_subject()), or else the list or report it
+ * shows (pg_panel_ask_view()), which the column's script reads.
  *
+ * @param bool $open the column is open
  * @return string HTML
  */
-function pg_panel_ask_button()
+function pg_panel_ask_button($open = false)
 {
     $label = h(lang('Ask the assistant'));
 
     return '
                 <ul class="navbar-nav pg-ask-nav">
                     <li class="nav-item no-popover" title="' . $label . '">
-                        <button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" data-bs-toggle="drawer" data-bs-target="#ask_assistant" aria-controls="ask_assistant" aria-haspopup="dialog"' . pg_panel_ask_screen_attributes() . '>
+                        <button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" aria-controls="assistant_panel" aria-pressed="' . ($open ? 'true' : 'false') . '" data-pg-assistant-toggle' . pg_panel_ask_screen_attributes() . '>
                             <span class="visually-hidden">' . $label . '</span>
                             <span class="bi bi-stars" aria-hidden="true"></span>
                         </button>
@@ -378,21 +381,23 @@ function pg_panel_ask_button()
 }
 
 /**
- * The account menu's item that opens the drawer, shown below 576 px only,
- * where the bar has no room for the button (assets/js/pg_ask_drawer.js
- * answers the click).
+ * The account menu's item that opens the column, shown below 576 px only,
+ * where the bar has no room for the button
+ * (assets/js/pg_assistant_panel.js answers the click).
  *
  * @return string HTML
  */
 function pg_panel_ask_menu_row()
 {
     return '
-                            <li class="sm:d-none pg-ask-menu-row"><a class="menu-item" href="#" role="button" aria-haspopup="dialog" aria-controls="ask_assistant" data-pg-ask-open><i class="bi bi-stars" aria-hidden="true"></i><span class="pg-um-text">' . h(lang('Ask the assistant')) . '</span></a></li>';
+                            <li class="sm:d-none pg-ask-menu-row"><a class="menu-item" href="#" role="button" aria-controls="assistant_panel" data-pg-assistant-open><i class="bi bi-stars" aria-hidden="true"></i><span class="pg-um-text">' . h(lang('Ask the assistant')) . '</span></a></li>';
 }
 
 /**
- * The drawer at the right edge, printed beside the bell's and never inside
- * .navbar (Bootstrap hides a drawer inside one on a resize). Its head holds
+ * The drawer at the right edge, which the top bar no longer prints: the
+ * Assistant column (includes/fn/assistant_panel.php) took its place; it
+ * goes with assets/js/pg_ask_drawer.js. Never inside .navbar (Bootstrap
+ * hides a drawer inside one on a resize). Its head holds
  * the title, the slot "New chat" is put in and Close; the body the reading
  * line until ask_assistant_open answers, then the talk pgAskTalk.mount()
  * draws; the foot the field and its note.

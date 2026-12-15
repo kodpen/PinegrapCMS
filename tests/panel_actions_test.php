@@ -40,7 +40,7 @@ function pg_test_panel_function_source($function_name)
 function pg_test_panel_exempt_names()
 {
 	return array(
-		'add_to_cart', 'ai_write', 'ask_assistant_open', 'backend_search', 'bulk_assign_barcodes',
+		'add_to_cart', 'ai_write', 'ask_assistant_open', 'assistant_panel_state', 'assistant_talk_open', 'assistant_talk_send', 'assistant_talk_stop', 'assistant_talk_sync', 'backend_search', 'bulk_assign_barcodes',
 		'check_unread_notifications', 'contact_quick_save', 'dashboard_cards', 'dashboard_layout_save', 'dashboard_personal_save', 'dashboard_switch',
 		'database_deep_check', 'delete_product_barcode', 'designer',
 		'designer_file', 'edit_notifications', 'eo_default_tree',

@@ -1,0 +1,201 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace: a person's talk with an assistant as a screen draws it. The
+ * lines of the talk for its person, newest last, each with the day and the
+ * words of the place it was asked from; whether a request of the talk is
+ * still open; stopping it. The panel's Assistant column reads the talk only
+ * through these (includes/fn/assistant_panel.php), behind the talk's gates
+ * (ws_can_read_channel()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * How many lines a screen shows of a talk at once: the newest, and as many
+ * again each time "Show earlier" is pressed.
+ */
+if (!defined('WS_TALK_LINES')) {
+    define('WS_TALK_LINES', 30);
+}
+
+/**
+ * The viewer's talk with one assistant when it is there and theirs to read,
+ * or null. Nothing is made: a talk is made when its first line is sent.
+ *
+ * @param array  $viewer    ws_viewer()
+ * @param string $assistant ai | claude
+ * @return array|null ws_channel() row
+ */
+function ws_talk_find($viewer, $assistant)
+{
+    $id = ws_talk_ids((int) ($viewer['id'] ?? 0), $assistant)[0] ?? 0;
+    $channel = ($id > 0) ? ws_channel($id) : null;
+
+    return (is_array($channel) && ws_channel_is_assistant_talk($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : null;
+}
+
+/**
+ * The words of a day line: "Today", "Yesterday", or the day as the planning
+ * screens say it. Pure but for lang().
+ *
+ * @param int $timestamp the line's time
+ * @param int $now
+ * @return string
+ */
+function ws_talk_day_label($timestamp, $now)
+{
+    $day = date('Y-m-d', (int) $timestamp);
+
+    if ($day === date('Y-m-d', (int) $now)) {
+        return lang('Today');
+    }
+
+    if ($day === date('Y-m-d', strtotime('-1 day', (int) $now))) {
+        return lang('Yesterday');
+    }
+
+    return ws_day_label($day);
+}
+
+/**
+ * One line of a talk as a screen draws it, from its message payload: whose
+ * it is, its markup, its day, and the words of its place. A system line (a
+ * refusal under the person's words) is drawn as a quiet line. Pure but for
+ * ws_talk_day_label().
+ *
+ * @param array  $payload ws_message_payloads() row
+ * @param string $place   ws_talk_place_label() of its asked place, '' for none
+ * @param int    $now
+ * @return array id, mine, quiet, html, time, day, day_label, place
+ */
+function ws_talk_line($payload, $place, $now)
+{
+    $timestamp = (int) ($payload['timestamp'] ?? 0);
+
+    return array(
+        'id'        => (int) ($payload['id'] ?? 0),
+        'mine'      => !empty($payload['mine']),
+        'quiet'     => ((string) ($payload['kind'] ?? '') === 'system'),
+        'html'      => (string) ($payload['html'] ?? ''),
+        'time'      => (string) ($payload['time'] ?? ''),
+        'day'       => date('Y-m-d', $timestamp),
+        'day_label' => ws_talk_day_label($timestamp, $now),
+        'place'     => (string) $place,
+    );
+}
+
+/**
+ * The lines of a talk for its person, oldest first: deleted ones and lines
+ * with no words left out. A place's words are read once for each place.
+ *
+ * @param array   $viewer ws_viewer()
+ * @param array[] $rows   ws_messages rows of the talk
+ * @return array[] ws_talk_line()
+ */
+function ws_talk_view_lines($viewer, $rows)
+{
+    $rows = (array) $rows;
+    $tags = array();
+    $places = array();
+    $now = time();
+    $out = array();
+
+    foreach ($rows as $row) {
+        $tags[(int) $row['id']] = (string) ($row['asked_place'] ?? '');
+    }
+
+    foreach (ws_message_payloads($viewer, $rows) as $payload) {
+        if (!empty($payload['deleted']) || (trim((string) ($payload['html'] ?? '')) === '')) {
+            continue;
+        }
+
+        $tag = $tags[(int) $payload['id']] ?? '';
+
+        if (($tag !== '') && !isset($places[$tag])) {
+            $places[$tag] = ws_talk_place_label($tag, $viewer);
+        }
+
+        $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now);
+    }
+
+    return $out;
+}
+
+/**
+ * A page of a talk: its newest lines, or those before a line, and whether
+ * earlier ones are left.
+ *
+ * @param array $viewer    ws_viewer()
+ * @param array $channel   the talk
+ * @param int   $before_id 0 for the newest
+ * @return array lines, earlier
+ */
+function ws_talk_page($viewer, $channel, $before_id = 0)
+{
+    $rows = ws_messages_page((int) $channel['id'], (int) $before_id, WS_TALK_LINES + 1);
+    $earlier = (count($rows) > WS_TALK_LINES);
+
+    if ($earlier) {
+        $rows = array_slice($rows, 1);
+    }
+
+    return array('lines' => ws_talk_view_lines($viewer, $rows), 'earlier' => $earlier);
+}
+
+/**
+ * The lines of a talk written after one, oldest first.
+ *
+ * @param array $viewer   ws_viewer()
+ * @param array $channel  the talk
+ * @param int   $after_id
+ * @return array[] ws_talk_line()
+ */
+function ws_talk_since($viewer, $channel, $after_id)
+{
+    return ws_talk_view_lines($viewer, ws_messages_since((int) $channel['id'], (int) $after_id));
+}
+
+/**
+ * The open requests of a talk its person asked: queued, sent or running.
+ *
+ * @param array $viewer  ws_viewer()
+ * @param array $channel the talk
+ * @return int[] request ids
+ */
+function ws_talk_open_requests($viewer, $channel)
+{
+    return array_map('intval', (array) db_values("SELECT id FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND requested_by = '" . (int) $viewer['id'] . "'
+            AND status IN ('queued', 'sent', 'running')
+        ORDER BY id"));
+}
+
+/**
+ * Stops the open requests of a talk its person asked, with the line a
+ * stopped request carries. An assistant that already took one is refused
+ * when it answers.
+ *
+ * @param array $viewer  ws_viewer()
+ * @param array $channel the talk
+ * @return int how many were stopped
+ */
+function ws_talk_stop($viewer, $channel)
+{
+    $reason = lang(array('string' => 'Stopped by {var:1}.', 'vars' => ws_person_name((int) $viewer['id'])));
+    $stopped = 0;
+
+    foreach (ws_talk_open_requests($viewer, $channel) as $id) {
+        $stopped += ws_agent_request_cancel($id, $reason) ? 1 : 0;
+    }
+
+    return $stopped;
+}

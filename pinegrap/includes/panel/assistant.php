@@ -1,0 +1,114 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Panel actions - the panel's Assistant column (includes/fn/assistant_panel.php).
+ *
+ *   pg_panel_assistant_panel_state  the column open or shut for the session
+ *   pg_panel_assistant_talk_open    the talk as the column first draws it
+ *   pg_panel_assistant_talk_send    a line into the talk
+ *   pg_panel_assistant_talk_sync    the lines after the last one drawn
+ *   pg_panel_assistant_talk_stop    the talk's open requests stopped
+ *
+ * Every role with a seat in the Workspace may use them: they are exempt
+ * from the general gate and check the session, the token and the
+ * Workspace's gate here, in that order; the talk's own gates
+ * (ws_can_read_channel(), ws_talk_open()) decide the rest.
+ *
+ * Called by pg_panel_dispatch() (includes/panel/actions.php); see that file
+ * for the contract.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_PANEL_ACTIONS')) {
+    exit;
+}
+
+// Loaded with the file: a handler names its function before the gate runs.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+/**
+ * The session before anything else: a request without one gets the JSON
+ * refusal, never a redirect to the sign-in page.
+ *
+ * @return void
+ */
+function pg_panel_assistant_session()
+{
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+}
+
+/**
+ * After the session and the token (checked by each handler): the person
+ * with a seat in the Workspace, or a refusal answered and the request
+ * ended.
+ *
+ * @param bool $session_kept keep the session open to write it
+ * @return array validate_user()
+ */
+function pg_panel_assistant_gate($session_kept = false)
+{
+    global $user;
+
+    $user = validate_user();
+
+    if (!$session_kept) {
+        session_write_close();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    if (pg_dashboard_workspace_rights($user) === null) {
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
+
+    return $user;
+}
+
+function pg_panel_assistant_panel_state($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    pg_panel_assistant_gate(true);
+
+    pg_assistant_panel_keep(!empty($request['open']));
+
+    respond(array('status' => 'success', 'data' => array('open' => pg_assistant_panel_is_open())));
+}
+
+function pg_panel_assistant_talk_open($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_open(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_send($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_send(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_sync($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_sync(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_stop($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_stop(pg_panel_assistant_gate(), $request));
+}
