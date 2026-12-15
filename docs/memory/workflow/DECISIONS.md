@@ -898,6 +898,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-71.md: Where are the values of a flow's variables kept? (owner, 2026-12-15, agent channel poll message 2452)
 - decisions-made-schema-71.md: Do a data table's saved views get a table? (owner, 2026-12-15, agent channel poll message 2460)
 - decisions-made-schema-72.md: Where is a talk's Compress mark kept? (owner, 2026-12-15, agent channel poll message 2510)
+- decisions-made-schema-73.md: Where is the site's largest context for a talk kept? (owner, 2026-12-15, agent channel poll message 2642)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
