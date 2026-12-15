@@ -10,7 +10,7 @@ module: design_cleanup_list
 
 ## Where does it live?
 - Part `cleanup` (`includes/designer_parts/cleanup.php`, when `designer`): `assets/js/pg_design_cleanup.js` (pure: `PgDesignCleanup.lists`, `firstOpen`, `tickable`, `tickState`, `ticked`, `size`, `view`), then `assets/js/style_designer_cleanup.js` (the window). The core holds `_sdCleanupReady()`, `_sdCleanupOpen(from)`, `_sdCleanupHost()` (dirty, save, `_sdEmitNode()`, the canvas's stylesheets) and the palette row; CSS `.sd-cu-*` in `assets/css/style_designer.css`.
-- Server: `designer/cleanup_list` (`style_id`; full designers only, read only) answers `pg_cleanup_design_lists()` (`includes/fn/design_cleanup_list.php`) with each file's address added.
+- Server: `designer/cleanup_list` (`style_id`; full designers only, read only) answers `pg_cleanup_design_lists()` (`includes/fn/design_cleanup_list.php`) with each file's address added; one request a read.
 
 ## What does each list count as unused?
 - Style rules: the finder (`design-cleanup-finder.md`) over the design's own sheets (`pg_cleanup_own_sheets()`: inline CSS rows and the handwritten Styles, never a linked or framework row). Known: Bootstrap 5.3.8's classes.
@@ -22,11 +22,8 @@ module: design_cleanup_list
 
 ## What does the window show?
 - Head "Clean up" and the design's name; the lead sentence; four lists in fixed order, the first with rows open (from the Publish check: the rules). A list head: fold, a box ticking the list (dash while some), name, count, size for rules and files. Past eight rows the list scrolls.
-- A row: box, picture/swatch/icon, name (selector or token, fixed-width), why, size, "Show"/"Hide": a rule's text, a picture, another file in a new tab, a component in a sandboxed frame with the canvas's stylesheets. A variable has no Show.
+- A row: box, picture/swatch/icon, name (selector or token, fixed-width), why, size, "Show"/"Hide": a rule's text (cut at 4,000 bytes on a letter boundary), a picture, another file in a new tab, a component in a sandboxed frame with the canvas's stylesheets. A variable has no Show.
 - States: unsaved changes ("Save the design first", "Save and look again" saves, then reads); a spinner while reading; a failed read with "Try again"; "This design has nothing unused" with Close; under 768 px it fills the screen.
 - Foot: "Nothing is ticked." or "{n} ticked · {size} lighter." with what can be brought back, Close, "Remove {n}" (off while nothing is ticked). What Remove does: `designer-cleanup-removal.md`.
-
-## What does it cost?
-- One request when the window opens or reads again.
 
 Tests: `tests/design_cleanup_list_test.php`, `tests/designer_parts_test.php`.

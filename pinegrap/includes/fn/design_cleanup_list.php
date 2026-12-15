@@ -217,7 +217,7 @@ function pg_cleanup_rule_list($sheets, $state)
                 'classes'  => $row['classes'],
                 'media'    => $row['media'],
                 'bytes'    => $row['bytes'],
-                'text'     => strlen($text) > 4000 ? substr($text, 0, 4000) . "\n…" : $text,
+                'text'     => strlen($text) > 4000 ? mb_strcut($text, 0, 4000, 'UTF-8') . "\n…" : $text,
             );
             $out['bytes'] += $row['bytes'];
         }
