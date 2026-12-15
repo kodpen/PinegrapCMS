@@ -107,7 +107,8 @@ function test_erp_quote_link_accept_under_the_quote_lock()
 	pg_assert_true(($claim !== false) && ($state < $claim), 'before the link is claimed');
 	pg_assert_true(($move !== false) && ($claim < $move), 'the move\'s answer is kept');
 	pg_assert_contains("if (!\$moved['success'])", $source, 'and a refused move is not reported as accepted');
-	pg_assert_contains('erp_tx_rollback()', $source, 'a refusal rolls back');
+	pg_assert_contains('erp_quote_signature_undo($stored)', $source, 'a refusal rolls back');
+	pg_assert_contains('erp_tx_rollback()', pg_test_function_source('erp_quote_signature_undo'), 'through the transaction');
 	pg_assert_true(($commit !== false) && ($move < $commit) && ($commit < $signed), 'signed is announced after the commit');
 }
 
@@ -327,5 +328,5 @@ function test_erp_quote_signing_an_empty_pad()
 
 	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 	pg_assert_true(strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") !== false
-		&& strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") < strpos($panel, "\$stored = erp_signature_store('quote'"), 'Edit Sales Quote');
+		&& strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") < strpos($panel, '$stored = erp_quote_panel_sign('), 'Edit Sales Quote');
 }

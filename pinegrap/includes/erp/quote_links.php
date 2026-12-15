@@ -361,6 +361,116 @@ function erp_quote_link_shown_matches($shown_hash, array $quote)
 }
 
 /**
+ * Roll back a quote signature's transaction, and the signature with it.
+ *
+ * The drawing's path is read before the rollback takes its files row away.
+ * The rows and the drawing are then deleted again by hand for a table that
+ * is still MyISAM, which a rollback leaves standing; on InnoDB these find
+ * nothing to change.
+ *
+ * @param array|null $stored  erp_signature_store()'s answer, or null when nothing was kept
+ * @return void
+ */
+function erp_quote_signature_undo($stored)
+{
+    $file_id = is_array($stored) ? (int) $stored['record']['file_id'] : 0;
+    $file = is_array($stored) ? erp_archive_file('quote_signature', (int) $stored['record']['doc_id']) : null;
+    $file_path = (is_array($file) && ((int) $file['id'] === $file_id)) ? (string) $file['path'] : '';
+
+    erp_tx_rollback();
+
+    if (is_array($stored)) {
+        db("DELETE FROM erp_signatures WHERE id = '" . (int) $stored['record']['id'] . "'");
+        db("DELETE FROM files WHERE id = '" . $file_id . "'");
+
+        if ($file_path !== '') {
+            @unlink($file_path);
+        }
+    }
+}
+
+/**
+ * Keep the signature the customer drew on Edit Sales Quote and accept the
+ * quote, as erp_quote_link_accept() does for the guest link: one
+ * transaction under the quote's row lock, so a Cancel or an invoice pressed
+ * in the same instant waits, or is waited for, and the state is read after
+ * it. A refused move rolls the signature back: none stays on a quote that
+ * did not become accepted.
+ *
+ * @param int    $quote_id
+ * @param string $png          From pg_signature_png_from_data_url()
+ * @param string $signer_name
+ * @param string $shown_hash   erp_signature_document_hash_quote() of the quote the screen showed
+ * @param int    $user_id
+ * @return array ['success' => bool, 'error' => string, 'record' => array|null]
+ */
+function erp_quote_panel_sign($quote_id, $png, $signer_name, $shown_hash, $user_id)
+{
+    if (!is_string($png) || ($png === '')) {
+        return array('success' => false, 'error' => lang('The signature could not be read. Sign again.'), 'record' => null);
+    }
+
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'error' => lang('Could not start a database transaction.'), 'record' => null);
+    }
+
+    $stored = null;
+
+    $fail = function ($message) use (&$stored) {
+        erp_quote_signature_undo($stored);
+
+        return array('success' => false, 'error' => $message, 'record' => null);
+    };
+
+    db("SELECT id FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
+
+    $quote = erp_quote((int) $quote_id);
+
+    if ($quote === null) {
+        return $fail(lang('The quote could not be found.'));
+    }
+
+    $state = erp_quote_state($quote);
+
+    if (!in_array($state, array('open', 'expired', 'accepted'), true)) {
+        return $fail(lang('Only an open or accepted quote can be signed.'));
+    }
+
+    if (!erp_quote_link_shown_matches($shown_hash, $quote)) {
+        return $fail(lang('The quote was changed after this page was opened. Read it again before signing.'));
+    }
+
+    $signature = erp_signature_store('quote', (int) $quote['id'], $png, array(
+        'signer_name' => $signer_name,
+        'document_hash' => erp_signature_document_hash_quote($quote),
+        'label' => (string) $quote['full_number'],
+        'user_id' => (int) $user_id,
+    ));
+
+    if (!$signature['success']) {
+        return $fail($signature['error']);
+    }
+
+    $stored = $signature;
+
+    // An accepted quote is only signed; any other is accepted with it, and
+    // a move refused under the lock takes the signature back out.
+    if ($state !== 'accepted') {
+        $moved = erp_quote_set_status((int) $quote['id'], 'accepted', (int) $user_id);
+
+        if (!$moved['success']) {
+            return $fail($moved['error']);
+        }
+    }
+
+    if (!erp_tx_commit()) {
+        return $fail(lang('The signature could not be saved.'));
+    }
+
+    return array('success' => true, 'error' => '', 'record' => $stored['record']);
+}
+
+/**
  * The customer accepts through a link: the link is claimed (used_at) so a
  * second submit does nothing, the drawing is kept with its evidence, and the
  * quote is accepted by the panel's writer, all in one transaction under the
@@ -405,24 +515,7 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
     $link_id = 0;
 
     $fail = function ($message) use (&$stored, &$link_id) {
-        $file_id = is_array($stored) ? (int) $stored['record']['file_id'] : 0;
-        // The drawing's path as erp_signature_store() kept it, read before
-        // the rollback takes its files row away.
-        $file = is_array($stored) ? erp_archive_file('quote_signature', (int) $stored['record']['doc_id']) : null;
-        $file_path = (is_array($file) && ((int) $file['id'] === $file_id)) ? (string) $file['path'] : '';
-
-        erp_tx_rollback();
-
-        // Undone again by hand for a table that is still MyISAM, which a
-        // rollback leaves standing; on InnoDB these find nothing to change.
-        if (is_array($stored)) {
-            db("DELETE FROM erp_signatures WHERE id = '" . (int) $stored['record']['id'] . "'");
-            db("DELETE FROM files WHERE id = '" . $file_id . "'");
-
-            if ($file_path !== '') {
-                @unlink($file_path);
-            }
-        }
+        erp_quote_signature_undo($stored);
 
         if ($link_id > 0) {
             db("UPDATE erp_quote_links SET used_at = 0 WHERE id = '" . (int) $link_id . "'");
