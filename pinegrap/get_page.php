@@ -1612,6 +1612,15 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			$_pg_feed_names = pg_feed_channel_names($page_title, $page_meta_description, $page_name);
 			$output_channel_title = $_pg_feed_names['title'];
 			$output_channel_description = $_pg_feed_names['description'];
+			// While Calendars is switched off (Site Settings > Features) the
+			// page draws no calendar, so its feed lists no event either.
+			if (pg_sw_feature_off('calendar_view') !== '')
+			{
+				$output_channel_title = lang('Sorry, no feed is available because the item is not currently available.');
+				$output_channel_description = '';
+				set_response_code(404);
+				break;
+			}
 			// get the id for all calendars attached to this page
 			$query = "SELECT calendar_id FROM calendar_views_calendars_xref WHERE page_id = ?";
 			$result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
@@ -1659,7 +1668,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				$short_description = $calendar_event['short_description'];
 				$all_day = $calendar_event['all_day'];
 				$event_start_date_and_time = $calendar_event['start_time'];
-				$recurrence_number = $calendar_event['recurrence_number'];
+				// A repeat type the feed cannot expand lists the event once.
+				$recurrence_number = pg_calendar_repeat_count($calendar_event['recurrence_number'], $calendar_event['recurrence_type']);
 				$recurrence_type = $calendar_event['recurrence_type'];
 				$recurrence_day_sun = $calendar_event['recurrence_day_sun'];
 				$recurrence_day_mon = $calendar_event['recurrence_day_mon'];

@@ -53,3 +53,34 @@ function test_calendar_view_feed_uses_the_calendar_query()
 	pg_assert_contains('pg_calendar_view_feed_events_query(', $case);
 	pg_assert_false(strpos($case, '$sql_where') !== false, 'the feed builds its own calendar condition');
 }
+
+// While Calendars is switched off (Site Settings > Features) the calendar
+// view page draws nothing, and its feed lists no event either: the check
+// comes before the events are read.
+function test_calendar_view_feed_refused_while_calendars_off()
+{
+	$case = calendar_view_feed_test_rss_case();
+	$check = strpos($case, "pg_sw_feature_off('calendar_view') !== ''");
+
+	pg_assert_true($check !== false, 'no Calendars feature check in the feed');
+	pg_assert_true($check < strpos($case, 'pg_calendar_view_feed_events_query('), 'feature check after the events are read');
+}
+
+// A stored repeat type the calendar cannot expand (an empty value) feeds
+// the event once, as the calendar view shows it, not once per repeat on
+// the same date.
+function test_calendar_repeat_count_only_for_a_known_type()
+{
+	pg_assert_same(5, pg_calendar_repeat_count('5', 'week'));
+	pg_assert_same(3, pg_calendar_repeat_count(3, 'day'));
+	pg_assert_same(0, pg_calendar_repeat_count('5', ''));
+	pg_assert_same(0, pg_calendar_repeat_count('5', 'fortnight'));
+	pg_assert_same(0, pg_calendar_repeat_count('-2', 'month'));
+}
+
+function test_calendar_view_feed_counts_repeats_of_a_known_type()
+{
+	$case = calendar_view_feed_test_rss_case();
+
+	pg_assert_contains("pg_calendar_repeat_count(\$calendar_event['recurrence_number'], \$calendar_event['recurrence_type'])", $case);
+}

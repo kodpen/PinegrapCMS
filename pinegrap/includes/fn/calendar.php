@@ -110,6 +110,26 @@ function pg_calendar_event_view_calendar_condition($calendar_ids)
 }
 
 /**
+ * How many times a stored event repeats after its first date, as the
+ * calendar view and the calendar view feed expand it: the stored count for
+ * a repeat type they can expand (day, week, month, year), else 0, so an
+ * event with an empty type shows once instead of on its start day again
+ * and again.
+ *
+ * @param mixed $recurrence_number calendar_events.recurrence_number
+ * @param mixed $recurrence_type   calendar_events.recurrence_type
+ * @return int 0 or more
+ */
+function pg_calendar_repeat_count($recurrence_number, $recurrence_type)
+{
+    if (!in_array((string) $recurrence_type, array('day', 'week', 'month', 'year'), true)) {
+        return 0;
+    }
+
+    return max(0, (int) $recurrence_number);
+}
+
+/**
  * The query of the RSS feed of a calendar view page (get_page.php ?rss=true):
  * the published events of the page's calendars. A page with no calendar
  * chosen answers null, so the feed lists no event; without a calendar
@@ -747,7 +767,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
             // A stored repeat type the calendar cannot expand (an empty enum
             // value) shows the event once instead of on its start day again
             // and again.
-            $recurrence_number = in_array((string) $calendar_event['recurrence_type'], array('day', 'week', 'month', 'year'), true) ? $calendar_event['recurrence_number'] : 0;
+            $recurrence_number = pg_calendar_repeat_count($calendar_event['recurrence_number'], $calendar_event['recurrence_type']);
             $recurrence_type = $calendar_event['recurrence_type'];
             $recurrence_day_sun = $calendar_event['recurrence_day_sun'];
             $recurrence_day_mon = $calendar_event['recurrence_day_mon'];
