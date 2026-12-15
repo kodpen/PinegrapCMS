@@ -1,0 +1,213 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The panel's Assistant column (#assistant_panel,
+ * pg_assistant_panel_column() in includes/fn/assistant_panel.php). The top
+ * bar's button [data-pg-assistant-toggle] opens and shuts it, and below
+ * 576 px the account menu's item [data-pg-assistant-open] opens it; Close,
+ * and the back arrow on a phone, shut it. Each change is kept for the
+ * session (api.php assistant_panel_state), so the next screen prints it as
+ * it was left.
+ *
+ * Nothing is asked while it is shut. Open, one action assistant_talk_open
+ * reads the talk, then pgAssistantTalk.mount() (pg_assistant_talk.js, the
+ * same bundle) draws it; the talk is read again only while a request of it
+ * runs.
+ *
+ * Opening puts the focus in the field, closing gives it back to the
+ * button. Escape shuts the column only where it lies over the page or
+ * covers it (below 1200 px), never where it is docked.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+(function () {
+    "use strict";
+
+    function init() {
+        var column = document.getElementById("assistant_panel");
+        var toggle = document.querySelector("[data-pg-assistant-toggle]");
+
+        if (!column || !window.pgAssistantTalk) {
+            return;
+        }
+
+        var talkBox = column.querySelector(".pg-assistant-talk");
+        var covering = window.matchMedia ? window.matchMedia("(max-width: 1199.98px)") : null;
+        // null before the first reading, then "loading", "drawn" or "failed".
+        var state = null;
+        var talk = null;
+        var opener = null;
+        var focusWanted = false;
+
+        function isOpen() {
+            return !column.hidden;
+        }
+
+        function keep(open) {
+            pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0});
+        }
+
+        function failed(message) {
+            state = "failed";
+            talkBox.textContent = "";
+            var line = document.createElement("p");
+            line.className = "pg-text-2 pg-assistant-failed";
+            line.setAttribute("role", "alert");
+            line.textContent = message || column.getAttribute("data-pg-assistant-failed") || "";
+            talkBox.appendChild(line);
+        }
+
+        // The record the screen named, as its kind and id, or else the list
+        // or report it shows, as its source: all that leaves the screen.
+        function opening() {
+            var request = {action: "assistant_talk_open"};
+            var kind = toggle ? (toggle.getAttribute("data-pg-ask-kind") || "") : "";
+            var id = toggle ? parseInt(toggle.getAttribute("data-pg-ask-id") || "", 10) : 0;
+            var source = toggle ? (toggle.getAttribute("data-pg-ask-source") || "") : "";
+
+            if (/^[a-z_]{1,32}$/.test(kind) && (id > 0)) {
+                request.kind = kind;
+                request.id = id;
+            } else if (/^(report:)?[a-z_]{1,32}$/.test(source) && viewLine()) {
+                request.view = source;
+            }
+
+            return request;
+        }
+
+        // The line the server built of the screen's list or report.
+        function viewLine() {
+            return toggle ? (toggle.getAttribute("data-pg-ask-view") || "") : "";
+        }
+
+        function load() {
+            state = "loading";
+            column.setAttribute("aria-busy", "true");
+
+            pgAssistantTalk.send(opening()).done(function (answer) {
+                var data = (answer && answer.status === "success") ? answer.data : null;
+
+                if (!data) {
+                    failed(answer && answer.message);
+                    return;
+                }
+
+                state = "drawn";
+                talk = pgAssistantTalk.mount(column, data, {
+                    id: "pg_assistant",
+                    screen: column.getAttribute("data-pg-assistant-screen") || "",
+                    view: viewLine()
+                });
+
+                if (talk && !isOpen()) {
+                    talk.pause();
+                }
+                if (talk && focusWanted) {
+                    talk.focus();
+                }
+                focusWanted = false;
+            }).fail(function () {
+                failed("");
+            }).always(function () {
+                column.removeAttribute("aria-busy");
+            });
+        }
+
+        function open(from) {
+            opener = from || toggle;
+            column.hidden = false;
+            document.body.classList.add("pg-assistant-open");
+            if (toggle) {
+                toggle.setAttribute("aria-pressed", "true");
+            }
+            keep(true);
+
+            if (state === null || state === "failed") {
+                focusWanted = true;
+                load();
+            } else if (talk) {
+                talk.resume();
+                talk.focus();
+            }
+        }
+
+        function shut() {
+            column.hidden = true;
+            document.body.classList.remove("pg-assistant-open");
+            if (toggle) {
+                toggle.setAttribute("aria-pressed", "false");
+            }
+            keep(false);
+
+            if (talk) {
+                talk.pause();
+            }
+
+            var back = opener || toggle;
+            opener = null;
+
+            // The button is hidden below 576 px: the account menu's button.
+            if (back && !back.offsetParent) {
+                back = document.getElementById("user_menu_toggle") || back;
+            }
+            if (back && back.focus) {
+                back.focus();
+            }
+        }
+
+        if (toggle) {
+            toggle.addEventListener("click", function () {
+                if (isOpen()) {
+                    shut();
+                } else {
+                    open(toggle);
+                }
+            });
+        }
+
+        column.querySelector(".pg-assistant-close").addEventListener("click", shut);
+        column.querySelector(".pg-assistant-back").addEventListener("click", shut);
+
+        document.addEventListener("click", function (event) {
+            var item = (event.target && event.target.closest) ? event.target.closest("[data-pg-assistant-open]") : null;
+
+            if (!item) {
+                return;
+            }
+
+            event.preventDefault();
+            var account = document.getElementById("user_menu_toggle");
+
+            if (account && window.pgUI) {
+                pgUI.menu.hide(account);
+            }
+            open(account || item);
+        });
+
+        // Escape shuts the column where it lies over the page or covers it;
+        // a dialog or menu open in it takes the key first.
+        document.addEventListener("keydown", function (event) {
+            if ((event.key !== "Escape") || event.defaultPrevented || !isOpen() || !covering || !covering.matches) {
+                return;
+            }
+            if (column.contains(document.activeElement) || (document.activeElement === document.body)) {
+                shut();
+            }
+        });
+
+        // Printed open by the header: the talk is read, the focus stays
+        // where the screen puts it.
+        if (isOpen()) {
+            load();
+        }
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+    } else {
+        init();
+    }
+})();

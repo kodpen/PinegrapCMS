@@ -3104,27 +3104,37 @@ function output_header($properties = false)
         $menu_drawer_class .= ' pg-bar-in-drawer';
     }
 
-    // "Ask the assistant" before the bell, its drawer beside the bell's and
-    // its script (the pg_ask bundle, once a page: the dashboard asks for it
-    // too). Not in the toolbar over a site page, nor where the bar's
-    // controls stand in the main menu's drawer: that is the Page Design
-    // Studio, which has an Assistant of its own. Read from the rights and
-    // the config row the header already holds; a registered agent is asked
-    // once a session in a while (pg_panel_ask_agents()).
+    // "Ask the assistant" before the bell, toggling the Assistant column
+    // (includes/fn/assistant_panel.php) printed beside the bell's drawer,
+    // open or shut as the session keeps it, with its script (the
+    // pg_assistant bundle). Not in the toolbar over a site page, nor where
+    // the bar's controls stand in the main menu's drawer: that is the Page
+    // Design Studio, which has an Assistant of its own; nor on the
+    // Workspace screen, where the talk is a conversation of its own. Read
+    // from the rights, the config row and the user row the header already
+    // holds; a registered agent is asked once a session in a while
+    // (pg_panel_ask_agents()).
     $output_ask_button = '';
     $output_ask_drawer = '';
     $output_ask_script = '';
     $output_ask_shown = false;
+    $output_assistant_screen = '';
     if (($toolbar != true) && !$bar_in_drawer && $output_workspace_rights && !empty($output_workspace_rights['member'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+        $output_assistant_screen = pg_assistant_panel_screen($_SERVER['SCRIPT_NAME'] ?? '');
         $output_ask_config = function_exists('waf_config_row') ? waf_config_row() : null;
-        $output_ask_shown = pg_panel_ask_shown($output_workspace_rights, $output_ask_config, false)
-            || pg_panel_ask_agents();
+        $output_ask_shown = ($output_assistant_screen !== 'workspace.php') && pg_assistant_panel_shown(
+            pg_panel_ask_shown($output_workspace_rights, $output_ask_config, false) || pg_panel_ask_agents(),
+            $user['use_assistants'] ?? null
+        );
     }
     if ($output_ask_shown) {
-        $output_ask_button = pg_panel_ask_button();
-        $output_ask_drawer = pg_panel_ask_drawer();
-        $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_ask.min.js');
+        $output_assistant_open = pg_assistant_panel_is_open();
+        $output_ask_button = pg_panel_ask_button($output_assistant_open);
+        $output_ask_drawer = pg_assistant_panel_column($output_assistant_open, $output_assistant_screen);
+        $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');
+        $output_body_class .= pg_assistant_panel_body_class($output_assistant_open);
     }
 
 
