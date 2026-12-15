@@ -20,6 +20,7 @@ description: A flow box added where it goes (FE6, #11273): the "+" on an arrow a
 ## Where does the box go? (addHere(), one undo step)
 - On an arrow (`insertOnEdge()`): the arrow's first half goes into the new box on its outcome, a second arrow leaves the new box on its first outcome to the old end. When the ends stand closer than `INSERT_GAP` (260 px between the box before's right edge and the end's left), the end and every box after it (`downstream()`, never through the box before) move one column right (`LAYOUT_STEP_X`, 288, as `WS_FLOW_LAYOUT_STEP_X`). The new box sits in the middle of the gap, on the grid.
 - After a box: joined on the outcome its "+" stood for, one column right of it, a row (128) lower for each box there (`placeAfter()`), or at an arrow's dropped end.
+- A flow laid out top to bottom turns both: one row down, a column right while taken (`workspace-flows-layout-down.md`).
 
 ## Where is it tested and shown?
 - `test_workspace_flows_canvas_add_at_an_arrow` (Node): the table, free outcomes, the kinds offered, the cut, the move, the places.

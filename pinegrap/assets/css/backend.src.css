@@ -35552,6 +35552,22 @@ html.ws-flow-layer-on body {
 .pgc-node.wsf-card:is(:hover, :focus-visible, .pgc-selected, .pgc-target) .pgc-port-in {
   opacity: 1;
 }
+/* A flow laid out top to bottom: the in port on the middle of the head,
+   the out port on the middle of the foot, where its arrows leave and end. */
+.wsf-down .pgc-node.wsf-card .pgc-port {
+  left: 50%;
+  margin-top: 0;
+  margin-left: -4px;
+}
+.wsf-down .pgc-node.wsf-card .pgc-port-in {
+  top: -4.5px;
+}
+.wsf-down .pgc-node.wsf-card .pgc-port-out {
+  top: auto;
+  right: auto;
+  bottom: -4.5px;
+  z-index: 2;
+}
 /* Flow arrows are 1.75 px; the chosen and the run view's arrows keep their own. */
 :is(.wsf-app, .wsf-embed) .pgc-edge:not(.pgc-selected) .pgc-edge-line {
   stroke-width: 1.75;
@@ -36174,6 +36190,23 @@ html.ws-flow-layer-on body {
 .wsf-strip-row > *,
 .wsf-strip-more {
   flex: none;
+}
+/* The layout beside Tidy: two icon segments as high as the strip's
+   buttons; their names are tooltips and kept for screen readers. */
+.wsf-strip .wsf-layout {
+  padding: 2px;
+}
+.wsf-strip .wsf-layout .pg-seg-item {
+  min-height: 24px;
+  padding: 0 6px;
+}
+.wsf-strip .wsf-layout .pg-seg-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* More open: its menu over the map and the add card. */
 .wsf-strip:has(> .wsf-strip-more.show) {
