@@ -807,6 +807,12 @@ function ws_ai_ready($fresh = false)
  */
 function ws_ai_channel_allowed($channel)
 {
+    // A talk with an assistant asks its own assistant, whatever the channel
+    // switches say, and never the other one (assistant_talk_ask.php).
+    if (($channel['kind'] ?? '') === 'assistant') {
+        return (string) ($channel['assistant'] ?? '') === 'ai';
+    }
+
     // Never in a guest's own room (guests.php). A channel of the team shared
     // with a guest is asked as unshared: only a team member's line asks, and
     // a guest's line is data from outside the team in every brief.
@@ -2652,7 +2658,7 @@ function ws_ai_finish_fail($row, $reason)
     $closed = (mysqli_affected_rows(db::$con) > 0);
 
     if ($closed && $writer) {
-        $sent = ws_message_send($writer, $channel, '<@user:' . (int) $row['requested_by'] . '> ' . $reason, array(
+        $sent = ws_talk_answer_send($writer, $channel, $row, (ws_channel_is_assistant_talk($channel) ? '' : '<@user:' . (int) $row['requested_by'] . '> ') . $reason, array(
             'parent_id' => (int) $row['message_id'],
             'app_id'    => (int) $app['id'],
         ));
@@ -2915,11 +2921,13 @@ function ws_ai_deliver($row, $text, $proposals)
 
     $mention = '<@user:' . (int) $row['requested_by'] . '>';
 
-    if (strpos($text, $mention) === false) {
+    // A talk's answer is its next line, for its person alone: no mention
+    // (ws_talk_answer_send()).
+    if (!ws_channel_is_assistant_talk($channel) && (strpos($text, $mention) === false)) {
         $text = $mention . ' ' . $text;
     }
 
-    $sent = ws_message_send($writer, $channel, $text, array(
+    $sent = ws_talk_answer_send($writer, $channel, $row, $text, array(
         'parent_id' => (int) $row['message_id'],
         'app_id'    => (int) $app['id'],
     ));

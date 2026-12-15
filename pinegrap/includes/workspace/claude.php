@@ -395,6 +395,12 @@ function ws_claude_ready()
  */
 function ws_claude_channel_allowed($channel)
 {
+    // A talk with an assistant asks its own assistant, whatever the channel
+    // switches say, and never the other one (assistant_talk_ask.php).
+    if (($channel['kind'] ?? '') === 'assistant') {
+        return (string) ($channel['assistant'] ?? '') === 'claude';
+    }
+
     // Never in a guest's own room (guests.php). A channel of the team shared
     // with a guest is asked as unshared: only a team member's line asks, and
     // a guest's line is data from outside the team in every brief.
@@ -783,6 +789,10 @@ function ws_claude_request_holders($rows, $now)
 
     unset($askers[0], $messages[0]);
 
+    // A talk's request is the routine's: an asker's own session writes as
+    // the asker, and a talk's answer is the assistant's (assistant_talk_ask.php).
+    $talks = ws_talk_request_ids($rows);
+
     $online = empty($askers) ? array() : array_flip(array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM api_devices
         WHERE oauth_client_id > 0 AND last_used_timestamp > '" . ((int) $now - WS_CLAUDE_SESSION_WAIT) . "'
             AND user_id IN ('" . implode("', '", array_keys($askers)) . "')")));
@@ -791,7 +801,7 @@ function ws_claude_request_holders($rows, $now)
 
     foreach ((array) $rows as $row) {
         $out[(int) $row['id']] = ws_claude_request_holder($ready ? $row : array_merge($row, array('claimed_device_id' => 0)),
-            isset($via[(int) $row['message_id']]), $ready && isset($online[(int) $row['requested_by']]), $now);
+            isset($via[(int) $row['message_id']]), $ready && isset($online[(int) $row['requested_by']]) && !isset($talks[(int) $row['id']]), $now);
     }
 
     return $out;
@@ -806,7 +816,7 @@ function ws_claude_request_holders($rows, $now)
 function ws_claude_routine_ids()
 {
     $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE status = 'queued'" . ws_claude_only()
-        . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : ''));
+        . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . ws_talk_queue_free_sql());
     $ids = array();
 
     foreach (ws_claude_request_holders($rows, time()) as $id => $holder) {

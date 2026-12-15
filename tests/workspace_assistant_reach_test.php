@@ -94,7 +94,7 @@ function test_workspace_assistant_reach_claude_writes_through_the_writer()
 
 	$answer = workspace_assistant_reach_test_source('ws_api_claude_answer');
 	$checked = strpos($answer, "ws_message_send_check(\$place['writer'], \$channel, \$text, \$options)");
-	$sent = strpos($answer, "ws_message_send(\$place['writer'], \$channel, \$text, \$options)");
+	$sent = strpos($answer, "ws_talk_answer_send(\$place['writer'], \$channel, \$row, \$text, \$options)");
 
 	pg_assert_true($checked !== false, 'the dry run asks the same writer');
 	pg_assert_true(($sent !== false) && ($checked < $sent), 'the answer is written through the writer');
@@ -102,7 +102,7 @@ function test_workspace_assistant_reach_claude_writes_through_the_writer()
 	$fail = workspace_assistant_reach_test_source('ws_api_claude_fail');
 
 	pg_assert_contains("ws_assistant_writer(\$viewer, ws_change_viewer_for_id((int) \$row['requested_by']), \$channel)", $fail, 'a refusal goes in the same way');
-	pg_assert_contains('ws_message_send($writer, $channel,', $fail);
+	pg_assert_contains('ws_talk_answer_send($writer, $channel, $row,', $fail);
 }
 
 // Pinegrap AI's answer and its refusal go in the same way.
@@ -112,13 +112,13 @@ function test_workspace_assistant_reach_ai_writes_through_the_writer()
 	$writer = strpos($deliver, "ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) \$row['requested_by']), \$channel)");
 
 	pg_assert_true($writer !== false, 'the owner, then the person who asked');
-	pg_assert_true($writer < strpos($deliver, 'ws_message_send($writer, $channel, $text,'), 'the answer is written through the writer');
+	pg_assert_true($writer < strpos($deliver, 'ws_talk_answer_send($writer, $channel, $row, $text,'), 'the answer is written through the writer');
 	pg_assert_false(strpos($deliver, 'ws_can_post_channel($owner, $channel)') !== false, 'the owner is not required to write there');
 
 	$fail = workspace_assistant_reach_test_source('ws_ai_finish_fail');
 
 	pg_assert_contains("ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) \$row['requested_by']), \$channel)", $fail, 'a refusal goes in the same way');
-	pg_assert_contains('ws_message_send($writer, $channel,', $fail);
+	pg_assert_contains('ws_talk_answer_send($writer, $channel, $row,', $fail);
 }
 
 // Without its application (none chosen, or the chosen one deleted) Pinegrap

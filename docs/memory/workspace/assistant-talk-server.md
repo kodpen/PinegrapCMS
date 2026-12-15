@@ -27,4 +27,4 @@ description: A person's talk with an assistant on the server: the channel kind a
 - Files: only its person opens them; its folder "Assistant <id>" is dropped from the File Manager for everybody else. A notice's place reads "Assistant".
 
 ## What is left to the later steps?
-- The answer's notice (no line while the panel that asked is open, the bell once when closed) comes with the asking (AT2); the screens with AT4-AT8; the API route that opens the person's reads, when one is added.
+- Asking, the answer and the place a line carries: `assistant-talk-ask.md`. The answer raises no inbox line; the bell once while the asking panel is closed comes with the panel (AT4). The screens with AT4-AT8; the API route that opens the person's reads, when one is added.

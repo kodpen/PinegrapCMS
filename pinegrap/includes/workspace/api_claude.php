@@ -980,7 +980,8 @@ function ws_api_claude_requests_list($params)
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE 1 = 1" . $mine . ws_claude_only() . " ORDER BY id DESC LIMIT 50");
     } else {
         // A request whose message is being edited waits out of the list.
-        $where = ($status === 'open') ? "status IN ('queued', 'sent')" . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') : "status = '" . e($status) . "'";
+        // So does a question of a talk while an earlier one of it is open.
+        $where = ($status === 'open') ? "status IN ('queued', 'sent')" . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . ws_talk_queue_free_sql() : "status = '" . e($status) . "'";
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE " . $where . $mine . ws_claude_only() . " ORDER BY id ASC LIMIT 50");
     }
 
@@ -1017,6 +1018,11 @@ function ws_api_claude_claim($params)
     if (function_exists('ws_edit_hold_is_held') && ws_edit_hold_is_held($row, time())) {
         $said = ws_edit_hold_refusal_error('held');
         api_fail(409, $said['code'], $said['error']);
+    }
+
+    // A talk's questions are answered one after the other.
+    if (ws_talk_request_waits($row)) {
+        api_fail(409, 'held', lang('An earlier question of this talk is still being answered.'));
     }
 
     // The instructions are the routine's: the asker's own session follows
@@ -1398,8 +1404,11 @@ function ws_api_claude_answer($params)
     $summary = ws_claude_is_summary_request($row);
     $text = trim((string) $params['text']);
     $mention = '<@user:' . (int) $row['requested_by'] . '>';
+    // A talk's answer is its next line, for its person alone: no mention
+    // (ws_talk_answer_send()).
+    $talk = ws_channel_is_assistant_talk($channel);
 
-    if (!$summary && (strpos($text, $mention) === false)) {
+    if (!$summary && !$talk && (strpos($text, $mention) === false)) {
         $text = $mention . ' ' . $text;
     }
 
@@ -1417,8 +1426,10 @@ function ws_api_claude_answer($params)
     );
 
     // The checks ws_message_send() makes, made first so that a dry run meets
-    // the same refusals.
-    $checked = ws_message_send_check($place['writer'], $channel, $text, $options);
+    // the same refusals; a talk's under its answer reach.
+    $checked = ws_talk_answering($channel, function () use ($place, $channel, $text, $options) {
+        return ws_message_send_check($place['writer'], $channel, $text, $options);
+    });
 
     if (!$checked['ok']) {
         api_fail_validation($checked['error'], 'text');
@@ -1445,7 +1456,7 @@ function ws_api_claude_answer($params)
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
 
-    $sent = ws_message_send($place['writer'], $channel, $text, $options);
+    $sent = ws_talk_answer_send($place['writer'], $channel, $row, $text, $options);
 
     if (!$sent['ok']) {
         // Nothing was written: the request waits for another answer.
@@ -1536,7 +1547,7 @@ function ws_api_claude_fail($params)
     // that closed to Claude meanwhile keeps only the state on the request.
     if ($told) {
         $as = ws_api_message_writer();
-        $sent = ws_message_send($writer, $channel, '<@user:' . (int) $row['requested_by'] . '> ' . $reason, array(
+        $sent = ws_talk_answer_send($writer, $channel, $row, (ws_channel_is_assistant_talk($channel) ? '' : '<@user:' . (int) $row['requested_by'] . '> ') . $reason, array(
             'parent_id'     => (int) $row['message_id'],
             'app_id'        => $as['app_id'],
             'via_client_id' => $as['via_client_id'],

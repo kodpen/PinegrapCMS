@@ -1015,6 +1015,27 @@ function ws_talk_api_reach($open = null)
 }
 
 /**
+ * The talk an assistant's answer is being written into: set around the one
+ * write of an answer or a refusal to a request of that talk
+ * (ws_talk_answering(), assistant_talk_ask.php), so the asker's gate holds
+ * while the assistant's application calls; 0 at every other moment, when an
+ * application's read or write keeps refusing every talk.
+ *
+ * @param int|null $channel_id the talk; 0 closes it; null reads it
+ * @return int
+ */
+function ws_talk_answer_reach($channel_id = null)
+{
+    static $reach = 0;
+
+    if ($channel_id !== null) {
+        $reach = max(0, (int) $channel_id);
+    }
+
+    return $reach;
+}
+
+/**
  * May this person read the talk with an assistant (ws_can_read_channel())?
  *
  * @param array $rights
@@ -1030,7 +1051,10 @@ function ws_talk_can_read($rights, $channel)
     $app = function_exists('api_current_app') && (api_current_app() !== null);
     $device = function_exists('api_current_device') ? api_current_device() : null;
     $own_session = is_array($device) && ((int) ($device['oauth_client_id'] ?? 0) <= 0);
-    $by_app = !ws_direct_api_caller_passes($app, $own_session, ws_talk_api_reach());
+    // The assistant's answer to its person's request is written through
+    // that person (ws_talk_answering()), whoever calls.
+    $answering = ((int) ($channel['id'] ?? 0) > 0) && (ws_talk_answer_reach() === (int) $channel['id']);
+    $by_app = !$answering && !ws_direct_api_caller_passes($app, $own_session, ws_talk_api_reach());
     $me = (int) $rights['id'];
 
     return ws_talk_read_verdict(!empty($rights['member']), ws_user_may_use_assistants($me),

@@ -2925,6 +2925,9 @@ function ws_handle_action($action, $request)
                 'parent_id' => (int) ($request['parent_id'] ?? 0),
                 // An answer to several: the others after the parent.
                 'quote_ids' => is_array($request['quote_ids'] ?? null) ? $request['quote_ids'] : array(),
+                // A talk's line: where it was asked, as the server knows the
+                // screen that says it (assistant_talk_ask.php).
+                'asked_place' => ws_channel_is_assistant_talk($channel) ? ws_talk_place_for($viewer, $request) : '',
             ));
 
             if (!$result['ok']) {
