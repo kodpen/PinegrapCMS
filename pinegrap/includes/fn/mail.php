@@ -434,12 +434,10 @@ function send_comment_email_to_administrators($comment_id)
         FROM page
 
         WHERE page_id = '" . $comment['page_id'] . "'");
-    // Prepare to e-mail addresses for the administrator e-mail.
-    $administrator_email_addresses = array();
-    // If there is a to e-mail address, then add it to the array.
-    if ($page['comments_administrator_email_to_email_address'] != '') {
-        $administrator_email_addresses[] = $page['comments_administrator_email_to_email_address'];
-    }
+    // The conditional administrators and the form editor of a record's
+    // thread, added to the page's own address by pg_comment_admin_addresses().
+    $conditional_option_addresses = array();
+    $form_editor_email_address = '';
     // If the comment is connected to a submitted form,
     // then get additional administrator e-mail addresses.
     if ($comment['item_type'] == 'submitted_form') {
@@ -447,8 +445,9 @@ function send_comment_email_to_administrators($comment_id)
         // then check if there are any to add.
         if ($page['comments_administrator_email_conditional_administrators']) {
             $custom_form_page_id = db_value("SELECT page_id FROM forms WHERE id = '" . $comment['item_id'] . "'");
-            // Get conditional administrators
-            $conditional_administrators = db_values("SELECT form_field_options.email_address
+            // An option may name several addresses, separated by commas
+            // (e.g. ^^example1@example.com,example2@example.com^^).
+            $conditional_option_addresses = db_values("SELECT form_field_options.email_address
 
                 FROM form_field_options
 
@@ -463,19 +462,6 @@ function send_comment_email_to_administrators($comment_id)
                     AND (form_field_options.email_address != '')
 
                     AND (form_data.data = form_field_options.value)");
-            // Loop through the conditional administrators in order to add them.
-            foreach ($conditional_administrators as $conditional_administrator) {
-                // We support multiple conditional admin email addresses, separated by comma,
-                // (e.g. ^^example1@example.com,example2@example.com^^), so deal with that.
-                $conditional_email_addresses = explode(',', $conditional_administrator);
-                foreach ($conditional_email_addresses as $conditional_email_address) {
-                    $conditional_email_address = trim($conditional_email_address);
-                    // If this e-mail address has not already been added, then add it.
-                    if (in_array($conditional_email_address, $administrator_email_addresses) == false) {
-                        $administrator_email_addresses[] = $conditional_email_address;
-                    }
-                }
-            }
         }
         $form_editor_email_address = db_value("SELECT user.user_email as form_editor_email_address
 
@@ -484,47 +470,51 @@ function send_comment_email_to_administrators($comment_id)
             LEFT JOIN user ON forms.form_editor_user_id = user.user_id
 
             WHERE forms.id = '" . $comment['item_id'] . "'");
-        // If a form editor e-mail address was found and it has not already been added, then add it.
-        if (($form_editor_email_address != '') && (in_array($form_editor_email_address, $administrator_email_addresses) == false)) {
-            $administrator_email_addresses[] = $form_editor_email_address;
-        }
     }
+    $administrator_email_addresses = pg_comment_admin_addresses($page['comments_administrator_email_to_email_address'], (array) $conditional_option_addresses, $form_editor_email_address);
     // If there is at least one administrator email address to e-mail,
     // then send emails to administrators.
     if (count($administrator_email_addresses) > 0) {
-        $comment_label = get_comment_label(array(
-            'label' => $page['comments_label']
-        ));
-        $comment_label_lowercase = mb_strtolower($comment_label);
-        // If the administrator e-mail subject is not blank,
-        // then prepare it for output and set it to the e-mail subject
-        if ($page['comments_administrator_email_subject'] != '') {
-            // If the item is a submitted form, then replace variables
-            // in subject with submitted form data
-            if ($comment['item_type'] == 'submitted_form') {
-                $subject = get_variable_submitted_form_data_for_content($page['id'], $comment['item_id'], $page['comments_administrator_email_subject'], $prepare_for_html = false);
-                // Otherwise the item is not a submitted form, so just use the subject.
+        // The moderators read the software language: an order that adds the
+        // comment may be placed from a page in another site language.
+        list($subject, $body) = pg_staff_lang(function () use ($comment, $page, $parent) {
+            $comment_label = get_comment_label(array(
+                'label' => $page['comments_label']
+            ));
+            $comment_label_lowercase = mb_strtolower($comment_label);
+            // If the administrator e-mail subject is not blank,
+            // then prepare it for output and set it to the e-mail subject
+            if ($page['comments_administrator_email_subject'] != '') {
+                // If the item is a submitted form, then replace variables
+                // in subject with submitted form data
+                if ($comment['item_type'] == 'submitted_form') {
+                    $subject = get_variable_submitted_form_data_for_content($page['id'], $comment['item_id'], $page['comments_administrator_email_subject'], $prepare_for_html = false);
+                    // Otherwise the item is not a submitted form, so just use the subject.
+                } else {
+                    $subject = $page['comments_administrator_email_subject'];
+                }
+                // Otherwise, use the default subject.
             } else {
-                $subject = $page['comments_administrator_email_subject'];
+                $subject = lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase));
             }
-            // Otherwise, use the default subject.
-        } else {
-            $subject = lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase));
-        }
-        $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line($parent) . $comment_label . ': ' . $comment['message'] . "\n";
-        // A record's comment on a designed page links with the record's ?r=,
-        // as add_comment.php's own mail does; every comment shows and a
-        // comments widget opens the page of the thread that holds this one.
-        $query_string = pg_comment_view_query(get_query_string_for_page_url((($comment['item_type'] == 'submitted_form') ? 'form item view' : $page['type']), $comment['item_id'], $comment['item_type']), $comment['id']);
-        // Mailed links use the configured hostname: comments arrive from anonymous
-        // visitors, and a spoofed Host header must not choose where this points.
-        $body .= "\n" . lang(array('string' => 'The {var:1} appears at the link below.', 'vars' => $comment_label_lowercase)) . "\n" . "\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($page['name']) . $query_string . '#c-' . $comment['id'];
+            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line($parent) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
+            // A record's comment on a designed page links with the record's ?r=,
+            // as add_comment.php's own mail does; every comment shows and a
+            // comments widget opens the page of the thread that holds this one.
+            $query_string = pg_comment_view_query(get_query_string_for_page_url((($comment['item_type'] == 'submitted_form') ? 'form item view' : $page['type']), $comment['item_id'], $comment['item_type']), $comment['id']);
+            // Mailed links use the configured hostname: comments arrive from anonymous
+            // visitors, and a spoofed Host header must not choose where this points.
+            $body .= "\n" . lang(array('string' => 'The {var:1} appears at the link below.', 'vars' => $comment_label_lowercase)) . "\n" . "\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($page['name']) . $query_string . '#c-' . $comment['id'];
+
+            return array($subject, $body);
+        });
         email(array(
             'to' => $administrator_email_addresses,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
             'subject' => $subject,
             'body' => $body,
+            'source' => 'comment',
             'queue' => true
         ));
     }
@@ -651,6 +641,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
             'subject' => $comments_submitter_email_subject,
             'format' => 'html',
             'body' => $body,
+            'source' => 'comment',
             'queue' => true
         ));
     }
@@ -823,6 +814,7 @@ function send_comment_email_to_watchers($comment_id)
                 'subject' => $comments_watcher_email_subject,
                 'format' => 'html',
                 'body' => $body,
+                'source' => 'comment',
                 'queue' => true
             ));
         }

@@ -77,3 +77,27 @@ function test_staff_mail_gift_card_shortfall()
 	pg_assert_contains('URL_SCHEME . HOSTNAME_SETTING', $part, 'on the site address');
 	pg_assert_contains('log_activity($error_message', $part, 'the log line has no link');
 }
+
+// The moderator e-mail's comment label is worked out inside the builder too:
+// read before it, it takes the page's language.
+function test_staff_mail_comment_moderator_label()
+{
+	$part = staff_mail_language_part('add_comment.php', 'list($subject, $body) = pg_staff_lang(function () use (', "'to' => \$administrator_email_addresses");
+
+	pg_assert_true($part !== '', 'the moderator e-mail builder is found');
+	pg_assert_contains("get_comment_label(array('label' => \$comments_label))", $part, 'the label in the software language');
+	pg_assert_same(false, strpos(substr($part, 0, (int) strpos($part, ') {')), '$comment_label'), 'no label taken in from the page');
+}
+
+// The moderator e-mail of a scheduled comment published by the job, or of a
+// comment an order adds while the shopper reads another site language.
+function test_staff_mail_comment_moderator_published()
+{
+	$part = staff_mail_language_part('includes/fn/mail.php', 'function send_comment_email_to_administrators(', 'function send_comment_email_to_custom_form_submitter(');
+
+	pg_assert_true($part !== '', 'the sender is found');
+	pg_assert_contains('pg_staff_lang(function ()', $part, 'built in the software language');
+	pg_assert_true(strpos($part, 'pg_staff_lang(') < strpos($part, 'get_comment_label('), 'the label inside the builder');
+	pg_assert_true(strpos($part, 'pg_staff_lang(') < strpos($part, "A {var:1} has been added and published."), 'the subject inside the builder');
+	pg_assert_contains('pg_comment_label_line_start(', $part, 'the label line starts with a capital, as the new comment e-mail\'s');
+}

@@ -862,13 +862,10 @@ if (($published == '1') && ($page_type == 'form item view')) {
     $result = db_q($query, array((string) $item_id, (string) $page_id, (string) $number_of_views, (string) $number_of_comments, (string) $comment_id)) or output_error('Query failed.');
 }
 
-// prepare to e-mail addresses for the administrator e-mail
-$administrator_email_addresses = array();
-
-// if there is a to e-mail address, then add it to the array
-if ($comments_administrator_email_to_email_address != '') {
-    $administrator_email_addresses[] = $comments_administrator_email_to_email_address;
-}
+// The conditional administrators and the form editor of a record's thread,
+// added to the page's own address by pg_comment_admin_addresses().
+$conditional_option_addresses = array();
+$form_editor_email_address = '';
 
 // if the page type is form item view then get additional administrator e-mail addresses
 if ($page_type == 'form item view') {
@@ -886,28 +883,17 @@ if ($page_type == 'form item view') {
                 AND (form_data.data = form_field_options.value)";
         $result = db_q($query, array((string) $submitted_form['custom_form_page_id'], (string) $item_id)) or output_error('Query failed.');
         
-        // loop through results and add them to array
+        // An option may name several addresses, separated by commas
+        // (e.g. ^^example1@example.com,example2@example.com^^).
         while($row = mysqli_fetch_assoc($result)) {
-            // We support multiple conditional admin email addresses, separated by comma,
-            // (e.g. ^^example1@example.com,example2@example.com^^), so deal with that.
-            $conditional_email_addresses = explode(',', $row['email_address']);
-
-            foreach ($conditional_email_addresses as $conditional_email_address) {
-                $conditional_email_address = trim($conditional_email_address);
-
-                // if this e-mail address has not already been added to the array, then add it
-                if (in_array($conditional_email_address, $administrator_email_addresses) == false) {
-                    $administrator_email_addresses[] = $conditional_email_address;
-                }
-            }
+            $conditional_option_addresses[] = $row['email_address'];
         }
     }
-    
-    // if a form editor e-mail address was found and it has not already been added, then add it
-    if (($submitted_form['form_editor_email_address'] != '') && (in_array($submitted_form['form_editor_email_address'], $administrator_email_addresses) == FALSE)) {
-        $administrator_email_addresses[] = $submitted_form['form_editor_email_address'];
-    }
+
+    $form_editor_email_address = (string) ($submitted_form['form_editor_email_address'] ?? '');
 }
+
+$administrator_email_addresses = pg_comment_admin_addresses($comments_administrator_email_to_email_address, $conditional_option_addresses, $form_editor_email_address);
 
 // if there is at least one administrator e-mail address to e-mail, then prepare to send an e-mail to the administrator
 if (count($administrator_email_addresses) > 0) {
@@ -963,10 +949,15 @@ if (count($administrator_email_addresses) > 0) {
     // page the comment was posted from.
     list($subject, $body) = pg_staff_lang(function () use (
         $body, $output_submitter_name, $published, $comments_administrator_email_subject,
-        $item_type, $page_id, $item_id, $page_type, $comment_label, $comment_label_lowercase,
+        $item_type, $page_id, $item_id, $page_type, $comments_label,
         $name, $comment_parent, $message, $file_id, $file_name, $file_size,
         $publish_date_and_time, $publish_cancel, $comment_id
     ) {
+        // The label in the software language: the one worked out above for
+        // the visitor's messages is in the page's.
+        $comment_label = get_comment_label(array('label' => $comments_label));
+        $comment_label_lowercase = mb_strtolower($comment_label);
+
         $attachment_line = '';
     
         // if there is an attachment, then add line to e-mail content with link to attachment
