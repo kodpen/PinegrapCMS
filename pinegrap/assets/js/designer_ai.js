@@ -2327,8 +2327,8 @@
         });
     }
 
-    // The tab of a person whose "May use assistants" is off: no writing box
-    // and no scope, the list holds only the note.
+    // The tab of a person whose "May use assistants" is off: no writing box,
+    // scope, target or Context row; the list holds only the note.
     function drawOff() {
         var off = !!state.off;
 
@@ -2336,10 +2336,12 @@
             el.form.hidden = off;
         }
 
-        // The scope row is a flex box: [hidden] alone would not hide it.
-        if (el.scope && el.scope.style) {
-            el.scope.style.display = off ? 'none' : '';
-        }
+        // Flex boxes: [hidden] alone would not hide them.
+        [el.scope, el.target, el.ctx].forEach(function (part) {
+            if (part && part.style) {
+                part.style.display = off ? 'none' : '';
+            }
+        });
     }
 
     function drawList() {
