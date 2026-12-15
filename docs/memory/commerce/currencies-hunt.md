@@ -12,7 +12,9 @@ module: market_cart
 ## What was left?
 - A currency kept hidden with rate 0 (possible only from before the screens refused 0) gets a real rate at the next Update Exchange Rates and shows in the pickers again. Not changed: no screen writes 0 now.
 - The storefront script's `software.prepare_price()` (`frontend.src.js`) still writes `-$0.00` for a negative amount that rounds to zero; the PHP twin was fixed earlier. No caller passes a negative amount today (shipping and total).
-- The catalog price filter converts the typed whole-number range with `floor()` / `ceil()` on a float; a product at the edge can fall either side by a cent of base. Not changed.
+
+## Was the catalog price filter's cent at the edge fixed?
+- Yes: `pg_catalog_price_filter_minor()` (`includes/fn/widgets_catalog.php`, pure) rounds the divided bound to six places before `floor()` / `ceil()`, so float noise (11 / 10 * 100 = 110.00000000000001) no longer lets "at most 1.10" show a 1.11 product. Test: `tests/catalog_price_filter_bound_test.php`.
 
 ## What read clean?
 - Add and Edit Currency: code, base lock, market refusals, the rebase on a new base, the five-decimal rate box and its error limits; the list's quick edit of every column.

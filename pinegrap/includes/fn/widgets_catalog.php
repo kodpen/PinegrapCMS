@@ -1469,6 +1469,24 @@ function _pg_catalog_variant_flags_keep($html, $flags, $switched = array('has_ra
 }
 
 /**
+ * One bound of the catalog price filter in base minor units. The visitor
+ * types a whole amount in the currency prices are shown in; dividing by the
+ * display rate gives a float that can carry noise (11 / 10 * 100 is
+ * 110.00000000000001), so it is rounded to six places before the lower bound
+ * goes down and the upper bound goes up to a whole cent. Pure.
+ *
+ * @param int|float $amount the typed amount in the display currency
+ * @param float $rate pg_visitor_amount(1), always above zero
+ * @param bool $upper true for the maximum, false for the minimum
+ * @return int
+ */
+function pg_catalog_price_filter_minor($amount, $rate, $upper)
+{
+    $minor = round($amount / $rate * 100, 6);
+    return (int)($upper ? ceil($minor) : floor($minor));
+}
+
+/**
  * The ORDER BY part of the catalog listing for one sort field, and whether it
  * needs the products_groups_xref join. "Name" is the title the visitor reads
  * (short_description; products.name is the SKU). Catalog order lives on the
@@ -1982,10 +2000,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // in; the stored prices are in the base currency.
         $_pf_rate = pg_visitor_amount(1);
         if ($pmin_param !== null) {
-            $extra_conditions .= " AND products.price >= '" . (int)floor($pmin_param / $_pf_rate * 100) . "' ";
+            $extra_conditions .= " AND products.price >= '" . pg_catalog_price_filter_minor($pmin_param, $_pf_rate, false) . "' ";
         }
         if ($pmax_param !== null) {
-            $extra_conditions .= " AND products.price <= '" . (int)ceil($pmax_param / $_pf_rate * 100) . "' ";
+            $extra_conditions .= " AND products.price <= '" . pg_catalog_price_filter_minor($pmax_param, $_pf_rate, true) . "' ";
         }
     }
     if ($stock_filter_active) {
