@@ -16619,6 +16619,50 @@ html[data-bs-theme="dark"] .ws-group-icon {
   font-size: .75rem;
   color: var(--pg-fg-2);
 }
+/* A talk with an assistant in the conversation's place: the head's
+   picture and name over the lock and "Only you see this"; the talk the
+   panel's Assistant draws (.pg-assistant-*), as wide as a channel's
+   message box, its writing box at the foot. */
+.ws-assistant-heading {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  margin: 0;
+}
+.ws-assistant-head-face {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.ws-assistant-private {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+}
+.ws-assistant-talk {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: 52rem;
+  min-height: 0;
+  margin: 0 auto;
+}
+.ws-assistant-talk .pg-assistant-foot {
+  padding-bottom: 14px;
+}
+.ws-menu-side .ws-assistant-face img {
+  border-radius: 50%;
+}
+.ws-menu-side .ws-assistant-time {
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-search-heading {
+  margin: 1rem 0 .25rem;
+}
 /* "New direct message": a search field over the people. */
 .ws-direct-picker-list {
   display: flex;

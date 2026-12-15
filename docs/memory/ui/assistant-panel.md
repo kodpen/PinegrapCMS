@@ -10,7 +10,7 @@ module: assistant_panel
 
 ## When is it drawn?
 - With the top bar's button `#ask_toggle` (`pg_panel_ask_shown()`, `ui/panel-ask-top-bar.md`) and only for a person whose "May use assistants" is on: `pg_assistant_panel_shown()` reads `use_assistants` off the row `validate_user()` loaded (null before step 11.0.323). No query on a screen load: the Orders list ran 122 queries before and after, shut and open (sandbox, 2026-12-15).
-- Not in toolbar mode, the Page Design Studio (bar in the menu's drawer) or the Workspace screen (`workspace.php`: no button there until the talk is opened in the Workspace).
+- Not in toolbar mode, the Page Design Studio (bar in the menu's drawer) or the Workspace screen (`workspace.php`), where the top bar's button is a link to the talk there (`workspace/assistant-talk-workspace-screen.md`).
 
 ## How does it sit on the screen?
 - Fixed below the top bar, full height, only the talk scrolls. From 1200 px docked: `body.pg-assistant-open .software-content` gets a right margin of `clamp(18rem, 24vw, 22.5rem)`; a wide table scrolls in its own holder, never the page (checked at 1280 px: Orders, Products, dashboard). 768–1199 px the same column (22.5rem) stays on top of the page's right edge. Below 768 px it covers the screen, a back arrow replaces Close.
@@ -20,7 +20,7 @@ module: assistant_panel
 - Another part of the screen opens it with `window.pgAssistantPanel.open(from, fresh)`; `fresh` reads the talk again after a line was written into it. The dashboard's field "Ask the assistant" does (`dashboard-v2-ai-card.md`).
 
 ## What are its parts?
-- Head: "Assistant", "Open in Workspace" (link to `workspace.php` for now), an empty `.pg-assistant-more` slot for the More menu, Close.
+- Head: "Assistant", "Open in Workspace" (to `workspace.php?assistant=<tag>`, the talk there), an empty `.pg-assistant-more` slot for the More menu, Close.
 - About line: tag "Asking about" (not "About", whose Turkish is a site's "About us"), the record's label or the list's line, and a close button that leaves it off the lines sent after. The record goes as the line's place (`place_kind`, `place_id`); a list's line is added to the words in brackets, as the drawer did.
 - Talk: day line ("Today", "Yesterday", a day), a place line when the place changes, the person's bubble at the right, the answer as text, a refusal as a quiet line; newest 30 (`WS_TALK_LINES`), "Show earlier" above. Lines of another place are shown openly under their place line (folding comes later).
 - Box: field "Ask the assistant" (Enter sends, Shift+Enter a new line), the assistant's picture and name, a ring slot, round Send that is Stop while a request runs; under it "Only you see this · type / for commands". Lines go as text: no / command runs yet.

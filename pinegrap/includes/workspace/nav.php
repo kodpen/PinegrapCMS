@@ -212,7 +212,7 @@ function ws_side_js_keys()
 {
     return array(
         'pal_open', 'pal_shortcut', 'new_channel', 'pin', 'unpin', 'channels',
-        'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door',
+        'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door', 'as_title',
         'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'grp_empty', 'grp_new',
         'more', 'loading', 'error_generic', 'join',
         'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notices', 'side_row_new',
@@ -235,6 +235,8 @@ function ws_side_js_strings()
             'dm_new'      => lang('New direct message'),
             'dm_visitors' => lang('Site visitors'),
             'dm_door'     => lang('Direct messages are off. Turn on Chat'),
+            // The group of the person's talks with the assistants.
+            'as_title'    => lang('Assistants'),
             'side_find'   => lang('Search or go to'),
             'side_join'   => ws_js_template('{var:1} channels you could join', 1),
             'side_draft'  => lang('Unsent draft'),
@@ -334,6 +336,9 @@ function ws_side_payload($viewer, $screen)
         // The person's direct messages (direct.php), newest line first;
         // empty while they are off.
         'directs'  => ws_direct_on() ? ws_direct_side(ws_directs_for($viewer)) : null,
+        // The person's talks with the assistants, the group "Assistants"
+        // below them (assistant_talk_side.php); null with none to ask.
+        'assistants' => ws_talk_side_for($viewer),
         // While they are off, the way to the Chat switch for a person who
         // may turn it on ('' for anybody else, and while they are on).
         'direct_door' => ws_direct_ready() ? ws_direct_door(true, ws_direct_on(), ws_direct_switch_url(validate_user())) : '',

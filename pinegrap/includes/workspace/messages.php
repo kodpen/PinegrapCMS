@@ -3467,6 +3467,9 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 
     foreach ($out as $index => $message) {
         $out[$index]['channel'] = $channels[$message['channel_id']]['name'] ?? '';
+        // A line of the person's own talk with an assistant is drawn under
+        // "Assistants" (assistant_talk_side.php).
+        $out[$index] = ws_talk_side_search_hit($out[$index], $channels[$message['channel_id']] ?? null);
     }
 
     return $out;

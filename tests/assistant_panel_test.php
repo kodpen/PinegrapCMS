@@ -120,6 +120,7 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_contains("'place'        => pg_assistant_panel_place(\$request['place'] ?? ''),", $send, 'the place\'s origin is the server\'s');
 	pg_assert_same('panel', pg_assistant_panel_place('panel:view_orders.php'), 'a text the browser sends is no place: the panel');
 	pg_assert_same('dashboard', pg_assistant_panel_place('dashboard'), 'the dashboard\'s card names its own');
+	pg_assert_same('workspace', pg_assistant_panel_place('workspace'), 'the Workspace\'s talk names its own');
 	pg_assert_false(strpos($send, 'asked_place') !== false, 'no tag from the browser');
 
 	// ws_send builds the tag from the parts, and keeps only what it knows.
