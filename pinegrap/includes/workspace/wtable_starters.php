@@ -4,9 +4,10 @@
  *
  * Workspace - starters for a new workflow table: a set of columns (with a
  * status column's choices) and a few sample rows, for work people often
- * keep in a table: a contact pipeline and a checklist. They live in code,
- * like the built-in channel templates, and are made through the store's
- * own functions, so the limits, checks and rights stay the store's.
+ * keep in a table: a contact pipeline, a sales pipeline and a checklist.
+ * They live in code, like the built-in channel templates, and are made
+ * through the store's own functions, so the limits, checks and rights stay
+ * the store's.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,8 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The starters by key: name, description, columns (name, type, options)
- * and sample rows, each a list of values by column position. A sample
+ * The starters by key: name, description, columns (name, type, options),
+ * sample rows, each a list of values by column position, and optionally the
+ * view the table opens on (view, 'board'). A sample
  * value is text as a file would hold it, array('days' => N) for a date N
  * days from today, or 'me' for the person making the table.
  *
@@ -58,6 +60,25 @@ function ws_wtable_starters()
                 array('Can Demir', 'Demir Yapı', 'can@example.com', '', lang('Proposal sent'), '8200', 'me', array('days' => 5)),
             ),
         ),
+        // Each row is a deal tied to the contact it is with: the contact
+        // stays the customer, the contact's channel card lists the rows.
+        'sales' => array(
+            'name'        => lang('Sales pipeline'),
+            'description' => lang('Deals with your contacts, moved from stage to stage on the board.'),
+            'view'        => 'board',
+            'columns'     => array(
+                array('name' => lang('Deal name'), 'type' => 'text', 'options' => array()),
+                array('name' => lang('Contact'), 'type' => 'link', 'options' => array('kinds' => array('contact'))),
+                array('name' => lang('Stage'), 'type' => 'status', 'options' => $status(array(lang('New lead'), lang('Contacted'), lang('Proposal sent'), lang('Won'), lang('Lost')))),
+                array('name' => lang('Value'), 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => '')),
+                array('name' => lang('Owner'), 'type' => 'person', 'options' => array()),
+                array('name' => lang('Next step date'), 'type' => 'date', 'options' => array('time' => false)),
+            ),
+            'rows'        => array(
+                array(lang('Website renewal'), '', lang('New lead'), '4500', 'me', array('days' => 3)),
+                array(lang('Yearly support'), '', lang('Proposal sent'), '12000', 'me', array('days' => 7)),
+            ),
+        ),
         'checklist' => array(
             'name'        => lang('Checklist'),
             'description' => lang('Things to do, who does them and by when.'),
@@ -74,6 +95,21 @@ function ws_wtable_starters()
             ),
         ),
     );
+}
+
+/**
+ * What the address of a table made from a starter adds so that it opens on
+ * the starter's view: '&view=board' for one that opens on the Board, else
+ * nothing (the Table view). Pure.
+ *
+ * @param string $key a key of ws_wtable_starters()
+ * @return string
+ */
+function ws_wtable_starter_view_query($key)
+{
+    $starter = ws_wtable_starters()[(string) $key] ?? null;
+
+    return (($starter['view'] ?? '') === 'board') ? '&view=board' : '';
 }
 
 /**

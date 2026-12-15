@@ -622,22 +622,14 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
         return $out;
     }
 
-    $records = array(
-        'contact'      => ws_customer_ids(array($identity['contact_id'] ?? 0)),
-        'user_account' => ws_customer_ids($identity['user_ids'] ?? array()),
-        'erp_account'  => ws_customer_ids($identity['erp_account_ids'] ?? array()),
-    );
-    $records[$identity['customer']['type']][] = (int) $identity['customer']['id'];
     $where = array();
     $keys = array();
 
-    foreach ($records as $type => $ids) {
-        if (!empty($ids)) {
-            $where[] = "(ref_type = '" . e($type) . "' AND ref_id IN ('" . implode("','", ws_customer_ids($ids)) . "'))";
+    foreach (ws_customer_ref_records($identity) as $type => $ids) {
+        $where[] = "(ref_type = '" . e($type) . "' AND ref_id IN ('" . implode("','", $ids) . "'))";
 
-            foreach (ws_customer_ids($ids) as $id) {
-                $keys[] = $type . ':' . $id;
-            }
+        foreach ($ids as $id) {
+            $keys[] = $type . ':' . $id;
         }
     }
 
