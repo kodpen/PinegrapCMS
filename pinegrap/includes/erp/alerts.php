@@ -369,7 +369,7 @@ function erp_alert_low_stock_plan()
 
     $rows = (array) db_items("SELECT sp.product_id, sp.days_left, sp.order_by_day
         FROM erp_stock_plan sp
-        INNER JOIN products p ON p.id = sp.product_id
+        INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p') . "
         WHERE sp.notice_at = 0 AND sp.state IN (" . $states . ") AND p.inventory = '1' AND p.enabled = '1'
         ORDER BY sp.days_left ASC, sp.product_id ASC
         LIMIT 500");
