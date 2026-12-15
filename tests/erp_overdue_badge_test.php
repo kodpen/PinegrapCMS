@@ -5,7 +5,9 @@
  * Tests for the ERP row's count in the main menu (pg_erp_overdue_badge_sql(),
  * includes/fn/ecommerce.php): it counts what the Overdue list of Invoices
  * shows (erp_aging_invoices() with overdue on), so an invoice returned in
- * full, which stays issued, is not counted.
+ * full, which stays issued, is not counted, and one whose status reads paid
+ * only because of a settlement dated after today (a cheque receipt keeps the
+ * date written on it) is.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,11 +23,21 @@ function test_erp_overdue_badge_counts_what_is_still_owed()
 {
 	$sql = pg_erp_overdue_badge_sql('2026-11-29');
 
-	pg_assert_contains("i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status IN ('issued', 'partially_paid')", $sql, 'open sales invoices');
+	pg_assert_contains("i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')", $sql, 'issued sales invoices');
 	pg_assert_contains("IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '2026-11-29'", $sql, 'past their due date, as the aging reads it');
 	pg_assert_contains("i.issue_date <= '2026-11-29'", $sql, 'issued by today, as the list');
-	pg_assert_contains("i.grand_total - i.paid_total - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r", $sql, 'less what was paid and returned');
+	pg_assert_contains("(SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r", $sql, 'less what was returned');
 	pg_assert_contains("r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled') > 0", $sql, 'live returns of the invoice');
+}
+
+// A settlement dated after today is not money in hand today.
+function test_erp_overdue_badge_counts_invoice_paid_by_a_later_settlement()
+{
+	$sql = pg_erp_overdue_badge_sql('2026-12-15');
+
+	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '2026-12-15'))", $sql, 'paid only by a settlement dated later is still a candidate');
+	pg_assert_contains("i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15') - ", $sql, 'less only what was paid by today');
+	pg_assert_same(false, strpos($sql, 'i.paid_total'), 'the stored total counts every settlement whatever its date');
 }
 
 function test_erp_overdue_badge_takes_only_a_date()
