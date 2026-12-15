@@ -267,7 +267,7 @@ function pg_fx_easing_clean($easing)
     $s = strtolower(trim($easing));
     if (in_array($s, pg_fx_easings(), true)) return $s;
     $key = '';
-    if (preg_match('/^var\(\s*--pg-var-c-([a-z0-9][a-z0-9-]{0,29})\s*,\s*(.+)\)$/', $s, $m)) {
+    if (preg_match('/^var\(\s*--pg-var-c-([a-z0-9][a-z0-9-]{0,29})\s*,\s*(.+)\)$/s', $s, $m)) {
         $key = $m[1];
         $s = trim($m[2]);
     }

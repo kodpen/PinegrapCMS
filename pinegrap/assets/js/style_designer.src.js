@@ -82479,11 +82479,16 @@ const StyleDesigner = (function () {
     // y2) with x1 and x2 from 0 to 1 and y1, y2 held from -0.5 to 1.5, or a
     // stored curve var(--pg-var-c-<key>, cubic-bezier(...)); '' for
     // anything else. Twin of pg_fx_easing_clean().
+    // PHP's trim(): spaces, tabs, line breaks, NUL and vertical tab only;
+    // String.prototype.trim() would also take a no-break space.
+    function _sdPhpTrim(s) {
+        return String(s).replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '');
+    }
     function _sdEaseClean(easing) {
         if (typeof easing !== 'string') return '';
-        var s = easing.trim().toLowerCase(), key = '', m;
+        var s = _sdPhpTrim(easing).toLowerCase(), key = '', m;
         if (_sdFxSpec().easings.indexOf(s) !== -1) return s;
-        if ((m = /^var\(\s*--pg-var-c-([a-z0-9][a-z0-9-]{0,29})\s*,\s*([\s\S]+)\)$/.exec(s))) { key = m[1]; s = m[2].trim(); }
+        if ((m = /^var\([ \t\n\r\f\x0B]*--pg-var-c-([a-z0-9][a-z0-9-]{0,29})[ \t\n\r\f\x0B]*,[ \t\n\r\f\x0B]*([\s\S]+)\)$/.exec(s))) { key = m[1]; s = _sdPhpTrim(m[2]); }
         if (!(m = /^cubic-bezier\(([^()]*)\)$/.exec(s))) return '';
         var p = _sdCurveNums(m[1]);
         if (!p) return '';
@@ -82497,7 +82502,7 @@ const StyleDesigner = (function () {
         if (parts.length !== 4) return null;
         var out = [];
         for (var i = 0; i < 4; i++) {
-            var t = parts[i].trim();
+            var t = _sdPhpTrim(parts[i]);
             if (!/^-?(\d{1,3}(\.\d*)?|\.\d+)$/.test(t)) return null;
             var n = Number(t);
             if (i % 2 === 0 && (n < 0 || n > 1)) return null;
