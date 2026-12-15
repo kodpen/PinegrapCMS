@@ -21,12 +21,15 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 // The largest line amount in kurus (ten trillion in the main unit) and the
-// largest quantity a line takes; erp_line_amount_fits() checks both.
+// bound on a line's quantity; erp_line_amount_fits() checks both. A quantity
+// must stay below the bound: 99,999,999,999.9999 is the most the DECIMAL(15,4)
+// quantity columns hold, and a larger one would be clipped when stored, so
+// the issued invoice, worked out again from the stored lines, would differ.
 if (!defined('ERP_MAX_LINE_AMOUNT')) {
     define('ERP_MAX_LINE_AMOUNT', 1000000000000000);
 }
 if (!defined('ERP_MAX_QUANTITY')) {
-    define('ERP_MAX_QUANTITY', 1000000000000);
+    define('ERP_MAX_QUANTITY', 100000000000);
 }
 // The largest exchange rate a document takes: nine whole digits, which the
 // DECIMAL(18,8) rate columns hold.
