@@ -15919,6 +15919,16 @@
                 body.appendChild(choices);
             }
 
+            // Whether an assistant may remember the reader's own talk here
+            // (assistant_talk_channel.php); a discussion follows its channel.
+            if ((BOOT.ai || BOOT.claude) && (channel.kind !== 'assistant') && (channel.kind !== 'thread')) {
+                var talkMemory = el('div', 'ws-info-talk-memory');
+
+                talkMemory.hidden = true;
+                body.appendChild(talkMemory);
+                self.drawTalkMemory(talkMemory, channel);
+            }
+
             // Assistants' answers read aloud: this browser's own choice, as in
             // the channel menu (speakAnswer()).
             if (window.PGWsVoice && window.PGWsVoice.speakSupported() && (BOOT.claude || BOOT.ai || (BOOT.mcp || []).length || (channel.agents || []).length)) {
@@ -16657,6 +16667,11 @@
             }
 
             pane.appendChild(self.messageNode(message, previous));
+
+            // A card waiting under the writer's own message (memoryAsk()).
+            if (self.memoryCards && self.memoryCards[message.id]) {
+                self.memoryCardsAfter(message.id, pane.lastElementChild);
+            }
         },
 
         messageNode: function (message, previous) {
@@ -24698,6 +24713,7 @@
                 self.autosize();
                 self.sync(true);
                 self.mentionNotice(result.notice);
+                self.memoryAsk(result.memory_ask);
 
                 // The message asked Claude: start the run now, beside the
                 // conversation. When this call is lost the next screen that
@@ -24733,6 +24749,160 @@
             box.insertBefore(close, box.firstChild);
             this.pane.appendChild(box);
             this.scrollToEnd();
+        },
+
+        // A person's first naming of an assistant in a channel: a card only
+        // they see, under their message, asks whether the assistant may
+        // remember their talk here; its request waits for the choice
+        // (assistant_talk_channel.php). The cards are kept for the visit, so
+        // a redraw of the conversation draws them again under their message.
+        memoryAsk: function (cards) {
+            var self = this;
+
+            if (!cards || !cards.length) {
+                return;
+            }
+
+            self.memoryCards = self.memoryCards || {};
+
+            cards.forEach(function (card) {
+                var list = self.memoryCards[card.message_id] = self.memoryCards[card.message_id] || [];
+
+                if (!list.some(function (one) { return one.assistant === card.assistant; })) {
+                    list.push(card);
+                }
+            });
+
+            cards.forEach(function (card) {
+                var node = self.pane ? self.pane.querySelector('[data-ws-message="' + card.message_id + '"]') : null;
+
+                if (node) {
+                    self.memoryCardsAfter(card.message_id, node);
+                }
+            });
+        },
+
+        // The waiting cards of one message, right under its node.
+        memoryCardsAfter: function (messageId, node) {
+            var self = this;
+            var after = node;
+
+            ((self.memoryCards || {})[messageId] || []).forEach(function (card) {
+                var box = node.parentNode.querySelector('[data-ws-talk-ask="' + messageId + '-' + card.assistant + '"]') || self.memoryCardNode(card);
+
+                after.parentNode.insertBefore(box, after.nextSibling);
+                after = box;
+            });
+        },
+
+        memoryCardNode: function (card) {
+            var self = this;
+            var box = el('div', 'ws-ephemeral ws-talk-ask');
+            var head = el('div', 'ws-talk-ask-head');
+            var foot = el('div', 'ws-talk-ask-foot');
+            var yes = lookButton('pg-button pg-button-fill pg-button-sm', card.remember, '');
+            var no = lookButton('pg-button pg-button-quiet pg-button-sm', card.forget, '');
+
+            box.setAttribute('data-ws-talk-ask', card.message_id + '-' + card.assistant);
+            box.setAttribute('role', 'group');
+            box.setAttribute('aria-label', card.question);
+            head.appendChild(icon('bi-eye-slash', ''));
+            head.appendChild(document.createTextNode(card.only_you));
+            box.appendChild(head);
+            box.appendChild(el('div', 'ws-talk-ask-question', card.question));
+            box.appendChild(el('p', 'ws-talk-ask-text', card.public + ' ' + card.waits));
+            foot.appendChild(yes);
+            foot.appendChild(no);
+            foot.appendChild(el('span', 'ws-talk-ask-once', card.once));
+            box.appendChild(foot);
+
+            var choose = function (remember) {
+                yes.disabled = true;
+                no.disabled = true;
+
+                api('ws_talk_memory_choose', { channel_id: card.channel_id, message_id: card.message_id, assistant: card.assistant, remember: remember ? 1 : 0 }).then(function (data) {
+                    self.memoryCards[card.message_id] = (self.memoryCards[card.message_id] || []).filter(function (one) {
+                        return one.assistant !== card.assistant;
+                    });
+                    box.remove();
+
+                    // The held request was queued: started as a sent
+                    // message's is.
+                    if (data && data.asked && (card.assistant === 'claude')) {
+                        api('ws_claude_kick').then(function () { self.sync(); }).catch(function () {});
+                    } else if (data && data.asked) {
+                        self.kickAi(true);
+                    }
+
+                    self.sync(true);
+                }).catch(function (error) {
+                    yes.disabled = false;
+                    no.disabled = false;
+                    fail(error);
+                });
+            };
+
+            yes.addEventListener('click', function () { choose(true); });
+            no.addEventListener('click', function () { choose(false); });
+
+            return box;
+        },
+
+        // Channel info's "Assistants and my history": the person's own
+        // choice for each assistant the channel can ask, a switch saved at
+        // once. Asked when the panel is drawn, never with the channel.
+        drawTalkMemory: function (holder, channel) {
+            var self = app;
+
+            api('ws_talk_memory_list', { channel_id: channel.id }).then(function (data) {
+                if (!data || !data.rows || !data.rows.length || (self.channel !== channel) || !holder.isConnected) {
+                    return;
+                }
+
+                var card = el('div', 'pg-card-inner');
+
+                clear(holder);
+                holder.appendChild(el('h3', 'ws-panel-kicker', data.title));
+
+                data.rows.forEach(function (row) {
+                    var line = card.appendChild(el('div', 'pg-card-inner-row ws-switch-row'));
+                    var words = el('div', 'flex-grow-1 min-w-0');
+                    var input = el('input', 'pg-switch');
+                    var label = el('label', 'pg-list-row-title', row.name);
+                    var help = el('div', 'pg-text-meta', data.label);
+
+                    input.type = 'checkbox';
+                    input.id = nextId('ws-talk-memory-');
+                    input.checked = !!row.remember;
+                    input.setAttribute('data-info-key', 'talk-memory-' + row.assistant);
+                    label.htmlFor = input.id;
+                    help.id = input.id + '-help';
+                    input.setAttribute('aria-describedby', help.id);
+                    line.appendChild(agentFace({ key: row.assistant, tone: (row.assistant === 'claude') ? 3 : 1, assistant: true }, false));
+                    words.appendChild(label);
+                    words.appendChild(help);
+                    line.appendChild(words);
+                    line.appendChild(input);
+
+                    input.addEventListener('change', function () {
+                        input.disabled = true;
+
+                        api('ws_talk_memory_choose', { channel_id: channel.id, assistant: row.assistant, remember: input.checked ? 1 : 0 }).then(function () {
+                            input.disabled = false;
+                        }).catch(function (error) {
+                            input.checked = !input.checked;
+                            input.disabled = false;
+                            fail(error);
+                        });
+                    });
+                });
+
+                holder.appendChild(card);
+                holder.appendChild(el('p', 'ws-info-person-role mt-2 mb-0', data.help));
+                holder.hidden = false;
+            }).catch(function () {
+                // Without it the rest of the info stands.
+            });
         },
 
         // An application's answer to the reader's own / command, seen by

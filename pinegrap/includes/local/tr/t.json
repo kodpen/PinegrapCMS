@@ -2667,6 +2667,7 @@
     "The assistant read the reply.": "Asistan cevabı okudu.",
     "The assistant reads at most {var:1} replies a job.": "Asistan bir işte en çok {var:1} cevap okur.",
     "The assistant reads what is saved, not what you are typing.": "Asistan, yazdığınızı değil kaydedileni okur.",
+    "The assistant starts when you choose.": "Asistan siz seçince başlar.",
     "The assistant was removed.": "Asistan kaldırıldı.",
     "The assistant's job ended.": "Asistanın işi bitti.",
     "The assistant's job ended: {var:1}.": "Asistanın işi bitti: {var:1}.",

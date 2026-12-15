@@ -763,6 +763,12 @@ function ws_talk_read_tool_run($row, $asker, $args)
     $channel = ws_channel((int) ($row['channel_id'] ?? 0));
     $refused = ws_talk_read_refused($row, $channel);
 
+    // Asked in a channel: the asker's own talk, once they chose "Remember"
+    // there (assistant_talk_channel.php).
+    if (($refused === 'not_talk') && function_exists('ws_talk_channel_read')) {
+        list($channel, $refused) = ws_talk_channel_read($row);
+    }
+
     if (($refused !== '') || !ws_talk_asker_reads($asker, $channel)) {
         return array('error' => ($refused === 'closed') ? 'The request is no longer open.' : 'Only the talk of the person who asked, from a request asked in it, is read.');
     }

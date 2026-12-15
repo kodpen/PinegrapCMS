@@ -22109,6 +22109,43 @@ a.ws-chip-message:hover,
   font-weight: 700;
   margin-bottom: .35rem;
 }
+/* The card only the writer sees under their message: may the assistant
+   remember their talk in this channel (assistant_talk_channel.php). */
+.ws-talk-ask {
+  max-width: 35rem;
+}
+.ws-talk-ask-head {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .75rem;
+  color: var(--pg-fg-3);
+  margin-bottom: .35rem;
+}
+.ws-talk-ask-question {
+  font-weight: 600;
+  font-size: .875rem;
+}
+.ws-talk-ask-text {
+  margin: .25rem 0 .6rem;
+  color: var(--pg-fg-2);
+}
+.ws-talk-ask-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+.ws-talk-ask-once {
+  margin-left: auto;
+  font-size: .75rem;
+  color: var(--pg-fg-3);
+}
+.ws-info-talk-memory .ws-agent-face {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
 .ws-help dt {
   margin-top: .35rem;
 }
