@@ -313,7 +313,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323
 	upgrade_2026_11_0_order_gift_card_short();   // 11.0.325
 	upgrade_2026_11_0_ws_talk_compact_after();   // 11.0.326
-	upgrade_2026_11_0_ws_flow_variables();       // 11.0.327
+	upgrade_2026_11_0_ws_flow_variables();       // 11.0.328
 
 }
 
@@ -10984,7 +10984,7 @@ function upgrade_2026_11_0_ws_talk_compact_after() {
 
 }
 
-// 11.0.327 - The values of a flow's variables
+// 11.0.328 - The values of a flow's variables
 // (includes/workspace/flow_variables.php; owner, decisions-made-schema-71):
 // ws_flow_variables, one row a variable of a published flow: its name and
 // kind as the live version declares them, the value now (num_value for a

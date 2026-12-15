@@ -338,7 +338,7 @@ function ws_flow_variable_present($row)
    --------------------------------------------------------------------------- */
 
 /**
- * Is the variables' table there (2026.11.0, 11.0.327)?
+ * Is the variables' table there (2026.11.0, 11.0.328)?
  *
  * @return bool
  */

@@ -203,7 +203,7 @@ function test_workspace_flow_variables_source()
 
 	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
-	pg_assert_true(strpos($migration, "upgrade_2026_11_0_ws_flow_variables();       // 11.0.327") !== false, 'the step is called');
+	pg_assert_true(strpos($migration, "upgrade_2026_11_0_ws_flow_variables();       // 11.0.328") !== false, 'the step is called');
 	pg_assert_true(strpos($migration, "install_create_table('ws_flow_variables'") !== false, 'the step creates the table');
 	pg_assert_true(strpos($migration, 'UNIQUE KEY uq_flow_name (flow_id, name)') !== false, 'one row a variable');
 

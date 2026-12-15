@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-variables
-description: A flow's variables, the store: graph key variables, table ws_flow_variables (11.0.327), what publishing keeps, Add as one UPDATE, the {{var.<name>}} check, the two API routes
+description: A flow's variables, the store: graph key variables, table ws_flow_variables (11.0.328), what publishing keeps, Add as one UPDATE, the {{var.<name>}} check, the two API routes
 ---
 
 ## Where is it?
