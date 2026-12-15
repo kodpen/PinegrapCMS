@@ -4,7 +4,7 @@
  *
  * "Compare in the designer" on a proposal's line in a Workspace channel:
  * the link the line gets, the request the Studio's Assistant tab adds for
- * it, the list's oldest request leaving that card out, the reason the
+ * it, drawn after the talk's lines and never moving "Show earlier", the reason the
  * window's Apply is off (a page somebody else has open follows the held
  * card's rule) and the Studio opening Compare instead of applying.
  *
@@ -90,17 +90,19 @@ function test_designer_ai_compare_channel_with_linked()
 	pg_assert_same($list, pg_design_ai_with_linked($list, null), 'none, the list as it was');
 }
 
-// "Show earlier" asks before the oldest request of the list itself: the
-// linked card, however old, does not move it.
+// The linked card is no line of the talk: it is drawn after the talk's
+// lines, and "Show earlier" asks before the oldest line, never before it.
 function test_designer_ai_compare_channel_oldest()
 {
-	$res = designer_ai_compare_channel_test_node('out = [L.oldest([{ id: 30 }, { id: 20 }, { id: 4, linked: true }]), L.oldest([{ id: 4, linked: true }]), L.oldest([{ id: 9 }, { id: 7 }])];');
+	$res = designer_ai_compare_channel_test_node('var here = { id: 9, here: "studio:7", here_label: "Home" };'
+		. ' var rows = L.talk([{ id: 5, here: true, place: "studio:7", label: "Home", request: 70 }], [{ id: 70, talk_id: 9, message_id: 5 }, { id: 4, linked: true, talk_id: 3, message_id: 2 }], here, false);'
+		. ' out = rows.map(function (r) { return r.kind + ":" + (r.request || ""); });');
 
 	if ($res === null) {
 		return;
 	}
 
-	pg_assert_same(array(20, 0, 7), $res, 'the linked card is left out of the oldest');
+	pg_assert_same(array('place:', 'card:70', 'card:4'), $res, 'the linked card comes last, under the page\'s place');
 }
 
 // Why the window's Apply is off, as a key of the tab's words: view mode,

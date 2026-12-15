@@ -71,14 +71,14 @@ function test_designer_ai_review_sentence_places_are_not_words()
 	pg_assert_same('Hello world', $words[0]['after'], 'a child element\'s place is not a word');
 }
 
-// The panel's door applies one card of a set to its saved page, and a site
-// request is shown on every page of the person who asked it.
+// The panel's door applies one card of a set to its saved page, and the tab
+// lists the person's talk with the chosen assistant.
 function test_designer_ai_review_panel_door()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 
 	pg_assert_contains("case 'ai_apply_page':", $src);
-	pg_assert_contains('pg_design_ai_requests_page($page_id, 10, (int) $user[\'id\'])', $src);
+	pg_assert_contains("pg_design_ai_tab_state(\$user, pg_design_ai_tab_agent(\$agents, (string) (\$request['agent'] ?? '')), \$page_id)", $src);
 	pg_assert_contains("'words'       => isset(\$steps['words'])", $src, 'a proposal presents its words');
 }
 

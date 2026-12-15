@@ -16,7 +16,7 @@ description: "Compare in the designer" on a proposal line in a Workspace channel
 - With `compare`, `openProposalFromLink()` (`assets/js/designer_ai.js`) no longer puts the proposal on the canvas: it draws the tab, scrolls the card into sight and calls `compare(proposal)` through `compareFromLink()`. Without it the old link still applies on the canvas.
 
 ## How does the card get into the tab?
-- A channel's request (`ws_ai_requests.message_id` > 0) is not among the tab's own (`pg_design_ai_requests_page()` skips them). Every `ai_state` read sends `proposal_id` (`linkedId()`); the server adds the proposal's request with `pg_design_ai_linked_request()` (designers only; the proposal's page, or a request for the whole site) through `pg_design_ai_with_linked()`: once, in its place by id, marked `linked`.
+- A channel's request (no `page_id`) is not among the tab's own: the tab lists the person's talk (`assistant-page-conversation.md`). Every `ai_state` read sends `proposal_id` (`linkedId()`); the server adds the proposal's request with `pg_design_ai_linked_request()` (designers only; the proposal's page, or a request for the whole site) through `pg_design_ai_with_linked()`: once, marked `linked`, drawn after the talk's lines (`listTalk()`).
 - "Show earlier" never counts the linked card (`PgDesignerAIList.oldest` skips `linked`), or an old channel request would make the list skip the requests between.
 
 ## What if somebody else has the page open?
