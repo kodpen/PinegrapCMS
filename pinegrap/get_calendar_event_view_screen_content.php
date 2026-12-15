@@ -273,7 +273,7 @@ function get_calendar_event_view_screen_content($properties)
     
     // else the user did come from the control panel, so prepare to output filler
     } else {
-        return '<p class="software_notice">Calendar Event details will be displayed here when this page is linked to from a Calendar Page Type.</p>';
+        return '<p class="software_notice">' . lang('Calendar Event details will be displayed here when this page is linked to from a Calendar Page Type.') . '</p>';
     }
 }
 ?>

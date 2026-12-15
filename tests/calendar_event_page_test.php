@@ -163,3 +163,12 @@ function test_calendar_event_page_dates_in_english_unchanged()
 	pg_assert_same('Wednesday, 16 December, 2026 21:00 - Thursday, 17 December, 2026 02:00', $result['days']['date_and_time_range'], 'two days');
 	pg_assert_same('Thursday, 31 December, 2026 - Friday, 1 January, 2027', $result['all_day']['date_and_time_range'], 'all day over the new year');
 }
+
+// The notice a calendar event view page shows in the panel's preview is
+// translated, like the other detail pages' notices.
+function test_calendar_event_page_panel_notice_is_translated()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_event_view_screen_content.php');
+
+	pg_assert_contains("lang('Calendar Event details will be displayed here when this page is linked to from a Calendar Page Type.')", $page);
+}
