@@ -1461,7 +1461,7 @@ function ws_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceThread',
             'summary'     => 'Leave a discussion',
-            'description' => 'Takes the person out of a discussion, the way Leave in its menu does: they no longer read it, and it gets a line saying who left. The last one to leave concludes it, as if they had concluded it: it is kept, read only, for 30 days and then deleted. Somebody who was not in it is not an error: the answer is the discussion with joined false either way. Only a device session may - a team devices session (a Bearer token from POST /auth/login) or an OAuth connection: an application key is refused with 403 forbidden.',
+            'description' => 'Takes the person out of a discussion, the way Leave in its menu does: they no longer read it, and it gets a line saying who left. The last one to leave concludes it, as if they had concluded it: it is kept, read only, for 30 days and then deleted. Somebody who was not in it is not an error: the answer is the discussion with joined false either way. An application key leaves for its owner, as DELETE /workspace/channels/{id}/members/{user_id} with the owner\'s own id does.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
