@@ -20,7 +20,7 @@ description: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where
 - New account paths (`custom_form.php`, `submit_order.php`, member register/activate) need no gate.
 
 ## What do password-based API paths do?
-- `/auth/login` (team devices): `otp` field; missing → 401 `mfa_required`, required-but-not-set-up → 403 `mfa_setup_required`; code attempts share `pg_mfa_attempt_blocked()` with `mfa.php` (429 + Retry-After 600).
+- `/auth/login`: `pg_mfa_device_step()`, answers in `api/api-device-sessions.md` (passkey only: 403 `mfa_unsupported`); code attempts share `pg_mfa_attempt_blocked()` with `mfa.php` (429 + Retry-After 600).
 - `api.php` with `API_USERNAME`/`API_PASSWORD` (barcode screens): defines `API_MFA_REQUIRED`, no user is loaded, answer `mfa_required`.
 - `shipworks.php`: refuses accounts with a second factor (plain English XML error).
 - A right password with a missing code is not counted as a failed password.
