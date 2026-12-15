@@ -11,6 +11,7 @@ priority: 6
 - The words on the boards are Turkish, as the owner reads the screen. The English text each has in `lang()` is in the step's file.
 
 ## Which board belongs to which step?
+- Sheet 3 is behind its step files, which hold: board B (rows, composer, More menu, unread dot), C (an unanswered card) and D (the assistants listed).
 - Plan `assistant-talk`. AT4: sheet 1 boards B, C (without the cards), I. AT5: sheet 1 boards E, F, H and C's Context row. AT6: sheet 1 board G and C's proposal card and link buttons. AT7: `studio.html` S1 and its notes. AT8: sheet 3 board B. AT9: sheet 3 boards C, D, E. AT10: sheet 4 boards C, D. AT11: sheet 4 board B. AT12: sheet 4 board E. AT1 to AT3 and AT13 draw nothing.
 - Plan `assistant-capabilities`. AC1: sheet 1 board D's leave card and quiet line, `studio.html` S2. AC2: sheet 1 board C's about line and link buttons. AC3: board D's result card, `studio.html` S1's picture card. AC4, AC5: `canvas.html` board B. AC6, AC7: `canvas.html` board C.
 - Board A of every sheet is today's screen, for the difference only.
