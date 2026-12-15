@@ -154,3 +154,22 @@ function test_system_status_score_share_of_what_ran()
 	pg_assert_same(0, (int) round(pg_system_status_score(150, 100)));
 	pg_assert_same(100, (int) round(pg_system_status_score(-5, 100)));
 }
+
+// The Scheduled Tasks chip opens on what is wrong, then its rows, then the
+// Scheduled jobs row one press away.
+function test_system_status_cron_chip_leads_with_the_general_job()
+{
+	$check = array('group' => 'maintenance', 'key' => 'Scheduled Tasks', 'icon' => 'bi-clock-fill', 'state' => 'fail', 'title' => 'Scheduled Tasks', 'label' => 'Scheduled Tasks', 'message' => 'm', 'value' => '25 stopped', 'generic' => false, 'href' => 'settings.php#pgset-cron', 'priority' => false, 'job' => false,
+		'detail' => array(array('label' => 'General job', 'state' => 'fail', 'when' => '7 days ago')),
+		'lead' => 'The general job has not finished for 7 days.');
+
+	$chips = pg_system_status_chips(array($check), 0);
+	$lead = strpos($chips, '<p class="pg-job-panel-note fg-danger">The general job has not finished for 7 days.</p>');
+
+	pg_assert_true($lead !== false, 'the first line');
+	pg_assert_true($lead < strpos($chips, 'General job'), 'ahead of the rows');
+	pg_assert_contains('href="settings.php#pgset-cron"', $chips, 'the way out');
+
+	unset($check['lead']);
+	pg_assert_false(strpos(pg_system_status_chips(array($check), 0), 'fg-danger">') !== false, 'no line without one');
+}

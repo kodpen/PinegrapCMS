@@ -1,6 +1,6 @@
 ---
 name: general-job-parts
-description: The general job (job.php) runs in named guarded parts; one that ends the process shows "Stopped in: <part> — <error>" with Copy on System Status, in the site log and the alert
+description: The general job (job.php) runs in guarded parts; a stop names part and error on System Status, log and alert; a stopped general job weighs in the System Status figure
 module: job_parts
 ---
 
@@ -23,3 +23,9 @@ module: job_parts
 ## Where is the stop point shown?
 - System Status, Scheduled Tasks, the General job's row: a red line "Stopped in: <part> — <type>: <message> (<file relative to the software>:<line>)" under the label, with a Copy button (`pg_copy_button()`), while `pg_job_stop_now()` gives one: until a later tick runs every part. Drawn by the row's `note` in `pg_system_status_detail_row()`.
 - The stopped-job alert (`cron_stalled`): when the general job is the stopped one, the detail ends with the same line (`pg_ops_alerts_check_cron()`).
+
+## What does a stopped general job cost the System Status figure?
+- Symptom: a site whose general job and 24 jobs had been silent for a week read 98 on the gauge, as Scheduled Tasks charged one housekeeping weight (6) of about 270 (#15530).
+- `pg_ops_cron_score_charge()` (`ops_alerts.php`) adds to the penalty and to the weight that ran: 18 (`cron_general`) for a stopped general job, and 6 for each stopped job behind it past the first. That site now reads about 62; with every job fresh the figure is unchanged. The figure itself: `pg_system_status_score()`.
+- Stopped is the alert's reading (`pg_ops_cron_expected()`: switched-off or unselected jobs never count), but the jobs behind a stopped general job count, and a week past the limit still counts.
+- The Scheduled Tasks chip's panel then opens on "The general job has not finished for <n days>." (`lead`) and its "Open it" leads to the Scheduled jobs row (`pgset-cron`).

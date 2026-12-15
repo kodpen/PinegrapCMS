@@ -938,7 +938,12 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
             // panel under the operator's hand.
             $check_id = $detail_prefix . $check_slot;
 
-            $check_rows = '';
+            // What is wrong, ahead of the rows, when the check names it
+            // (Scheduled Tasks while the general job has stopped).
+            $check_rows = (isset($health_check['lead']) && ((string) $health_check['lead'] !== ''))
+                ? '
+                    <p class="pg-job-panel-note fg-danger">' . h($health_check['lead']) . '</p>'
+                : '';
 
             foreach ($check_detail as $detail_row) {
 
