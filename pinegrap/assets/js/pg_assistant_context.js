@@ -148,10 +148,11 @@
         pop.tabIndex = -1;
         pop.hidden = true;
 
+        // The popover stands above the writing box, never over it.
         if (opts.ring) {
             opts.ring.textContent = "";
             opts.ring.appendChild(ring);
-            opts.ring.appendChild(pop);
+            ((opts.form && opts.form.parentNode) || opts.ring).appendChild(pop);
         }
 
         function shutPop(focus) {
@@ -180,7 +181,7 @@
             }
         });
         document.addEventListener("click", function (event) {
-            if (popOpen && opts.ring && !opts.ring.contains(event.target)) {
+            if (popOpen && !ring.contains(event.target) && !pop.contains(event.target)) {
                 shutPop(false);
             }
         });

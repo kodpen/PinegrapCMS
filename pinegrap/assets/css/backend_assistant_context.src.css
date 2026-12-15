@@ -111,9 +111,16 @@
   border: 0;
   border-radius: 50%;
   background: conic-gradient(var(--pg-ring-tone, var(--pg-accent)) calc(var(--p) * 1%), var(--pg-quiet) 0);
-  -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px);
-  mask: radial-gradient(circle, transparent 5px, #000 6px);
+  position: relative;
   cursor: pointer;
+}
+/* The ring's hole: the writing box's own ground over the middle. */
+.pg-assistant-ring::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--pg-field-bg);
 }
 .pg-assistant-ring.is-warning {
   --pg-ring-tone: var(--pg-warning);
@@ -134,11 +141,16 @@
   background: var(--pg-surface-float);
   box-shadow: var(--pg-shadow-float);
 }
+.pg-assistant-foot {
+  position: relative;
+}
 .pg-assistant-pop {
   position: absolute;
-  right: -40px;
-  bottom: calc(100% + 10px);
-  width: min(18rem, calc(100vw - 32px));
+  right: 12px;
+  bottom: calc(100% + 2px);
+  width: min(18rem, calc(100% - 24px));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 .pg-assistant-pop:focus {
   outline: 0;
