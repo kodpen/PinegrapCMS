@@ -88,3 +88,29 @@ function test_install_signed_in_administrator_must_be_enabled()
 
 	pg_assert_same(2, substr_count($check, 'pg_user_enabled_sql('), 'both the session and the bridge queries');
 }
+
+// The upgrade bridge (the previous release's session pair or remember-me
+// cookie) opens the screen only for an administrator with no second step set
+// up; one with an authenticator key or a passkey comes in through the lock,
+// which asks for the password and the second step. Before the second-step
+// tables exist both answers are false, so an old site's upgrade still opens.
+function test_install_bridge_opens_only_without_a_second_step()
+{
+	pg_assert_true(pg_mfa_install_bridge_opens(false, false), 'no second step');
+	pg_assert_same(false, pg_mfa_install_bridge_opens(true, false), 'an authenticator key');
+	pg_assert_same(false, pg_mfa_install_bridge_opens(false, true), 'a passkey');
+	pg_assert_same(false, pg_mfa_install_bridge_opens(true, true));
+}
+
+// The bridge asks the decision for the account its legacy pair matched.
+function test_install_bridge_asks_the_second_step_decision()
+{
+	$check = install_unlock_second_step_test_function('check_if_administrator_is_logged_in');
+	$bridge = strpos($check, 'install_bridge_open()');
+	$decision = strpos($check, 'pg_mfa_install_bridge_opens(');
+
+	pg_assert_true($decision !== false, 'the bridge asks the decision');
+	pg_assert_true(($bridge !== false) && ($decision !== false) && ($bridge < $decision), 'inside the bridge');
+	pg_assert_contains('pg_mfa_enabled(', (string) substr($check, (int) $bridge), 'the authenticator key is read');
+	pg_assert_contains('pg_passkey_count(', (string) substr($check, (int) $bridge), 'kept passkeys are read');
+}

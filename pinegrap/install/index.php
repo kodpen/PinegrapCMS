@@ -7958,8 +7958,9 @@ function check_if_administrator_is_logged_in()
 	//             upgrade ran, but who had ticked "remember me".
 	//
 	// Both are checked the way that release checked them: bare MD5 against
-	// user_password, administrator role only. Refusing them locked 2026.4.3
-	// sites out of their own upgrade. Once config.version has caught up the
+	// user_password, administrator role only, enabled accounts with no second
+	// step set up (that account signs in on the lock below). Refusing them
+	// locked 2026.4.3 sites out of their own upgrade. Once config.version has caught up the
 	// bridge closes and this block is dead code; it can go when no supported
 	// site is below 2026.4.4.
 	if ((!isset($_SESSION['sessionuserid'])) && (install_bridge_open() == true)) {
@@ -7989,7 +7990,14 @@ function check_if_administrator_is_logged_in()
 						AND (user_password = '" . escape($legacy_pair[1]) . "')" . pg_user_enabled_sql() . "
 					LIMIT 1");
 
-			if ($legacy_admin_id) {
+			// The pair proves the password only: an account with a second step
+			// set up is left to the lock, which asks for it. Every kept passkey
+			// counts, as on the lock. Before the second-step tables exist both
+			// reads are false and the bridge opens as before.
+			if ($legacy_admin_id
+				&& pg_mfa_install_bridge_opens(
+					pg_mfa_enabled((int) $legacy_admin_id),
+					function_exists('pg_passkey_count') && (pg_passkey_count((int) $legacy_admin_id) > 0))) {
 
 				return true;
 
