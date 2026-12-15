@@ -5,7 +5,7 @@ description: "Use by person" in Site Settings › Assistants and agents: who see
 
 ## Where is it?
 - Site Settings › Assistants and agents, the folded row "Use by person" after Workspace agents (`ws-use` in `ws_assistants_fold_order()`). Drawn for the Administrator role only (`ws_assistant_use_may()`); it needs `ws_ai_requests` (`ws_ai_schema_ready()`).
-- Code: `includes/workspace/assistant_use.php` (pure helpers, the read, the switch, the card and its script); action `assistant_use_by_person` in `includes/panel/assistant_use.php` (#15610).
+- Code: `includes/workspace/assistant_use.php`; action `assistant_use_by_person` in `includes/panel/assistant_use.php` (#15610).
 
 ## What does it cost shut?
 - Nothing: the card is drawn empty. Its script asks api.php `assistant_use_by_person` (token; general gate, then Administrators only) the first time the row is open and on each period change.
@@ -27,7 +27,10 @@ description: "Use by person" in Site Settings › Assistants and agents: who see
 ## How is the switch saved?
 - At once, by the same action with `person` and `on`: `ws_assistant_use_set()` writes `user.use_assistants` through `pg_user_permission_assistants_sql('set', …)`, the SQL Edit User's save uses (`core/assistant-right.md`), audited as an update of the user. Team members only.
 
-## What is not built yet?
-- "Largest context a person may set" (the site cap `ws_talk_limit_view()` takes as `$site_cap`): it needs a `config` column, asked of the owner; its own PR adds the column and the field.
+## What is the largest context field?
+- "Largest context a person may set" under the table, saved with the pane's Save (hidden `ws_use_card`, field `ws_talk_max_tokens`, `workspace_assistants.save.php`), Administrators only, written only when it changed, with a Site Log line.
+- Kept in `config_text` as `ws_talk_max_tokens` (`pg_config_text()`; '' = each assistant's own ceiling), as the `config` row takes no new column (`data/config-table-no-varchar.md`), so no migration step. A `config` column was approved (schema decision 73) but `tests/innodb_test.php` refuses it.
+- Empty or 0 clears it; otherwise 1,000 (`WS_TALK_LIMIT_MIN`) to 10,000,000 tokens, separators allowed (`ws_assistant_use_cap_input()`).
+- `ws_talk_site_cap()` (`assistant_talk_told.php`) reads it; `ws_talk_limit_of()` and `ws_talk_limit_set()` pass it to `ws_talk_limit_view()` as `$site_cap`, so a person's "/autocompact" is cut to it.
 
 Test: `tests/assistant_use_by_person_test.php`.

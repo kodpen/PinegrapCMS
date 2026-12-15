@@ -329,8 +329,74 @@ function ws_assistant_use_set($editor, $user_id, $on)
 }
 
 /**
- * The row's card: the period, the search, the table's place, "Show more"
- * and the two quiet lines. The table is drawn by the script when the row
+ * "Largest context a person may set" as typed: empty or 0 leaves each
+ * assistant's own ceiling; otherwise a whole number of tokens (separators
+ * allowed) from WS_TALK_LIMIT_MIN to 10,000,000. Pure but for lang().
+ *
+ * @param mixed $value
+ * @return array ok, tokens, error
+ */
+function ws_assistant_use_cap_input($value)
+{
+    $digits = is_scalar($value) ? str_replace(array(',', '.', '_', ' '), '', trim((string) $value)) : 'x';
+
+    if (($digits === '') || ($digits === '0')) {
+        return array('ok' => true, 'tokens' => 0, 'error' => '');
+    }
+
+    if (!preg_match('/^[0-9]{1,8}$/', $digits) || ((int) $digits < WS_TALK_LIMIT_MIN) || ((int) $digits > 10000000)) {
+        return array('ok' => false, 'tokens' => 0, 'error' => lang(array('string' => 'Write a number of tokens from {var:1} to {var:2}, or leave it empty.', 'vars' => array(number_format(WS_TALK_LIMIT_MIN), number_format(10000000)))));
+    }
+
+    return array('ok' => true, 'tokens' => (int) $digits, 'error' => '');
+}
+
+/**
+ * Stores the largest context a person may set (config_text, the config
+ * row takes no new column), with its Site Log line.
+ *
+ * @param int $tokens 0 for each assistant's own ceiling
+ * @return bool written
+ */
+function ws_assistant_use_cap_save($tokens)
+{
+    if (!pg_config_text_save('ws_talk_max_tokens', ((int) $tokens > 0) ? (string) (int) $tokens : '')) {
+        return false;
+    }
+
+    log_activity(((int) $tokens > 0)
+        ? lang(array('string' => 'the largest context a person may set for an assistant is now {var:1} tokens', 'vars' => number_format((int) $tokens)))
+        : lang('the largest context a person may set for an assistant is now each assistant\'s own'), (string) ($_SESSION['sessionusername'] ?? ''));
+
+    return true;
+}
+
+/**
+ * The field under the table: "Largest context a person may set", saved
+ * with the pane's Save; drawn once config_text is there.
+ *
+ * @return string HTML
+ */
+function ws_assistant_use_cap_html()
+{
+    if (!pg_schema_has('config_text')) {
+        return '';
+    }
+
+    $cap = ws_talk_site_cap();
+
+    return '
+                <div class="ws-use-cap">
+                    <input type="hidden" name="ws_use_card" value="1">
+                    <label class="pg-field-label" for="ws_talk_max_tokens">' . h(lang('Largest context a person may set')) . '</label>
+                    <span class="pg-input pg-input-sm w-auto"><input type="text" inputmode="numeric" name="ws_talk_max_tokens" id="ws_talk_max_tokens" value="' . (($cap > 0) ? (int) $cap : '') . '" size="10" aria-describedby="ws_talk_max_tokens-help"><span class="pg-input-end">' . h(lang('tokens')) . '</span></span>
+                    <div class="pg-field-help" id="ws_talk_max_tokens-help">' . h(lang('Empty: each assistant\'s own ceiling. A person\'s talk is compressed by itself at no more than this.')) . '</div>
+                </div>';
+}
+
+/**
+ * The row's card: the period, the search, the table's place, "Show more",
+ * the two quiet lines and the largest context's field. The table is drawn by the script when the row
  * opens.
  *
  * @return string HTML
@@ -378,7 +444,7 @@ function ws_assistant_use_card_html()
                     <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-use-more-button>' . h(lang('Show more')) . '</button>
                 </div>
                 <p class="ws-use-note"><i class="bi bi-lock" aria-hidden="true"></i>' . h(lang('Only figures are shown. Nobody\'s talk can be read here.')) . '</p>
-                <p class="ws-use-note"><i class="bi bi-info-circle" aria-hidden="true"></i>' . h(lang('Tokens are counted for Pinegrap AI and model assistants; Claude and application agents count requests only.')) . '</p>
+                <p class="ws-use-note"><i class="bi bi-info-circle" aria-hidden="true"></i>' . h(lang('Tokens are counted for Pinegrap AI and model assistants; Claude and application agents count requests only.')) . '</p>' . ws_assistant_use_cap_html() . '
             </div>
         </div>
     </div>' . ws_assistant_use_script();
@@ -642,11 +708,6 @@ function ws_assistant_use_script()
             var box = target.closest ? target.closest(\'[data-ws-use]\') : null;
 
             if (!box) {
-                // A row\'s head opened the row: its figures are read now.
-                if (target.closest && target.closest(\'.pg-set-fold-head\')) {
-                    window.setTimeout(wake, 0);
-                }
-
                 return;
             }
 
@@ -719,7 +780,13 @@ function ws_assistant_use_script()
             }
         });
 
-        if (document.readyState === \'loading\') {
+        // The row opened, by its head, an anchor, a search hit or a field a
+        // save marked: its figures are read then.
+        if (window.MutationObserver) {
+            new window.MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: [\'hidden\'], subtree: true });
+        }
+
+                if (document.readyState === \'loading\') {
             document.addEventListener(\'DOMContentLoaded\', wake);
         } else {
             wake();

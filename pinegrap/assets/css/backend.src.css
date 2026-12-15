@@ -48177,6 +48177,11 @@ main#content.pg-install {
 .ws-use-note + .ws-use-note {
   margin-top: 4px;
 }
+.ws-use-cap {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
 .ws-use-narrow {
   display: none;
 }

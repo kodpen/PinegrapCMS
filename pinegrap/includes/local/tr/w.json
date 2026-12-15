@@ -3441,6 +3441,7 @@
     "Write a note. Its first line becomes its title.": "Bir not yazın. İlk satırı başlığı olur.",
     "Write a note…": "Not yaz…",
     "Write a note… @ mentions someone, # tags a record": "Bir not yazın… @ ile birini anın, # ile kayıt etiketleyin",
+    "Write a number of tokens from {var:1} to {var:2}, or leave it empty.": "{var:1} ile {var:2} arasında bir token sayısı yazın ya da boş bırakın.",
     "Write a number of tokens, at least {var:1}, or \"off\".": "En az {var:1} olacak şekilde bir token sayısı ya da \"off\" yazın.",
     "Write a number range as 18-30 and a list of choices with commas.": "Sayı aralığını 18-30 gibi, seçenek listesini virgülle yazın.",
     "Write a number.": "Bir sayı yazın.",

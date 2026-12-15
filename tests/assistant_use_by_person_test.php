@@ -196,3 +196,27 @@ function test_assistant_use_switch_writes_the_user_screens_column()
 	pg_assert_contains('pg_audit_record(', $body, 'audited as Edit User is');
 	pg_assert_contains('ws_is_team_member(', $body, 'a member of the team only');
 }
+
+function test_assistant_use_largest_context()
+{
+	pg_assert_same(array('ok' => true, 'tokens' => 0, 'error' => ''), ws_assistant_use_cap_input(''), 'empty: each assistant\'s own ceiling');
+	pg_assert_same(0, ws_assistant_use_cap_input('0')['tokens'], '0 is empty');
+	pg_assert_same(120000, ws_assistant_use_cap_input(' 120.000 ')['tokens'], 'separators');
+	pg_assert_same(WS_TALK_LIMIT_MIN, ws_assistant_use_cap_input((string) WS_TALK_LIMIT_MIN)['tokens'], 'the least');
+	pg_assert_false(ws_assistant_use_cap_input('999')['ok'], 'under the least');
+	pg_assert_false(ws_assistant_use_cap_input('10000001')['ok'], 'over the most');
+	pg_assert_false(ws_assistant_use_cap_input('lots')['ok'], 'not a number');
+	pg_assert_false(ws_assistant_use_cap_input(array('5000'))['ok'], 'not a string');
+
+	// The talk's limit is cut to it wherever it is read or set.
+	$told = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php');
+	pg_assert_same(2, substr_count($told, 'ws_talk_site_cap())'), 'ws_talk_limit_of() and ws_talk_limit_set()');
+	$cut = ws_talk_limit_view(500000, 'ai', 20000);
+	pg_assert_same(20000, $cut['ceiling'], 'the site\'s cap is the ceiling');
+	pg_assert_true($cut['cut'], 'a larger setting is cut');
+
+	// Saved with the pane, by an administrator, only when it changed.
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php');
+	pg_assert_contains("\$ws_admin && (post_value('ws_use_card') !== null)", $save, 'an administrator\'s card');
+	pg_assert_contains('ws_assistant_use_cap_save(', $save);
+}
