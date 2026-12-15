@@ -7,6 +7,7 @@ description: ERP account reconciliation letter (cari mutabakat): as-of balance f
 Files: `includes/erp/reconciliation.php`, `includes/erp/templates/reconciliation_default.html`, `erp_reconciliation.php?id=<account>`, `get_erp_reconciliation_pdf.php`; entry from the `edit_erp_account.php` toolbar.
 - As-of, from the ledger: `erp_reconciliation_balance($id, $as_of)` sums `erp_account_transactions` with `doc_date <= as_of`; the `erp_accounts.balance` cache is NOT used. Movements via `erp_account_statement($id, $from, $as_of)`.
 - Sign is the ledger's: positive = debit (account owes you), negative = credit; the letter sentence is built from it.
+- The own-currency sentence and the balance box figure name their own side when they run against the base balance (erp-account-fc-position-side.md).
 - It is a movement list, not an invoice list: `paid_total` is today's value and cannot be rebuilt as of a date; the statement is cut exactly by date.
 
 ## How are options and the reference handled?

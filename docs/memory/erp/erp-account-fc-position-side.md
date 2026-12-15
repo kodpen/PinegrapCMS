@@ -1,6 +1,6 @@
 ---
 name: erp-account-fc-position-side
-description: An ERP account kept in another currency writes its own-currency position with erp_balance_fc_text(), which names its own side when it runs against the base balance.
+description: An ERP account kept in another currency writes its own-currency position with its own side when it runs against the base balance, on the panel screens and in the reconciliation letter.
 ---
 
 # Own-currency position of an ERP account
@@ -17,6 +17,14 @@ The base balance is written unsigned with "owes you" / "you owe" beside it. The 
 
 The account and reconciliation screens no longer add the ISO code after the figure: `erp_money_out_currency()` already writes the symbol or the code, so a currency without a symbol showed its code twice.
 
-## What is left as it was?
+## How does the reconciliation letter write it?
 
-The reconciliation letter (`includes/erp/reconciliation.php`, "In the currency of your account that is …") still writes the unsigned figure; it is a document sent to the account, and its wording is a separate change.
+The letter speaks from the account's side, so it does not use the panel's "owes you" / "you owe". `erp_reconciliation_fc_sentence()` and `erp_reconciliation_fc_figure()` (`includes/erp/reconciliation.php`) share the same rule, `erp_balance_fc_names_side()` in `includes/erp/money.php`.
+
+Same way: "In the currency of your account that is {amount}." and the bare amount in the balance box. Opposite way or zero base: "... that is a debit balance of {amount} in our favour." / "... a credit balance of {amount} in your favour.", and the box figure gets its own Debit / Credit caption.
+
+The ISO code is no longer added after the amount, in these two places and in a movement's bracketed own-currency amount (it showed "250,00 EUR EUR"). Before, a credit of $25 with a €250 debit read as if the €250 were also in the account's favour.
+
+## What does the file manager show for a sent letter?
+
+The ERP folder's reconciliation rows show the base balance with "owes you" / "you owe" (`erp_files_letter_balance_label()` in `includes/erp/files.php`); before, the figure was unsigned. Pinned by `tests/erp_reconciliation_fc_side_test.php`.

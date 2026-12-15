@@ -1071,12 +1071,29 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
 function erp_balance_fc_text($balance_fc, $balance_base, $currency_code)
 {
     $balance_fc = (int) $balance_fc;
-    $balance_base = (int) $balance_base;
     $text = erp_money_out_currency(abs($balance_fc), $currency_code);
 
-    if (($balance_fc === 0) || (($balance_fc > 0) === ($balance_base > 0) && ($balance_base !== 0))) {
+    if (!erp_balance_fc_names_side($balance_fc, $balance_base)) {
         return $text;
     }
 
     return $text . ' ' . (($balance_fc > 0) ? lang('owes you') : lang('you owe'));
+}
+
+/**
+ * Whether an own-currency position must say its own side beside the base
+ * balance: it is not zero, and the base balance is zero or runs the other way.
+ * Shared by the panel figure (erp_balance_fc_text()) and the reconciliation
+ * letter, which words the side from the account's point of view.
+ *
+ * @param int $balance_fc    Signed, in the account's currency
+ * @param int $balance_base  Signed, in the base currency
+ * @return bool
+ */
+function erp_balance_fc_names_side($balance_fc, $balance_base)
+{
+    $balance_fc = (int) $balance_fc;
+    $balance_base = (int) $balance_base;
+
+    return ($balance_fc !== 0) && (($balance_base === 0) || (($balance_fc > 0) !== ($balance_base > 0)));
 }
