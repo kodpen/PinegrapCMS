@@ -10,6 +10,7 @@ description: How the external API treats products and product groups in the cata
 ## What do the catalogue routes show of a binned record?
 - `GET /products` and `GET /product-groups` do not list it; `GET /products/{id}` and `GET /product-groups/{id}` still read it, with `recycled: true`.
 - `GET /inventory` does not list a binned product either, not even with `product_id` (`api_inventory_list_where()`). Symptom it fixed: a stock sync reading `/inventory` kept sending the stock of products the shop no longer sells.
+- `POST /products/{id}` and `POST /product-groups/{id}` answer 409 `already_recycled` for a binned record, before the dry run, as Edit Product and Edit Product Group neither save nor delete one (`api_catalog_row_binned()`). Symptom it fixed (bug hunt of the Site API routes): `enabled: true` switched a binned product on while its group rows waited for the restore, and the shop sold it from the bin; on a group the status cascade switched its sub-groups on too.
 - Filing a binned product into a group (`POST /product-groups` `product_ids`, `POST /product-groups/{id}/products` `add`) is refused with 422, as if there were no such product (`api_product_group_product_ids()`).
 
 ## Does a group's product_ids include binned products?
