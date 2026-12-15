@@ -55,7 +55,8 @@ function test_explorer_side_quick_entries_follow_the_screen_gates()
 		return array_map(function ($item) { return $item['key']; }, $items);
 	};
 
-	pg_assert_same(array('files', 'images', 'pages', 'short_links', 'shared', 'backups'), $keys(pg_explorer_side_quick('files', 2, false)), 'staff');
+	pg_assert_same(array('files', 'images', 'pages', 'short_links', 'shared', 'backups'), $keys(pg_explorer_side_quick('files', 0, false)), 'administrator');
+	pg_assert_same(array('files', 'images', 'pages', 'short_links', 'shared'), $keys(pg_explorer_side_quick('files', 2, false)), 'manager: no backups');
 	pg_assert_same(array('files', 'images', 'pages'), $keys(pg_explorer_side_quick('files', 3, false)), 'role 3: no short links, shared folders or backups');
 	pg_assert_same(array('files', 'images', 'pages', 'erp'), $keys(pg_explorer_side_quick('files', 3, true)), 'the ERP section where it is drawn');
 	pg_assert_same(array('products', 'variants'), $keys(pg_explorer_side_quick('catalog', 0, true)), 'the catalog has no ERP and no file views');

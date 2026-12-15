@@ -397,9 +397,9 @@ $widget_registry[32] = array(
 // System status. One health score for the installation: the security checks
 // alongside the backup, update and scheduled-task checks that used to be a
 // separate maintenance card at this same id. Limited to the roles that can act
-// on any of it -- backups.php and software_update.php are both manager and
-// above, so below that the card is a list of worries nobody reading it can
-// clear.
+// on any of it -- software_update.php is manager and above (backups.php is
+// the Administrator's), so below that the card is a list of worries nobody
+// reading it can clear.
 $widget_registry[2] = array(
     'title'  => lang('System Status'),
     'icon'   => 'bi-activity',

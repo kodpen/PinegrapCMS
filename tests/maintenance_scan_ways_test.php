@@ -98,7 +98,7 @@ function test_maintenance_scan_ways_screen_of_its_own_is_named()
 	);
 
 	foreach ($cases as $href => $label) {
-		$way = pg_maintenance_scan_way_out($href, 2);
+		$way = pg_maintenance_scan_way_out($href, 0);
 		pg_assert_same('screen', $way['kind'], $href);
 		pg_assert_same(lang($label), $way['label'], $href);
 		pg_assert_same($href, $way['href']);
@@ -117,6 +117,10 @@ function test_maintenance_scan_ways_offered_only_to_who_may_use_it()
 	pg_assert_same('', pg_maintenance_scan_way_out('software_repair.php', 2, false)['kind'], 'Repair Software is an administrator\'s');
 	pg_assert_same('', pg_maintenance_scan_way_out('software_repair.php', 0, true)['kind'], 'and refused on a hosted site');
 	pg_assert_same('screen', pg_maintenance_scan_way_out('software_repair.php', 0, false)['kind']);
+
+	pg_assert_same('', pg_maintenance_scan_way_out('/pinegrap/backups.php', 2)['kind'], 'the Backup Manager is an administrator\'s');
+	pg_assert_same('', pg_maintenance_scan_way_out('backups.php', 1)['kind'], 'not a designer\'s either');
+	pg_assert_same('screen', pg_maintenance_scan_way_out('backups.php', 0)['kind']);
 
 	$closed = function ($pane) {
 		return $pane !== 'firewall';
