@@ -93,6 +93,41 @@ function pg_install_fill_confirm_fields($post)
     return $post;
 }
 
+// The longest administrator username and e-mail address, in characters:
+// user.user_username and user.user_email are varchar(100). The installer's
+// connection runs without strict mode, so a longer value would be cut
+// without an error and the administrator could not sign in with what was
+// typed.
+function pg_install_admin_max_length()
+{
+    return 100;
+}
+
+// What the server refuses in the Administrator step's username and e-mail
+// address, field => message: a value longer than its column, an e-mail
+// address that is not one. The screen checks the address too, but a post
+// that skips the screen (the command line) does not. An empty value is left
+// to the required checks. Pure but for lang().
+function pg_install_admin_problems($username, $email)
+{
+    $problems = array();
+    $max = pg_install_admin_max_length();
+
+    if (is_string($username) && (mb_strlen($username, 'UTF-8') > $max)) {
+        $problems['admin_username'] = lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Username'), $max)));
+    }
+
+    if (is_string($email) && ($email !== '')) {
+        if (mb_strlen($email, 'UTF-8') > $max) {
+            $problems['admin_email_address'] = lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('E-mail Address'), $max)));
+        } elseif (function_exists('validate_email_address') && !validate_email_address($email)) {
+            $problems['admin_email_address'] = lang('Please enter a valid e-mail address.');
+        }
+    }
+
+    return $problems;
+}
+
 // The longest site name, in characters: config.organization_name is
 // varchar(100), the narrower of the two columns the name is written to.
 function pg_install_site_name_max_length()

@@ -5088,6 +5088,17 @@ else {
 
 		}
 
+		// A username or e-mail address the user table cannot hold, or an address that is not one.
+		foreach (pg_install_admin_problems($liveform->get_field_value('admin_username'), $liveform->get_field_value('admin_email_address')) as $install_admin_field => $install_admin_problem) {
+
+			if ($liveform->check_field_error($install_admin_field) == false) {
+
+				$liveform->mark_error($install_admin_field, h($install_admin_problem));
+
+			}
+
+		}
+
 		// if there is not already an error for the admin e-mail address fields, check to see if admin e-mail address and confirm e-mail adress do not match
 		if (($liveform->check_field_error('admin_email_address') == false) && ($liveform->check_field_error('admin_confirm_email_address') == false)) {
 
