@@ -16,6 +16,7 @@ priority: 6
 - Board A of every sheet is today's screen, for the difference only.
 
 ## What does it fix for every place?
+- The panel's Assistant is a column stuck to the screen's edge on every board, never a card: a board that shows it alone shows a cut of it, with the screen's edge as the line at its right. Only board A's drawer of today is a card.
 - One structure, the Studio tab's (2026-12-11): a head, the Context row, the about line, the talk, one rounded writing box. The panel, the Workspace and the canvas draw it with the panel's classes, the Studio with its own `--sd-*` values.
 - The person's words are a filled bubble at the right; the assistant's are plain text at the left with no picture beside each line. Its picture stands once, in the writing box beside its name.
 - A day line, then a place line when the place changes ("Siparişler", "Stüdyo · Ana sayfa"). Lines asked in another place are one folded row "place · n satır" that opens them.

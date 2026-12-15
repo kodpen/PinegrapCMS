@@ -7,7 +7,7 @@
 .rules code { font: 12px ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); padding: 1px 5px; border-radius: 5px; }
 
 /* board B: the screen with its third column */
-.screen.asst-open { grid-template-columns: 250px 1fr 360px; height: 900px; }
+.screen.asst-open { grid-template-columns: 250px 1fr 360px; height: 900px; border-radius: 0; }
 .screen .main { border-right: 1px solid var(--line); }
 .tbl { margin-top: 4px; border-radius: 16px; }
 .tbl .tr { display: flex; align-items: center; gap: 18px; height: 46px; padding: 0 18px; }
@@ -16,7 +16,10 @@
 
 /* the assistant panel: a column of the screen; its parts in the order of the Studio's Assistant tab */
 .asst { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: linear-gradient(180deg, var(--surf1), var(--surf2)); }
-.asst.alone { height: 900px; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
+/* A board that shows the column alone shows a cut of the docked column: square corners, its left line, the screen's edge at its right. Never a card. */
+.asst.alone { height: 900px; border-left: 1px solid var(--line); border-right: 2px solid var(--fg3); overflow: hidden; }
+/* Board A only: the drawer as it stands today, which is a card and goes. */
+.asst.alone.today { border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); }
 .asst .ah { flex: none; height: 50px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line); }
 .asst .ah b { margin-right: auto; font-weight: 650; font-size: 15px; }
 .ctx { flex: none; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px 0 16px; font-size: 12px; font-weight: 550; border-bottom: 1px solid var(--line); }

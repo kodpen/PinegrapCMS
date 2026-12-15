@@ -11,7 +11,7 @@
 <body>
 <div class="stage">
 <h1 class="sheet-title">Assistant talk · sheet 1 · the docked panel on a panel screen</h1>
-<p class="sheet-sub">One talk a person and an assistant. The panel is a third column of the panel screen, as Channel info is a column of the Workspace; it stays open from one panel screen to the next. Parts are the look's own (sheet.css, boards.css); this sheet adds layout only. Screen texts are Turkish as a Turkish site shows them.</p>
+<p class="sheet-sub">One talk a person and an assistant. The panel is a third column of the panel screen, stuck to the screen's right edge as Channel info is a column of the Workspace, never a card or a drawer; it stays open from one panel screen to the next. Parts are the look's own (sheet.css, boards.css); this sheet adds layout only. Screen texts are Turkish as a Turkish site shows them.</p>
 <div class="boards" id="boards"></div>
 <div class="legend" id="legend"></div>
 </div>
@@ -69,7 +69,7 @@ var page = '<div class="main"><div class="top"><span class="sk s"></span><span c
   + '<div class="content"><div class="crumb">Mağaza<i class="bi bi-chevron-right"></i><span>Siparişler</span></div><div class="phead"><h1>Siparişler</h1><span class="cnt">128</span><span class="sp"></span><button class="btn quiet">Dışa aktar</button><button class="btn fill">Yeni sipariş</button></div>'
   + '<div class="pcard tbl">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function () { return '<div class="tr"><span class="sk n"></span><span class="sk w"></span><span class="sk"></span><span class="sk"></span><span class="sk n"></span></div>'; }).join('') + '</div></div></div>';
 
-var today = '<div class="asst alone" style="height:560px"><div class="ah"><b>Asistana sor</b><button class="ib sm"><i class="bi bi-x-lg"></i></button></div>'
+var today = '<div class="asst alone today" style="height:560px"><div class="ah"><b>Asistana sor</b><button class="ib sm"><i class="bi bi-x-lg"></i></button></div>'
   + '<div style="padding:12px 16px 0"><span class="lab">Asistan</span><div class="in" style="height:192px;align-items:flex-start;padding-top:9px">Pinegrap AI<span class="end"><i class="bi bi-chevron-down"></i></span></div>'
   + '<div class="note" style="margin-top:12px"><i class="bi bi-people"></i><div>Sorunuz #Deneme Kanalı\'na yazılır.<small>Kanalı okuyan herkes görür.</small></div></div></div>'
   + '<div class="talk"></div><div class="af"><div class="in area" style="height:76px"><span class="ph">Sorunuzu yazın</span></div></div></div>';
@@ -83,6 +83,7 @@ B.push(board('B', 'The panel open on a list screen, 1920 px', 'A third column, 2
   '<div class="screen asst-open">' + menu + page + '<aside class="asst">' + panel('ask') + '</aside></div>', [
   '<b>Column:</b> <code>minmax(18rem, 22.5rem)</code>, a left line <code>--line</code>, the fill of a drawer (<code>--surf1</code> to <code>--surf2</code>); its head is the top bar\'s height (50px) and carries the same bottom line.',
   '<b>Open state:</b> kept for the person; the next panel screen draws the column on the server, so it does not slide in again. Closing it is the head\'s close button or the top bar\'s button.',
+  '<b>Never a card:</b> square corners, no shadow, no gap to the top bar or to the screen\'s right and bottom edge, at every width. Boards C to I show a cut of this column, with the screen\'s edge as the line at its right.',
   '<b>Below 768 px:</b> board I.'
 ]));
 B.push(board('C', 'The parts, in the order of the Studio\'s Assistant tab', 'One structure for the panel, the Studio and the Artifact Canvas: the Studio\'s tab as it was drawn on 2026-12-11, in the panel\'s look. What a worker builds once serves all three.', 'w430',
