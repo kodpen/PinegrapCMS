@@ -270,6 +270,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_side.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_blocks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');

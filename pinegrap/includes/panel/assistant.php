@@ -10,6 +10,7 @@
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
+ *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
  *
  * Every role with a seat in the Workspace may use them: they are exempt
  * from the general gate and check the session, the token and the
@@ -82,6 +83,8 @@ function pg_panel_assistant_panel_state($request, $action)
     $user = pg_panel_assistant_gate(true);
 
     pg_assistant_panel_keep(!empty($request['open']));
+    // The picker's choice is kept with it.
+    pg_assistant_panel_choose($request['assistant'] ?? '');
     // Kept for the process that writes an answer too: it cannot read the session.
     pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
 
@@ -121,4 +124,11 @@ function pg_panel_assistant_talk_stop($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_stop(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_decide($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_decide(pg_panel_assistant_gate(), $request));
 }

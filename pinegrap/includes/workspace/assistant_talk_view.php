@@ -99,19 +99,22 @@ function ws_talk_line($payload, $place, $now, $origin = '')
 
 /**
  * The lines of a talk for its person, oldest first: deleted ones and lines
- * with no words left out. A place's words are read once for each place.
+ * with no words left out. A place's words are read once for each place;
+ * an answer also carries steps, cards and links (ws_talk_extras()).
  *
  * @param array   $viewer ws_viewer()
  * @param array[] $rows   ws_messages rows of the talk
+ * @param bool    $extras with each answer's steps, cards and links
  * @return array[] ws_talk_line()
  */
-function ws_talk_view_lines($viewer, $rows)
+function ws_talk_view_lines($viewer, $rows, $extras = true)
 {
     $rows = (array) $rows;
     $tags = array();
     $places = array();
     $now = time();
     $out = array();
+    $changes = array();
 
     foreach ($rows as $row) {
         $tags[(int) $row['id']] = (string) ($row['asked_place'] ?? '');
@@ -130,9 +133,15 @@ function ws_talk_view_lines($viewer, $rows)
 
         $parsed = ($tag !== '') ? ws_talk_place_parse($tag) : null;
         $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now, $parsed ? $parsed['origin'] : '');
+
+        if (!empty($payload['changes'])) {
+            $changes[(int) $payload['id']] = $payload['changes'];
+        }
     }
 
-    return $out;
+    // Under each answer: its request's work list, its proposals' cards and
+    // its link buttons (assistant_talk_cards.php).
+    return ($extras && function_exists('ws_talk_extras')) ? ws_talk_extras($viewer, $rows, $changes, $out) : $out;
 }
 
 /**
@@ -216,7 +225,7 @@ function ws_talk_stop($viewer, $channel)
  */
 function ws_talk_last_line($viewer, $channel)
 {
-    $lines = ws_talk_view_lines($viewer, ws_messages_page((int) $channel['id'], 0, 5));
+    $lines = ws_talk_view_lines($viewer, ws_messages_page((int) $channel['id'], 0, 5), false);
 
     return $lines ? $lines[count($lines) - 1] : null;
 }

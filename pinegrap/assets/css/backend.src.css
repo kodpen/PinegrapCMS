@@ -6426,6 +6426,167 @@ body.toolbar {
   color: var(--pg-accent);
   background: var(--pg-hover);
 }
+/* Under an answer (pg_assistant_cards.js): the work list, a proposal's
+   card, the link buttons; and the writing box's assistant picker. */
+.pg-assistant-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  list-style: none;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.pg-assistant-steps .bi-check2 {
+  color: var(--pg-success-fg-emphasis);
+}
+.pg-assistant-steps .is-refused {
+  color: var(--pg-fg-3);
+}
+.pg-assistant-work {
+  margin-top: 8px;
+}
+.pg-assistant-work .pg-assistant-steps {
+  margin-top: 6px;
+}
+.pg-assistant-work-fold,
+.pg-assistant-card-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: var(--pg-fg-2);
+  background: none;
+}
+.pg-assistant-card-undo {
+  color: var(--pg-accent);
+}
+.pg-assistant-work-fold:focus-visible,
+.pg-assistant-card-undo:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-card {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 12px;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-card-row {
+  overflow-wrap: anywhere;
+}
+.pg-assistant-card-label {
+  color: var(--pg-fg-2);
+}
+.pg-assistant-card p {
+  margin: 4px 0 0;
+}
+/* Filled first, quiet second, the ghost at the right; it wraps in a
+   narrow column. */
+.pg-assistant-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pg-assistant-card-dismiss {
+  margin-left: auto;
+}
+.pg-assistant-card-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pg-assistant-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pg-assistant-compare td,
+.pg-assistant-compare th {
+  overflow-wrap: anywhere;
+}
+.pg-assistant-who {
+  position: relative;
+}
+.pg-assistant-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-radius: var(--pg-radius);
+  color: inherit;
+  background: none;
+  font-weight: inherit;
+}
+.pg-assistant-pick:hover,
+.pg-assistant-pick[aria-expanded="true"] {
+  background: var(--pg-hover);
+}
+.pg-assistant-pick:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+/* The picker's list opens upward, on the floating surface. */
+.pg-assistant-pick-list {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  min-width: 15rem;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-lg);
+  background: var(--pg-surface-float);
+  box-shadow: var(--pg-shadow-float);
+}
+.pg-assistant-pick-list:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-pick-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--pg-radius);
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-2);
+  cursor: pointer;
+}
+.pg-assistant-pick-option:hover,
+.pg-assistant-pick-option.is-active {
+  background: var(--pg-hover);
+}
+.pg-assistant-pick-text {
+  display: grid;
+  flex: 1;
+}
+.pg-assistant-pick-option .bi-check2 {
+  color: var(--pg-accent);
+}
 
 /* ══ Selected-row action bar ═══════════════════════════════════════════════
    The strip that appears under a list once rows are ticked, on 140 screens.
