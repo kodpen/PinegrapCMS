@@ -220,8 +220,11 @@ function ws_flow_loops($graph)
 
     $next = array();
 
+    // An arrow that leads back neither starts nor ends a body.
     foreach ((array) ($graph['edges'] ?? array()) as $edge) {
-        $next[(string) $edge['from']][] = array((string) $edge['to'], (string) $edge['on']);
+        if (!isset($edge['back'])) {
+            $next[(string) $edge['from']][] = array((string) $edge['to'], (string) $edge['on']);
+        }
     }
 
     $out = array();
@@ -1021,6 +1024,15 @@ function ws_flow_loop_walk($graph, $rows)
         }
     }
 
+    // The boxes an arrow leads back over, at the passes after the first
+    // (flow_returns.php).
+    if (function_exists('ws_flow_return_walk')) {
+        $back = ws_flow_return_walk($graph, $passes, $outer_rows);
+        $outer_rows = $back['outer'];
+        $out['ready'] = array_merge($out['ready'], $back['ready']);
+        $out['skipped'] = array_merge($out['skipped'], $back['skipped']);
+    }
+
     $walk = ws_flow_walk(ws_flow_loop_outer($graph, $loops, $body), $outer_rows);
 
     foreach ($walk['ready'] as $box) {
@@ -1148,6 +1160,13 @@ function ws_flow_loop_skipped_behind($graph, $rows, $node_id, $pass)
  */
 function ws_flow_loop_run_state($graph, $rows)
 {
+    // A box an arrow leads back over fails the run at any pass.
+    $body = array();
+
+    foreach (ws_flow_loops($graph) as $loop) {
+        $body += array_fill_keys($loop['body'], true);
+    }
+
     $waiting = false;
     $failed = false;
 
@@ -1159,7 +1178,7 @@ function ws_flow_loop_run_state($graph, $rows)
         }
 
         $waiting = $waiting || ($status === 'waiting');
-        $failed = $failed || (($status === 'failed') && ((int) ($row['pass'] ?? 0) === 0));
+        $failed = $failed || (($status === 'failed') && (((int) ($row['pass'] ?? 0) === 0) || !isset($body[(string) $row['node_id']])));
     }
 
     $walk = ws_flow_loop_walk($graph, $rows);

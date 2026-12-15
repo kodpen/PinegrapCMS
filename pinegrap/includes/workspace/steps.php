@@ -2123,9 +2123,17 @@ function ws_step_run_anchor($context)
 function ws_step_run_values($run, $graph, $owner, $context, $step = null)
 {
     $pass = (int) ($step['pass'] ?? 0);
+
+    // A box an arrow leads back over is read at its latest pass
+    // (flow_returns.php), so every pass is read for such a graph.
+    $returns = function_exists('ws_flow_returns_walked') && !empty(ws_flow_returns_walked($graph));
     $rows = (array) db_items("SELECT node_id, pass, status, outcome, result FROM ws_flow_run_steps
-        WHERE run_id = '" . (int) $run['id'] . "' AND pass IN (0, " . $pass . ") AND status IN ('done', 'failed', 'skipped')
+        WHERE run_id = '" . (int) $run['id'] . "'" . ($returns ? '' : " AND pass IN (0, " . $pass . ")") . " AND status IN ('done', 'failed', 'skipped')
         ORDER BY pass, id");
+
+    if ($returns) {
+        $rows = ws_flow_return_value_rows($graph, (string) ($step['node_id'] ?? ''), $rows, $pass);
+    }
     $values = function_exists('ws_flow_loop_pass_values') ? ws_flow_loop_pass_values($graph, (string) ($step['node_id'] ?? ''), $rows, $pass) : ws_step_node_values($rows);
 
     $values[WS_STEP_TRIGGER] = ws_step_trigger_values_for($owner, $context);

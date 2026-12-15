@@ -808,6 +808,15 @@ function ws_flow_graph_normalize($graph)
             'to'   => ws_flow_token($edge['to'] ?? '', 64),
             'on'   => $on,
         );
+
+        // A return arrow keeps how many times at most it leads back
+        // (flow_returns.php); a count out of range is kept for the graph
+        // check to name.
+        $back = $edge['back'] ?? null;
+
+        if (($back !== null) && ($back !== '') && ($back !== false)) {
+            $out['edges'][count($out['edges']) - 1]['back'] = (is_int($back) || (is_string($back) && ctype_digit($back))) ? (int) $back : 0;
+        }
     }
 
     foreach ((is_array($graph['notes'] ?? null) ? $graph['notes'] : array()) as $note) {
@@ -848,6 +857,20 @@ function ws_flow_graph_normalize($graph)
     $out['leave'] = ws_flow_leave_normalize($graph['leave'] ?? array());
 
     return $out;
+}
+
+/**
+ * How many times at most an arrow leads back to a box before it: 0 for an
+ * arrow that leads on (flow_returns.php). Pure.
+ *
+ * @param array $edge ws_flow_graph_normalize() arrow
+ * @return int
+ */
+function ws_flow_edge_back($edge)
+{
+    $back = $edge['back'] ?? 0;
+
+    return (is_int($back) && ($back > 0)) ? $back : 0;
 }
 
 /**
@@ -1354,7 +1377,8 @@ function ws_flow_starts_on_join($graph)
  * What stops a graph from being published, in the order a reader fixes it:
  * too_many, bad_id, duplicate_id, unknown_kind, bad_config, no_trigger,
  * two_triggers, bad_edge, arrow_into_trigger, bad_outcome, duplicate_edge,
- * cycle, unreachable, bad_loop (ws_flow_loop_problems()), bad_reference (a
+ * cycle (a loop with no arrow that leads back on it), unreachable, bad_loop
+ * (ws_flow_loop_problems()), bad_return (ws_flow_return_problems()), bad_reference (a
  * {{node.<id>.<field>}} of a box that is not there, not before the reader,
  * or a field the box does not give).
  * A reference to a box that may not have run when the reader runs (a branch
@@ -1567,6 +1591,12 @@ function ws_flow_graph_check($graph)
 
         $seen[$key] = true;
 
+        // A return arrow orders no box: its boxes run again at the next
+        // pass (ws_flow_return_problems()).
+        if (isset($edge['back'])) {
+            continue;
+        }
+
         // Taken whenever its box is done: on always, or on the one outcome
         // the box has.
         $outcomes = (array) ($kinds[$kind]['outcomes'] ?? array());
@@ -1639,6 +1669,11 @@ function ws_flow_graph_check($graph)
     // The loops: their End boxes, bodies and the arrows in and out of them.
     if (function_exists('ws_flow_loop_problems')) {
         $problems = array_merge($problems, ws_flow_loop_problems($graph, $nodes, $names));
+    }
+
+    // The arrows that lead back and the boxes they run again.
+    if (function_exists('ws_flow_return_problems')) {
+        $problems = array_merge($problems, ws_flow_return_problems($graph, $nodes, $names));
     }
 
     return array_merge($problems, ws_flow_reference_problems($nodes, $kinds, $next, $always, $names));
