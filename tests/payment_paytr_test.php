@@ -255,6 +255,24 @@ function test_payment_paytr_authorize_frames_the_payment_page()
 	pg_assert_same(pg_payment_paytr_token_hash($sent, 'KEYkey', 'SALTsalt'), $sent['paytr_token']);
 }
 
+// PayTR takes at most 60 letters of the name and 400 of the address: a
+// longer one is cut there, between two letters, never inside a Turkish one.
+function test_payment_paytr_authorize_cuts_name_and_address_between_letters()
+{
+	$order = array_merge(payment_paytr_test_order(), array(
+		'billing_first_name' => str_repeat('a', 58),
+		'billing_last_name'  => 'şb',
+		'billing_address_1'  => str_repeat('k', 399) . 'ğü',
+	));
+	$http = payment_paytr_test_http(200, array('status' => 'success', 'token' => 'abc123TOKEN'));
+	pg_payment_paytr_authorize_with($order, 12350, payment_paytr_test_payment(), payment_paytr_test_settings(), $http);
+	$sent = $GLOBALS['payment_paytr_test_sent'];
+
+	pg_assert_same(str_repeat('a', 58) . ' ş', $sent['user_name'], 'the name keeps its 60th letter whole');
+	pg_assert_same(str_repeat('k', 399) . 'ğ', $sent['user_address'], 'the address keeps its 400th letter whole');
+	pg_assert_true(mb_check_encoding($sent['user_name'], 'UTF-8') && mb_check_encoding($sent['user_address'], 'UTF-8'), 'both stay UTF-8');
+}
+
 function test_payment_paytr_authorize_refusals()
 {
 	$http = payment_paytr_test_http(200, array('status' => 'success', 'token' => 'abc'));
