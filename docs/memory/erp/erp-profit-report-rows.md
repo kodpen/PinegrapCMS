@@ -1,6 +1,6 @@
 ---
 name: erp-profit-report-rows
-description: ERP profit and loss rows (#14519): no margin on a negative revenue, which By account row an uninvoiced order joins and its title, and how a bundle line without a stock move is costed
+description: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
 ---
 
 ## When is no margin shown?
@@ -12,5 +12,8 @@ description: ERP profit and loss rows (#14519): no margin on a negative revenue,
 
 ## How is a bundle without a move costed?
 - At its components' average costs (`erp_profit_bundle_unit()`); one component with no cost leaves the bundle with none, so the line counts in `uncosted_lines` with the note. Before #14519 the known parts alone were added, an understated cost with no note.
+
+## What if a bundle line's moves hold a component of cost 0?
+- `erp_profit_move_costs()` reads the line costs from the stock moves; a line with any move of cost 0 (a component sold before it had a cost) is left out and costed like a line without a move: today's averages, estimated, or uncosted with the note. Before, the moves were added up and the 0 part silently dropped, so the line's cost was understated and counted as known (the ERP bug hunt of 2026-12-15).
 
 Related: docs/memory/erp/erp-profit-report.md
