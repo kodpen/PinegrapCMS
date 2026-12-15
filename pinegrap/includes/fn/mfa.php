@@ -726,6 +726,24 @@ function pg_mfa_install_factor_required()
 }
 
 /**
+ * Whether the install screen's upgrade bridge (the previous release's
+ * session pair or remember-me cookie, install/index.php) may open the screen
+ * for the administrator it matched: only when the account has no second
+ * step set up. An account with an authenticator key or a kept passkey comes
+ * in through the lock, which asks for its password and then the second step.
+ * Before the second-step tables exist both answers are false, so the upgrade
+ * of an older site still opens. Pure.
+ *
+ * @param bool $totp_on pg_mfa_enabled()
+ * @param bool $passkey a kept passkey (pg_passkey_count() > 0)
+ * @return bool
+ */
+function pg_mfa_install_bridge_opens($totp_on, $passkey)
+{
+    return !$totp_on && !$passkey;
+}
+
+/**
  * What a right password on the install screen's lock leads to, by the
  * control panel's sign-in rules: 'refuse' for a disabled account (answered
  * as a wrong password), 'verify' when the account has an authenticator key

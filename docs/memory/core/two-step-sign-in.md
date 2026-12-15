@@ -24,7 +24,7 @@ description: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where
 - `api.php` with `API_USERNAME`/`API_PASSWORD` (barcode screens): defines `API_MFA_REQUIRED`, no user is loaded, answer `mfa_required`.
 - `shipworks.php`: refuses accounts with a second factor (plain English XML error).
 - A right password with a missing code is not counted as a failed password.
-- Install screen lock: `install-lock-sign-in-rules.md`.
+- Install screen lock and upgrade bridge: `install-lock-sign-in-rules.md`.
 - `developer_lock.php` (global PIN) is not a factor.
 
 ## How is an account recovered?

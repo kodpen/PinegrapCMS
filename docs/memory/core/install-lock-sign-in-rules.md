@@ -1,6 +1,6 @@
 ---
 name: install-lock-sign-in-rules
-description: The install screen's lock keeps the panel's sign-in rules: a disabled administrator is refused, a second step (or its owed setup) is passed on mfa.php first [decision]
+description: The install screen's lock keeps the panel's sign-in rules: a disabled administrator is refused, a second step or owed setup is passed on mfa.php first; the upgrade bridge never skips it [decision]
 module: mfa
 ---
 
@@ -19,5 +19,9 @@ module: mfa
 ## Is a signed-in session checked too?
 - `check_if_administrator_is_logged_in()` adds `pg_user_enabled_sql()` to both its session query and the upgrade bridge's legacy pair query, so a session (or old remember-me pair) of a disabled administrator no longer opens the screen.
 
+## Does the upgrade bridge skip the second step?
+- No. The bridge (the previous release's `sessionusername`/`sessionpassword` pair or `software[...]` cookie, open only while `install_bridge_open()`) proves the password alone, so it opens the screen only when the pure `pg_mfa_install_bridge_opens($totp_on, $passkey)` says the matched account has no authenticator key and no kept passkey.
+- An account with either sees the lock and signs in with its password and second step, as above. Before the second-step tables exist (2026.4.3 and older) both reads are false, so those upgrades open as before. An account that only owes a setup still passes the bridge.
+
 ## Tests?
-- `tests/install_unlock_second_step_test.php`: the outcomes, their order on the lock screen, the shared pending record, the enabled check.
+- `tests/install_unlock_second_step_test.php`: the outcomes, their order on the lock screen, the shared pending record, the enabled check, the bridge's second-step decision.
