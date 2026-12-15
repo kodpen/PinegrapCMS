@@ -791,6 +791,7 @@
 - designer-preview-overview.md: Start file for the designer-preview-* files: what the designer's Preview is, which file holds the menu, links, page scripts and each part of "Preview as"
 - designer-preview-page-scripts.md: Platform scripts a designer page gets from its markup (theme switcher, tooltips/popovers, scroller buttons) on the page and in the Preview; one Bootstrap bundle; Preview link guard and dark view.
 - designer-preview-play.md: Links in the designer's Preview (#1867): a page link plays the open tab of that name, unsaved too; others open the site in a new tab; the Hotspots toggle
+- designer-preview-stored-widget-for-content-roles.md: What the Preview endpoints (preview_widgets, preview_records, preview_record_open, widget_ghosts) take from a widget row by the caller's level; content roles draw the stored widget
 - designer-proposal-compare-card.md: Compare on an Assistant proposal card (#15380): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
 - designer-proposal-compare-channel.md: "Compare in the designer" on a proposal line in a Workspace channel (#15387): the link, the Studio opening on the card with Compare open, a page somebody else has open
 - designer-proposal-compare.md: An Assistant proposal compared in the Compare window as Now against After before Apply (start file): the parts and their PRs, the rules, the owner's decision, which file holds what, what was left out [decision: decisions-made-product-225.md]
