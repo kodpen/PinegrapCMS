@@ -284,6 +284,16 @@ function submit_order($type) {
                 unset($applied_gift_cards[$key]);
             }
 
+            // The cards and the store credit the order spends are locked until
+            // the request ends, before their balances are read below, so a
+            // second checkout spending the same card waits for this one's
+            // payment and completion and then reads what is left. A payment's
+            // return waits too, but is not sent back: the payment may already
+            // be taken.
+            if (!pg_order_gift_card_use_lock($applied_gift_cards) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+                $liveform->add_notice(lang('Another order is using the same gift card or store credit right now. Please submit the order again in a moment.'));
+            }
+
             // if the number of applied gift cards is greater than 1, then prepare plural suffix
             if (count($applied_gift_cards) > 1) {
                 $gift_card_plural_suffix = 's';
