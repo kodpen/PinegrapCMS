@@ -33,23 +33,69 @@ if (!defined('PG_BACKUP_WARN_AGE')) {
 
 
 /**
+ * The role as a whole number, or null when it is not one (no session, null,
+ * '', ' 1', an array). Pure.
+ *
+ * @param mixed $role the user's role, as an integer or the database's string
+ * @return int|null
+ */
+function pg_backup_role_number($role)
+{
+    if (is_int($role)) {
+        return ($role >= 0) ? $role : null;
+    }
+
+    return (is_string($role) && ctype_digit($role)) ? (int) $role : null;
+}
+
+/**
  * May this role see, take or download backups? The Administrator (role 0)
- * only: the same reach as validate_area_access($user, 'administrator'). The
- * Backup Manager screen, the backup steps, the File Manager's Backups browser
- * and its download, and the menu rows that lead to them ask it. A value that
- * is not a whole number (no session, null, '') is no role, never role 0.
- * Pure.
+ * and the Designer (role 1); a Manager sees none of it. The Backup Manager
+ * screen, the backup steps, the File Manager's Backups browser and its
+ * download, and the menu rows and links that lead to them ask it. Changing a
+ * backup or restoring one asks pg_backup_change_role_allowed(). A value that
+ * is not a whole number is no role. Pure.
  *
  * @param mixed $role the user's role, as an integer or the database's string
  * @return bool
  */
 function pg_backup_role_allowed($role)
 {
-    if (is_int($role)) {
-        return $role === 0;
+    $number = pg_backup_role_number($role);
+
+    return ($number !== null) && ($number <= 1);
+}
+
+/**
+ * May this role change a backup: delete, rename, copy, upload into, extract,
+ * compress or change the permissions of what data/backups holds, or restore
+ * one? The Administrator (role 0) only. A value that is not a whole number is
+ * no role. Pure.
+ *
+ * @param mixed $role the user's role, as an integer or the database's string
+ * @return bool
+ */
+function pg_backup_change_role_allowed($role)
+{
+    return pg_backup_role_number($role) === 0;
+}
+
+/**
+ * The door of a screen or action that shows, takes or sends backups: a role
+ * pg_backup_role_allowed() refuses gets the panel's "Access denied" page, as
+ * validate_area_access() gives it, and the request ends.
+ *
+ * @param array $user validate_user()
+ * @return void
+ */
+function pg_backup_validate_access($user)
+{
+    if (pg_backup_role_allowed(isset($user['role']) ? $user['role'] : null)) {
+        return;
     }
 
-    return is_string($role) && ctype_digit($role) && ((int) $role === 0);
+    log_activity(lang('access denied because user attempted to access area for higher role'), $_SESSION['sessionusername'] ?? '');
+    output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
 

@@ -405,7 +405,7 @@ if ($backup_settings_ready) {
 $maintenance_backup_newest = function_exists('pg_backup_newest') ? pg_backup_newest() : array('newest' => 0);
 
 // The card's settings are for everybody who opens this category; the link to
-// the Backup Manager only for the Administrator, whom it lets in.
+// the Backup Manager only for the roles it lets in (pg_backup_role_allowed()).
 $maintenance_parts['backup'] = array('html' => '
     <div id="pgset-backup" class="pg-set-card">
         <div class="card">

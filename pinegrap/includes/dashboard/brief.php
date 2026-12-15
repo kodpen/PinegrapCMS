@@ -807,8 +807,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     }
 
     // The checks the system status widget has already run, taken one at a time.
-    // The backup advice links the Backup Manager, which is the Administrator's
-    // (pg_backup_role_allowed()), so it is only offered to someone the link
+    // The backup advice links the Backup Manager, which is the Designer's and
+    // the Administrator's (pg_backup_role_allowed()), so it is only offered to someone the link
     // will let in.
     if (pg_backup_role_allowed($user['role'])) {
         foreach (pg_dashboard_brief_backup_advice((string) $sig['backup_state'], $sig['backup_copy_failed'], (string) $sig['backup_href']) as $greeting_backup_text) {

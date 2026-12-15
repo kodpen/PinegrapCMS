@@ -10,7 +10,10 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 $user = validate_user();
-validate_area_access($user, 'administrator');
+// The Designer and the Administrator see, take and download backups; only
+// the Administrator deletes one (includes/fn/backup.php).
+pg_backup_validate_access($user);
+$backup_can_change = pg_backup_change_role_allowed($user['role']);
 
 include_once('liveform.class.php');
 $liveform = new liveform('backups');
@@ -94,7 +97,7 @@ foreach ($directory as $backup_number => $backup_folder) {
 			'size' => pg_list_cell(h(convert_bytes_to_string($backup_size, 2)), 'align-middle', array('data-pg-sort-value' => $backup_size)),
 			'actions' => pg_list_cell(($backup_incomplete ? '' : '
 				<button type="submit" name="download_selected" value="Download '.h($backup_folder).'" class="m-1 btn-data-control btn btn-outline theme-primary border-2 " title="' . h(lang('Download')) . '" aria-label="' . h(lang(array('string' => 'Download {var:1}', 'vars' => array($backup_folder)))) . '"><i class="bi bi-download" aria-hidden="true"></i></button>') . '
-				<button type="submit" name="delete_selected"   value="Delete '.h($backup_folder).'" class="m-1 btn-data-control btn btn-outline theme-danger border-2 " data-confirm-content="' . h($backup_delete_confirm) . '" title="' . h(lang('Delete')) . '" aria-label="' . h(lang(array('string' => 'Delete {var:1}', 'vars' => array($backup_folder)))) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>',
+				' . ($backup_can_change ? '<button type="submit" name="delete_selected"   value="Delete '.h($backup_folder).'" class="m-1 btn-data-control btn btn-outline theme-danger border-2 " data-confirm-content="' . h($backup_delete_confirm) . '" title="' . h(lang('Delete')) . '" aria-label="' . h(lang(array('string' => 'Delete {var:1}', 'vars' => array($backup_folder)))) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>' : ''),
 				'align-middle text-nowrap'),
 		),
 	);
@@ -194,7 +197,7 @@ if (!$_POST) {
 	            'extra classes'  => 'setting pg-measure-list',
 	            'icon'           => 'setting',
 	            'heading'        => lang('Backup Manager'),
-	            'heading_description' => lang('Take, download or delete website backups.'),
+	            'heading_description' => $backup_can_change ? lang('Take, download or delete website backups.') : lang('Take or download website backups.'),
 	            'cancel'         => true,
 	        )
 	    ) . '
@@ -365,7 +368,7 @@ if (!$_POST) {
 		
 		    exit();
 		}
-		if (isset($_POST['delete_selected']) && $_POST['delete_selected'] === 'Delete '.$backup_folder) {
+		if (isset($_POST['delete_selected']) && $backup_can_change && $_POST['delete_selected'] === 'Delete '.$backup_folder) {
 
 		    $delete_backup = $backup_folder;
 		    $dir = $backup_location.$delete_backup;

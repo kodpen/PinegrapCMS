@@ -31,11 +31,12 @@ function test_ops_alert_backup_email_codes()
 // an address without an account is not.
 function test_ops_alert_backup_email_address_allowed()
 {
-	$roles = array('admin@example.com' => array(2, 0), 'staff@example.com' => array('2'), 'designer@example.com' => array(1));
+	$roles = array('admin@example.com' => array(2, 0), 'staff@example.com' => array('2'), 'designer@example.com' => array('1'), 'user@example.com' => array(3));
 
 	pg_assert_true(pg_ops_alert_address_backup_allowed('Admin@Example.com', $roles), 'case is ignored');
-	pg_assert_false(pg_ops_alert_address_backup_allowed('staff@example.com', $roles));
-	pg_assert_false(pg_ops_alert_address_backup_allowed('designer@example.com', $roles));
+	pg_assert_true(pg_ops_alert_address_backup_allowed('designer@example.com', $roles), 'a designer sees backups');
+	pg_assert_false(pg_ops_alert_address_backup_allowed('staff@example.com', $roles), 'a manager does not');
+	pg_assert_false(pg_ops_alert_address_backup_allowed('user@example.com', $roles));
 	pg_assert_false(pg_ops_alert_address_backup_allowed('site@example.com', $roles), 'no account');
 }
 
