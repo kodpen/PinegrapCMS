@@ -600,3 +600,45 @@ function test_problem_report_host_names_collapse_signatures()
 	pg_assert_same('<host>', $js['signatures'][0]['script']);
 	pg_assert_same($js['signatures'][0]['id'], $js['signatures'][1]['id'], 'the same id');
 }
+
+// The site's own names, from its addresses: lower case, no scheme, port or
+// path, the www. and bare forms of each, longest first; an IP address or a
+// name without a dot is no own name.
+function test_problem_report_own_hosts()
+{
+	pg_assert_same(
+		array('www.shop.example.xyz123', 'www.panel.example.lan2', 'shop.example.xyz123', 'panel.example.lan2'),
+		pg_problem_report_own_hosts(array('https://Shop.Example.XYZ123/', 'shop.example.xyz123:8443', 'www.panel.example.lan2.', 'localhost', '127.0.0.1', '[2001:db8::1]', '', 'db'))
+	);
+	pg_assert_same(array(), pg_problem_report_own_hosts(array()));
+}
+
+// A site's own name goes as <host> whatever its top-level domain, a name under
+// it too; the same name on another site's report stays to the list rule.
+function test_problem_report_fold_own_host_names()
+{
+	$hosts = pg_problem_report_own_hosts(array('shop.example.xyz123'));
+
+	pg_assert_same('getaddrinfo for <host> failed', pg_problem_report_fold_message('getaddrinfo for shop.example.xyz123 failed', array(), $hosts));
+	pg_assert_same('getaddrinfo for <host> failed', pg_problem_report_fold_message('getaddrinfo for WWW.shop.example.xyz123 failed', array(), $hosts));
+	pg_assert_same('getaddrinfo for <host>:N failed', pg_problem_report_fold_message('getaddrinfo for cdn.shop.example.xyz123:443 failed', array(), $hosts));
+	pg_assert_same('getaddrinfo for shop.example.xyz123 failed', pg_problem_report_fold_message('getaddrinfo for shop.example.xyz123 failed'));
+	pg_assert_same('getaddrinfo for myshop.example.xyz123 failed', pg_problem_report_fold_message('getaddrinfo for myshop.example.xyz123 failed', array(), $hosts));
+	pg_assert_same('getaddrinfo for example.xyz123 failed', pg_problem_report_fold_message('getaddrinfo for example.xyz123 failed', array(), $hosts));
+	pg_assert_same('include(includes/shop.example.xyz123.php): failed', pg_problem_report_fold_message('include(includes/shop.example.xyz123.php): failed', array(), $hosts));
+
+	pg_assert_same(array('host'), pg_problem_report_leaks('resolve shop.example.xyz123', array(), $hosts));
+	pg_assert_same(array(), pg_problem_report_leaks('resolve shop.example.xyz123'));
+	pg_assert_same('resolve <host>', pg_problem_report_scrub(array('m' => 'resolve shop.example.xyz123'), array(), $hosts)['m']);
+
+	$now = mktime(12, 0, 0, 12, 4, 2026);
+	$section = pg_problem_report_php_signatures(array(problem_report_test_line($now - 60, array('message' => 'Could not resolve host: shop.example.xyz123'))), $now - 86400, array(), 50, $hosts);
+
+	pg_assert_same('Could not resolve host: <host>', $section['signatures'][0]['message']);
+	pg_assert_same('Could not resolve <host>', pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'Could not resolve shop.example.xyz123'), array(), $hosts)['message']);
+
+	$js = pg_problem_report_js_signatures(array(problem_report_test_js_entry('Failed for shop.example.xyz123', 1, $now - 60, array('s' => 'cdn.shop.example.xyz123'))), $now - 86400, array(), 50, $hosts);
+
+	pg_assert_same('Failed for <host>', $js['signatures'][0]['message']);
+	pg_assert_same('<host>', $js['signatures'][0]['script']);
+}
