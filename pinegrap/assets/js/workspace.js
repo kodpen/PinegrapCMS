@@ -5540,6 +5540,15 @@
         box.appendChild(row);
     }
 
+    // The views beside the channel screen that look for news on a timer of
+    // their own: the discussion panel while a discussion is open in it.
+    // Pure (tests/workspace_thread_wake_test.php).
+    function panelLooks(main) {
+        var thread = main ? main.threadView : null;
+
+        return (thread && thread.channel) ? [thread] : [];
+    }
+
     var AGENT_CARD_TONES = { working: 'blue', waiting: 'amber', late: 'amber', paused: 'gray', idle: 'teal' };
 
     // The screen a card's Mention and "Last answer here" act in: the
@@ -12181,6 +12190,18 @@
                 }
 
                 self.schedule();
+
+                // The page asks nothing while it is hidden, so the timer of a
+                // discussion open beside the channel stopped too: it starts
+                // again here, or the panel would show what was posted there
+                // meanwhile only after a reload.
+                panelLooks(self).forEach(function (view) {
+                    if (!document.hidden) {
+                        view.sync();
+                    }
+
+                    view.schedule();
+                });
             });
 
             // The sound's audio waits for the page's first touch.
@@ -12192,7 +12213,10 @@
                 }, true);
             });
 
-            window.addEventListener('focus', function () { self.sync(); });
+            window.addEventListener('focus', function () {
+                self.sync();
+                panelLooks(self).forEach(function (view) { view.sync(); });
+            });
 
             document.addEventListener('click', function (event) {
                 var statusButton = event.target.closest('[data-ws-task-status]');
