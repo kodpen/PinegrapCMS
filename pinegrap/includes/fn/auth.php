@@ -6356,6 +6356,95 @@ function pg_set_password_link_proves_email($token, $user_id, $issued_at, $key)
 }
 
 /**
+ * What the forgotten password link removes from an account when it proves
+ * the account's address ($proves, pg_set_password_link_proves_email()): for
+ * a member (role 3) whose address was never proven
+ * (user.user_email_verified_at 0), the passkeys, the second step and the
+ * links to every sign-in provider. The new password stays, and set_password.php
+ * ends every session itself. An account counted at the upgrade (1), one
+ * proven before (a time), staff, a link that is no proof and a site whose
+ * upgrade has not added the column ($verified_at null) lose nothing. Pure.
+ *
+ * @param bool            $proves
+ * @param int|string|null $verified_at
+ * @param int|string|null $role
+ * @return array keys of pg_signin_address_tie_plan()'s remove
+ */
+function pg_set_password_proof_removes($proves, $verified_at, $role)
+{
+    if (!$proves || ($verified_at === null) || ((int) $verified_at !== 0)
+        || ($role === null) || ($role === '') || ((int) $role !== 3)) {
+        return array();
+    }
+
+    return array('passkeys', 'two_step', 'other_providers');
+}
+
+/**
+ * Carries out the proof of an address by the forgotten password link on an
+ * account whose new password was just saved: removes what
+ * pg_set_password_proof_removes() names (pg_signin_ways_in_remove(), the
+ * removal the provider tie uses), then records the address as proven. Reads
+ * the value before the stamp overwrites it. Nothing when $proves is false.
+ *
+ * @param int  $user_id
+ * @param bool $proves pg_set_password_link_proves_email()
+ * @return array what was removed and the account had, as
+ *               pg_signin_address_tie_told() names it
+ */
+function pg_set_password_link_proof_apply($user_id, $proves)
+{
+    $user_id = (int) $user_id;
+
+    if (!$proves || ($user_id <= 0)) {
+        return array();
+    }
+
+    $column = pg_user_email_verified_at_column();
+
+    $row = $column
+        ? db_item("SELECT user_role, user_email_verified_at FROM user WHERE user_id = '" . $user_id . "'")
+        : null;
+
+    $remove = is_array($row) ? pg_set_password_proof_removes(true, $row['user_email_verified_at'], $row['user_role']) : array();
+
+    $told = array();
+
+    if ($remove) {
+        $told = pg_signin_ways_in_remove($user_id, $remove);
+
+        log_activity(pg_log_lang(array(
+            'string' => 'The forgotten password e-mail proved the address of the account {var:1}: its passkeys, two-step sign-in and links to sign-in providers were removed',
+            'vars'   => array((string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'")))), '');
+    }
+
+    pg_user_email_verified_stamp($user_id);
+
+    return $told;
+}
+
+/**
+ * The notice set_password.php shows once when the proof removed $told
+ * (pg_set_password_link_proof_apply()): what went and that each can be added
+ * again later. '' when the account had none of them.
+ *
+ * @param array $told
+ * @return string HTML
+ */
+function pg_set_password_proof_notice_text($told)
+{
+    $listed = pg_signin_ways_in_names($told);
+
+    if (!$listed) {
+        return '';
+    }
+
+    return lang('Your e-mail address is now confirmed.') . ' ' . lang(array(
+        'string' => 'Removed from the account, and can be added again later: {var:1}.',
+        'vars'   => array(h(implode(', ', $listed)))));
+}
+
+/**
  * The body of the e-mail add_user.php and import_users.php send when an
  * administrator opens an account and notifies its owner: the address, the
  * link to set a password (or, without one, where to get one) and the sign-in

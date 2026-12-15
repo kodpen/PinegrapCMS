@@ -5032,6 +5032,7 @@
     "The footer may hold at most {var:1} characters.": "Alt bilgi en çok {var:1} karakter olabilir.",
     "The forecast is updated every morning at 06:00.": "Tahmin her sabah 06:00'da güncellenir.",
     "The forest runs are the best in the region on a windy day, and the lifts are never crowded.": "Rüzgârlı bir günde orman pistleri bölgenin en iyisi, tesislerde de hiç kuyruk olmuyor.",
+    "The forgotten password e-mail proved the address of the account {var:1}: its passkeys, two-step sign-in and links to sign-in providers were removed": "Şifremi unuttum e-postası {var:1} hesabının adresini doğruladı: geçiş anahtarları, iki adımlı giriş ve giriş sağlayıcılarıyla bağlantıları kaldırıldı",
     "The form answers a comment (\"Replying to\")": "Form bir yorumu yanıtlıyor (\"Yanıtlanan\")",
     "The form binding was saved.": "Form bağlantısı kaydedildi.",
     "The form chosen for the posts is not there.": "Yazılar için seçilen form bulunamadı.",
