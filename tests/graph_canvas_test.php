@@ -606,8 +606,10 @@ var b = { id: 'b', x: 640, y: 0, w: 320, h: 300 };
 var chip = { id: 'mail', x: 640, y: 480, w: 160, h: 40 };
 var log = [];
 var thumbs = [];
+var downOn = false;
 var canvas = G.create({
     ui: ui,
+    down: function () { return downOn; },
     view: function (next) { if (next) { state.view = next; } return state.view; },
     items: function () { return [a, b]; },
     size: function (item) { return { w: item.w, h: item.h }; },
@@ -649,6 +651,14 @@ out.port = [row.children[0].className, row.children[0].attrs['data-port']];
 var named = canvas.edge('nav-1>b', a, b, { port: 'nav-1', slot: 0, slots: 2 });
 var plain = canvas.edge('a>b', a, b, { slot: 1, slots: 2 });
 out.named = [named.group.attrs['data-edge'], named.group.children[0].attrs.d === G.curve(320, 244, 640, 100).d, plain.group.children[0].attrs.d === G.curve(320, 200, 640, 200).d];
+// Top to bottom: from the middle of a box's foot to the middle of the
+// next one's head, the curve coming in moving down.
+downOn = true;
+var down = canvas.edge('down', a, b, {});
+out.down = [down.group.children[0].attrs.d === G.curve(160, 400, 800, 0, true).d, G.curve(160, 400, 800, 0, true).d, G.curve(0, 0, 0, 200, true).uy];
+ui.svg.children = ui.svg.children.filter(function (child) { return child !== down.group; });
+down.group.parentNode = null;
+downOn = false;
 log = [];
 pointer('pointerdown', 1, 300, 100, named.group.children[1]);
 pointer('pointerup', 1, 300, 100, named.group.children[1]);
@@ -703,6 +713,7 @@ JS
 	pg_assert_same(array('320px', '400px', 'pgc-thumb', 'true', array('a pgc-thumb')), $result['box'], 'a sized box is drawn at its size, its picture holder first, filled at once without an observer');
 	pg_assert_same(array('pgc-port pgc-port-out', 'nav-1'), $result['port'], 'a named port carries its name');
 	pg_assert_same(array('nav-1>b', true, true), $result['named'], 'an arrow leaves its port\'s row, ends at its slot, its id kept');
+	pg_assert_same(array(true, 'M160 400 C160 600 800 -200 800 0', 1), $result['down'], 'top to bottom an arrow leaves the foot and comes down into the head');
 	pg_assert_same(array(672, true, true, true), $result['rerouted'], 'a box moved without edges() draws its own arrows again');
 	pg_assert_true($result['forgotten'], 'an arrow removed from the canvas is forgotten');
 	pg_assert_same(array(true, 'pgc-target'), $result['aim'], 'an arrow from a named port lights another target it may go to');

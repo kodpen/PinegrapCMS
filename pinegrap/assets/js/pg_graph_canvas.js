@@ -4,7 +4,8 @@
  * The graph canvas core (window.PGGraphCanvas): what a box-and-arrow canvas
  * needs whatever its boxes mean. Boxes sit on a layer moved and scaled with
  * one CSS transform, at canvas units snapped to a 16 px grid; arrows are
- * cubic curves from a box's right edge to the next box's left one, or with
+ * cubic curves from a box's right edge to the next box's left one (with
+ * adapter.down, from a box's foot to the next box's head), or with
  * adapter.route 'elbow' right-angle ways through the gaps.
  *
  * Its first user is the Workspace flow canvas (assets/js/workspace_flow.js),
@@ -94,8 +95,15 @@
 
     // An arrow from (x1, y1) to (x2, y2): its path, its middle, where its
     // label goes, and its end with the way it comes in (ex, ey, ux, uy: a
-    // curve always comes in moving right, into a left edge).
-    function curve(x1, y1, x2, y2) {
+    // curve comes in moving right, into a left edge; with down, moving
+    // down into a top edge).
+    function curve(x1, y1, x2, y2, down) {
+        if (down) {
+            var dy = Math.max(48, Math.abs(y2 - y1) / 2);
+
+            return { d: 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + dy) + ' ' + x2 + ' ' + (y2 - dy) + ' ' + x2 + ' ' + y2, mx: (x1 + x2) / 2, my: (y1 + y2) / 2, ex: x2, ey: y2, ux: 0, uy: 1 };
+        }
+
         var dx = Math.max(48, Math.abs(x2 - x1) / 2);
 
         return { d: 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ' ' + (x2 - dx) + ' ' + y2 + ' ' + x2 + ' ' + y2, mx: (x1 + x2) / 2, my: (y1 + y2) / 2, ex: x2, ey: y2, ux: 1, uy: 0 };
@@ -1970,6 +1978,9 @@
     //    { y } from the box's top edge, or { x, y, side } from its top left
     //    with the side the arrow leaves by (right, left, top or bottom; else
     //    read from the row holding the [data-port] dot inside the box);
+    //  - down() (optional): true while the boxes go top to bottom: an
+    //    arrow leaves the middle of a box's foot (a named port keeps its
+    //    own place) and ends on the next box's head, spread across it;
     //  - route (optional, 'elbow'): the arrows drawn run in right angles
     //    with rounded turns through the gaps between the boxes of items()
     //    (G.route(), G.path()), arrows sharing a gap side by side
@@ -2144,9 +2155,14 @@
             return ui.boxes.querySelector('[data-node="' + String(item.id).replace(/"/g, '') + '"]');
         }
 
-        // Where an arrow leaves a box: the middle of its right edge, or the
-        // middle of the row holding its named port; a port not drawn (a row
-        // folded away) leaves from the middle.
+        // Whether the boxes go top to bottom (adapter.down()).
+        function down() {
+            return !!(adapter.down && adapter.down());
+        }
+
+        // Where an arrow leaves a box: the middle of its right edge (of its
+        // foot, top to bottom), or the middle of the row holding its named
+        // port; a port not drawn (a row folded away) leaves from the middle.
         function from(item, name) {
             var box = size(item);
             var y = box.h / 2;
@@ -2173,6 +2189,10 @@
             var x = box.w;
             var side = 'right';
 
+            if (!at && down()) {
+                return { x: item.x + box.w / 2, y: item.y + box.h, side: 'bottom' };
+            }
+
             if (at && (typeof at.y === 'number')) {
                 y = at.y;
             }
@@ -2185,10 +2205,15 @@
             return { x: item.x + x, y: item.y + y, side: side };
         }
 
-        // Where an arrow ends on a target: the middle of its left edge, or
-        // its place among the arrows into it (slot of slots).
+        // Where an arrow ends on a target: the middle of its left edge (of
+        // its head, top to bottom), or its place among the arrows into it
+        // (slot of slots).
         function into(item, slot, slots) {
             var box = size(item);
+
+            if (down()) {
+                return { x: item.x + ((slots > 1) ? box.w * (slot + 1) / (slots + 1) : box.w / 2), y: item.y };
+            }
 
             return { x: item.x, y: item.y + ((slots > 1) ? box.h * (slot + 1) / (slots + 1) : box.h / 2) };
         }
@@ -2292,7 +2317,7 @@
             var start = from(one.from, one.options.port);
             var end = into(one.to, one.options.slot || 0, one.options.slots || 1);
 
-            return curve(start.x, start.y, end.x, end.y);
+            return curve(start.x, start.y, end.x, end.y, down() && (start.side === 'bottom'));
         }
 
         function draw(one, line) {
@@ -3138,7 +3163,7 @@
                 var start = from(current.from, current.port);
                 var aim = targetAt(event.clientX, event.clientY);
 
-                ui.temp.setAttribute('d', curve(start.x, start.y, at.x, at.y).d);
+                ui.temp.setAttribute('d', curve(start.x, start.y, at.x, at.y, start.side === 'bottom').d);
                 ui.temp.classList.remove(classes.hidden);
                 clearTargets();
 

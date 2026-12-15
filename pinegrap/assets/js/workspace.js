@@ -1589,7 +1589,8 @@
     var askUp = false;
 
     // options.info: a notice with nothing to cancel (a link already made)
-    // shows only its OK button.
+    // shows only its OK button; options.cancel names the other answer
+    // where it is a choice of its own, not a cancel.
     function ask(message, okLabel, danger, details, options) {
         return new Promise(function (resolve) {
             if (!dialog) {
@@ -1631,7 +1632,7 @@
 
             ok.textContent = okLabel || t('ok');
             ok.className = 'pg-button pg-button-sm ' + (danger ? 'pg-button-danger' : 'pg-button-fill');
-            cancel.textContent = t('cancel');
+            cancel.textContent = (options && options.cancel) || t('cancel');
             cancel.hidden = !!(options && options.info);
 
             var modal = pgUI.dialog.get(dialog);
