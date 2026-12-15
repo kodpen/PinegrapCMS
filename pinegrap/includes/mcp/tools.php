@@ -267,11 +267,20 @@ function pg_mcp_tool_from_route($route) {
 		'annotations' => array(
 			'title'           => isset($route['summary']) ? (string)$route['summary'] : (string)$route['id'],
 			'readOnlyHint'    => $read_only,
-			'destructiveHint' => !$read_only && !in_array($last, array('create', 'propose'), true),
+			'destructiveHint' => !$read_only && !pg_mcp_route_only_adds($last),
 			'idempotentHint'  => $read_only,
 			'openWorldHint'   => false
 		)
 	);
+
+}
+
+// Whether a route id's last part names a write that only adds: create or
+// propose, alone (products.create) or after what it adds
+// (forms.submission_create, calendars.event_create).
+function pg_mcp_route_only_adds($last) {
+
+	return (preg_match('#(?:^|_)(?:create|propose)\z#', (string)$last) === 1);
 
 }
 
