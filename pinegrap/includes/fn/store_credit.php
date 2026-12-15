@@ -819,6 +819,82 @@ function pg_gift_card_applied_repeats(array $rows)
 }
 
 /**
+ * The named locks a submit holds while it reads the balances of an order's
+ * gift cards, takes the payment and completes the order: one per card of
+ * this system and one per customer whose store credit the order spends, so
+ * a second checkout spending the same card or credit waits for this one and
+ * then reads the balance it left. A Givex card keeps its balance at the
+ * service and takes none. Sorted, so two submits take them in the same
+ * order. Pure.
+ *
+ * @param array $cards rows: gift_card_id, givex, user_id (the card's owner,
+ *                     0 for a card that is not store credit)
+ * @return array
+ */
+function pg_gift_card_use_lock_names(array $cards)
+{
+    $names = array();
+
+    foreach ($cards as $card) {
+        if (!empty($card['givex'])) {
+            continue;
+        }
+
+        $id = (int) ($card['gift_card_id'] ?? 0);
+        $owner = (int) ($card['user_id'] ?? 0);
+
+        if ($id > 0) {
+            $names[] = 'pg_gift_card_use_' . $id;
+        }
+
+        if ($owner > 0) {
+            $names[] = 'pg_store_credit_use_' . $owner;
+        }
+    }
+
+    $names = array_values(array_unique($names));
+    sort($names, SORT_STRING);
+
+    return $names;
+}
+
+/**
+ * Locks the gift cards and the store credit an order spends
+ * (pg_gift_card_use_lock_names()) for the rest of the request, before the
+ * submit reads their balances. Each lock waits up to ten seconds.
+ *
+ * @param array $applied_gift_cards applied_gift_cards rows: gift_card_id, givex
+ * @return bool false when another checkout held a lock for longer
+ */
+function pg_order_gift_card_use_lock(array $applied_gift_cards)
+{
+    $ids = array();
+
+    foreach ($applied_gift_cards as $row) {
+        if (empty($row['givex']) && ((int) $row['gift_card_id'] > 0)) {
+            $ids[(int) $row['gift_card_id']] = true;
+        }
+    }
+
+    if (!$ids) {
+        return true;
+    }
+
+    $cards = db_items(
+        "SELECT id AS gift_card_id, 0 AS givex" . pg_credit_owner_select_sql() . "
+        FROM gift_cards
+        WHERE id IN (" . implode(',', array_keys($ids)) . ")");
+
+    foreach (pg_gift_card_use_lock_names(is_array($cards) ? $cards : array()) as $lock) {
+        if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The "Use my store credit" box for an order, after pg_credit_checkout_sync():
  * show (a customer with credit who may spend it here), checked, balance.
  *
