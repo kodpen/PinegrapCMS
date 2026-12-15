@@ -1064,9 +1064,12 @@ function erp_expense_save_check($data, $id = 0)
         }
 
         $base = erp_base_currency();
-        $currency = erp_fx_enabled() ? strtoupper(trim((string) ($data['currency'] ?? $base))) : $base;
+        $currency = strtoupper(trim((string) ($data['currency'] ?? $base)));
         $currency = ($currency !== '') ? $currency : $base;
 
+        // The currency given is the expense's even with foreign currencies
+        // off: putting the home one in its place kept 100 USD as 100 TRY.
+        // Off, only the home currency is allowed, so a foreign one is refused.
         if (!erp_fx_currency_allowed($currency)) {
             return $fail(lang('That currency is not enabled for the ERP.'), 'currency');
         }
