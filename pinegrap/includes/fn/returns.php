@@ -4186,6 +4186,16 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(lang('This order has no customer account to give store credit to.'), 'no_customer');
     }
 
+    // Store credit is kept in the base currency, at the order's own rate;
+    // an order in another currency without a known rate gives none.
+    $credit_rate = pg_order_card_rate_for((int) $return['order_id']);
+
+    if (($method === 'credit') && ($credit_rate === null)) {
+        $release();
+
+        return $fail(pg_credit_refund_rate_error(), 'credit_rate');
+    }
+
     if (($amount < 0) || (($method !== 'manual') && ($amount === 0))) {
         $release();
 
@@ -4227,7 +4237,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // back to received.
         $issued = pg_credit_refund_issue($customer_id, $amount,
             'Refund of return request #' . (int) $return['id'] . ' of order #' . $plan['order']['order_number'], (int) $user_id,
-            $split['payment']);
+            $split['payment'], $credit_rate);
 
         if ($issued['card_id'] <= 0) {
             db("UPDATE order_returns SET status = 'received', refunded_at = 0" . pg_return_touch_sql() . "

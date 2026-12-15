@@ -13208,7 +13208,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     // left without an outcome is flagged here.
     $gift_card_refund_line = pg_order_gift_card_refund_line($order_log_number, (array) db_items(
         "SELECT code, gift_card_id, amount, givex FROM applied_gift_cards WHERE order_id = '" . e($order_id) . "' ORDER BY id"),
-        pg_order_gift_card_owed($order_id));
+        pg_order_gift_card_owed($order_id), pg_order_card_rate_for((int) $order_id));
     if ($gift_card_refund_line !== '') {
         log_activity($gift_card_refund_line);
         if ($refund_status_outcome === '') {
@@ -13506,8 +13506,10 @@ function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_me
 // own cancellation writes it, so it takes the software language. $owed
 // (minor units, pg_order_gift_card_owed()) is what the order still owes the
 // cards once a return gave part back: the cards are named for that much, the
-// last ones trimmed first; null names what each card paid.
-function pg_order_gift_card_refund_line($order_number, $applied_gift_cards, $owed = null)
+// last ones trimmed first; null names what each card paid. The amounts are
+// in the order's currency and each is named in base, the money the cards
+// hold, at the order's rate ($rate, pg_order_card_rate()).
+function pg_order_gift_card_refund_line($order_number, $applied_gift_cards, $owed = null, $rate = 1.0)
 {
     $parts = array();
     $total = 0;
@@ -13521,6 +13523,8 @@ function pg_order_gift_card_refund_line($order_number, $applied_gift_cards, $owe
         if ($amount <= 0) {
             continue;
         }
+        $in_base = pg_order_card_to_base($amount, $rate);
+        $amount = ($in_base === null) ? $amount : $in_base;
         $total += $amount;
         if (!empty($card['givex'])) {
             $name = protect_givex_gift_card_code((string) $card['code']) . ' (Givex)';

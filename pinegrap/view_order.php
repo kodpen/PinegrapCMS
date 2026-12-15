@@ -2242,8 +2242,10 @@ if (!$_POST) {
         // (pg_credit_refund_cancelled_order()), the site's bonus on top of
         // the payment part.
         $output_refund_credit_choice = '';
-        if (($status == 'cancelled') && ($refund_owed['total'] > 0) && pg_credit_refund_possible($order_customer_id)) {
-            $refund_credit_cents = pg_credit_refund_cancel_card_amount($refund_owed, pg_credit_refund_bonus());
+        // The card is kept in the base currency at the order's own rate; an
+        // order in another currency without a known rate is not offered it.
+        $refund_credit_cents = pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id));
+        if (($status == 'cancelled') && ($refund_owed['total'] > 0) && ($refund_credit_cents !== null) && pg_credit_refund_possible($order_customer_id)) {
             $output_refund_credit_choice = '
                                 <div class="mb-3">
                                     <div class="form-field">

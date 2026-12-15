@@ -294,6 +294,20 @@ function submit_order($type) {
                 $liveform->add_notice(lang('Another order is using the same gift card or store credit right now. Please submit the order again in a moment.'));
             }
 
+            // A card's balance is kept in the base currency and is spent at
+            // the order's rate. An order in another currency whose rate is not
+            // known cannot be paid with cards: one base unit taken as one unit
+            // of the order's currency would pay the wrong value. The cards are
+            // taken off the order and the customer is told why.
+            $card_rate = pg_order_card_rate_for((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+            if (($card_rate === null) && $applied_gift_cards && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+                db_q("DELETE FROM applied_gift_cards WHERE order_id = ?", array((int) ($_SESSION['ecommerce']['order_id'] ?? 0)));
+                pg_credit_checkout_choose((int) ($_SESSION['ecommerce']['order_id'] ?? 0), false);
+                $liveform->mark_error('gift_card', lang('Gift cards and store credit cannot pay this order, because the exchange rate of its currency is not known. They have been removed from your order.'));
+                go(PATH . encode_url_path(get_page_name($page_id)));
+            }
+
             // if the number of applied gift cards is greater than 1, then prepare plural suffix
             if (count($applied_gift_cards) > 1) {
                 $gift_card_plural_suffix = 's';
@@ -354,11 +368,11 @@ function submit_order($type) {
                         // update old balance in array
                         $applied_gift_cards[$key]['old_balance'] = $balance;
 
-                        // update total gift card balance
-                        $gift_card_balance = $gift_card_balance + $balance;
+                        // update total gift card balance, in the order's currency
+                        $gift_card_balance = $gift_card_balance + pg_order_card_from_base($balance, $card_rate);
 
                         if ((int) $gift_card['user_id'] > 0) {
-                            $credit_balance += (int) $balance;
+                            $credit_balance += pg_order_card_from_base($balance, $card_rate);
                         }
                     }
 
@@ -419,8 +433,8 @@ function submit_order($type) {
                         // update old balance in array
                         $applied_gift_cards[$key]['old_balance'] = $balance;
                         
-                        // update total gift card balance
-                        $gift_card_balance = $gift_card_balance + $balance;
+                        // update total gift card balance, in the order's currency
+                        $gift_card_balance = $gift_card_balance + pg_order_card_from_base($balance, $card_rate);
                     }
                 }
             }

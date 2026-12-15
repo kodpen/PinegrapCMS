@@ -212,7 +212,14 @@ function pg_sw_list_checkout_gift_cards($order_id, $discount)
     $order_id = (int)$order_id;
     if ($order_id <= 0) return array();
     $rows = db_items("SELECT id, code, old_balance, givex FROM applied_gift_cards WHERE order_id = '" . $order_id . "' ORDER BY id ASC");
-    $out = pg_sw_list_checkout_redeem(is_array($rows) ? $rows : array(), $discount);
+    $rows = is_array($rows) ? $rows : array();
+    // A balance is kept in the base currency: the list shows it in the
+    // order's, at the order's rate, as the totals count it.
+    $rate = pg_order_card_rate_for($order_id);
+    foreach ($rows as $i => $r) {
+        $rows[$i]['old_balance'] = pg_order_card_from_base($r['old_balance'], $rate);
+    }
+    $out = pg_sw_list_checkout_redeem($rows, $discount);
     // A customer's store credit is named as such, not by a code they never saw.
     $credit_ids = pg_credit_applied_ids($order_id);
     foreach ($out as $i => $g) {

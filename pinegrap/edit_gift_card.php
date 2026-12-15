@@ -257,7 +257,7 @@ if (!$_POST) {
             orders.order_number,
             applied_gift_cards.amount,
             applied_gift_cards.new_balance,
-            orders.order_date
+            orders.order_date" . pg_order_card_rate_select_sql() . "
         FROM applied_gift_cards
         LEFT JOIN orders ON applied_gift_cards.order_id = orders.id
         WHERE
@@ -275,7 +275,7 @@ if (!$_POST) {
             $output_redemption_history_rows .=
                 '<tr>
                     <td class="align-middle"><a href="view_order.php?id=' . (int) $redemption['order_id'] . '&amp;send_to=' . h(urlencode($request_uri)) . '">' . h($redemption['order_number']) . '</a></td>
-                    <td class="align-middle text-end">' . pg_format_money($redemption['amount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
+                    <td class="align-middle text-end">' . pg_format_money(pg_order_card_amount_in_base($redemption['amount'], $redemption) / 100, BASE_CURRENCY_SYMBOL) . '</td>
                     <td class="align-middle text-end">' . pg_format_money($redemption['new_balance'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                     <td class="align-middle">' . get_relative_time(array('timestamp' => $redemption['order_date'])) . '</td>
                 </tr>';

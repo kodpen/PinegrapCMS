@@ -898,12 +898,17 @@ function pg_order_gift_card_use_lock(array $applied_gift_cards)
  * The "Use my store credit" box for an order, after pg_credit_checkout_sync():
  * show (a customer with credit who may spend it here), checked, balance.
  *
+ * The balance is kept in the base currency and shown in the order's, at
+ * the order's rate (pg_order_card_from_base()).
+ *
  * @param int $order_id
- * @param int $balance  what pg_credit_checkout_sync() returned
- * @return array  show, checked, balance (minor units)
+ * @param int $balance  what pg_credit_checkout_sync() returned, base minor units
+ * @return array  show, checked, balance (minor units of the order's currency)
  */
 function pg_credit_checkout_box($order_id, $balance)
 {
+    $balance = pg_order_card_from_base($balance, pg_order_card_rate_for($order_id));
+
     return array(
         'show'    => ((int) $balance > 0),
         'checked' => pg_credit_checkout_wanted($order_id, pg_credit_checkout_off_order()),

@@ -284,6 +284,7 @@
     "Gift card: {var:1}. Attempted redemption amount: {var:2}.": "Hediye kartı: {var:1}. Denenen kullanım tutarı: {var:2}.",
     "Gift cards": "Hediye kartları",
     "Gift cards and store credit": "Hediye kartları ve mağaza kredisi",
+    "Gift cards and store credit cannot pay this order, because the exchange rate of its currency is not known. They have been removed from your order.": "Hediye kartları ve mağaza kredisi bu siparişi ödeyemez, çünkü siparişin para biriminin kuru bilinmiyor. Siparişinizden kaldırıldılar.",
     "Gift cards applied to the order": "Siparişe uygulanan hediye kartları",
     "Gift cards are accepted": "Hediye kartları kabul ediliyor",
     "Gift cards are applied": "Hediye kartları uygulandı",

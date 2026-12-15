@@ -2435,6 +2435,7 @@ function get_express_order_content($properties) {
                     WHERE order_id = ?
                     ORDER BY id ASC";
                 $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
+                $card_rate = pg_order_card_rate_for((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
                 $applied_gift_cards = array();
                 
@@ -2442,6 +2443,9 @@ function get_express_order_content($properties) {
 
                 // loop through applied gift cards in order to add them to array
                 while ($row = mysqli_fetch_assoc($result)) {
+                    // A balance is kept in the base currency: shown and counted in the
+                    // order's, at the order's rate.
+                    $row['old_balance'] = pg_order_card_from_base($row['old_balance'], $card_rate);
                     $applied_gift_cards[] = $row;
                     
                     $total_gift_card_balance = $total_gift_card_balance + ($row['old_balance'] / 100);
@@ -5219,11 +5223,15 @@ function get_express_order_content($properties) {
                     WHERE order_id = ?
                     ORDER BY id ASC";
                 $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
+                $card_rate = pg_order_card_rate_for((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
                 
                 $total_gift_card_balance = 0;
 
                 // loop through applied gift cards in order to add them to array
                 while ($row = mysqli_fetch_assoc($result)) {
+                    // A balance is kept in the base currency: shown and counted in the
+                    // order's, at the order's rate.
+                    $row['old_balance'] = pg_order_card_from_base(round($row['old_balance'] * 100), $card_rate) / 100;
                     $applied_gift_cards[] = $row;
                     
                     $total_gift_card_balance += $row['old_balance'];

@@ -4441,6 +4441,12 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
     $current_redemption_amount = 0;
 
+    // A card's balance is in the base currency, the order's amounts in the
+    // order's: each card pays at the order's rate (pg_order_card_take()) and
+    // gives up the base amount that part is worth. Without a known rate the
+    // submit refused the cards already; here they would pay nothing.
+    $card_rate = pg_order_card_rate_for($order_id);
+
     // Errors are rare (the balances were checked earlier in the checkout),
     // but a network failure or a concurrent order is possible.
     $gift_card_errors = array();
@@ -4454,12 +4460,10 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
         $remaining_redemption_amount = $required_amount - $current_redemption_amount;
 
-        // The whole balance, or only what is still to redeem.
-        if ($applied_gift_card['old_balance'] <= $remaining_redemption_amount) {
-            $amount = $applied_gift_card['old_balance'];
-        } else {
-            $amount = $remaining_redemption_amount;
-        }
+        // The whole balance, or only what is still to redeem: $amount in the
+        // order's currency, $take['base'] off the card's base balance.
+        $take = pg_order_card_take($remaining_redemption_amount, $applied_gift_card['old_balance'], $card_rate);
+        $amount = $take['order'];
 
         // A gift card of this system.
         if ($applied_gift_card['givex'] == 0) {
@@ -4477,6 +4481,7 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
             // the whole card lost what it still held.
             $redeemed = false;
             $wanted = $amount;
+            $taken = 0;
 
             for ($attempt = 0; ($gift_card['id'] != '') && ($attempt < 3); $attempt++) {
                 if ($attempt > 0) {
@@ -4487,11 +4492,13 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
                     }
                 }
 
-                $amount = pg_order_gift_card_redeem_take($wanted, $gift_card['balance']);
+                $taken = pg_order_gift_card_redeem_take($take['base'], $gift_card['balance']);
+                $amount = pg_order_card_given($take, $taken, $card_rate);
 
                 // A zero amount changes no row and is still redeemed.
-                if ($amount <= 0) {
+                if ($taken <= 0) {
                     $redeemed = ($wanted <= 0);
+                    $amount = 0;
                     break;
                 }
 
@@ -4502,7 +4509,7 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
                         last_modified_user_id = ?,
                         last_modified_timestamp = UNIX_TIMESTAMP()
                     WHERE (id = ?) AND (balance = ?)",
-                    array($amount, (string) $actor, (string) $gift_card['id'], (int) round((float) $gift_card['balance']))) or output_error('Query failed.');
+                    array($taken, (string) $actor, (string) $gift_card['id'], (int) round((float) $gift_card['balance']))) or output_error('Query failed.');
 
                 if (mysqli_affected_rows(db::$con) === 1) {
                     $redeemed = true;
@@ -4541,13 +4548,13 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
                 // A customer's store credit announces what the order took.
                 if (((int) ($gift_card['user_id'] ?? 0) > 0) && ($amount > 0)) {
-                    pg_credit_announce('credit.used', (int) $gift_card['id'], array('order_id' => (int) $order_id, 'amount_used' => (int) round($amount)));
+                    pg_credit_announce('credit.used', (int) $gift_card['id'], array('order_id' => (int) $order_id, 'amount_used' => (int) $taken));
                 }
             }
 
         // A Givex gift card: the service takes the amount.
         } else {
-            $result = send_givex_request('redemption', $applied_gift_card['code'], $amount / 100);
+            $result = send_givex_request('redemption', $applied_gift_card['code'], $take['base'] / 100);
 
             if ((isset($result['curl_errno']) == TRUE) || (isset($result['error_message']) == TRUE)) {
                 if (isset($result['curl_errno']) == TRUE) {
@@ -4572,7 +4579,7 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
             } else {
                 // Givex took the amount; a new balance its reply did not give is what the card had left.
-                $new_balance = isset($result['balance']) ? pg_givex_minor_units($result['balance']) : $applied_gift_card['old_balance'] - $amount;
+                $new_balance = isset($result['balance']) ? pg_givex_minor_units($result['balance']) : $applied_gift_card['old_balance'] - $take['base'];
 
                 db_q(
                     "UPDATE applied_gift_cards

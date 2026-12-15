@@ -14,7 +14,7 @@ module: markets, markets_site, market_cart, order_currency
 - Architect (2026-11-27): no stored total is rewritten; an order without a charged currency is in base. Sums read base through `pg_order_base_sql()`, screens print through `pg_order_money()`.
 - Architect (2026-11-27): the market is chosen by the visitor's country, the visitor may change it in a country list, and it decides the currency: the currency picker is hidden on a site with markets.
 - Architect (2026-11-27): a price in a market is its fixed price for the product, else the base price at the day's rate rounded by the market's rule. Shipping rates, offer amounts and minimum orders are converted at the cart's rate, never rounded by the rule.
-- Architect (2026-11-27): gift cards, store credit and account prices stay in base and are spent at the order's rate.
+- Architect (2026-11-27): gift cards, store credit and account prices stay in base and are spent at the order's rate. Built for gift cards and store credit, spending and refunds as credit: `market-gift-card-credit.md`.
 - Architect (2026-11-27): drivers charge the order's currency in the order Stripe, PayPal, PayTR, iyzico; iyzico's protected currency gives way to the order's own; a legacy gateway is not offered to a market's order.
 - An amount charged is never worked out again from today's rate.
 
@@ -29,7 +29,7 @@ module: markets, markets_site, market_cart, order_currency
 - The census of the code before markets: git history of `plans/markets-price-lists-census*.md`.
 
 ## What is not built yet?
-- Gift cards and store credit are not yet spent at the order's rate: a base balance is taken as units of the cart's currency; On Account compares with base limits (`market-cart.md`).
+- On Account compares with base limits (`market-cart.md`).
 - Printed catalog prices do not show a market's fixed price, only the converted one; the cart charges the fixed one (`market-prices.md`).
 - Product prices inside a cart page outside its lines (upsell, quick-add) are base figures printed in the cart's currency.
 - A marketplace is sent the base price converted (`marketplace-ebay.md`), not a market's price.
