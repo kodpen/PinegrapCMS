@@ -6,7 +6,7 @@
  * includes/erp/aging.php): an invoice whose status already reads paid because
  * of a settlement dated after the as-of date (a cheque receipt keeps the date
  * written on it) was still owed on that date, so the scan keeps it and the
- * sums decide.
+ * sums decide. A return dated after the as-of date counts the same way.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,7 +27,7 @@ function test_erp_aging_where_keeps_invoice_paid_by_a_later_settlement()
 
 	pg_assert_contains("i.doc_type = 'invoice' AND i.status NOT IN ('draft', 'cancelled') AND i.issue_date <= '2026-12-15'", $sql, 'issued invoices up to the date');
 	pg_assert_contains("i.direction = 'sales'", $sql, 'direction');
-	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '2026-12-15'))", $sql, 'paid only by a settlement dated later still scanned');
+	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '2026-12-15')", $sql, 'paid only by a settlement dated later still scanned');
 }
 
 // A future as-of date narrows the same way.
@@ -47,4 +47,13 @@ function test_erp_aging_where_past_date_has_no_status_narrowing()
 
 	pg_assert_same(false, strpos($sql, "i.status IN ('issued', 'partially_paid')"), 'no status narrowing');
 	pg_assert_contains("i.direction = 'purchase'", $sql, 'direction');
+}
+
+// A return dated after the as-of date counts in the status (paid once money
+// and returns cover the total) but not in the as-of sums: still scanned.
+function test_erp_aging_where_keeps_invoice_paid_by_a_later_return()
+{
+	$sql = erp_aging_where_sql('sales', '2026-12-15', 0, '2026-12-15');
+
+	pg_assert_contains("OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date > '2026-12-15'))", $sql, 'paid only by a return dated later still scanned');
 }

@@ -146,10 +146,11 @@ function erp_aging_bucket($days)
  * Issued invoices up to the as-of date, of one direction and account when
  * given. Asked for a date that is not in the past, the scan is narrowed to
  * what can still be open: an invoice whose status is open, or one whose
- * status reads paid only because of a settlement dated after the as-of date
- * (a cheque receipt keeps the date written on it, and the status counts every
- * settlement whatever its date). For an earlier date a paid invoice may still
- * have been open, so nothing is narrowed and the sums decide.
+ * status reads paid only because of a settlement or a return dated after the
+ * as-of date (a cheque receipt keeps the date written on it, a return takes
+ * the date typed on it, and the status counts every settlement and return
+ * whatever its date). For an earlier date a paid invoice may still have been
+ * open, so nothing is narrowed and the sums decide.
  *
  * @param string   $direction   'sales', 'purchase' or '' for both
  * @param string   $as_of       Y-m-d, already checked by erp_aging_as_of()
@@ -174,7 +175,9 @@ function erp_aging_where_sql($direction, $as_of, $account_id = 0, $today = null)
     }
     if ($as_of >= $today) {
         $where .= " AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s"
-            . " WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($as_of) . "'))";
+            . " WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($as_of) . "')"
+            . " OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return'"
+            . " AND r.status <> 'cancelled' AND r.issue_date > '" . escape($as_of) . "'))";
     }
 
     return $where;
