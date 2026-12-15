@@ -107,7 +107,7 @@ function test_designer_ai_console_tool_only_for_studio_requests()
 	};
 
 	$studio = array('id' => 1, 'page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => '');
-	$channel = array('id' => 2, 'page_id' => 4, 'message_id' => 9, 'note_id' => 0, 'node_id' => '');
+	$channel = array('id' => 2, 'page_id' => 0, 'message_id' => 9, 'note_id' => 0, 'node_id' => '');
 
 	pg_assert_true(in_array('console_read', $names(pg_design_ai_tools($studio)), true), 'a Studio request reads the Console');
 	pg_assert_false(in_array('console_read', $names(pg_design_ai_tools($channel)), true), 'a channel request does not');
@@ -161,7 +161,7 @@ function test_designer_ai_console_run_call_checks()
 	$waiting = pg_design_ai_wait_start(array('messages' => array()), 'c1', $ok['wait'], 1000);
 	pg_assert_true(isset(pg_design_ai_console_run_call($row, array('line' => '2'), $waiting)['error']), 'one line at a time');
 
-	$channel = designer_ai_console_test_studio(array('message_id' => 9));
+	$channel = designer_ai_console_test_studio(array('page_id' => 0, 'message_id' => 9));
 	pg_assert_true(isset(pg_design_ai_console_tool_run($channel, 'console_run', array('line' => '1'), array())['error']), 'never from a channel request');
 }
 

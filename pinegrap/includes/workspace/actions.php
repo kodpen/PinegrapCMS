@@ -2938,7 +2938,12 @@ function ws_handle_action($action, $request)
             // and carried on by the screen's next call (ws_claude_kick,
             // ws_mcp_agent_kick, ws_ai_kick), so the message is on the screen
             // without waiting for an answer.
-            $asked = ws_message_ask_assistants($viewer, $channel, $result['message_id'], $body);
+            // A person's first naming of an assistant in a channel waits for
+            // their choice whether it may remember their talk there: the
+            // request is held, and a card only they see asks
+            // (assistant_talk_channel.php).
+            $held = function_exists('ws_talk_channel_hold') ? ws_talk_channel_hold($viewer, $channel, $result['message_id'], $body) : array();
+            $asked = ws_message_ask_assistants($viewer, $channel, $result['message_id'], $body, $held);
 
             // A flow its words mention by name in this channel (flow_mention.php).
             if (function_exists('ws_flow_mention_after_send')) {
@@ -2947,7 +2952,8 @@ function ws_handle_action($action, $request)
 
             // Applications it mentions that may not read the channel: a line
             // for the writer alone (ws_message_tell_apps()).
-            return ws_action_ok(array('message_id' => $result['message_id'], 'claude' => $asked['claude'], 'ai' => $asked['ai'] || !empty($asked['models']), 'agent' => $asked['agent'], 'notice' => ws_app_mention_unread_line($result['apps_unread'] ?? array())));
+            return ws_action_ok(array('message_id' => $result['message_id'], 'claude' => $asked['claude'], 'ai' => $asked['ai'] || !empty($asked['models']), 'agent' => $asked['agent'], 'notice' => ws_app_mention_unread_line($result['apps_unread'] ?? array()),
+                'memory_ask' => $held ? ws_talk_memory_cards($held, $channel, $result['message_id']) : array()));
 
         case 'ws_edit':
             $message = ws_message((int) ($request['message_id'] ?? 0));
@@ -4868,6 +4874,25 @@ function ws_handle_action($action, $request)
             $result = ws_talk_action($action, $viewer, $channel, $request);
 
             return $result['ok'] ? ws_action_ok(array_diff_key($result, array('ok' => true))) : ws_action_error($result['error']);
+
+        // Whether an assistant may remember the person's talk in a channel:
+        // the card under their message, and Channel info's group
+        // (assistant_talk_channel.php). Only the viewer's own choices.
+        case 'ws_talk_memory_choose':
+        case 'ws_talk_memory_list':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            if ($action === 'ws_talk_memory_list') {
+                return ws_action_ok(ws_talk_memory_list($viewer, $channel));
+            }
+
+            $result = ws_talk_memory_choose($viewer, $channel, $request);
+
+            return $result['ok'] ? ws_action_ok(array_diff_key($result, array('ok' => true, 'error' => true))) : ws_action_error($result['error']);
 
         case 'ws_channel_clear':
             $channel = ws_action_channel($viewer, $request);

@@ -49,7 +49,7 @@ function test_designer_ai_site_request_is_told_apart()
 	pg_assert_true(pg_design_ai_is_design_request($site), 'still a request from the editor, on the page the person stands on');
 	pg_assert_false(pg_design_ai_is_site_request(array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => '')), 'the whole page');
 	pg_assert_false(pg_design_ai_is_site_request(array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => 'sd_4')), 'an element');
-	pg_assert_false(pg_design_ai_is_site_request(array('page_id' => 4, 'message_id' => 9, 'note_id' => 0, 'node_id' => PG_DESIGN_AI_SITE)), 'not from a channel');
+	pg_assert_false(pg_design_ai_is_site_request(array('page_id' => 0, 'message_id' => 9, 'note_id' => 0, 'node_id' => PG_DESIGN_AI_SITE)), 'not from a channel');
 }
 
 function test_designer_ai_site_limits_are_the_plans()

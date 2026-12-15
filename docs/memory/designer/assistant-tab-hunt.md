@@ -22,7 +22,7 @@ description: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place
 - Every pending proposal of the set for that page goes on the canvas, oldest first, each by Apply in turn (`PgDesignerAIList.here()`); before, only the last one did (#15289). A card's button row wraps in a narrow column (`.sd-ai-prop-btns`, #15297).
 
 ## What read clean?
-- The start (rows, More under 300 px, the recipes link and its six rows, "Build the site from a description" and its question), the unsaved page's note, Show earlier (the reader's place, the row going), New conversation and its divider, the Context row and the ring, Stop and the stopped card's Go on / Start again, at 1,440 and 390 px, light and dark.
+- The start (rows, More under 300 px, the recipes link and its six rows, "Build the site from a description" and its question), the unsaved page's note, Show earlier (the reader's place, the row going), New conversation with its mark and Previous conversation, the folded rows of lines asked elsewhere, the Context row and the ring, Stop and the stopped card's Go on / Start again, at 1,440 and 390 px, light and dark.
 
 ## What was left?
 - Not read: `designer_ai_check.js` (the browser check), a set's cards (Apply all), the picture card's drawing in the browser.

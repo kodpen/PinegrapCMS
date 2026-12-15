@@ -4239,6 +4239,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         } else {
             $parts[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more));
             $parts[] = '';
+
+            // The asker's own talk is named, never told, and only after they
+            // chose "Remember" here (assistant_talk_channel.php).
+            if (function_exists('ws_talk_channel_told_parts')) {
+                $parts = array_merge($parts, ws_talk_channel_told_parts($asker, $row, $claude));
+            }
         }
 
         // A discussion (threads.php) talks over one message of a channel:
@@ -4568,6 +4574,12 @@ function ws_ai_tools($row)
             'text' => array('type' => 'string', 'description' => 'One or two plain sentences in the language of the request on what the proposal changes, as the person will see it. No code, HTML, CSS, element ids or tool calls: the change itself is shown next to it.'),
         ), array('text'));
 
+        // Asked in the person's talk: its earlier lines are read with
+        // read_talk, as the brief says (assistant_talk_told.php).
+        if (((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
+            $tools[] = ws_talk_read_tool($tool);
+        }
+
         return array_merge($tools, pg_design_ai_tools($row));
     }
 
@@ -4591,6 +4603,12 @@ function ws_ai_tools($row)
         $tools[] = $tool('read_channel', $task ? 'Read more of the task\'s channel: its summary, decisions, latest messages and open tasks.' : 'Read more of the channel the request came from: its summary, decisions, latest messages and open tasks.', array(
             'limit' => array('type' => 'integer', 'description' => 'How many of the latest messages, 1 to 100.'),
         ), array());
+    }
+
+    // A channel request whose asker chose "Remember" there may read the
+    // asker's own talk too (assistant_talk_channel.php).
+    if (!$talk && !$note && !$task && function_exists('ws_talk_channel_read') && (ws_talk_channel_read($row)[1] === '')) {
+        $tools[] = ws_talk_read_tool($tool);
     }
 
     $tools[] = $tool('read_task', 'Read a task: its details, the people on it and its notes.', array(

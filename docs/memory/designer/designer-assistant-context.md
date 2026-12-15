@@ -5,7 +5,7 @@ description: The Studio Assistant tab's Context row (four kinds, Compress, the f
 
 ## What does the Context row show?
 - The tab's first row: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation, Pages read, Recipes, Tools, "Compressed by itself at 90%", "Compress" and "New conversation" (`drawContext()`, `designer_ai.js`). Board D1 of `studio-assistant-drawing.md`.
-- It shows the page's newest request (`state.requests[0]`); with none, 0 %.
+- Conversation is the talk's told tokens (`ws_talk_context()`) against the window; the other kinds the newest card's, none if asked before the last New conversation (`listContext()`).
 
 ## Where do the figures come from?
 - `pg_design_ai_context_step()` (`includes/designer_ai_context.php`) runs in `ws_ai_save()` each time Pinegrap AI's conversation is kept: it measures `ai_state.messages` by kind and writes `context` (kinds in tokens, window, summarised) into the request's work file (`designer-assistant-work-list.md`). No table or column.
@@ -15,7 +15,7 @@ description: The Studio Assistant tab's Context row (four kinds, Compress, the f
 
 ## How does the fold work?
 - At 90 % of the window, or after Compress, `pg_design_ai_context_fold()` keeps the system prompt, the brief and the newest 2 rounds, and puts the work's list in one data block for the folded rounds. The card then shows "Older steps were summarised" over its list.
-- Compress (`ai_compress`, the asker, Pinegrap AI only): a running request is folded at its next save; a stopped one keeps the last 6 entries of its transcript for "Go on".
+- Compress (`ai_compress`): the newest card's fold (Pinegrap AI, the asker: a running request at its next save, a stopped one keeps its last 6 transcript entries for "Go on") and the talk's mark (`ws_talk_compress()`).
 - `ai_compress` stands in the panel's list of assistant subs (`includes/panel/designer.php`) and the page cache's clean list; SA3 left it out of both, so Compress never reached the server (fixed by #14966).
 
 ## What does the ring show?

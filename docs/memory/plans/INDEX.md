@@ -105,6 +105,7 @@
 - panel-ask-assistant.md: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen; steps PA1-PA6; PA6 not to be started: plan assistant-talk's AT13 closes it
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - prototype-speed.md: Plan (owner 2026-12-15): the Page Design Studio's Prototype view made fast on a design of many pages; measured first, then the cuts the figures point at; the steps
+- release-signing-keys-second-signature.md: Plan release-signing-keys, draft not to be started: a second, post-quantum release signature (SLH-DSA, checked in plain PHP) beside the curve; what PHP can verify, sizes, draft steps RK4-RK5
 - release-signing-keys.md: Plan draft, not to be started (2026-12-15, the architect develops it): release keys kp-2026a and kp-2026b are ECDSA P-256; the software's side of a stronger signature; draft steps RK1-RK3
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
