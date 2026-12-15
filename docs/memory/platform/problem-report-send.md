@@ -15,7 +15,7 @@ module: problem_report_send
 - A new id when first switched on and whenever the choice moves between Anonymous and With domain; Off keeps it (`pg_problem_report_state_for_mode()`).
 
 ## When is it sent?
-- `pg_problem_report_daily()` in `job.php`, after the CA store probe: a tick reads the file and goes on only when `next_try` and `hold_until` are past, then reads the choice. `next_try` is written before the call, so two runs in one minute send once.
+- `pg_problem_report_daily()` in `job.php`, after the CA store probe: a tick reads the file and goes on only when `next_try` and `hold_until` are past, then reads the choice. `next_try` is written before the call, so two runs in one minute send once. A state file that cannot be written (the id or `next_try`) sends nothing: result `no_state`, Send now says "Nothing was sent: data/problem_report.json cannot be written."; before, every tick sent again under a new id.
 - Send now (`data-pg-tool="problem_report_send"`, panel action in `includes/panel/system.php`, roles 0-2, token) sends at once unless a 429 wait holds; the pane is redrawn with its Last sent line, as the Tools buttons do.
 - Never in a visitor's request; an error never reaches a page.
 
