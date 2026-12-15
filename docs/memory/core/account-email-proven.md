@@ -21,5 +21,8 @@ module: signin, auth
 - A real time already: ties as before, nothing changes.
 - Without the column (upgrade not run): a member is treated as 0 and nothing is written.
 
+## What else reads it?
+- An order's auto-registration links a guest order to the account with the billing e-mail only when the value is above 0; otherwise the order stays a guest order (`commerce/order-completion-account.md`).
+
 ## What does the person see?
 - When a password was removed, `pg_signin_address_tie_notice()` (called in `signin.php` before the second step, so it survives it) leaves one notice on the `my_account` messages and lands on the My Account page instead of `send_to` (unchanged when the site has no such page). The notice points to the forgotten password e-mail for a new password (owner, `workflow/decisions-made-schema-68.md`).

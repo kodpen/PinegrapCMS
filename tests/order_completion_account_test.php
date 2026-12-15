@@ -45,6 +45,33 @@ function test_order_auto_register_action()
 	pg_assert_same('', pg_order_auto_register_action('', 0, false), 'no address');
 }
 
+// An existing account takes the order only when its address is proven
+// (user_email_verified_at above 0); otherwise the order stays a guest order
+// and no account is opened. Without the column every account takes it.
+function test_order_auto_register_action_proven_address()
+{
+	pg_assert_same('existing', pg_order_auto_register_action('c@example.com', 17, false, 1), 'counted at the upgrade');
+	pg_assert_same('existing', pg_order_auto_register_action('c@example.com', 17, false, 1765000000), 'proven at a time');
+	pg_assert_same('unproven', pg_order_auto_register_action('c@example.com', 17, false, 0), 'not proven');
+	pg_assert_same('unproven', pg_order_auto_register_action('c@example.com', 17, true, 0), 'not proven, address blocked since');
+	pg_assert_same('existing', pg_order_auto_register_action('c@example.com', 17, false, null), 'no column');
+	pg_assert_same('new', pg_order_auto_register_action('c@example.com', 0, false, null), 'no account, no column');
+	pg_assert_same('new', pg_order_auto_register_action('c@example.com', 0, false, 0), 'no account');
+	pg_assert_same('blocked', pg_order_auto_register_action('c@example.com', 0, true, 0), 'blocked address');
+	pg_assert_same('', pg_order_auto_register_action('', 0, false, 0), 'no address');
+}
+
+// The lookup reads the proof only when the column is there, and an account
+// whose address is not proven returns before any account is created.
+function test_order_auto_register_reads_the_proof()
+{
+	$body = order_completion_account_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_auto_register');
+
+	pg_assert_contains('pg_user_email_verified_at_column()', $body, 'the column is probed');
+	pg_assert_contains('user_email_verified_at', $body, 'the proof is read');
+	pg_assert_true(strpos($body, "if (\$action !== 'new') {") < strpos($body, 'create_member_user('), 'any other action returns before an account is created');
+}
+
 // The shared function opens an account only after finding none, and never
 // signs anyone in or sets a cookie.
 function test_order_auto_register_is_session_free()

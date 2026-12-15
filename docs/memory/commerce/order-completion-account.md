@@ -5,8 +5,16 @@ module: order_completion
 ---
 
 ## What does it do?
-- `pg_order_auto_register($email, $contact_id)` in `includes/fn/order_completion.php`: the account whose `user_email` is the billing e-mail (`existing`: the order is linked, nothing is created), else a new one without a password (algo 3) with a set password link issued and its contact in the registration contact group (`new`). A blocked address gets none and a log line; the order still goes through. Returns type, user id, username, and `account` (`email_address`, `user_id`) for the receipt.
-- What it does is `pg_order_auto_register_action()` (pure): `existing`, `blocked`, `new` or `''` (no address).
+- `pg_order_auto_register($email, $contact_id)` in `includes/fn/order_completion.php`: the account whose `user_email` is the billing e-mail when its address is proven (`existing`: the order is linked, nothing is created), else a new one without a password (algo 3) with a set password link issued and its contact in the registration contact group (`new`).
+- A blocked address gets none and a log line; the order still goes through. Returns type, user id, username, and `account` (`email_address`, `user_id`) for the receipt.
+- What it does is `pg_order_auto_register_action($email, $found_user_id, $blocked, $verified_at)` (pure): `existing`, `unproven`, `blocked`, `new` or `''` (no address).
+
+## Which existing account takes the order?
+- Owner (2026-12-14, `workflow/decisions-made-product-232.md`): only one whose address is proven, `user.user_email_verified_at` above 0 (`core/account-email-proven.md`). Accounts counted at the upgrade hold 1, so their orders keep joining and appear in the account's order history.
+- Value 0 (`unproven`): the order stays a guest order. No user id is set on it, no account is opened, changed or signed in, the receipt names no account, and the checkout or the payment message completes it as usual.
+- Without the column (upgrade not run): `$verified_at` is null and every account with the address takes the order, as before.
+- Guest orders are not moved to the account when its address is proven later; that is not decided (`workflow/decisions-made-schema-68.md`).
+- Tests: `tests/order_completion_account_test.php`.
 - Session-free: no sign-in, no device cookie, no `$_SESSION` (`tests/order_completion_account_test.php`).
 
 ## Who calls it?
