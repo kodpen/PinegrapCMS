@@ -4,8 +4,9 @@
  *
  * Tests for the new dashboard's Assistant card
  * (includes/dashboard/v2/cards/ai.php): chip texts and order, where a
- * proposal opens, a change's name, the card when Claude is not connected
- * and the chat box's assistants, channels and texts.
+ * proposal opens, a change's name, the card when Claude is not connected,
+ * the field "Ask the assistant" and the talk's newest line under it, and the
+ * channel chat helpers of includes/fn/panel_ask.php while they stay.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,6 +23,8 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_dashboard_v2_ai_cut()
 {
@@ -173,9 +176,9 @@ function test_dashboard_v2_ai_links_read_as_a_verb()
 }
 
 /**
- * Runs the chat's pure helpers (pgDash.aiTalk) in Node and returns what the
- * script prints, or null without Node. The chat module and the card's file
- * are read in bundle order (pg_ask.min.js before pg_dash.min.js).
+ * Runs a script after the card's file in Node and returns what it prints,
+ * or null without Node. The job box's module and the card's file are read
+ * in bundle order (pg_ask.min.js before pg_dash.min.js).
  */
 function dashboard_v2_ai_talk_node($script)
 {
@@ -200,7 +203,7 @@ function dashboard_v2_ai_talk_node($script)
 	file_put_contents($file, "var window = {};\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js') . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js')
-		. "\nvar T = window.pgDash.aiTalk;\n" . $script);
+		. "\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -208,59 +211,6 @@ function dashboard_v2_ai_talk_node($script)
 	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
 
 	return json_decode(implode("\n", $out), true);
-}
-
-function test_dashboard_v2_ai_chat_kept_talk()
-{
-	$result = dashboard_v2_ai_talk_node(<<<'JS'
-var options = [{key: 'claude', channel_id: 3, prefix: '<@app:6> '}, {key: 'ai', channel_id: 3, prefix: '@ai '}];
-var now = 1800000000000;
-var talk = {key: 'ai', channel_id: 3, root: 40, ids: [40, 44], at: now - 1000, sent: now - 1000, ai: true, last: 50, until: 1, waiting: true};
-var packed = T.pack(talk);
-var back = T.unpack(JSON.parse(JSON.stringify(packed)), now, options);
-var rows = [
-  {id: 40, parent_id: 0, mine: true, raw: '@ai first'},
-  {id: 41, parent_id: 0, mine: false},
-  {id: 42, parent_id: 40, mine: false},
-  {id: 43, parent_id: 42, mine: false, deleted: true},
-  {id: 44, parent_id: 40, mine: true},
-  {id: 45, parent_id: 40, mine: true},
-  {id: 46, parent_id: 44, mine: false}
-];
-var chain = T.chain(rows, back.talk.ids);
-process.stdout.write(JSON.stringify({
-  keys: Object.keys(packed).sort(),
-  index: back.index,
-  last: back.talk.last,
-  stale: T.unpack(packed, now + T.keep + 1000, options),
-  gone: T.unpack(packed, now, [options[0]]),
-  moved: T.unpack(packed, now, [{key: 'ai', channel_id: 9}]),
-  junk: [T.unpack(null, now, options), T.unpack({root: 'x'}, now, options), T.unpack({key: 'ai', channel_id: 3, root: 40, ids: 'x', at: now}, now, options)],
-  rootless: T.unpack({key: 'ai', channel_id: 3, root: 40, ids: [44], at: now}, now, options).talk.ids,
-  chain: chain.messages.map(function (m) { return m.id; }),
-  ids: chain.ids,
-  own: [T.ownText('@ai  first\n line', '@ai '), T.ownText('plain', '@ai '), T.ownText(null, '')],
-  lines: T.lines
-}));
-JS
-	);
-
-	if ($result === null) {
-		return;
-	}
-
-	pg_assert_same(array('agent', 'ai', 'at', 'channel_id', 'ids', 'key', 'root', 'sent'), $result['keys'], 'ids and times are kept, never a text or a timer');
-	pg_assert_same(1, $result['index'], 'the talk goes back to its assistant');
-	pg_assert_same(39, $result['last'], 'the reading starts at the root');
-	pg_assert_same(null, $result['stale'], 'a day after its last line the talk is gone');
-	pg_assert_same(null, $result['gone'], 'an assistant no longer askable drops the talk');
-	pg_assert_same(null, $result['moved'], 'another channel drops the talk');
-	pg_assert_same(array(null, null, null), $result['junk'], 'unreadable storage is no talk');
-	pg_assert_same(array(40, 44), $result['rootless'], 'the root is always in the chain');
-	pg_assert_same(array(40, 42, 44, 46), $result['chain'], 'the chain: own lines of it and the answers, nothing else of the channel, no deleted line');
-	pg_assert_same(array(40, 44, 42, 46), $result['ids'], 'answers join the chain');
-	pg_assert_same(array('first line', 'plain', ''), $result['own'], 'the tag comes off the person\'s line');
-	pg_assert_same(5, $result['lines'], 'five lines after a reload');
 }
 
 /**
@@ -271,7 +221,7 @@ function dashboard_v2_ai_parts($overrides = array())
 	return array_merge(array(
 		'chips'        => array(),
 		'questions'    => array(),
-		'chat'         => pg_dashboard_v2_ai_chat(array()),
+		'talk'         => null,
 		'agent_active' => false,
 		'digest'       => null,
 		'job_channel'  => array('id' => 3, 'name' => 'general'),
@@ -279,9 +229,18 @@ function dashboard_v2_ai_parts($overrides = array())
 	), $overrides);
 }
 
-function dashboard_v2_ai_one_option()
+/**
+ * The field "Ask the assistant" asking Pinegrap AI, with the talk's newest
+ * line or none.
+ */
+function dashboard_v2_ai_talk_part($last = null)
 {
-	return pg_dashboard_v2_ai_chat(array(array('key' => 'agent:2', 'name' => 'Architect', 'channel_id' => 9, 'channel' => 'agents', 'prefix' => '<@app:13> ', 'max' => 2000)), 'pg_dash_ai_chat_x');
+	return pg_dashboard_v2_ai_talk_data(array('key' => 'ai', 'name' => 'Pinegrap AI'), $last, 4000);
+}
+
+function dashboard_v2_ai_talk_line($html, $mine = false, $time = '15:24')
+{
+	return array('id' => 9, 'mine' => $mine, 'quiet' => false, 'html' => $html, 'time' => $time, 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Dashboard');
 }
 
 /**
@@ -316,13 +275,13 @@ function test_dashboard_v2_ai_agent_active()
 
 function test_dashboard_v2_ai_off_with_an_assistant()
 {
-	$data = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('chat' => dashboard_v2_ai_one_option(), 'agent_active' => true)));
+	$data = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('talk' => dashboard_v2_ai_talk_part(), 'agent_active' => true)));
 
 	pg_assert_same(false, $data['connected'], 'not connected');
 	pg_assert_same('Claude · not connected', $data['chip']['text'], 'the head chip names Claude');
 	pg_assert_true(!isset($data['title']), 'no pitch title');
 	pg_assert_same('Claude is not connected', $data['notice']['title'], 'one notice');
-	pg_assert_same(1, count($data['chat']['options']), 'the chat is drawn');
+	pg_assert_same('ai', $data['talk']['assistant'], 'the field is drawn');
 	pg_assert_true(!array_key_exists('job', $data) && !array_key_exists('no_job', $data), 'no job box');
 	pg_assert_true(!array_key_exists('digest', $data), 'no digest');
 	pg_assert_true(!array_key_exists('agent', $data), 'an active agent: no agent note');
@@ -337,7 +296,7 @@ function test_dashboard_v2_ai_off_with_nothing()
 		pg_assert_same($pitch[$key], $data[$key], 'the pitch as today: ' . $key);
 	}
 	pg_assert_true(!isset($data['notice']), 'no notice beside the pitch');
-	pg_assert_true(!isset($data['chat']), 'no chat without an option');
+	pg_assert_true(!isset($data['talk']), 'no field without a talk to ask into');
 	pg_assert_same('Workspace agents', $data['agent']['title'], 'then the agent note');
 
 	$agent = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('agent_active' => true)));
@@ -354,7 +313,7 @@ function test_dashboard_v2_ai_off_with_chips()
 	pg_assert_same('Claude is not connected', $asked['notice']['title'], 'a question: the notice');
 	pg_assert_same(1, count($asked['questions']['chips']), 'the question under it');
 	pg_assert_true(!isset($asked['title']), 'no pitch');
-	pg_assert_true(!isset($asked['chat']), 'no chat without an option');
+	pg_assert_true(!isset($asked['talk']), 'no field without a talk to ask into');
 
 	$proposed = pg_dashboard_v2_ai_off_data(false, false, dashboard_v2_ai_parts(array('chips' => $change)));
 	pg_assert_same(1, count($proposed['proposals']['chips']), 'a proposal under the notice');
@@ -363,9 +322,9 @@ function test_dashboard_v2_ai_off_with_chips()
 
 function test_dashboard_v2_ai_on_as_today()
 {
-	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'chat' => dashboard_v2_ai_one_option())));
+	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'talk' => dashboard_v2_ai_talk_part())));
 
-	pg_assert_same(array('connected', 'chip', 'proposals', 'questions', 'digest', 'job', 'no_job', 'chat'), array_keys($data), 'the data as today');
+	pg_assert_same(array('connected', 'chip', 'proposals', 'questions', 'digest', 'job', 'no_job', 'talk'), array_keys($data), 'the data: the field in the chat\'s place');
 	pg_assert_same(true, $data['connected'], 'connected');
 	pg_assert_same('Claude · connected', $data['chip']['text'], 'the chip');
 	pg_assert_true($data['proposals']['none'] !== '', 'nothing waiting is said while Claude is ready');
@@ -406,7 +365,7 @@ function test_dashboard_v2_ai_one_filled_button()
 {
 	foreach (array(true, false) as $settings) {
 		foreach (array(true, false) as $manager) {
-			foreach (array(array(), array('chat' => dashboard_v2_ai_one_option())) as $parts) {
+			foreach (array(array(), array('talk' => dashboard_v2_ai_talk_part())) as $parts) {
 				$data = pg_dashboard_v2_ai_off_data($settings, $manager, dashboard_v2_ai_parts($parts));
 				pg_assert_true(dashboard_v2_ai_main_buttons($data) <= 1, 'at most one filled button');
 			}
@@ -475,7 +434,7 @@ function dashboard_v2_ai_classes($drawn)
 function test_dashboard_v2_ai_rendered_off()
 {
 	$question = pg_dashboard_v2_ai_question_chips(array(array('question' => 'Which one?', 'url' => 'agent_question.php?id=1', 'created_at' => 5)));
-	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('chat' => dashboard_v2_ai_one_option(), 'questions' => $question))));
+	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('talk' => dashboard_v2_ai_talk_part(), 'questions' => $question))));
 
 	if ($drawn === null) {
 		return;
@@ -491,9 +450,9 @@ function test_dashboard_v2_ai_rendered_off()
 	pg_assert_same(-1, $at('pg-dash-ai-off-title'), 'no pitch title');
 	pg_assert_same(-1, $at('pg-dash-ai-job'), 'no job box');
 	pg_assert_same(-1, $at('pg-dash-ai-summary'), 'no summary');
-	pg_assert_true($at('pg-dash-ai-job pg-dash-ai-chat-form') > 0, 'the chat\'s form is drawn');
-	pg_assert_true(($at('pg-dash-ai-notice') < $at('pg-dash-ai-chips')) && ($at('pg-dash-ai-chips') < $at('pg-dash-ai-talk')) && ($at('pg-dash-ai-talk') < $at('pg-dash-ai-agents')), 'notice, question, chat, agent note');
-	pg_assert_same(0, count(array_keys($classes, 'pg-dash-btn pg-dash-btn-main', true)), 'no filled button beside the chat\'s send');
+	pg_assert_true($at('pg-dash-ai-job pg-dash-ai-ask') > 0, 'the field is drawn');
+	pg_assert_true(($at('pg-dash-ai-notice') < $at('pg-dash-ai-chips')) && ($at('pg-dash-ai-chips') < $at('pg-dash-ai-talk')) && ($at('pg-dash-ai-talk') < $at('pg-dash-ai-agents')), 'notice, question, field, agent note');
+	pg_assert_same(0, count(array_keys($classes, 'pg-dash-btn pg-dash-btn-main', true)), 'no filled button beside the field\'s send');
 	pg_assert_same(2, count(array_keys($classes, 'pg-dash-btn-sm', true)), 'the notice\'s and the note\'s buttons are quiet and small');
 }
 
@@ -515,7 +474,7 @@ function test_dashboard_v2_ai_rendered_pitch()
 
 function test_dashboard_v2_ai_rendered_on()
 {
-	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'chat' => dashboard_v2_ai_one_option())));
+	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'talk' => dashboard_v2_ai_talk_part())));
 	$drawn = dashboard_v2_ai_render_node($data);
 
 	if ($drawn === null) {
@@ -523,7 +482,7 @@ function test_dashboard_v2_ai_rendered_on()
 	}
 
 	pg_assert_same(array('pg-dash-card-empty', 'pg-dash-ai-job', 'visually-hidden', 'form-control pg-dash-ai-input', 'btn btn-solid theme-primary pg-dash-ai-send', 'bi bi-arrow-right', 'pg-dash-card-note pg-dash-ai-status', 'pg-dash-ai-talk'),
-		array_slice(dashboard_v2_ai_classes($drawn), 0, 8), 'none waiting in one line without a heading, job box, chat');
+		array_slice(dashboard_v2_ai_classes($drawn), 0, 8), 'none waiting in one line without a heading, job box, the field');
 	pg_assert_true(!in_array('pg-dash-ai-agents', dashboard_v2_ai_classes($drawn), true), 'no note with an active agent');
 }
 
@@ -578,7 +537,7 @@ function test_dashboard_v2_ai_digest_states()
 	pg_assert_same(null, $today['earlier'], 'no yesterday beside today');
 	pg_assert_same('workspace.php?channel=4&message=30', $today['open']['url'], 'Open it: today\'s message');
 	pg_assert_same('/pg/assets/images/pinegrap-ai.svg', $today['avatar'], 'Pinegrap AI\'s picture');
-	pg_assert_true(!isset($today['ask']), 'no chat option: no Ask about it');
+	pg_assert_true(!isset($today['ask']), 'the field does not ask its writer: no Ask about it');
 
 	$early = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('now_hour' => 7, 'yesterday' => dashboard_v2_ai_digest_written(20))));
 	pg_assert_same('Today\'s digest comes at 08:00.', $early['text'], 'before the hour');
@@ -616,12 +575,14 @@ function test_dashboard_v2_ai_digest_states()
 
 function test_dashboard_v2_ai_digest_ask()
 {
-	$option = array('key' => 'ai', 'name' => 'Pinegrap AI', 'channel_id' => 4, 'channel' => 'daily', 'prefix' => '<@app:3> ', 'max' => 1990);
-	$data = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30), 'ask' => $option)));
+	$data = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30), 'ask' => array('key' => 'ai'))));
 	pg_assert_same('Ask about it', $data['ask']['label'], 'the button');
-	pg_assert_same(30, $data['ask']['root'], 'the chat answers under the digest');
 	pg_assert_same('ai', $data['ask']['key'], 'asking its writer');
-	pg_assert_true(strpos($data['ask']['note'], '#daily') !== false, 'the note names the channel');
+	pg_assert_same('About today\'s digest:', $data['ask']['text'], 'the field starts the question with the digest\'s name');
+	pg_assert_same(array('label', 'key', 'text'), array_keys($data['ask']), 'no channel and no note: the question goes into the person\'s talk');
+
+	$early = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('now_hour' => 7, 'yesterday' => dashboard_v2_ai_digest_written(20), 'ask' => array('key' => 'ai'))));
+	pg_assert_same('About yesterday\'s digest:', $early['ask']['text'], 'yesterday\'s lines: yesterday\'s digest');
 }
 
 function test_dashboard_v2_ai_off_with_a_digest()
@@ -640,10 +601,9 @@ function test_dashboard_v2_ai_off_with_a_digest()
 
 function test_dashboard_v2_ai_rendered_digest()
 {
-	$option = array('key' => 'ai', 'name' => 'Pinegrap AI', 'channel_id' => 4, 'channel' => 'daily', 'prefix' => '<@app:3> ', 'max' => 1990);
-	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('now_hour' => 7, 'yesterday' => dashboard_v2_ai_digest_written(20), 'ask' => $option)));
+	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('now_hour' => 7, 'yesterday' => dashboard_v2_ai_digest_written(20), 'ask' => array('key' => 'ai'))));
 	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'digest' => $digest,
-		'chat' => pg_dashboard_v2_ai_chat(array($option), 'pg_dash_ai_chat_x')))));
+		'talk' => dashboard_v2_ai_talk_part()))));
 
 	if ($drawn === null) {
 		return;
@@ -659,4 +619,89 @@ function test_dashboard_v2_ai_rendered_digest()
 	$off = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => false), 'admin' => true)));
 	$classes = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'digest' => $off)))));
 	pg_assert_same(array('pg-dash-ai-digest-off', 'pg-dash-ai-digest-state', 'pg-dash-btn-sm'), array_slice($classes, 0, 3), 'off: the line and Turn it on');
+}
+
+function test_dashboard_v2_ai_talk_data()
+{
+	$none = dashboard_v2_ai_talk_part();
+	pg_assert_same('ai', $none['assistant'], 'the assistant the panel opens on');
+	pg_assert_same('Ask the assistant', $none['label'], 'the field');
+	pg_assert_same(4000, $none['max'], 'the talk\'s line limit');
+	pg_assert_same(null, $none['last'], 'no talk yet: no line');
+	pg_assert_same('', $none['open'], 'and no Open the talk');
+
+	$answer = dashboard_v2_ai_talk_part(dashboard_v2_ai_talk_line('<p>This week has <strong>1,284</strong> visits &amp; 12 orders.</p>'));
+	pg_assert_same('Pinegrap AI · 15:24 · This week has 1,284 visits & 12 orders.', $answer['last'], 'who, when and the words, without markup');
+	pg_assert_same('Open the talk', $answer['open'], 'Open the talk under it');
+
+	$mine = dashboard_v2_ai_talk_part(dashboard_v2_ai_talk_line('<p>How did the week go?</p>', true, 'Yesterday'));
+	pg_assert_same('You · Yesterday · How did the week go?', $mine['last'], 'the person\'s own line, an older time');
+
+	$long = dashboard_v2_ai_talk_part(dashboard_v2_ai_talk_line('<p>' . str_repeat('visits rose ', 20) . '</p>'));
+	$words = explode(' · ', $long['last'], 3)[2];
+	pg_assert_true(mb_strlen($words) <= PG_DASHBOARD_V2_AI_TALK_LINE, 'the words cut to 80 characters');
+	pg_assert_same(80, PG_DASHBOARD_V2_AI_TALK_LINE, 'eighty');
+	pg_assert_same('…', mb_substr($words, -1), 'and says so');
+}
+
+function test_dashboard_v2_ai_talk_plain()
+{
+	pg_assert_same('One two three', pg_dashboard_v2_ai_talk_plain("<p>One</p><ul><li>two</li><li>three</li></ul>"), 'blocks part words');
+	pg_assert_same('a < b "c"', pg_dashboard_v2_ai_talk_plain('a &lt; b &quot;c&quot;'), 'marks read back');
+	pg_assert_same('', pg_dashboard_v2_ai_talk_plain(''), 'nothing');
+}
+
+function test_dashboard_v2_ai_talk_gate()
+{
+	$body = pg_test_function_source('pg_dashboard_v2_ai_talk');
+
+	pg_assert_contains('ws_talk_ready()', $body, 'not before the talk\'s schema step');
+	pg_assert_contains('ws_talk_open_refusal(true, $key, !empty($viewer[\'member\']), ws_user_may_use_assistants((int) $viewer[\'id\']), ws_talk_assistant_on($key))', $body, 'the talk\'s own gate: of the team, May use assistants, switched on');
+	pg_assert_contains('pg_assistant_panel_pick($assistants, \'\')', $body, 'the assistant the column opens on');
+	pg_assert_contains('ws_talk_last_line($viewer, $talk)', $body, 'the newest line read through the talk module');
+
+	$card = pg_test_function_source('pg_dashboard_v2_card_ai');
+	pg_assert_contains("'talk'         => pg_dashboard_v2_ai_talk(\$viewer)", $card, 'the card reads its field with its own load');
+	pg_assert_same(false, strpos($card, 'pg_dashboard_v2_ai_chat'), 'the channel chat is gone from the card');
+}
+
+function test_dashboard_v2_ai_talk_rendered()
+{
+	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true,
+		'talk' => dashboard_v2_ai_talk_part(dashboard_v2_ai_talk_line('<p>This week has 1,284 visits.</p>'))))));
+
+	if ($drawn === null) {
+		return;
+	}
+
+	$classes = dashboard_v2_ai_classes($drawn);
+	$from = array_search('pg-dash-ai-talk', $classes, true);
+	pg_assert_same(array('pg-dash-ai-talk', 'pg-dash-ai-job pg-dash-ai-ask', 'visually-hidden', 'pg-input pg-dash-ai-input', 'pg-icon-button pg-icon-button-fill pg-dash-ai-send', 'bi bi-arrow-up',
+		'pg-dash-ai-last', 'bi bi-chat-left-text', 'pg-dash-ai-last-text', 'pg-dash-ai-open-talk'), array_slice($classes, $from), 'the field, the newest line, Open the talk; the waiting note hidden');
+	pg_assert_same('Pinegrap AI · 15:24 · This week has 1,284 visits.', $drawn[$from + 8][2], 'the line');
+	pg_assert_same('Open the talk', $drawn[$from + 9][2], 'the link');
+
+	$empty = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'talk' => dashboard_v2_ai_talk_part())))));
+	pg_assert_true(in_array('pg-dash-ai-job pg-dash-ai-ask', $empty, true), 'no talk yet: the field');
+	pg_assert_true(!in_array('pg-dash-ai-last', $empty, true) && !in_array('pg-dash-ai-open-talk', $empty, true), 'and neither line nor link');
+
+	$off = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true)))));
+	pg_assert_true(!in_array('pg-dash-ai-talk', $off, true), 'no field where the talk may not be opened');
+}
+
+function test_dashboard_v2_ai_talk_asks_into_the_talk()
+{
+	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js');
+
+	pg_assert_contains('{action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}', $card, 'Send writes into the talk with the place dashboard');
+	pg_assert_contains('openTalk(input, true);', $card, 'then opens the column on it, read again');
+	pg_assert_same(0, preg_match('/pgAskTalk\.mount|ws_sync|setTimeout|setInterval/', $card), 'the card draws no talk of its own and polls nothing');
+
+	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	pg_assert_contains('window.pgAssistantPanel = {', $panel, 'the column opens from another part of the screen');
+
+	pg_assert_same('dashboard', pg_assistant_panel_place('dashboard'), 'the card\'s place');
+	pg_assert_same('panel', pg_assistant_panel_place('studio'), 'any other: the panel');
+	pg_assert_same('panel', pg_assistant_panel_place(null), 'none: the panel');
+	pg_assert_contains("pg_assistant_panel_place(\$request['place'] ?? '')", pg_test_function_source('pg_assistant_talk_send'), 'the send action takes it');
 }
