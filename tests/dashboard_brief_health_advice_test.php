@@ -39,10 +39,10 @@ function test_dashboard_brief_health_advice_links_worst_check()
 		'System health is pulled down by ' . $link . ' first, so I would start there.',
 		'The shortest way back up that score runs through ' . $link . '.',
 	), pg_dashboard_brief_health_advice($checks, 0, false), 'worst check named and linked');
+	pg_assert_contains($link, pg_dashboard_brief_health_advice($checks, 1, false)[0], 'a designer opens the Backup Manager too');
 
-	// The Backup Manager is the administrator's: a designer or a manager is
-	// sent to the next check.
-	foreach (array(1, 2, '2') as $role) {
+	// The Backup Manager is not a manager's: he is sent to the next check.
+	foreach (array(2, '2') as $role) {
 		$advice = pg_dashboard_brief_health_advice($checks, $role, false);
 		pg_assert_true(strpos($advice[0], 'href="settings_maintenance.php#pgset-cron">Scheduled tasks</a>') !== false, 'role ' . $role . ' gets the next check');
 	}

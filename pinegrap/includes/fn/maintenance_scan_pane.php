@@ -384,7 +384,7 @@ function pg_maintenance_scan_way_out($href, $role, $hosted = false, $may_open = 
         return $none;
     }
 
-    // The Backup Manager opens for the Administrator only.
+    // The Backup Manager opens for the Designer and the Administrator.
     if (($file === 'backups.php') && !pg_backup_role_allowed((int) $role)) {
         return $none;
     }

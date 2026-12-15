@@ -82,7 +82,8 @@ function pg_explorer_side_ids($raw, $limit = 25)
 /**
  * The fixed entries above an area's tree, under the gates of the explorer
  * screen that draws the same rows (view_folders.php): Short Links and Shared
- * Folders for role <= 2, Backups for the Administrator, ERP Files where the
+ * Folders for role <= 2, Backups for the Designer and the Administrator, ERP
+ * Files where the
  * ERP section is.
  *
  * @param string $area files or catalog
@@ -113,7 +114,8 @@ function pg_explorer_side_quick($area, $role, $erp)
         $quick[] = array('key' => 'shared', 'label' => 'Shared Folders', 'icon' => 'bi-shield-lock', 'url' => 'view_folders.php?view=shared', 'section' => 'shared');
     }
 
-    // Backups are the Administrator's (pg_backup_role_allowed()).
+    // Backups are the Designer's and the Administrator's
+    // (pg_backup_role_allowed()).
     if (pg_backup_role_allowed($role)) {
         $quick[] = array('key' => 'backups', 'label' => 'Backups', 'icon' => 'bi-database', 'url' => 'view_folders.php?view=backups', 'section' => 'shared');
     }

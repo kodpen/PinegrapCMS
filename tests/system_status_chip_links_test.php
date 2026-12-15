@@ -76,7 +76,7 @@ function test_system_status_chip_gates_the_backup_manager()
 	foreach (array('plain' => $plain, 'with rows' => $rows) as $name => $check) {
 		pg_assert_contains('href="backups.php"', pg_system_status_chips($check, 0), $name . ': an administrator gets the link');
 		pg_assert_contains('href="backups.php"', pg_system_status_chips($check, '0'), $name . ': the role as the database gives it');
-		pg_assert_false(strpos(pg_system_status_chips($check, 1), 'backups.php') !== false, $name . ': a designer does not');
+		pg_assert_contains('href="backups.php"', pg_system_status_chips($check, 1), $name . ': a designer gets the link');
 		pg_assert_false(strpos(pg_system_status_chips($check, 2), 'backups.php') !== false, $name . ': a manager does not');
 	}
 }

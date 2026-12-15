@@ -319,6 +319,103 @@ function pg_ops_alert_recipients($configured, array $fallbacks)
 }
 
 /**
+ * Whether an e-mail address belongs to an account the backup rule allows
+ * (pg_backup_role_allowed()): one of the accounts with that address has an
+ * allowed role. An address without an account is not allowed. Pure.
+ *
+ * @param string $address
+ * @param array  $roles   lower-case address => list of the roles of its accounts
+ * @return bool
+ */
+function pg_ops_alert_address_backup_allowed($address, array $roles)
+{
+    $key = strtolower(trim((string) $address));
+
+    foreach ((array) ($roles[$key] ?? array()) as $role) {
+        if (pg_backup_role_allowed($role)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The e-mails one alert goes out as. A code that links to the Backup Manager
+ * (pg_ops_alert_links_backups()) carries the link only to the addresses the
+ * backup rule allows (pg_ops_alert_address_backup_allowed()); every other
+ * address gets the same alert without the link. Any other code is one e-mail
+ * with its link. A batch with nobody in it is left out. Pure.
+ *
+ * @param array  $recipients   pg_ops_alert_recipients()
+ * @param string $url          the absolute address of the alert's screen
+ * @param bool   $backup_link  pg_ops_alert_links_backups()
+ * @param array  $roles        lower-case address => list of account roles
+ * @return array list of array('to' => array, 'url' => string), '' for no link
+ */
+function pg_ops_alert_email_batches(array $recipients, $url, $backup_link, array $roles)
+{
+    $recipients = array_values($recipients);
+
+    if (!$recipients) {
+        return array();
+    }
+
+    if (!$backup_link) {
+        return array(array('to' => $recipients, 'url' => (string) $url));
+    }
+
+    $allowed = array();
+    $others = array();
+
+    foreach ($recipients as $address) {
+        if (pg_ops_alert_address_backup_allowed($address, $roles)) {
+            $allowed[] = $address;
+        } else {
+            $others[] = $address;
+        }
+    }
+
+    $batches = array();
+
+    if ($allowed) {
+        $batches[] = array('to' => $allowed, 'url' => (string) $url);
+    }
+
+    if ($others) {
+        $batches[] = array('to' => $others, 'url' => '');
+    }
+
+    return $batches;
+}
+
+/**
+ * The roles of the accounts that have one of these e-mail addresses.
+ *
+ * @param array $addresses
+ * @return array lower-case address => list of roles
+ */
+function pg_ops_alert_recipient_roles(array $addresses)
+{
+    $roles = array();
+
+    foreach ($addresses as $address) {
+
+        $rows = db_q("SELECT user_role FROM user WHERE user_email = ?", array((string) $address));
+
+        if (!($rows instanceof \mysqli_result)) {
+            continue;
+        }
+
+        while ($row = mysqli_fetch_assoc($rows)) {
+            $roles[strtolower(trim((string) $address))][] = $row['user_role'];
+        }
+    }
+
+    return $roles;
+}
+
+/**
  * The entries of a typed recipient list that are not e-mail addresses.
  *
  * @param string $configured
@@ -443,6 +540,21 @@ function pg_software_repair_open_to($role, $hosted)
 }
 
 /**
+ * Whether an alert's screen is the Backup Manager (backups.php), which only
+ * the roles of the backup rule open (pg_backup_role_allowed()). Pure but for
+ * the catalogue.
+ *
+ * @param string $code
+ * @return bool
+ */
+function pg_ops_alert_links_backups($code)
+{
+    $codes = pg_ops_alert_codes();
+
+    return isset($codes[(string) $code]) && (($codes[(string) $code]['url'] ?? '') === 'backups.php');
+}
+
+/**
  * The panel address an alert points at for one reader: the catalogue's, but
  * the dashboard instead of a screen that would refuse them.
  *
@@ -464,6 +576,10 @@ function pg_ops_alert_reader_url($code, $role, $hosted = null)
     }
 
     if (($code === 'integrity') && !pg_software_repair_open_to($role, $hosted)) {
+        return 'welcome.php';
+    }
+
+    if (pg_ops_alert_links_backups($code) && !pg_backup_role_allowed($role)) {
         return 'welcome.php';
     }
 
@@ -842,19 +958,33 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
                 ? (string) ORGANIZATION_NAME
                 : (string) HOSTNAME_SETTING;
 
-            try {
-                $result['email'] = (bool) email(array(
-                    'to'                 => $recipients,
-                    'from_name'          => $site,
-                    'from_email_address' => EMAIL_ADDRESS,
-                    'subject'            => lang(array('string' => '{var:1}: {var:2}', 'vars' => array($site, $label))),
-                    'format'             => 'html',
-                    'body'               => pg_ops_alert_email_html($label, $detail, pg_ops_alert_url($code, true)),
-                    'type'               => 'system',
-                    'queue'              => empty($codes[$code]['direct']),
-                ));
-            } catch (\Throwable $e) {
-                $result['email'] = false;
+            // The Backup Manager's link goes only to addresses whose account
+            // the backup rule allows; the rest get the alert without it.
+            $backup_link = pg_ops_alert_links_backups($code);
+            $batches = pg_ops_alert_email_batches(
+                $recipients,
+                pg_ops_alert_url($code, true),
+                $backup_link,
+                $backup_link ? pg_ops_alert_recipient_roles($recipients) : array()
+            );
+
+            foreach ($batches as $batch) {
+                try {
+                    $sent = (bool) email(array(
+                        'to'                 => $batch['to'],
+                        'from_name'          => $site,
+                        'from_email_address' => EMAIL_ADDRESS,
+                        'subject'            => lang(array('string' => '{var:1}: {var:2}', 'vars' => array($site, $label))),
+                        'format'             => 'html',
+                        'body'               => pg_ops_alert_email_html($label, $detail, $batch['url']),
+                        'type'               => 'system',
+                        'queue'              => empty($codes[$code]['direct']),
+                    ));
+                } catch (\Throwable $e) {
+                    $sent = false;
+                }
+
+                $result['email'] = $result['email'] || $sent;
             }
         }
     }
@@ -883,7 +1013,8 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
  *
  * @param string $label
  * @param string $detail plain text
- * @param string $url    absolute panel address
+ * @param string $url    absolute panel address; '' for an e-mail without
+ *                       the link
  * @return string
  */
 function pg_ops_alert_email_html($label, $detail, $url)
@@ -892,8 +1023,8 @@ function pg_ops_alert_email_html($label, $detail, $url)
 
     return '
         <p style="font-size: 16px; font-weight: bold; margin: 0 0 12px 0;">' . h($label) . '</p>' . (($detail !== '') ? '
-        <p style="' . $paragraph . '">' . h($detail) . '</p>' : '') . '
-        <p style="' . $paragraph . '"><a href="' . h($url) . '">' . h(lang('Open it in the panel')) . '</a></p>
+        <p style="' . $paragraph . '">' . h($detail) . '</p>' : '') . (((string) $url !== '') ? '
+        <p style="' . $paragraph . '"><a href="' . h($url) . '">' . h(lang('Open it in the panel')) . '</a></p>' : '') . '
         <p style="font-size: 12px; color: #666666; margin: 18px 0 0 0;">' . h(lang('The same alert is sent at most once a day while the problem lasts. Alerts are set under Site Settings › Updates and maintenance › Operations alerts.')) . '</p>';
 }
 

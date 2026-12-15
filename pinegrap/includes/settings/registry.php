@@ -1731,7 +1731,8 @@ function pg_settings_tool_groups($user)
 
     $groups[] = array('label' => lang('Jobs'), 'icon' => 'bi-tools', 'items' => $tools);
 
-    // Infrastructure: backups (the Administrator's, pg_backup_role_allowed()),
+    // Infrastructure: backups (the Designer's and the Administrator's,
+    // pg_backup_role_allowed()),
     // and Cloudflare while it is connected (Connections › Cloudflare). With
     // neither, the group is not drawn.
     $infrastructure = array();

@@ -65,17 +65,24 @@ if (($explorer_area != 'catalog') && defined('WORKSPACE_ENABLED') && WORKSPACE_E
     }
 }
 
+// The Backups browser (data/backups), for the roles the backup rule lets in
+// (pg_backup_role_allowed()). Without it the Backups rows are not drawn, and
+// every backup handler and the download below refuse the request as well.
+$explorer_backups = pg_backup_role_allowed($user['role']);
+
 // This screen no longer links across to the other area at all -- neither from
 // the sidebar nor from the menu at the top right -- so it no longer has to
 // work out who may go there.  The left menu carries both entries and already
 // draws each of them for the people who may open it.
 
 // Backup download. data/backups sits outside the web root on purpose, so a
-// backup can only leave through a screen that checks who is asking: manager
-// area, valid token, and a path that resolves inside the backup directory.
+// backup can only leave through a screen that checks who is asking: a role
+// that sees backups (pg_backup_validate_access()), a valid token, and a path
+// that resolves inside the backup directory.
 if (isset($_GET['backup_download'])) {
 
-    validate_area_access($user, 'manager');
+    pg_backup_validate_access($user);
+
     validate_token_field();
 
     require_once(dirname(__FILE__) . '/view_folder_and_files_f.php');
@@ -191,7 +198,7 @@ if ($explorer_area == 'catalog') {
         $initial_mode = 'all';
     } elseif (isset($_GET['view']) && ($_GET['view'] == 'shared') && ($user['role'] <= 2)) {
         $initial_mode = 'shared';
-    } elseif (isset($_GET['view']) && ($_GET['view'] == 'backups') && ($user['role'] <= 2)) {
+    } elseif (isset($_GET['view']) && ($_GET['view'] == 'backups') && $explorer_backups) {
         $initial_mode = 'backups';
     } elseif (isset($_GET['view']) && ($_GET['view'] == 'short_links') && ($user['role'] <= 2)) {
         $initial_mode = 'short_links';
@@ -1721,6 +1728,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         <?php if ($user['role'] <= 2) { ?>
                         <li class="area-files"><button type="button" class="menu-item" id="short_links_menu_item"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Links'); ?></button></li>
                         <li class="area-files"><button type="button" class="menu-item" id="shared_menu_item"><span class="bi bi-shield-lock me-3"></span><?php echo lang('Shared Folders'); ?></button></li>
+                        <?php } ?>
+                        <?php if ($explorer_backups) { ?>
                         <li class="area-files"><button type="button" class="menu-item" id="backups_menu_item"><span class="bi bi-database me-3"></span><?php echo lang('Backups'); ?></button></li>
                         <?php } ?>
                         <?php if ($explorer_erp) { ?>
@@ -1862,6 +1871,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             <?php if ($user['role'] <= 2) { ?>
             <div class="tree-section-label area-files" id="shared_section_label"><?php echo lang('Shared Items'); ?></div>
             <div class="tree-row area-files" id="shared_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-shield-lock fg-primary"></span><span class="tree-label"><?php echo lang('Shared Folders'); ?></span></div>
+            <?php } ?>
+            <?php if ($explorer_backups) { ?>
             <div class="tree-row area-files" id="backups_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-database fg-primary"></span><span class="tree-label"><?php echo lang('Backups'); ?></span></div>
             <?php } ?>
 
@@ -2449,6 +2460,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (grouping !== false) { parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, NUM.thousands); }
         return ((value < 0) ? '-' : '') + parts[0] + ((parts.length > 1) ? NUM.decimal + parts[1] : '');
     }
+
+    // Changing what the backup directory holds -- upload, extract, compress,
+    // permissions, rename, duplicate, delete -- is the Administrator's
+    // (pg_backup_change_role_allowed()); a Designer sees, takes and downloads.
+    // The handlers refuse the request for anybody else anyway.
+    var canChangeBackups = <?php echo pg_backup_change_role_allowed($user['role']) ? 'true' : 'false'; ?>;
 
     // Visual pages are added by designers, into a design they choose
     // (pg_designer_target_modal()); the store has none.
@@ -4371,7 +4388,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (insideBackups()) {
             return {
                 folder: false, file: false, page: false, short_link: false, image: false,
-                upload: true,
+                upload: canChangeBackups,
                 backup: ((state.backupPath || '') === '')
             };
         }
@@ -6550,11 +6567,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (insideBackups()) {
             actions.push({ icon: 'bi-download', label: L.download, action: 'backup_download', off: !single || (first.kind === 'folder') });
             actions.push({ icon: 'bi-box-arrow-up-right', label: L.open_folder, action: 'backup_open', off: !single || (first.kind !== 'folder') });
-            actions.push({ icon: 'bi-file-earmark-zip', label: L.compress_and_download, action: 'backup_zip', off: !single || (first.kind !== 'folder') || !state.backupZip });
-            actions.push({ icon: 'bi-trash', label: L.delete, action: 'backup_delete' });
-            actions.push({ icon: 'bi-key', label: L.permissions, action: 'backup_permissions', off: !single });
-            actions.push({ icon: 'bi-input-cursor-text', label: L.rename, action: 'backup_rename', off: !single });
-            actions.push({ icon: 'bi-copy', label: L.duplicate, action: 'backup_copy', off: !single });
+            if (canChangeBackups) {
+                actions.push({ icon: 'bi-file-earmark-zip', label: L.compress_and_download, action: 'backup_zip', off: !single || (first.kind !== 'folder') || !state.backupZip });
+                actions.push({ icon: 'bi-trash', label: L.delete, action: 'backup_delete' });
+                actions.push({ icon: 'bi-key', label: L.permissions, action: 'backup_permissions', off: !single });
+                actions.push({ icon: 'bi-input-cursor-text', label: L.rename, action: 'backup_rename', off: !single });
+                actions.push({ icon: 'bi-copy', label: L.duplicate, action: 'backup_copy', off: !single });
+            }
             return actions;
         }
 
@@ -8736,27 +8755,33 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // Putting a file here is about the folder too, and it works at
             // every level: an archive belongs at the top, a replaced file
             // belongs inside the backup it came from.
-            backupMenu += menuItem('bi-upload', L.upload_file, 'upload_link');
+            if (canChangeBackups) {
+                backupMenu += menuItem('bi-upload', L.upload_file, 'upload_link');
+            }
             backupMenu += menuDivider();
 
             if (item) {
                 if (item.kind === 'folder') {
                     backupMenu += menuItem('bi-box-arrow-up-right', L.open_folder, 'backup_open', multiSelected(selected));
-                    backupMenu += menuItem('bi-file-earmark-zip', L.compress_and_download, 'backup_zip', multiSelected(selected) || !state.backupZip);
+                    if (canChangeBackups) {
+                        backupMenu += menuItem('bi-file-earmark-zip', L.compress_and_download, 'backup_zip', multiSelected(selected) || !state.backupZip);
+                    }
                 } else {
                     backupMenu += menuItem('bi-download', L.download, 'backup_download', multiSelected(selected));
 
-                    if (item.type === 'zip') {
+                    if ((item.type === 'zip') && canChangeBackups) {
                         backupMenu += menuItem('bi-box-arrow-down', L.extract_here, 'backup_extract', multiSelected(selected) || !state.backupZip);
                     }
                 }
 
-                backupMenu += menuDivider();
-                backupMenu += menuItem('bi-key', L.permissions, 'backup_permissions', multiSelected(selected));
-                backupMenu += menuItem('bi-input-cursor-text', L.rename + ' (F2)', 'backup_rename', multiSelected(selected));
-                backupMenu += menuItem('bi-copy', L.duplicate, 'backup_copy', multiSelected(selected));
-                backupMenu += menuDivider();
-                backupMenu += menuItem('bi-trash', L.delete, 'backup_delete', selected.length === 0);
+                if (canChangeBackups) {
+                    backupMenu += menuDivider();
+                    backupMenu += menuItem('bi-key', L.permissions, 'backup_permissions', multiSelected(selected));
+                    backupMenu += menuItem('bi-input-cursor-text', L.rename + ' (F2)', 'backup_rename', multiSelected(selected));
+                    backupMenu += menuItem('bi-copy', L.duplicate, 'backup_copy', multiSelected(selected));
+                    backupMenu += menuDivider();
+                    backupMenu += menuItem('bi-trash', L.delete, 'backup_delete', selected.length === 0);
+                }
             } else {
                 var allBackupsSelected = (state.ordered.length > 0) && (selected.length === state.ordered.length);
 
@@ -9189,6 +9214,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function runMenuAction(action) {
         menuActionAt = Date.now();
+
+        // The backup actions that change the directory, for the Administrator
+        // only; the menus leave them out for anybody else, and so does this.
+        if (!canChangeBackups && (['backup_zip', 'backup_rename', 'backup_copy', 'backup_permissions', 'backup_extract', 'backup_delete'].indexOf(action) !== -1)) { return; }
+
         var source = menuElement.getAttribute('data-target-source');
         var kind = menuElement.getAttribute('data-target-kind');
         var id = menuElement.getAttribute('data-target-id');
@@ -11651,7 +11681,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item && item.erp) { return; }
         if (item && insideBin() && !insideCatalog()) { toast(L.bin_restore_first, false); return; }
         if (item && item.short_link) { beginShortLinkRename(item); return; }
-        if (item && item.backup) { beginBackupRename(item); return; }
+        if (item && item.backup) { if (canChangeBackups) { beginBackupRename(item); } return; }
 
         if (!itemRenamable(item)) { return; }
 
@@ -12743,7 +12773,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     //   null      -- nowhere: the bin, the shared list, the store, the short
     //                links, the pages list
     function fileDropTarget() {
-        if (insideBackups()) { return 'backups'; }
+        if (insideBackups()) { return canChangeBackups ? 'backups' : null; }
         if (insideErp()) { return null; }
         if (insideCatalog() || insideShortLinks() || insideShared() || insideBin()) { return null; }
         if (state.mode === 'all') { return newActions().upload ? 'window' : null; }
@@ -13090,7 +13120,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // Upload a walked drop into the backup directory, one file at a time so
     // a large folder does not have to be held in memory all at once.
     function uploadToBackups(entries) {
-        if (!entries || entries.length === 0) { return; }
+        if (!canChangeBackups || !entries || entries.length === 0) { return; }
 
         var maxBytes = state.caps.upload_max_bytes || 0;
         var uploaded = 0;
@@ -14514,6 +14544,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     if (document.getElementById('shared_quick')) {
         document.getElementById('shared_quick').addEventListener('click', enterShared);
         document.getElementById('shared_menu_item').addEventListener('click', enterShared);
+    }
+
+    // Only drawn for the roles the backup rule allows; the backup handlers
+    // refuse the request for anybody else anyway.
+    if (document.getElementById('backups_quick')) {
         document.getElementById('backups_quick').addEventListener('click', function () { enterBackups(''); });
         document.getElementById('backups_menu_item').addEventListener('click', function () { enterBackups(''); });
     }

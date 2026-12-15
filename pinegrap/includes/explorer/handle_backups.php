@@ -62,7 +62,9 @@ function pg_explorer_backup_entry_segments($entry)
 //
 // Not part of the site's folder tree: these are files on disk with no
 // database records, outside the web root, and nothing here writes to
-// them. Administrator only (pg_backup_role_allowed()), as backups.php.
+// them. The list is for the roles that see backups (pg_backup_role_allowed(),
+// as backups.php); every handler that changes what the directory holds is the
+// Administrator's (pg_backup_change_role_allowed()).
 // The week a weekly automatic backup covers, read from its name
 // (pg_backup_auto_name(): auto_backup_<year>-<month>-<ISO week>, ".zip" on
 // the archive): array('week', 'start', 'end') with the Monday and Sunday as
@@ -291,7 +293,7 @@ function pg_explorer_handle_backups_list($type, $request, $user)
 // for paths inside data/backups, by the Administrator.
 function pg_explorer_handle_backup_chmod($type, $request, $user)
 {
-    if (!pg_backup_role_allowed($user['role'])) {
+    if (!pg_backup_change_role_allowed($user['role'])) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
@@ -356,7 +358,7 @@ function pg_explorer_handle_backup_chmod($type, $request, $user)
 // than inflated into memory.
 function pg_explorer_handle_backup_extract($type, $request, $user)
 {
-    if (!pg_backup_role_allowed($user['role'])) {
+    if (!pg_backup_change_role_allowed($user['role'])) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
@@ -494,7 +496,7 @@ function pg_explorer_handle_backup_extract($type, $request, $user)
 // has to keep whatever it holds, .php layouts included.
 function pg_explorer_handle_backup_upload($type, $request, $user)
 {
-    if (!pg_backup_role_allowed($user['role'])) {
+    if (!pg_backup_change_role_allowed($user['role'])) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
@@ -576,7 +578,7 @@ function pg_explorer_handle_backup_upload($type, $request, $user)
 // place to park a .php file either.
 function pg_explorer_handle_backup_rename_copy_delete($type, $request, $user)
 {
-    if (!pg_backup_role_allowed($user['role'])) {
+    if (!pg_backup_change_role_allowed($user['role'])) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
@@ -661,7 +663,7 @@ function pg_explorer_handle_backup_rename_copy_delete($type, $request, $user)
 // ── Compress a backup folder, ready to download ─────────────────
 function pg_explorer_handle_backup_zip($type, $request, $user)
 {
-    if (!pg_backup_role_allowed($user['role'])) {
+    if (!pg_backup_change_role_allowed($user['role'])) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 

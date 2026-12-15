@@ -13,7 +13,7 @@ module: ops_alerts
 - `order_total` (the code): the bell's badge rows and the ladder columns (`pg_notification_unread_rows()`, `pg_notification_ladder_columns()`) carry it, so the badge counts what the list shows.
 
 ## Where does a bell row open?
-- The catalogue's `url`, the dashboard for a reader the screen would refuse (`integrity`: `pg_ops_alert_reader_url()`).
+- The catalogue's `url`, the dashboard for a reader the screen would refuse (`pg_ops_alert_reader_url()`: `integrity`; `backup_failed` and `backup_stale` by the backup rule, `backups-designer-and-administrator.md`).
 - A sales watch row with a `product_id` opens that product while its row is there; once the product was deleted, the code's screen (`pg_ops_alert_bell_url()`, #11358: before, "Page not found").
 
 ## How does an alert name a failing webhook?

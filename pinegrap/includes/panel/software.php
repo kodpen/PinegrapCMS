@@ -29,15 +29,16 @@ function pg_panel_software_backup($request, $action)
 {
 
     // A backup writes the whole database out to disk and copies every file
-    // beside it. Backups are the Administrator's: the same reach backups.php
-    // asks for at its own door (pg_backup_role_allowed()), with a valid token.
+    // beside it. The Designer and the Administrator take backups: the same
+    // reach backups.php asks for at its own door (pg_backup_validate_access()),
+    // with a valid token.
     // Exempt: an ended session gets the JSON refusal here, before
     // validate_user() could redirect the request to the sign-in page.
     if (!USER_LOGGED_IN) {
         respond(panel_login_refusal());
     }
     $user = validate_user();
-    validate_area_access($user, 'administrator');
+    pg_backup_validate_access($user);
     validate_token();
 
     // This feature can take a long time to run for a large site,

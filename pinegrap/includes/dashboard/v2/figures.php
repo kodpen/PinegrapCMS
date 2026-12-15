@@ -45,8 +45,8 @@ function pg_dashboard_v2_figure_gates()
  *               every run of the site); the card gate flows is that screen's
  *               own gate alone.
  * manager_area: the screens validate_area_access($user, 'manager') lets in.
- * backups:      the Backup Manager's reach, the Administrator only
- *               (pg_backup_role_allowed()).
+ * backups:      the Backup Manager's reach, the Designer and the
+ *               Administrator (pg_backup_role_allowed()).
  * blog_form:    the site has a blog form and the person may open it on the
  *               Add Submitted Form screen (pg_blog_form_allowed()).
  *

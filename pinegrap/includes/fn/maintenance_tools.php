@@ -161,7 +161,7 @@ function pg_maintenance_tools_list($facts, $role)
 
             // The verb belongs to the state: with nothing to do the line
             // still opens its screen, and the word for that is neutral.
-            // The Backup Manager opens for the Administrator only
+            // The Backup Manager opens for the Designer and the Administrator
             // (pg_backup_role_allowed()); anybody else reads the line.
             if (($state === 'ok') || ($state === 'info')) {
                 $label = lang('View');
