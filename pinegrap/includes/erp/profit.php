@@ -374,6 +374,37 @@ function erp_profit_bundle_unit($components, $unit_of)
 }
 
 /**
+ * The cost each line's stock moves recorded, keyed kind:line_id ('sale:12',
+ * 'sales_return:15'). A bundle line has one move per component, added up. A
+ * move of cost 0 was written while its product had no cost yet
+ * (erp_stock_record()): the cost was unknown, not nothing, so a line with
+ * such a move is left out and costed the way a line without a move is. Added
+ * up with the other components, the part without a cost was dropped and the
+ * line's cost understated with no note. Pure.
+ *
+ * @param array $moves  erp_stock_moves rows: line_id, kind, cost_total
+ * @return array  key => kurus, only for lines whose every move has a cost
+ */
+function erp_profit_move_costs($moves)
+{
+    $costs = array();
+    $unknown = array();
+
+    foreach ((array) $moves as $move) {
+        $key = (string) $move['kind'] . ':' . (int) $move['line_id'];
+        $cost = (int) $move['cost_total'];
+
+        if ($cost <= 0) {
+            $unknown[$key] = true;
+        }
+
+        $costs[$key] = ($costs[$key] ?? 0) + $cost;
+    }
+
+    return array_diff_key($costs, $unknown);
+}
+
+/**
  * A margin as the screens write it: the sign in front of the percent sign
  * (-%12,5, not %-12,5), or a dash when there is none.
  *
@@ -459,18 +490,19 @@ function erp_profit_report($from, $to, $options = array())
 
     // What the stock moves recorded, for the lines and for the invoice lines
     // the returns point at; a bundle line has one move per component.
-    $moves = array();
+    $move_rows = array();
     $stock = function_exists('erp_stock_ready') && erp_stock_ready();
 
     if ($stock) {
         foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
             foreach ((array) db_items("SELECT line_id, kind, cost_total FROM erp_stock_moves
                 WHERE kind IN ('sale', 'sales_return') AND line_id IN (" . implode(',', $chunk) . ")") as $move) {
-                $key = (string) $move['kind'] . ':' . (int) $move['line_id'];
-                $moves[$key] = ($moves[$key] ?? 0) + (int) $move['cost_total'];
+                $move_rows[] = $move;
             }
         }
     }
+
+    $moves = erp_profit_move_costs($move_rows);
 
     $parents = array();
     foreach (array_chunk(array_values($parent_ids), 500) as $chunk) {
@@ -540,8 +572,8 @@ function erp_profit_report($from, $to, $options = array())
         if ($product_id > 0) {
             $key = ($return ? 'sales_return:' : 'sale:') . (int) $line['id'];
 
-            // A move of no cost was written while the product had no cost
-            // yet (erp_stock_record()): the cost was unknown, not nothing.
+            // A line with a move of no cost is not in $moves
+            // (erp_profit_move_costs()): its cost was unknown, not nothing.
             if (!empty($moves[$key])) {
                 $cost = $moves[$key];
             } elseif ($return && isset($parent) && !empty($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
