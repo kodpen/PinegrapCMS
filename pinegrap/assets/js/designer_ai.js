@@ -381,7 +381,10 @@
         // fresh list); otherwise a reader keeps their place.
         toEnd: true,
         // "Show earlier" is being asked.
-        earlier: false
+        earlier: false,
+        // The note of a person whose "May use assistants" is off (ai_state's
+        // off_note), '' otherwise.
+        off: ''
     };
 
     var el = {};
@@ -1166,6 +1169,9 @@
             state.agents = resp.agents || [];
             state.problem = resp.page_ok ? '' : (resp.problem || '');
             state.usage = resp.usage || null;
+            // "May use assistants" switched off for the person: the note
+            // stands in place of the writing box.
+            state.off = resp.switched_off ? String(resp.off_note || '') : '';
             state.toEnd = true;
             keepTalk(resp);
 
@@ -1832,6 +1838,7 @@
         drawTarget();
         drawSending();
         drawList();
+        drawOff();
         setBusyDot();
         consoleSync();
         picturesSync();
@@ -2530,8 +2537,30 @@
         });
     }
 
+    // The tab of a person whose "May use assistants" is off: no writing box,
+    // scope, target or Context row; the list holds only the note.
+    function drawOff() {
+        var off = !!state.off;
+
+        if (el.form) {
+            el.form.hidden = off;
+        }
+
+        // Flex boxes: [hidden] alone would not hide them.
+        [el.scope, el.target, el.ctx].forEach(function (part) {
+            if (part && part.style) {
+                part.style.display = off ? 'none' : '';
+            }
+        });
+    }
+
     function drawList() {
         var html = '';
+
+        if (state.off) {
+            el.list.innerHTML = '<div class="sd-ai-note" role="status"><span class="bi bi-slash-circle" aria-hidden="true"></span><span>' + esc(state.off) + '</span></div>';
+            return;
+        }
 
         if (state.loading && !state.loaded) {
             html = '<div class="sd-ai-empty"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span></div>';
@@ -3611,6 +3640,7 @@
                         state.agents = resp.agents || [];
                         state.problem = resp.page_ok ? '' : (resp.problem || '');
                         state.usage = resp.usage || null;
+                        state.off = resp.switched_off ? String(resp.off_note || '') : '';
                         keepTalk(resp);
 
                         if (retireIfUnset()) {

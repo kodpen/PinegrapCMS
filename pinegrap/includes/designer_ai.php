@@ -3589,6 +3589,61 @@ function pg_design_ai_user_may($user)
 }
 
 /**
+ * May this person use the assistants at all: their switch "May use
+ * assistants" (ws_user_may_use_assistants()). Off, the Assistant tab stays
+ * with a note in place of the writing box and lists no earlier line.
+ *
+ * @param array $user a user row or a workspace viewer (with id)
+ * @return bool
+ */
+function pg_design_ai_may_use($user)
+{
+    // The answer lives with the Workspace's gates, which the panel frame
+    // loads without the module.
+    if (!function_exists('ws_user_may_use_assistants')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+    }
+
+    return ws_user_may_use_assistants($user);
+}
+
+/**
+ * The note that stands in place of the tab's writing box while "May use
+ * assistants" is off.
+ *
+ * @return string
+ */
+function pg_design_ai_off_note()
+{
+    if (!function_exists('ws_assistants_off_note')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+    }
+
+    return ws_assistants_off_note();
+}
+
+/**
+ * The tab's state for a person who may not use the assistants: the
+ * assistants and the allowance as for anyone, no talk, line, request or
+ * earlier row, and the note. Pure.
+ *
+ * @param array $state the ai_state answer
+ * @param string $note pg_design_ai_off_note()
+ * @return array
+ */
+function pg_design_ai_state_off($state, $note)
+{
+    return array_merge($state, array(
+        'talk'         => null,
+        'lines'        => array(),
+        'requests'     => array(),
+        'more'         => false,
+        'switched_off' => true,
+        'off_note'     => (string) $note,
+    ));
+}
+
+/**
  * A person by id as pg_design_ai_user_may() reads them: id and role, or
  * null when there is nobody of that id.
  *
@@ -3725,6 +3780,12 @@ function pg_design_ai_ask($user, $args)
 
     if (!pg_design_ai_user_may($user)) {
         return $fail(lang('Only designers can ask an assistant to change a page.'));
+    }
+
+    // "May use assistants" switched off for the person: nothing is asked;
+    // a request already running finishes.
+    if (!pg_design_ai_may_use($user)) {
+        return $fail(pg_design_ai_off_note());
     }
 
     $agent = isset($args['agent']) ? (string) $args['agent'] : '';
@@ -5495,6 +5556,19 @@ function pg_design_ai_panel($sub, $request, $user)
 
     switch ($sub) {
         case 'ai_state':
+            // "May use assistants" switched off: the tab stays, with its note
+            // and without the talk's lines.
+            if (!pg_design_ai_may_use($user)) {
+                return pg_design_ai_state_off(array(
+                    'status'  => 'success',
+                    'ready'   => pg_design_ai_ready(),
+                    'agents'  => array_values(pg_design_ai_agents(false, $user)),
+                    'page_ok' => false,
+                    'problem' => '',
+                    'usage'   => pg_design_ai_usage(),
+                ), pg_design_ai_off_note());
+            }
+
             $page_id = (int) ($request['page_id'] ?? 0);
             $problem = ($page_id > 0) ? pg_design_ai_page_problem($page_id) : '';
             $agents = array_values(pg_design_ai_agents(false, $user));
@@ -5598,6 +5672,10 @@ function pg_design_ai_panel($sub, $request, $user)
         // Compress: the running request's own fold (Pinegrap AI), and the
         // talk's mark, from which older turns are told as lines.
         case 'ai_compress':
+            if (!pg_design_ai_may_use($user)) {
+                return $error(pg_design_ai_off_note());
+            }
+
             $id = (int) ($request['request_id'] ?? 0);
             $agent = (string) ($request['agent'] ?? '');
 
@@ -5627,6 +5705,10 @@ function pg_design_ai_panel($sub, $request, $user)
             $before = (int) ($request['before'] ?? 0);
             $past = !empty($request['past']);
 
+            if (!pg_design_ai_may_use($user)) {
+                return $error(pg_design_ai_off_note());
+            }
+
             if (($before <= 0) && !$past) {
                 return $error(lang('The request was not found.'));
             }
@@ -5638,6 +5720,10 @@ function pg_design_ai_panel($sub, $request, $user)
         // "New conversation": the talk's, wherever it is pressed; the tab
         // reads the talk again.
         case 'ai_new_conversation':
+            if (!pg_design_ai_may_use($user)) {
+                return $error(pg_design_ai_off_note());
+            }
+
             $made = pg_design_ai_tab_act($user, (string) ($request['agent'] ?? ''), 'new');
 
             return $made['ok'] ? array('status' => 'success') : $error($made['error']);

@@ -267,6 +267,11 @@ function pg_user_create($fields, $editor_id)
     $sql_packing_column = pg_user_packing_sql('columns', $fields);
     $sql_packing_value = pg_user_packing_sql('values', $fields);
 
+    // "May use assistants", when the form drew it; else the column's
+    // default, on.
+    $sql_assistants_column = pg_user_permission_assistants_sql('columns', $fields);
+    $sql_assistants_value = pg_user_permission_assistants_sql('values', $fields);
+
     $query =
         "INSERT INTO user (
             user_username,
@@ -293,6 +298,7 @@ function pg_user_create($fields, $editor_id)
             manage_erp_settings,
             $sql_erp_readonly_column
             $sql_packing_column
+            $sql_assistants_column
             $sql_ws_columns
             user_set_offline_payment,
             user_publish_calendar_events,
@@ -326,6 +332,7 @@ function pg_user_create($fields, $editor_id)
             '" . e($fields['manage_erp_settings'] ?? '') . "',
             $sql_erp_readonly_value
             $sql_packing_value
+            $sql_assistants_value
             $sql_ws_values
             '" . escape($fields['set_offline_payment'] ?? '') . "',
             '" . escape($fields['publish_calendar_events'] ?? '') . "',
@@ -505,6 +512,10 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     // the column exists.
     $sql_packing = ((ECOMMERCE == true) ? pg_user_packing_sql('set', $fields) : '');
 
+    // "May use assistants", when the form drew it (any role's form does);
+    // a write that did not draw it keeps the stored value.
+    $sql_assistants = pg_user_permission_assistants_sql('set', $fields);
+
     // Switched off, the account is stamped once (one already disabled keeps
     // its date); switched on, the stamp is cleared.
     $sql_disabled = '';
@@ -545,6 +556,7 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
             $sql_module_rights
             $sql_erp_readonly
             $sql_packing
+            $sql_assistants
             $sql_ws_rights
             $sql_set_page_types
             user_user = '" . (int) $editor['id'] . "',

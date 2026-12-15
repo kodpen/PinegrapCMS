@@ -685,6 +685,8 @@ if (!$_POST) {
             'contact_groups' => $contact_group_count,
             'ad_regions'     => isset($ad_regions_user_can_edit) ? count($ad_regions_user_can_edit) : 0,
         ),
+        // "May use assistants", drawn for every role.
+        'assistants' => pg_user_permission_assistants_value((int) $_GET['id']),
     ));
 
     $output_badge_label_info = '';
@@ -1320,7 +1322,7 @@ if (!$_POST) {
                                 </div>
                             </div>
 
-                            ' . pg_user_form_rights_cards($permission_ui['rows']), '
+                            ' . pg_user_form_rights_cards($permission_ui['rows'], $permission_ui['assistants']), '
                             ' . $output_account_enabled_field . '
                             ' . $output_contact_card . '
                             ' . $output_sign_in_card . '
