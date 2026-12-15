@@ -1197,11 +1197,21 @@ function ws_polls_map($message_ids, $viewer)
         // by its owner (ws_poll_is_asker()).
         $own_question = ws_poll_person_asked($poll, $viewer['id'], ws_message_app_id($poll['message_id']));
         $can_post = ws_can_post_channel($viewer, $channel);
-        $asker = $own_question && $can_post && ws_poll_again_ready();
+        $in_past = ws_poll_in_past($poll);
 
         // Asked of named people, settled by the first answer (agent_question.php).
         $question = ws_agent_question_map_fields($poll, $viewer);
-        $can_vote = ws_poll_vote_state($poll, ws_poll_in_past($poll))['ok'] && ws_can_post_channel($viewer, $channel);
+        $can_vote = ws_poll_vote_state($poll, $in_past)['ok'] && $can_post;
+        $rights = ws_poll_asker_rights(array(
+            'closed'         => $closed,
+            'withdrawn'      => $withdrawn,
+            'in_past'        => $in_past,
+            'agent_question' => !empty($question['agent_question']),
+            'own_question'   => $own_question,
+            'can_post'       => $can_post,
+            'again_ready'    => ws_poll_again_ready(),
+            'closer'         => ws_can_close_poll($viewer, $poll, $channel),
+        ));
 
         $out[(int) $poll['message_id']] = $question + array(
             'id'         => $poll_id,
@@ -1218,14 +1228,14 @@ function ws_polls_map($message_ids, $viewer)
             // Refused past closes_at before anything closes the poll, and in an
             // earlier version of the conversation, as the vote refuses it.
             'can_vote'   => $can_vote && (!$question['agent_question'] || $question['can_answer']),
-            'can_close'  => !$closed && !$withdrawn && !$question['agent_question'] && ws_can_close_poll($viewer, $poll, $channel),
+            'can_close'  => $rights['can_close'],
             // The asker changes it while it is open; the form is filled from these.
-            'can_edit'   => !$closed && !$withdrawn && $own_question && $can_post,
+            'can_edit'   => $rights['can_edit'],
             // Taken back and asked again (poll_again.php).
             'withdrawn'           => $withdrawn,
             'withdrawn_at'        => (int) ($poll['withdrawn_at'] ?? 0),
-            'can_withdraw'        => $asker && !$closed && !$withdrawn,
-            'can_ask_again'       => $asker,
+            'can_withdraw'        => $rights['can_withdraw'],
+            'can_ask_again'       => $rights['can_ask_again'],
             'again_of'            => $links['again_of'],
             'again_of_message'    => $links['again_of_message'],
             'asked_again'         => $links['asked_again'],

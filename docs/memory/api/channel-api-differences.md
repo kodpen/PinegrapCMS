@@ -5,7 +5,7 @@ description: Where a /workspace/ route for a channel or its agents still differs
 
 ## Who may call it?
 - Own words, team devices session only, no tool (key and OAuth refused; the panel lets the person do it): `workspace.messages.update`, `delete`, `hide`, `pin`, `pin_close`, `workspace.scheduled_messages.create` and its changes, `workspace.polls.update`, `withdraw`, `again`, `workspace.messages.file.replace` (`ws_api_own_words_only()`). An agent may still edit or delete its own application's message (`ws_api_agent_own_app()`).
-- Person only (a key gets 403, OAuth passes): `workspace.polls.vote`, `close`, `workspace.channels.notify`, `prefs`, `read`, `workspace.threads.join`, `leave`, `follow`, `workspace.messages.ack`, and the access and destructive writes of `channel-api-not-built.md` (`ws_api_person_only()`).
+- Person only (a key gets 403, OAuth passes): `workspace.polls.vote`, `close`, `workspace.channels.notify`, `prefs`, `read`, `workspace.threads.join`, `follow`, `workspace.messages.ack`, and the access and destructive writes of `channel-api-not-built.md` (`ws_api_person_only()`).
 - A key writes as the application, shown as such; a team devices session writes as the person (`ws_api_writer_app_id()`); the panel always writes as the person.
 
 ## What does a route lack beside the panel?

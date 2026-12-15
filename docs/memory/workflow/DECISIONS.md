@@ -450,6 +450,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-234.md: What did the architect choose inside these?
 - decisions-made-product-234.md: What does the store do with a PayTR payment of an earlier attempt? (owner, 2026-12-15)
 - decisions-made-product-235.md: Which installation id does a feedback carry? (owner, 2026-12-15, agent channel poll message 2371)
+- decisions-made-product-236.md: What else does a provider sign-in remove when it ties an account not yet proven? (owner, 2026-12-15, agent channel poll message 2423)
+- decisions-made-product-236.md: Why?
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - decisions-made-product-24.md: Image editor: new tools and video editing inside it (2026-11-03)
@@ -885,6 +887,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
 - decisions-made-schema-7.md: A redacted Workspace replace hides the earlier version (owner, 2026-11-01, #4783)
+- decisions-made-schema-70.md: Where are the tokens an assistant request read from the provider's cache kept? (owner, 2026-12-15, agent channel poll message 2437)
+- decisions-made-schema-70.md: Why?
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
@@ -2059,6 +2063,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/app-agent-own-application.md: Each application agent needs its own application: the Agents card refuses one another app agent works through, as its key resolves to one agent (#9741)
 - workspace/app-mail-send.md: An application key that sends Workspace e-mail by itself: the stored permission, pg_app_mail_send_verdict(), the gate's answers, the daily count, sent_app_id
 - workspace/approval-agents.md: Agents asked to approve (AE2 #9567, the form and card AE3 #9586): ws_approval_agents, who may be asked, the by-hand bound, the wake and brief, an agent's answer and its checks, where agents show
+- workspace/assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out
 - workspace/automation-flows-bell.md: The panel's bell with the Workspace off (#9288): it shows the inbox lines flows write (a run of one's flow ended or failed, Let people know) and no other Workspace line; Let people know runs again
 - workspace/automation-flows-decisions.md: Automation flows outside the Workspace (owner #8961, M1a): on at every site behind the right only, the one gate, the boxes that need the Workspace, what stays inside it, where each part is
 - workspace/automation-flows-gate.md: The one gate of automation flows, pg_flows_enabled() (#9109): flows run with the Workspace off; what the general job, the site events and the scheduled run do then, and what waits for the Workspace
@@ -2093,6 +2098,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept
 - workspace/direct-messages.md: Direct messages on the server: the channel kind direct (step 11.0.294), who may talk, the pair's row, the read/post/manage gates, the action classes, what never reads one, files and notices
 - workspace/discussion-agents-panel.md: A discussion's people panel lists its agents and "Agents in this discussion" for whoever may change them, with the channel's agents added in one go; ws_channel_member_agent_rows()
+- workspace/discussion-leave-by-application.md: Who may leave a Workspace discussion over the API: an application key as well as a device session, by POST /workspace/threads/{id}/leave or the member route
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
 - workspace/mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan
 - workspace/mail-blocks.md: A mailbox's block list (IB4, IB4b): Block sender under a mail, who may block where, what a blocked mail keeps, the list with Allow again on the Mailboxes card, the 30-day sweep, the schema step

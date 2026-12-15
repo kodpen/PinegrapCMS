@@ -220,6 +220,7 @@
 - decisions-made-product-233.md: Decisions made, product part 233 (2026-12-14): one talk between a person and an assistant, the docked panel, the Studio's memory, New conversation, the Workspace row, a channel's first naming
 - decisions-made-product-234.md: Decisions made, product part 234 (2026-12-14): the assistant's leave for a job, its steps on the Artifact Canvas, who may use assistants, usage by person, the dashboard card, who draws a video
 - decisions-made-product-235.md: Decisions made, product part 235 (2026-12-15): Send feedback carries an installation id of its own, never the problem report's
+- decisions-made-product-236.md: Decisions made, product part 236 (2026-12-15): a provider sign-in that ties a member account not yet proven also removes its passkeys, second step and other provider links
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
@@ -370,6 +371,7 @@
 - decisions-made-schema-68.md: Decisions list, schema part 68 (2026-12-15): the user column that keeps when an account's e-mail address was proven; what counts as proof; what a provider sign-in does to an account not yet proven
 - decisions-made-schema-69.md: Decisions list, schema part 69 (2026-12-15): an order its gift cards left short at completion waits as awaiting payment; the orders column for the amount still short
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
+- decisions-made-schema-70.md: Decisions list, schema part 70 (2026-12-15): one integer column for the tokens read from a provider's cache beside the tokens in and out of an assistant request and an assistant job
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema

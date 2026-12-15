@@ -191,17 +191,41 @@ function pg_referral_month_start($now)
  * What an order is worth for the smallest order that counts: the goods,
  * tax and shipping less the discount, however they were paid (a gift card
  * or store credit included), without the card surcharge, less everything
- * refunded so far. Never below zero. Pure.
+ * refunded so far, in base minor units (pg_order_base_amount()), as the
+ * smallest order setting is: 0 for an order in another currency whose
+ * rate is not known. Never below zero. Pure.
  *
- * @param array $order    total, gift_card_discount, surcharge (minor units)
- * @param int   $refunded minor units
+ * @param array  $order    total, gift_card_discount, surcharge (minor units
+ *                         of the order's currency), charged_currency,
+ *                         charged_rate
+ * @param int    $refunded minor units of the order's currency
+ * @param string|null $base BASE_CURRENCY_CODE when omitted
  * @return int
  */
-function pg_referral_order_value(array $order, $refunded)
+function pg_referral_order_value(array $order, $refunded, $base = null)
 {
     $value = (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0) - (int) ($order['surcharge'] ?? 0) - (int) $refunded;
 
-    return max(0, $value);
+    return max(0, pg_order_base_amount($value, $order, $base));
+}
+
+/**
+ * The orders columns pg_referral_order_value() reads for the currency, as
+ * a select list tail (", charged_currency, charged_rate"), '' while the
+ * columns are not there (every order then counts as base).
+ *
+ * @param string $table the orders table's alias in the query, '' for none
+ * @return string SQL
+ */
+function pg_referral_order_currency_sql($table = '')
+{
+    if (!pg_order_charged_ready()) {
+        return '';
+    }
+
+    $prefix = ($table === '') ? '' : preg_replace('/[^a-z0-9_]/i', '', (string) $table) . '.';
+
+    return ', ' . $prefix . 'charged_currency, ' . $prefix . 'charged_rate';
 }
 
 /**
@@ -709,7 +733,7 @@ function pg_referral_order_completed($order_id, $code)
         return 'code';
     }
 
-    $order = db_item("SELECT id, order_number, user_id, contact_id, billing_email_address, total, gift_card_discount, surcharge, status FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT id, order_number, user_id, contact_id, billing_email_address, total, gift_card_discount, surcharge, status" . pg_referral_order_currency_sql() . " FROM orders WHERE id = '" . $order_id . "'");
 
     if (!is_array($order) || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
         return 'code';
@@ -1116,7 +1140,7 @@ function pg_referral_order_refunded($order_id)
         return $none;
     }
 
-    $order = db_item("SELECT total, gift_card_discount, surcharge FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT total, gift_card_discount, surcharge" . pg_referral_order_currency_sql() . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
     if (!is_array($order)) {
         return $none;
@@ -1147,7 +1171,7 @@ function pg_referral_order_restored($order_id)
         return 0;
     }
 
-    $order = db_item("SELECT id, order_number, total, gift_card_discount, surcharge FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT id, order_number, total, gift_card_discount, surcharge" . pg_referral_order_currency_sql() . " FROM orders WHERE id = '" . (int) $order_id . "'");
     $referrer = pg_referral_referrer(pg_referral_code_contact($row['affiliate_code'], pg_referral_key()), (int) $order_id);
 
     if (!is_array($order) || ($referrer === null)

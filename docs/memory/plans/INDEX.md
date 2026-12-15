@@ -24,6 +24,7 @@
 - assistant-capabilities-screen.md: Plan assistant-capabilities, steps AC2 and AC3 in detail: what the assistant is told about the screen it is asked on, a page's figures; draw_picture for Claude, the picture's card
 - assistant-capabilities.md: Plan (owner 2026-12-14), not before plan assistant-talk's AT7 has landed: what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
+- assistant-prompt-cache.md: Plan (owner 2026-12-15): assistant requests use the providers' prompt caching: cached tokens counted, a stable start of every request, Anthropic's cache marks, the use screens; the steps
 - assistant-talk-asking.md: Plan assistant-talk, step AT2 in detail: a line sent into a talk asks its assistant with no name written, the answer comes back as a line, the place each line carries and the words a place shows
 - assistant-talk-channel.md: Plan assistant-talk, step AT9 in detail: a channel's first naming of an assistant, the card only the asker sees, the request held until the choice, Channel info's group, what is told
 - assistant-talk-drawing.md: Drawing of the assistant talk (owner 2026-12-14): five sheets, which board belongs to which step AT1 to AT13 and AC1 to AC8, what the drawing fixes for every place that shows the talk
@@ -51,10 +52,13 @@
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
+- dashboard-goals.md: Plan (owner 2026-12-15): the new dashboard's My goals card past three goals and two spans: more goals, a ring that follows the card's size, more to count, a goal's history; the steps
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
+- discussion-edit-drawing.md: The drawing of the people picker and a discussion's two drawers (discussion-edit-drawing/edit.html): its four boards, what the architect decided in it, how it is rendered
+- discussion-edit.md: Plan (owner 2026-12-15): the people picker redrawn as a searched list of rows; a discussion gets an "Edit discussion" drawer for its name, people and agents; the steps
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn
@@ -94,6 +98,7 @@
 - panel-ask-assistant-rules.md: Plan panel-ask-assistant, the rules every step keeps: what leaves a screen (a tag or a few words, never its HTML), whose rights read, one talk for the card and the drawer, the cost on a screen load
 - panel-ask-assistant.md: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen; steps PA1-PA6; PA6 not to be started: plan assistant-talk's AT13 closes it
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
+- prototype-speed.md: Plan (owner 2026-12-15): the Page Design Studio's Prototype view made fast on a design of many pages; measured first, then the cuts the figures point at; the steps
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy

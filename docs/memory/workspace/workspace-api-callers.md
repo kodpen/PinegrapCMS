@@ -7,7 +7,7 @@ description: Which Workspace API writes the person must make themselves: ws_api_
 - A team devices session (`POST /auth/login`) writes as the person (`ws_api_device_writes_as_person()`; `ws_api_writer_app_id()` is 0), so their rate limit, auto-join and read mark apply as in the panel. A key writes as the application; an OAuth connection's message is its owner's (`agent-sessions.md`). Callers: `api-device-sessions.md`.
 
 ## Which answers must be the person's own? (`ws_api_person_only()`)
-- The person's answer or preference: read receipt, read mark, approval, applying or setting aside a proposed change, vote, notify level, pinning a channel and its order, joining or leaving a discussion, closing a poll. A key gets 403; an OAuth connection passes, acting for its approver. Refusals say "signed in on a device".
+- The person's answer or preference: read receipt, read mark, approval, applying or setting aside a proposed change, vote, notify level, pinning a channel and its order, joining a discussion, closing a poll. A key gets 403; an OAuth connection passes, acting for its approver. Refusals say "signed in on a device".
 - Over REST only for the decisions on a card: approvals decide, changes apply and dismiss carry `'mcp' => false` (owner decision 2026-10-24), so an assistant never decides in the person's name (`test_ws_api_card_decisions_are_no_tools`).
 - What an application asked is answered from the team devices session only (`ws_api_own_words_only()`), whichever application asked, as a connection would answer for its approver:
   - A change it proposed, applied or set aside: `ws_api_proposal_decision_gate()` (`test_ws_api_proposals_are_decided_by_the_person`).

@@ -47,7 +47,7 @@ function pg_ws_channel_file_verdict($kind, $role, $ws_member, $in_channel, $audi
     // open its files). Asked by membership, not by the folder: the
     // folder's view right is given to users only, so a manager made a user
     // stays in their channels without one.
-    if ($ws_member && (($kind === 'public') || $in_channel || ($audit_open && ((int) $role < 3) && !in_array($kind, array('mailbox', 'direct'), true)))) {
+    if ($ws_member && (($kind === 'public') || $in_channel || ($audit_open && ((int) $role < 3) && !in_array($kind, array('mailbox', 'direct', 'assistant'), true)))) {
         return 'open';
     }
 

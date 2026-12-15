@@ -7,14 +7,16 @@
  * channels: no channel list, picker or search shows it, nothing is posted
  * into it and nobody manages it as a channel. A direct message (kind
  * "direct", includes/workspace/direct.php) is no place among the channels
- * either: only its two people read it. These tests read every query of the
- * product that reads ws_channels and hold each to what it is listed as in
+ * either: only its two people read it. Nor is a talk with an assistant (kind
+ * "assistant", includes/workspace/assistant_talk.php), which only its one
+ * person reads. These tests read every query of the product that reads
+ * ws_channels and hold each to what it is listed as in
  * workspace_mail_room_hidden_test_readers(): a query that picks its rows by
- * id, one that names the kinds it reads, one that leaves both kinds out by
- * name, one that reads by a column neither fills, one that reads direct
- * messages by name for their two people. A new reader fails the test until
- * it is listed, which is the moment to ask whether it would show the room
- * or a direct message. The rules that do not live in a query
+ * id, one that names the kinds it reads, one that leaves the three kinds out
+ * by name, one that reads by a column none fills, one that reads direct
+ * messages or talks by name for their people. A new reader fails the test
+ * until it is listed, which is the moment to ask whether it would show the
+ * room, a direct message or a talk. The rules that do not live in a query
  * (who may post, manage, leave; the two message searches; the API's channel
  * lookup) are held beside them.
  *
@@ -40,11 +42,16 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // the order they are written, keyed "file::function" ("(file)" outside a
 // function):
 //   id       rows picked by id, or joined to rows that name a channel by id
-//   kinds    names the kinds it reads; mailbox and direct are not among them
-//   hidden   lists channels and leaves the room and direct messages out by
-//            name
+//   kinds    names the kinds it reads; mailbox, direct and assistant are not
+//            among them
+//   hidden   lists channels and leaves the room, direct messages and talks
+//            with an assistant out by name
 //   direct   names the kind direct to read direct messages for their two
-//            people, or to hide their folders from everybody else
+//            people
+//   own      names the kinds direct and assistant (or assistant alone) to
+//            hide direct messages and talks from a caller who does not
+//            reach them, or their folders from everybody else
+//   talk     names the kind assistant to read a person's talks for them
 //   key:<c>  reads by a column neither fills (a group, a contact) or fills
 //            as any channel does (its folder: a direct message's opens to its
 //            two people only, pg_ws_channel_file_verdict())
@@ -95,12 +102,19 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/access.php::ws_direct_unread_count'            => array('direct'),
 		'includes/workspace/direct.php::ws_direct_pair_ids'                => array('direct'),
 		'includes/workspace/direct.php::ws_directs_for'                    => array('direct'),
-		// The inbox lines a key or a connection passes over, by the kind.
-		'includes/workspace/api_direct.php::ws_api_direct_inbox_rows'      => array('direct'),
-		'includes/workspace/api_inbox.php::ws_api_inbox_reach_where'       => array('direct'),
-		// Pinegrap AI's list_waiting passes over a direct message's lines,
-		// as a key does; a room's lines by ws_runs_ai_channel_reached().
-		'includes/workspace/runs_ai.php::ws_runs_ai_inbox'                 => array('direct'),
+		// The inbox lines a key or a connection passes over, by the kind;
+		// the person's own session passes over a talk's lines but in a route
+		// that opened the talk's reads.
+		'includes/workspace/api_direct.php::ws_api_direct_inbox_rows'      => array('own'),
+		'includes/workspace/api_inbox.php::ws_api_inbox_reach_where'       => array('own', 'own'),
+		// Pinegrap AI's list_waiting passes over a direct message's and a
+		// talk's lines, as a key does; a room's lines by
+		// ws_runs_ai_channel_reached().
+		'includes/workspace/runs_ai.php::ws_runs_ai_inbox'                 => array('own'),
+		// A person's talk with one assistant, by the kind; deleting the
+		// second of two made at once, by its id.
+		'includes/workspace/assistant_talk.php::ws_talk_ids'               => array('talk'),
+		'includes/workspace/assistant_talk.php::ws_talk_open'              => array('id'),
 		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),
 		// Moving a chat talk: its direct message locked by its id.
 		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),
@@ -159,9 +173,9 @@ function workspace_mail_room_hidden_test_readers()
 		// A table whose channel_id names no public or private channel stays
 		// its maker's: the room is no home for a table.
 		'includes/workspace/wtables.php::ws_wtable_own_sql'                => array('kinds'),
-		// The File Manager drops the folders of the direct messages the
-		// signed-in account is not one of the two people of.
-		'view_folder_and_files_f.php::pg_explorer_direct_folders_hidden'   => array('direct'),
+		// The File Manager drops the folders of the direct messages and
+		// talks the signed-in account is not one of the people of.
+		'view_folder_and_files_f.php::pg_explorer_direct_folders_hidden'   => array('own'),
 	);
 }
 
@@ -225,15 +239,23 @@ function workspace_mail_room_hidden_test_wrong($class, $query)
 	}
 
 	if ($class === 'kinds') {
-		return (preg_match('/\bkind (?:= \'|IN \()/', $query) && (strpos($query, 'mailbox') === false) && (strpos($query, 'direct') === false)) ? '' : 'does not name the kinds it reads, or names mailbox or direct';
+		return (preg_match('/\bkind (?:= \'|IN \()/', $query) && (strpos($query, 'mailbox') === false) && (strpos($query, 'direct') === false) && (strpos($query, "'assistant'") === false)) ? '' : 'does not name the kinds it reads, or names mailbox, direct or assistant';
 	}
 
 	if ($class === 'hidden') {
-		return preg_match('/\bkind NOT IN \((?:\'thread\', )?\'mailbox\', \'direct\'\)/', $query) ? '' : 'does not leave the room and direct messages out';
+		return preg_match('/\bkind NOT IN \((?:\'thread\', )?\'mailbox\', \'direct\', \'assistant\'\)/', $query) ? '' : 'does not leave the room, direct messages and talks out';
 	}
 
 	if ($class === 'direct') {
 		return preg_match('/\bkind = \'direct\'/', $query) ? '' : 'does not name the kind direct';
+	}
+
+	if ($class === 'own') {
+		return preg_match('/\bkind (?:IN \(\'direct\', \'assistant\'\)|= \'assistant\')/', $query) ? '' : 'does not name the kinds direct and assistant';
+	}
+
+	if ($class === 'talk') {
+		return preg_match('/\bkind = \'assistant\'/', $query) ? '' : 'does not name the kind assistant';
 	}
 
 	if (strpos($class, 'key:') === 0) {
@@ -281,8 +303,13 @@ function test_workspace_mail_room_hidden_the_check_tells_the_classes_apart()
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('kinds', '"SELECT id FROM ws_channels WHERE kind IN (\'private\', \'direct\')') !== '', 'a direct message among the kinds');
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels WHERE kind <> \'thread\'') !== '', 'a list that forgot the room');
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels c WHERE c.kind NOT IN (\'thread\', \'mailbox\')') !== '', 'a list that forgot direct messages');
-	pg_assert_same('', workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels c WHERE c.kind NOT IN (\'thread\', \'mailbox\', \'direct\')'));
-	pg_assert_same('', workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels WHERE kind NOT IN (\'mailbox\', \'direct\')'));
+	pg_assert_true(workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels c WHERE c.kind NOT IN (\'thread\', \'mailbox\', \'direct\')') !== '', 'a list that forgot talks with an assistant');
+	pg_assert_same('', workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels c WHERE c.kind NOT IN (\'thread\', \'mailbox\', \'direct\', \'assistant\')'));
+	pg_assert_same('', workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels WHERE kind NOT IN (\'mailbox\', \'direct\', \'assistant\')'));
+	pg_assert_true(workspace_mail_room_hidden_test_wrong('kinds', '"SELECT id FROM ws_channels WHERE kind IN (\'private\', \'assistant\')') !== '', 'a talk among the kinds');
+	pg_assert_same('', workspace_mail_room_hidden_test_wrong('own', '"SELECT 1 FROM ws_channels WHERE ws_channels.kind IN (\'direct\', \'assistant\')'));
+	pg_assert_true(workspace_mail_room_hidden_test_wrong('own', '"SELECT 1 FROM ws_channels WHERE ws_channels.kind = \'direct\'') !== '', 'a hider that forgot talks');
+	pg_assert_same('', workspace_mail_room_hidden_test_wrong('talk', '"SELECT c.id FROM ws_channels c WHERE c.kind = \'assistant\''));
 	pg_assert_same('', workspace_mail_room_hidden_test_wrong('direct', '"SELECT c.id FROM ws_channels c WHERE c.kind = \'direct\''));
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('direct', '"SELECT c.id FROM ws_channels c WHERE c.kind = \'private\'') !== '', 'direct by name');
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('by:', '"SELECT 1 FROM ws_channels') !== '', 'a reason is asked for');

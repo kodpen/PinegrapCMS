@@ -16,6 +16,9 @@ description: What Publish of a design template sets up and leaves undone: featur
 - A request form only, no booking page: gallery, bakery, school, planetarium, zoo, library, skiresort.
 - Date-range trades (hotel, carrental, travel, campsite, ferry, marina) do not fit the widget as it is and get none.
 
+## What does a template with sample events set up?
+- A top-level `events` key (calendar name, dated items) makes the calendar and its events at Publish while the site has no event to come (`design-template-events-key.md`).
+
 ## What happens to the site's pages?
 - A site with a home page, or a page whose name the template brings too, is asked in the Publish sheet (`design-template-replace.md`).
 - "Make this the site's design" moves the pages of the same name to the Recycle Bin, keeps the names without "-2" and makes the template's home page the site's.
@@ -27,7 +30,6 @@ description: What Publish of a design template sets up and leaves undone: featur
 
 ## What is still open?
 - The walk-in queue and live chat are in no template: `queue.php` needs a place id a template cannot name (`design-template-salon-shop-map.md`).
-- Calendars open empty: no template key makes sample calendars or events.
 - `includes/design_templates/pinegrap-bikeshop/` is a folder without its main file: the template is not offered.
 
 Related: docs/memory/designer/design-template-refresh-rules.md, docs/memory/designer/booking-templates.md, docs/memory/platform/design-template-install-at-setup.md, docs/memory/workflow/decisions-made-product-154.md

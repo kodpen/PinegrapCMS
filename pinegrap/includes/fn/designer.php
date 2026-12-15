@@ -10107,14 +10107,19 @@ function pg_design_template_first_save_names($pages)
 }
 
 /**
- * The links of the template's own widget and shared component rows that
- * these pages place, through any number of levels, pointed at the new
- * addresses (pg_design_template_first_save_names()). A row a template did
- * not make (another design's header) is never touched.
+ * The links of the opened template's own widget and shared component rows
+ * that these pages place, through any number of levels, pointed at the new
+ * addresses (pg_design_template_first_save_names()). A row this template
+ * did not make (another design's header, another template's band) is never
+ * touched (pg_design_template_relink_row_changes()).
+ *
+ * @param array  $pages       the save's page list
+ * @param string $template_id the template the design was opened from
+ * @param array  $map         old address => new address
  */
-function pg_design_template_relink_rows($pages, $map)
+function pg_design_template_relink_rows($pages, $template_id, $map)
 {
-    if (!$map) return;
+    if (!$map || (string)$template_id === '') return;
     $sids = array();
     foreach ((array)$pages as $p) {
         if (!is_array($p) || !isset($p['tree_json'])) continue;
@@ -10134,26 +10139,46 @@ function pg_design_template_relink_rows($pages, $map)
         $sids += $frontier;
     }
     foreach ($rows as $sid => $row) {
-        $cfg = json_decode((string)$row['system_region_config'], true);
-        $made = (strpos((string)$row['category'], 'template:') === 0)
-            || (is_array($cfg) && !empty($cfg['template_origin']));
-        if (!$made) continue;
+        $changes = pg_design_template_relink_row_changes($row, $template_id, $map);
+        if (!$changes) continue;
         $set = array();
-        if (is_array($cfg)) {
-            $new_cfg = pg_design_template_relink($cfg, $map);
-            if ($new_cfg !== $cfg) {
-                $set[] = "system_region_config = '" . e(json_encode($new_cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "'";
-            }
-        }
-        $tree = json_decode((string)$row['tree_json'], true);
-        if (is_array($tree)) {
-            $new_tree = pg_design_template_relink($tree, $map);
-            $tree_json = ($new_tree !== $tree) ? pg_designer_tree_encode($new_tree) : '';
-            if ($tree_json !== '') $set[] = "tree_json = '" . e($tree_json) . "'";
-        }
-        if (!$set) continue;
+        foreach ($changes as $column => $value) $set[] = $column . " = '" . e($value) . "'";
         db("UPDATE shared_components SET " . implode(', ', $set) . ", updated_at = '" . time() . "' WHERE id = '" . (int)$sid . "' LIMIT 1");
     }
+}
+
+/**
+ * The columns of one shared_components row that relinking to the new
+ * addresses changes, as column => new stored text; empty when the row was
+ * not made by this template (pg_design_leftover_marked(): its
+ * template_origin or its "template:" category names the template) or
+ * nothing in it changes. Pure.
+ *
+ * @param array  $row         category, system_region_config, tree_json
+ * @param string $template_id
+ * @param array  $map         old address => new address
+ * @return array
+ */
+function pg_design_template_relink_row_changes($row, $template_id, $map)
+{
+    if (!$map || !is_array($row)) return array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+    if (!pg_design_leftover_marked($row, $template_id)) return array();
+    $changes = array();
+    $cfg = json_decode(isset($row['system_region_config']) ? (string)$row['system_region_config'] : '', true);
+    if (is_array($cfg)) {
+        $new_cfg = pg_design_template_relink($cfg, $map);
+        if ($new_cfg !== $cfg) {
+            $changes['system_region_config'] = json_encode($new_cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+    }
+    $tree = json_decode(isset($row['tree_json']) ? (string)$row['tree_json'] : '', true);
+    if (is_array($tree)) {
+        $new_tree = pg_design_template_relink($tree, $map);
+        $tree_json = ($new_tree !== $tree) ? pg_designer_tree_encode($new_tree) : '';
+        if ($tree_json !== '') $changes['tree_json'] = $tree_json;
+    }
+    return $changes;
 }
 
 /**

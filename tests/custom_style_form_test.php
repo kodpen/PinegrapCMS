@@ -218,7 +218,7 @@ function test_delete_styles_reads_the_selection_safely()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_styles.php');
 
-	pg_assert_contains("(isset(\$_POST['styles']) && is_array(\$_POST['styles'])) ? \$_POST['styles'] : array()", $source, 'a missing or single value selects nothing');
+	pg_assert_contains("pg_style_posted_ids(isset(\$_POST['styles']) ? \$_POST['styles'] : null)", $source, 'only whole-number ids of a posted list are read');
 	pg_assert_false(strpos($source, "if (!\$_POST['styles'])") !== false, 'no unchecked key read');
 	pg_assert_false(strpos($source, "foreach (\$_POST['styles']") !== false, 'no loop over the raw post');
 }

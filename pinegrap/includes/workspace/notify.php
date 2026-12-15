@@ -487,6 +487,11 @@ function ws_inbox_place($channel, $parent)
         return array('thread' => false, 'name' => lang('Direct message'));
     }
 
+    // Nor has a talk with an assistant: its notices name the place "Assistant".
+    if ((string) ($channel['kind'] ?? '') === 'assistant') {
+        return array('thread' => false, 'name' => lang('Assistant'));
+    }
+
     return array('thread' => false, 'name' => '#' . $channel['name']);
 }
 

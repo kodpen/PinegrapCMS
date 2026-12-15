@@ -3899,12 +3899,14 @@ function pg_designer_screen_post($ctx)
     // on to the next free one and the links follow
     // (pg_design_template_first_save_names()).
     $tpl_link_map = array();
+    $tpl_link_id  = '';
     if ($mode !== 'edit' && $style_id <= 0
         && isset($_POST['style_template']) && (string)$_POST['style_template'] !== ''
         && pg_design_template((string)$_POST['style_template'])) {
         $tpl_names = pg_design_template_first_save_names($pages);
         $pages = $tpl_names['pages'];
         $tpl_link_map = $tpl_names['map'];
+        $tpl_link_id  = (string)$_POST['style_template'];
         foreach ($tpl_names['renamed'] as $tpl_old => $tpl_new) {
             $warnings[] = lang(array(
                 'string' => 'The page name "{var:1}" was taken in the meantime, so the page was saved as "{var:2}".',
@@ -3979,7 +3981,7 @@ function pg_designer_screen_post($ctx)
     if (!empty($errors)) $fail($errors);
     if ($tpl_link_map) {
         require_once(dirname(__FILE__) . '/designer_access.php');
-        if (pg_designer_is_full($user)) pg_design_template_relink_rows($pages, $tpl_link_map);
+        if (pg_designer_is_full($user)) pg_design_template_relink_rows($pages, $tpl_link_id, $tpl_link_map);
     }
 
     // ── Write: style first (pages need its id and body classes) ───────────

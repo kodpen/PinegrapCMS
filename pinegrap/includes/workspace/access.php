@@ -394,6 +394,12 @@ function ws_can_read_channel($rights, $channel)
         return ws_direct_can_read($rights, $channel);
     }
 
+    // A talk with an assistant (assistant_talk.php) is read by its one
+    // person while they may use the assistants; never opened for inspection.
+    if ($channel['kind'] === 'assistant') {
+        return ws_talk_can_read($rights, $channel);
+    }
+
     if (ws_channel_membership($channel['id'], $rights['id'])) {
         return true;
     }
@@ -431,6 +437,11 @@ function ws_can_post_channel($rights, $channel)
         return ws_direct_can_post($rights, $channel);
     }
 
+    // A talk with an assistant is written in by its one person, as it is read.
+    if ($channel['kind'] === 'assistant') {
+        return ws_talk_can_post($rights, $channel);
+    }
+
     // Nothing is written in a discussion of an archived channel.
     if (($channel['kind'] === 'thread') && ((int) (ws_thread_parent_channel($channel)['archived_at'] ?? 1) > 0)) {
         return false;
@@ -463,6 +474,12 @@ function ws_can_manage_channel($rights, $channel)
     // A direct message is its two people's and takes messages only: it has
     // no settings, members or tools to manage.
     if ($channel['kind'] === 'direct') {
+        return false;
+    }
+
+    // A talk with an assistant is one person's and takes messages only: it
+    // is never renamed, archived, shared or given members.
+    if ($channel['kind'] === 'assistant') {
         return false;
     }
 
@@ -835,4 +852,201 @@ function ws_direct_unread_count($user_id)
             // A group of files counts once, by its head, as in a channel.
             . ws_file_group_counted_sql('msg') . "
         WHERE m.user_id = '" . $user_id . "'");
+}
+
+// ── Talks with an assistant (assistant_talk.php) ─────────────────────
+// What ws_can_read_channel() and ws_can_post_channel() ask of a talk lives
+// here, so the panel frame finds it without the module.
+
+/**
+ * The assistants a person has a talk with, by the tag ws_ai_requests.agent
+ * uses: Pinegrap AI and Claude. Pure.
+ *
+ * @return string[]
+ */
+function ws_talk_assistants()
+{
+    return array('ai', 'claude');
+}
+
+/**
+ * Is the tag one of ws_talk_assistants()? Pure.
+ *
+ * @param string $assistant
+ * @return bool
+ */
+function ws_talk_assistant_known($assistant)
+{
+    return in_array((string) $assistant, ws_talk_assistants(), true);
+}
+
+/**
+ * Does the schema know talks with an assistant (step 11.0.323): the kind
+ * "assistant", the channel's assistant column and the person's switch?
+ * Files land before the upgrade runs: until then the talk stays silent.
+ *
+ * @return bool
+ */
+function ws_talk_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = ws_ready() && (strpos(pg_schema_column_type('ws_channels', 'kind'), "'assistant'") !== false)
+            && pg_schema_has('ws_channels', 'assistant') && pg_schema_has('user', 'use_assistants');
+    }
+
+    return $ready;
+}
+
+/**
+ * Is this channel row a talk with an assistant? Pure.
+ *
+ * @param array|null $channel
+ * @return bool
+ */
+function ws_channel_is_assistant_talk($channel)
+{
+    return is_array($channel) && ((string) ($channel['kind'] ?? '') === 'assistant');
+}
+
+/**
+ * Is the assistant switched on in Site Settings: Pinegrap AI's or Claude's
+ * own switch on the config row. Read here rather than through the module's
+ * ws_ai_config() / ws_claude_config(), which the panel frame does not load.
+ *
+ * @param string $assistant ai | claude
+ * @return bool
+ */
+function ws_talk_assistant_on($assistant)
+{
+    static $row = null;
+
+    $column = array('ai' => 'ws_ai_enabled', 'claude' => 'ws_claude_enabled')[(string) $assistant] ?? '';
+
+    if (($column === '') || !pg_schema_has('config', $column)) {
+        return false;
+    }
+
+    if ($row === null) {
+        $names = array_values(array_filter(array('ws_ai_enabled', 'ws_claude_enabled'), function ($name) {
+            return pg_schema_has('config', $name);
+        }));
+
+        $row = (array) db_item("SELECT " . implode(', ', $names) . " FROM config LIMIT 1");
+    }
+
+    return ((int) ($row[$column] ?? 0)) === 1;
+}
+
+/**
+ * May this person use the assistants: their switch "May use assistants"
+ * (user.use_assistants), on unless it was switched off for them.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_user_may_use_assistants($user_id)
+{
+    static $cache = array();
+
+    $user_id = (int) $user_id;
+
+    if (($user_id <= 0) || !ws_talk_ready()) {
+        return false;
+    }
+
+    if (!array_key_exists($user_id, $cache)) {
+        $cache[$user_id] = ((int) db_value("SELECT use_assistants FROM user WHERE user_id = '" . $user_id . "'") === 1);
+    }
+
+    return $cache[$user_id];
+}
+
+/**
+ * Who reads a talk with an assistant: its one person, of the team, while
+ * they may use the assistants, the assistant is switched on and no
+ * application is calling (over the API only the person's own session in a
+ * route that opened the reads, ws_talk_api_reach()). Never an inspection,
+ * never anybody else. Pure.
+ *
+ * @param bool $team    the reader is of the team
+ * @param bool $may_use ws_user_may_use_assistants() of the reader
+ * @param bool $on      ws_talk_assistant_on() of the talk's assistant
+ * @param bool $by_app  an application calls
+ * @param bool $own     the reader is the talk's one person
+ * @return bool
+ */
+function ws_talk_read_verdict($team, $may_use, $on, $by_app, $own)
+{
+    return $team && $may_use && $on && !$by_app && $own;
+}
+
+/**
+ * Who writes in a talk with an assistant: its reader, while the row is not
+ * archived. Pure.
+ *
+ * @param bool $reads    ws_talk_read_verdict()
+ * @param bool $archived the row is archived
+ * @return bool
+ */
+function ws_talk_post_verdict($reads, $archived)
+{
+    return $reads && !$archived;
+}
+
+/**
+ * Whether the current API route reads talks with an assistant for the
+ * person's own session: set by a route that does, false for every other
+ * route, so an application's read and every other route keep refusing one.
+ *
+ * @param bool|null $open the new state; null reads it
+ * @return bool
+ */
+function ws_talk_api_reach($open = null)
+{
+    static $reach = false;
+
+    if ($open !== null) {
+        $reach = (bool) $open;
+    }
+
+    return $reach;
+}
+
+/**
+ * May this person read the talk with an assistant (ws_can_read_channel())?
+ *
+ * @param array $rights
+ * @param array $channel ws_channels row of kind assistant
+ * @return bool
+ */
+function ws_talk_can_read($rights, $channel)
+{
+    if (!ws_talk_ready()) {
+        return false;
+    }
+
+    $app = function_exists('api_current_app') && (api_current_app() !== null);
+    $device = function_exists('api_current_device') ? api_current_device() : null;
+    $own_session = is_array($device) && ((int) ($device['oauth_client_id'] ?? 0) <= 0);
+    $by_app = !ws_direct_api_caller_passes($app, $own_session, ws_talk_api_reach());
+    $me = (int) $rights['id'];
+
+    return ws_talk_read_verdict(!empty($rights['member']), ws_user_may_use_assistants($me),
+        ws_talk_assistant_on((string) ($channel['assistant'] ?? '')), $by_app,
+        // Its person made it and is its one member.
+        ($me > 0) && ((int) ($channel['created_by'] ?? 0) === $me) && (bool) ws_channel_membership((int) $channel['id'], $me));
+}
+
+/**
+ * May this person write in the talk with an assistant (ws_can_post_channel())?
+ *
+ * @param array $rights
+ * @param array $channel ws_channels row of kind assistant
+ * @return bool
+ */
+function ws_talk_can_post($rights, $channel)
+{
+    return ws_talk_post_verdict(ws_talk_can_read($rights, $channel), (int) ($channel['archived_at'] ?? 0) > 0);
 }

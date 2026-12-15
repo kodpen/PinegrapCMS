@@ -21,6 +21,10 @@ description: What interact.php allows for reactions, ticks and poll votes, chang
 ## Does a poll of an earlier version close by its time?
 - No. `ws_polls_autoclose()` skips the polls at or below the channel's floor (`ws_channel_floor()`), as the panel's action gate and `ws_api_poll_or_404()` refuse closing them by hand. Before PR #14248 such a poll closed once its time passed and wrote "Poll result: …" into the conversation of now.
 
+## Does a poll of an earlier version offer its asker's actions?
+- No. `ws_poll_asker_rights()` (pure, `poll_again.php`) gives `ws_polls_map()` its `can_close`, `can_edit`, `can_withdraw` and `can_ask_again`, all false when the poll's message is in an earlier version (`ws_poll_in_past()`), as `can_vote` already was. The API's poll answer carries the same flags.
+- Before the 2026-12-15 bug hunt the box in an earlier version showed Close the poll, Edit, Ask again and Take back to the asker, and each press was refused with "This message is in an earlier version of the conversation, which is kept as it was."
+
 ## What does a vote for an option no longer in the poll do?
 - It is refused with "That option is no longer in the poll." (field `option_ids`): `ws_poll_vote_choice()` (pure), which `ws_poll_vote()` asks. Before PR #14248 the option was dropped from the choice; with nothing left, the empty choice took the voter's earlier vote back. The API's vote route refused such an id already. The guest page's twin, `ws_guest_vote()`, is issue #14246.
 

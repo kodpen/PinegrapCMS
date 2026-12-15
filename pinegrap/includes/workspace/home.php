@@ -638,8 +638,9 @@ function ws_home_talk($viewer, $limit = 5)
         if (!array_key_exists($channel_id, $channels)) {
             $channel = ws_channel($channel_id);
             // A direct message's lines are told as mentions but stay out of
-            // Today: they are read in the talk itself.
-            $channels[$channel_id] = ($channel && !ws_channel_is_direct($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : null;
+            // Today: they are read in the talk itself. So are a talk with an
+            // assistant's.
+            $channels[$channel_id] = ($channel && !ws_channel_is_direct($channel) && !ws_channel_is_assistant_talk($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : null;
 
             if ($channels[$channel_id] !== null) {
                 $places[$channel_id] = ws_home_talk_channel($channel, function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null);

@@ -873,9 +873,10 @@ function ws_direct_notice_tokens($tokens, $other_id)
 }
 
 /**
- * Is a workspace event about a direct message? Such an event is kept from
- * every webhook, flow, scheduled action and outside target (pg_announce(),
- * ws_event()): only its two people hear of a direct message.
+ * Is a workspace event about a direct message or a talk with an assistant?
+ * Such an event is kept from every webhook, flow, scheduled action and
+ * outside target (pg_announce(), ws_event()): only its people hear of
+ * either.
  *
  * @param string $event
  * @param array  $payload
@@ -899,7 +900,7 @@ function ws_direct_event_quiet($event, $payload)
         $kinds[$channel_id] = (string) db_value("SELECT kind FROM ws_channels WHERE id = '" . $channel_id . "'");
     }
 
-    return $kinds[$channel_id] === 'direct';
+    return in_array($kinds[$channel_id], array('direct', 'assistant'), true);
 }
 
 /**

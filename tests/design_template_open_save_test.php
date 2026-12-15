@@ -101,3 +101,38 @@ function test_design_template_open_save_relink_json_text()
 	pg_assert_same('{"props":{"href":"/anasayfa-6","html":"<a href=\"/anasayfa-6\">x</a>"}}', pg_design_template_relink($json, $map));
 	pg_assert_same($json, pg_design_template_relink($json, array()));
 }
+
+function test_design_template_open_save_row_changes_only_for_this_template()
+{
+	$map = array('/anasayfa-4' => '/anasayfa-6');
+	$tree = '{"type":"root","children":[{"type":"link","props":{"href":"/anasayfa-4"}}]}';
+	$mine_widget = array('category' => '', 'tree_json' => $tree,
+		'system_region_config' => '{"template_origin":"cafe/menu","href":"/anasayfa-4"}');
+	$mine_shared = array('category' => 'template:cafe/header', 'tree_json' => $tree, 'system_region_config' => '');
+	$other_widget = array('category' => '', 'tree_json' => $tree,
+		'system_region_config' => '{"template_origin":"shop/menu","href":"/anasayfa-4"}');
+	$other_shared = array('category' => 'template:shop/header', 'tree_json' => $tree, 'system_region_config' => '');
+	// "cafe" is a prefix of "cafeteria", but not its template.
+	$prefix_shared = array('category' => 'template:cafeteria/header', 'tree_json' => $tree, 'system_region_config' => '');
+	$plain = array('category' => 'Headers', 'tree_json' => $tree, 'system_region_config' => '');
+
+	$out = pg_design_template_relink_row_changes($mine_widget, 'cafe', $map);
+	pg_assert_same('{"template_origin":"cafe/menu","href":"/anasayfa-6"}', $out['system_region_config']);
+	pg_assert_same('{"type":"root","children":[{"type":"link","props":{"href":"/anasayfa-6"}}]}', $out['tree_json']);
+	$out = pg_design_template_relink_row_changes($mine_shared, 'cafe', $map);
+	pg_assert_same(array('tree_json'), array_keys($out));
+
+	pg_assert_same(array(), pg_design_template_relink_row_changes($other_widget, 'cafe', $map));
+	pg_assert_same(array(), pg_design_template_relink_row_changes($other_shared, 'cafe', $map));
+	pg_assert_same(array(), pg_design_template_relink_row_changes($prefix_shared, 'cafe', $map));
+	pg_assert_same(array(), pg_design_template_relink_row_changes($plain, 'cafe', $map));
+	pg_assert_same(array(), pg_design_template_relink_row_changes($mine_shared, '', $map));
+	pg_assert_same(array(), pg_design_template_relink_row_changes($mine_shared, 'cafe', array()));
+}
+
+function test_design_template_open_save_row_changes_nothing_to_change()
+{
+	$row = array('category' => 'template:cafe/header', 'system_region_config' => '',
+		'tree_json' => '{"type":"root","children":[{"type":"link","props":{"href":"/iletisim"}}]}');
+	pg_assert_same(array(), pg_design_template_relink_row_changes($row, 'cafe', array('/anasayfa-4' => '/anasayfa-6')));
+}

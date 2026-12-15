@@ -258,6 +258,27 @@ function test_problem_report_send_state_file_through_answers()
 	pg_assert_same(1700 + 86400, pg_problem_report_state_read($path)['last_sent']);
 }
 
+// A state file that cannot be written holds no next try, so nothing goes out:
+// the daily pass of every tick and each Send now would otherwise send again,
+// each time under a new id.
+function test_problem_report_send_unwritable_state_sends_nothing()
+{
+	$path = sys_get_temp_dir() . '/pg_problem_report_missing_' . bin2hex(random_bytes(6)) . '/problem_report.json';
+	$calls = array();
+	$base = array('mode' => 1, 'allowed' => true, 'path' => $path, 'report' => problem_report_send_test_report(),
+		'transport' => problem_report_send_test_transport(array('status' => 202), $calls));
+
+	$daily = pg_problem_report_send(true, $base + array('now' => 1000));
+	pg_assert_same('no_state', $daily['result'], 'the daily pass');
+	pg_assert_same('no_state', pg_problem_report_send(true, $base + array('now' => 1060))['result'], 'the next tick');
+	pg_assert_same('no_state', pg_problem_report_send(false, $base + array('now' => 1120))['result'], 'Send now');
+	pg_assert_same(0, count($calls), 'no call');
+
+	$message = pg_problem_report_send_message('no_state');
+	pg_assert_same('error', $message['status']);
+	pg_assert_true(strpos($message['message'], 'data/problem_report.json') !== false, 'names the file');
+}
+
 // Off, hosted and demo mode: nothing goes out, from the pass or Send now.
 function test_problem_report_send_off_hosted_send_nothing()
 {

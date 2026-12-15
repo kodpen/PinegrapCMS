@@ -25,9 +25,14 @@ validate_token_field();
 include_once('liveform.class.php');
 $liveform = new liveform('view_styles');
 
-// The selected ids; a post without any (Enter, a stale tab, a script) or
-// with a single value instead of a list selects nothing.
-$style_ids = (isset($_POST['styles']) && is_array($_POST['styles'])) ? $_POST['styles'] : array();
+// Which pages hold a style back: pages in the bin no longer do once it keeps
+// styles (pg_style_pages_holding_sql()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/style_usage.php');
+
+// The selected ids, whole numbers only (pg_style_posted_ids()); a post
+// without any (Enter, a stale tab, a script) or with a single value instead
+// of a list selects nothing.
+$style_ids = pg_style_posted_ids(isset($_POST['styles']) ? $_POST['styles'] : null);
 
 // If a style was not selected, then output error.
 if (!$style_ids) {
@@ -43,10 +48,6 @@ $number_of_preserved_styles = 0;
 // on the way in.
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 $recycle_styles = pg_recycle_style_ready();
-
-// Which pages hold a style back: pages in the bin no longer do once it keeps
-// styles (pg_style_pages_holding_sql()).
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/style_usage.php');
 
 // Loop through all styles that where selected.
 foreach ($style_ids as $style_id) {

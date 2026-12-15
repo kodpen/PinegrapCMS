@@ -36,8 +36,9 @@ pg_request_single_values(array('channel', 'from', 'to'));
 
 $channel = ws_channel((int) ($_GET['channel'] ?? 0));
 
-// A direct message is no channel to export: it stays its two people's.
-if (!$channel || ws_channel_is_direct($channel) || !ws_can_read_channel($viewer, $channel)) {
+// A direct message is no channel to export: it stays its two people's; a
+// talk with an assistant stays its one person's.
+if (!$channel || ws_channel_is_direct($channel) || ws_channel_is_assistant_talk($channel) || !ws_can_read_channel($viewer, $channel)) {
     output_error(lang('That channel could not be found.') . $back, 404);
 }
 

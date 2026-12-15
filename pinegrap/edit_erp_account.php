@@ -91,7 +91,7 @@ if (!$_POST) {
     $output_balance_fc = '';
     if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
         $balance_fc = (int) $account['balance_fc'];
-        $output_balance_fc = '<span class="fg-secondary">' . h(erp_money_out_currency(abs($balance_fc), $account_currency)) . ' ' . h($account_currency) . '</span>';
+        $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $account['balance'], $account_currency)) . '</span>';
     }
 
     // The account's card at the e-document provider, when the provider hands

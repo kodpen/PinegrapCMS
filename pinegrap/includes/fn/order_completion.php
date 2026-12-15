@@ -4820,6 +4820,23 @@ function pg_order_commission(array $products, $affiliate_rate, $discount, $subto
 }
 
 /**
+ * A commission figure of an order in base minor units: rounded to a minor
+ * unit of the order's currency, then brought to base at the order's rate
+ * (pg_order_base_amount(); 0 when a foreign order's rate is not known).
+ * Commissions and recurring commission profiles are kept, listed and paid
+ * in the base currency. Pure.
+ *
+ * @param int|float   $amount minor units of the order's currency
+ * @param array       $order  charged_currency, charged_rate
+ * @param string|null $base   BASE_CURRENCY_CODE when null
+ * @return int
+ */
+function pg_order_commission_base($amount, array $order, $base = null)
+{
+    return pg_order_base_amount((int) round((float) $amount), $order, $base);
+}
+
+/**
  * The first day of a recurring commission profile: a line whose recurring
  * start is today or past was paid with the order, so the next period's day;
  * else its own start date. Pure.
@@ -4864,6 +4881,15 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
         return;
     }
 
+    // A market order's lines are priced in the currency it was charged in;
+    // commissions and their profiles are listed, summed and paid in base.
+    $charged = pg_order_charged_ready()
+        ? db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'")
+        : null;
+    $charged = is_array($charged) ? $charged : array();
+
+    $commission = pg_order_commission_base($commission, $charged);
+
     if ($commission > 0) {
         db_q(
             "INSERT INTO commissions (
@@ -4897,7 +4923,7 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
             continue;
         }
 
-        $product_commission = round($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100));
+        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged);
 
         db_q(
             "INSERT INTO recurring_commission_profiles (

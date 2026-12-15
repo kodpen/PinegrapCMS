@@ -264,6 +264,11 @@ function ws_command_offered($viewer, $command, $channel = null)
         return false;
     }
 
+    // So does a talk with an assistant (assistant_talk.php).
+    if (function_exists('ws_assistant_talk_commands') && ws_channel_is_assistant_talk($channel) && !isset(ws_assistant_talk_commands()[$command])) {
+        return false;
+    }
+
     if ($entry['gate'] === '') {
         return true;
     }
@@ -1679,6 +1684,12 @@ function ws_command_run($viewer, $channel, $body, $options = array())
     if (function_exists('ws_channel_is_direct') && ws_channel_is_direct($channel)
         && (($split === null) ? (ws_command_unknown($body) !== '') : !isset(ws_direct_commands()[$split['command']]))) {
         return array('type' => 'error', 'error' => lang('A direct message takes messages only.'));
+    }
+
+    // A talk with an assistant runs only ws_assistant_talk_commands().
+    if (function_exists('ws_assistant_talk_commands') && ws_channel_is_assistant_talk($channel)
+        && (($split === null) ? (ws_command_unknown($body) !== '') : !isset(ws_assistant_talk_commands()[$split['command']]))) {
+        return array('type' => 'error', 'error' => lang('A talk with an assistant takes messages only.'));
     }
 
     if ($split === null) {

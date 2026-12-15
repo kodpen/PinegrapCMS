@@ -14291,7 +14291,11 @@ function pg_erp_overdue_badge_count()
  * of Invoices shows (erp_aging_invoices() with overdue on), so the count and
  * the list it opens agree. An invoice returned in full stays issued
  * (erp_invoice_refresh_paid()), so what is still owed is its total less what
- * was paid and what live returns credited back. Pure.
+ * was paid by today and what live returns credited back. The stored
+ * paid_total and status count every settlement whatever its date, and a
+ * cheque receipt keeps the date written on it, so an invoice that reads paid
+ * only because of a settlement dated after today is still a candidate and
+ * only settlements dated up to today are subtracted. Pure.
  *
  * @param string $today Y-m-d
  * @return string
@@ -14302,10 +14306,11 @@ function pg_erp_overdue_badge_sql($today)
     $today = (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) === 1) ? (string) $today : date('Y-m-d');
 
     return "SELECT COUNT(*) FROM erp_invoices i
-        WHERE i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status IN ('issued', 'partially_paid')
+        WHERE i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
+          AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "'))
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
-          AND i.grand_total - i.paid_total - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
+          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
                 WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled') > 0";
 }
 
