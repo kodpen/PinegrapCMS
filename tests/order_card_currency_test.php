@@ -94,3 +94,42 @@ function test_order_card_whole_units()
 	$take = pg_order_card_take(47600, 10000, 0.21);
 	pg_assert_same(array('order' => 47600, 'base' => 9996), $take, '476 yen takes 99.96 TRY');
 }
+
+// A card never counts for more than it is worth: away from rate 1 its base
+// balance is taken down to the order's minor unit, and the base taken for
+// that part is never above the balance, so a refund of what it paid gives
+// back no more than was taken.
+function test_order_card_never_pays_more_than_it_holds()
+{
+	$rate = 35.12345678;
+
+	pg_assert_same(44, pg_order_card_from_base(1563, $rate), '1563 base is 44.50 cents: 44, not 45');
+
+	foreach (array(1, 17, 1563, 9999, 351234, 351235, 1000003) as $balance) {
+		$paid = pg_order_card_from_base($balance, $rate);
+		$taken = pg_order_card_take($paid, $balance, $rate)['base'];
+
+		pg_assert_true($paid * $rate <= $balance + 1e-6, 'pays at most its worth: ' . $balance);
+		pg_assert_true(pg_order_card_to_base($paid, $rate) <= $balance, 'takes at most the balance: ' . $balance);
+		pg_assert_same($taken, pg_credit_refund_card_base($paid, 0, 0, $rate), 'a refund gives back what was taken: ' . $balance);
+	}
+
+	// A refund of any amount pays that amount again at the same rate.
+	foreach (array(1, 99, 4450, 10000, 123457) as $amount) {
+		pg_assert_same($amount, pg_order_card_from_base(pg_order_card_to_base($amount, $rate), $rate), 'round trip: ' . $amount);
+	}
+}
+
+// The cancellation's REFUND ACTION REQUIRED line names what each card gave
+// in the base currency, the money the cards hold, not the order's figure.
+function test_order_card_refund_line_names_base_amounts()
+{
+	$cards = array(array('code' => 'ABCDEFGH1234', 'gift_card_id' => 7, 'amount' => 10000, 'givex' => 0));
+	$line = pg_order_gift_card_refund_line('1187', $cards, 10000, 35.12345678);
+
+	pg_assert_contains(pg_order_log_money(351235), $line, 'the card is named for 3512.35 of the base');
+	pg_assert_same(false, strpos($line, pg_order_log_money(10000)) !== false, 'never the order figure as base');
+	pg_assert_contains(pg_order_log_money(10000), pg_order_gift_card_refund_line('1187', $cards, 10000), 'a base order as before');
+	pg_assert_same(351235, pg_order_card_amount_in_base(10000, array('charged_currency' => 'EUR', 'charged_rate' => '35.12345678')), 'one use in base');
+	pg_assert_same(10000, pg_order_card_amount_in_base(10000, array('charged_currency' => '')), 'a base order as it is');
+}

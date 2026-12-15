@@ -183,7 +183,7 @@ function pg_credit_account_uses($user_id, array $card_ids)
             applied_gift_cards.amount,
             orders.id AS order_id,
             orders.order_number,
-            orders.order_date
+            orders.order_date" . pg_order_card_rate_select_sql() . "
         FROM applied_gift_cards
         INNER JOIN orders ON orders.id = applied_gift_cards.order_id
         WHERE
@@ -193,7 +193,15 @@ function pg_credit_account_uses($user_id, array $card_ids)
             AND orders.status IN ('complete', 'exported', 'cancelled')
         ORDER BY orders.order_date DESC, applied_gift_cards.id DESC");
 
-    return pg_credit_account_group_uses(is_array($rows) ? $rows : array());
+    $rows = is_array($rows) ? $rows : array();
+
+    // What a card gave is in the order's currency; the account shows the
+    // credit it took, in base.
+    foreach ($rows as $i => $row) {
+        $rows[$i]['amount'] = pg_order_card_amount_in_base($row['amount'], $row);
+    }
+
+    return pg_credit_account_group_uses($rows);
 }
 
 /**

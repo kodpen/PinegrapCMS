@@ -103,7 +103,9 @@ function api_gift_card_redemption_present($row) {
 
 	return array(
 		'order_id'    => (int)$row['order_id'],
-		'amount'      => api_money($row['amount']),
+		// What the card gave, in base like its balances (the order's own
+		// amount is in its charged currency).
+		'amount'      => api_money(pg_order_card_amount_in_base($row['amount'], $row)),
 		'old_balance' => api_money($row['old_balance']),
 		'new_balance' => api_money($row['new_balance']),
 		'ordered_at'  => ((int)$row['order_date'] > 0) ? api_time($row['order_date']) : null
@@ -154,7 +156,7 @@ function api_gift_card_answer($id, $status = 200) {
 	$out['redemptions'] = array();
 
 	foreach (api_rows("SELECT applied_gift_cards.order_id, applied_gift_cards.amount, applied_gift_cards.old_balance,
-			applied_gift_cards.new_balance, orders.order_date
+			applied_gift_cards.new_balance, orders.order_date" . pg_order_card_rate_select_sql() . "
 		FROM applied_gift_cards
 		LEFT JOIN orders ON orders.id = applied_gift_cards.order_id
 		WHERE applied_gift_cards.gift_card_id = '" . (int)$row['id'] . "'

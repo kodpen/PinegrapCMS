@@ -323,9 +323,11 @@ function pg_order_card_rate_for($order_id)
 }
 
 /**
- * A card's base balance in the order's currency, at the order's rate,
- * rounded half away from zero: what the card can pay of the order. 0 when
- * the rate is not known. Pure.
+ * A card's base balance in the order's currency, at the order's rate, taken
+ * down to the order's minor unit: what the card can pay of the order, never
+ * more than it is worth (rounding half up let a card that pays with its
+ * whole balance count up to half a unit more). 0 when the rate is not known.
+ * Pure.
  *
  * @param int        $base_minor  base minor units
  * @param float|null $rate        pg_order_card_rate()
@@ -343,13 +345,19 @@ function pg_order_card_from_base($base_minor, $rate)
         return $base_minor;
     }
 
-    return ($rate > 0) ? (int) round($base_minor / (float) $rate) : 0;
+    // The small margin keeps a quotient that is whole but for float error
+    // (35123.4567 / 35.1234567) from losing a unit.
+    return ($rate > 0) ? (int) floor($base_minor / (float) $rate + 1e-6) : 0;
 }
 
 /**
  * An amount of the order's currency in base minor units, at the order's
- * rate, rounded half away from zero: what a card gives up for it, or what a
- * refund of it is worth as credit. null when the rate is not known. Pure.
+ * rate, taken up to the base minor unit: what a card gives up for it, or
+ * what a refund of it is worth as credit. Rounding up is the inverse of
+ * pg_order_card_from_base(): the base a card gives for what its balance
+ * pays is never above that balance, a refund of that part gives back
+ * exactly what was taken, and a refund pays its amount again at the same
+ * rate. null when the rate is not known. Pure.
  *
  * @param int        $order_minor  minor units of the order's currency
  * @param float|null $rate         pg_order_card_rate()
@@ -367,7 +375,36 @@ function pg_order_card_to_base($order_minor, $rate)
         return $order_minor;
     }
 
-    return (int) round($order_minor * (float) $rate);
+    return (int) ceil($order_minor * (float) $rate - 1e-6);
+}
+
+/**
+ * One use of a card in an order (applied_gift_cards.amount, in the order's
+ * currency) in base minor units, the money the card holds: for a screen or
+ * log line that prints it with the base symbol. As it is for a base order
+ * and when the order's rate is not known. Pure.
+ *
+ * @param int   $amount  minor units of the order's currency
+ * @param array $order   charged_currency, charged_rate
+ * @return int
+ */
+function pg_order_card_amount_in_base($amount, $order)
+{
+    $base = pg_order_card_to_base($amount, pg_order_card_rate($order));
+
+    return ($base === null) ? max(0, (int) round((float) $amount)) : $base;
+}
+
+/**
+ * The orders columns pg_order_card_amount_in_base() reads, for a SELECT
+ * that joins orders under $table: '' before the columns exist.
+ *
+ * @param string $table
+ * @return string  SQL starting with a comma, or ''
+ */
+function pg_order_card_rate_select_sql($table = 'orders')
+{
+    return pg_order_charged_ready() ? ', ' . $table . '.charged_currency, ' . $table . '.charged_rate' : '';
 }
 
 /**
