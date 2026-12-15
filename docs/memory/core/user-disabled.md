@@ -14,6 +14,7 @@ module: auth
 
 ## Where is it checked?
 - `validate_login()` (falls into the unknown-name branch, dummy verify), `validate_user()` (deleted-account branch: session cleared), `pg_session_signed_in()`, `initialize_user()` (remember-me token, API password, session row), `get_file.php`.
+- The install screen's lock and signed-in check: `install-lock-sign-in-rules.md`.
 - `forgot_password.php` (same neutral reply), the reset token in `set_password.php`, `get_set_password.php` and the set password widget (`_render_system_widget_set_password()`, which drew the form for such a link before), `shipworks.php`.
 - Provider sign-in: `pg_signin_match_user()` and `pg_signin_address_user()` skip it; `pg_signin_reaches_disabled()` makes `signin.php` refuse an identity or address of a disabled account (no link, no second user).
 - Passkey lookup (`includes/fn/passkeys.php`), `pg_mfa_screen_complete()` (`mfa.php`), `login_as_user.php`, `includes/api/auth.php` (key owner, `api_load_owner()`), `includes/api/devices.php` (bearer and OAuth tokens).
@@ -28,4 +29,3 @@ module: auth
 
 ## What is not covered?
 - The list's administrator count still counts disabled administrators (`delete_users.php` asks `pg_user_is_last_admin()`, enabled only).
-- The installer lock's password check runs on the bridge and is left alone.

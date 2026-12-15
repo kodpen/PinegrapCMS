@@ -176,6 +176,18 @@ function test_design_cleanup_window_lists_order_keys_and_first_open()
 	pg_assert_same(array('rules' => true), $got['fromCheck'], 'from the Publish check the rules open');
 }
 
+function test_design_cleanup_list_rule_text_cut_on_a_character_boundary()
+{
+	$state = pg_cleanup_state(array('known' => array()));
+	// ".long{content:'" is 15 bytes, so the two-byte "ş" at 15+2k straddles byte 4000.
+	$css = ".long{content:'" . str_repeat('ş', 2100) . "'}";
+	$list = pg_cleanup_rule_list(array(array('name' => 'theme.css', 'css' => $css)), $state);
+	$text = $list['rows'][0]['text'];
+	pg_assert_true(mb_check_encoding($text, 'UTF-8'), 'the cut text is valid UTF-8');
+	pg_assert_same("\n…", substr($text, -4), 'the cut is marked');
+	pg_assert_same(3999, strlen($text) - 4, 'cut before the letter that crosses 4,000 bytes');
+}
+
 function test_design_cleanup_window_ticks_sizes_and_views()
 {
 	$got = _dc_list_js('(function () { var C = PgDesignCleanup;'

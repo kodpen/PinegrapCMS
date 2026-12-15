@@ -28,7 +28,10 @@ validate_ecommerce_access($user);
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile): a "not found" screen instead
 // of a half-empty form and PHP notices from the unchecked row below.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// The id is the one the handlers below act on: POST on a submit, GET on
+// the form.
+$requested_product_group_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_product_group_id) ? (int) $requested_product_group_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM product_groups WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -77,14 +80,14 @@ if (!$_POST) {
             attributes
         FROM product_groups
         WHERE id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
     
     $parent_id = $row['parent_id'];
 
     // A refused save comes back with what was typed: the fields, the
     // products ticked and the places they were moved to.
-    $posted = pg_product_group_form_posted($liveform, (int) $_GET['id']);
+    $posted = pg_product_group_form_posted($liveform, $id);
     $group_values = pg_product_group_form_redraw_values($row, $posted);
     $redraw_members = pg_product_group_form_redraw_members($posted);
 
@@ -132,7 +135,7 @@ if (!$_POST) {
         WHERE
             parent_id = ?" . pg_catalog_bin_live_sql('product_groups');
     
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
     while ($row = mysqli_fetch_assoc($result)) {
         $row['type'] = 'product_group';
         $items[] = $row;
@@ -160,7 +163,7 @@ if (!$_POST) {
         WHERE
             product_group = ?" . pg_catalog_bin_live_sql('products');
 
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
     while ($row = mysqli_fetch_assoc($result)) {
         $row['price'] = $row['price'] / 100;
         $row['type'] = 'product';
@@ -236,7 +239,7 @@ if (!$_POST) {
     // The rest of this record's images, appended after the cover so the picker
     // draws them in the order they are stored.
     $query = "SELECT product_group,file_name FROM product_groups_images_xref WHERE product_group = ?";
-    $result = db_q($query, array((string) $_REQUEST['id'])) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
 
     while ($row = mysqli_fetch_assoc($result)) {
         $group_values['images'][] = $row['file_name'];
@@ -288,7 +291,7 @@ if (!$_POST) {
                         default_option_id,
                         sort_order
                     FROM product_groups_attributes_xref
-                    WHERE product_group_id = '" . e($_GET['id']) . "'", 'id');
+                    WHERE product_group_id = '" . $id . "'", 'id');
 
                 // Get all options for products in this product group,
                 // so that we know whether we should include an option
@@ -346,7 +349,7 @@ if (!$_POST) {
                                                 (products_groups_xref.product = products_attributes_xref.product_id)
                                                 AND (products_attributes_xref.attribute_id = '" . e($attribute['id']) . "')
                                         WHERE
-                                            (products_groups_xref.product_group = '" . e($_GET['id']) . "')
+                                            (products_groups_xref.product_group = '" . $id . "')
                                             AND (products.enabled = '1')
                                             AND (products_attributes_xref.product_id IS NULL)
                                         LIMIT 1")
@@ -424,7 +427,7 @@ if (!$_POST) {
     // its own): it stays on the list, marked, because left off it the select
     // would fall to its first option and the next save would move this group
     // there.
-    $_parent_options_html = get_product_group_options(($posted && ($group_values['parent_id'] !== '')) ? $group_values['parent_id'] : $parent_id, 0, $_GET['id'], 0, array(), FALSE, 'text', false, true, false);
+    $_parent_options_html = get_product_group_options(($posted && ($group_values['parent_id'] !== '')) ? $group_values['parent_id'] : $parent_id, 0, $id, 0, array(), FALSE, 'text', false, true, false);
     if ($_parent_options_html !== '') {
         $output_parent_product_group_row =
             '<div class="col-12 my-3">
@@ -471,12 +474,12 @@ if (!$_POST) {
 
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-        $output_workspace_button = ws_record_button($user, 'product_group', (int) $_GET['id'], (string) db_value("SELECT name FROM product_groups WHERE id = '" . (int) $_GET['id'] . "'"), 'btn btn-sm btn-text theme-secondary');
+        $output_workspace_button = ws_record_button($user, 'product_group', $id, (string) db_value("SELECT name FROM product_groups WHERE id = '" . $id . "'"), 'btn btn-sm btn-text theme-secondary');
     }
 
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-    pg_panel_ask_subject('product_group', $_GET['id'] ?? 0);
+    pg_panel_ask_subject('product_group', $id);
 
     echo
     pg_page_shell([
@@ -494,7 +497,7 @@ if (!$_POST) {
         // A group in the Recycle Bin is not copied (duplicate_product_group.php
         // refuses it too).
         'secondary' => array(
-            $group_binned ? '' : '<a class="btn btn-sm btn-text theme-secondary" href="duplicate_product_group.php?id=' . h($_GET['id']) . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
+            $group_binned ? '' : '<a class="btn btn-sm btn-text theme-secondary" href="duplicate_product_group.php?id=' . h($id) . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
             $output_workspace_button,
         ),
     )) . '
@@ -509,7 +512,7 @@ if (!$_POST) {
                     : '') . '
                 <form name="form" action="edit_product_group.php" method="post" class="product_group_form">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '">
+                    <input type="hidden" name="id" value="' . h($id) . '">
                     <input type="hidden" name="listed_product_ids" value="' . h(implode(',', array_map('intval', $selected_products))) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
 
@@ -519,9 +522,9 @@ if (!$_POST) {
                         'form' => pg_product_group_form_cards($liveform, $group_values, array(
                             'attributes' => $output_attributes,
                             'is_root' => ($parent_id == 0),
-                            'seo_badge' => '<span class="float-end" data-pg-seo-badge="product_group:' . (int) $_GET['id'] . '">' . pg_seo_render_badge($seo_row) . '</span>',
+                            'seo_badge' => '<span class="float-end" data-pg-seo-badge="product_group:' . $id . '">' . pg_seo_render_badge($seo_row) . '</span>',
                             'seo_checklist' => '<div class="col-12">
-                                            ' . pg_seo_render_checklist($seo_row, 'product_group', (int) $_GET['id']) . '
+                                            ' . pg_seo_render_checklist($seo_row, 'product_group', $id) . '
                                             ' . pg_seo_render_run_script() . '
                                         </div>')),
                         'status' => pg_product_group_form_status_card($group_values, $output_parent_product_group_row),
@@ -533,7 +536,7 @@ if (!$_POST) {
                             'rows' => $output_rows,
                             'total_unselected' => $total_unselected,
                             'loaded' => $initial_unselected_count,
-                            'product_group_id' => (int) $_GET['id'])),
+                            'product_group_id' => $id)),
                         'buttons' => '
                                         ' . ($group_binned
                                             ? '<a class="btn my-1 btn-solid theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin"><span class="bi bi-trash3 me-3"></span><span class="pg-btn-label">' . lang('Open the Recycle Bin') . '</span></a>'
@@ -613,7 +616,7 @@ if (!$_POST) {
             parent_id
         FROM product_groups
         WHERE id = ?";
-    $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
     $parent_id = $row['parent_id'];
 
@@ -631,7 +634,7 @@ if (!$_POST) {
     // folder does; the products in it stay where else they are listed.
     if ($binning_group) {
 
-        $binned_name = pg_catalog_bin_group((int) ($_POST['id'] ?? 0), $user['id']);
+        $binned_name = pg_catalog_bin_group($id, $user['id']);
 
         if ($binned_name !== false) {
             log_activity(lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $binned_name)), $_SESSION['sessionusername']);
@@ -642,9 +645,9 @@ if (!$_POST) {
     } elseif (($_POST['submit_button'] ?? '') == 'Delete') {
         // if the parent_id is not set to 0, allow user to delete the product group because it is not the root product group
         if ($parent_id != '0') {
-            db("DELETE FROM product_groups_images_xref WHERE product_group = '" . escape($_POST['id'] ?? '') . "'");
+            db("DELETE FROM product_groups_images_xref WHERE product_group = '" . $id . "'");
 
-            $search_results_pages_using_current_product_group = pg_product_group_form_search_results_pages($_POST['id'])['current'];
+            $search_results_pages_using_current_product_group = pg_product_group_form_search_results_pages($id)['current'];
 
             // loop through the search result pages for this product group and delete it's tag cloud
             foreach ($search_results_pages_using_current_product_group as $search_results_page) {
@@ -654,12 +657,12 @@ if (!$_POST) {
             // delete product group
             $query = "DELETE FROM product_groups ".
                      "WHERE id = ?";
-            $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
+            $result = db_q($query, array((string) $id)) or output_error('Query failed');
             
             // delete all entries in products_groups_xref table
             $query = "DELETE FROM products_groups_xref ".
                      "WHERE product_group = ?";
-            $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
+            $result = db_q($query, array((string) $id)) or output_error('Query failed');
             
             // loop through the search result pages for this product group and re-build it's tag cloud
             foreach ($search_results_pages_using_current_product_group as $search_results_page) {
@@ -673,7 +676,7 @@ if (!$_POST) {
                 WHERE
                     (destination_type = 'product_group')
                     AND (product_group_id = ?)";
-            $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+            $result = db_q($query, array((string) $id)) or output_error('Query failed.');
             $row = mysqli_fetch_row($result);
 
             // If a short link exists, then delete them and update short links in rewrite file.
@@ -683,10 +686,10 @@ if (!$_POST) {
                     WHERE
                         (destination_type = 'product_group')
                         AND (product_group_id = ?)";
-                $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+                $result = db_q($query, array((string) $id)) or output_error('Query failed.');
             }
 
-            db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . e($_POST['id'] ?? '') . "'");
+            db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
             
             log_activity(lang(array('string' => '{var:1} ({var:2}) was deleted', 'vars' => array(lang('product group'), $_POST['name']))), $_SESSION['sessionusername']);
             $product_group_notice = lang('The product group has been deleted.');
@@ -696,7 +699,7 @@ if (!$_POST) {
             $liveform->mark_error('', lang('This product group could not be deleted because it is the root product group.'));
             
             // forward user to view product groups page
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $_POST['id']);
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
             exit();
         }
     // else product group was not selected for delete
@@ -706,7 +709,7 @@ if (!$_POST) {
         if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang('Name is required.'))) {
             
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $_POST['id']);
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
             exit();
         }
         
@@ -714,11 +717,11 @@ if (!$_POST) {
 
         // If parent_id is blank, require it when selectable groups exist
         if (!$_POST['parent_id']) {
-            $available_parent_options = get_product_group_options(0, 0, $_POST['id'], 0, array(), FALSE, 'text', false, true, false);
+            $available_parent_options = get_product_group_options(0, 0, $id, 0, array(), FALSE, 'text', false, true, false);
             if ($available_parent_options !== '') {
                 $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
                 $liveform->add_fields_to_session();
-                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $_POST['id']);
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
                 exit();
             }
             $_POST['parent_id'] = 0;
@@ -731,10 +734,10 @@ if (!$_POST) {
             require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
         }
 
-        if (!pg_product_group_form_parent_ok(pg_catalog_group_map(), (int) $_POST['id'], $_POST['parent_id'], (int) $parent_id)) {
+        if (!pg_product_group_form_parent_ok(pg_catalog_group_map(), $id, $_POST['parent_id'], (int) $parent_id)) {
             $liveform->mark_error('parent_id', lang('A product group cannot be moved into itself.'));
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $_POST['id']);
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
             exit();
         }
         
@@ -742,11 +745,11 @@ if (!$_POST) {
         // against its members' options before anything is written: two
         // members of one combination or a member short of an attribute
         // could not be bought from the storefront picker.
-        $stored_member_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . e($_POST['id'] ?? '') . "'"));
+        $stored_member_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
         $recycled_member_ids = ($stored_member_ids && pg_catalog_bin_ready())
             ? (array) db_values("SELECT id FROM products WHERE recycled = '1' AND id IN (" . implode(',', $stored_member_ids) . ")")
             : array();
-        $stored_display_type = (string) db_value("SELECT display_type FROM product_groups WHERE id = '" . e($_POST['id'] ?? '') . "'");
+        $stored_display_type = (string) db_value("SELECT display_type FROM product_groups WHERE id = '" . $id . "'");
         $variant_set_refusal = pg_product_group_form_variant_set_refusal(
             $stored_display_type,
             ($_POST['parent_id'] != 0) ? (string) ($_POST['display_type'] ?? '') : $stored_display_type,
@@ -757,7 +760,7 @@ if (!$_POST) {
         if ($variant_set_refusal !== '') {
             $liveform->mark_error('display_type', h($variant_set_refusal));
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $_POST['id']);
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
             exit();
         }
 
@@ -773,7 +776,7 @@ if (!$_POST) {
         $address_name = pg_product_group_form_address_source($_POST);
         
         // prepare the address name for the database
-        $address_name = prepare_catalog_item_address_name($address_name, $_POST['id'], 'product_group');
+        $address_name = prepare_catalog_item_address_name($address_name, $id, 'product_group');
         
         // get current product group information
         $query =
@@ -788,7 +791,7 @@ if (!$_POST) {
                 short_description
             FROM product_groups
             WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
 
         $title = $row['title'];
@@ -801,7 +804,7 @@ if (!$_POST) {
         $current_short_description = $row['short_description'];
         
         // The search results pages whose tree holds this group or its parent.
-        $search_results_pages_around = pg_product_group_form_search_results_pages($_POST['id'], $_POST['parent_id']);
+        $search_results_pages_around = pg_product_group_form_search_results_pages($id, $_POST['parent_id']);
         $search_results_pages_using_current_product_group = $search_results_pages_around['current'];
         $search_results_pages_using_parent_product_group = $search_results_pages_around['parent'];
         
@@ -848,7 +851,7 @@ if (!$_POST) {
         $old_enabled = db_value(
             "SELECT enabled
             FROM product_groups
-            WHERE id = '" . e($_POST['id'] ?? '') . "'");
+            WHERE id = '" . $id . "'");
 
         // 'enabled', 'disabled' or '' when the switch is as stored. The switch
         // posts nothing when off, and '' against the stored '0' compared as
@@ -888,7 +891,7 @@ if (!$_POST) {
                 $sql_enable_attributes
                 user = '" . $user['id'] . "',
                 timestamp = UNIX_TIMESTAMP()
-            WHERE id = '" . e($_POST['id'] ?? '') . "'");
+            WHERE id = '" . $id . "'");
         
         // Rewrite only the member rows the form listed when it was opened.
         //
@@ -898,22 +901,22 @@ if (!$_POST) {
         // them, and dropping their rows here would take the product out of
         // this group for good while it waits in the bin. What is left after
         // this is exactly the rows the save does not write.
-        $member_rows = pg_product_group_form_member_rows(isset($_POST['listed_product_ids']) ? $_POST['listed_product_ids'] : null, (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . e($_POST['id'] ?? '') . "'"));
+        $member_rows = pg_product_group_form_member_rows(isset($_POST['listed_product_ids']) ? $_POST['listed_product_ids'] : null, (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
         if ($member_rows['delete']) {
             $query = "DELETE FROM products_groups_xref WHERE product_group = ? AND product IN (" . implode(',', array_map('intval', $member_rows['delete'])) . ")"
                 . (pg_catalog_bin_ready() ? " AND product NOT IN (SELECT id FROM products WHERE recycled = '1')" : "");
-            $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
+            $result = db_q($query, array((string) $id)) or output_error('Query failed');
         }
 
-        $kept_product_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . e($_POST['id'] ?? '') . "'"));
+        $kept_product_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
 
-        db("DELETE FROM product_groups_images_xref WHERE product_group = '" . escape($_POST['id'] ?? '') . "'");
+        db("DELETE FROM product_groups_images_xref WHERE product_group = '" . $id . "'");
 
         foreach ($more_group_images as $value) {
-            db_q("INSERT INTO product_groups_images_xref (product_group, file_name) VALUES (?, ?)", array((string) ($_POST['id'] ?? ''), (string) $value)) or output_error('Query failed');
+            db_q("INSERT INTO product_groups_images_xref (product_group, file_name) VALUES (?, ?)", array((string) $id, (string) $value)) or output_error('Query failed');
         }
 
-        pg_product_group_form_link_products($_POST['id'] ?? '', $_POST, $kept_product_ids);
+        pg_product_group_form_link_products($id, $_POST, $kept_product_ids);
         
         // get all product groups currently in this product group
         $query = 
@@ -922,7 +925,7 @@ if (!$_POST) {
             FROM product_groups
             WHERE
                 parent_id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed');
         while ($row = mysqli_fetch_assoc($result)) {
             if (isset($_POST['sort_order_product_group_' . $row['id']])) {
                 $query = 
@@ -943,7 +946,7 @@ if (!$_POST) {
             update_tag_cloud_keywords_for_search_results_page_product_group($search_results_page['page_id'], $search_results_page['product_group_id']);
         }
 
-        db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . e($_POST['id'] ?? '') . "'");
+        db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
 
         // If there are attributes to save, then save them.
         if ($_POST['attributes'] ?? '') {
@@ -961,7 +964,7 @@ if (!$_POST) {
                         default_option_id,
                         sort_order)
                     VALUES (
-                        '" . e($_POST['id'] ?? '') . "',
+                        '" . $id . "',
                         '" . e($attribute['id']) . "',
                         '" . e($attribute['default_option_id']) . "',
                         '$sort_order')");
@@ -975,7 +978,7 @@ if (!$_POST) {
             require_once(dirname(__FILE__) . '/update_product_group_status.php');
 
             update_product_group_status(array(
-                'id' => $_POST['id'],
+                'id' => $id,
                 'status' => $status_change));
 
         }
@@ -985,7 +988,7 @@ if (!$_POST) {
 
         // Translate on save: the group's new texts go to the engine.
         if (function_exists('pg_tr_owner_auto_saved')) {
-            pg_tr_owner_auto_saved('product_group', (int) $_POST['id'], (int) $user['id']);
+            pg_tr_owner_auto_saved('product_group', $id, (int) $user['id']);
         }
     }
 

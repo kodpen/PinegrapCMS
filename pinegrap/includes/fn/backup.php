@@ -33,6 +33,27 @@ if (!defined('PG_BACKUP_WARN_AGE')) {
 
 
 /**
+ * May this role see, take or download backups? The Administrator (role 0)
+ * only: the same reach as validate_area_access($user, 'administrator'). The
+ * Backup Manager screen, the backup steps, the File Manager's Backups browser
+ * and its download, and the menu rows that lead to them ask it. A value that
+ * is not a whole number (no session, null, '') is no role, never role 0.
+ * Pure.
+ *
+ * @param mixed $role the user's role, as an integer or the database's string
+ * @return bool
+ */
+function pg_backup_role_allowed($role)
+{
+    if (is_int($role)) {
+        return $role === 0;
+    }
+
+    return is_string($role) && ctype_digit($role) && ((int) $role === 0);
+}
+
+
+/**
  * The directory every backup lives in.
  *
  * @return string absolute path, no trailing slash

@@ -292,6 +292,21 @@ function test_mfa_gate_mode()
 	pg_assert_same('', pg_mfa_gate_mode(false, false, false));
 }
 
+// What POST /auth/login asks of an account: the authenticator code while
+// TOTP is on, a refusal for an account whose only second step is a passkey
+// (a device cannot run the ceremony), setup when the role requires a factor
+// and the account has none, nothing otherwise.
+function test_mfa_device_step()
+{
+	pg_assert_same('otp', pg_mfa_device_step(true, false, false));
+	pg_assert_same('otp', pg_mfa_device_step(true, true, false), 'TOTP is asked for when both are kept');
+	pg_assert_same('otp', pg_mfa_device_step(true, true, true));
+	pg_assert_same('unsupported', pg_mfa_device_step(false, true, false), 'passkey only');
+	pg_assert_same('unsupported', pg_mfa_device_step(false, true, true), 'passkey only, required role');
+	pg_assert_same('setup', pg_mfa_device_step(false, false, true));
+	pg_assert_same('', pg_mfa_device_step(false, false, false));
+}
+
 // New recovery codes ask for a TOTP code while TOTP is on, an e-mailed code
 // for an account whose second factor is its passkeys, nothing otherwise.
 function test_mfa_recovery_proof()

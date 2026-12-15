@@ -25,8 +25,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/custom_style_form.php');
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_style_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_style_id) ? (int) $requested_style_id : 0;
 $style_kind = ($id > 0) ? db_item("SELECT style_type, style_layout FROM style WHERE style_id = '" . $id . "'") : null;
 if (!$style_kind) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
@@ -61,7 +63,7 @@ if (!$_POST) {
        FROM style
        LEFT JOIN user ON style.style_user = user.user_id
        WHERE style_id = ?";
-    $result = db_q($query, array((string) $_REQUEST['id'])) or output_error(lang('Query failed.'));
+    $result = db_q($query, array((string) $id)) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_array($result);
 
     // The id comes from the request and can point at a style that was
@@ -147,14 +149,14 @@ if (!$_POST) {
     print
     $output_header . '
     ' . pg_screen_toolbar(array(
-        'secondary' => '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_style.php?id=' . h(escape_javascript(urlencode($_REQUEST['id']))) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
+        'secondary' => '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_style.php?id=' . h(escape_javascript(urlencode($id))) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
         'grow'      => '<span class="fw-semibold text-break me-3">' . h($style_name) . '</span>',
     )) . '
             ' . $liveform->output_notices() . '
             ' . $output_designer_notice . '
             <form name="form" action="edit_custom_style.php" method="post">
                 ' . get_token_field() . '
-                <input type="hidden" name="id" value="'. h($_REQUEST['id']) .'">
+                <input type="hidden" name="id" value="'. h($id) .'">
                 <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                 ' . pg_custom_style_form_layout(
                     pg_custom_style_form_cards(
@@ -187,7 +189,7 @@ else
         // pg_style_pages_holding_sql() (a page in the bin no longer holds it
         // once the bin keeps styles), as the screen drew its Delete.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/style_usage.php');
-        $style_holders = pg_style_holders((int) ($_POST['id'] ?? 0));
+        $style_holders = pg_style_holders($id);
 
         // if style is being used by either a folder or a page
         if ($style_holders['total'] > 0) {
@@ -201,7 +203,7 @@ else
             require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
             if (pg_recycle_style_ready()) {
-                $recycled = pg_recycle_style((int) ($_POST['id'] ?? 0), $user);
+                $recycled = pg_recycle_style($id, $user);
 
                 if ($recycled['status'] != 'binned') {
                     output_error(h($recycled['message']));
@@ -210,9 +212,9 @@ else
                 $notice = lang('The style was moved to the Recycle Bin.');
 
             } else {
-                $result=db_q("DELETE FROM style WHERE style_id = ?", array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
+                $result=db_q("DELETE FROM style WHERE style_id = ?", array((string) $id)) or output_error('Query failed');
 
-                db("DELETE FROM preview_styles WHERE style_id = '" . escape($_POST['id'] ?? '') . "'");
+                db("DELETE FROM preview_styles WHERE style_id = '" . $id . "'");
 
                 log_activity(lang(array('string'=>'style ({var:1}) was deleted','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
                 $notice = lang('The style was deleted successfully.');
@@ -254,7 +256,7 @@ else
 
         (new liveform('edit_custom_style'))->add_notice($notice);
 
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_custom_style.php?id=' . urlencode($_POST['id']) . $send_to);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_custom_style.php?id=' . urlencode($id) . $send_to);
         exit();
 
     // Otherwise the user clicked one of the other buttons (e.g. Save & Return or Delete),

@@ -339,7 +339,7 @@ function ws_thread_join($viewer, $channel)
 
 /**
  * Leaves a discussion. Once nobody is left in it, it is concluded, as if the
- * last one had concluded it.
+ * last one had concluded it (ws_channel_leave(), ws_thread_conclude_left()).
  *
  * @param array $viewer
  * @param array $channel the discussion
@@ -347,23 +347,50 @@ function ws_thread_join($viewer, $channel)
  */
 function ws_thread_leave($viewer, $channel)
 {
-    $result = ws_channel_leave($viewer, $channel);
-    $thread = ws_thread($channel['id']);
+    return ws_channel_leave($viewer, $channel);
+}
 
-    if ($result['ok'] && $thread && ((int) $thread['closed_at'] === 0)
-        && ((int) db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "'") === 0)) {
-        db("UPDATE ws_threads SET closed_at = '" . time() . "', closed_by = '" . (int) $viewer['id'] . "',
-                purge_at = '" . strtotime('+' . WS_THREAD_KEEP_DAYS . ' days') . "'
-            WHERE channel_id = '" . (int) $channel['id'] . "'");
-        db("UPDATE ws_channels SET archived_at = '" . time() . "' WHERE id = '" . (int) $channel['id'] . "'");
-        ws_thread_forget();
+/**
+ * Whether a person leaving a discussion concludes it: it was open and
+ * nobody is left in it. Pure.
+ *
+ * @param int $closed_at the discussion's closed_at, 0 while it is open
+ * @param int $remaining the people still in it
+ * @return bool
+ */
+function ws_thread_left_concludes($closed_at, $remaining)
+{
+    return ((int) $closed_at === 0) && ((int) $remaining === 0);
+}
+
+/**
+ * After somebody left a discussion, by whatever door (its Leave, the
+ * channel's member removal in the API): once nobody is left in it, it is
+ * concluded, kept read only and purged after WS_THREAD_KEEP_DAYS days, as if
+ * the last one had concluded it. Without this an emptied discussion was only
+ * archived and never purged.
+ *
+ * @param array $channel the discussion
+ * @param array $thread  its ws_threads row
+ * @param int   $user_id who left last
+ * @return bool concluded now
+ */
+function ws_thread_conclude_left($channel, $thread, $user_id)
+{
+    if (!is_array($thread) || !ws_thread_left_concludes($thread['closed_at'],
+        db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "'"))) {
+        return false;
     }
 
-    if ($result['ok'] && $thread) {
-        ws_message_touch((int) $thread['message_id']);
-    }
+    $now = time();
 
-    return $result;
+    db("UPDATE ws_threads SET closed_at = '" . $now . "', closed_by = '" . (int) $user_id . "',
+            purge_at = '" . strtotime('+' . WS_THREAD_KEEP_DAYS . ' days', $now) . "'
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND closed_at = 0");
+    db("UPDATE ws_channels SET archived_at = '" . $now . "' WHERE id = '" . (int) $channel['id'] . "'");
+    ws_thread_forget();
+
+    return true;
 }
 
 /**

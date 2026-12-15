@@ -24,15 +24,17 @@ validate_area_access($user, 'designer');
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_menu_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_menu_id) ? (int) $requested_menu_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM menus WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_form.php');
-$liveform = new liveform('edit_menu', $_REQUEST['id']);
+$liveform = new liveform('edit_menu', $id);
 
 // if the form has not been submitted
 if (!$_POST) {
@@ -47,7 +49,7 @@ if (!$_POST) {
             active_item_class
         FROM menus
         WHERE id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     // If the menu does not exist, then output error.
@@ -85,7 +87,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
         'secondary' => array(
-            '<a class="btn btn-sm btn-text theme-secondary" href="duplicate_menu.php?id=' . h(urlencode($_GET['id'])) . '&from=' . h(urlencode(($_GET['from'] ?? ''))) . '&send_to=' . h(urlencode(($_GET['send_to'] ?? ''))) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
+            '<a class="btn btn-sm btn-text theme-secondary" href="duplicate_menu.php?id=' . h(urlencode($id)) . '&from=' . h(urlencode(($_GET['from'] ?? ''))) . '&send_to=' . h(urlencode(($_GET['send_to'] ?? ''))) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
         ),
     )) . '
             <div class="row">
@@ -97,7 +99,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" name="from" value="' . h(($_GET['from'] ?? '')) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_menu_form_layout(
                         pg_menu_form_cards($liveform, array(
                             'stored_name' => (string) $menu_name,
@@ -128,21 +130,21 @@ if (!$_POST) {
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
         // get menu name for the log
         $query = "SELECT name FROM menus WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $menu_name = $row['name'];
         
         // delete menu
         $query = "DELETE FROM menus WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         
         // delete menu items
         $query = "DELETE FROM menu_items WHERE menu_id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         
         // delete users_menus_xref records
         $query = "DELETE FROM users_menus_xref WHERE menu_id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         
         log_activity(lang(array('string'=>'menu ({var:1}) was deleted','vars'=>$menu_name)), $_SESSION['sessionusername']);
         
@@ -165,17 +167,17 @@ if (!$_POST) {
     } else {
         $liveform->add_fields_to_session();
         
-        pg_menu_form_validate_name($liveform, (string) ($_POST['id'] ?? ''));
+        pg_menu_form_validate_name($liveform, (string) $id);
         pg_menu_form_validate_classes($liveform);
         
         // if there is an error, forward user back to edit menu screen
         if ($liveform->check_form_errors() == true) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_menu.php?id=' . $_POST['id'] . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_menu.php?id=' . $id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
             exit();
         }
         
         // update menu
-        pg_menu_form_save($liveform, (int) ($_POST['id'] ?? 0), (int) $user['id']) or output_error('Query failed.');
+        pg_menu_form_save($liveform, $id, (int) $user['id']) or output_error('Query failed.');
 
         log_activity(lang(array('string'=>'menu ({var:1}) was modified','vars'=>$liveform->get_field_value('name'))), $_SESSION['sessionusername']);
         $liveform->remove_form();
@@ -183,7 +185,7 @@ if (!$_POST) {
         $liveform_view_menu_items->add_notice(lang('The menu has been saved.'));
         
         // forward user to view menu items screen
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $_POST['id'] . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
         
         
     }

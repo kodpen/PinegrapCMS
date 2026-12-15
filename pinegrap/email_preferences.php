@@ -269,11 +269,13 @@ if (!$_POST) {
         }
 
         // A pending reset or set password link went to the old address: a new
-        // address ends it, so the old mailbox cannot set the password.
-        $sql_clear_reset_link = ($liveform->get_field_value('email_address') != $current_email_address) ? " token = NULL, token_timestamp = 0," : '';
+        // address ends it, so the old mailbox cannot set the password, and
+        // the new address is not proven yet. The fragment compares with the
+        // stored address, so it comes before user_email in the SET.
+        $sql_clear_reset_link = pg_user_reset_link_clear_sql((string) $liveform->get_field_value('email_address'));
 
         // update user
-        $query = "UPDATE user SET user_email = ?,$sql_update_username$sql_clear_reset_link user_contact = ? WHERE user_id = ?";
+        $query = "UPDATE user SET $sql_clear_reset_link user_email = ?,$sql_update_username user_contact = ? WHERE user_id = ?";
         $result = db_q($query, array_merge(
             array((string) $liveform->get_field_value('email_address')),
             $sql_update_username_values,

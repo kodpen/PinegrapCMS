@@ -384,6 +384,11 @@ function pg_maintenance_scan_way_out($href, $role, $hosted = false, $may_open = 
         return $none;
     }
 
+    // The Backup Manager opens for the Administrator only.
+    if (($file === 'backups.php') && !pg_backup_role_allowed((int) $role)) {
+        return $none;
+    }
+
     $screens = pg_maintenance_scan_screens();
 
     return array(

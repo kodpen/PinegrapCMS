@@ -962,6 +962,11 @@ function pg_member_activate($form, $opts = array())
     $new_user_id = (int) create_member_user($create);
     if ($new_user_id && ($pending_provider !== '') && function_exists('pg_signin_identity_add')) {
         pg_signin_identity_add($new_user_id, $pending_provider, (string) ($google_pending['sub'] ?? ''), $email);
+        // The provider vouched for its address (signin.php hands over only a
+        // verified one); the account counts it as proven when it kept it.
+        if (pg_email_address_matches((string) ($google_pending['email'] ?? ''), $email)) {
+            pg_user_email_verified_stamp($new_user_id);
+        }
     }
     pg_ad_conversion_registration($new_user_id, $email);
 
@@ -2123,12 +2128,46 @@ function pg_password_changed_sql()
 // left to right, so user_email is still the stored one here). Compared
 // byte for byte: the column's collation folds case and accents, and an
 // address that differs only so is still a different string. An unchanged
-// address leaves a link the owner just asked for alone. Pure.
-function pg_user_reset_link_clear_sql($new_email)
+// address leaves a link the owner just asked for alone. A new address is
+// not proven yet either: user_email_verified_at goes back to 0 with it
+// (pg_user_email_verified_at_column()). $verified_column true/false says
+// whether that column is there; null asks the schema. Pure when it is given.
+function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
 {
     $same = "BINARY user_email = BINARY '" . escape((string) $new_email) . "'";
 
-    return "token = IF(" . $same . ", token, NULL), token_timestamp = IF(" . $same . ", token_timestamp, 0),";
+    if ($verified_column === null) {
+        $verified_column = pg_user_email_verified_at_column();
+    }
+
+    return "token = IF(" . $same . ", token, NULL), token_timestamp = IF(" . $same . ", token_timestamp, 0),"
+        . ($verified_column ? " user_email_verified_at = IF(" . $same . ", user_email_verified_at, 0)," : '');
+}
+
+// Does the user table carry user_email_verified_at yet (11.0.324)? 0 means
+// the address was not proven, 1 that the account existed before the column
+// did, a later value the time it was proven. Code that lands before the
+// upgrade runs reads and writes nothing there.
+function pg_user_email_verified_at_column()
+{
+    static $has = null;
+
+    if ($has === null) {
+        $has = pg_schema_has('user', 'user_email_verified_at');
+    }
+
+    return $has;
+}
+
+// Records that the account's address was proven now. Nothing before the
+// upgrade added the column.
+function pg_user_email_verified_stamp($user_id)
+{
+    if (((int) $user_id <= 0) || !pg_user_email_verified_at_column()) {
+        return;
+    }
+
+    db("UPDATE user SET user_email_verified_at = UNIX_TIMESTAMP() WHERE user_id = '" . (int) $user_id . "'");
 }
 
 // The columns the sign-in queries read, with or without the algo column, so

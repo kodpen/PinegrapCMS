@@ -121,3 +121,17 @@ function test_erp_waybill_refusals_name_their_field()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_waybill.php');
 	pg_assert_contains("\$result['field']", $screen, 'the screen marks it');
 }
+
+// A quantity is judged at the four places the line is stored with: one that
+// rounds to nothing is refused, as on the invoice and through the API, and
+// the line keeps the stored figure.
+function test_erp_waybill_quantity_is_judged_as_stored()
+{
+	$built = erp_waybill_lines_build(array(array('description' => 'Vida', 'quantity' => '0.00001')));
+	pg_assert_same('lines[0][quantity]', $built['field'] ?? '', 'a quantity that is stored as 0 is refused on its box');
+	pg_assert_same(array(), $built['lines'], 'and no line is kept');
+
+	$built = erp_waybill_lines_build(array(array('description' => 'Vida', 'quantity' => '0.00005')));
+	pg_assert_same('', $built['error'], 'a quantity that rounds up to the fourth place is taken');
+	pg_assert_same(0.0001, $built['lines'][0]['quantity'] ?? null, 'at the figure it is stored with');
+}

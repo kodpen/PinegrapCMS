@@ -77,6 +77,15 @@ function test_workspace_agent_wake_parse()
 	}
 
 	pg_assert_true(!ws_agent_wake_parse('@ci every 30m ' . str_repeat('x', 251), $now)['ok'], 'a note over 250 characters');
+
+	// A day word that does not read is refused, not dropped: "tomorow"
+	// would otherwise wake it today at 21:00.
+	foreach (array('@ci at tomorow 21:00', '@ci at fridya 09:00 check', '@ci at soon 21:00') as $bad) {
+		$parsed = ws_agent_wake_parse($bad, $now);
+		pg_assert_true(!$parsed['ok'] && ($parsed['error'] !== ''), 'refused: ' . $bad);
+	}
+
+	pg_assert_same(strtotime('2026-11-13 09:00:00'), ws_agent_wake_parse('@ci at friday 09:00', $now)['at'], 'a day word that reads');
 }
 
 function test_workspace_agent_wake_values_and_after()
@@ -120,6 +129,8 @@ function test_workspace_agent_wake_waiting_where()
 	pg_assert_contains('message_id = 0', $where, 'only a schedule\'s wake holds the next one');
 	pg_assert_contains("status IN ('queued', 'sent')", $where, 'a claimed wake does not');
 	pg_assert_contains('task_id = 0', $where, 'a task handed to the agent and waiting holds no wake');
+	pg_assert_contains("ai_state LIKE '{\"wake\":%'", $where, 'only a wake holds the next one: a flow job\'s request waiting for the agent does not');
+	pg_assert_same(0, strpos(ws_agent_wake_state('every', 'n', 1), '{"wake":'), 'the state a wake carries starts as the condition reads it');
 }
 
 function test_workspace_agent_brief_parts()
@@ -174,4 +185,29 @@ function test_workspace_agent_wake_wiring()
 	pg_assert_true(strpos($set, 'api_dry_run_stop(') < strpos($set, 'ws_agent_wake_save('), 'rehearsed before it is written');
 
 	pg_assert_true(array_key_exists('wake', ws_api_claude_request_schema()), 'a request says what woke it');
+}
+
+function test_workspace_agent_wake_channels_open_only()
+{
+	$from = ws_agent_wake_channels_from(7);
+	pg_assert_contains("ca.agent_id = '7'", $from);
+	pg_assert_contains('ca.allowed = 1', $from);
+	pg_assert_contains('c.archived_at = 0', $from, 'an archived channel takes no wake');
+
+	pg_assert_contains('ws_agent_wake_channels_from(', workspace_agent_wake_test_source('ws_agent_wake_request'), 'the wake counts the open channels');
+	pg_assert_contains('ws_agent_wake_channels_from(', workspace_agent_wake_test_source('ws_agent_brief'), 'the brief lists the same channels');
+}
+
+function test_workspace_agent_brief_wake_names_its_own_channel()
+{
+	// Added to #alpha after the wake was made in #ops: the answer still goes
+	// into #ops, the request's channel.
+	$channels = array(array('id' => 5, 'name' => 'alpha'), array('id' => 4, 'name' => 'ops'));
+	$text = implode("\n", ws_agent_brief_wake_lines(array('kind' => 'every'), $channels, 4));
+	pg_assert_contains('Your answer goes into your channel #ops (id 4).', $text);
+
+	// Its channel no longer listed: named by its id, no other channel's name.
+	$gone = implode("\n", ws_agent_brief_wake_lines(array('kind' => 'every'), array($channels[0]), 4));
+	pg_assert_contains('Your answer goes into your channel (id 4).', $gone);
+	pg_assert_true(strpos($gone, '#alpha') === false, 'another channel is not named as the answer\'s');
 }

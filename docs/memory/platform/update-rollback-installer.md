@@ -16,7 +16,8 @@ module: update
 - It posts `install_action=update_rollback` with `update_rollback_name`; `output_install_update_rollback()` answers it only after the lock (administrator signed in or screen unlocked).
 - Checks: the form token, `install_bridge_open()`, not hosted, the name among the offers; else "That backup cannot be used." back on the installer.
 - Then `pg_update_rollback()` (`update-backup-rollback.md`), one activity log line as on Repair Software, and a redirect to the panel; a failure comes back on the installer as the form's error.
-- The database is not changed; the old files match it again, so the panel opens without the upgrade.
+- The schema is not changed. When the stopped upgrade had already applied versions past the archive's (2026.4.9 files, the database at 2026.4.10), `config.version` is set back to the archive's version, so the old files and the number match and the panel opens without the upgrade.
+- Until this fix the reset compared the `VERSION` constant, which the installer defines as `true`, so it never ran there: the panel opened under the later number, and the file integrity check and the next backup's name read the wrong version. `pg_update_rollback_version_reset()` now compares the value read from `config`.
 
 ## How was it checked?
 - `tests/update_backup_test.php` (`test_update_rollback_offers`).

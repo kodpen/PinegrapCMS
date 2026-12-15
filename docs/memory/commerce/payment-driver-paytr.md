@@ -25,10 +25,10 @@ description: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token
 ## Limits?
 - Refund: `payment-driver-paytr-refund.md` (#3055); installments: `payment-driver-paytr-installments.md` (#3070). No cancel through PayTR.
 - The visitor who pays reaches the receipt page while the order is completed by the callback: the receipt does not show the order (no session `completed_order_id`).
-- A success for an earlier attempt's merchant_oid (another tab) is `unknown_order`: nothing done, no alert.
+- A success for an earlier attempt's merchant_oid: `payment-driver-paytr-attempts.md`.
 - A test-mode payment completes the order like a live one; the log line says "(test mode)".
 
 ## How was it verified?
 - `tests/payment_paytr_test.php` (fixed hash vectors, stand-in get-token answers, outcome and reply). No live PayTR call or browser round trip.
 
-Related: commerce/payment-driver-paytr-refund.md, commerce/payment-driver-paytr-installments.md, commerce/payment-drivers.md, commerce/payment-callback.md, commerce/payment-method-lists.md, commerce/payment-driver-layer-decisions.md
+Related: commerce/payment-driver-paytr-attempts.md, commerce/payment-driver-paytr-refund.md, commerce/payment-driver-paytr-installments.md, commerce/payment-drivers.md, commerce/payment-callback.md, commerce/payment-method-lists.md, commerce/payment-driver-layer-decisions.md

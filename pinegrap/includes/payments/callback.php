@@ -85,6 +85,41 @@ function pg_payment_notify_order_terms($answer)
 }
 
 /**
+ * The order a payment attempt was made for, when the driver says so
+ * (raw.attempt_order_id: PayTR's merchant_oid "PG<id>T<time>", new for each
+ * attempt, while the order keeps only the last one). Pure.
+ *
+ * @param array $answer pg_payment_answer() of notify()
+ * @return int order id, 0 for none
+ */
+function pg_payment_notify_attempt_order_id($answer)
+{
+    $id = isset($answer['raw']['attempt_order_id']) ? $answer['raw']['attempt_order_id'] : 0;
+
+    return (is_int($id) && ($id > 0)) ? $id : 0;
+}
+
+/**
+ * Whether a payment a notify() answer reports is an earlier attempt of an
+ * order still incomplete: made for this order (pg_payment_notify_attempt_order_id())
+ * though the order keeps a later attempt's id. Such a payment is the order's
+ * own only for its total in its currency (pg_payment_notify_matches_order()).
+ * Pure.
+ *
+ * @param array $answer pg_payment_answer() of notify()
+ * @param array $order  pg_payment_notify_order()
+ * @return bool
+ */
+function pg_payment_notify_attempt_of_order($answer, $order)
+{
+    $attempt = pg_payment_notify_attempt_order_id($answer);
+
+    return ($attempt > 0)
+        && ($attempt === (int) ($order['id'] ?? 0))
+        && ((string) ($order['status'] ?? '') === 'incomplete');
+}
+
+/**
  * The orders row a notify() answer names.
  *
  * @param array $answer pg_payment_answer()
@@ -111,7 +146,13 @@ function pg_payment_notify_order($answer)
     // The cancellation's own void records its refund here, not in
     // refunded_amount (pg_payment_notify_refund_known()).
     $refunded .= pg_schema_has('orders', 'refund_status') ? ', refund_status, refund_reference' : '';
-    $order = db_item("SELECT id, status, transaction_id, payment_method, total, " . $paid_at . $charged . $refunded . " FROM orders WHERE " . $where . " ORDER BY id DESC LIMIT 1");
+    $columns = "id, status, transaction_id, payment_method, total, " . $paid_at . $charged . $refunded;
+    $order = db_item("SELECT " . $columns . " FROM orders WHERE " . $where . " ORDER BY id DESC LIMIT 1");
+
+    // A payment of an earlier attempt: the order keeps a later one's id.
+    if (!is_array($order) && (pg_payment_notify_attempt_order_id($answer) > 0)) {
+        $order = db_item("SELECT " . $columns . " FROM orders WHERE id = '" . pg_payment_notify_attempt_order_id($answer) . "'");
+    }
 
     return is_array($order) ? $order : null;
 }
@@ -145,7 +186,8 @@ function pg_payment_notify_own_payment($answer, $order_transaction)
  * Whether a payment a notify() answer reports is the incomplete order's own,
  * whole: the order keeps that payment id, or the service's order id the
  * payment belongs to, as its transaction id (written when the visitor was
- * sent to the service; pg_payment_notify_own_payment()), the amount equals orders.total in
+ * sent to the service; pg_payment_notify_own_payment()) or the payment is an
+ * earlier attempt of it (pg_payment_notify_attempt_of_order()), the amount equals orders.total in
  * integer hundredths, or exceeds it by the installment difference of a
  * payment in two or more installments (pg_payment_paid_totals()), and the
  * currency is the one the order is kept in. Pure.
@@ -159,7 +201,7 @@ function pg_payment_notify_matches_order($answer, $order, $store_currency)
 {
     $currency = (isset($answer['raw']['currency']) && is_string($answer['raw']['currency'])) ? strtoupper($answer['raw']['currency']) : '';
 
-    return pg_payment_notify_own_payment($answer, (string) ($order['transaction_id'] ?? ''))
+    return (pg_payment_notify_own_payment($answer, (string) ($order['transaction_id'] ?? '')) || pg_payment_notify_attempt_of_order($answer, $order))
         && (pg_payment_paid_totals($answer['amount'] ?? null, $answer['installments'] ?? 0, $order['total'] ?? null) !== null)
         && ($currency !== '')
         && ($currency === strtoupper((string) $store_currency));
@@ -174,7 +216,9 @@ function pg_payment_notify_matches_order($answer, $order, $store_currency)
  *                  500, so the service sends it again
  *   ignored        an event the store does not use: 200
  *   unknown_order  no order of this store, or another payment than the
- *                  order's own: 200, nothing done
+ *                  order's own (an earlier attempt of an incomplete order
+ *                  that is not for its total in its currency, or of an
+ *                  order no longer incomplete): 200, nothing done
  *   nothing        a payment for an order already placed and paid, or
  *                  cancelled after its payment was recorded, or a failed
  *                  payment for an order still incomplete (a declined attempt
@@ -185,7 +229,8 @@ function pg_payment_notify_matches_order($answer, $order, $store_currency)
  *                  for the order's total: 200, a log line, and the caller
  *                  marks the order paid (mark_paid)
  *   complete       a payment taken or authorized for an order still
- *                  incomplete, which is the order's own payment id, for its
+ *                  incomplete, which is the order's own payment id or an
+ *                  earlier attempt of it (pg_payment_notify_attempt_of_order()), for its
  *                  total, in the store's currency: 200, and the caller
  *                  completes the order (complete) and writes the log line
  *   alerted        a payment for an order still incomplete that does not
@@ -227,7 +272,8 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
     // A metadata order id from another shop on the same account names an
     // order of this one by chance; its payment id gives it away.
     if (!is_array($order)
-        || (($order_transaction !== '') && ($answer['transaction_id'] !== '') && !pg_payment_notify_own_payment($answer, $order_transaction))) {
+        || (($order_transaction !== '') && ($answer['transaction_id'] !== '') && !pg_payment_notify_own_payment($answer, $order_transaction)
+            && !(pg_payment_notify_attempt_of_order($answer, $order) && pg_payment_notify_matches_order($answer, $order, $store_currency)))) {
         $outcome['status'] = 'unknown_order';
 
         return $outcome;

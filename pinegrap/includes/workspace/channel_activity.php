@@ -207,9 +207,10 @@ function ws_channel_activity_waiting_people($items, $now)
  * and date().
  *
  * @param array[] $agents ws_agent_shape() rows
+ * @param int     $now    0 leaves the reset time out of the mark
  * @return array[] name, label, percent, resets_at, resets, high, words, agents (id, handle, name)
  */
-function ws_channel_activity_windows($agents)
+function ws_channel_activity_windows($agents, $now = 0)
 {
     $labels = ws_agent_report_window_labels();
     $out = array();
@@ -219,7 +220,7 @@ function ws_channel_activity_windows($agents)
             continue;
         }
 
-        foreach (ws_agent_card_windows(ws_agent_report_windows($agent['report_usage'] ?? '')) as $window) {
+        foreach (ws_agent_card_windows(ws_agent_report_windows($agent['report_usage'] ?? ''), $now) as $window) {
             $key = $window['name'] . '|' . $window['percent'] . '|' . $window['resets_at'];
 
             if (!isset($out[$key])) {
@@ -601,7 +602,7 @@ function ws_channel_activity($viewer, $channel, $now)
         'requests'   => ws_channel_activity_requests($counts, $values, $channel['id'], $now),
         'waiting'    => ws_channel_activity_waiting_people(ws_channel_activity_waiting_rows($viewer, $channel, $now), $now),
         'decisions'  => ws_channel_activity_decisions($viewer, $channel, (int) strtotime('today', $now)),
-        'usage'      => ws_channel_activity_windows($agents),
+        'usage'      => ws_channel_activity_windows($agents, $now),
         'usage_tip'  => lang('As the agent reported it; the site cannot check it.'),
         'repository' => function_exists('ws_channel_activity_repo') ? ws_channel_activity_repo($viewer, $channel, $now) : null,
     );

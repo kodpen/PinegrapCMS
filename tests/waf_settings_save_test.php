@@ -99,3 +99,13 @@ function test_firewall_screen_release_buttons()
 	$log = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_waf_log.php');
 	pg_assert_contains('pg_waf_release_auto_ban($release_ip)', $log);
 }
+
+// An invalid entry in the allowed list is reported as one of the allowed
+// addresses: the notice named the banned ones whichever list held it.
+function test_firewall_save_names_the_list_of_an_invalid_entry()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/firewall.save.php');
+
+	pg_assert_contains("lang('One or more allowed IP addresses were not added because they were invalid.')", $save);
+	pg_assert_contains("lang('One or more banned IP addresses were not added because they were invalid.')", $save);
+}

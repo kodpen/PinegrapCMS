@@ -3,9 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * edit_submitted_form.php reads, saves and deletes the record whose access it
- * checked: the check took $_REQUEST['id'] and the writes $_POST['id'], so
- * where $_REQUEST also carries cookies (no request_order set) a cookie named
- * id passed the check for one record while the post edited or deleted another.
+ * checked: the check and the writes read the same id, never $_REQUEST['id'].
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

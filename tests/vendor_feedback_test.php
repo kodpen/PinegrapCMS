@@ -4,8 +4,8 @@
  *
  * Tests for Send feedback (includes/fn/vendor_feedback.php): the body, the
  * headers by the "Include this site's address" check, what each answer does
- * to the window and the state file, the installation id shared with the
- * problem report, and where the Feedback row is drawn. The API is never
+ * to the window and the state file, feedback's own installation id apart
+ * from the problem report's, and where the Feedback row is drawn. The API is never
  * called: a stand-in transport answers.
  *
  * @author      Erdal Güral (Kodpen)
@@ -191,19 +191,30 @@ function test_vendor_feedback_wait_kept()
 	pg_assert_same(2, count($calls));
 }
 
-// A site with no installation id makes one, the report still off, and keeps
-// the report's own id when there is one; the report's state is untouched.
-function test_vendor_feedback_install_id()
+// Feedback has an installation id of its own in the state file, made at the
+// first feedback and kept after; the problem report's id is never made,
+// read or changed by it.
+function test_vendor_feedback_own_id()
 {
 	$calls = array();
 	$context = vendor_feedback_test_context(array('status' => 202), $calls);
 	pg_vendor_feedback_send(array('text' => 'Hi'), $context);
 
 	$state = pg_problem_report_state_read($context['path']);
-	pg_assert_same(1, preg_match('/\A[0-9a-f]{32}\z/', $state['install_id']), 'made');
+	pg_assert_same(1, preg_match('/\A[0-9a-f]{32}\z/', $state['feedback_id']), 'made');
+	pg_assert_same('', $state['install_id'], 'the report\'s id is not made');
 	pg_assert_same(0, $state['id_mode'], 'the report stays off');
-	pg_assert_true(in_array('X-Pinegrap-Install: ' . $state['install_id'], $calls[0]['options']['headers'], true));
+	pg_assert_true(in_array('X-Pinegrap-Install: ' . $state['feedback_id'], $calls[0]['options']['headers'], true));
 
+	pg_vendor_feedback_send(array('text' => 'Again'), $context);
+	pg_assert_same($state['feedback_id'], pg_problem_report_state_read($context['path'])['feedback_id'], 'kept');
+	pg_assert_true(in_array('X-Pinegrap-Install: ' . $state['feedback_id'], $calls[1]['options']['headers'], true));
+}
+
+// A site whose report has an id sends feedback with a different one, and the
+// report's state is left alone.
+function test_vendor_feedback_id_apart_from_report()
+{
 	$own = str_repeat('b', 32);
 	$path = vendor_feedback_test_path();
 	pg_problem_report_state_write(array('install_id' => $own, 'id_mode' => 1, 'next_try' => 5, 'last_result' => 'sent'), $path);
@@ -211,11 +222,32 @@ function test_vendor_feedback_install_id()
 	pg_vendor_feedback_send(array('text' => 'Hi'), array('path' => $path) + vendor_feedback_test_context(array('status' => 202), $calls));
 
 	$state = pg_problem_report_state_read($path);
+	pg_assert_same(1, preg_match('/\A[0-9a-f]{32}\z/', $state['feedback_id']));
+	pg_assert_true($state['feedback_id'] !== $own, 'an id of its own');
+	pg_assert_true(in_array('X-Pinegrap-Install: ' . $state['feedback_id'], $calls[0]['options']['headers'], true));
+	pg_assert_false(in_array('X-Pinegrap-Install: ' . $own, $calls[0]['options']['headers'], true), 'never the report\'s id');
 	pg_assert_same($own, $state['install_id'], 'the report\'s own id');
 	pg_assert_same(1, $state['id_mode']);
 	pg_assert_same(5, $state['next_try'], 'the report\'s state is left alone');
 	pg_assert_same('sent', $state['last_result']);
-	pg_assert_true(in_array('X-Pinegrap-Install: ' . $own, $calls[0]['options']['headers'], true));
+}
+
+// The report switched on after a feedback makes its own id; the feedback id
+// stays as it was through the report's writes.
+function test_vendor_feedback_id_kept_when_report_switched_on()
+{
+	$calls = array();
+	$context = vendor_feedback_test_context(array('status' => 202), $calls);
+	pg_vendor_feedback_send(array('text' => 'Hi'), $context);
+	$feedback_id = pg_problem_report_state_read($context['path'])['feedback_id'];
+
+	$report_id = str_repeat('c', 32);
+	pg_problem_report_state_write(pg_problem_report_state_for_mode(pg_problem_report_state_read($context['path']), 1, $report_id), $context['path']);
+
+	$state = pg_problem_report_state_read($context['path']);
+	pg_assert_same($report_id, $state['install_id'], 'the report\'s fresh id');
+	pg_assert_same(1, $state['id_mode']);
+	pg_assert_same($feedback_id, $state['feedback_id'], 'the feedback id is kept');
 }
 
 // A text refused on the site goes nowhere.

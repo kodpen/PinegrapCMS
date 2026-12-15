@@ -141,14 +141,52 @@ function erp_aging_bucket($days)
 }
 
 /**
+ * The WHERE clause of the invoices erp_aging_invoices() measures.
+ *
+ * Issued invoices up to the as-of date, of one direction and account when
+ * given. Asked for a date that is not in the past, the scan is narrowed to
+ * what can still be open: an invoice whose status is open, or one whose
+ * status reads paid only because of a settlement dated after the as-of date
+ * (a cheque receipt keeps the date written on it, and the status counts every
+ * settlement whatever its date). For an earlier date a paid invoice may still
+ * have been open, so nothing is narrowed and the sums decide.
+ *
+ * @param string   $direction   'sales', 'purchase' or '' for both
+ * @param string   $as_of       Y-m-d, already checked by erp_aging_as_of()
+ * @param int      $account_id  0 = every account
+ * @param string|null $today    Y-m-d; null = today
+ * @return string
+ */
+function erp_aging_where_sql($direction, $as_of, $account_id = 0, $today = null)
+{
+    $as_of = erp_aging_as_of($as_of);
+    $direction = (string) $direction;
+    $account_id = (int) $account_id;
+    $today = ($today === null) ? date('Y-m-d') : (string) $today;
+
+    $where = "i.doc_type = 'invoice' AND i.status NOT IN ('draft', 'cancelled') AND i.issue_date <= '" . escape($as_of) . "'";
+
+    if (($direction === 'sales') || ($direction === 'purchase')) {
+        $where .= " AND i.direction = '" . $direction . "'";
+    }
+    if ($account_id > 0) {
+        $where .= " AND i.account_id = '" . $account_id . "'";
+    }
+    if ($as_of >= $today) {
+        $where .= " AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s"
+            . " WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($as_of) . "'))";
+    }
+
+    return $where;
+}
+
+/**
  * The invoices that were open on the as-of date, aged.
  *
  * Drafts and cancelled documents are never open; return documents are the
  * credit, not the claim. Everything else issued by the date is measured, and
- * only what still had money owing on it is returned. Asked for a date that is
- * not in the past, the current status narrows the scan to what is open now -
- * for an earlier date a paid invoice may still have been open, so the sums
- * decide.
+ * only what still had money owing on it is returned. Which invoices are
+ * scanned is erp_aging_where_sql().
  *
  * Each row carries: open (document currency, kurus), open_base (base
  * currency, booked rates, kurus), effective_due, days (past due) and bucket,
@@ -169,17 +207,7 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
     $due_within = (int) ($filters['due_within'] ?? 0);
     $bucket = (string) ($filters['bucket'] ?? '');
 
-    $where = "i.doc_type = 'invoice' AND i.status NOT IN ('draft', 'cancelled') AND i.issue_date <= '" . escape($as_of) . "'";
-
-    if (($direction === 'sales') || ($direction === 'purchase')) {
-        $where .= " AND i.direction = '" . $direction . "'";
-    }
-    if ($account_id > 0) {
-        $where .= " AND i.account_id = '" . $account_id . "'";
-    }
-    if ($as_of >= date('Y-m-d')) {
-        $where .= " AND i.status IN ('issued', 'partially_paid')";
-    }
+    $where = erp_aging_where_sql($direction, $as_of, $account_id);
 
     $rows = (array) db_items("SELECT i.id, i.direction, i.full_number, i.account_id, i.account_title, i.order_id,
             i.issue_date, i.due_date, i.currency, i.grand_total, i.grand_total_base, i.status,

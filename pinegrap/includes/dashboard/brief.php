@@ -807,9 +807,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     }
 
     // The checks the system status widget has already run, taken one at a time.
-    // Each of these screens is manager and above (validate_area_access 'manager',
-    // role <= 2), so the advice is only offered to someone the link will let in.
-    if ($user['role'] <= 2) {
+    // The backup advice links the Backup Manager, which is the Administrator's
+    // (pg_backup_role_allowed()), so it is only offered to someone the link
+    // will let in.
+    if (pg_backup_role_allowed($user['role'])) {
         foreach (pg_dashboard_brief_backup_advice((string) $sig['backup_state'], $sig['backup_copy_failed'], (string) $sig['backup_href']) as $greeting_backup_text) {
             $greeting_options[] = array('tier' => 1, 'topic' => 'backup', 'text' => $greeting_backup_text);
         }
@@ -2038,8 +2039,8 @@ function pg_dashboard_brief_backup_advice($state, $copy_failed, $href)
  * The low system health advice: the worst check of the System Status cache,
  * in the System Status card's chip order (pg_system_status_order()), named by
  * its own label and linked to its own screen. A check without a screen, or
- * one whose screen the reader may not open (Repair Software, as the chips
- * drop it), is passed over for the next. Nothing is said when no failing or
+ * one whose screen the reader may not open (Repair Software and the Backup
+ * Manager, as the chips drop them), is passed over for the next. Nothing is said when no failing or
  * warning check is left: a sentence with a wrong link is worse than none.
  * Pure but for lang().
  *
@@ -2072,6 +2073,10 @@ function pg_dashboard_brief_health_advice($checks, $role, $hosted)
         }
 
         if (($href === 'software_repair.php') && !pg_software_repair_open_to($role, $hosted)) {
+            continue;
+        }
+
+        if (($href === 'backups.php') && !pg_backup_role_allowed($role)) {
             continue;
         }
 
