@@ -118,6 +118,31 @@ function pg_fx_numbers()
 }
 
 /**
+ * A numeric field's value as a float, or null when it holds none: an int,
+ * a finite float, or a decimal text with an optional sign, fraction and
+ * exponent and blanks around it. A hex, binary or octal text, a bool, and
+ * a value past any float hold none. The rule is spelled out, not left to
+ * is_numeric(), so that PHP 7 and 8 read a trailing blank alike and the
+ * editor's twin (_sdFxNormalize()) can keep it.
+ *
+ * @param mixed $v
+ * @return float|null
+ */
+function pg_fx_number($v)
+{
+    if (is_string($v)) {
+        if (!preg_match('/^[ \t\n\r\x0B\x0C]*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?[ \t\n\r\x0B\x0C]*$/', $v)) return null;
+        $v = (float) trim($v, " \t\n\r\v\f");
+    } elseif (is_int($v) || is_float($v)) {
+        $v = (float) $v;
+    } else {
+        return null;
+    }
+
+    return is_finite($v) ? $v : null;
+}
+
+/**
  * A node's interaction with every field known and in range, or null when
  * it has none (no array, no known effect).
  *
@@ -152,8 +177,9 @@ function pg_fx_normalize($fx)
     if ($effect === 'count') $nums = pg_fx_count_numbers() + $nums;
     $num = function ($name) use ($fx, $nums) {
         list($min, $max, $def) = $nums[$name];
-        if (!isset($fx[$name]) || !is_numeric($fx[$name])) return $def;
-        return (int) max($min, min($max, round((float) $fx[$name])));
+        $v = pg_fx_number(isset($fx[$name]) ? $fx[$name] : null);
+        if ($v === null) return $def;
+        return (int) max($min, min($max, round($v)));
     };
 
     if ($effect === 'autoplay' || $effect === 'scene') {
@@ -193,6 +219,7 @@ function pg_fx_normalize($fx)
     $out['easing']   = $easing !== '' ? $easing : $easings[0];
     if (!in_array($effect, array('fade', 'zoom-out', 'reveal'), true)) $out['distance'] = $num('distance');
     if ($out['trigger'] === 'load' || $out['trigger'] === 'view') $out['stagger'] = $num('stagger');
+    // Off for false, 0, '0', '' and an empty list, as empty() reads them.
     if ($out['trigger'] === 'view') $out['repeat'] = !empty($fx['repeat']);
 
     return $out;

@@ -82514,9 +82514,15 @@ const StyleDesigner = (function () {
         if (spec.effects.indexOf(effect) === -1) return null;
         var num = function (name) {
             var r = name === 'from' ? spec.from[effect] : (effect === 'count' && spec.count[name]) || spec.numbers[name], v = fx[name];
-            if ((typeof v !== 'number' && typeof v !== 'string') || String(v).trim() === '' || !isFinite(Number(v))) return r[2];
+            // A number, or a decimal text with an optional sign, fraction
+            // and exponent and blanks around it; Number() alone would also
+            // read hex, binary and octal texts. Twin of pg_fx_number().
+            if (typeof v === 'string') {
+                if (!/^[ \t\n\r\x0B\x0C]*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?[ \t\n\r\x0B\x0C]*$/.test(v)) return r[2];
+                v = Number(v);
+            }
+            if (typeof v !== 'number' || !isFinite(v)) return r[2];
             // PHP's round() rounds halves away from zero.
-            v = Number(v);
             v = v < 0 ? -Math.round(-v) : Math.round(v);
             return Math.max(r[0], Math.min(r[1], v));
         };
@@ -82537,7 +82543,12 @@ const StyleDesigner = (function () {
         out.easing = easing || spec.easings[0];
         if (['fade', 'zoom-out', 'reveal'].indexOf(effect) === -1) out.distance = num('distance');
         if (out.trigger === 'load' || out.trigger === 'view') out.stagger = num('stagger');
-        if (out.trigger === 'view') out.repeat = !!fx.repeat;
+        // Off for false, 0, '0', '' and an empty list, as PHP's empty()
+        // reads them on the page.
+        if (out.trigger === 'view') {
+            var rep = fx.repeat;
+            out.repeat = !(!rep || rep === '0' || (typeof rep === 'object' && !Object.keys(rep).length));
+        }
         return out;
     }
 
