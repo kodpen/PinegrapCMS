@@ -8765,6 +8765,18 @@
         }
 
         // Two lines of chips at most: the last ones give way to "+n".
+        function chipLines() {
+            var tops = {};
+
+            Array.prototype.forEach.call(chips.children, function (chip) {
+                if (!chip.hidden) {
+                    tops[chip.offsetTop] = true;
+                }
+            });
+
+            return Object.keys(tops).length;
+        }
+
         function fitChips() {
             if (!chips || !chips.clientWidth) {
                 return;
@@ -8772,11 +8784,8 @@
 
             chipsWidth = chips.clientWidth;
 
-            var all = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip'));
+            var all = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip:not(.ws-pp-chip-more)'));
             var more = chips.querySelector('.ws-pp-chip-more');
-            var lineHeight = all.length ? all[0].offsetHeight : 0;
-            var gap = 6;
-            var limit = (lineHeight * 2) + gap + 1;
 
             all.forEach(function (chip) { chip.hidden = false; });
 
@@ -8784,18 +8793,18 @@
                 more.remove();
             }
 
-            if (!all.length || (chips.scrollHeight <= limit)) {
+            if (chipLines() <= 2) {
                 return;
             }
 
             more = el('span', 'ws-pp-chip ws-pp-chip-more');
             chips.appendChild(more);
 
-            for (var hidden = 1; hidden <= all.length; hidden++) {
+            for (var hidden = 1; hidden < all.length; hidden++) {
                 all[all.length - hidden].hidden = true;
                 more.textContent = t('pp_more', hidden);
 
-                if (chips.scrollHeight <= limit) {
+                if (chipLines() <= 2) {
                     break;
                 }
             }

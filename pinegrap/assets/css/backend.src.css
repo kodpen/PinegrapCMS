@@ -25004,7 +25004,7 @@ a.ws-tr-file-face:focus-visible {
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 6px 0 12px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--pg-border-color-translucent);
   color: var(--pg-fg-3);
 }
@@ -25019,6 +25019,10 @@ a.ws-tr-file-face:focus-visible {
   color: var(--pg-fg-body);
   font: inherit;
   font-size: var(--pg-text-base);
+}
+/* The box wears the ring (.ws-pp:has(...) above), not the bare input. */
+.ws-pp .ws-pp-search:focus-visible {
+  outline: 0;
 }
 .ws-pp-search::placeholder {
   color: var(--pg-fg-3);
@@ -25046,6 +25050,7 @@ a.ws-tr-file-face:focus-visible {
 .ws-pp-clear {
   width: 24px;
   height: 24px;
+  margin-right: -6px;
   border-radius: var(--pg-radius-lg);
 }
 .ws-pp-clear:hover,
