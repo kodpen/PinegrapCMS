@@ -448,6 +448,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-234.md: Who may use the assistants, and who sees the use? (owner, 2026-12-14, poll message 2293: "Evet, böyle olsun")
 - decisions-made-product-234.md: Who draws a video the assistant makes? (owner, 2026-12-14, agent channel)
 - decisions-made-product-234.md: What did the architect choose inside these?
+- decisions-made-product-234.md: What does the store do with a PayTR payment of an earlier attempt? (owner, 2026-12-15)
 - decisions-made-product-235.md: Which installation id does a feedback carry? (owner, 2026-12-15, agent channel poll message 2371)
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
@@ -1250,6 +1251,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left
 - commerce/orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1)
 - commerce/payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059)
+- commerce/payment-driver-paytr-attempts.md: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order only for its total in its currency
 - commerce/payment-gateway-secrets.md: Legacy gateway secrets sealed in config (pgenc2, AES-256-GCM since #3058; pgenc1 still read), drawn masked, opened in init.php; plain values still read; the 41-character limit
 - commerce/payment-iyzico-refusals.md: iyzico card refusals (PR #8517): the visitor sentence by error code, the Site Log line with order, payment id, error group and mdStatus, the 3-D Secure return stopping at a failed verification
 - commerce/payment-refunds.md: Money back through payment drivers (PRs #873, #903): the order's driver for the order screen's refund and the cancellation's void, log_name, the outcome lines
