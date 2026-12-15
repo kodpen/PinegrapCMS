@@ -14,7 +14,7 @@ module: seo
 - Tests: `tests/seo_home_jsonld_test.php` (pure builders).
 
 ## Do record pages name the same Organization?
-- Yes (#PR): the Organization id is made in one place, `pg_organization_jsonld_id()` (home address + `#organization`, '' for a blank address). The home Organization, the WebSite's `publisher`, and a record page's site-as-author (`pg_blogposting_author_node()`) and `publisher` (`pg_blogposting_publisher_node()`) all use it.
+- Yes (#15561): the Organization id is made in one place, `pg_organization_jsonld_id()` (home address + `#organization`, '' for a blank address). The home Organization, the WebSite's `publisher`, and a record page's site-as-author (`pg_blogposting_author_node()`) and `publisher` (`pg_blogposting_publisher_node()`) all use it.
 - Symptom fixed: a BlogPosting, Article or NewsArticle page described the site with an author and a publisher Organization carrying no `@id`, so a reader of the structured data saw two or three unrelated organizations of the same name instead of the home page's one.
 - With no home address known the record nodes carry no `@id`, as before. A `Person` author has none. Test: the shared-id case in `tests/seo_home_jsonld_test.php`; node shapes in `tests/seo_author_name_test.php`.
 
