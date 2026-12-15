@@ -5898,7 +5898,8 @@ body.toolbar {
    30rem wide like the bell's, the whole width on a phone. The head holds the
    title, "New chat" and Close; in the body only the talk scrolls; the field
    and the note stand in the foot, always in reach. The dashboard card's own
-   rules (pg_dash.src.css) are not loaded here. */
+   rules (pg_dash.src.css) are scoped to the card, so they do not reach the
+   drawer on the screens that load that sheet. */
 #ask_assistant.pg-ask-drawer {
   --pg-drawer-width: min(30rem, 100vw);
 }
