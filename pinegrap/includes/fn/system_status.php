@@ -3817,11 +3817,23 @@ function get_system_status_checks()
                 $cron_when = get_relative_time(array('timestamp' => $cron_seen, 'format' => 'plain_text'));
             }
 
-            $cron_detail[] = array(
+            $cron_row = array(
                 'label' => $cron_job['label'],
                 'state' => $cron_state,
                 'when'  => $cron_when,
             );
+
+            // Where the general job's last tick ended the process, until a
+            // later tick runs every part (includes/fn/job_parts.php).
+            if (($cron_key === 'job') && function_exists('pg_job_stop_now')) {
+                $cron_stop = pg_job_stop_now();
+
+                if ($cron_stop !== null) {
+                    $cron_row['note'] = pg_job_stop_text($cron_stop);
+                }
+            }
+
+            $cron_detail[] = $cron_row;
         }
 
         // The general job runs the operations checks, so it cannot report

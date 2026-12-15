@@ -69,6 +69,19 @@ if (!defined('REQUEST_URL')) {
     define('REQUEST_URL', defined('PATH') ? PATH : '/');
 }
 
+// The parts of the job (includes/fn/job_parts.php). Each one is named with
+// pg_job_part() and runs inside a try whose catch hands what it threw to
+// pg_job_part_failed(): the error goes to the site log and the next part
+// runs. What PHP cannot survive (the time limit, the memory limit) ends the
+// process, and the shutdown handler keeps the name of the part it ended in
+// for System Status. The parts stay at global scope, as the files they load
+// expect, and their lines keep the indentation they had before the guard.
+//
+// Read by the review ratings part, also when the comments part fails.
+$comments = array();
+
+pg_job_part('comments');
+try {
 // Get all scheduled comments that need to be published.
 $comments = db_items(
     "SELECT
@@ -147,7 +160,12 @@ if ($comments_published) {
     log_activity(lang(array('string' => 'general job published {var:1} scheduled comment(s)', 'vars' => array(pg_format_number($comments_published, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('review_ratings');
+try {
 // The rating of the products whose reviews were just published, and once a
 // day the rating of every product from its reviews (includes/fn/reviews.php):
 // that pass catches what no write path reported, such as a page deleted with
@@ -169,21 +187,46 @@ if ($rerated_products > 0) {
     log_activity(lang(array('string' => 'general job corrected the rating of {var:1} product(s) from their reviews', 'vars' => array(pg_format_number($rerated_products, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('wishlist_trim');
+try {
 pg_wishlist_trim_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('stock_notify_trim');
+try {
 pg_stock_notify_trim_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('stock_notify_send');
+try {
 // Back-in-stock notices still waiting on a product that is in stock again
 // (past one announcement's limit, or put back when their mail failed): sent
 // to the mail queue, PG_STOCK_NOTIFY_SEND_QUEUED rows a run at most
 // (includes/fn/stock_notify.php).
 pg_stock_notify_send_waiting();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('stock_hold_sweep');
+try {
 // Stock holds that ran out a day ago (includes/fn/stock_holds.php): they
 // already count for nothing, the sweep keeps the table small.
 pg_stock_hold_sweep_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('waiting_keep_clear');
+try {
 // Walk-in queue numbers past their place's keep period (includes/fn/
 // walk_in_queue_store.php): name, phone, e-mail and the link go, the figures
 // stay. Once a day, a few seconds a tick until done.
@@ -194,7 +237,12 @@ if ($waiting_cleared > 0) {
     log_activity(lang(array('string' => 'general job cleared the personal data of {var:1} queue number(s) past their keep period', 'vars' => array(pg_format_number($waiting_cleared, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('preorder_end');
+try {
 // Pre-orders whose date has come or whose stock is in end (includes/fn/
 // preorder.php): the flag is cleared, the back order stays. Once an hour.
 $preorders_ended = pg_preorder_end_hourly();
@@ -204,7 +252,12 @@ if ($preorders_ended > 0) {
     log_activity(lang(array('string' => 'general job ended the pre-order of {var:1} product(s)', 'vars' => array(pg_format_number($preorders_ended, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('audiences');
+try {
 // Contact groups filled by rules (includes/fn/audiences.php): each dynamic
 // group recomputed at most once an hour, the one waiting longest first, at
 // most PG_AUDIENCE_TICK_SECONDS of this tick; a big group goes on from its
@@ -216,7 +269,12 @@ if (($audiences['added'] + $audiences['removed']) > 0) {
     log_activity(lang(array('string' => 'general job recomputed {var:1} contact group(s) filled by rules: {var:2} added, {var:3} removed', 'vars' => array(pg_format_number($audiences['groups'], 0), pg_format_number($audiences['added'], 0), pg_format_number($audiences['removed'], 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('order_currency_fill');
+try {
 // The charged currency and rate of the marketplace orders written before the
 // columns (includes/fn/order_currency.php), a batch at a time within
 // PG_ORDER_CURRENCY_FILL_SECONDS of this tick until they are through; then
@@ -226,7 +284,12 @@ if (ECOMMERCE && function_exists('pg_order_currency_fill_run')) {
     pg_order_currency_fill_run(pg_cron_time_left(PG_ORDER_CURRENCY_FILL_SECONDS));
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('eu_vat_rate_notice');
+try {
 // An update that changed a rate of the EU's VAT list (includes/fn/
 // tax_eu_rates.php) is told to the administrators once; a run with the list
 // as it was last seen is one settings read.
@@ -235,7 +298,12 @@ if (ECOMMERCE && function_exists('pg_eu_vat_rate_notice_run')) {
     pg_eu_vat_rate_notice_run();
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('customer_rhythm');
+try {
 // Customer rhythm (includes/fn/customer_rhythm_pass.php): each customer's
 // row and the product summary worked out again from the orders once a day,
 // at most PG_CUSTOMER_RHYTHM_TICK_SECONDS of this tick, going on from its
@@ -245,7 +313,12 @@ if (ECOMMERCE && function_exists('pg_customer_rhythm_job_run')) {
     pg_customer_rhythm_job_run(pg_cron_time_left(PG_CUSTOMER_RHYTHM_TICK_SECONDS));
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('lead_trim');
+try {
 // The visitor journey's keep period (includes/fn/lead_journey_view.php):
 // visits, journey rows and browsers older than it go, a batch a table each
 // tick; with nothing to trim it is three indexed deletes that find no row.
@@ -254,7 +327,12 @@ if (function_exists('pg_lead_trim_run')) {
     pg_lead_trim_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('lead_score');
+try {
 // The visitor journey's scores (includes/fn/lead_score.php): contacts touched
 // since the last pass scored again every PG_LEAD_SCORE_EVERY seconds, a batch
 // within PG_LEAD_SCORE_TICK_SECONDS, never in the visitor's request.
@@ -263,7 +341,12 @@ if (function_exists('pg_lead_score_run')) {
     pg_lead_score_run(time(), pg_cron_time_left(PG_LEAD_SCORE_TICK_SECONDS));
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('customer_value');
+try {
 // Customer value summary (includes/fn/customer_values.php): rebuilt whole from
 // the orders once a day, at most PG_CUSTOMER_VALUE_TICK_SECONDS of this tick,
 // going on from its place next tick; one write when the walk is done.
@@ -272,7 +355,12 @@ if (ECOMMERCE && function_exists('pg_customer_value_job_run')) {
     pg_customer_value_job_run(pg_cron_time_left(PG_CUSTOMER_VALUE_TICK_SECONDS));
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('delivery_tower');
+try {
 // Delivery tower (includes/fn/delivery_tower_passes.php): the measured
 // delivery times rebuilt once a night, and the problem pass once an hour
 // that opens and closes the parcels' delivery problems; both inside
@@ -289,7 +377,12 @@ if (ECOMMERCE) {
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('shipment_label_sweep');
+try {
 // Shipping label documents whose time is up (includes/fn/shipment_labels.php):
 // 30 days after delivery or cancellation, 90 days after creation at the
 // latest. Once a day; the rows stay with their orders.
@@ -300,7 +393,12 @@ if ($shipment_labels_removed > 0) {
     log_activity(lang(array('string' => 'general job removed {var:1} kept shipping label document(s)', 'vars' => array(pg_format_number($shipment_labels_removed, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('shipment_label_auto');
+try {
 // Labels of paid orders, made by the carrier label services whose automatic
 // label is switched on (includes/fn/shipment_label_auto.php); never in the
 // checkout request. A failure is logged by the run itself.
@@ -317,7 +415,12 @@ if (ECOMMERCE) {
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('card_data_sweep');
+try {
 // Card data of processed orders (includes/fn/ecommerce.php): an order that
 // left complete through any path loses its card number, and no security code
 // stays stored. Once an hour; a tick between passes reads one small file.
@@ -328,14 +431,24 @@ if ($card_data_cleared > 0) {
     log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($card_data_cleared, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('referral_pending');
+try {
 // Referral rewards whose try at completion found the referrer's rewards busy
 // (includes/fn/referral.php): tried again, ten a tick; one small read while
 // none waits.
 if (ECOMMERCE) {
     pg_referral_pending_run(10);
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('order_abandoned');
+try {
 // If commerce is enabled and there is at least one enabled campaign profile
 // that creates auto campaigns for abandoned orders, then check if any orders
 // have been abandoned.
@@ -455,8 +568,13 @@ if (
     pg_cron_release(PG_ORDER_ABANDONED_LOCK);
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
 
+pg_job_part('offline_payment_cancel');
+try {
 // Bank transfer orders nobody paid for. An offline order is complete the
 // moment it is placed, so without this the ones that never get paid sit in
 // the list until somebody deletes them by hand. The setting gives the number
@@ -528,11 +646,19 @@ if (
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('unpublish_events');
+try {
 // Check to see if there are any old calendar events that need to be unpublished,
 // so that they do not appear on the calendar anymore or in the search.
 
 unpublish_events();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
 function unpublish_events() {
 
@@ -598,19 +724,31 @@ function unpublish_events() {
     db("UPDATE config SET unpublish_event_timestamp = UNIX_TIMESTAMP()");
 }
 
+pg_job_part('mailchimp');
+try {
 // If MailChimp and commerce is enabled, then sync product groups, products, and orders with
 // MailChimp.
 if (MAILCHIMP and ECOMMERCE) {
     require_once(dirname(__FILE__) . '/mailchimp.php');
     mailchimp_sync();
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('api_maintenance');
+try {
 // API housekeeping: age out the request log, the rate buckets and the stored
 // idempotent answers. Throttled to once a day inside the function, so running
 // it on every tick costs one small SELECT.
 require_once(dirname(__FILE__) . '/includes/api/maintenance.php');
 api_maintenance_purge();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('visitor_cleanup');
+try {
 // Visitor records past the retention period of the SEO settings
 // (includes/fn/visitor_retention.php): each day added up into the daily
 // summary, then its rows removed a chunk at a time, then the IP address
@@ -641,7 +779,12 @@ if (pg_visitor_cleanup_due()) {
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('image_derivative_sweep');
+try {
 // Image derivatives (includes/image_engine.php) of files that were deleted
 // or have changed since, and a cache the purge set aside
 // (pg_image_derivative_sweep_run()): once a day, ten seconds a tick until
@@ -657,7 +800,12 @@ if (pg_image_derivative_sweep_due(pg_image_derivative_directory())) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('image_vary_test');
+try {
 // WebP at a picture's own address behind a CDN or proxy
 // (includes/fn/image_vary_check.php): the token-free self-test through the
 // site's own address, once after the switch or the confirmation changes,
@@ -667,7 +815,12 @@ if (pg_image_derivative_sweep_due(pg_image_derivative_directory())) {
 // even private answers. A tick with nothing due reads one small file.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_vary_check.php');
 pg_image_vary_test_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('file_move');
+try {
 // Uploaded files to the object store (includes/fn/file_storage.php): while
 // the switch is on, the newest local files first, twenty files or twenty
 // seconds a tick, each checked by its size in the store before its bytes
@@ -684,7 +837,12 @@ if ($file_move['moved'] > 0) {
         ? lang(array('string' => 'general job brought {var:1} file(s) back from the object store ({var:2})', 'vars' => $file_move_vars))
         : lang(array('string' => 'general job moved {var:1} file(s) to the object store ({var:2})', 'vars' => $file_move_vars)), 'UNKNOWN');
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('file_storage_reconcile');
+try {
 // A stored file whose name has bytes on the disk again was replaced: its
 // row goes back to local and the pass above sends the new bytes later
 // (pg_file_storage_reconcile_run(), 500 rows a tick). Once a day the objects
@@ -700,12 +858,22 @@ if ($file_orphans > 0) {
         'vars'   => array(pg_format_number($file_orphans, 0)),
     )), 'UNKNOWN');
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('file_cache_sweep');
+try {
 // Copies of stored files fetched for readers that need a path
 // (pg_file_local_copy()): once an hour, those unused for a week and then the
 // least recently used above 1 GB go.
 pg_file_cache_sweep();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('workspace_old_previews');
+try {
 // Workspace previews used to be drawn into data/temp/workspace_previews;
 // they come from the image derivative cache now (ws_file_preview()). What an
 // earlier version left there goes, a few hundred files a tick.
@@ -721,7 +889,12 @@ if (is_dir($ws_old_previews)) {
 
     @rmdir($ws_old_previews);
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('image_thumbs');
+try {
 // The 320 px WebP copies panel lists draw their thumbnails from
 // (pg_image_panel_thumb_url()), newest files first, five seconds a tick,
 // while the server writes WebP and it is offered; once through, a new pass
@@ -744,7 +917,12 @@ if (($image_thumbs_directory !== '') && pg_image_warmup_due(pg_image_warmup_stat
         }
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('image_warmup');
+try {
 // WebP copies of JPEG and PNG files served at their own address, made ahead
 // of the first visitor (pg_image_warmup_run()): largest first, ten seconds a
 // tick, while the setting is on and the server writes WebP; once through, a
@@ -770,7 +948,12 @@ if (pg_image_warmup_wanted(pg_image_derivative_formats_bits())) {
         }
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('page_cache_sweep');
+try {
 // The page cache (includes/fn/page_cache.php): the folders of old
 // generations and of a purge, and copies past twice their lifetime; at most
 // every ten minutes, ten seconds a tick. With nothing to do it reads one small
@@ -786,7 +969,12 @@ if (function_exists('pg_page_cache_sweep_run')) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('page_schedule');
+try {
 // Scheduled pages (includes/fn/page_schedule.php): a draft whose publish time
 // has come goes on the site, a page whose time to come off has come goes back
 // to the drafts, and the time is cleared. Every tick, so a page goes live
@@ -811,7 +999,12 @@ if (function_exists('pg_page_schedule_run')) {
         log_activity(lang(array('string' => 'page ({var:1}) is the home page, so it stayed on the site at its scheduled time', 'vars' => array($page_schedule_name))), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('page_bundles');
+try {
 // Release bundles (includes/fn/page_bundles.php): a scheduled bundle whose
 // time has come is published once, in the name of the person who set the
 // time; one that cannot go out whole goes back to open and its people get a
@@ -830,7 +1023,12 @@ if (function_exists('pg_page_bundle_job_run')) {
         log_activity(lang(array('string' => 'release bundle ({var:1}) was not published at its scheduled time', 'vars' => array($page_bundle_name))), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('imports');
+try {
 // Content imports (includes/fn/importers.php, loaded only here and on
 // import.php): a running import is worked for a short budget every tick, so
 // it carries on with the screen closed, and what imports finished more than
@@ -846,7 +1044,12 @@ if ($import_tick['swept'] > 0) {
         'vars'   => array(pg_format_number($import_tick['swept'], 0)),
     )), 'UNKNOWN');
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('supplier_feeds');
+try {
 // Supplier feeds (includes/fn/supplier_feed_sync.php, loaded only here): the
 // feeds whose pull is running or due are worked for a short budget every
 // tick, a feed's place in its file kept between ticks, under one lock per
@@ -855,7 +1058,12 @@ if (ECOMMERCE && pg_schema_has('supplier_feeds')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_sync.php');
     pg_supplier_feed_job_tick(pg_cron_time_left(20));
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('legacy_to_designer');
+try {
 // The bulk move to the visual designer (includes/fn/legacy_to_designer_run.php):
 // a move started on its screen is worked for a short budget every tick, so it
 // carries on with the screen closed. With none it is one missing file, and the
@@ -864,7 +1072,12 @@ if (is_file(PG_FUNCTIONS_DIR . '/data/temp/legacy_to_designer.json')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
     pg_ltd_job_tick(pg_cron_time_left(20));
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('legacy_to_bootstrap');
+try {
 // Pages moving to a Legacy design's trial design or back
 // (includes/fn/legacy_bootstrap_move.php), worked the same way; with none it
 // is one missing file.
@@ -872,7 +1085,12 @@ if (is_file(PG_FUNCTIONS_DIR . '/data/temp/legacy_to_bootstrap.json')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
     pg_lbs_move_job_tick(pg_cron_time_left(20));
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('page_revisions');
+try {
 // Page revisions (includes/fn/page_revisions.php): once a day the rows of
 // deleted pages go, and every page holding more revisions than the count rule
 // keeps is trimmed by the age rule. A tick with nothing due reads one small
@@ -891,7 +1109,12 @@ if (function_exists('pg_page_revisions_sweep_due') && pg_page_revisions_sweep_du
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('record_revisions');
+try {
 // Collection item revisions (includes/fn/record_revisions.php): once a day
 // the rows of deleted items and forms go, and every item holding more
 // revisions than the count rule keeps is trimmed by the age rule. A tick
@@ -910,7 +1133,12 @@ if (function_exists('pg_record_revisions_sweep_due') && pg_record_revisions_swee
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('ca_bundle_probe');
+try {
 // The CA store (includes/fn/update.php): once a day the server's own
 // certificate store is probed with one short request, so that outbound
 // connections move to the bundled data/cacert.pem when that store fails and
@@ -918,7 +1146,12 @@ if (function_exists('pg_record_revisions_sweep_due') && pg_record_revisions_swee
 if (function_exists('pg_ca_bundle_probe_daily')) {
     pg_ca_bundle_probe_daily();
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('problem_report');
+try {
 // The problem report (includes/fn/problem_report_send.php): once a day, while
 // Site Settings › Updates and maintenance › Problem report is not Off, the
 // report goes to Kodpen; a failed send is tried on the next day's pass, a
@@ -927,7 +1160,12 @@ if (function_exists('pg_ca_bundle_probe_daily')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 
 pg_problem_report_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('not_found_log');
+try {
 // The 404 log (includes/fn/not_found_log.php): once a day the addresses not
 // asked for in 90 days go, then the row cap. A tick with nothing due reads
 // one small file.
@@ -942,7 +1180,12 @@ if (function_exists('pg_not_found_log_sweep_due') && pg_not_found_log_sweep_due(
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('auto_dialog_counts');
+try {
 // The pop-up counts (includes/fn/auto_dialog_counts.php): once a day the
 // days older than the retention period go.
 if (function_exists('pg_auto_dialog_count_sweep_due') && pg_auto_dialog_count_sweep_due()) {
@@ -956,7 +1199,12 @@ if (function_exists('pg_auto_dialog_count_sweep_due') && pg_auto_dialog_count_sw
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('share_cards');
+try {
 // Share cards (includes/fn/share_card.php): once a day the cards and the
 // titles kept for them that nobody asked for or printed in 30 days go. A
 // tick with nothing due reads one file's time.
@@ -973,7 +1221,12 @@ if (pg_share_card_sweep_due(pg_share_card_directory(), time())) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('site_search_sweep');
+try {
 // The site search rollup (includes/fn/site_search_stats.php): once a day the
 // days older than the retention period go.
 if (function_exists('pg_site_search_sweep_due') && pg_site_search_sweep_due()) {
@@ -987,7 +1240,12 @@ if (function_exists('pg_site_search_sweep_due') && pg_site_search_sweep_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('page_vitals_sweep');
+try {
 // The page speed rollup (includes/fn/page_vitals.php): once a day the days
 // older than the retention period go.
 if (function_exists('pg_vitals_sweep_due') && pg_vitals_sweep_due()) {
@@ -1001,7 +1259,12 @@ if (function_exists('pg_vitals_sweep_due') && pg_vitals_sweep_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('page_clicks_sweep');
+try {
 // The clicks and scroll rollup (includes/fn/page_clicks.php): once a day
 // the days older than the retention period go.
 if (function_exists('pg_page_clicks_sweep_due') && pg_page_clicks_sweep_due()) {
@@ -1015,7 +1278,12 @@ if (function_exists('pg_page_clicks_sweep_due') && pg_page_clicks_sweep_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('content_review_sweep');
+try {
 // Content review (includes/fn/content_review.php): once a day the rows of
 // pages and records that are gone go, and an item whose person may no
 // longer edit it becomes nobody's.
@@ -1030,13 +1298,23 @@ if (function_exists('pg_content_review_sweep_due') && pg_content_review_sweep_du
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('content_review_announce');
+try {
 // Content review: content.review_due once per item whose review date has
 // passed, claimed row by row so two runs never announce an item twice.
 if (function_exists('pg_content_review_announce_due')) {
     pg_content_review_announce_due();
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('ai_fetch_sweep');
+try {
 // The AI fetch rollup (includes/fn/ai_visibility.php): once a day the days
 // older than the retention period go.
 if (function_exists('pg_ai_fetch_sweep_due') && pg_ai_fetch_sweep_due()) {
@@ -1050,7 +1328,12 @@ if (function_exists('pg_ai_fetch_sweep_due') && pg_ai_fetch_sweep_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('file_versions_sweep');
+try {
 // Image versions (includes/fn/image_editor.php): once a day the versions of
 // files deleted where no direct call took them along. A tick with nothing
 // due reads one small file.
@@ -1065,7 +1348,12 @@ if (function_exists('pg_file_versions_sweep_due') && pg_file_versions_sweep_due(
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('privacy_retention');
+try {
 // The audit trail past the years of the Security screen and the consent
 // log's history past three years (includes/fn/privacy_retention.php): once a
 // day, five seconds a tick until the pass is through. A tick with nothing
@@ -1081,7 +1369,12 @@ if (pg_privacy_retention_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('privacy_rules');
+try {
 // The retention rules of Contacts › Privacy centre
 // (includes/fn/privacy_retention.php): each rule switched on and approved
 // after its dry run goes through its rows at night, at the interval the shop
@@ -1102,7 +1395,12 @@ if (pg_privacy_rules_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('privacy_requests');
+try {
 // The Privacy centre's request box (includes/fn/privacy_requests.php):
 // requests never proven are swept after 7 days, open ones are reminded of
 // at 7 and 2 days left, each once, and an answer's export file is deleted
@@ -1124,7 +1422,12 @@ if (pg_privacy_requests_ready()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('booking_retention');
+try {
 // Cancelled appointment bookings past 400 days since their last change
 // (includes/fn/booking_retention.php): once a day, five seconds a tick until
 // the pass is through. Nothing to do on a site without the booking tables; a
@@ -1140,7 +1443,12 @@ if (pg_booking_retention_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('price_history_offers');
+try {
 // The price visitors are shown under the offers, into the product price
 // history (pg_price_history_offer_pass_run()): once an hour, ten seconds a
 // tick until the pass is through. A tick with nothing due reads one small
@@ -1148,7 +1456,12 @@ if (pg_booking_retention_due()) {
 if (pg_price_history_offer_pass_due()) {
     pg_price_history_offer_pass_run(PG_PRICE_HISTORY_OFFER_BUDGET);
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('marketplace_pricing_requeue');
+try {
 // A marketplace account whose price rules changed gets its listings queued
 // again, a batch a statement, five seconds a tick until it is through
 // (includes/fn/marketplace_pricing_settings.php). A tick with nothing owed
@@ -1160,7 +1473,12 @@ if (ECOMMERCE) {
         mp_pricing_requeue_run(MP_PRICING_REQUEUE_BUDGET);
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('price_history_trim');
+try {
 // Product price history rows older than thirteen months
 // (pg_price_history_trim_run()): once a day, five seconds a tick until the
 // pass is through. Each product and channel keeps the newest row before that
@@ -1177,7 +1495,12 @@ if (pg_price_history_trim_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('product_form_uploads');
+try {
 // The uploaded files of carts that never became an order, 30 days after the
 // cart's last touch (pg_pfu_sweep_run()); an order's files are never swept.
 // Once a day, five seconds a tick until the pass is through. A tick with
@@ -1195,7 +1518,12 @@ if (pg_pfu_sweep_due()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('visitor_move');
+try {
 // A visitors table still on MyISAM is moved to InnoDB once the cleanup has
 // brought it down to its period: an InnoDB copy built next to it a chunk at a
 // time, put in its place with one RENAME (pg_visitor_move_run()). Not in a
@@ -1212,7 +1540,12 @@ if (pg_visitor_move_due() && (!isset($visitor_cleanup) || ($visitor_cleanup['sta
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('visitor_partitions');
+try {
 // A visitors table split into months gets the coming months ahead of time
 // (pg_visitor_partition_open_run()), so the visits of a new month never land
 // in the partition for later visits. Once a day; a look is one read of the
@@ -1226,10 +1559,20 @@ if (pg_visitor_partition_due()) {
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('finish');
+try {
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 pg_cron_ran('job');
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('webhooks');
+try {
 // Webhook deliveries, when the operator has switched them on.
 //
 // Run here rather than through the dispatcher below: that hands out one job per
@@ -1250,7 +1593,12 @@ if (pg_cron_job_is_enabled('api_webhook_job')) {
     pg_cron_ran('api_webhook_job');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('ad_conversions');
+try {
 // The ad services' events (includes/fn/ad_conversions.php): the 30-day sweep
 // once a day, then the due rows. Its own small budget, apart from the
 // webhook queue, so a slow ad service never holds back an order webhook.
@@ -1258,14 +1606,24 @@ if (pg_cron_job_is_enabled('api_webhook_job')) {
 // that records a refund is covered (includes/fn/ad_conversions_ga4.php).
 pg_ad_conversion_ga4_queue_refunds();
 pg_ad_conversion_dispatch(10);
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('accounting_sync');
+try {
 // The accounting service the site books into (includes/fn/accounting_sync.php):
 // refund rows from order_refunds first, then the due rows at the service's
 // pace. Its own budget, so a slow service holds back nothing else.
 require_once(dirname(__FILE__) . '/includes/fn/accounting_sync.php');
 pg_accounting_sync_queue_refunds();
 pg_accounting_sync_dispatch(10);
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('device_push');
+try {
 // Device notifications, when the operator has switched them on. Same shape and
 // same reasoning as the webhook pass above: the queue is empty on a site where
 // nobody subscribed a device, which costs one indexed read.
@@ -1278,7 +1636,12 @@ if (pg_cron_job_is_enabled('push_job')) {
     pg_cron_ran('push_job');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('site_push');
+try {
 // Visitor notifications (includes/fn/site_push.php): with their own switch,
 // not the device notifications job's, since a site may offer one and not the
 // other. push_job.php runs the same pass; its lock lets one run at a time.
@@ -1288,7 +1651,12 @@ if (pg_site_push_ready() && pg_site_push_switch_on() && !pg_cron_waits('site_pus
     pg_site_push_queue_run(10);
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('booking_reminders');
+try {
 // Booking reminders (pg_booking_reminders_run() in
 // includes/fn/booking_messages.php): the confirmed bookings whose reminder
 // moment fell since the last pass get their mail and text. Before the mail
@@ -1299,7 +1667,12 @@ if (function_exists('pg_booking_reminders_run')) {
     pg_booking_reminders_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('prototype_reminders');
+try {
 // Prototype review reminders (pg_proto_answer_by_reminders_run() in
 // includes/fn/prototype_review_mails.php): once a day between 09:00 and 20:00
 // site time, the approver of a link whose "Answer by" date is tomorrow is
@@ -1309,7 +1682,12 @@ if (function_exists('pg_proto_answer_by_reminders_run')) {
     pg_proto_answer_by_reminders_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('volunteers');
+try {
 // Volunteer programmes (pg_volunteer_job_run() in
 // includes/fn/volunteer_messages.php): between 09:00 and 20:00 site time the
 // call to volunteers who fit a short shift within its call days and the
@@ -1323,7 +1701,12 @@ if (pg_volunteer_ready()) {
     pg_volunteer_job_run(date('Y-m-d H:i:s'));
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('application_reminders');
+try {
 // Application review reminders (pg_application_reminders_run() in
 // includes/fn/application_my_reviews.php): three days and one day before a
 // round's end, each reviewer with entries left gets one e-mail. Before the
@@ -1335,7 +1718,12 @@ if (pg_application_program_ready()) {
     pg_application_reminders_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('feedback_surveys');
+try {
 // Satisfaction surveys (pg_feedback_job_run() in includes/fn/feedback_sends.php):
 // the periodic NPS rounds, then, between 09:00 and 20:00 site time, the
 // surveys due after their delay and the one reminder. Before the mail pass,
@@ -1346,7 +1734,12 @@ if (function_exists('pg_feedback_job_run')) {
     pg_feedback_job_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('store_credit_mails');
+try {
 // Store credit (pg_credit_mails_run() in includes/fn/store_credit_mails.php):
 // the credit_expiring notices whose moment fell since the last pass, then the
 // customer cards whose end has come are closed. Before the mail pass, so a
@@ -1356,7 +1749,12 @@ if (function_exists('pg_credit_mails_run')) {
     pg_credit_mails_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('mail_queue');
+try {
 // Queued e-mail (includes/fn/mail_queue.php): password resets, order receipts,
 // form and comment notifications that email() handed over instead of sending
 // inside the visitor's request.
@@ -1374,7 +1772,12 @@ if (pg_mail_queue_ready()) {
     pg_cron_ran('mail_job');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('activitypub_outbox');
+try {
 // The Fediverse outbox (includes/fn/activitypub_outbox.php): what the site
 // publishes is compared with what its followers were sent, the difference
 // queued as Create, Update or Delete, and the deliveries that are due are
@@ -1388,7 +1791,12 @@ if (pg_config_text('ap_settings') !== '') {
     pg_ap_outbox_run(25);
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('sms_queue');
+try {
 // Queued text messages (pg_sms_queue_run() in includes/fn/sms.php). A request
 // only queues a message, since the provider's answer is not worth a visitor's
 // wait, so apart from the queue screen's Run now this pass is what sends
@@ -1412,13 +1820,23 @@ if (pg_sms_queue_ready()) {
     pg_sms_queue_run(15, $sms_marketing);
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('sms_inbox');
+try {
 // Customers' SMS read from a provider that is asked rather than posting
 // them (Netgsm, İleti Merkezi), every two minutes while its box takes SMS
 // into a channel (pg_sms_inbox_job() in includes/fn/sms_inbox.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
 pg_sms_inbox_job();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('whatsapp_queue');
+try {
 // Queued WhatsApp messages (pg_whatsapp_queue_run() in includes/fn/whatsapp.php),
 // on the SMS pass's terms: a request only queues, this pass sends. The module
 // is loaded only when the table exists; an empty queue costs one read.
@@ -1427,20 +1845,40 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 if (pg_whatsapp_queue_ready()) {
     pg_whatsapp_queue_run(10, 15);
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('whatsapp_templates');
+try {
 // The account's templates read from Meta again every six hours, and at once
 // after its card was saved (pg_whatsapp_templates_job()).
 pg_whatsapp_templates_job();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('whatsapp_inbox_sweep');
+try {
 // Customers' WhatsApp messages are kept two years (includes/fn/whatsapp_webhook.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php');
 pg_whatsapp_inbox_sweep(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('whatsapp_media');
+try {
 // A customer's WhatsApp pictures and documents into their conversation's
 // card (includes/fn/whatsapp_media.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_media.php');
 pg_whatsapp_media_run(5, 20);
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('workspace_reminders');
+try {
 // Workspace task reminders, and the notice that a task went overdue
 // (includes/workspace/reminders.php). Each look is one read; the workspace is
 // loaded only when one of them is due, so the general job stays as light as
@@ -1471,7 +1909,12 @@ if (is_file(dirname(__FILE__) . '/includes/workspace/reminders.php')) {
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('workspace_scheduled');
+try {
 // Workspace scheduled actions whose time has come, and the starts one action
 // gave another (includes/workspace/scheduled.php), and the boxes of the
 // flows' runs that are due, with a job's longer time budget
@@ -1533,7 +1976,12 @@ if (
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('campaign_profile_switch');
+try {
 // E-mail campaign profiles turned into flows (includes/fn/campaign_profile_switch.php):
 // the update marks the conversion due in a file of data/, and each tick
 // switches the chains it can within its budget, the Workspace on or off. With
@@ -1543,7 +1991,12 @@ require_once(dirname(__FILE__) . '/includes/fn/campaign_profile_switch.php');
 if (is_file(pg_profile_flow_switch_file())) {
     pg_profile_flow_switch_tick(pg_cron_time_left(20));
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('workspace_mail_fetch');
+try {
 // Workspace mailboxes read over IMAP (includes/workspace/mail_fetch.php), on
 // every tick for the same reason as the scheduled actions above: the
 // dispatcher's rotation would leave a customer's mail waiting its turn. One
@@ -1568,7 +2021,12 @@ if (
     pg_cron_ran('workspace_mail_job');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('workspace_mail_send');
+try {
 // A Workspace mail still waiting on a queue row that is gone reads Not sent
 // (includes/workspace/mail_send.php): one small read on the created index.
 // With the Workspace off the module is loaded only where a mailbox is on.
@@ -1585,12 +2043,12 @@ if ((defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && ws_mail_on()) || ws_ma
         ws_mail_later_run(time());
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
-// The visitor location database (includes/fn/geo.php): this month's list,
-// fetched while a setting or a page's audience condition reads the visitor's
-// location. The look is a file read (the page trees only once a fetch would
-// be due); the fetch happens about once a month, and a failed one is tried
-// again twelve hours later, not on every tick.
+pg_job_part('google_reviews');
+try {
 // Google reviews (includes/fn/google_reviews.php): the kept answers past
 // their fresh hour are read again; nothing happens without a key and a
 // Place ID.
@@ -1599,13 +2057,28 @@ if (function_exists('pg_grev_job_run')) {
     pg_grev_job_run();
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('geo_db');
+try {
+// The visitor location database (includes/fn/geo.php): this month's list,
+// fetched while a setting or a page's audience condition reads the visitor's
+// location. The look is a file read (the page trees only once a fetch would
+// be due); the fetch happens about once a month, and a failed one is tried
+// again twelve hours later, not on every tick.
 if (function_exists('pg_geo_db_due') && pg_geo_db_due()) {
 
     pg_geo_db_refresh();
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('waf_ban_shield');
+try {
 // The firewall's pre-database ban mirror (waf_ban_shield_refresh() in
 // waf.php). A web request refreshes it only when it is not banned, and the
 // firewall does not run on the command line, so on a quiet site a lifted ban
@@ -1615,7 +2088,12 @@ if (function_exists('waf_ban_shield_refresh')) {
     waf_ban_shield_refresh(true);
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('ops_alerts');
+try {
 // Operations alerts (includes/fn/ops_alerts.php): a backup gone stale, a
 // scheduled task that stopped, software files that no longer match the
 // release - to the bell, the subscribed devices and the alert recipients, at
@@ -1624,7 +2102,12 @@ if (function_exists('waf_ban_shield_refresh')) {
 // this is one constant read and one small file read. The alert mail is
 // queued, so the next tick's mail pass sends it.
 pg_ops_alerts_run();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
+pg_job_part('visitor_shrink');
+try {
 // The file of an InnoDB visitors table keeps the room of the rows the cleanup
 // removed. Once a large share of it is free, the table is rebuilt online in
 // the quietest hour of the day, which writes a file holding only the rows that
@@ -1641,6 +2124,22 @@ if (pg_visitor_shrink_due()) {
     }
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('password_wrap');
+try {
+// Migrate a batch of any remaining legacy-MD5 passwords to wrapped hashes. Config
+// gated, so it is one tiny query once the table is done. See pg_password_wrap_run().
+pg_password_wrap_run();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+// Every part has run: a stop point an earlier tick left is past. The
+// dispatched job below is no part of the general job; its own end is its own.
+pg_job_parts_done();
 
 // Optional dispatcher: at most one other scheduled job per tick, and only as
 // the very last thing this script does. Several of those scripts call exit()
@@ -1658,10 +2157,6 @@ if (pg_visitor_shrink_due()) {
 // The include is at global scope on purpose. Done from inside a function, the
 // job's top-level code would run in that function's local scope, and every
 // variable it set would be invisible to the functions it calls.
-// Migrate a batch of any remaining legacy-MD5 passwords to wrapped hashes. Config
-// gated, so it is one tiny query once the table is done. See pg_password_wrap_run().
-pg_password_wrap_run();
-
 $dispatch_script = pg_cron_dispatch_next();
 
 if ($dispatch_script !== '') {
