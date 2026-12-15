@@ -91,20 +91,6 @@ function test_file_withheld_is_asked_by_the_file_doors()
 		pg_assert_true($asked !== false && $asked < $acted, $door . ' asks pg_file_withheld() before ' . $act);
 
 	}
-
-	$edit_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_file.php');
-
-	pg_assert_true(preg_match('/if \(pg_file_withheld\(\$file_name\)\) \{\s*\$viewable_formats = \$editable_formats;\s*\}\s*\/\/ Get file content/', $edit_file) === 1, 'edit_file.php reads no content for it');
-
-	$asks_first = function ($section, $asked, $acted) {
-		$asked = strpos($section, $asked);
-		$acted = strpos($section, $acted);
-
-		return ($asked !== false) && ($acted !== false) && ($asked < $acted);
-	};
-
-	pg_assert_true($asks_first(file_withheld_test_section($edit_file, '// SAVE REFUSALS'), "pg_file_withheld(\$row['name'])", '@rename('), 'edit_file.php does not rename it');
-	pg_assert_true($asks_first(file_withheld_test_section($edit_file, '// DUPLICATE'), 'pg_file_withheld($original_name)', 'copy(FILE_DIRECTORY_PATH'), 'edit_file.php does not copy it');
 }
 
 // Whether $asked comes before $acted in a section of source.

@@ -19,7 +19,7 @@ module: picture_file_actions
 - `api.php` action `picture_file` (`pg_panel_picture_file()`, `includes/panel/explorer.php`, exempt, token, write): `do` (optimize, scale, rotate_left, rotate_right, facts), `name` (the tile's stored name).
 - Gate, in order: the session in JSON, `validate_token()`, then `pg_picture_file_refusal()` (pure): an address, a name without a files row, an ERP document, a file in the Recycle Bin, no edit right on its folder, a design file below Designer. What the File Manager refuses is refused here.
 - Optimize is `optimize_image($id, 'optimize')`; Scale down `optimize_image($id, 'resize', array('max_dimension' => ceiling, 'resize_trigger' => ceiling))` (the new `$limits`; without them the File Manager's 2560/1920 settings hold). `optimize_image()` also answers bytes before and after, width, height, changed.
-- A turn is `pg_file_rotate_quarter()`, the branch of `edit_file.php` made shared: engine turn at the file's own JPEG quality, size and pixel size written, `optimized = 0`, audit and log. Edit File's Rotate Left and Right call it too.
+- A turn is `pg_file_rotate_quarter()`, once Edit File's own branch: engine turn at the file's own JPEG quality, size and pixel size written, `optimized = 0`, audit and log.
 - The answer (`pg_picture_file_answer()`, pure): the row read again as facts, `changed`, bytes before and after, `version` (its timestamp).
 
 ## What does the card do with the answer?

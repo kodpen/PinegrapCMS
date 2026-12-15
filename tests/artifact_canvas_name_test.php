@@ -28,7 +28,6 @@ function artifact_canvas_name_files()
 	return array(
 		'view_folders.php',
 		'edit_design_file.php',
-		'edit_file.php',
 		'translations.php',
 		'includes/workspace/file_edits.php',
 		'includes/settings/features.php',

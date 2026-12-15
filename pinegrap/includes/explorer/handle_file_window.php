@@ -53,7 +53,7 @@ function pg_explorer_svg_raster_name($name, $extension)
     return prepare_file_name(pg_file_name_stem($name) . '.' . $extension);
 }
 
-// What edit_file.php was: a file's name, folder, description and
+// What the old Edit File screen was: a file's name, folder, description and
 // design flag, and for a text format its contents, in one place --
 // now a window on the file manager rather than a screen of its own.
 // The text is read here and written by explorer_file_save; every

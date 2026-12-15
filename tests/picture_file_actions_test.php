@@ -5,8 +5,7 @@
  * Tests for the file actions of a picture's menu on the product screens'
  * Pictures card (includes/fn/picture_file_actions.php and api.php's
  * picture_file): the gate refuses what the File Manager would refuse, the
- * answer carries the file's facts read again, the quarter turn Edit File
- * shares, and the Scale down ceiling handed to optimize_image().
+ * answer carries the file's facts read again, the quarter turn, and the Scale down ceiling handed to optimize_image().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -111,19 +110,14 @@ function test_picture_file_answer_has_the_facts_after()
 	pg_assert_same('error', pg_picture_file_answer('optimize', array('status' => 'success'), null)['status'], 'a row gone after the action');
 }
 
-// The quarter turn Edit File and the picture menu share: refused kinds, a
-// file not on the disk, the sentences, and Edit File through it.
+// The quarter turn of the picture menu: refused kinds, a file not on the
+// disk, and the sentences.
 function test_picture_file_rotate_refuses_and_turns()
 {
 	pg_assert_same('type', pg_file_rotate_quarter(array('id' => 1, 'name' => 'drawing.svg'), true, 1)['reason'], 'an SVG has no pixels to turn');
 	pg_assert_same('missing', pg_file_rotate_quarter(array('id' => 1, 'name' => 'pg_no_such_' . getmypid() . '.jpg'), true, 1)['reason'], 'a file not on the disk');
 	pg_assert_contains('lamp.jpg', pg_image_rotate_failure_message('animated', 'lamp.jpg'), 'the sentence names the file');
 	pg_assert_contains('lamp.jpg', pg_image_rotate_failure_message('failed', 'lamp.jpg'), 'an unknown reason still names the file');
-
-	$edit_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_file.php');
-
-	pg_assert_contains('pg_file_rotate_quarter(', $edit_file, 'Edit File turns through the shared function');
-	pg_assert_true(strpos($edit_file, "'rotate'  => !empty(\$_POST['rotate_left'])") === false, 'its own copy of the turn is gone');
 }
 
 // Scale down goes to the shop's product ceiling, not the File Manager's.

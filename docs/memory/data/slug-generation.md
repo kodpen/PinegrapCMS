@@ -21,7 +21,7 @@ description: Which function builds address/slug names for forms, products, files
 
 ## What is `files.name` and what must renaming code do?
 - `files.name` IS the address. Every reader resolves the file as `FILE_DIRECTORY_PATH . '/' . name`, and the router matches the requested path against this column.
-- Any code that changes the name must also rename the file on disk (`edit_file.php`, save branch).
+- Any code that changes the name must also rename the file on disk (the file window's save, `handle_file_window.php`).
 - If `rename()` fails, the `UPDATE` must not run at all; otherwise the row points to a nonexistent file (before 2026.4.4: zip/image downloads broke, text types left the old file orphaned on disk).
 
 ## How does the product screen preview the address?

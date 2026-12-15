@@ -27,7 +27,7 @@ function pg_test_field_caption_source($file)
 // (pgCeTextareaName() in pg_code_editor.js), so the label must point at it.
 function test_field_caption_code_field_labels()
 {
-	foreach (array('edit_theme_css.php', 'edit_javascript.php', 'edit_file.php') as $file) {
+	foreach (array('edit_theme_css.php', 'edit_javascript.php') as $file) {
 		pg_assert_contains('<label class="form-label" for="code">', pg_test_field_caption_source($file), $file . ' ties its caption to #code');
 	}
 

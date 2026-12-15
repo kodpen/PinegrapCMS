@@ -11,14 +11,14 @@ module: core
 
 ## When are they shown?
 - Inside `pgUI.ready()`, after Bootstrap's script has run. Bootstrap 6 is a deferred module (`pg_bs6_bridge.js`), so while the inline explorer script runs `pgUI.toast.get()` is null; `toast()` then waits for `pgUI.ready()` itself instead of calling `show()` on null.
-- Symptom fixed: every visit with a pending message (Edit File Delete or Save & Return, Duplicate Folder, Import ZIP) threw in `toast()`, the script stopped before `load()` and the screen stayed on "Loading..." for good.
+- Symptom fixed: every visit with a pending message (Duplicate Folder, Import ZIP) threw in `toast()`, the script stopped before `load()` and the screen stayed on "Loading..." for good.
 
 ## Why?
 - #5216: a one-line box pushed `#explorer_app` down by 98 px; the status bar and the list's bottom fell below the window and the page got its own scroll bar.
 
 ## Where does a send_to redirect leave its notice?
 - `pg_redirect_notice_form($location)` (`includes/fn/core.php`, pure) gives the form named after the script the redirect opens (`/pinegrap/welcome.php` -> `welcome`), or `''` for a target that is no script (a site page): no notice is left then.
-- `edit_file.php` (Save & Return, Delete) and `duplicate_folder.php` use it. Before, they always wrote to `view_folders` and the notice surfaced whenever the File Manager was next opened, hours later too (#5216).
+- `duplicate_folder.php` uses it. Before, it always wrote to `view_folders` and the notice surfaced whenever the File Manager was next opened, hours later too (#5216).
 - `add_file.php`, `create_file.php` and `optimize.php` still write to `view_folders`: they land there (or, in `optimize.php`, pick the form per target themselves).
 
 ## Tests?

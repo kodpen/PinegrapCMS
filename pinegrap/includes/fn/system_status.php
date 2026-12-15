@@ -3069,7 +3069,7 @@ function get_system_status_checks()
     );
 
     // Reported but never deducted: the software works without it. imagick falls
-    // back to GD in optimize_image() and edit_file.php, so a missing imagick
+    // back to GD in optimize_image() and the file window's tools, so a missing imagick
     // costs image quality and format support, not function.
     $optional_extensions = array(
         'imagick' => array('imagick')

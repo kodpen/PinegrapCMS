@@ -2048,7 +2048,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      which folder, what the description is, or what to do to a picture on the
      way in -- so it sent the operator to a different screen to say them, and
      that screen has its own uploader with its own failure modes. -->
-<!-- The file window: what edit_file.php was, on this screen.
+<!-- The file window: what the old Edit File screen was, on this screen.
      A picture, a video, a sound or a PDF is shown; a text format is opened in
      the code editor; everything else gets its glyph. Under that, the four
      things every file has -- folder, description, and for a designer the
@@ -16000,7 +16000,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // ── The file window ─────────────────────────────────────────────────
     //
-    // What edit_file.php was, without leaving the screen. The server hands
+    // What the old Edit File screen was, without leaving the screen. The server hands
     // over the file's details and, for a text format, its text; the window
     // shows the media or opens the code editor, lets the four fields be
     // changed, and sends everything back in one request. The tools along the

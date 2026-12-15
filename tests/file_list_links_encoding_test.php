@@ -45,7 +45,7 @@ function test_file_lists_encode_send_to_and_file_name()
 
 function test_edit_screens_encode_the_image_editor_link()
 {
-	foreach (array('edit_file.php', 'edit_design_file.php') as $file) {
+	foreach (array('edit_design_file.php') as $file) {
 		$source = file_list_links_encoding_source($file);
 
 		pg_assert_true(strpos($source, "data-pg-image-edit=\"' . h(\$file_name) . '\"") !== false, $file . ' escapes the image editor button');

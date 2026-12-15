@@ -185,7 +185,7 @@ function pg_panel_backend_search($request, $action)
 
     // ── Files (folders the viewer may edit) ──────────────────────────────
     // Design files only for designers and up, and never a document the ERP
-    // module keeps: edit_file.php refuses both.
+    // module keeps: the file window refuses both.
     $file_where = pg_panel_search_scope_sql('folder', $role, 'folder', $folder_ids) . pg_designer_not_binned_sql('folder');
     if (!$can_design) {
         $file_where .= ' AND design = 0';

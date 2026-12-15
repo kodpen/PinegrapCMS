@@ -15,7 +15,7 @@ description: Ease rounds ER11 and ES7 on Create File, Edit File, Edit Design Fil
 - The keys are the existing ones (`Name and description` "Ad ve açıklama"), used in the same sense. The six other forms that still used `Main Informations` were renamed by ES1 (`main-informations-cards-ease-round.md`).
 
 ## What pins it?
-- `tests/file_screens_field_names_test.php`: the set of field names each of the four forms and `includes/forms/design_file_form.php` posts, the names the joined card renders (`name`, `description`), and the card names. Edit File's rotate form keeps its own hidden `name`.
+- `tests/file_screens_field_names_test.php`: the set of field names each of the four forms and `includes/forms/design_file_form.php` posts, the names the joined card renders (`name`, `description`), and the card names; Edit File left the pin when it was retired (`ui/edit-file-retired.md`).
 
 ## What changed in the second round (ES7)?
 - The name and the description, two cards since ER11, are one card on both edit screens; on Edit File the description now stands above the code editor, not below it.

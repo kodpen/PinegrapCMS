@@ -87,7 +87,7 @@ function test_dashboard_v2_files_optimize_rows()
 	pg_assert_same(convert_bytes_to_string(9 * 1024 * 1024, 'auto'), $part['rows'][0]['note']);
 	pg_assert_same('warn', $part['rows'][0]['tone'], 'over the ceiling');
 	pg_assert_same('', $part['rows'][1]['tone']);
-	pg_assert_same('edit_file.php?id=3', $part['rows'][1]['url']);
+	pg_assert_same('view_folders.php?file=3&window=1', $part['rows'][1]['url']);
 	pg_assert_same('', $part['rows'][0]['optimize'], 'already optimized: too heavy, but nothing to run');
 	pg_assert_same('optimize.php?id=3&token=ab%20c&send_to=welcome', $part['rows'][1]['optimize']);
 	pg_assert_same('', $part['rows'][2]['optimize'], 'a .tif gets no link');

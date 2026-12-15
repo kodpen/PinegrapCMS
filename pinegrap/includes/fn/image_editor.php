@@ -889,7 +889,7 @@ function pg_image_editor_file($file_id, $user)
         'type'     => (int) $size[2],
         'animated' => $animated,
         // A design file is written over only by administrators (0) and
-        // designers (1), as edit_file.php allows; an animated file never,
+        // designers (1), as the file window allows; an animated file never,
         // because only its first frame would be left.
         'replace'  => !$animated && !(((int) $row['design'] === 1) && ($user['role'] > 1)));
 }

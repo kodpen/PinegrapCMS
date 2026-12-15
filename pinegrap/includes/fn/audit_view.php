@@ -382,7 +382,6 @@ function pg_audit_view_record_url($type, $id)
     $screens = array(
         'product' => 'edit_product.php?id=',
         'page'    => 'edit_page.php?id=',
-        'file'    => 'edit_file.php?id=',
         'user'    => 'edit_user.php?id=',
         'order'   => 'view_order.php?id=',
         'offer'   => 'edit_offer.php?id=',
@@ -396,6 +395,11 @@ function pg_audit_view_record_url($type, $id)
 
     if (isset($screens[$type]) && ($id > 0)) {
         return $screens[$type] . $id;
+    }
+
+    // A file opens in the File Manager, its window open on arrival.
+    if (($type === 'file') && ($id > 0)) {
+        return 'view_folders.php?file=' . $id . '&window=1';
     }
 
     return in_array($type, array('api_app', 'api_key', 'api_device', 'oauth_client'), true) ? 'api_settings.php' : '';
@@ -487,8 +491,8 @@ function pg_audit_view_record_ids(array $rows)
 /**
  * The column a type's edit screen gates on, read with the live lookup so
  * the "Open" link is drawn only when that screen admits the viewer:
- * edit_user.php compares the account's role, edit_file.php refuses a
- * design file below Designer.
+ * edit_user.php compares the account's role, the File Manager's file
+ * window refuses a design file below Designer.
  *
  * @return array type => column of its pg_audit_view_record_tables() table
  */
@@ -539,7 +543,7 @@ function pg_audit_view_live_records(array $rows)
 
 /**
  * Whether the edit screen of a live record admits a viewer of $role:
- * edit_user.php through pg_can_open_user(), edit_file.php refusing a
+ * edit_user.php through pg_can_open_user(), the file window refusing a
  * design file above role 1. A user or file whose gate column is unknown
  * is refused rather than linked to "Access denied".
  *

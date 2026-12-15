@@ -167,7 +167,6 @@ function get_help_url($properties = array())
 
         // Files
         'add_file'          => 'files#upload-files',
-        'edit_file'         => 'files#edit-file',
         'editor_edit_file'  => 'files#edit-file',
 
         // Calendars
