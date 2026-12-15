@@ -69,6 +69,12 @@ function get_calendar_event_view_screen_content($properties)
         if ($calendar_event['published'] == 0) {
             output_error(lang('The requested calendar event is not currently published. <a href="javascript:history.go(-1)">Go back</a>.'));
         }
+
+        // A repeat past the last one, or a date removed from the calendar,
+        // does not take place: the page does not draw it.
+        if (!pg_calendar_event_occurrence_takes_place($calendar_event, $recurrence_number)) {
+            output_error(lang('The requested calendar event could not be found. <a href="javascript:history.go(-1)">Go back</a>.'));
+        }
         
         // get all calendars that belong to this event
         $query =

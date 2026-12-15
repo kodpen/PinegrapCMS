@@ -10945,7 +10945,10 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     $shown = false;
     if (is_array($event) && (int)$event['published'] === 1) {
         $event_calendars = _pg_sw_calendar_event_calendar_ids($event_id);
-        $shown = _pg_sw_calendar_event_allowed($cfg, $event_id, $event_calendars);
+        // A repeat past the last one, or a date removed from the calendar,
+        // does not take place: the not-found message instead.
+        $shown = _pg_sw_calendar_event_allowed($cfg, $event_id, $event_calendars)
+            && pg_calendar_event_occurrence_takes_place($event, $recurrence);
     }
 
     $values = array(

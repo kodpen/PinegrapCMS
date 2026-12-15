@@ -110,6 +110,52 @@ function pg_calendar_event_view_calendar_condition($calendar_ids)
 }
 
 /**
+ * Whether the occurrence an event page is asked for takes place: the same
+ * rule as reserving it (pg_calendar_reserve_occurrence_ok()). A repeating
+ * event has its first date (no number, or 0) and each repeat up to its
+ * stored count, less the dates removed from the calendar; a single event
+ * has its one date whatever number the address carries. Pure.
+ *
+ * @param array $event             get_calendar_event()'s row: recurrence,
+ *                                 total_recurrence_number, separate_reservations
+ * @param mixed $recurrence_number the occurrence asked for, '' for the first
+ * @param array $exceptions        the event's removed occurrence numbers
+ * @return bool
+ */
+function pg_calendar_event_occurrence_shown(array $event, $recurrence_number, array $exceptions)
+{
+    return pg_calendar_reserve_occurrence_ok(
+        (string) $recurrence_number,
+        $event['recurrence'] ?? 0,
+        $event['total_recurrence_number'] ?? 0,
+        $event['separate_reservations'] ?? 0,
+        $exceptions);
+}
+
+/**
+ * pg_calendar_event_occurrence_shown() with the event's removed occurrences
+ * read from calendar_event_exceptions (only a repeating event has any).
+ *
+ * @param array $event             get_calendar_event()'s row
+ * @param mixed $recurrence_number the occurrence asked for, '' for the first
+ * @return bool
+ */
+function pg_calendar_event_occurrence_takes_place(array $event, $recurrence_number)
+{
+    $exceptions = array();
+
+    if ((string) ($event['recurrence'] ?? '') === '1') {
+        $result = db_q("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?", array((string) $event['id'])) or output_error(lang('Query failed.'));
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $exceptions[] = $row['recurrence_number'];
+        }
+    }
+
+    return pg_calendar_event_occurrence_shown($event, $recurrence_number, $exceptions);
+}
+
+/**
  * How many times a stored event repeats after its first date, as the
  * calendar view and the calendar view feed expand it: the stored count for
  * a repeat type they can expand (day, week, month, year), else 0, so an
