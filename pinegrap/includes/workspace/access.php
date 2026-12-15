@@ -941,26 +941,65 @@ function ws_talk_assistant_on($assistant)
 
 /**
  * May this person use the assistants: their switch "May use assistants"
- * (user.use_assistants), on unless it was switched off for them.
+ * (user.use_assistants), on unless it was switched off for them. The one
+ * answer every place asks: the panel's button, the talks' gates, a
+ * channel's naming of an assistant, the Studio's Assistant tab and the
+ * dashboard's Assistant card (core/assistant-right.md). Before the schema
+ * step has added the column everybody may, as before it. A user row that
+ * carries the column already (validate_user()'s) is read without a query;
+ * otherwise one query a person and request.
  *
- * @param int $user_id
+ * @param int|array $user a user id, or a user row with id
  * @return bool
  */
-function ws_user_may_use_assistants($user_id)
+function ws_user_may_use_assistants($user)
 {
     static $cache = array();
 
-    $user_id = (int) $user_id;
+    $stored = (is_array($user) && array_key_exists('use_assistants', $user)) ? $user['use_assistants'] : null;
+    $user_id = (int) (is_array($user) ? ($user['id'] ?? 0) : $user);
 
-    if (($user_id <= 0) || !ws_talk_ready()) {
+    if ($user_id <= 0) {
         return false;
     }
 
+    if (!pg_schema_has('user', 'use_assistants')) {
+        return ws_assistants_right_verdict(false, null);
+    }
+
+    if ($stored !== null) {
+        return ws_assistants_right_verdict(true, $stored);
+    }
+
     if (!array_key_exists($user_id, $cache)) {
-        $cache[$user_id] = ((int) db_value("SELECT use_assistants FROM user WHERE user_id = '" . $user_id . "'") === 1);
+        $cache[$user_id] = ws_assistants_right_verdict(true, db_value("SELECT use_assistants FROM user WHERE user_id = '" . $user_id . "'"));
     }
 
     return $cache[$user_id];
+}
+
+/**
+ * The switch's answer from what the user row holds: yes before the column
+ * exists, else yes only for the stored value 1. Pure.
+ *
+ * @param bool  $has_column user.use_assistants exists
+ * @param mixed $stored     the row's value
+ * @return bool
+ */
+function ws_assistants_right_verdict($has_column, $stored)
+{
+    return !$has_column || ((string) $stored === '1');
+}
+
+/**
+ * The sentence that stands in place of an assistant's writing box for a
+ * person whose switch is off.
+ *
+ * @return string
+ */
+function ws_assistants_off_note()
+{
+    return lang('Assistants are switched off for your account. An administrator can switch them on.');
 }
 
 /**
