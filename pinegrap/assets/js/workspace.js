@@ -24898,7 +24898,7 @@
                 });
 
                 holder.appendChild(card);
-                holder.appendChild(el('p', 'ws-info-person-role mt-2 mb-0', data.help));
+                holder.appendChild(el('p', 'pg-text-meta mt-2 mb-0', data.help));
                 holder.hidden = false;
             }).catch(function () {
                 // Without it the rest of the info stands.
