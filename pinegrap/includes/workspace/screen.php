@@ -710,6 +710,13 @@ function ws_js_strings()
         'open_record'            => lang('Open the record'),
         'open_task'              => lang('Open task'),
         'people_this_month'      => lang('People this month'),
+        // The people picker (workspace.js peoplePicker()).
+        'pp_clear'               => lang('Clear the search'),
+        'pp_more'                => ws_js_template('+{var:1} more', 1),
+        'pp_none'                => ws_js_template('Nobody matches "{var:1}".', 1),
+        'pp_search'              => lang('Search people'),
+        'pp_selected'            => ws_js_template('{var:1} selected', 1),
+        'pp_take_out'            => ws_js_template('Take out {var:1}', 1),
         'person_figures'         => ws_js_template('{var:1} done · {var:2} open · {var:3} late · {var:4}', 4),
         'pin'                    => lang('Pin to the top'),
         'pinned'                 => lang('Pinned'),

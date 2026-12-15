@@ -24949,6 +24949,8 @@ a.ws-tr-file-face:focus-visible {
 .ws-status-dot.ws-s-cancelled {
   background: var(--pg-secondary);
 }
+/* The approval form's agents as toggles (workspace_approvals.js
+   agentPicker()): pills in a box. The people picker is .ws-pp below. */
 .ws-people-select {
   display: flex;
   flex-wrap: wrap;
@@ -24977,6 +24979,223 @@ a.ws-tr-file-face:focus-visible {
   border-color: var(--ws-accent);
   background: rgba(var(--ws-accent-rgb), .14);
   font-weight: 600;
+}
+/* The people picker (workspace.js peoplePicker()): a box drawn as a field
+   holding a row a person, a search row on top above eight people with the
+   count, and a chip for each chosen person. flex: none, as a box that
+   scrolls inside itself is shrunk to nothing by a drawer's column. */
+.ws-pp {
+  display: block;
+  flex: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--pg-field-line);
+  border-radius: 12px;
+  background: var(--pg-field-bg);
+  box-shadow: var(--pg-field-shadow);
+}
+.ws-pp:has(.ws-pp-search:focus) {
+  border-color: var(--pg-accent);
+  box-shadow: var(--pg-field-shadow), 0 0 0 4px color-mix(in srgb, var(--pg-accent) 24%, transparent);
+}
+.ws-pp-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+  color: var(--pg-fg-3);
+}
+.ws-pp-search {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pg-fg-body);
+  font: inherit;
+  font-size: var(--pg-text-base);
+}
+.ws-pp-search::placeholder {
+  color: var(--pg-fg-3);
+}
+.ws-pp-search::-webkit-search-cancel-button {
+  display: none;
+}
+.ws-pp-count {
+  flex: none;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-2);
+  white-space: nowrap;
+}
+.ws-pp-clear,
+.ws-pp-chip-out {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-pp-clear {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--pg-radius-lg);
+}
+.ws-pp-clear:hover,
+.ws-pp-chip-out:hover {
+  color: var(--pg-fg-body);
+}
+.ws-pp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+.ws-pp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 5px 0 4px;
+  border-radius: 12px;
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-medium);
+  white-space: nowrap;
+}
+.ws-pp-chip[hidden] {
+  display: none;
+}
+.ws-pp-chip-more {
+  padding: 0 8px;
+  color: var(--pg-fg-2);
+}
+.ws-pp-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-pp-chip-out {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+.ws-pp-list {
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.ws-pp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--pg-radius-lg);
+  background: none;
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-base);
+  font-weight: var(--pg-weight-medium);
+  text-align: start;
+}
+.ws-pp-row[hidden] {
+  display: none;
+}
+.ws-pp-row:hover {
+  background: var(--pg-hover);
+}
+.ws-pp-row.active {
+  background: color-mix(in srgb, var(--pg-accent) var(--pg-tint-select), transparent);
+  font-weight: var(--pg-weight-strong);
+}
+.ws-pp-row:focus-visible,
+.ws-pp-row.ws-pp-key {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--pg-accent);
+}
+.ws-pp-row:disabled {
+  opacity: .6;
+  cursor: default;
+}
+.ws-pp-row .avatar {
+  --bs-avatar-size: 24px;
+  flex: none;
+}
+.ws-pp-chip .avatar {
+  --bs-avatar-size: 16px;
+  flex: none;
+}
+.ws-pp-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--pg-fg-3);
+}
+.ws-pp-row.active .ws-pp-check {
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+  box-shadow: none;
+}
+.ws-pp-row.active .ws-pp-check::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid var(--pg-on-accent-fill);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.ws-pp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-pp-name mark {
+  padding: 0;
+  background: none;
+  color: var(--pg-accent);
+  font-weight: var(--pg-weight-title);
+}
+.ws-pp-dept {
+  flex: none;
+  max-width: 40%;
+  margin-left: auto;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-regular);
+  color: var(--pg-fg-3);
+}
+.ws-pp-none {
+  padding: 14px 12px;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-3);
+}
+.ws-pp-none[hidden] {
+  display: none;
+}
+@media (max-width: 575.98px) {
+  .ws-pp-row {
+    height: 44px;
+  }
+  .ws-pp-list {
+    max-height: 272px;
+  }
 }
 .ws-refs-field {
   display: flex;

@@ -8650,52 +8650,380 @@
 
     // ── Picking people ─────────────────────────────────────────────────
 
-    function peoplePicker(selected, allowed) {
-        var box = el('div', 'ws-people-select');
-        var chosen = {};
+    // A name or a search folded for the people picker: lower case, the
+    // Turkish dotted and dotless i read as one letter, marks taken off (ş
+    // as s). Each letter folds to exactly one letter, so a match's place in
+    // the folded name is its place in the name.
+    function peopleFold(text) {
+        return Array.prototype.map.call(String(text || ''), function (letter) {
+            if ('İIı'.indexOf(letter) !== -1) {
+                return 'i';
+            }
 
-        box.setAttribute('role', 'group');
+            var low = letter.toLowerCase();
+
+            return (low.normalize ? low.normalize('NFD') : low).charAt(0) || letter;
+        }).join('');
+    }
+
+    // Where the search starts in the name, folded; -1 when it is not there
+    // and 0 for an empty search.
+    function peopleMatch(name, query) {
+        return peopleFold(name).indexOf(peopleFold(query));
+    }
+
+    // The people a picker lists: only those the caller allows, the ones
+    // chosen as it opens first, each group in the order of the team list
+    // (by name).
+    function peopleOrder(people, selected, allowed) {
+        var chosen = {};
+        var first = [];
+        var rest = [];
 
         (selected || []).forEach(function (id) { chosen[id] = true; });
 
-        ((BOOT && BOOT.people) || []).forEach(function (member) {
+        (people || []).forEach(function (member) {
             if (allowed && allowed.indexOf(member.id) === -1) {
                 return;
             }
 
-            var toggle = el('button', 'ws-person-toggle' + (chosen[member.id] ? ' active' : ''));
-            toggle.type = 'button';
-            toggle.setAttribute('aria-pressed', chosen[member.id] ? 'true' : 'false');
-            toggle.appendChild(avatar(member));
-            toggle.appendChild(document.createTextNode(member.name));
-            toggle.addEventListener('click', function () {
-                chosen[member.id] = !chosen[member.id];
-                toggle.classList.toggle('active', chosen[member.id]);
-                toggle.setAttribute('aria-pressed', chosen[member.id] ? 'true' : 'false');
-                box.dispatchEvent(new Event('change'));
-            });
-            box.appendChild(toggle);
+            (chosen[member.id] ? first : rest).push(member);
         });
 
-        box.value = function () {
+        return first.concat(rest);
+    }
+
+    // The name of the first department that holds a person; '' for none.
+    function peopleDepartment(id, departments) {
+        var list = departments || [];
+
+        for (var i = 0; i < list.length; i++) {
+            if ((list[i].members || []).indexOf(id) !== -1) {
+                return String(list[i].name || '');
+            }
+        }
+
+        return '';
+    }
+
+    var peoplePickerCount = 0;
+
+    // A box of rows, one a person: the check, the face with its presence
+    // dot, the name and the department. Above eight people a search row
+    // stands on top with the count and a chip for each chosen person. A row
+    // never moves when it is chosen; the list shows six rows and scrolls
+    // inside. value() gives the chosen ids, set(ids) chooses again without
+    // a change event, a toggle sends one.
+    function peoplePicker(selected, allowed) {
+        var box = el('div', 'ws-people-select ws-pp');
+        var listBox = el('div', 'ws-pp-list');
+        var none = el('div', 'ws-pp-none');
+        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var searchable = list.length > 8;
+        var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
+        var chosen = {};
+        var rows = [];
+        var keyed = -1;
+        var walking = false;
+        var search = null;
+        var count = null;
+        var clear = null;
+        var chips = null;
+        var chipsWidth = 0;
+
+        box.setAttribute('role', 'group');
+        listBox.id = prefix + 'list';
+        none.hidden = true;
+
+        (selected || []).forEach(function (id) { chosen[id] = true; });
+
+        function drawRow(row) {
+            var on = !!chosen[row.member.id];
+
+            row.node.classList.toggle('active', on);
+            row.node.setAttribute('aria-checked', on ? 'true' : 'false');
+        }
+
+        function drawName(row, query) {
+            var name = String(row.member.name || '');
+            var at = query ? peopleMatch(name, query) : -1;
+
+            row.name.textContent = '';
+
+            if (at < 0) {
+                row.name.textContent = name;
+                return;
+            }
+
+            row.name.appendChild(document.createTextNode(name.slice(0, at)));
+            row.name.appendChild(el('mark', '', name.slice(at, at + query.length)));
+            row.name.appendChild(document.createTextNode(name.slice(at + query.length)));
+        }
+
+        function chosenIds() {
             return Object.keys(chosen).filter(function (id) { return chosen[id]; }).map(Number);
+        }
+
+        // Two lines of chips at most: the last ones give way to "+n".
+        function fitChips() {
+            if (!chips || !chips.clientWidth) {
+                return;
+            }
+
+            chipsWidth = chips.clientWidth;
+
+            var all = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip'));
+            var more = chips.querySelector('.ws-pp-chip-more');
+            var lineHeight = all.length ? all[0].offsetHeight : 0;
+            var gap = 6;
+            var limit = (lineHeight * 2) + gap + 1;
+
+            all.forEach(function (chip) { chip.hidden = false; });
+
+            if (more) {
+                more.remove();
+            }
+
+            if (!all.length || (chips.scrollHeight <= limit)) {
+                return;
+            }
+
+            more = el('span', 'ws-pp-chip ws-pp-chip-more');
+            chips.appendChild(more);
+
+            for (var hidden = 1; hidden <= all.length; hidden++) {
+                all[all.length - hidden].hidden = true;
+                more.textContent = t('pp_more', hidden);
+
+                if (chips.scrollHeight <= limit) {
+                    break;
+                }
+            }
+        }
+
+        function drawChips() {
+            if (!chips) {
+                return;
+            }
+
+            chips.textContent = '';
+
+            rows.forEach(function (row) {
+                if (!chosen[row.member.id]) {
+                    return;
+                }
+
+                var chip = el('span', 'ws-pp-chip');
+                var out = el('button', 'ws-pp-chip-out');
+
+                out.type = 'button';
+                out.setAttribute('aria-label', t('pp_take_out', row.member.name));
+                out.title = out.getAttribute('aria-label');
+                out.appendChild(icon('bi-x-lg'));
+                out.addEventListener('click', function () { turn(row); });
+
+                chip.appendChild(avatar(row.member, '16px'));
+                chip.appendChild(el('span', 'ws-pp-chip-name', row.member.name));
+                chip.appendChild(out);
+                chips.appendChild(chip);
+            });
+
+            chips.hidden = !chips.firstChild;
+            window.requestAnimationFrame(fitChips);
+        }
+
+        function drawCount() {
+            if (count) {
+                var n = chosenIds().length;
+
+                count.textContent = n ? t('pp_selected', n) : '';
+                count.hidden = !n;
+            }
+        }
+
+        function drawAll() {
+            rows.forEach(drawRow);
+            drawChips();
+            drawCount();
+        }
+
+        function turn(row) {
+            chosen[row.member.id] = !chosen[row.member.id];
+            drawAll();
+            box.dispatchEvent(new Event('change'));
+        }
+
+        function shown() {
+            return rows.filter(function (row) { return !row.node.hidden; });
+        }
+
+        function setKeyed(index) {
+            var visible = shown();
+
+            rows.forEach(function (row) { row.node.classList.remove('ws-pp-key'); });
+            keyed = ((index >= 0) && (index < visible.length)) ? index : -1;
+
+            if (keyed < 0) {
+                search.removeAttribute('aria-activedescendant');
+                return;
+            }
+
+            visible[keyed].node.classList.add('ws-pp-key');
+            search.setAttribute('aria-activedescendant', visible[keyed].node.id);
+            visible[keyed].node.scrollIntoView({ block: 'nearest' });
+        }
+
+        function filter() {
+            var query = search.value.trim();
+            var any = false;
+
+            rows.forEach(function (row) {
+                var match = !query || (peopleMatch(row.member.name, query) !== -1);
+
+                row.node.hidden = !match;
+                any = any || match;
+                drawName(row, query);
+            });
+
+            none.textContent = any ? '' : t('pp_none', query);
+            none.hidden = any;
+            clear.hidden = !search.value;
+            walking = false;
+            setKeyed(-1);
+        }
+
+        list.forEach(function (member, index) {
+            var node = el('button', 'ws-pp-row');
+            var name = el('span', 'ws-pp-name');
+            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var row = { member: member, node: node, name: name };
+
+            node.type = 'button';
+            node.id = prefix + index;
+            node.setAttribute('role', 'checkbox');
+            node.appendChild(el('span', 'ws-pp-check'));
+            node.lastChild.setAttribute('aria-hidden', 'true');
+            node.appendChild(avatar(member, '24px', true));
+            node.appendChild(name);
+
+            if (department) {
+                node.appendChild(el('span', 'ws-pp-dept', department));
+            }
+
+            drawName(row, '');
+            node.addEventListener('click', function () { turn(row); });
+            rows.push(row);
+            listBox.appendChild(node);
+        });
+
+        if (searchable) {
+            var find = el('div', 'ws-pp-find');
+
+            search = el('input', 'ws-pp-search');
+            search.type = 'search';
+            search.placeholder = t('pp_search');
+            search.setAttribute('aria-label', t('pp_search'));
+            search.setAttribute('aria-controls', listBox.id);
+            search.autocomplete = 'off';
+            count = el('span', 'ws-pp-count');
+            count.setAttribute('aria-live', 'polite');
+            clear = el('button', 'ws-pp-clear');
+            clear.type = 'button';
+            clear.hidden = true;
+            clear.setAttribute('aria-label', t('pp_clear'));
+            clear.title = t('pp_clear');
+            clear.appendChild(icon('bi-x-lg'));
+            chips = el('div', 'ws-pp-chips');
+
+            find.appendChild(icon('bi-search'));
+            find.appendChild(search);
+            find.appendChild(count);
+            find.appendChild(clear);
+            box.appendChild(find);
+            box.appendChild(chips);
+
+            // The rows are reached from the search: Tab stops there once.
+            rows.forEach(function (row) { row.node.tabIndex = -1; });
+
+            search.addEventListener('input', filter);
+            clear.addEventListener('click', function () {
+                search.value = '';
+                filter();
+                search.focus();
+            });
+            search.addEventListener('keydown', function (event) {
+                var visible = shown();
+
+                if ((event.key === 'ArrowDown') || (event.key === 'ArrowUp')) {
+                    event.preventDefault();
+                    walking = true;
+
+                    if (visible.length) {
+                        setKeyed((event.key === 'ArrowDown')
+                            ? ((keyed + 1) % visible.length)
+                            : ((keyed <= 0) ? visible.length - 1 : keyed - 1));
+                    }
+                } else if (((event.key === 'Enter') || ((event.key === ' ') && walking)) && (keyed >= 0) && visible[keyed]) {
+                    // A space types a space until the arrows walk the rows.
+                    event.preventDefault();
+                    turn(visible[keyed]);
+                } else if ((event.key === 'Escape') && search.value) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    search.value = '';
+                    filter();
+                } else if (event.key === 'Enter') {
+                    // Enter never sends the form the picker stands in.
+                    event.preventDefault();
+                }
+            });
+            search.addEventListener('blur', function () { setKeyed(-1); });
+
+            // A drawer that opens or a window that turns changes the width
+            // the chips wrap in.
+            if (window.ResizeObserver) {
+                new window.ResizeObserver(function () {
+                    if (chips.clientWidth && (chips.clientWidth !== chipsWidth)) {
+                        fitChips();
+                    }
+                }).observe(chips);
+            }
+        } else {
+            // No search: one row takes Tab, the arrows move between rows.
+            rows.forEach(function (row, index) { row.node.tabIndex = index ? -1 : 0; });
+
+            listBox.addEventListener('keydown', function (event) {
+                if ((event.key !== 'ArrowDown') && (event.key !== 'ArrowUp')) {
+                    return;
+                }
+
+                var at = rows.map(function (row) { return row.node; }).indexOf(document.activeElement);
+
+                if (at === -1) {
+                    return;
+                }
+
+                var next = rows[(event.key === 'ArrowDown') ? Math.min(rows.length - 1, at + 1) : Math.max(0, at - 1)];
+
+                event.preventDefault();
+                rows.forEach(function (row) { row.node.tabIndex = -1; });
+                next.node.tabIndex = 0;
+                next.node.focus();
+            });
+        }
+
+        box.appendChild(listBox);
+        box.appendChild(none);
+        drawAll();
+
+        box.value = function () {
+            return chosenIds();
         };
 
         box.set = function (ids) {
             chosen = {};
             (ids || []).forEach(function (id) { chosen[id] = true; });
-
-            Array.prototype.forEach.call(box.children, function (toggle, index) {
-                var list = ((BOOT && BOOT.people) || []).filter(function (member) {
-                    return !allowed || allowed.indexOf(member.id) !== -1;
-                });
-                var member = list[index];
-
-                if (member) {
-                    toggle.classList.toggle('active', !!chosen[member.id]);
-                    toggle.setAttribute('aria-pressed', chosen[member.id] ? 'true' : 'false');
-                }
-            });
+            drawAll();
         };
 
         return box;
@@ -9241,7 +9569,7 @@
             f.people.addEventListener('change', recheck);
 
             if (!editable) {
-                Array.prototype.forEach.call(body.querySelectorAll('input, textarea, select, .ws-person-toggle'), function (input) {
+                Array.prototype.forEach.call(body.querySelectorAll('input, textarea, select, .ws-person-toggle, .ws-pp-row, .ws-pp-chip button'), function (input) {
                     input.disabled = true;
                 });
             }
