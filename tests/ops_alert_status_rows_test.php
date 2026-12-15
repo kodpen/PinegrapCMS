@@ -67,7 +67,10 @@ function test_ops_alert_status_holds_by_catalogue()
 // for a reader below manager.
 function test_ops_alert_status_row_href_by_role()
 {
-	pg_assert_same('backups.php', pg_ops_alert_row_href('backup_stale', 2, true, false));
+	pg_assert_same('backups.php', pg_ops_alert_row_href('backup_stale', 0, true, false));
+	pg_assert_same('welcome.php', pg_ops_alert_row_href('backup_stale', 2, true, false), 'the backup rule refuses a manager');
+	pg_assert_same('welcome.php', pg_ops_alert_row_href('backup_failed', 1, true, false), 'and a designer');
+	pg_assert_same('settings_maintenance.php#pgset-backup', pg_ops_alert_row_href('backup_remote_failed', 2, true, false), 'the backup settings card is not the Backup Manager');
 	pg_assert_same('software_repair.php', pg_ops_alert_row_href('integrity', 0, true, false));
 	pg_assert_same('welcome.php', pg_ops_alert_row_href('integrity', 1, true, false), 'Repair Software refuses a designer');
 	pg_assert_same('welcome.php', pg_ops_alert_row_href('integrity', 0, true, true), 'and everyone on a hosted site');

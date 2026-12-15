@@ -106,4 +106,20 @@ function test_backup_administrator_only_doors()
 	$start = strpos($archives, 'function pg_explorer_backup_root(');
 	$end = strpos($archives, "\nfunction ", $start + 1);
 	pg_assert_contains("pg_backup_role_allowed(USER_ROLE)", substr($archives, $start, $end - $start), 'the backup directory resolves for the administrator only');
+
+	// The File Manager screen: its Backups rows, its ?view=backups start and
+	// its ?backup_download= download all ask the rule.
+	$folders = $read('view_folders.php');
+	pg_assert_contains("\$explorer_backups = pg_backup_role_allowed(\$user['role']);", $folders, 'File Manager: the rule');
+	$start = strpos($folders, "if (isset(\$_GET['backup_download'])) {");
+	$end = strpos($folders, 'validate_token_field();', $start);
+	pg_assert_contains('if (!$explorer_backups) {', substr($folders, $start, $end - $start), 'File Manager: the download asks the rule before anything else');
+	pg_assert_false(strpos(substr($folders, $start, $end - $start), "'manager'") !== false, 'File Manager: no manager gate on the download');
+	pg_assert_contains("(\$_GET['view'] == 'backups') && \$explorer_backups)", $folders, 'File Manager: the Backups start');
+
+	foreach (array('id="backups_menu_item"', 'id="backups_quick"') as $row) {
+		$at = strpos($folders, $row);
+		$gate = strrpos(substr($folders, 0, $at), '<?php if (');
+		pg_assert_same('<?php if ($explorer_backups) { ?>', substr($folders, $gate, strlen('<?php if ($explorer_backups) { ?>')), 'File Manager: ' . $row . ' drawn under the rule');
+	}
 }

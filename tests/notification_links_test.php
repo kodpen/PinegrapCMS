@@ -42,7 +42,9 @@ function test_notification_links_ops_reader_url()
 	pg_assert_same('welcome.php', pg_ops_alert_reader_url('integrity', 1, false));
 	pg_assert_same('welcome.php', pg_ops_alert_reader_url('integrity', 0, true));
 	pg_assert_same('welcome.php', pg_ops_alert_reader_url('integrity', null, false));
-	pg_assert_same('backups.php', pg_ops_alert_reader_url('backup_stale', 2, false));
+	pg_assert_same('backups.php', pg_ops_alert_reader_url('backup_stale', 0, false));
+	pg_assert_same('welcome.php', pg_ops_alert_reader_url('backup_stale', 2, false), 'the backup rule refuses a manager');
+	pg_assert_same('welcome.php', pg_ops_alert_reader_url('backup_failed', null, false), 'and no reader');
 	pg_assert_same('welcome.php', pg_ops_alert_reader_url('no_such_code', 0, false));
 }
 

@@ -65,17 +65,27 @@ if (($explorer_area != 'catalog') && defined('WORKSPACE_ENABLED') && WORKSPACE_E
     }
 }
 
+// The Backups browser (data/backups), for the roles the backup rule lets in
+// (pg_backup_role_allowed()). Without it the Backups rows are not drawn, and
+// every backup handler and the download below refuse the request as well.
+$explorer_backups = pg_backup_role_allowed($user['role']);
+
 // This screen no longer links across to the other area at all -- neither from
 // the sidebar nor from the menu at the top right -- so it no longer has to
 // work out who may go there.  The left menu carries both entries and already
 // draws each of them for the people who may open it.
 
 // Backup download. data/backups sits outside the web root on purpose, so a
-// backup can only leave through a screen that checks who is asking: manager
-// area, valid token, and a path that resolves inside the backup directory.
+// backup can only leave through a screen that checks who is asking: a role
+// the backup rule allows (pg_backup_role_allowed()), a valid token, and a path
+// that resolves inside the backup directory.
 if (isset($_GET['backup_download'])) {
 
-    validate_area_access($user, 'manager');
+    if (!$explorer_backups) {
+        log_activity(lang('access denied because user attempted to access area for higher role'), $_SESSION['sessionusername']);
+        output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     validate_token_field();
 
     require_once(dirname(__FILE__) . '/view_folder_and_files_f.php');
@@ -191,7 +201,7 @@ if ($explorer_area == 'catalog') {
         $initial_mode = 'all';
     } elseif (isset($_GET['view']) && ($_GET['view'] == 'shared') && ($user['role'] <= 2)) {
         $initial_mode = 'shared';
-    } elseif (isset($_GET['view']) && ($_GET['view'] == 'backups') && ($user['role'] <= 2)) {
+    } elseif (isset($_GET['view']) && ($_GET['view'] == 'backups') && $explorer_backups) {
         $initial_mode = 'backups';
     } elseif (isset($_GET['view']) && ($_GET['view'] == 'short_links') && ($user['role'] <= 2)) {
         $initial_mode = 'short_links';
@@ -1721,6 +1731,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         <?php if ($user['role'] <= 2) { ?>
                         <li class="area-files"><button type="button" class="menu-item" id="short_links_menu_item"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Links'); ?></button></li>
                         <li class="area-files"><button type="button" class="menu-item" id="shared_menu_item"><span class="bi bi-shield-lock me-3"></span><?php echo lang('Shared Folders'); ?></button></li>
+                        <?php } ?>
+                        <?php if ($explorer_backups) { ?>
                         <li class="area-files"><button type="button" class="menu-item" id="backups_menu_item"><span class="bi bi-database me-3"></span><?php echo lang('Backups'); ?></button></li>
                         <?php } ?>
                         <?php if ($explorer_erp) { ?>
@@ -1862,6 +1874,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             <?php if ($user['role'] <= 2) { ?>
             <div class="tree-section-label area-files" id="shared_section_label"><?php echo lang('Shared Items'); ?></div>
             <div class="tree-row area-files" id="shared_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-shield-lock fg-primary"></span><span class="tree-label"><?php echo lang('Shared Folders'); ?></span></div>
+            <?php } ?>
+            <?php if ($explorer_backups) { ?>
             <div class="tree-row area-files" id="backups_quick" role="link" tabindex="0"><span class="tree-toggle"></span><span class="bi bi-database fg-primary"></span><span class="tree-label"><?php echo lang('Backups'); ?></span></div>
             <?php } ?>
 
@@ -14514,6 +14528,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     if (document.getElementById('shared_quick')) {
         document.getElementById('shared_quick').addEventListener('click', enterShared);
         document.getElementById('shared_menu_item').addEventListener('click', enterShared);
+    }
+
+    // Only drawn for the roles the backup rule allows; the backup handlers
+    // refuse the request for anybody else anyway.
+    if (document.getElementById('backups_quick')) {
         document.getElementById('backups_quick').addEventListener('click', function () { enterBackups(''); });
         document.getElementById('backups_menu_item').addEventListener('click', function () { enterBackups(''); });
     }
