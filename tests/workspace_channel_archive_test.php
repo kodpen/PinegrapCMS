@@ -40,3 +40,15 @@ function test_workspace_channel_archive_sources()
 	pg_assert_contains('if (!ws_channel_archivable($channel)) {', $channels);
 	pg_assert_contains('&& !ws_channel_archivable($channel)) {', $api);
 }
+
+// The switch writes only a real change: archiving an archived channel (a
+// second tab, a double click) or bringing back an open one writes no
+// second line and keeps the moment it was archived.
+function test_workspace_channel_archive_changes_only_a_real_change()
+{
+	pg_assert_true(ws_channel_archive_changes(array('archived_at' => 0), true), 'an open channel is archived');
+	pg_assert_false(ws_channel_archive_changes(array('archived_at' => 1700000000), true), 'an archived channel is not archived again');
+	pg_assert_true(ws_channel_archive_changes(array('archived_at' => 1700000000), false), 'an archived channel is brought back');
+	pg_assert_false(ws_channel_archive_changes(array('archived_at' => 0), false), 'an open channel is not brought back');
+	pg_assert_false(ws_channel_archive_changes(array(), false), 'no archived_at reads as open');
+}
