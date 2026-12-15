@@ -6777,6 +6777,38 @@ function pg_offer_cart_quantity($ship_to_id = 0)
         WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.added_by_offer = '0')" . pg_order_item_active_sql() . " $sql_recipient"));
 }
 
+// What the lines an offer put in the cart cost, in minor units, out of $lines
+// (price, quantity, added_by_offer). A required subtotal leaves it out, as
+// the required products and the "cart quantity" condition leave the lines
+// out: a gift charged at a price must not help the cart reach the subtotal
+// that earns it. Pure.
+function pg_offer_added_lines_amount($lines)
+{
+    $amount = 0;
+    foreach ((array) $lines as $line) {
+        if ((int) ($line['added_by_offer'] ?? 0) === 0) {
+            continue;
+        }
+        $amount += (int) $line['price'] * (int) $line['quantity'];
+    }
+    return $amount;
+}
+
+// pg_offer_added_lines_amount() of the cart's active lines. The guest view
+// (pg_offer_guest_view()) has an empty cart.
+function pg_offer_cart_added_lines_amount()
+{
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    if (($order_id <= 0) || pg_offer_guest_view()) {
+        return 0;
+    }
+    return pg_offer_added_lines_amount(db_items("SELECT price, quantity, added_by_offer
+
+        FROM order_items
+
+        WHERE (order_id = '" . e($order_id) . "') AND (added_by_offer = '1')" . pg_order_item_active_sql()));
+}
+
 function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
 {
     // get offer info
@@ -6850,11 +6882,12 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
         if ($required_subtotal) {
             // Since the scope is recipient, we consider the subtotal requirement
             // to be the recipient's subtotal and not the entire order subtotal.
+            // A line an offer added is left out (pg_offer_added_lines_amount()).
             $recipient_subtotal = db_value("SELECT SUM(price * CAST(quantity AS signed))
 
                 FROM order_items
 
-                WHERE ship_to_id = '" . e($ship_to_id) . "'" . pg_order_item_active_sql());
+                WHERE ship_to_id = '" . e($ship_to_id) . "' AND (added_by_offer = '0')" . pg_order_item_active_sql());
             if ($recipient_subtotal >= $required_subtotal) {
                 $required_subtotal_valid = true;
             }
@@ -6899,6 +6932,9 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
         if ($subtotal === '') {
             $subtotal = get_order_subtotal();
         }
+        // The lines an offer added are in every subtotal the callers pass:
+        // they are taken back out (pg_offer_added_lines_amount()).
+        $subtotal = $subtotal - pg_offer_cart_added_lines_amount();
         require_once(PG_FUNCTIONS_DIR . '/check_for_products_in_cart.php');
         // If required subtotal is valid and there are no required products or required products
         // and quantity are in cart, then offer is valid.
