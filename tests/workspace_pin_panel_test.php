@@ -56,3 +56,18 @@ function test_workspace_pin_panel_template_sees_a_deleted_pin_as_none()
 	pg_assert_true(strpos($source, '$pin_free = (ws_channel_pinned_message($channel) === null);') !== false, 'a channel whose pinned message was deleted takes the template\'s pin');
 	pg_assert_false(strpos($source, "\$pin_free = ((int) (\$channel['pinned_message_id'] ?? 0) === 0);") !== false, 'not the bare column');
 }
+
+// A reader who closed a pin sees it again once it is pinned anew: after
+// another message was pinned in between, or after the pin was taken off.
+// The closed pin is kept as its message id, so a pin of that same message
+// must clear it, or the reader never sees the new pin.
+function test_workspace_pin_panel_pinning_again_reopens_a_closed_pin()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/pins.php');
+	$pin = strpos($source, "db(\"UPDATE ws_channels SET pinned_message_id = '\" . \$message_id . \"'");
+	$reopen = strpos($source, "db(\"UPDATE ws_channel_members SET pin_hidden = 0 WHERE channel_id = '\" . (int) \$channel['id'] . \"' AND pin_hidden = '\" . \$message_id . \"'\");");
+
+	pg_assert_true($pin !== false, 'the pin is written');
+	pg_assert_true($reopen !== false, 'the readers who closed this message before see it again');
+	pg_assert_true(($pin !== false) && ($reopen !== false) && ($reopen > $pin), 'cleared with the new pin, not before the checks');
+}
