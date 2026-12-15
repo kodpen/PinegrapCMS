@@ -27,6 +27,8 @@ if (!validate_erp_access($user)
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+// The Currency box keeps a stored code taken off the list since (erp_invoice_form_keep_currency()).
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_expense');
 
@@ -289,7 +291,7 @@ if (!$_POST) {
                             ? '<div class="row mt-3">
                             <div class="col-12 md:col-6 my-3">
                                 <label for="currency" class="form-label">' . lang('Currency') . '</label>
-                                ' . $liveform->output_field(array('type' => 'select', 'id' => 'currency', 'name' => 'currency', 'class' => 'form-control', 'options' => erp_fx_currency_options())) . '
+                                ' . $liveform->output_field(array('type' => 'select', 'id' => 'currency', 'name' => 'currency', 'class' => 'form-control', 'options' => erp_invoice_form_keep_currency(erp_fx_currency_options(), $existing))) . '
                             </div>
                             <div class="col-12 md:col-3 my-3">
                                 <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '</label>
