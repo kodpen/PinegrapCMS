@@ -2015,14 +2015,77 @@ function pg_signin_other_identities($user_id, $provider_key)
 }
 
 /**
+ * Removes from an account the ways in that $remove names, in this order: the
+ * password (left empty, algo 3, as pg_signin_create_member() opens an
+ * account), the pending set password link, the passkeys and the second step
+ * (pg_mfa_reset(): the authenticator key or its setup, the recovery codes and
+ * the sessions the passkeys opened), the links to every provider but
+ * $keep_provider, and last every remember-me token and API device, pinned
+ * ones and this browser's included. Shared by the provider tie by address
+ * and the forgotten password link's first proof of an address.
+ *
+ * @param int    $user_id
+ * @param array  $remove        keys of pg_signin_address_tie_plan()'s remove
+ * @param string $keep_provider the provider whose link stays, '' for none
+ * @return array what the account had of them, as pg_signin_address_tie_told()
+ *               names it
+ */
+function pg_signin_ways_in_remove($user_id, $remove, $keep_provider = '')
+{
+    $user_id = (int) $user_id;
+    $remove = array_values((array) $remove);
+
+    if (($user_id <= 0) || !$remove) {
+        return array();
+    }
+
+    $others = in_array('other_providers', $remove, true) ? pg_signin_other_identities($user_id, (string) $keep_provider) : array();
+
+    $had = array(
+        'passkeys'        => pg_passkey_count($user_id) > 0,
+        'two_step'        => pg_mfa_enabled($user_id),
+        'other_providers' => (bool) $others,
+    );
+
+    $set = array();
+
+    if (in_array('password', $remove, true)) {
+        $row = db_item("SELECT " . pg_password_select_columns() . " FROM user WHERE user_id = '" . $user_id . "'");
+        $had['password'] = is_array($row) && ((string) $row['user_password'] !== '') && (pg_password_row_algo($row) !== 3);
+        $set[] = "user_password = ''" . (pg_user_has_password_algo() ? ', user_password_algo = 3' : '');
+    }
+
+    if (in_array('password_link', $remove, true)) {
+        $set[] = 'token = NULL, token_timestamp = 0';
+    }
+
+    if ($set) {
+        db("UPDATE user SET " . implode(', ', $set) . " WHERE user_id = '" . $user_id . "'");
+    }
+
+    if (in_array('passkeys', $remove, true) || in_array('two_step', $remove, true)) {
+        pg_mfa_reset($user_id);
+    }
+
+    foreach ($others as $provider_key) {
+        pg_signin_identity_remove($user_id, $provider_key);
+    }
+
+    // Last, so no session is kept.
+    if (in_array('sessions', $remove, true)) {
+        pg_auth_token_revoke_user($user_id);
+    }
+
+    return pg_signin_address_tie_told($remove, $had);
+}
+
+/**
  * Carries out pg_signin_address_tie_plan() on an account an identity was
- * just tied to by its address. Closing an account leaves it with no
- * password (empty, algo 3, as pg_signin_create_member() opens one), no
- * pending link, no passkeys, no second step and no link to another provider,
- * and revokes its tokens, so every other session of it ends on its next
- * request; the sign-in that follows mints its own. Done even when the
- * account had none of them. pg_signin_address_tie_notice() then tells the
- * person once what went.
+ * just tied to by its address. Closing an account removes every way in but
+ * the provider of this sign-in (pg_signin_ways_in_remove()), so every other
+ * session of it ends on its next request; the sign-in that follows mints its
+ * own. Done even when the account had none of them.
+ * pg_signin_address_tie_notice() then tells the person once what went.
  *
  * @param int   $user_id
  * @param array $identity what pg_signin_finish() returned
@@ -2034,7 +2097,7 @@ function pg_signin_address_tie_apply($user_id, $identity)
     $column = pg_user_email_verified_at_column();
 
     $row = db_item(
-        "SELECT user_role, " . pg_password_select_columns() . ($column ? ', user_email_verified_at' : '') . "
+        "SELECT user_role" . ($column ? ', user_email_verified_at' : '') . "
         FROM user WHERE user_id = '" . $user_id . "'");
 
     if (!is_array($row)) {
@@ -2044,36 +2107,13 @@ function pg_signin_address_tie_apply($user_id, $identity)
     $plan = pg_signin_address_tie_plan($column ? $row['user_email_verified_at'] : null, $row['user_role']);
 
     if ($plan['close']) {
-        $others = pg_signin_other_identities($user_id, (string) $identity['provider']);
-
-        $had = array(
-            'password'        => ((string) $row['user_password'] !== '') && (pg_password_row_algo($row) !== 3),
-            'passkeys'        => pg_passkey_count($user_id) > 0,
-            'two_step'        => pg_mfa_enabled($user_id),
-            'other_providers' => (bool) $others,
-        );
-
-        db("UPDATE user
-            SET user_password = ''" . (pg_user_has_password_algo() ? ', user_password_algo = 3' : '') . ", token = NULL, token_timestamp = 0
-            WHERE user_id = '" . $user_id . "'");
-
-        // The authenticator key or its setup, the recovery codes and the
-        // passkeys with the sessions they opened.
-        pg_mfa_reset($user_id);
-
-        foreach ($others as $provider_key) {
-            pg_signin_identity_remove($user_id, $provider_key);
-        }
-
-        // Last, so no session is kept: every remembered device, the pinned
-        // ones and this browser's included.
-        pg_auth_token_revoke_user($user_id);
+        $told = pg_signin_ways_in_remove($user_id, $plan['remove'], (string) $identity['provider']);
 
         log_activity(pg_log_lang(array(
             'string' => '{var:1} sign-in removed the password, the pending password link, the passkeys, the two-step sign-in, the links to other sign-in providers and the other sessions of the account with the e-mail address {var:2}',
             'vars'   => array($identity['label'], $identity['email']))), '');
 
-        pg_signin_address_tie_removed(pg_signin_address_tie_told($plan['remove'], $had));
+        pg_signin_address_tie_removed($told);
     }
 
     if ($plan['stamp']) {
@@ -2101,16 +2141,13 @@ function pg_signin_address_tie_removed($set = null)
 }
 
 /**
- * The notice of a tie that removed $told (pg_signin_address_tie_told()):
- * the account signs in with the provider from now on, what went, that each
- * can be added again later, and how a new password is set when the password
- * went.
+ * The names of the ways in $told (pg_signin_address_tie_told()) lists, as
+ * the notices print them.
  *
- * @param string $label the provider's name
- * @param array  $told
- * @return string
+ * @param array $told
+ * @return array
  */
-function pg_signin_address_tie_notice_text($label, $told)
+function pg_signin_ways_in_names($told)
 {
     $names = array(
         'password'        => lang('password'),
@@ -2126,6 +2163,23 @@ function pg_signin_address_tie_notice_text($label, $told)
             $listed[] = $names[$key];
         }
     }
+
+    return $listed;
+}
+
+/**
+ * The notice of a tie that removed $told (pg_signin_address_tie_told()):
+ * the account signs in with the provider from now on, what went, that each
+ * can be added again later, and how a new password is set when the password
+ * went.
+ *
+ * @param string $label the provider's name
+ * @param array  $told
+ * @return string
+ */
+function pg_signin_address_tie_notice_text($label, $told)
+{
+    $listed = pg_signin_ways_in_names($told);
 
     $text = lang(array(
         'string' => 'You are signed in with {var:1}, and from now on this account signs in with {var:1}. Other devices were signed out.',

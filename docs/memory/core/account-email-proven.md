@@ -12,13 +12,13 @@ module: signin, auth
 
 ## Who writes it?
 - `pg_user_email_verified_stamp($user_id)` (now): an account opened by a provider sign-in (`pg_signin_create_member()`), the membership hand-over when the member kept the provider's address (`pg_member_activate()`), a Connect whose verified provider address is the account's own (`pg_signin_connect_finish()`), and the tie by address below.
-- `set_password.php`, once the password is saved, when the link came from the Forgot password mail: the pure `pg_set_password_link_proves_email($token, $user_id, $issued_at, $key)` (`tests/set_password_proves_email_test.php`) says yes for its random 16 character token.
+- `set_password.php`, once the password is saved, when the link came from the Forgot password mail: the pure `pg_set_password_link_proves_email($token, $user_id, $issued_at, $key)` says yes for its random 16 character token. What that first proof removes from a member account: [[account-email-proven-reset-link]].
 - Not proof: a link `pg_set_password_link_issue()` stored (Create User, an import, Reset Password & Send Link, the order receipt) is the signed 64 hex token and proves nothing. The set password widget and `get_set_password.php` post there; no other code spends `user.token`.
 - Back to 0 with every change of address: `pg_user_reset_link_clear_sql()` sets it in the same SET as the reset link ([[reset-link-revoked-on-change]]).
 
 ## What does a provider sign-in tied by address do?
 - `pg_signin_match_user()` ties the identity, then `pg_signin_address_tie_apply()` follows the pure `pg_signin_address_tie_plan($verified_at, $role)` (`tests/signin_test.php`):
-- Value 0 or 1, member (role 3 or none): only the provider of this sign-in stays a way in. The password goes (empty, algo 3), the pending set password link ends (`token`, `token_timestamp`), `pg_mfa_reset()` removes the passkeys, the authenticator key or its setup and the recovery codes, every other provider link goes (`user_identities`, an old `user_google_id`), and `pg_auth_token_revoke_user()` ends every remembered device and session.
+- Value 0 or 1, member (role 3 or none): only the provider of this sign-in stays a way in. `pg_signin_ways_in_remove()` empties the password (algo 3), ends the pending set password link, removes the passkeys, the authenticator key or its setup and the recovery codes (`pg_mfa_reset()`), every other provider link (`user_identities`, an old `user_google_id`), and last every remembered device and session.
 - The value becomes now. Done also when the account had none of them.
 - Owner (2026-12-15): every other way in is removed, not only the password.
 - Value 0 or 1, staff (role 0-2): nothing is removed; the value becomes now.
