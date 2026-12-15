@@ -66,7 +66,7 @@ function get_change_password($properties) {
 
     // If the user is logged in then get my account URL, for cancel button.
     if (USER_LOGGED_IN) {
-        $my_account_url = get_page_type_url('my account');
+        $my_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
     }
 
     $system = get_token_field();

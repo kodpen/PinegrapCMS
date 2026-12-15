@@ -16,7 +16,7 @@ description: Every panel page's background polls (bell count, heartbeat, sitemap
 
 ## Why does the My Account row link to `my_account_link.php`?
 - `get_page_type_url('my account')` falls back to `pg_sw_page_type_widget_url()`, which scans every designed page's tree (~19 ms, 1.6 MB on 286 pages) and was run on every panel request just to draw the row (#6084, PR #6124).
-- The row now links to `my_account_link.php`, which checks the session, looks the page up and redirects with `go()`; no account page lands on the home page (`go('')`). The lookup rules (design order, reachable folder, #4451) are unchanged.
+- The row now links to `my_account_link.php`, which checks the session, looks the page up and redirects with `go()`; without an account page it goes to the built-in account screen through `pg_my_account_url()` (`core/my-account-back-link.md`). The lookup rules (design order, reachable folder, #4451) are unchanged.
 
 ## Why is the settings modal's loading bar paused?
 - The closed `#pg_settings_modal` stays `display: flex` (Bootstrap 6 `.dialog`), so `.pg-sm-progress::after`'s infinite `pg-sm-slide` ran on every panel page. It is `paused` by default and `running` only under `.pg-sm.is-busy` (#6063, PR #6124).
