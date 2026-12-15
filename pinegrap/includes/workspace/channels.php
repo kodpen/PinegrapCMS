@@ -787,7 +787,22 @@ function ws_channel_archivable($channel)
 }
 
 /**
- * Archives a channel, or brings it back.
+ * Does the archive switch change the channel: archive an open one, or bring
+ * back an archived one? Asking for what already is (a second tab, a double
+ * click) writes nothing. Pure.
+ *
+ * @param array $channel
+ * @param bool  $archive
+ * @return bool
+ */
+function ws_channel_archive_changes($channel, $archive)
+{
+    return ((int) ($channel['archived_at'] ?? 0) > 0) !== (bool) $archive;
+}
+
+/**
+ * Archives a channel, or brings it back. Asking for what already is changes
+ * nothing and writes no line (ws_channel_archive_changes()).
  *
  * @param array $viewer
  * @param array $channel
@@ -802,6 +817,10 @@ function ws_channel_archive($viewer, $channel, $archive = true)
 
     if (!ws_channel_archivable($channel)) {
         return array('ok' => false, 'error' => lang('A discussion is concluded, not archived.'));
+    }
+
+    if (!ws_channel_archive_changes($channel, $archive)) {
+        return array('ok' => true, 'error' => '');
     }
 
     if (!$archive && ws_channel_name_taken($channel['name'], $channel['id'])) {
