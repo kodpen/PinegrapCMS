@@ -28683,6 +28683,14 @@ const StyleDesigner = (function () {
         return press ? ['hover', 'focus', 'pressed'] : ['hover'];
     }
 
+    // The states several elements share: those each takes (_sdStatesFor()),
+    // in the row's order. `list`: [tag, cssClass] per element.
+    function _sdStatesForAll(list) {
+        if (!list || !list.length) return [];
+        var each = list.map(function (e) { return _sdStatesFor(e[0], e[1]); });
+        return each[0].filter(function (st) { return each.every(function (l) { return l.indexOf(st) !== -1; }); });
+    }
+
     var _SD_STATE_PSEUDO = { hover: ':hover', focus: ':focus-visible', pressed: ':active' };
     var _sdOwnParsed = { text: null, list: [] };
 
@@ -28763,6 +28771,35 @@ const StyleDesigner = (function () {
         return n;
     }
 
+    // Several elements the State row is drawn for: each may have a custom
+    // style (_sdCustomStyleOff()) and none is the page root; or null.
+    function _sdStateNodes() {
+        if (selectedNodes.length < 2 || typeof PgCustomStyle === 'undefined' || !window.PgUserStyles) return null;
+        var list = selectedNodes.slice();
+        return list.every(function (n) { return n && n.props && n.type !== 'root' && !_sdCustomStyleOff(n); }) ? list : null;
+    }
+
+    // The elements a state is written to: the one element, the several
+    // selected, or null.
+    function _sdStateTargets() {
+        var n = _sdStateNode();
+        return n ? [n] : _sdStateNodes();
+    }
+
+    // Which elements a chosen state belongs to (_sdOptStateId).
+    function _sdStateKey(nodes) {
+        return (nodes || []).map(function (n) { return n._id; }).join(',');
+    }
+
+    // The states any of `nodes` holds a value in.
+    function _sdStateHeldAny(nodes) {
+        var held = [];
+        (nodes || []).forEach(function (n) {
+            _sdStateHeld(n).forEach(function (st) { if (held.indexOf(st) === -1) held.push(st); });
+        });
+        return held;
+    }
+
     // The states whose rule the element's custom style class holds, read as
     // the part reads them (_sdStatesHeldIn()): a state's rule inside a media
     // query is not the state's.
@@ -28772,10 +28809,11 @@ const StyleDesigner = (function () {
     }
 
     // The State row: a label and one group, a ring on a state that holds a
-    // value. The line under it is the part's (_sdStateAfter()).
-    function _sdStateRowHtml(node) {
-        var held = _sdStateHeld(node);
-        var states = _sdStatesFor(_sdIdTag(node), node.props.cssClass);
+    // value (on any of several elements); for several elements only the
+    // states each takes. The line under it is the part's (_sdStateAfter()).
+    function _sdStateRowHtml(nodes) {
+        var held = _sdStateHeldAny(nodes);
+        var states = _sdStatesForAll(nodes.map(function (n) { return [_sdIdTag(n), n.props.cssClass]; }));
         var seg = function (st) {
             var on = st === _sdOptState;
             var has = held.indexOf(st) !== -1;
@@ -28803,8 +28841,8 @@ const StyleDesigner = (function () {
     // A state chosen in the row; the chosen one, or Normal, goes back to
     // Normal. The part is loaded first.
     function _sdStateGo(st) {
-        var node = _sdStateNode();
-        if (!node) return;
+        var nodes = _sdStateTargets();
+        if (!nodes) return;
         if (st === _sdOptState) st = '';
         var done = function () {
             renderProperties();
@@ -28814,9 +28852,10 @@ const StyleDesigner = (function () {
         };
         if (!st) { _sdStateDrop(); done(); return; }
         _sdPartLoad('states').then(function () {
-            if (selectedNode !== node) return;
+            var now = _sdStateTargets();
+            if (!now || _sdStateKey(now) !== _sdStateKey(nodes)) return;
             _sdOptState = st;
-            _sdOptStateId = node._id;
+            _sdOptStateId = _sdStateKey(nodes);
             done();
         }, _sdPartFailed);
     }
@@ -28835,19 +28874,29 @@ const StyleDesigner = (function () {
     }
 
     // Writes the state's rule as one undo step: `fn(text, cls)` gives the
-    // new User Styles text; the element gets its custom style class the
-    // first time (as _sdWriteCustomStyle() does).
+    // new User Styles text for one element's class, run for each element
+    // the state is written to; an element gets its custom style class the
+    // first time a change is written to it (as _sdWriteCustomStyle() does).
     function _sdStateWrite(fn) {
-        var node = _sdStateNode();
-        if (!node || !_sdMayEdit(node)) return;
+        var nodes = _sdStateTargets();
+        if (!nodes || !nodes.every(function (n) { return _sdMayEdit(n); })) return;
         if (_sdPanelLockReason(null, 'design')) { _sdContentNudge('design'); return; }
-        var cls = PgCustomStyle.classOf(node.props.cssClass) || _sdNewCustomStyleClass();
-        if (!cls) return;
         var text = _userStylesGet();
-        var next = fn(text, cls);
+        var next = text;
+        var adds = [];
+        nodes.forEach(function (n) {
+            var cls = PgCustomStyle.classOf(n.props.cssClass);
+            var fresh = !cls;
+            if (fresh) cls = _sdNewCustomStyleClass(next);
+            if (!cls) return;
+            var after = fn(next, cls);
+            if (after === next) return;
+            next = after;
+            if (fresh) adds.push([n, cls]);
+        });
         if (next === text) return;
         saveState();
-        if (String(node.props.cssClass || '').split(/\s+/).indexOf(cls) === -1) _sdSetNodeClass(node, '', cls);
+        adds.forEach(function (a) { _sdSetNodeClass(a[0], '', a[1]); });
         _userStylesSet(next);
         render();
     }
@@ -28858,12 +28907,17 @@ const StyleDesigner = (function () {
             state: _sdOptState,
             name: _sdStateName,
             node: selectedNode,
+            // Several elements: each one and its custom style class ('' for
+            // one without), a control drawn "— Multiple —".
+            nodes: _sdStateTargets() || [],
+            clsList: function () { return (_sdStateTargets() || []).map(function (n) { return PgCustomStyle.classOf(n.props.cssClass) || ''; }); },
+            mixed: function (el, values, row) { _sdMcDrawMixed(el, _sdMcVals(values), row); },
             panel: document.getElementById('sd-properties'),
             canvasDoc: canvasDoc,
             canvasEl: function () { return _sdCanvasInnerOf(selectedNode); },
             cls: function () { return PgCustomStyle.classOf(selectedNode.props.cssClass); },
             text: _userStylesGet,
-            held: function () { return _sdStateHeld(selectedNode); },
+            held: function () { return _sdStateHeldAny(_sdStateTargets()); },
             write: _sdStateWrite,
             go: _sdStateGo,
             locked: function () { return !_collab.mayEdit || !!_sdPanelLockReason(null, 'design'); },
@@ -28875,13 +28929,14 @@ const StyleDesigner = (function () {
         };
     }
 
-    // After markModifiedProps() in the single element's panel: the part
+    // After markModifiedProps() in the single element's panel (after the
+    // rows are marked in the panel of several elements): the part
     // draws the panel under the chosen state, or the rings of Normal's
     // section heads. With nothing held and Normal chosen nothing loads; an
     // element holding a state's rule loads the part (its values count in
     // "Only what I changed") and draws the panel again.
     function _sdStateAfter(panel) {
-        if (!_sdOptState && !(_sdStateNode() && _sdStateHeld(selectedNode).length)) return;
+        if (!_sdOptState && !_sdStateHeldAny(_sdStateTargets()).length) return;
         if (!_sdPartLoaded('states')) {
             _sdPartLoad('states').then(function () { renderProperties(); }, _sdPartFailed);
             return;
@@ -39997,6 +40052,9 @@ const StyleDesigner = (function () {
         var srch = document.getElementById('sd-props-search');
         var all = _sdSectAllOnce || _sdReviewOn || !!(srch && srch.value.trim());
         _sdSectAllOnce = false;
+        // A state is held while these elements and the Style tab are open.
+        var stNodes = _sdStateNodes();
+        if (_sdOptState && (all || !stNodes || _sdOptStateId !== _sdStateKey(nodes))) _sdStateDrop();
         // A Style or Advanced section opens by its rule when it holds for
         // every element (_sdOptOpenByDefault()).
         var ctx = nodes.map(_sdOptCtx).reduce(function (a, c) {
@@ -40029,6 +40087,9 @@ const StyleDesigner = (function () {
         ].concat(keyed.keyed)));
         var shown = _sdOptTabsShown(plan);
         _sdOptTab = _sdOptTabPick(_sdOptTab, shown);
+        if (_sdOptTab !== 'style') _sdStateDrop();
+        // "State", the first row of the Style tab's body.
+        if (stNodes && plan.style) plan.style = _sdStateRowHtml(stNodes) + plan.style;
         var drawn = '';
         shown.forEach(function (t) {
             if (all || t === _sdOptTab) drawn += '<div class="sd-otab-pane" data-sd-otab="' + t + '">' + plan[t] + '</div>';
@@ -40042,7 +40103,13 @@ const StyleDesigner = (function () {
         _sdHideBootstrapControls(panel);
         _postProcessMultiPanel(nodes, panel);
         var counts = {};
-        panel.querySelectorAll('[data-sd-otab]').forEach(function (pane) { counts[pane.getAttribute('data-sd-otab')] = _sdMcMark(pane, nodes, true); });
+        // Under a state the part marks the Style tab's rows with the
+        // state's values (_sdStateAfter()).
+        var stOn = !!_sdOptState;
+        panel.querySelectorAll('[data-sd-otab]').forEach(function (pane) {
+            var t = pane.getAttribute('data-sd-otab');
+            if (!(stOn && t === 'style')) counts[t] = _sdMcMark(pane, nodes, true);
+        });
         Object.keys(_sdOptHeld).forEach(function (t) {
             var tpl = document.createElement('template');
             tpl.innerHTML = _sdOptHeld[t];
@@ -40052,6 +40119,9 @@ const StyleDesigner = (function () {
         });
         bindMultiPropEvents(nodes);
         _sdSpBoxBind(nodes);
+        _sdStateAfter(panel);
+        var stPane = stOn ? panel.querySelector('[data-sd-otab="style"]') : null;
+        if (stPane) counts.style = _sdSectHeadsFill(stPane);
         _sdMcHead(nodes, alike, shown, counts);
         if (alike) _sdQuickDraw(panel, nodes);
         // Content level: the panel edits only when every element may be edited.
@@ -42480,7 +42550,7 @@ const StyleDesigner = (function () {
         if (_sdOptTab !== 'style') _sdStateDrop();
         // "State", the first row of the Style tab's body.
         var _stNode = _sdStateNode();
-        if (_stNode && _plan.style) _plan.style = _sdStateRowHtml(_stNode) + _plan.style;
+        if (_stNode && _plan.style) _plan.style = _sdStateRowHtml([_stNode]) + _plan.style;
         var _drawn = '';
         _shown.forEach(function (t) {
             if (_allBodies || t === _sdOptTab) _drawn += '<div class="sd-otab-pane" data-sd-otab="' + t + '">' + _plan[t] + '</div>';
