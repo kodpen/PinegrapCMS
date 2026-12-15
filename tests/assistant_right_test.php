@@ -45,7 +45,9 @@ function assistant_right_test_body($file, $function)
 
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	// The last function of a file runs to its end. A null length reads as 0
+	// before PHP 8, so the length is always given.
+	return substr($source, $start, (($end === false) ? strlen($source) : $end) - $start);
 }
 
 function test_assistant_right_answer()
