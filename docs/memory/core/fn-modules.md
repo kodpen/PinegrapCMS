@@ -425,7 +425,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_facts`: [[page-conditions]]
 - `page_home`: [[page-home-claim-hunt]], [[single-home-page]]
 - `page_list`: [[page-list-paging]]
-- `page_revisions`: [[page-history-editor-revision]], [[page-revisions-retention]], [[page-revisions-reused-id]]
+- `page_revisions`: [[page-history-editor-revision]], [[page-revisions-retention]], [[page-revisions-reused-id]], [[page-versions-hunt]]
 - `page_type_pane`: [[page-type-pane-type-changed]]
 - `page_versions`: [[designer-new-version]], [[designer-new-version-publish]], [[designer-new-version-server]]
 - `page_vitals`: [[page-vitals-beacon]], [[page-vitals-figures]]
