@@ -23,7 +23,7 @@ description: Stock plan low stock bell and GET /erp/stock-plan (PR #10687): prod
 - Dead stock is worked out when read with `erp_stock_plan_dead()`, the history start from the marks and the dead-stock days of `erp_stock_plan_settings()`. 503 `service_unavailable` before the plan table exists.
 
 ## What about the catalogue's Recycle Bin?
-- A binned product is left out of the plan everywhere it is read: the Stock plan screen (`erp_stock_plan_screen_rows()`), GET /erp/stock-plan and its `total`, and the plan's bell notice (`erp_alert_low_stock_plan()`); each joins `products` with `pg_catalog_bin_live_sql('p')`. Before PR #PRNUM they listed and announced a deleted product as one to order. The nightly rebuild still keeps its plan row, so a restored product is back at once.
+- A binned product is left out of the plan everywhere it is read: the Stock plan screen (`erp_stock_plan_screen_rows()`), GET /erp/stock-plan and its `total`, and the plan's bell notice (`erp_alert_low_stock_plan()`); each joins `products` with `pg_catalog_bin_live_sql('p')`. Before PR #15550 they listed and announced a deleted product as one to order. The nightly rebuild still keeps its plan row, so a restored product is back at once.
 
 - Not verified on a database or in a browser when written; tests: `tests/erp_stock_plan_bell_test.php`.
 
