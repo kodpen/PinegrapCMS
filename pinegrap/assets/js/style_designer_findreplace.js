@@ -93,12 +93,13 @@ StyleDesigner.definePart('findreplace', function (K) {
     }
 
     // At the content level the save keeps the text of an element outside a
-    // marked area and every word inside one (pg_designer_merge_restricted_tree()):
+    // marked area and every word inside one but a code block's
+    // (pg_designer_merge_restricted_tree(), PGFindReplace.contentLevelMay()):
     // any other word is not offered, or the canvas would show a change the
     // save drops. Null at the full level: every word.
     function mayChange() {
         if (typeof K._sdAccess !== 'function' || K._sdAccess() !== 'content') return null;
-        return function (node, prop, inArea) { return inArea || prop === 'text'; };
+        return M.contentLevelMay;
     }
 
     function plan() {
