@@ -1,6 +1,6 @@
 ---
 name: designer-open-items
-description: Plan (owner 2026-12-15): the Page Design Studio's seven open items: states for several elements, background under a state, text balance, one Check for issues window, component options, two Assistant tools
+description: Plan (owner 2026-12-15): the Page Design Studio's seven open items: states for several elements, background under a state, text balance, Check for issues, component options, Assistant tools
 priority: 6
 ---
 

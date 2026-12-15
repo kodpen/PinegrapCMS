@@ -27,6 +27,7 @@ priority: 5
 ## What is open?
 - Where the "pairs sold this month" figure stands: a dashboard card, above the orders list, or both. Asked, not answered.
 - The API door (an add-on entering through the Site API): closed. Owner (message 1065): "API kapısını tekrar tartışırız". Whether a Designer's right to write PHP in the panel passes to an application key is read in the code then.
+- Where what the AI makes for a customer runs (message 1037). Owner (2026-12-15): "bu konuya sonra dönelim".
 - Everything the discussion has not reached yet: the manifest's final fields, the check tool's rules, what the trial session may touch.
 
 ## When this is taken up again

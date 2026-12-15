@@ -1,6 +1,6 @@
 ---
 name: designer-open-items-screens
-description: Plan designer-open-items, its screens in words: the State row for several elements, a background under a state, Balance lines, the Check for issues window, a component's options, the Assistant's two proposals
+description: Plan designer-open-items, its screens in words: State row for several elements, background under a state, Balance lines, Check for issues, component options, the Assistant's proposals
 ---
 
 ## How does the State row work for several elements? (DSO1)
