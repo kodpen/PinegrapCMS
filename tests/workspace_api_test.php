@@ -1425,8 +1425,7 @@ function test_ws_file_type()
 }
 
 // Muting a channel, voting in a poll and joining or leaving a discussion are
-// the person's own choices from a team app: writes that rehearse, offered to
-// no MCP client.
+// writes that rehearse, offered to no MCP client.
 function test_ws_api_notify_vote_and_thread_routes()
 {
 	$routes = array();
@@ -1453,6 +1452,28 @@ function test_ws_api_notify_vote_and_thread_routes()
 	}
 
 	pg_assert_true(isset(ws_openapi_objects()['WorkspacePoll']), 'the poll object is declared');
+}
+
+// Leaving a discussion is open to whoever may take the owner of the
+// application out of it through DELETE /workspace/channels/{id}/members/
+// {user_id}: an application key leaves by either door, and the last one out
+// concludes it by either door. Joining stays the person's own.
+function test_ws_api_thread_leave_is_open_to_an_application()
+{
+	$leave = preg_replace('~^\s*//.*$~m', '', ws_api_test_handler_source('ws_api_threads_leave'));
+	$remove = preg_replace('~^\s*//.*$~m', '', ws_api_test_handler_source('ws_api_channel_members_remove'));
+	$join = preg_replace('~^\s*//.*$~m', '', ws_api_test_handler_source('ws_api_threads_join'));
+
+	pg_assert_false(strpos($leave, 'ws_api_person_only(') !== false, 'an application key may leave a discussion');
+	pg_assert_false(strpos($remove, 'ws_api_person_only(') !== false, 'as it may leave through the member route');
+	pg_assert_contains('ws_api_person_only(', $join, 'joining still refuses an application key');
+	pg_assert_contains("lang('Only the person, signed in on a device, can join a discussion; an application cannot do it for them.')", $join, 'the join refusal names joining alone');
+
+	foreach (ws_api_routes() as $route) {
+		if ($route['id'] === 'workspace.threads.leave') {
+			pg_assert_false(strpos($route['description'], 'an application key is refused') !== false, 'the leave route no longer says a key is refused');
+		}
+	}
 }
 
 // The poll on a message, from what the channel screen draws: an anonymous

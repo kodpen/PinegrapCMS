@@ -13,6 +13,6 @@ description: Bug hunt of leaving a Workspace discussion and of channel membershi
 - Task covers and files (`fn/ws_task_files.php`, `api_task_files.php`), the repeat rule's dates (`ws_recurrence_nth()`, `ws_recurrence_next()`: month ends, 29 February, every n-th week on chosen days, across a clock change), `ical_zone.php`.
 
 ## What was left?
-- The same member route lets an application leave a discussion, while `POST /workspace/threads/{id}/leave` is for the person alone (`ws_api_person_only()`): whether an application may leave one is a product question, not changed.
+- Whether an application may leave a discussion: settled since, it may by either door (`discussion-leave-by-application.md`).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/discussion-row-cache.md
