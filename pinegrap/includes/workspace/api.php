@@ -726,7 +726,7 @@ function ws_api_routes()
             'dry_run' => true,
             'returns'      => 'WorkspaceChannelMembers',
             'summary'      => 'Take somebody out of a channel',
-            'description'  => 'With the owner\'s own id the owner of the application leaves the channel; anybody else is removed only by an owner who may manage it. An owner of the channel who leaves hands it to the member who has been in it longest, and a private channel nobody is left in is archived. Somebody who was not in the channel is not an error: removed is then empty. members is empty once the owner of the application can no longer read the channel.',
+            'description'  => 'With the owner\'s own id the owner of the application leaves the channel; anybody else is removed only by an owner who may manage it. An owner of the channel who leaves hands it to the member who has been in it longest, and a private channel nobody is left in is archived; a discussion nobody is left in is concluded, as its own leave does. Somebody who was not in the channel is not an error: removed is then empty. members is empty once the owner of the application can no longer read the channel.',
             'details'      => 'A private channel gets a line saying who left or was removed. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/channels/{id}/members/{user_id}/delete; a plain POST to this address does the same.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
