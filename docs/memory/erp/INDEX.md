@@ -218,6 +218,7 @@
 - erp-till-future-date.md: A receipt, payment, transfer or expense payment dated after today is refused by one shared check; the cheque module keeps its dates; rows already dated ahead stay [decision: decisions-made-product-20.md]
 - erp-till-inactive-payments.md: No expense, receipt, payment or transfer uses a missing till or one taken off (is_active = 0): the gates, who meets them, the cheque exception, what a repeat does then
 - erp-till-passive-empty.md: A till is set to passive only when empty: the refusal on the Status field of Open a Till and the till edit screen, why (a passive till is in no total), what an already passive till does
+- erp-transfer-blank-till-currency.md: A transfer counts a till with no currency stored as the store's currency and still checks both tills are in one currency (erp_transfer_till_currency()).
 - erp-translation-traps.md: Short translation keys that read wrong as ERP labels (Quote, By, From, To, Count, Record, Due, Net, Method) and the longer keys ERP screens use instead.
 - erp-typed-line-numbers.md: How the document editors refuse a signed or lettered quantity or rate and a line amount past the cap
 - erp-vat-exemption-send-check.md: The e-document send refuses a 0% VAT line with no exemption code before any request, for every driver (#11983): where the check sits, how the code is resolved and written, why issuing refuses nothing.

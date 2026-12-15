@@ -894,11 +894,16 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
 
         // The checks are cached for every reader, so the Repair Software
         // link is dropped here for whoever that screen would refuse: anyone
-        // but an administrator, and everyone on a hosted site.
+        // but an administrator, and everyone on a hosted site. The Backup
+        // Manager's link likewise: it is the administrator's alone.
         $health_check['href'] = isset($health_check['href']) ? (string) $health_check['href'] : '';
 
         if (($health_check['href'] === 'software_repair.php')
             && !pg_software_repair_open_to($role, pg_hosted())) {
+            $health_check['href'] = '';
+        }
+
+        if (($health_check['href'] === 'backups.php') && !pg_backup_role_allowed($role)) {
             $health_check['href'] = '';
         }
 

@@ -10183,6 +10183,41 @@ function prepare_amount($amount)
 }
 // Create function that is responsible for checking minimum and maximum quantity for products
 // and adjusting order items as necessary.
+/**
+ * The quantity a cart line is held to by its product's minimum and maximum
+ * quantity, for check_quantity(). A line an offer placed (an 'add product'
+ * gift, added_by_offer 1) keeps the offer's quantity: apply_offers_to_cart()
+ * writes it back on every cart pass, so raising it gave the shopper extra
+ * free units, and the two kept undoing each other at checkout. Pure.
+ *
+ * @param int        $quantity       the line's quantity
+ * @param int        $minimum        products.minimum_quantity (0 for none)
+ * @param int        $maximum        products.maximum_quantity (0 for none)
+ * @param int|string $added_by_offer order_items.added_by_offer
+ * @return array quantity (int) and kind: 'fixed' (minimum and maximum are
+ *               the same), 'minimum', 'maximum', or '' when nothing changes
+ */
+function pg_cart_line_quantity_limit($quantity, $minimum, $maximum, $added_by_offer)
+{
+    $quantity = (int) $quantity;
+    $minimum = (int) $minimum;
+    $maximum = (int) $maximum;
+
+    if ((int) $added_by_offer !== 0) {
+        return array('quantity' => $quantity, 'kind' => '');
+    }
+    if (($minimum !== 0) && ($minimum === $maximum) && ($quantity !== $minimum)) {
+        return array('quantity' => $minimum, 'kind' => 'fixed');
+    }
+    if (($minimum !== 0) && ($quantity < $minimum)) {
+        return array('quantity' => $minimum, 'kind' => 'minimum');
+    }
+    if (($maximum !== 0) && ($quantity > $maximum)) {
+        return array('quantity' => $maximum, 'kind' => 'maximum');
+    }
+    return array('quantity' => $quantity, 'kind' => '');
+}
+
 function check_quantity($liveform)
 {
     // Get order items that have a minimum or maximum quantity.
@@ -10191,6 +10226,8 @@ function check_quantity($liveform)
             order_items.id,
 
             order_items.quantity,
+
+            order_items.added_by_offer,
 
             products.minimum_quantity,
 
@@ -10217,82 +10254,37 @@ function check_quantity($liveform)
                 OR (products.maximum_quantity != '0')
 
             )");
-    // Loop through order items in order to check minimum and maximum quantity.
     foreach ($order_items as $order_item) {
-        // If there is both a minimum and maximum quantity for the product
-        // and they are the same, and the order item quantity is not the required amount,
-        // then adjust the quantity and add notice.
-        if (($order_item['minimum_quantity'] != 0) && ($order_item['maximum_quantity'] != 0) && ($order_item['minimum_quantity'] == $order_item['maximum_quantity']) && ($order_item['quantity'] != $order_item['minimum_quantity'])) {
-            db("UPDATE order_items SET quantity = '" . $order_item['minimum_quantity'] . "' WHERE id = '" . $order_item['id'] . "'");
+        $limit = pg_cart_line_quantity_limit($order_item['quantity'], $order_item['minimum_quantity'], $order_item['maximum_quantity'], $order_item['added_by_offer']);
+        if ($limit['kind'] === '') {
+            continue;
+        }
+        db("UPDATE order_items SET quantity = '" . $limit['quantity'] . "' WHERE id = '" . e($order_item['id']) . "'");
+        // A lowered quantity drops the uploaded files of the units above it.
+        if ($limit['quantity'] < (int) $order_item['quantity']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
-            pg_pfu_quantity_lowered($order_item['id'], $order_item['quantity'], $order_item['minimum_quantity']);
-            // prepare product description for notice
-            $product_description = '';
-            // if there is a name, then add it to the description
-            if ($order_item['name'] != '') {
-                $product_description .= $order_item['name'];
+            pg_pfu_quantity_lowered($order_item['id'], $order_item['quantity'], $limit['quantity']);
+        }
+        $product_description = '';
+        if ($order_item['name'] != '') {
+            $product_description .= $order_item['name'];
+        }
+        if ($order_item['short_description'] != '') {
+            if ($product_description != '') {
+                $product_description .= ' - ';
             }
-            // if there is a short description, then add it to the description
-            if ($order_item['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                $product_description .= $order_item['short_description'];
-            }
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
-            $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => array(pg_format_number($order_item['minimum_quantity'], 0), h($product_description)))));
-            // Otherwise, if there is a minimum quantity and the quantity is below that minimum,
-            // then update quantity and add notice.
-        } else if (($order_item['minimum_quantity'] != 0) && ($order_item['quantity'] < $order_item['minimum_quantity'])) {
-            db("UPDATE order_items SET quantity = '" . $order_item['minimum_quantity'] . "' WHERE id = '" . $order_item['id'] . "'");
-            // prepare product description for notice
-            $product_description = '';
-            // if there is a name, then add it to the description
-            if ($order_item['name'] != '') {
-                $product_description .= $order_item['name'];
-            }
-            // if there is a short description, then add it to the description
-            if ($order_item['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                $product_description .= $order_item['short_description'];
-            }
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
-            $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a minimum quantity of {var:1} for {var:2}, so we have increased the quantity for you.', 'vars' => array(pg_format_number($order_item['minimum_quantity'], 0), h($product_description)))));
-            // Otherwise, if there is a maximum quantity and the quantity is above that maximum,
-            // then update quantity and add notice.
-        } else if (($order_item['maximum_quantity'] != 0) && ($order_item['quantity'] > $order_item['maximum_quantity'])) {
-            db("UPDATE order_items SET quantity = '" . $order_item['maximum_quantity'] . "' WHERE id = '" . $order_item['id'] . "'");
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
-            pg_pfu_quantity_lowered($order_item['id'], $order_item['quantity'], $order_item['maximum_quantity']);
-            // prepare product description for notice
-            $product_description = '';
-            // if there is a name, then add it to the description
-            if ($order_item['name'] != '') {
-                $product_description .= $order_item['name'];
-            }
-            // if there is a short description, then add it to the description
-            if ($order_item['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                $product_description .= $order_item['short_description'];
-            }
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
-            $liveform->add_notice(lang(array('string' => 'We\'re sorry, we allow a maximum quantity of {var:1} for {var:2}, so we have decreased the quantity for you.', 'vars' => array(pg_format_number($order_item['maximum_quantity'], 0), h($product_description)))));
+            $product_description .= $order_item['short_description'];
+        }
+        if ($product_description == '') {
+            $product_description = lang('an item');
+        }
+        $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
+        if ($limit['kind'] === 'fixed') {
+            $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
+        } elseif ($limit['kind'] === 'minimum') {
+            $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a minimum quantity of {var:1} for {var:2}, so we have increased the quantity for you.', 'vars' => $vars)));
+        } else {
+            $liveform->add_notice(lang(array('string' => 'We\'re sorry, we allow a maximum quantity of {var:1} for {var:2}, so we have decreased the quantity for you.', 'vars' => $vars)));
         }
     }
 }

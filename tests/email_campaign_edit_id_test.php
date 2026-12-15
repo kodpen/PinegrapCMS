@@ -4,9 +4,8 @@
  *
  * Guard test for Edit Campaign (edit_email_campaign.php): the screen reads
  * and saves the campaign by the one id its creator check was made on, never
- * by $_GET['id'] or $_POST['id'] beside a check on $_REQUEST['id']. Where
- * request_order is empty PHP fills $_REQUEST from variables_order, and a
- * cookie named id then wins over the query and the form. No database.
+ * by $_GET['id'] or $_POST['id'] beside a check on $_REQUEST['id']. No
+ * database.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

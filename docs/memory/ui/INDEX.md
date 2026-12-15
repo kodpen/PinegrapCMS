@@ -94,6 +94,7 @@
 - chart-destroy-before-markup-change.md: Destroy Chart.js charts (destroy_widget_charts in welcome.php) before .html()/.remove()/.append() replaces markup with canvases, or instances leak.
 - chart-text-equivalents.md: Text copies of canvas-only and tooltip-only figures: orders Summary bars, Search Console by day, Daily Traffic, Sales Map table, seven-day bars; Sales Map role=img on the map layer
 - chat-entry-drawing.md: Drawing (2026-11-29) of the panel chat opened from a main menu row in the Workspace's frame with no floating launcher; the owner's words, where talks are stored (poll 274), what waits [decision: decisions-made-schema-59.md]
+- chat-last-seen-for-members.md: Who the chat gives a person's last seen time: a signed-in member (role 3) never a staff member's; presence stays; pg_chat_last_seen_shown() in chat.php
 - chat-page.md: The panel chat's own page (conversations.php, #12558): no launcher, the main menu's "Chat" row (slot 30) and its count, the list and the talk, the doors
 - chat-push-recipient.md: Who a chat message wakes on their devices; a member who started a site conversation is woken when staff answer
 - chat-window-close-delete-ai.md: Panel chat page: close/delete leave only on success, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
@@ -316,6 +317,7 @@
 - explorer-drawer-names.md: File and Catalog Manager drawer rows drawn by script name themselves: access selects per user, commerce switch groups, shipping-zone lists, bulk description, backup upload path, file window code field
 - explorer-file-window-encoding.md: File Manager Edit File window on a text file that is not UTF-8 (Windows-1254): opens with no text and a note, saves no text; panel answers never go out as an empty JSON body (pg_panel_answer_json())
 - explorer-file-window-head.md: The File Manager file window (#file_edit_modal) under the shared document head since #12306: name renamed in place, state, Undo and Redo, slot, Save, more menu, Close asking
+- explorer-file-window-svg-convert.md: The File Manager's file window converts an SVG to PNG, JPEG or WebP with Save (copy or replace, as Edit File did), and view_folders.php?file=N&window=1 opens the window on arrival
 - explorer-folder-bin-rights.md: Who may send a folder to the File Manager's Recycle Bin: the subtree's pages need a basic user's Delete pages right, its design files a designer or administrator (pg_explorer_folder_bin_refusal())
 - explorer-grid-tiles.md: Explorer grid tiles (view_folders.php, catalog and files): the tile size scale, picture vs glyph, the missing-picture plate (PR #2200), the SEO ring's top right corner
 - explorer-keyboard.md: File manager (view_folders.php) from the keyboard: shortcuts leave focused controls alone, crumbs with href, Quick Look focus and Tab trap, the context menu from ContextMenu/Shift+F10 (#2783)
@@ -701,6 +703,7 @@
 - main-menu-system-tools-row.md: Main menu row 25, System tools: its slot and gate, its panel as one list of every tool under group headings (pg_menu_tools_markup()), the screens that light it [decision: decisions-made-panel-17.md]
 - main-menu-widening.md: The main menu goes between rail, open and hidden and opens a panel without a stutter: no animated grid column (.pg-menu-grows), rows at the open width, icon moves held [decision: decisions-made-panel-19.md]
 - maintenance-cron-list-hunt.md: Bug hunt of Site Settings › Updates and maintenance, the Scheduled jobs row (2026-12-06): the job rows, the steps drawers, the command; four faults fixed, what read clean
+- maintenance-scan-hunt.md: Bug hunt of Site Settings › Maintenance scan (2026-12-15): the PHP error_log line, the daily alert held a day, a schedule lost to Fix the selected; what read clean and what was left
 - maintenance-tools-hunt.md: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, a third in a PR of its own
 - marketplace-products-names.md: Marketplace products screen: named row boxes, focus kept on redrawn rows and when the bulk bar hides, pager spans, emphasis inks, formatted counts, announced progress and selected count
 - marketplace-settings-ease-round.md: Ease round ER9 of the Marketplaces screen (#15039): what stopped switching a new marketplace's orders on, the Settings drawer now, the one-line help, Connect's switch-on step, what is left [decision: decisions-made-product-213.md]

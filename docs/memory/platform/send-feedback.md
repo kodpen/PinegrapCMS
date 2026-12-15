@@ -1,6 +1,6 @@
 ---
 name: send-feedback
-description: Send feedback (SR6, #15363): the Feedback row opens a panel drawer; the /feedback body, headers by the check, each answer, the shared installation id
+description: Send feedback (SR6, #15363): the Feedback row opens a panel drawer; the /feedback body, headers by the check, each answer, its own installation id
 module: vendor_feedback
 ---
 
@@ -18,7 +18,8 @@ module: vendor_feedback
 - The text is stored nowhere on the site.
 
 ## Which installation id?
-- The problem report's own `install_id` in `data/problem_report.json` (`platform/problem-report-send.md`). A site with none makes one at its first feedback and leaves the report off (`id_mode` 0); switching the report on later makes the report's fresh id as before.
+- Its own: `feedback_id` in `data/problem_report.json` (32 hex), made at the first feedback, sent as `X-Pinegrap-Install`. Owner (2026-12-15): product part 235, replacing part 224 on this.
+- Never the report's `install_id`: a feedback makes none, and the report switched on makes its own as before (`problem-report-send.md`).
 
 ## What does each answer do?
 - `pg_vendor_feedback_answer()`: 202 sent. 400, 403, 413, 422 refused: "could not be accepted", text kept. 429: `feedback_hold_until` in the state file (Retry-After, a day when absent, 30 days at most), Send answers with the time until it passes, without a call. 500, 503, any other, no answer: "could not be sent now"; nothing is retried by itself, the person sends again.

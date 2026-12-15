@@ -31,6 +31,6 @@ function test_email_change_clears_pending_reset_link()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_preferences.php');
 
-	pg_assert_contains('$sql_clear_reset_link = ($liveform->get_field_value(\'email_address\') != $current_email_address) ? " token = NULL, token_timestamp = 0," : \'\';', $source, 'cleared only when the address changes');
-	pg_assert_contains('"UPDATE user SET user_email = ?,$sql_update_username$sql_clear_reset_link user_contact = ? WHERE user_id = ?"', $source, 'the UPDATE carries it');
+	pg_assert_contains('$sql_clear_reset_link = pg_user_reset_link_clear_sql((string) $liveform->get_field_value(\'email_address\'));', $source, 'cleared only when the address changes (pg_user_reset_link_clear_sql())');
+	pg_assert_contains('"UPDATE user SET $sql_clear_reset_link user_email = ?,$sql_update_username user_contact = ? WHERE user_id = ?"', $source, 'the UPDATE carries it before the address');
 }

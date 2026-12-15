@@ -157,10 +157,12 @@ function pg_maintenance_tools_list($facts, $role)
                 $tool = true;
             }
 
-        } elseif (isset($check['href']) && ($check['href'] !== '')) {
+        } elseif (isset($check['href']) && ($check['href'] !== '') && (($key !== 'Last Backup') || pg_backup_role_allowed($role))) {
 
             // The verb belongs to the state: with nothing to do the line
             // still opens its screen, and the word for that is neutral.
+            // The Backup Manager opens for the Administrator only
+            // (pg_backup_role_allowed()); anybody else reads the line.
             if (($state === 'ok') || ($state === 'info')) {
                 $label = lang('View');
             } elseif ($key === 'Last Backup') {

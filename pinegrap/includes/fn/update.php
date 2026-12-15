@@ -4365,6 +4365,25 @@ function pg_update_backup_create($package)
 }
 
 /**
+ * Whether a rollback sets config.version back to the version of the files it
+ * put back: when the database names a later version. An upgrade that stopped
+ * part-way leaves the database at a version between the old files and the
+ * new ones, and the old code would then run under a later number.
+ *
+ * @param mixed  $database_version config.version, read from the table
+ * @param string $files_version    the archive's version
+ * @return bool
+ */
+function pg_update_rollback_version_reset($database_version, $files_version)
+{
+    if (!is_string($database_version) || (preg_match('/^\d{4}(\.\d+)*$/', $database_version) !== 1)) {
+        return false;
+    }
+
+    return version_compare($database_version, (string) $files_version, '>');
+}
+
+/**
  * Put back the software files of an archive taken before an update.
  *
  * Only an archive this site recorded, unchanged since (SHA-256), is used:
@@ -4505,8 +4524,9 @@ function pg_update_rollback($name)
     // next update would think the old version's steps already ran. The
     // schema keeps what the newer steps added, which the older code ignores;
     // the next update runs those steps again, and each one asks before it
-    // changes anything.
-    if (defined('VERSION') && (version_compare((string) VERSION, $result['version'], '>'))) {
+    // changes anything. The value is read from the table: the installer,
+    // where a rollback after a failed upgrade runs, defines VERSION as true.
+    if (pg_update_rollback_version_reset((string) db_value("SELECT version FROM config LIMIT 1"), $result['version'])) {
         db("UPDATE config SET version = '" . e($result['version']) . "'");
     }
 

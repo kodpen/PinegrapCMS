@@ -31,6 +31,7 @@ module: ws_file_groups
 ## How is a group counted?
 - Unread counts count a group once, by its head: `ws_file_group_counted_sql()` in `ws_channels_for()` (channel list, Workspace menu, API), the discussion counts in `threads.php`, and the channel briefing's new count and first unread.
 - The home digest's last line reads the head's message (the words), never a member.
+- Versions count a group once too (`ws_era_written_sql()`): Clear's kept count, Channel settings and `GET …/eras` (each file counted before).
 - A member arriving after the reader read the head is not unread again.
 
 ## How is a group deleted, forwarded, pinned?

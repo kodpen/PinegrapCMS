@@ -265,3 +265,46 @@ function test_install_unfinished_restore_hint()
 	pg_assert_contains('with a design template or with the design chosen later', $new_site);
 	pg_assert_contains('pg_install_unfinished_restore_hint($install_unfinished_baseline)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'));
 }
+
+function test_install_admin_problems()
+{
+	pg_assert_same(array(), pg_install_admin_problems('admin', 'owner@example.com'));
+	pg_assert_same(array(), pg_install_admin_problems(str_repeat('ş', 100), 'owner@example.com'), '100 characters, not bytes');
+	pg_assert_same(array('admin_username' => 'Username can be at most 100 characters long.'), pg_install_admin_problems(str_repeat('a', 101), 'owner@example.com'), 'longer than user_username holds');
+	pg_assert_same(array('admin_email_address' => 'Please enter a valid e-mail address.'), pg_install_admin_problems('admin', 'owner@example'), 'no domain ending');
+	pg_assert_same(array('admin_email_address' => 'E-mail Address can be at most 100 characters long.'), pg_install_admin_problems('admin', str_repeat('a', 90) . '@example.com'), 'longer than user_email holds');
+	pg_assert_same(array(), pg_install_admin_problems('', ''), 'a missing value is the required check\'s');
+	pg_assert_same(array(), pg_install_admin_problems(null, array()), 'not strings: nothing to measure');
+}
+
+function test_install_admin_problems_installer_calls()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_contains('pg_install_admin_problems(', $source, 'the server checks the administrator');
+	pg_assert_contains("'maxlength' => (string) pg_install_admin_max_length(),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the username field stops at the column');
+}
+
+function test_install_forgets_replaced_site_health_caches()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$swap = strpos($source, "lang('Put the loaded tables in place of the old ones')");
+	$forget = strpos($source, 'pg_db_forget_health_caches();');
+
+	pg_assert_true(($swap !== false) && ($forget !== false) && ($forget > $swap), 'the System Status and table sweep caches go once the new tables are in place');
+}
+
+function test_install_posted_from_screen()
+{
+	pg_assert_true(pg_install_posted_from_screen(array('progress_id' => '2e30b4b0ea2cb18a')), 'the screen names its progress file');
+	pg_assert_true(!pg_install_posted_from_screen(array()), 'the command line posts none');
+	pg_assert_true(!pg_install_posted_from_screen(array('progress_id' => '')));
+	pg_assert_true(!pg_install_posted_from_screen(array('progress_id' => '../x')));
+	pg_assert_true(!pg_install_posted_from_screen(array('progress_id' => array('2e30b4b0ea2cb18a'))));
+	pg_assert_true(!pg_install_posted_from_screen(null));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$back = strpos($source, 'function return_to_form()');
+
+	pg_assert_true(($back !== false) && (strpos($source, 'pg_install_posted_from_screen($_POST)', $back) !== false), 'a refused post from the screen is answered in its frame, not redirected');
+}

@@ -1255,7 +1255,7 @@ echo '
             ' . pg_screen_toolbar(array(
                 'secondary' => array(
                     $engine_button('check_all', '', lang('Check all tables'), 'bi-clipboard-check', 'pg-button pg-button-ghost', lang('Check all tables now? Every table is read in full and a broken MyISAM table is repaired; on a large database that takes minutes. Take a backup first.'), $engine_tools),
-                    '<a class="pg-button pg-button-ghost" href="backups.php"><i class="bi bi-archive" aria-hidden="true"></i>' . h(lang('Backup Manager')) . '</a>',
+                    (pg_backup_role_allowed($user['role']) ? '<a class="pg-button pg-button-ghost" href="backups.php"><i class="bi bi-archive" aria-hidden="true"></i>' . h(lang('Backup Manager')) . '</a>' : ''),
                     '<a class="pg-button pg-button-ghost" href="welcome.php"><i class="bi bi-heart-pulse" aria-hidden="true"></i>' . h(lang('System Status')) . '</a>',
                     ((((int) $user['role'] === 0) && !pg_hosted()) ? '<a class="pg-button pg-button-ghost" href="software_repair.php#rerun"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Run upgrade steps again')) . '</a>' : ''),
                 ),

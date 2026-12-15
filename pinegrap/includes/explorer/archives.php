@@ -19,8 +19,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // data/backups, beside data/files. Returned as a realpath so every path
 // check below compares resolved paths and a symlink cannot point out.
+// The directory is the Administrator's (pg_backup_role_allowed()): for
+// anybody else signed in, and with no session, there is no root, so no
+// backup path resolves and nothing under it is listed, changed or sent.
 function pg_explorer_backup_root()
 {
+    if (!defined('USER_ROLE') || !pg_backup_role_allowed(USER_ROLE)) {
+        return '';
+    }
+
     $path = realpath(dirname(FILE_DIRECTORY_PATH) . '/backups');
 
     return ($path === false) ? '' : $path;

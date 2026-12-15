@@ -8,6 +8,9 @@ description: ERP credit limit (4.98) and "Put it on my account" at checkout (10.
 - Only invoices typed in the ERP: `erp_invoice_issue()` (`invoice_manual.php`) and the API's issue check (`422 credit_limit`). An order's invoice records a sale that already happened and is never held back.
 - In block mode `erp_invoice_issue()` weighs it after `erp_next_number()` with `erp_credit_refusal_locked()` (the account row `FOR UPDATE`), so two invoices issued at once cannot both pass; a refusal rolls the number back. Before #11865 the account was read without a lock and two invoices at once both passed.
 
+## What does a sales draft's warning weigh?
+- `erp_credit_draft_warning()` (Edit Invoice Draft) weighs `erp_credit_draft_adding()`: the base total the draft stored; for a foreign draft saved without a rate, its total at the draft's own rate or the rate recorded for its issue date (the one `erp_invoice_issue()` takes); no warning when no rate is known. Before, such a draft's total in its own currency was weighed as base currency (5,000.00 USD counted as 5,000.00 TRY). Test: `tests/erp_credit_draft_warning_test.php`.
+
 ## How does "Put it on my account" work? (2026.4.10 step 10.60)
 - Setting `config.erp_open_account_payment` (`ERP_OPEN_ACCOUNT_PAYMENT`). Checkout posts `payment_method = 'On Account'`; `submit_order.php` turns it into `'Offline Payment'` (no new enum value) and writes `orders.erp_on_account = 1` and `erp_account_id`. Never for a subscription.
 - Who may: `pg_erp_open_account()` (`includes/fn/ecommerce.php`): the signed-in member's active customer account with a credit limit above 0, not in a staff ghost session. Refusal text `pg_erp_open_account_refusal()`, the radio `pg_erp_open_account_option()` (also in the express order).

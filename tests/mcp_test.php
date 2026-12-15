@@ -126,6 +126,18 @@ function test_mcp_tool_from_route()
 	$propose = pg_mcp_tool_from_route(array('id' => 'workspace.changes.propose', 'method' => 'POST', 'path' => '/workspace/channels/{id}/changes', 'scope' => 'workspace:write', 'params' => array()));
 
 	pg_assert_false($propose['annotations']['destructiveHint'], 'a proposal only adds a card the person applies');
+
+	foreach (array('forms.submission_create', 'calendars.event_create', 'product_groups.variant_sets_create') as $created) {
+
+		$tool = pg_mcp_tool_from_route(array('id' => $created, 'method' => 'POST', 'path' => '/x', 'scope' => 'x:write', 'params' => array()));
+
+		pg_assert_false($tool['annotations']['destructiveHint'], $created . ' only adds, as products.create does');
+
+	}
+
+	$recreate = pg_mcp_tool_from_route(array('id' => 'pages.recreate', 'method' => 'POST', 'path' => '/x', 'scope' => 'x:write', 'params' => array()));
+
+	pg_assert_true($recreate['annotations']['destructiveHint'], 'a word that only ends in create is no creation');
 	pg_assert_false($propose['annotations']['readOnlyHint'], 'and is still a write');
 	pg_assert_same('{}', json_encode($create['inputSchema']['properties']), 'no parameters is an empty object, not a list');
 }

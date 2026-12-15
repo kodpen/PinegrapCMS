@@ -23,8 +23,10 @@ validate_ecommerce_access($user);
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_order_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_order_id) ? (int) $requested_order_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -35,7 +37,7 @@ $liveform = new liveform('view_order');
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
-    $order_id = (int)($_POST['id'] ?? 0);
+    $order_id = $id;
 
     if ($order_id && defined('ENABLE_PARASUT') && ENABLE_PARASUT && defined('PARASUT_COMPANY_ID') && PARASUT_COMPANY_ID !== '') {
         $parasut_action = $_POST['parasut_action'];
@@ -150,7 +152,7 @@ if (!$_POST) {
              LEFT JOIN user ON orders.user_id = user.user_id
              LEFT JOIN contacts ON orders.contact_id = contacts.id
              WHERE orders.id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     // The id comes straight from the query string, so it can point at an order
@@ -231,7 +233,7 @@ if (!$_POST) {
     // marketplace cancelled them earlier.
     $output_marketplace_banner = '';
     if ((string) $row['type'] === 'marketplace') {
-        foreach (mp_line_cancel_order_notes((int) $_GET['id']) as $marketplace_note) {
+        foreach (mp_line_cancel_order_notes($id) as $marketplace_note) {
             if ($marketplace_note['note'] !== '') {
                 $output_marketplace_banner .= '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert">
                     <i class="bi bi-shop" aria-hidden="true"></i>
@@ -271,7 +273,7 @@ if (!$_POST) {
     $output_cancellation_rows = '';
     // What the cancel put back (stock_returned), a row of its own and the
     // units Restore takes again.
-    $order_stock_returned = ($status == 'cancelled') ? pg_order_stock_returned_units((int) $_GET['id']) : 0;
+    $order_stock_returned = ($status == 'cancelled') ? pg_order_stock_returned_units($id) : 0;
     $order_stock_put_back_text = pg_order_view_stock_put_back_text($order_stock_returned);
     if ($status == 'cancelled') {
         $order_cancelled_by = (int) ($row['cancelled_by'] ?? 0);
@@ -488,7 +490,7 @@ if (!$_POST) {
             FROM applied_gift_cards
             WHERE order_id = ?
             ORDER BY id ASC";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         
         $applied_gift_cards = array();
         
@@ -543,7 +545,7 @@ if (!$_POST) {
         // Where the sale stands in the accounting service the site books
         // into: sent, waiting, or not sent with the reason.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_log.php');
-        $accounting_sync_line = pg_accounting_sync_record_line('orders', (int) $_GET['id']);
+        $accounting_sync_line = pg_accounting_sync_record_line('orders', $id);
 
         if ($accounting_sync_line) {
             $output_payment_rows .= pg_order_view_kv($accounting_sync_line['label'], $accounting_sync_line['html']);
@@ -718,7 +720,7 @@ if (!$_POST) {
 
     $output_custom_billing_information = '';
 
-    $output_custom_billing_form = get_submitted_form_content_without_form_fields(array('type' => 'custom_billing_form', 'order_id' => $_GET['id'], 'style' => 'padding: 10px'));
+    $output_custom_billing_form = get_submitted_form_content_without_form_fields(array('type' => 'custom_billing_form', 'order_id' => $id, 'style' => 'padding: 10px'));
 
     if ($output_custom_billing_form != '') {
         $output_custom_billing_information =
@@ -764,7 +766,7 @@ if (!$_POST) {
              LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
              WHERE order_items.order_id = ?" . pg_order_item_active_sql() . "
              ORDER BY ship_to_id";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
     $ship_tos = array();
 
@@ -829,7 +831,7 @@ if (!$_POST) {
                 (order_id = ?)
                 AND (ship_to_id != '0')
             ORDER BY id ASC";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         
         // initialize array that will be used for storing custom shipping form data for ship tos
         $ship_tos_for_custom_fields = array();
@@ -1419,7 +1421,7 @@ if (!$_POST) {
                      FROM order_items
                      LEFT JOIN products ON order_items.product_id = products.id
                      WHERE order_id = ? AND ship_to_id = ?" . pg_order_item_active_sql();
-            $result = db_q($query, array((string) $_GET['id'], (string) $ship_tos[$key]['ship_to_id'])) or output_error('Query failed.');
+            $result = db_q($query, array((string) $id, (string) $ship_tos[$key]['ship_to_id'])) or output_error('Query failed.');
             
             $order_items = array();
             
@@ -1749,7 +1751,7 @@ if (!$_POST) {
                  FROM order_items
                  LEFT JOIN products ON order_items.product_id = products.id
                  WHERE order_id = ?" . pg_order_item_active_sql();
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
         
         $order_items = array();
         
@@ -2082,8 +2084,8 @@ if (!$_POST) {
     if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp'])) && waf_table_has_column('orders', 'erp_invoice_id')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
-        $erp_refund = erp_order_refund_lines((int) $_GET['id']);
-        $erp_refund_order = db_item("SELECT erp_invoice_id FROM orders WHERE id = '" . (int) $_GET['id'] . "' LIMIT 1");
+        $erp_refund = erp_order_refund_lines($id);
+        $erp_refund_order = db_item("SELECT erp_invoice_id FROM orders WHERE id = '" . $id . "' LIMIT 1");
         $erp_refund_invoice = (is_array($erp_refund_order) && ((int) $erp_refund_order['erp_invoice_id'] > 0))
             ? db_item("SELECT id, full_number, status FROM erp_invoices WHERE id = '" . (int) $erp_refund_order['erp_invoice_id'] . "' AND status <> 'cancelled' LIMIT 1")
             : null;
@@ -2110,7 +2112,7 @@ if (!$_POST) {
                                     <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
 
         if (is_array($erp_refund)) {
-            $erp_refund_dialog = erp_order_refund_dialog($erp_refund, (int) $_GET['id'], $refunded_amount_cents, $refund_remaining_cents, $charged_code);
+            $erp_refund_dialog = erp_order_refund_dialog($erp_refund, $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code);
             if ($erp_refund_dialog !== '') {
                 $output_payment_refund_body = $erp_refund_dialog;
             }
@@ -2120,7 +2122,7 @@ if (!$_POST) {
             '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
                     <form class="d-contents" method="post">
                         ' . get_token_field() . '
-                        <input type="hidden" name="id" value="' . h($_GET['id']) . '">
+                        <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="payment-refund-modal-label">' . lang(array('string' => 'Refund via {var:1}', 'vars' => h($refund_service))) . '</h5>
@@ -2188,7 +2190,7 @@ if (!$_POST) {
         $output_mark_paid_button =
             '<form method="post" class="d-inline">
                 ' . get_token_field() . '
-                <input type="hidden" name="id" value="' . h($_GET['id']) . '">
+                <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                 <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : lang('Record that the bank transfer for this order has arrived?'))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
@@ -2271,7 +2273,7 @@ if (!$_POST) {
             '<dialog class="dialog" id="order-refund-modal" aria-labelledby="order-refund-modal-label">
                     <form class="d-contents" method="post">
                         ' . get_token_field() . '
-                        <input type="hidden" name="id" value="' . h($_GET['id']) . '">
+                        <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="order-refund-modal-label">' . lang('Mark refund as processed') . '</h5>
@@ -2324,7 +2326,7 @@ if (!$_POST) {
         // What the cancel does to this order, a line only where it applies
         // (pg_order_cancel_effects()), read from the rows
         // process_order_cancellation() changes.
-        $cancel_order_id = (int) $_GET['id'];
+        $cancel_order_id = $id;
         $cancel_mails = (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION') || (ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false))
             && pg_order_cancellation_mails_customer(array('type' => $order_type))
             && (strpos(trim((string) $billing_email_address), '@') !== false)
@@ -2395,7 +2397,7 @@ if (!$_POST) {
             '<dialog class="dialog" id="order-cancel-modal" aria-labelledby="order-cancel-modal-label">
                     <form class="d-contents" method="post">
                         ' . get_token_field() . '
-                        <input type="hidden" name="id" value="' . h($_GET['id']) . '">
+                        <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="order-cancel-modal-label">' . lang('Confirm Cancellation') . '</h5>
@@ -2424,7 +2426,7 @@ if (!$_POST) {
     $output_parasut_forms        = '';
     $output_parasut_status_rows  = '';
     if (parasut_order_buttons_on()) {
-        $parasut_order_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int)$_GET['id'];
+        $parasut_order_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id;
 
         // Determine shippable vs non-shippable line composition.
         // Only products with inventory tracking can appear in a Paraşüt e-irsaliye.
@@ -2434,7 +2436,7 @@ if (!$_POST) {
                   FROM order_items
                   LEFT JOIN products ON order_items.product_id = products.id
                   WHERE order_items.order_id = ?";
-        $_oi_r = db_q($_oi_q, array((string) (int) $_GET['id']));
+        $_oi_r = db_q($_oi_q, array((string) $id));
         while ($_oi_r && ($_oi_row = mysqli_fetch_assoc($_oi_r))) {
             if (!empty($_oi_row['inv'])) { $shippable_count++; } else { $non_shippable_count++; }
         }
@@ -2449,7 +2451,7 @@ if (!$_POST) {
         // invoice is that one, so Create Invoice is not offered, and the
         // status row names it. E-Shipment judges its Paraşüt record as it
         // judges the order's own invoice.
-        $parasut_erp_invoice = parasut_order_erp_invoice((int) $_GET['id']);
+        $parasut_erp_invoice = parasut_order_erp_invoice($id);
 
         // Show invoice status badge. The unsure mark a create with no answer
         // leaves (parasut_order_invoice_unsure()) is no invoice: it asks for
@@ -2491,7 +2493,7 @@ if (!$_POST) {
         $output_parasut_forms = '
         <form method="post" id="parasut-invoice-form" class="d-none">
             ' . get_token_field() . '
-            <input type="hidden" name="id" value="' . (int)$_GET['id'] . '" />
+            <input type="hidden" name="id" value="' . $id . '" />
             <input type="hidden" name="send_to" value="' . h(pg_send_to_url('')) . '" />
             <input type="hidden" name="parasut_action" value="invoice" />
         </form>
@@ -2501,7 +2503,7 @@ if (!$_POST) {
         if ($has_shippable) {
             $output_parasut_forms .= '<form method="post" id="parasut-e-irsaliye-form" class="d-none">
             ' . get_token_field() . '
-            <input type="hidden" name="id" value="' . (int)$_GET['id'] . '" />
+            <input type="hidden" name="id" value="' . $id . '" />
             <input type="hidden" name="send_to" value="' . h(pg_send_to_url('')) . '" />
             <input type="hidden" name="parasut_action" value="e_irsaliye" />
         </form>';
@@ -2577,7 +2579,7 @@ if (!$_POST) {
     // Rows of the toolbar's three-dots menu.
     $output_erp_menu_items = array();
     if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp'])) && waf_table_has_column('orders', 'erp_invoice_id')) {
-        $erp_order = db_item("SELECT status, contact_id, erp_invoice_id, erp_account_id FROM orders WHERE id = '" . (int) $_GET['id'] . "' LIMIT 1");
+        $erp_order = db_item("SELECT status, contact_id, erp_invoice_id, erp_account_id FROM orders WHERE id = '" . $id . "' LIMIT 1");
         // The ERP's read-only right (the accountant's) sees the documents but
         // is offered nothing to issue.
         $erp_writes = ((int) $user['role'] < 3) || empty($user['manage_erp_readonly']);
@@ -2589,11 +2591,11 @@ if (!$_POST) {
         // there: the one written, or the way to write it from the order.
         $output_erp_waybill = '';
         if ($erp_order && in_array((string) $erp_order['status'], array('complete', 'exported'), true) && waf_table_has_column('erp_waybills', 'order_id')) {
-            $erp_waybill = db_item("SELECT id, full_number FROM erp_waybills WHERE order_id = '" . (int) $_GET['id'] . "' AND status <> 'cancelled' ORDER BY id ASC LIMIT 1");
+            $erp_waybill = db_item("SELECT id, full_number FROM erp_waybills WHERE order_id = '" . $id . "' AND status <> 'cancelled' ORDER BY id ASC LIMIT 1");
             if ($erp_waybill) {
                 $output_erp_waybill = '<a class="menu-item pg-link-body-emphasis" href="edit_erp_waybill.php?id=' . (int) $erp_waybill['id'] . '" title="' . lang('Delivery Note') . '"><i class="bi bi-truck me-3" aria-hidden="true"></i>' . h($erp_waybill['full_number']) . '</a>';
             } elseif ($erp_writes && (((int) $erp_order['contact_id'] > 0) || ((int) $erp_order['erp_account_id'] > 0))) {
-                $output_erp_waybill = '<a class="menu-item pg-link-body-emphasis" href="add_erp_waybill.php?order_id=' . (int) $_GET['id'] . '" title="' . lang('Delivery Note') . '"><i class="bi bi-truck me-3" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';
+                $output_erp_waybill = '<a class="menu-item pg-link-body-emphasis" href="add_erp_waybill.php?order_id=' . $id . '" title="' . lang('Delivery Note') . '"><i class="bi bi-truck me-3" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';
             }
         }
 
@@ -2604,7 +2606,7 @@ if (!$_POST) {
                 $output_erp_menu_items = array('
             <form method="post" action="add_erp_invoice.php" class="d-contents disable_shortcut">
                 ' . get_token_field() . '
-                <input type="hidden" name="order_id" value="' . (int) $_GET['id'] . '" />
+                <input type="hidden" name="order_id" value="' . $id . '" />
                 <input type="hidden" name="from_order_screen" value="1" />
                 <button type="submit" name="submit_create" value="Create" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(lang('An invoice is issued for this order from the ERP, with a number from the sales series. Continue?')) . '"><i class="bi bi-receipt me-3" aria-hidden="true"></i>' . lang('Issue the Invoice') . '</button>
             </form>', $output_erp_waybill);
@@ -2623,7 +2625,7 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
 
         if (erp_order_profit_shown($user)) {
-            $output_order_profit = erp_order_profit_card((int) $_GET['id'], (string) $status);
+            $output_order_profit = erp_order_profit_card($id, (string) $status);
         }
     }
 
@@ -2635,7 +2637,7 @@ if (!$_POST) {
     if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp'])) && waf_table_has_column('orders', 'erp_invoice_id')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
-        $output_erp_documents = erp_order_flow_card((int) $_GET['id']);
+        $output_erp_documents = erp_order_flow_card($id);
         if ($output_erp_documents !== '') {
             $output_erp_menu_items = array();
         }
@@ -2645,7 +2647,7 @@ if (!$_POST) {
     $output_workspace_button = '';
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-        $output_workspace_button = ws_record_button($user, 'order', (int) $_GET['id'], lang('Order') . ' ' . $order_number, 'menu-item pg-link-body-emphasis');
+        $output_workspace_button = ws_record_button($user, 'order', $id, lang('Order') . ' ' . $order_number, 'menu-item pg-link-body-emphasis');
     }
 
     // The bar keeps the everyday work (Mark as paid, Refund, Print, Cancel
@@ -2819,7 +2821,7 @@ if (!$_POST) {
     // The ERP documents card stands in the form column, inside the screen's
     // form; its own hidden form goes after the screen's.
     list($output_erp_card, $output_erp_forms) = pg_order_view_split_forms($output_erp_documents);
-    $output_returns_card = pg_returns_panel_card((int) $_GET['id']);
+    $output_returns_card = pg_returns_panel_card($id);
 
     $output_head = pg_record_head(array(
         'title' => pg_order_view_head_title($order_number, $id),
@@ -2839,7 +2841,7 @@ if (!$_POST) {
                     'primary' => $output_mark_paid_button,
                     'secondary' => array(
                         $output_refund_button,
-                        '<button type="button" class="btn btn-sm btn-text theme-secondary" title="' . h(lang('Print Order')) . '" aria-label="' . h(lang('Print Order')) . '" onclick="window.open(\'print_order.php?id=' . (int)$_GET['id'] . '\', \'\', \'width=794, height=1123, resizable=1, scrollbars=1\'); return false;"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print') . '</button>',
+                        '<button type="button" class="btn btn-sm btn-text theme-secondary" title="' . h(lang('Print Order')) . '" aria-label="' . h(lang('Print Order')) . '" onclick="window.open(\'print_order.php?id=' . $id . '\', \'\', \'width=794, height=1123, resizable=1, scrollbars=1\'); return false;"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print') . '</button>',
                         $output_cancel_button,
                     ),
                     'overflow' => $output_toolbar_more,
@@ -2848,7 +2850,7 @@ if (!$_POST) {
 
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-    pg_panel_ask_subject('order', $_GET['id'] ?? 0);
+    pg_panel_ask_subject('order', $id);
 
     echo
 
@@ -2877,7 +2879,7 @@ if (!$_POST) {
                 ' . $output_head . '
                 <form method="post">
                     ' . get_token_field() . '
-                    ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$_GET['id'])) . '
+                    ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$id)) . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>($_GET['send_to'] ?? ''))) . '
                     ' . ($ship_mark_shown ? '<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' : '') . '
 
@@ -2893,7 +2895,7 @@ if (!$_POST) {
                                 ' . pg_order_view_card_flush($output_erp_card) . '
                                 ' . pg_order_view_card_grid(array(
                                     $output_returns_card,
-                                    pg_legal_documents_panel_card((int) $_GET['id']),
+                                    pg_legal_documents_panel_card($id),
                                     $output_order_profit,
                                     $output_applied_gift_cards,
                                     $output_affiliate,
@@ -2952,12 +2954,12 @@ if (!$_POST) {
 
     // The order row as it was, for the audit trail of whichever action below
     // changes it.
-    $audit_before = pg_audit_fetch('orders', (int) $liveform->get('id'));
+    $audit_before = pg_audit_fetch('orders', $id);
     
     // if the operator submitted the cancel modal
     if ($liveform->get_field_value('submit_cancel_order') == 'cancel') {
 
-        $order_id = (int)$liveform->get('id');
+        $order_id = $id;
 
         // The box's "Put the stock back" switch; with no switch drawn (no
         // units to put back) the cancel's default.
@@ -3023,7 +3025,7 @@ if (!$_POST) {
     // if the user submitted the refund modal
     } elseif ($liveform->get_field_value('submit_payment_refund') == 'refund') {
 
-        $order_id = (int)$liveform->get('id');
+        $order_id = $id;
         $refund_amount = (float)$liveform->get_field_value('refund_amount');
 
         // A second request for the same order (the dialog sent twice while the
@@ -3192,7 +3194,7 @@ if (!$_POST) {
     // if the operator recorded that the bank transfer for this order arrived
     } elseif ($liveform->get_field_value('submit_mark_paid') == 'paid') {
 
-        $order_id = (int) $liveform->get('id');
+        $order_id = $id;
 
         $paid_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
 
@@ -3225,7 +3227,7 @@ if (!$_POST) {
         // software. Nothing here can observe it, so the operator says so and
         // this records the statement — that is the honest limit of what the
         // panel can know, and it is what lets the pending-refund queue drain.
-        $order_id = (int) $liveform->get('id');
+        $order_id = $id;
 
         if (!pg_schema_has('orders', 'refund_status')) {
             output_error(lang('The refund columns do not exist yet. Please run the software upgrade to create them.'));
@@ -3289,7 +3291,7 @@ if (!$_POST) {
     // if the user selected to restore a cancelled order back to complete
     } elseif ($liveform->get_field_value('submit_restore_order') == 'restore') {
 
-        $order_id = (int)$liveform->get('id');
+        $order_id = $id;
 
         $order_status = db_value("SELECT status FROM orders WHERE id = '" . e($order_id) . "'");
 
@@ -3328,7 +3330,7 @@ if (!$_POST) {
     // the saved values; nothing else typed on the screen is written.
     } elseif ((string) $liveform->get_field_value('submit_mark_shipped') !== '') {
 
-        $order_id = (int) $liveform->get('id');
+        $order_id = $id;
         $ship_to_id = (int) $liveform->get_field_value('submit_mark_shipped');
         $back = URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to'));
 
@@ -3365,7 +3367,7 @@ if (!$_POST) {
     // if the user selected to delete this order, then delete it
     } elseif ($liveform->get_field_value('submit_delete') == 'Delete') {
 
-        $order['id'] = $liveform->get('id');
+        $order['id'] = $id;
 
         require_once(dirname(__FILE__) . '/delete_order.php');
 
@@ -3395,12 +3397,12 @@ if (!$_POST) {
         // update_order() function.
 
         $order = array();
-        $order['id'] = $liveform->get('id');
+        $order['id'] = $id;
 
         $order['recipients'] = db_items(
             "SELECT id
             FROM ship_tos
-            WHERE order_id = '" . e($liveform->get('id')) . "'");
+            WHERE order_id = '" . $id . "'");
 
         // If there are recipients in this order, then loop through them in order to prepare data.
         if (is_array($order['recipients'])) {

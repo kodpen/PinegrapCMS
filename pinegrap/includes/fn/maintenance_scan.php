@@ -330,7 +330,9 @@ function pg_maintenance_scan_from_tools(array $lines)
 /**
  * The retired release places Clean Up would delete, as found on the disk.
  * Anything in data/temp is left out: its files are always there and are
- * never a problem.
+ * never a problem. So is a PHP error_log: the server writes it beside the
+ * script again at its next warning, so it is a log, not a retired file
+ * (Clean Up still deletes it with the rest of its list).
  *
  * @param string[] $present places of pg_clean_up_file_list() that exist
  * @return string[]
@@ -342,7 +344,7 @@ function pg_maintenance_scan_clean_up_items(array $present)
     foreach ($present as $place) {
         $place = ltrim(str_replace('\\', '/', (string) $place), '/');
 
-        if (($place === '') || ($place === 'data/temp') || (strpos($place, 'data/temp/') === 0)) {
+        if (($place === '') || ($place === 'data/temp') || (strpos($place, 'data/temp/') === 0) || (basename($place) === 'error_log')) {
             continue;
         }
 

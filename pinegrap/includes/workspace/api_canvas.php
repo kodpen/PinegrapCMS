@@ -826,10 +826,35 @@ function ws_api_canvas_fonts($params)
     api_ok(array('fonts' => ws_canvas_write_fonts()));
 }
 
+/**
+ * The message as its drawing is read and written: the message's own
+ * drawing, or the drawing a canvas carries beside its live page
+ * (canvas_parts.php), as GET /workspace/canvases/{id} and the card take it.
+ * A drawing added beside a page keeps its own file, so it is named by that
+ * file, not by the page.
+ *
+ * @param array $message ws_messages row
+ * @return array the row with the drawing's file as its file_id
+ */
+function ws_api_canvas_message($message)
+{
+    $part = function_exists('ws_canvas_part_message') ? ws_canvas_part_message($message, 'drawing') : null;
+
+    if (!$part) {
+        return $message;
+    }
+
+    if ((int) $part['file_id'] !== (int) $message['file_id']) {
+        $part['file_name'] = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $part['file_id'] . "'");
+    }
+
+    return $part;
+}
+
 function ws_api_canvas_get($params)
 {
     $viewer = ws_api_viewer();
-    $message = ws_api_message_or_404($viewer, $params['id']);
+    $message = ws_api_canvas_message(ws_api_message_or_404($viewer, $params['id']));
     $canvas = ws_api_canvas_present($message);
 
     if ($canvas === null) {
@@ -849,7 +874,7 @@ function ws_api_canvas_get($params)
  */
 function ws_api_canvas_edit_target($viewer, $id)
 {
-    $message = ws_api_message_or_404($viewer, $id);
+    $message = ws_api_canvas_message(ws_api_message_or_404($viewer, $id));
     $channel = ws_api_channel_or_404($viewer, $message['channel_id']);
 
     if (!ws_can_post_channel($viewer, $channel)) {

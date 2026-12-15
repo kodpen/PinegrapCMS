@@ -104,6 +104,10 @@ function test_maintenance_tools_who_may()
 
 	pg_assert_same('list', maintenance_tools_test_line($manager, 'clean_up')['action']['kind'], 'Clean Up opens its list in place');
 
+	// The Backup Manager is the administrator's: a manager reads the line.
+	pg_assert_same('backups.php', maintenance_tools_test_line($admin, 'Last Backup')['action']['href'], 'Last Backup: an administrator\'s link');
+	pg_assert_same(null, maintenance_tools_test_line($manager, 'Last Backup')['action'], 'Last Backup: no link for a manager');
+
 	// No rules to write: no Fix, whoever looks.
 	$done = pg_maintenance_tools_list(maintenance_tools_test_facts(array('server_rules' => array('todo' => 0, 'valid' => true))), 0);
 	pg_assert_same(null, maintenance_tools_test_line($done, 'Web Server Rules')['action'], 'nothing to write');

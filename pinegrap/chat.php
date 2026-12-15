@@ -674,6 +674,14 @@ function pg_chat_last_seen_label($timestamp)
     return get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
 }
 
+// Whether a viewer is given a person's last seen time (pure): a signed-in
+// member (role 3) is not given a staff member's (role <= 2); presence
+// (online/away/offline) is still shown.
+function pg_chat_last_seen_shown($viewer_role, $peer_role)
+{
+    return !((int) $viewer_role >= 3 && (int) $peer_role <= 2);
+}
+
 // Exact "last seen" timestamp for tooltips (empty when never logged in).
 function pg_chat_last_seen_exact($timestamp)
 {
@@ -777,6 +785,8 @@ function pg_chat_user_brief($row)
     $image = isset($row['image']) ? $row['image'] : '';
     $image_file_id = isset($row['image_file_id']) ? $row['image_file_id'] : 0;
     $image_file_name = isset($row['image_file_name']) ? $row['image_file_name'] : '';
+    $online_timestamp = isset($row['online_timestamp']) ? $row['online_timestamp'] : 0;
+    $last_seen_shown = pg_chat_last_seen_shown(defined('USER_ROLE') ? USER_ROLE : 3, $row['role']);
 
     return array(
         'id' => (int) $row['id'],
@@ -788,11 +798,11 @@ function pg_chat_user_brief($row)
         'avatar_kind' => pg_chat_avatar_kind($image, $image_file_id, $image_file_name, $first_name, $last_name),
         'initials' => pg_initials($first_name, $last_name, $row['username']),
         'tone' => pg_avatar_tone(pg_initials($first_name, $last_name, $row['username']), $row['id']),
-        'presence' => pg_chat_presence(isset($row['online_timestamp']) ? $row['online_timestamp'] : 0),
+        'presence' => pg_chat_presence($online_timestamp),
         // "Last seen" for away/offline users (empty for online); the exact
         // timestamp feeds the hover tooltip.
-        'last_seen' => pg_chat_last_seen_label(isset($row['online_timestamp']) ? $row['online_timestamp'] : 0),
-        'last_seen_exact' => pg_chat_last_seen_exact(isset($row['online_timestamp']) ? $row['online_timestamp'] : 0),
+        'last_seen' => $last_seen_shown ? pg_chat_last_seen_label($online_timestamp) : '',
+        'last_seen_exact' => $last_seen_shown ? pg_chat_last_seen_exact($online_timestamp) : '',
         // Profile links in the panel. Display-only convenience flags — the
         // edit pages re-check on their own — but they mirror the real gates
         // so nobody is handed a link that ends in "Access denied":
@@ -1453,6 +1463,7 @@ function pg_chat_conversation_list()
         } else {
             $first_name = isset($row['first_name']) ? $row['first_name'] : '';
             $last_name = isset($row['last_name']) ? $row['last_name'] : '';
+            $last_seen_shown = pg_chat_last_seen_shown(USER_ROLE, $row['peer_role']);
 
             $peer = array(
                 'id' => (int) $row['peer_id'],
@@ -1474,8 +1485,8 @@ function pg_chat_conversation_list()
                 'initials' => pg_initials($first_name, $last_name, $row['peer_username']),
                 'tone' => pg_avatar_tone(pg_initials($first_name, $last_name, $row['peer_username']), $row['peer_id']),
                 'presence' => pg_chat_presence($row['peer_online_timestamp']),
-                'last_seen' => pg_chat_last_seen_label($row['peer_online_timestamp']),
-                'last_seen_exact' => pg_chat_last_seen_exact($row['peer_online_timestamp']),
+                'last_seen' => $last_seen_shown ? pg_chat_last_seen_label($row['peer_online_timestamp']) : '',
+                'last_seen_exact' => $last_seen_shown ? pg_chat_last_seen_exact($row['peer_online_timestamp']) : '',
                 // Same profile-link gates as pg_chat_user_brief.
                 'contact_id' => (int) (isset($row['peer_contact_id']) ? $row['peer_contact_id'] : 0),
                 'can_edit_user' => ((int) USER_ROLE <= 2

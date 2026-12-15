@@ -4838,7 +4838,7 @@ function ws_handle_action($action, $request)
 
             // The current conversation: since when, and how many messages
             // written in it, counted as a version kept counts them.
-            $span = db_item("SELECT MIN(created_at) AS since, SUM(deleted_at = 0 AND sender_kind <> 'system') AS written
+            $span = db_item("SELECT MIN(created_at) AS since, " . ws_era_written_sql() . " AS written
                 FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'");
 
             $since = is_array($span) ? (int) $span['since'] : 0;

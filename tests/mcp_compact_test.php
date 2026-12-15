@@ -153,6 +153,36 @@ function test_mcp_compact_write_refuses_money_and_reads()
 	pg_assert_same('tool_writes', $money_read['refuse'][1], 'a money route through tools_read');
 }
 
+// tools_write's own dry_run never cancels a rehearsal the tool's arguments
+// ask for: a client that fills the optional field with null or false while
+// the model put dry_run true inside arguments must still rehearse.
+function test_mcp_compact_top_dry_run_never_cancels_a_rehearsal()
+{
+	$routes = mcp_compact_test_routes();
+
+	foreach (array(null, false, 'false', 0) as $top) {
+
+		$write = pg_mcp_compact_target($routes, 'tools_write', array('name' => 'products_update', 'arguments' => array('id' => 3, 'dry_run' => true), 'dry_run' => $top));
+
+		$split = pg_mcp_arguments($write['route'], $write['arguments']);
+
+		pg_assert_same(true, $split['dry_run'], 'the inner rehearsal holds under ' . var_export($top, true));
+
+	}
+
+	$top_only = pg_mcp_compact_target($routes, 'tools_write', array('name' => 'products_update', 'arguments' => array('id' => 3, 'dry_run' => false), 'dry_run' => true));
+
+	pg_assert_same(true, pg_mcp_arguments($top_only['route'], $top_only['arguments'])['dry_run'], 'the outer rehearsal holds over an inner false');
+
+	$unreadable = pg_mcp_compact_target($routes, 'tools_write', array('name' => 'products_update', 'arguments' => array('id' => 3, 'dry_run' => 'maybe'), 'dry_run' => false));
+
+	pg_assert_same(null, pg_mcp_arguments($unreadable['route'], $unreadable['arguments'])['dry_run'], 'an unreadable inner value is still refused');
+
+	$null_alone = pg_mcp_compact_target($routes, 'tools_write', array('name' => 'products_update', 'arguments' => array('id' => 3), 'dry_run' => null));
+
+	pg_assert_same(false, pg_mcp_arguments($null_alone['route'], $null_alone['arguments'])['dry_run'], 'null alone is a write, as on the tool itself');
+}
+
 // A route runs as itself: the target is the route, so pg_mcp_route_run()
 // applies its own scope, validation and dry run.
 function test_mcp_compact_runs_the_route_itself()

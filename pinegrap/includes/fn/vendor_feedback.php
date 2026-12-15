@@ -6,9 +6,9 @@
  * (pg_vendor_feedback_dialog()) and the panel action feedback_send posts what
  * the person wrote to the Kodpen API, in the person's own request.
  *
- * The request carries the installation id of the problem report
- * (data/problem_report.json); a site without one makes it, the report still
- * off. The site's address goes only when the person ticks "Include this
+ * The request carries Send feedback's own installation id, kept in the
+ * problem report's state file (data/problem_report.json) apart from the
+ * report's id and made at the first feedback. The site's address goes only when the person ticks "Include this
  * site's address". The text is kept nowhere on the site, and nothing is
  * retried by itself: on any failure the window keeps the text and the person
  * sends again. A 429's wait is kept in the state file and refuses Send until
@@ -140,19 +140,19 @@ function pg_vendor_feedback_body($text, $screen, $version, $language, $reply_ema
  * cookie. No redirect, 4 s to connect, 20 s in all, the answer's headers
  * kept for Retry-After. Pure.
  *
- * @param string $install_id   32 hex
+ * @param string $feedback_id  Send feedback's own installation id, 32 hex
  * @param string $body         pg_vendor_feedback_body()'s body
  * @param string $site         pg_vendor_api_site_value() of the hostname
  * @param bool   $include_site the check "Include this site's address"
  * @param string $version      pg_vendor_api_version()
  * @return array
  */
-function pg_vendor_feedback_request_options($install_id, $body, $site, $include_site, $version)
+function pg_vendor_feedback_request_options($feedback_id, $body, $site, $include_site, $version)
 {
     $headers = array(
         'Accept: application/json, application/problem+json',
         'Content-Type: application/json',
-        'X-Pinegrap-Install: ' . $install_id,
+        'X-Pinegrap-Install: ' . $feedback_id,
     );
 
     if ($include_site && ((string) $site !== '')) {
@@ -241,15 +241,15 @@ function pg_vendor_feedback_send(array $input, array $context = array())
         return array('result' => 'no_address', 'hold_until' => 0);
     }
 
-    // The report's own id; a site that never switched the report on makes
-    // one now and leaves the report off (id_mode stays 0).
-    if ($state['install_id'] === '') {
-        $state['install_id'] = bin2hex(random_bytes(16));
+    // Feedback's own id, made at the first feedback; the report's install_id
+    // is never read or written here.
+    if ($state['feedback_id'] === '') {
+        $state['feedback_id'] = bin2hex(random_bytes(16));
         pg_problem_report_state_write($state, $path);
     }
 
     $site = isset($context['site']) ? (string) $context['site'] : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '');
-    $options = pg_vendor_feedback_request_options($state['install_id'], $built['body'], pg_vendor_api_site_value($site),
+    $options = pg_vendor_feedback_request_options($state['feedback_id'], $built['body'], pg_vendor_api_site_value($site),
         !empty($input['include_site']), $version);
 
     $answer = isset($context['transport']) ? call_user_func($context['transport'], 'POST', $url, $options) : pg_curl_run('POST', $url, $options);

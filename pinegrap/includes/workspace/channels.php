@@ -910,6 +910,13 @@ function ws_channel_leave($viewer, $channel, $user_id = 0)
             : lang(array('string' => '{var:2} was removed by {var:1}', 'vars' => $vars)));
     }
 
+    // A discussion its last person left is concluded, whichever door they
+    // left by; the bar under its message counts its people again.
+    if ($thread) {
+        ws_thread_conclude_left($channel, $thread, (int) $viewer['id']);
+        ws_message_touch((int) $thread['message_id']);
+    }
+
     return array('ok' => true, 'error' => '');
 }
 

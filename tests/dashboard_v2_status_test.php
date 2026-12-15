@@ -100,7 +100,9 @@ function test_dashboard_v2_status_card_draws_gauge_chips_and_changes()
 	pg_assert_contains('aria-labelledby="pg_dash_status_title"', $card);
 	pg_assert_contains(pg_health_gauge(44, 'dash'), $card, 'widget 2\'s gauge in the dashboard\'s palette');
 	pg_assert_contains(pg_dashboard_v2_status_chips(dashboard_v2_status_checks(), 2), $card, 'every check as a chip, jobs included');
-	pg_assert_contains('href="backups.php"', $card, 'a job chip links where its row does');
+	pg_assert_contains('href="settings_waf.php"', $card, 'a chip links where its row does');
+	pg_assert_false(strpos($card, 'href="backups.php"') !== false, 'the Backup Manager is not linked for a manager');
+	pg_assert_contains('href="backups.php"', pg_dashboard_v2_status(array('role' => 0), $status, false, array()), 'a job chip links where its row does');
 	pg_assert_contains('data-bs-target="#changelog_modal"', $card, 'the button opens what widget 2\'s header opens');
 	pg_assert_contains('title="Release Notes">Changes</button>', $card, 'the button is named for what the dialog lists');
 	pg_assert_contains('id="changelog_modal"', $card, 'the dialog comes with the card');

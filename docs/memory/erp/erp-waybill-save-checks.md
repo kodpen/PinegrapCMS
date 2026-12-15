@@ -10,6 +10,9 @@ description: What a delivery note's save checks and fills (named invoice, empty 
 ## Which orders get a note?
 - Only a finished sale: `erp_waybill_order_refusal($status)` passes `erp_order_billable_statuses()` (complete, exported) and refuses a cancelled order or a cart, asked by `erp_waybill_data_from_order()` and again by `erp_waybill_create()` before a number is taken. Before, only the order screen's documents card refused; the form's `?order_id=`, the API and a stale form numbered a note that could never be invoiced.
 
+## How is a line's quantity judged?
+- At the four places it is stored with (`erp_quantity_round()`), then above zero, as the invoice and the API do. Before, `0,00001` passed and was stored as 0, which the note's invoice refused.
+
 ## How are Turkish carrier and driver numbers checked?
 - `erp_waybill_id_digits($raw, $lengths)` drops every non-digit and counts what is left: carrier 10 or 11 digits, driver 11. Before, the digits were cut to eleven first, so twelve passed.
 
