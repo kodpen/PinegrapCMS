@@ -285,7 +285,7 @@
 - duplicate-products-options.md: Duplicate Products (duplicate_products.php) copy options as a titled card of labelled form-field boxes above the list (step B11, #7552)
 - dynamic-region-shared-form.md: The dynamic region create and edit screens share includes/forms/dynamic_region_form.php: what it holds, the label fix, what stays in the screens
 - edit-contact-return-key.md: Return in an Edit Contact field saves through a hidden nameless first submit; before, with the address suppressed, it pressed Allow again, lifted the block and dropped the edits
-- edit-file-header.md: Edit File (edit_file.php) layout and status column: preview, Summary mirroring the File Manager details ("W × H px", optimized, last change with name, address), access, Where is it used?
+- edit-file-retired.md: Edit File (edit_file.php) is retired; every link to it opens the File Manager's file window at view_folders.php?file=N&window=1; what moved, what the Cleanup tool deletes, which tests went [decision: here]
 - edit-screen-wide-layout.md: Owner decision for panel edit screens: a wide screen is not spent on one column of stacked cards; form column, sticky status column, sticky save bar, modeled on product_builder.php. [decision: decisions-made-panel-3.md, decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-48.md]
 - edit-user-return-key.md: Return in an Edit User field saves through a hidden nameless first submit; the Create Contact button saves the form first, then creates and opens the contact
 - editor-edit-file-save-guards.md: The design file text editor (editor_edit_file.php) refuses a stale save, leaves Recycle Bin files out and names an unreadable file, as Edit JS and Edit CSS do (issue #14859)
@@ -351,10 +351,10 @@
 - file-manager-replaces-folder-and-file-screens.md: The folder screens (add_folder, edit_folder, their form) and the classic files list (view_files) are retired; where each of their jobs is in the File Manager, what is not there, the links that moved [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - file-picker-search-hunt.md: Bug hunt of the server search of a file field (2026-12-09): a search now reads names starting with the typed text first; what read clean, what was left
 - file-picker-search.md: file_picker_search.php: the server search of the short link list's quick edit File cell, its named kinds and access, folded name match; the file and picture fields that moved to the picker [decision: decisions-made-product-42.md]
-- file-preview-names.md: Names of the File Manager and Edit File previews: frame titles from the item's name, the side pane's image link, the decorative .ico preview
-- file-screen-destinations.md: Where Edit File, Upload File and Upload Design Files go after Save & Return, Delete, rotate, convert, duplicate, the back arrow and a finished upload [decision: decisions-made-files.md, decisions-made-workspace-6.md]
+- file-preview-names.md: Names of the File Manager previews: frame titles from the item's name, the side pane's image link
+- file-screen-destinations.md: Where Upload File and Upload Design Files go after the back arrow and a finished upload; the encoded send_to of the design file links; the blank-name refusal of the file renames
 - file-screens-ease-round.md: Ease rounds ER11 and ES7 on Create File, Edit File, Edit Design File and Edit Theme: the first card named by what it holds; name and description in one card; posted field names pinned
-- file-shared-form.md: add_file.php and edit_file.php draw the File Access Control and Description cards through includes/forms/design_file_form.php; what each screen keeps
+- file-shared-form.md: add_file.php draws the File Access Control and Description cards through includes/forms/design_file_form.php; what the screen keeps
 - filtered-folder-picker-path.md: Folder pickers filtered by access type (private-access pickers) name a folder with the parents the filter left out
 - find-and-replace-results.md: What find_and_replace.php searches (no orphan or binned page regions, no binned products) and how its Find Results screen names, counts and caps the records
 - firewall-settings-fold-hunt.md: Bug hunt of Site Settings › Firewall and HTTPS folded rows (firewall_settings_fold.php, 2026-12-06): four faults fixed in the rows' lines and attention, what read clean, what was left
@@ -1049,7 +1049,7 @@
 - site-page-toolbar-hunt.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
 - site-page-toolbar-open-state.md: When the editor toolbar over a site page opens by itself: the session flag toolbar_enabled, who sets it, and why a panel page ends it (the bar that came up open on every visit, #15371)
 - site-page-toolbar-theme.md: The editor toolbar over a site page (toolbar.php in #software_toolbar): why its root stays light and its body takes the theme under Bootstrap 6, the unreadable dark toolbar it fixed (PR #2448)
-- site-picture-rename.md: A picture renamed in the File Manager, its file window or Edit File keeps Site Icon, Default Share Image, Organization Logo and Application Icon naming it (pg_file_rename_follow_settings())
+- site-picture-rename.md: A picture renamed in the File Manager or its file window keeps Site Icon, Default Share Image, Organization Logo and Application Icon naming it (pg_file_rename_follow_settings())
 - sms-campaign-screen-layout.md: The SMS campaign screen (edit_sms_campaign.php) on the wide edit layout: what sits in the form column, the status column and the save bar
 - smtp-settings-keyboards.md: Phone keyboards of the E-mail sending boxes (formerly SMTP Settings): URL keyboard on hosts and the DKIM domain, no auto-capitalisation on user names and the DKIM selector
 - sortable-init-pitfall.md: Drag-to-reorder in the panel: SortableJS set up per screen (welcome, product builder, menu tree), the arrow-key grips, no shared or jQuery UI sortable, the global-sortable trap
