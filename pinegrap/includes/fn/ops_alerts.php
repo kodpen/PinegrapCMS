@@ -1238,29 +1238,111 @@ function pg_ops_cron_stalled(array $jobs, array $runs, $now, array $dispatched, 
 
     foreach ($jobs as $key => $job) {
 
-        if (($key === 'job') || !$silent($key) || in_array($key, $inactive, true)) {
+        if (($key === 'job') || !$silent($key) || !pg_ops_cron_expected($key, $job, $dispatched, $dispatch_enabled, $inactive)) {
             continue;
-        }
-
-        if (!empty($job['inline'])) {
-
-            // The mail queue and mailbox passes have no switch: job.php runs
-            // them on every tick.
-            if (!empty($job['dispatch']) && !in_array($key, $dispatched, true)) {
-                continue;
-            }
-
-        } elseif (!empty($job['dispatch'])) {
-
-            if ($dispatch_enabled && !in_array($key, $dispatched, true)) {
-                continue;
-            }
         }
 
         $stalled[] = $key;
     }
 
     return $stalled;
+}
+
+/**
+ * Whether somebody still expects a job of the catalogue to run: an inline
+ * job when it is switched on (the mail pass always is), a dispatched job when
+ * it is selected for the general job - or, while dispatching is off, when it
+ * must have a schedule of its own - and never a job whose own setting stops
+ * it (pg_cron_job_active()). Pure.
+ *
+ * @param string $key
+ * @param array  $job              its pg_cron_jobs() entry
+ * @param array  $dispatched       pg_cron_dispatch_list()
+ * @param bool   $dispatch_enabled JOB_DISPATCH_ENABLED
+ * @param array  $inactive         pg_cron_inactive_jobs()
+ * @return bool
+ */
+function pg_ops_cron_expected($key, array $job, array $dispatched, $dispatch_enabled, array $inactive = array())
+{
+    if (in_array($key, $inactive, true)) {
+        return false;
+    }
+
+    if (!empty($job['inline'])) {
+
+        // The mail queue and mailbox passes have no switch: job.php runs
+        // them on every tick.
+        return empty($job['dispatch']) || in_array($key, $dispatched, true);
+    }
+
+    if (!empty($job['dispatch']) && $dispatch_enabled) {
+        return in_array($key, $dispatched, true);
+    }
+
+    return true;
+}
+
+/**
+ * What stopped scheduled jobs cost the System Status figure beyond the
+ * Scheduled Tasks check's own weight, which the check charges once while
+ * any job on it has stopped.
+ *
+ * The general job runs every other job, the backups and the operations
+ * checks; when it stops, the site loses all of them at once. Charged as one
+ * failed check among the others, it moved the figure by two points, and a
+ * site whose jobs had all been silent for a week read 98. So:
+ *
+ * - A stopped general job is a failure of its own, at $general_weight.
+ * - Every stopped job behind it, past the first that the check's own weight
+ *   already covers, weighs as a failed check does: $weight each.
+ *
+ * Each extra weight is a check that ran and failed, so it is added to the
+ * weight that ran as well as to the penalty; with every job fresh nothing is
+ * added and the figure is as it was.
+ *
+ * Stopped means what the alert reads (pg_ops_cron_stalled()): a recorded
+ * finish older than the job's stale_after, for a job somebody still expects
+ * (pg_ops_cron_expected()). Two differences: the jobs behind a stopped
+ * general job are counted, as they stopped with it, and a job silent for
+ * more than a week past its limit still counts, as the tile keeps saying so.
+ * Never run is no failure, as on the tile. Pure.
+ *
+ * @param array $jobs             pg_cron_jobs()
+ * @param array $runs             pg_cron_health_last_runs(): key => unix time
+ * @param int   $now
+ * @param array $dispatched       pg_cron_dispatch_list()
+ * @param bool  $dispatch_enabled JOB_DISPATCH_ENABLED
+ * @param array $inactive         pg_cron_inactive_jobs()
+ * @param int   $weight           the Scheduled Tasks check's weight
+ * @param int   $general_weight   the general job's own weight
+ * @return array 'general' => bool, 'behind' => keys of the other stopped
+ *               jobs in catalogue order, 'extra' => int weight to add to the
+ *               penalty and to the weight that ran
+ */
+function pg_ops_cron_score_charge(array $jobs, array $runs, $now, array $dispatched, $dispatch_enabled, array $inactive, $weight, $general_weight)
+{
+    $stopped = function ($key) use ($jobs, $runs, $now) {
+
+        $last = isset($runs[$key]) ? (int) $runs[$key] : 0;
+        $limit = isset($jobs[$key]['stale_after']) ? (int) $jobs[$key]['stale_after'] : 0;
+
+        return ($last > 0) && ($limit > 0) && (((int) $now - $last) > $limit);
+    };
+
+    $general = isset($jobs['job']) && $stopped('job');
+    $behind = array();
+
+    foreach ($jobs as $key => $job) {
+
+        if (($key !== 'job') && $stopped($key) && pg_ops_cron_expected($key, $job, $dispatched, $dispatch_enabled, $inactive)) {
+            $behind[] = $key;
+        }
+    }
+
+    $extra = ($general ? (int) $general_weight : 0)
+        + (max(0, count($behind) - 1) * (int) $weight);
+
+    return array('general' => $general, 'behind' => $behind, 'extra' => $extra);
 }
 
 /**

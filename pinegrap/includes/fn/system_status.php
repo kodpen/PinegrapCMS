@@ -1925,6 +1925,7 @@ function pg_system_status_forget()
  *         'message' => explanation for the popover, translated,
  *         'value'   => short state text for the card, translated,
  *         'href'    => optional screen that acts on this check,
+ *         'lead'    => optional first line of the chip's panel, translated,
  *     ),
  *   )
  *
@@ -2015,6 +2016,10 @@ function get_system_status_checks()
         'waf'             => 16,
         // A PHP without the PHP2Shell fixes lets anyone in through any page.
         'php_security'    => 18,
+        // A stopped general job: the backups, the operations alerts and
+        // every job it dispatches stop with it. Charged beside Scheduled
+        // Tasks (pg_ops_cron_score_charge()), never on its own tile.
+        'cron_general'    => 18,
         // Moderate
         'php_version'     => 12,
         'ssl'             => 12,
@@ -3849,19 +3854,54 @@ function get_system_status_checks()
         }
 
         if ($cron_stalled) {
+            $cron_message = rtrim(lang('Scheduled task(s) that have stopped running:')) . ' ' . implode(', ', $cron_stalled);
+
+            // A stopped general job and the jobs behind it weigh as failed
+            // checks do, not as one housekeeping tile.
+            $cron_charge = pg_ops_cron_score_charge(
+                $cron_jobs,
+                $cron_runs,
+                time(),
+                pg_cron_dispatch_list(),
+                (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED),
+                pg_cron_inactive_jobs(),
+                $weights['cron'],
+                $weights['cron_general']
+            );
+
+            // The panel's first line says what is wrong when the general
+            // job is the cause: every other job waits on it.
+            $cron_lead = $cron_charge['general']
+                ? lang(array(
+                    'string' => 'The general job has not finished for {var:1}.',
+                    'vars'   => pg_cron_stopped_for((int) $cron_runs['job'], time()),
+                ))
+                : '';
+
+            if ($cron_lead !== '') {
+                $cron_message = $cron_lead . ' ' . $cron_message;
+            }
+
             $output .= $makeIcon(
                 'bi-clock-fill',
                 'fg-danger',
                 'Scheduled Tasks',
-                rtrim(lang('Scheduled task(s) that have stopped running:')) . ' ' . implode(', ', $cron_stalled),
+                $cron_message,
                 lang(array(
                     'string' => '{var:1} stopped',
                     'vars' => pg_format_number(count($cron_stalled), 0),
                 )),
-                '',
+                // The Scheduled jobs row: the general job's command line and
+                // each job's switch and schedule.
+                pg_settings_link('maintenance', 'pgset-cron'),
                 $cron_detail
             );
-            $score -= $weights['cron'];
+            if ($cron_lead !== '') {
+                $checks[count($checks) - 1]['lead'] = $cron_lead;
+            }
+
+            $score -= $weights['cron'] + $cron_charge['extra'];
+            $possible += $cron_charge['extra'];
         } elseif ($cron_ok > 0) {
             $output .= $makeIcon(
                 'bi-clock-fill',
@@ -4726,15 +4766,7 @@ function get_system_status_checks()
         $penalty = 0;
     }
 
-    $score = ($possible > 0)
-        ? (100 - ((100 * $penalty) / $possible))
-        : 100;
-
-    // Clamp score
-    if ($score < 0)
-        $score = 0;
-    if ($score > 100)
-        $score = 100;
+    $score = pg_system_status_score($penalty, $possible);
 
     $result = array(
         'ts' => time(),
@@ -4760,6 +4792,47 @@ function get_system_status_checks()
 }
 
 
+/**
+ * The System Status figure: the share of the weight that ran which is not
+ * in trouble, from 0 to 100. Nothing ran reads full. Pure.
+ *
+ * @param int|float $penalty the weight of what failed
+ * @param int|float $possible the weight of the checks that ran
+ * @return float
+ */
+function pg_system_status_score($penalty, $possible)
+{
+    $penalty = max(0, $penalty);
+
+    $score = ($possible > 0)
+        ? (100 - ((100 * $penalty) / $possible))
+        : 100;
+
+    return max(0, min(100, $score));
+}
+
+/**
+ * How long a job has gone without finishing, as "7 days" or "3 hours": the
+ * largest whole unit, translated. Pure but for lang().
+ *
+ * @param int $last its last recorded finish
+ * @param int $now
+ * @return string
+ */
+function pg_cron_stopped_for($last, $now)
+{
+    $age = max(0, (int) $now - (int) $last);
+
+    if ($age >= 172800) {
+        return lang(array('string' => '{var:1} days', 'vars' => pg_format_number(floor($age / 86400), 0)));
+    }
+
+    if ($age >= 7200) {
+        return lang(array('string' => '{var:1} hours', 'vars' => pg_format_number(floor($age / 3600), 0)));
+    }
+
+    return lang(array('string' => '{var:1} minutes', 'vars' => pg_format_number(max(1, floor($age / 60)), 0)));
+}
 
 /**
  * Function: pg_changelog_sections
