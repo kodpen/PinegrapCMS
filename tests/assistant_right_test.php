@@ -82,7 +82,7 @@ function test_assistant_right_places_ask_it()
 
 	$panel = assistant_right_test_body('includes/designer_ai.php', 'pg_design_ai_panel');
 
-	foreach (array("case 'ai_earlier':", "case 'ai_compress':") as $case) {
+	foreach (array("case 'ai_state':", "case 'ai_earlier':", "case 'ai_compress':", "case 'ai_new_conversation':") as $case) {
 		$at = strpos($panel, $case);
 		pg_assert_true(($at !== false) && (strpos(substr($panel, $at, 400), '!pg_design_ai_may_use($user)') !== false), $case . ' refused');
 	}
@@ -118,7 +118,8 @@ function test_assistant_right_studio_tab()
 	pg_assert_true($state['switched_off'], 'the tab is told');
 	pg_assert_same('Assistants are switched off for your account. An administrator can switch them on.', $state['off_note'], 'the note');
 	pg_assert_same(array(), $state['requests'], 'earlier lines are not listed');
-	pg_assert_same(array(), $state['marks'], 'nor their marks');
+	pg_assert_same(null, $state['talk'], 'no talk head');
+	pg_assert_same(array(), $state['lines'], 'nor its lines');
 	pg_assert_false($state['more'], 'nor "Show earlier"');
 	pg_assert_same(array(array('agent' => 'ai')), $state['agents'], 'the tab stays');
 

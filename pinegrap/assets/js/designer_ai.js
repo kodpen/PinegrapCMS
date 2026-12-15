@@ -33,36 +33,116 @@
     /* The list's pure rules, outside the editor's guard so a test can run
        them without an editor. */
 
-    // The separator rows among the cards (oldest first), keyed by the id of
-    // the card each is drawn above, 0 for after the last: a mark goes above
-    // the first card asked after it; several in one gap are one row. A mark
-    // older than every card shown is left out: its place is among requests
-    // not loaded yet ("Show earlier" draws it once they are).
-    function listSeparators(reqs, marks) {
-        var out = {};
-        var oldest = reqs.length ? reqs[0].id : 0;
+    // The talk as the tab draws it, top to bottom. `lines` are the talk's
+    // (oldest first), `requests` the cards of the page; `here` is the talk's
+    // head (id, here, here_label). A line asked on this page is a card
+    // (its request) or a line under a place line; lines asked elsewhere
+    // fold, one row a run of one place ("Orders · 4 lines"); a line with no
+    // place stays with the run before it. A card no line names (just
+    // asked, or a channel's) comes after the lines. `flat`: no card and no
+    // fold, every line under its place line (a conversation before the
+    // last New conversation). Rows: place, card, line, fold, mark.
+    function listTalk(lines, requests, here, flat) {
+        var all = [];
+        var named = {};
+        var rows = [];
+        var last = null;
+        var fold = null;
+        var talk = here || {};
 
-        (marks || []).forEach(function (m) {
-            var after = Number(m.after) || 0;
-            var next = null;
+        (lines || []).forEach(function (l) {
+            named[l.request] = !!l.request;
+            all.push({ order: l.id, sub: 0, line: l });
+        });
 
-            if (!oldest || after < oldest) {
+        (flat ? [] : (requests || [])).forEach(function (r) {
+            if (r && !named[r.id]) {
+                var mine = r.talk_id && r.message_id && r.talk_id === talk.id;
+
+                all.push({ order: mine ? r.message_id : Infinity, sub: r.id,
+                    line: { id: 0, here: true, place: talk.here || '', label: talk.here_label || '', request: r.id } });
+            }
+        });
+
+        all.sort(function (a, b) { return (a.order - b.order) || (a.sub - b.sub); });
+
+        all.forEach(function (item) {
+            var l = item.line;
+
+            if (l.mark) {
+                rows.push({ kind: 'mark', at: l.at });
+                last = null;
+                fold = null;
                 return;
             }
 
-            reqs.forEach(function (r) {
-                if (!next && r.id > after) {
-                    next = r;
+            if (!flat && !l.here && (l.place || fold)) {
+                if (fold && (!l.place || fold.place === l.place)) {
+                    fold.lines.push(l);
+                    return;
                 }
-            });
 
-            out[next ? next.id : 0] = m;
+                fold = { kind: 'fold', key: l.id, place: l.place, label: l.label, lines: [l] };
+                rows.push(fold);
+                last = l.place;
+                return;
+            }
+
+            fold = null;
+
+            if (l.place && l.place !== last) {
+                rows.push({ kind: 'place', place: l.place, label: l.label });
+            }
+
+            last = l.place || last;
+            rows.push(l.request && !flat ? { kind: 'card', request: l.request } : { kind: 'line', line: l });
         });
 
-        return out;
+        rows.forEach(function (row) {
+            if (row.kind === 'fold') {
+                row.count = row.lines.length;
+            }
+        });
+
+        return rows;
     }
 
-    // The list after "Show earlier" (both newest first): the earlier
+    // The talk's lines with an earlier page joined in, oldest first, none
+    // twice.
+    function listLines(shown, earlier) {
+        var ids = {};
+
+        return (earlier || []).concat(shown || []).filter(function (l) {
+            if (!l || ids[l.id]) {
+                return false;
+            }
+
+            ids[l.id] = true;
+
+            return true;
+        }).sort(function (a, b) { return a.id - b.id; });
+    }
+
+    // The Context row's figures for the next request: Conversation is the
+    // talk's (its told tokens against the assistant's window); Pages read,
+    // Recipes and Tools are the newest card's, unless it was asked before
+    // the talk's last New conversation.
+    function listContext(req, talk) {
+        var fresh = !req || (talk && talk.floor && req.message_id && req.message_id <= talk.floor);
+        var own = (!fresh && req.context) ? req.context : { kinds: {}, summarised: false };
+        var told = (talk && talk.context && talk.window) ? Math.round((Number(talk.context.kinds.conversation) || 0) * 100 / talk.window) : 0;
+        var kinds = {
+            conversation: (talk && talk.context) ? told : (Number(own.kinds.conversation) || 0),
+            pages: Number(own.kinds.pages) || 0,
+            recipes: Number(own.kinds.recipes) || 0,
+            tools: Number(own.kinds.tools) || 0
+        };
+        var sum = kinds.conversation + kinds.pages + kinds.recipes + kinds.tools;
+
+        return { percent: Math.min(100, sum), kinds: kinds, summarised: !!own.summarised || !!(talk && talk.context && talk.context.shortened), fresh: !!fresh };
+    }
+
+    // The cards after "Show earlier" (both newest first): the earlier
     // requests go after the shown ones; one already shown is not added again.
     function listWithEarlier(shown, earlier) {
         var ids = {};
@@ -77,13 +157,6 @@
         });
 
         return out;
-    }
-
-    // The request "Show earlier" asks before: the oldest shown, 0 for none.
-    function listOldest(shown) {
-        // The request a channel's proposal was made in (`linked`) is added
-        // to the list out of its order: "Show earlier" never counts it.
-        return (shown || []).reduce(function (n, r) { return (r.linked || (n && r.id >= n)) ? n : r.id; }, 0);
     }
 
     // Where the list stands once it is drawn again (a status call, an
@@ -234,7 +307,7 @@
 
     window.PgDesignerAICompare = { offered: compareOffered, path: comparePath, state: compareState, off: compareOff, fields: compareFields };
 
-    window.PgDesignerAIList = { separators: listSeparators, withEarlier: listWithEarlier, oldest: listOldest, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
+    window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -289,10 +362,21 @@
         attachments: [],
         // The browser checks running now: proposal id => { done, total }.
         checking: {},
-        // The page's "New conversation" marks, oldest first: { after, at }.
-        marks: [],
-        // Older requests than the list's oldest are left ("Show earlier").
+        // The person's talk with the chosen assistant (ai_state): its id,
+        // the page's place and words, its last New conversation (floor),
+        // the lines before it (previous), Context and the window.
+        talk: null,
+        // The talk's lines since its last New conversation, oldest first.
+        lines: [],
+        // Earlier lines than the list's oldest are left ("Show earlier").
         more: false,
+        // The folded runs opened: the first line's id => true.
+        folds: {},
+        // The conversations before the last New conversation, read when
+        // their row is opened: lines, and whether earlier ones are left.
+        past: null,
+        pastMore: false,
+        pastOpen: false,
         // The next draw of the list goes to its end (a new request, a
         // fresh list); otherwise a reader keeps their place.
         toEnd: true,
@@ -1079,25 +1163,23 @@
         state.toEnd = true;
         draw();
 
-        post('ai_state', { page_id: state.pageId, proposal_id: linkedId() }).then(function (resp) {
+        post('ai_state', { page_id: state.pageId, proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
             state.loaded = true;
             state.loading = false;
             state.agents = resp.agents || [];
             state.problem = resp.page_ok ? '' : (resp.problem || '');
-            state.requests = resp.requests || [];
             state.usage = resp.usage || null;
-            state.marks = resp.marks || [];
-            state.more = !!resp.more;
             // "May use assistants" switched off for the person: the note
             // stands in place of the writing box.
             state.off = resp.switched_off ? String(resp.off_note || '') : '';
             state.toEnd = true;
+            keepTalk(resp);
 
             if (retireIfUnset()) {
                 return;
             }
 
-            state.agent = listAgent(state.agents, state.agent, storeGet(AGENT_KEY));
+            state.agent = listAgent(state.agents, (resp.talk && resp.talk.agent) || state.agent, storeGet(AGENT_KEY));
             draw();
             poll();
         }).catch(function (err) {
@@ -1105,6 +1187,19 @@
             state.problem = problem(err);
             draw();
         });
+    }
+
+    // The talk as ai_state answers it: its head, its newest lines and the
+    // cards of the page; the conversations before it are read again.
+    function keepTalk(resp) {
+        state.talk = resp.talk || null;
+        state.lines = resp.lines || [];
+        state.requests = resp.requests || [];
+        state.more = !!resp.more;
+        state.folds = {};
+        state.past = null;
+        state.pastMore = false;
+        state.pastOpen = false;
     }
 
     function agentReady(agent) {
@@ -1243,6 +1338,13 @@
                     r.continued_by = resp.request.id;
                 }
             });
+            // Asked of the other assistant: the tab shows that talk now.
+            if (!state.talk || resp.request.agent !== state.talk.agent) {
+                state.agent = resp.request.agent;
+                load();
+                return;
+            }
+
             state.requests.unshift(resp.request);
             state.toEnd = true;
             draw();
@@ -2009,9 +2111,10 @@
         }
 
         var req = current();
-        var fresh = req && lastMark() >= req.id;
-        var ctx = (req && req.context && !fresh) ? req.context : { percent: 0, kinds: {}, summarised: false };
-        var kinds = ctx.kinds || {};
+        var ctx = listContext(req, state.talk);
+        var fresh = ctx.fresh;
+        var kinds = ctx.kinds;
+        var talked = !!(state.talk && state.talk.id) && (state.requests.length > 0 || state.lines.some(function (l) { return !l.mark; }));
         var claude = (state.agent || (req && req.agent)) === 'claude';
         var tone = toneOf(ctx.percent, false);
 
@@ -2027,8 +2130,8 @@
         });
 
         open += '<div class="sd-ai-ctxo-ft"><span>' + esc(t('ctx_auto')) + '</span>' +
-            (req && req.compressible && !fresh ? '<button type="button" class="sd-ai-btn-ghost" data-act="compress">' + esc(t('compress')) + '</button>' : '') +
-            (req && !fresh && state.pageId > 0 ? '<button type="button" class="sd-ai-link" data-act="new-conversation">' + esc(t('new_conversation')) + '</button>' : '') + '</div>';
+            ((req && req.compressible && !fresh) || talked ? '<button type="button" class="sd-ai-btn-ghost" data-act="compress">' + esc(t('compress')) + '</button>' : '') +
+            (talked ? '<button type="button" class="sd-ai-link" data-act="new-conversation">' + esc(t('new_conversation')) + '</button>' : '') + '</div>';
 
         el.ctxOpen.innerHTML = open;
         el.ctxOpen.hidden = !state.ctxOpen;
@@ -2073,22 +2176,24 @@
         return '<div class="sd-ai-usg-r"><div><b>' + esc(name) + '</b><small>' + esc(sub) + '</small><em>' + esc(figure) + '</em></div>' + meter + '</div>';
     }
 
+    // Compress: the running request's own fold, and the talk's mark from
+    // which older turns are told as lines.
     function compress(btn) {
         var req = current();
-
-        if (!req) {
-            return;
-        }
+        var own = req && req.compressible && !listContext(req, state.talk).fresh;
 
         btn.disabled = true;
 
-        post('ai_compress', { request_id: req.id }).then(function (resp) {
-            replace(resp.request);
+        post('ai_compress', { request_id: own ? req.id : 0, agent: state.agent, page_id: state.pageId }).then(function (resp) {
+            if (resp.request) {
+                replace(resp.request);
+            }
 
             if (resp.usage !== undefined) {
                 state.usage = resp.usage;
             }
 
+            state.talk = resp.talk || state.talk;
             draw();
         }).catch(function (err) {
             btn.disabled = false;
@@ -2096,43 +2201,50 @@
         });
     }
 
-    // The newest "New conversation" mark: the request id it starts after.
-    function lastMark() {
-        return (state.marks || []).reduce(function (n, m) { return Math.max(n, Number(m.after) || 0); }, 0);
-    }
-
-    // "New conversation": the page's next request is told nothing from
-    // before it; the cards stay, a separator row goes between.
+    // "New conversation": the talk's, wherever it is pressed. The next
+    // request is told nothing from before it; the lines stay, folded under
+    // "Previous conversation" above the mark.
     function newConversation(btn) {
         btn.disabled = true;
 
-        post('ai_new_conversation', { page_id: state.pageId }).then(function (resp) {
-            state.marks = resp.marks || state.marks;
-            draw();
+        post('ai_new_conversation', { agent: state.agent }).then(function () {
+            state.ctxOpen = false;
+            load();
         }).catch(function (err) {
             btn.disabled = false;
             toast(esc(problem(err)), 'danger');
         });
     }
 
-    // "Show earlier": the 10 requests before the list's oldest card; the
-    // reader stays where they were, the new cards come in above.
-    function showEarlier(btn) {
-        var before = listOldest(state.requests);
+    // "Show earlier": the talk's lines before the list's oldest (with
+    // `past`, before the oldest line of the previous conversations, or its
+    // newest when none is read yet); the reader stays where they were, the
+    // new lines come in above.
+    function showEarlier(btn, past) {
+        var shown = past ? (state.past || []) : state.lines;
+        var before = shown.length ? shown[0].id : 0;
 
-        if (state.earlier || !before) {
+        if (state.earlier || (!before && !past)) {
             return;
         }
 
         state.earlier = true;
         btn.disabled = true;
 
-        post('ai_earlier', { page_id: state.pageId, before: before }).then(function (resp) {
+        post('ai_earlier', { page_id: state.pageId, agent: state.agent, before: before, past: past ? 1 : 0 }).then(function (resp) {
             var from = el.list.scrollHeight - el.list.scrollTop;
 
             state.earlier = false;
-            state.requests = listWithEarlier(state.requests, resp.requests || []);
-            state.more = !!resp.more;
+
+            if (past) {
+                state.past = listLines(state.past || [], resp.lines || []);
+                state.pastMore = !!resp.more;
+            } else {
+                state.lines = listLines(state.lines, resp.lines || []);
+                state.requests = listWithEarlier(state.requests, resp.requests || []);
+                state.more = !!resp.more;
+            }
+
             drawList();
             el.list.scrollTop = Math.max(0, el.list.scrollHeight - from);
         }).catch(function (err) {
@@ -2142,14 +2254,112 @@
         });
     }
 
-    function earlierRow() {
-        return '<div class="sd-ai-sum sd-ai-earlier"><button type="button" class="sd-ai-link" data-act="show-earlier">' +
+    function earlierRow(past) {
+        return '<div class="sd-ai-sum sd-ai-earlier"><button type="button" class="sd-ai-link" data-act="' + (past ? 'past-earlier' : 'show-earlier') + '">' +
             '<span class="bi bi-chevron-up" aria-hidden="true"></span>' + esc(t('show_earlier')) + '</button></div>';
     }
 
     function separatorRow(m) {
         return '<div class="sd-ai-sum sd-ai-sep" role="separator"><span class="bi bi-chat-left" aria-hidden="true"></span>' +
             esc(t('new_conversation_at', { time: day(m.at) })) + '</div>';
+    }
+
+    var PLACE_ICONS = { studio: 'bi-brush', canvas: 'bi-easel', workspace: 'bi-chat-dots', dashboard: 'bi-speedometer2', panel: 'bi-window' };
+
+    function placeIcon(place) {
+        return '<span class="bi ' + (PLACE_ICONS[String(place || '').split(/[: ]/)[0]] || 'bi-geo-alt') + '" aria-hidden="true"></span>';
+    }
+
+    function linesCount(n) {
+        return n === 1 ? t('one_line') : t('lines_n', { n: n });
+    }
+
+    // The talk drawn from listTalk()'s rows: a card of the page, a plain
+    // line, a place line, a folded run opened in place, a mark.
+    function talkRows(rows) {
+        return rows.map(function (row) {
+            if (row.kind === 'mark') {
+                return separatorRow(row);
+            }
+
+            if (row.kind === 'place') {
+                return '<div class="sd-ai-plc">' + placeIcon(row.place) + '<b>' + esc(row.label) + '</b></div>';
+            }
+
+            if (row.kind === 'card') {
+                var req = requestById(row.request);
+
+                return req ? drawRequest(req) : '';
+            }
+
+            if (row.kind === 'line') {
+                return lineHtml(row.line);
+            }
+
+            var open = !!state.folds[row.key];
+
+            return '<button type="button" class="sd-ai-plc sd-ai-fold" data-act="fold" data-fold="' + row.key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+                placeIcon(row.place) + '<b>' + esc(row.label) + '</b><span>· ' + esc(linesCount(row.count)) + '</span>' +
+                '<span class="bi bi-chevron-down sd-ai-caret" aria-hidden="true"></span></button>' +
+                (open ? '<div class="sd-ai-folded">' + row.lines.map(lineHtml).join('') + '</div>' : '');
+        }).join('');
+    }
+
+    function requestById(id) {
+        for (var i = 0; i < state.requests.length; i++) {
+            if (state.requests[i].id === id) {
+                return state.requests[i];
+            }
+        }
+
+        return null;
+    }
+
+    // A line asked elsewhere: the person's words a filled bubble at the
+    // right, the assistant's plain text with its cards, read only.
+    function lineHtml(l) {
+        var text = esc(l.text).replace(/\n/g, '<br>');
+
+        if (l.from === 'me') {
+            return '<div class="sd-ai-me">' + text + '</div>';
+        }
+
+        return '<div class="sd-ai-said' + (l.from === 'note' ? ' sd-ai-muted' : '') + '">' + text + '</div>' +
+            (l.cards || []).map(function (c) {
+                return '<div class="sd-ai-ro"><div class="sd-ai-ro-h"><span>' + esc(c.title) + '</span><em>' + esc(c.state) + '</em></div>' +
+                    ((c.rows || []).length ? '<ul>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+            }).join('');
+    }
+
+    // The conversations before the last New conversation: one folded row,
+    // opened in place as plain lines.
+    function pastRows() {
+        var n = state.talk ? Number(state.talk.previous) || 0 : 0;
+
+        if (!n || state.more) {
+            return '';
+        }
+
+        var html = '<button type="button" class="sd-ai-plc sd-ai-fold" data-act="previous" aria-expanded="' + (state.pastOpen ? 'true' : 'false') + '">' +
+            '<span class="bi bi-clock-history" aria-hidden="true"></span><b>' + esc(t('previous_conversation')) + '</b><span>· ' + esc(linesCount(n)) + '</span>' +
+            '<span class="bi bi-chevron-down sd-ai-caret" aria-hidden="true"></span></button>';
+
+        if (state.pastOpen && state.past) {
+            html += '<div class="sd-ai-folded">' + (state.pastMore ? earlierRow(true) : '') + talkRows(listTalk(state.past, [], state.talk, true)) + '</div>';
+        }
+
+        return html;
+    }
+
+    function togglePast(btn) {
+        state.pastOpen = !state.pastOpen;
+
+        if (state.pastOpen && !state.past) {
+            showEarlier(btn, true);
+            return;
+        }
+
+        drawList();
     }
 
     // The writing box's assistant: its name and a caret, a menu of the
@@ -2357,9 +2567,6 @@
         } else {
             var none = !state.agents.length || !state.agents.some(function (a) { return a.ready; });
 
-            if (!state.requests.length && !state.problem && !none) {
-                html += drawStart();
-            }
 
             // The session's grant, with the way to end it (board C3).
             if (consoleGrant.session) {
@@ -2367,18 +2574,17 @@
                     ' · <button type="button" class="sd-ai-link" data-act="console-take-back">' + esc(t('console_take_back')) + '</button></div>';
             }
 
-            var reqs = state.requests.slice().reverse();
-            var seps = listSeparators(reqs, state.marks);
-
-            if (reqs.length && state.more) {
-                html += earlierRow();
+            if (state.lines.length && state.more) {
+                html += earlierRow(false);
             }
 
-            reqs.forEach(function (req) {
-                html += (seps[req.id] ? separatorRow(seps[req.id]) : '') + drawRequest(req);
-            });
+            html += pastRows() + talkRows(listTalk(state.lines, state.requests, state.talk, false));
 
-            html += seps[0] ? separatorRow(seps[0]) : '';
+            // The start, while nothing was asked on this page since the
+            // talk's last New conversation: under what was asked elsewhere.
+            if (!state.requests.length && !state.problem && !none) {
+                html += drawStart();
+            }
 
             if (state.problem) {
                 html += note(state.problem);
@@ -2916,6 +3122,24 @@
             return;
         }
 
+        if (act === 'fold') {
+            var key = btn.getAttribute('data-fold');
+
+            state.folds[key] = !state.folds[key];
+            drawList();
+            return;
+        }
+
+        if (act === 'previous') {
+            togglePast(btn);
+            return;
+        }
+
+        if (act === 'past-earlier') {
+            showEarlier(btn, true);
+            return;
+        }
+
         if (act === 'show-earlier') {
             showEarlier(btn);
             return;
@@ -3265,12 +3489,19 @@
         }
 
         if (btn && !btn.disabled) {
+            var was = state.agent;
+
             state.agent = btn.getAttribute('data-agent');
             storeSet(AGENT_KEY, state.agent);
             drawAgents();
             drawSending();
             agentMenu(false);
             el.agentBtn.focus();
+
+            // Each assistant has its own talk with the person.
+            if (state.agent !== was) {
+                load();
+            }
         }
     }
 
@@ -3350,12 +3581,13 @@
             clearInterval(wait);
             open();
 
-            post('ai_state', { page_id: b.page() ? b.page().page_id : 0, proposal_id: id }).then(function (resp) {
+            post('ai_state', { page_id: b.page() ? b.page().page_id : 0, proposal_id: id, agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
                 state.pageId = b.page() ? b.page().page_id : 0;
-                state.requests = resp.requests || state.requests;
                 state.usage = resp.usage || state.usage;
-                state.marks = resp.marks || state.marks;
-                state.more = resp.requests ? !!resp.more : state.more;
+
+                if (resp.requests) {
+                    keepTalk(resp);
+                }
                 var found = null;
 
                 (resp.requests || []).forEach(function (r) {
@@ -3403,15 +3635,13 @@
 
                 if (page && page.page_id > 0) {
                     state.pageId = page.page_id;
-                    post('ai_state', { page_id: page.page_id, proposal_id: linkedId() }).then(function (resp) {
+                    post('ai_state', { page_id: page.page_id, proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
                         state.loaded = true;
                         state.agents = resp.agents || [];
-                        state.requests = resp.requests || [];
                         state.problem = resp.page_ok ? '' : (resp.problem || '');
                         state.usage = resp.usage || null;
-                        state.marks = resp.marks || [];
-                        state.more = !!resp.more;
                         state.off = resp.switched_off ? String(resp.off_note || '') : '';
+                        keepTalk(resp);
 
                         if (retireIfUnset()) {
                             return;
@@ -3419,7 +3649,7 @@
 
                         // The assistant this browser saved, as load() picks it:
                         // the tab opened later is not read again.
-                        state.agent = listAgent(state.agents, state.agent, storeGet(AGENT_KEY));
+                        state.agent = listAgent(state.agents, (resp.talk && resp.talk.agent) || state.agent, storeGet(AGENT_KEY));
                         poll();
                         setBusyDot();
                     }).catch(function () { /* the panel asks again when opened */ });

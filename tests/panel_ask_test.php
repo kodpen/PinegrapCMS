@@ -88,16 +88,20 @@ function test_panel_ask_header_draws_it()
 	// Not in the toolbar over a site page nor in the Page Design Studio,
 	// whose bar stands in the menu's drawer.
 	pg_assert_contains("if ((\$toolbar != true) && !\$bar_in_drawer && \$output_workspace_rights && !empty(\$output_workspace_rights['member'])) {", $source, 'the gate of the button');
-	pg_assert_contains("pg_panel_ask_shown(\$output_workspace_rights, \$output_ask_config, false)\n            || pg_panel_ask_agents();", $source, 'the config row first, the agents only when it says no');
+	pg_assert_contains("pg_panel_ask_shown(\$output_workspace_rights, \$output_ask_config, false) || pg_panel_ask_agents(),", $source, 'the config row first, the agents only when it says no');
+	pg_assert_contains("\$user['use_assistants'] ?? null", $source, 'the right read off the user row validate_user() loaded');
+	pg_assert_contains("(\$output_assistant_screen !== 'workspace.php')", $source, 'not on the Workspace screen');
 
 	// Just before the bell in the bar; never in the drawer's tools.
 	pg_assert_contains("' . \$output_ask_button . '\n                ' . \$output_bell_button . '", $source, 'the button before the bell');
 	pg_assert_same(1, substr_count($source, '$output_ask_button . '), 'drawn in the bar only');
 	pg_assert_false(strpos($source, "'tools' => array(\$output_search_button, \$output_quick_note, \$output_help_button, \$output_settings_button, \$output_bell_button),") === false, 'the menu drawer\'s tools are unchanged');
 
-	// The drawer with the bell's, after the header, not inside .navbar.
-	pg_assert_contains("' . \$output_bell_drawer . \$output_software_sidebar . \$output_settings_modal . \$output_ask_drawer . '", $source, 'the drawer beside the bell\'s');
-	pg_assert_contains("\$output_ask_script = pg_js_bundle_tags_once('assets/js/pg_ask.min.js');", $source, 'the bundle once, deferred');
+	// The column beside the bell's drawer, after the header, not inside .navbar.
+	pg_assert_contains("' . \$output_bell_drawer . \$output_software_sidebar . \$output_settings_modal . \$output_ask_drawer . '", $source, 'the column beside the bell\'s drawer');
+	pg_assert_contains("\$output_ask_drawer = pg_assistant_panel_column(\$output_assistant_open, \$output_assistant_screen);", $source, 'the Assistant column, not the drawer');
+	pg_assert_false(strpos($source, 'pg_panel_ask_drawer()') !== false, 'the drawer is no longer printed');
+	pg_assert_contains("\$output_ask_script = pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');", $source, 'the bundle once, deferred');
 	pg_assert_contains("'ask' => \$output_ask_shown,", $source, 'the account menu is told');
 }
 
@@ -106,7 +110,9 @@ function test_panel_ask_button_markup()
 	$button = pg_panel_ask_button();
 
 	pg_assert_contains('<ul class="navbar-nav pg-ask-nav">', $button, 'its list carries the class the phone rule hides');
-	pg_assert_contains('<button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" data-bs-toggle="drawer" data-bs-target="#ask_assistant"', $button, 'it opens the drawer');
+	pg_assert_contains('<button type="button" id="ask_toggle" class="nav-link nav-link-sm no-popover" aria-controls="assistant_panel" aria-pressed="false" data-pg-assistant-toggle', $button, 'it toggles the column');
+	pg_assert_contains('aria-pressed="true"', pg_panel_ask_button(true), 'pressed while the column is open');
+	pg_assert_false(strpos($button, 'data-bs-toggle') !== false, 'it opens no drawer');
 	pg_assert_contains('<span class="bi bi-stars" aria-hidden="true"></span>', $button, 'the Assistant card\'s icon');
 	pg_assert_contains('<span class="visually-hidden">Ask the assistant</span>', $button, 'a hidden label');
 	pg_assert_contains('title="Ask the assistant"', $button, 'a title');
@@ -114,7 +120,7 @@ function test_panel_ask_button_markup()
 	$row = pg_panel_ask_menu_row();
 
 	pg_assert_contains('<li class="sm:d-none pg-ask-menu-row">', $row, 'the account menu\'s item shows below 576 px only');
-	pg_assert_contains('data-pg-ask-open', $row, 'the drawer script answers it');
+	pg_assert_contains('data-pg-assistant-open', $row, 'the column\'s script answers it');
 	pg_assert_contains('Ask the assistant', $row, 'its label');
 }
 
@@ -255,7 +261,7 @@ function test_panel_ask_subject_pair()
 	pg_assert_same(false, strpos(pg_panel_ask_button(), 'data-pg-ask-'), 'a new record\'s screen puts nothing on the button');
 
 	pg_panel_ask_subject('order', 1042);
-	pg_assert_contains('aria-haspopup="dialog" data-pg-ask-kind="order" data-pg-ask-id="1042">', pg_panel_ask_button(), 'the pair on the button, nothing else');
+	pg_assert_contains('data-pg-assistant-toggle data-pg-ask-kind="order" data-pg-ask-id="1042">', pg_panel_ask_button(), 'the pair on the button, nothing else');
 
 	pg_panel_ask_subject('task', 3);
 	pg_assert_same(null, pg_panel_ask_subject_pair(), 'another kind names nothing');
@@ -455,7 +461,7 @@ function test_panel_ask_view_on_the_button()
 {
 	pg_panel_ask_subject('task', 3);
 	pg_panel_ask_view('View Orders', array('Status' => 'Complete', 'Order Type' => 'Online'), 'view_orders.php');
-	pg_assert_contains('aria-haspopup="dialog" data-pg-ask-view="View Orders · Status: Complete · Order Type: Online" data-pg-ask-source="order">', pg_panel_ask_button(), 'the line and the source on the button');
+	pg_assert_contains('data-pg-assistant-toggle data-pg-ask-view="View Orders · Status: Complete · Order Type: Online" data-pg-ask-source="order">', pg_panel_ask_button(), 'the line and the source on the button');
 
 	pg_panel_ask_view('View Orders', array('Status' => '<script>'), 'view_orders.php');
 	pg_assert_same(false, strpos(pg_panel_ask_button(), '<script>'), 'escaped');

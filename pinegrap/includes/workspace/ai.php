@@ -4568,6 +4568,12 @@ function ws_ai_tools($row)
             'text' => array('type' => 'string', 'description' => 'One or two plain sentences in the language of the request on what the proposal changes, as the person will see it. No code, HTML, CSS, element ids or tool calls: the change itself is shown next to it.'),
         ), array('text'));
 
+        // Asked in the person's talk: its earlier lines are read with
+        // read_talk, as the brief says (assistant_talk_told.php).
+        if (((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
+            $tools[] = ws_talk_read_tool($tool);
+        }
+
         return array_merge($tools, pg_design_ai_tools($row));
     }
 

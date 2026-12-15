@@ -1,0 +1,444 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A person's talk with an assistant, drawn into any holder in the panel's
+ * look (window.pgAssistantTalk.mount(el, data, opts)): the about line, the
+ * talk and the writing box, from the answer of the api.php action
+ * assistant_talk_open (includes/fn/assistant_panel.php), whose words come
+ * translated from the server.
+ *
+ * The talk: a day line when the day changes, a place line when the place a
+ * line was asked from changes, the person's words in a filled bubble at the
+ * right and the answer as plain text at the left; the newest lines, with
+ * "Show earlier" above them. While a request of the talk runs a line says
+ * "Working…" (later, that the answer will come here), Send is Stop and the
+ * talk is read again every few seconds; nothing is asked otherwise.
+ *
+ * The holder holds .pg-assistant-about, .pg-assistant-talk and
+ * .pg-assistant-foot. mount() returns {focus, pause, resume}: a paused
+ * talk stops reading; resumed, it reads what came meanwhile.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+(function () {
+    "use strict";
+
+    // How often a running request is read again, and after how long the
+    // waiting line says the answer will come later, in milliseconds.
+    var EVERY = 3000;
+    var EVERY_LATE = 10000;
+    var LATE = 60000;
+
+    function send(request) {
+        request.token = (typeof software_token !== "undefined") ? software_token : "";
+
+        return $.ajax({
+            contentType: "application/json",
+            url: "api.php",
+            data: JSON.stringify(request),
+            type: "POST",
+            dataType: "json"
+        });
+    }
+
+    function el(tag, className, text) {
+        var node = document.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+        if (text) {
+            node.textContent = text;
+        }
+
+        return node;
+    }
+
+    function icon(name) {
+        var node = el("i", "bi " + name);
+        node.setAttribute("aria-hidden", "true");
+
+        return node;
+    }
+
+    function picture(assistant, className) {
+        var img = el("img", className);
+        img.src = assistant.avatar || "";
+        img.alt = "";
+
+        return img;
+    }
+
+    // The lines in order, each id once.
+    function merge(lines, more) {
+        var seen = {};
+        var out = [];
+
+        lines.concat(more).forEach(function (line) {
+            if (!seen[line.id]) {
+                seen[line.id] = true;
+                out.push(line);
+            }
+        });
+
+        return out.sort(function (a, b) {
+            return a.id - b.id;
+        });
+    }
+
+    function mount(holder, data, opts) {
+        opts = opts || {};
+
+        var words = data.words || {};
+        var aboutBox = holder.querySelector(".pg-assistant-about");
+        var talkBox = holder.querySelector(".pg-assistant-talk");
+        var foot = holder.querySelector(".pg-assistant-foot");
+        var assistant = null;
+
+        (data.assistants || []).forEach(function (one) {
+            if (one.key === data.assistant) {
+                assistant = one;
+            }
+        });
+
+        talkBox.textContent = "";
+
+        // Nobody to ask: the sentence alone, no box.
+        if (!assistant) {
+            talkBox.appendChild(el("p", "pg-text-2 pg-assistant-none", words.none));
+            foot.hidden = true;
+            aboutBox.hidden = true;
+            return null;
+        }
+
+        var lines = data.lines || [];
+        var earlier = !!data.earlier;
+        var running = !!data.running;
+        var about = data.about || null;
+        var aboutOn = !!about;
+        // When the last line was asked, and the text kept for "Try again"
+        // with the server's sentence, if it gave one.
+        var askedAt = 0;
+        var failedText = "";
+        var failedSay = "";
+        var live = true;
+        var timer = 0;
+        var screen = opts.screen || "";
+        var viewLine = opts.view || "";
+
+        var log = el("div", "pg-assistant-log");
+        log.setAttribute("role", "log");
+        log.setAttribute("aria-live", "off");
+        var say = el("div", "visually-hidden");
+        say.setAttribute("aria-live", "polite");
+        talkBox.appendChild(log);
+        talkBox.appendChild(say);
+
+        // The about line: the tag, what the screen names, and a close
+        // button that takes it off the lines sent after.
+        function drawAbout() {
+            aboutBox.textContent = "";
+            aboutBox.hidden = !aboutOn;
+
+            if (!aboutOn) {
+                return;
+            }
+
+            var tag = el("span", "pg-assistant-about-tag");
+            tag.appendChild(icon(about.icon || "bi-tag"));
+            tag.appendChild(document.createTextNode(words.about));
+            var name = el("span", "pg-assistant-about-name", about.view ? viewLine : about.label);
+            var off = el("button", "pg-icon-button pg-icon-button-sm no-popover");
+            off.type = "button";
+            off.setAttribute("aria-label", words.remove);
+            off.title = words.remove;
+            off.appendChild(icon("bi-x-lg"));
+            off.addEventListener("click", function () {
+                aboutOn = false;
+                drawAbout();
+                field.focus();
+            });
+            aboutBox.appendChild(tag);
+            aboutBox.appendChild(name);
+            aboutBox.appendChild(off);
+        }
+
+        function line(item) {
+            var node = el("div", item.quiet ? "pg-text-meta pg-assistant-quiet" : (item.mine ? "pg-assistant-me" : "pg-assistant-answer"));
+            // The server's markup of the line (ws_render_body()).
+            node.innerHTML = item.html;
+            node.setAttribute("data-id", item.id);
+
+            return node;
+        }
+
+        function draw(keepPlace) {
+            var fromFoot = talkBox.scrollHeight - talkBox.scrollTop;
+            log.textContent = "";
+
+            if (earlier) {
+                var more = el("button", "pg-button pg-button-quiet pg-button-sm pg-assistant-earlier", words.earlier);
+                more.type = "button";
+                more.addEventListener("click", showEarlier);
+                log.appendChild(more);
+            }
+
+            if (!lines.length && !running && !failedText) {
+                var empty = el("div", "pg-assistant-empty");
+                empty.appendChild(picture(assistant, "pg-assistant-face pg-assistant-face-lg"));
+                empty.appendChild(el("p", "pg-title-status", words.empty));
+                empty.appendChild(el("p", "pg-text-2", words.empty_line));
+                log.appendChild(empty);
+            }
+
+            var day = "";
+            var place = "";
+
+            lines.forEach(function (item) {
+                if (item.day !== day) {
+                    day = item.day;
+                    place = "";
+                    log.appendChild(el("div", "pg-text-meta pg-assistant-day", item.day_label));
+                }
+                if (item.place && (item.place !== place)) {
+                    place = item.place;
+                    var where = el("div", "pg-text-meta pg-assistant-place");
+                    where.appendChild(el("span", "", item.place));
+                    log.appendChild(where);
+                }
+                log.appendChild(line(item));
+            });
+
+            if (running) {
+                var wait = el("p", "pg-text-meta pg-assistant-wait");
+                var late = askedAt && (Date.now() - askedAt > LATE);
+                if (!late) {
+                    var spin = el("span", "spinner-border spinner-border-sm");
+                    spin.setAttribute("aria-hidden", "true");
+                    wait.appendChild(spin);
+                }
+                wait.appendChild(el("span", "", late ? words.late : words.working));
+                log.appendChild(wait);
+            }
+
+            if (failedText) {
+                var failed = el("div", "pg-assistant-failed");
+                failed.setAttribute("role", "alert");
+                failed.appendChild(el("p", "pg-text-2", failedSay || words.failed));
+                var again = el("button", "pg-button pg-button-quiet pg-button-sm", words.again);
+                again.type = "button";
+                again.addEventListener("click", function () {
+                    var text = failedText;
+                    failedText = "";
+                    ask(text);
+                });
+                failed.appendChild(again);
+                log.appendChild(failed);
+            }
+
+            // The newest line stays in sight; earlier lines put above keep
+            // the one that was in sight where it was.
+            talkBox.scrollTop = keepPlace ? (talkBox.scrollHeight - fromFoot) : talkBox.scrollHeight;
+            drawBox();
+        }
+
+        // The writing box: the field, then the assistant's picture and name
+        // and the round Send, which is Stop while a request runs.
+        var form = el("form", "pg-assistant-box");
+        var label = el("label", "visually-hidden", words.field);
+        var field = el("textarea", "pg-assistant-field");
+        field.id = (opts.id || "pg_assistant") + "_field";
+        label.htmlFor = field.id;
+        field.rows = 2;
+        field.placeholder = words.field;
+        field.maxLength = data.max || 4000;
+        var row = el("div", "pg-assistant-box-row");
+        var who = el("span", "pg-assistant-who");
+        who.appendChild(picture(assistant, "pg-assistant-face"));
+        who.appendChild(el("span", "", assistant.name));
+        var ring = el("span", "pg-assistant-ring-slot");
+        var go = el("button", "pg-assistant-send no-popover");
+        go.type = "submit";
+        row.appendChild(who);
+        row.appendChild(ring);
+        row.appendChild(go);
+        form.appendChild(label);
+        form.appendChild(field);
+        form.appendChild(row);
+        var hint = el("p", "pg-text-meta pg-assistant-hint");
+        hint.appendChild(icon("bi-lock"));
+        hint.appendChild(el("span", "", words.hint));
+        foot.textContent = "";
+        foot.appendChild(form);
+        foot.appendChild(hint);
+        foot.hidden = false;
+
+        function drawBox() {
+            var stop = running;
+            go.textContent = "";
+            go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
+            go.classList.toggle("is-stop", stop);
+            go.setAttribute("aria-label", stop ? words.stop : words.send);
+            go.title = stop ? words.stop : words.send;
+        }
+
+        function later() {
+            if (timer) {
+                window.clearTimeout(timer);
+            }
+            timer = 0;
+
+            if (live && running) {
+                timer = window.setTimeout(read, (askedAt && (Date.now() - askedAt > LATE)) ? EVERY_LATE : EVERY);
+            }
+        }
+
+        function newest() {
+            return lines.length ? lines[lines.length - 1].id : 0;
+        }
+
+        // The lines after the newest drawn; an answer is said once.
+        function read() {
+            timer = 0;
+
+            if (!live) {
+                return;
+            }
+
+            // Pinegrap AI goes on a step at a time, carried on by a screen
+            // that waits for it.
+            if (assistant.key === "ai") {
+                send({action: "ws_ai_kick"});
+            }
+
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest()}).done(function (answer) {
+                var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                if (!got) {
+                    return;
+                }
+
+                var fresh = (got.lines || []).filter(function (item) {
+                    return !item.mine && (item.id > newest());
+                });
+
+                lines = merge(lines, got.lines || []);
+                running = !!got.running;
+
+                if (fresh.length) {
+                    say.textContent = fresh[fresh.length - 1].html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+                }
+                draw(false);
+            }).always(later);
+        }
+
+        function showEarlier() {
+            send({action: "assistant_talk_open", assistant: assistant.key, before_id: lines.length ? lines[0].id : 0}).done(function (answer) {
+                var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                if (got) {
+                    lines = merge(got.lines || [], lines);
+                    earlier = !!got.earlier;
+                    draw(true);
+                }
+            });
+        }
+
+        function ask(text) {
+            var request = {action: "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
+
+            // The record the about line names goes as the line's place; a
+            // list's or report's line, the server's words, after the text.
+            if (aboutOn && about.view && viewLine) {
+                request.body = text + " (" + viewLine + ")";
+            } else if (aboutOn && about.kind) {
+                request.place_kind = about.kind;
+                request.place_id = about.id;
+            }
+
+            running = true;
+            askedAt = Date.now();
+            go.disabled = true;
+            draw(false);
+
+            send(request).done(function (answer) {
+                var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                if (!sent || !sent.message_id) {
+                    running = false;
+                    failedText = text;
+                    failedSay = (answer && answer.message) || "";
+                    draw(false);
+                    return;
+                }
+
+                field.value = "";
+                if (sent.claude) {
+                    send({action: "ws_claude_kick"});
+                }
+                read();
+            }).fail(function () {
+                running = false;
+                failedText = text;
+                failedSay = "";
+                draw(false);
+            }).always(function () {
+                go.disabled = false;
+            });
+        }
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            if (running) {
+                send({action: "assistant_talk_stop", assistant: assistant.key}).always(read);
+                return;
+            }
+
+            var text = field.value.trim();
+
+            if (text) {
+                failedText = "";
+                ask(text);
+            }
+        });
+
+        // Enter sends; Shift+Enter starts a new line.
+        field.addEventListener("keydown", function (event) {
+            if ((event.key === "Enter") && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                if (!running) {
+                    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", {cancelable: true}));
+                }
+            }
+        });
+
+        drawAbout();
+        draw(false);
+        later();
+
+        return {
+            focus: function () {
+                field.focus();
+            },
+            pause: function () {
+                live = false;
+                if (timer) {
+                    window.clearTimeout(timer);
+                    timer = 0;
+                }
+            },
+            resume: function () {
+                live = true;
+                if (running) {
+                    read();
+                }
+            }
+        };
+    }
+
+    window.pgAssistantTalk = {mount: mount, send: send};
+})();

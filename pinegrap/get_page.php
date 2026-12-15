@@ -509,29 +509,18 @@ case 'membership':
 	// if user does not have edit rights to this folder, then we need to validate membership
 	if (check_edit_access($folder_id) == false)
 	{
-		// get user information so we can find contact for user
-		$query = "SELECT user_contact FROM user WHERE user_username = ?";
-		$result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
-		$row = mysqli_fetch_assoc($result);
-		$contact_id = $row['user_contact'];
-		// get contact information
-		$query = "SELECT member_id, expiration_date FROM contacts WHERE id = ?";
-		$result = db_q($query, array((string) $contact_id)) or output_error('Query failed');
-		$row = mysqli_fetch_assoc($result);
-		$member_id = $row['member_id'];
-		$expiration_date = $row['expiration_date'];
-		// if member id cannot be found and user has a user role, then output error
-		if (!$member_id)
+		// The signed-in account's own membership, as it was loaded by its
+		// user id (initialize_user()), the way get_file.php reads it. An
+		// account without a contact has no member id.
+		$membership_refusal = pg_membership_refusal(
+			defined('USER_MEMBER_ID') ? USER_MEMBER_ID : '',
+			defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE : '',
+			date('Y-m-d'));
+		if ($membership_refusal === 'member_id')
 		{
 			output_error(lang(array('string'=>'Access denied. The page that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.','vars'=>h(MEMBER_ID_LABEL))), 403);
 		}
-		// if expiration date is blank, then make expiration date high for lifetime membership
-		if (!$expiration_date || ($expiration_date == '0000-00-00'))
-		{
-			$expiration_date = '9999-99-99';
-		}
-		// if membership has expired and user has a user role, then output error
-		if ($expiration_date < date('Y-m-d'))
+		if ($membership_refusal === 'expired')
 		{
 			output_error(lang('Access denied. The page that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'), 403);
 		}

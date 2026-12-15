@@ -6072,6 +6072,313 @@ body.toolbar {
   }
 }
 
+/* ══ Assistant ════════════════════════════════════════════════════════════ */
+/* The panel's Assistant column (pg_assistant_panel_column(),
+   includes/fn/assistant_panel.php), drawn by pgAssistantTalk.mount()
+   (pg_assistant_talk.js): below the top bar at the screen's right edge,
+   the screen's full height, only its talk scrolls. A column at every
+   width, never a card or a drawer: square corners, no shadow, no gap to
+   the top bar or the screen's edges, one line on its left. From 1200 px
+   it is docked: the page narrows by its width and nothing lies over it.
+   From 768 px the same column stays on top of the page's right edge;
+   below that it covers the screen, with a back arrow in place of Close. */
+.pg-assistant {
+  --pg-assistant-w: clamp(18rem, 24vw, 22.5rem);
+  position: fixed;
+  top: var(--pg-navbar-h);
+  right: 0;
+  bottom: 0;
+  z-index: 1020;
+  display: flex;
+  flex-direction: column;
+  width: var(--pg-assistant-w);
+  min-height: 0;
+  border-left: 1px solid var(--pg-border-color);
+  background: linear-gradient(180deg, var(--pg-surface-1), var(--pg-surface-2));
+}
+.pg-assistant[hidden],
+.pg-assistant [hidden] {
+  display: none;
+}
+@media (min-width: 1200px) {
+  body.pg-assistant-open .software-content {
+    margin-right: clamp(18rem, 24vw, 22.5rem);
+  }
+}
+@media (max-width: 1199.98px) {
+  .pg-assistant {
+    --pg-assistant-w: 22.5rem;
+  }
+}
+@media (max-width: 767.98px) {
+  .pg-assistant {
+    top: 0;
+    z-index: 1040;
+    width: 100%;
+    border-left: 0;
+  }
+}
+.pg-assistant-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--pg-navbar-h);
+  padding: 0 8px 0 16px;
+  box-shadow: inset 0 -1px 0 var(--pg-border-color);
+}
+.pg-assistant-title {
+  margin: 0 auto 0 0;
+}
+.pg-assistant .pg-assistant-back {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .pg-assistant-head {
+    padding-left: 8px;
+  }
+  .pg-assistant .pg-assistant-back {
+    display: inline-flex;
+  }
+  .pg-assistant .pg-assistant-close {
+    display: none;
+  }
+}
+.pg-assistant-about {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px 0 16px;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+}
+.pg-assistant-about-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-about-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pg-fg-body);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-talk {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 16px 10px;
+}
+.pg-assistant-loading,
+.pg-assistant-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.pg-assistant-log {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100%;
+}
+.pg-assistant-earlier {
+  align-self: center;
+  margin: 6px 0;
+}
+.pg-assistant-day {
+  padding: 10px 0 4px;
+  color: var(--pg-fg-3);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  color: var(--pg-fg-3);
+}
+.pg-assistant-place::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--pg-border-color);
+}
+.pg-assistant-me,
+.pg-assistant-answer {
+  font-size: var(--pg-text-2);
+  line-height: var(--pg-leading);
+  overflow-wrap: anywhere;
+}
+.pg-assistant-me {
+  align-self: flex-end;
+  max-width: 86%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 14px 14px 4px 14px;
+  color: var(--pg-on-accent-fill);
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+}
+.pg-assistant-me a {
+  color: inherit;
+}
+.pg-assistant-answer {
+  margin-top: 10px;
+}
+.pg-assistant-me p,
+.pg-assistant-answer p {
+  margin: 0;
+}
+.pg-assistant-answer p + p,
+.pg-assistant-answer ul,
+.pg-assistant-answer ol {
+  margin-top: 6px;
+}
+.pg-assistant-answer pre {
+  overflow: auto;
+}
+.pg-assistant-quiet {
+  margin-top: 6px;
+  color: var(--pg-fg-3);
+}
+.pg-assistant-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pg-assistant-failed p,
+.pg-assistant-none {
+  margin: 0;
+  color: var(--pg-fg-2);
+}
+.pg-assistant-none {
+  padding: 16px 0;
+}
+.pg-assistant-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: auto 0;
+  padding: 0 18px;
+  text-align: center;
+}
+.pg-assistant-empty p {
+  margin: 0;
+}
+.pg-assistant-empty .pg-title-status {
+  margin-top: 8px;
+}
+.pg-assistant-empty .pg-text-2 {
+  color: var(--pg-fg-2);
+}
+.pg-assistant-face {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.pg-assistant-face-lg {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+/* The writing box: one rounded box, always in reach. */
+.pg-assistant-foot {
+  flex: none;
+  padding: 8px 12px 10px;
+}
+.pg-assistant-box {
+  padding: 10px 8px 8px 12px;
+  border: 1px solid var(--pg-field-line);
+  border-radius: 16px;
+  background: var(--pg-field-bg);
+  box-shadow: var(--pg-field-shadow);
+}
+.pg-assistant-box:focus-within {
+  border-color: var(--pg-accent);
+  box-shadow: var(--pg-field-shadow), 0 0 0 4px color-mix(in srgb, var(--pg-accent) 24%, transparent);
+}
+.pg-assistant-box .pg-assistant-field {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  max-height: 10rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  color: inherit;
+  background: transparent;
+  font-size: var(--pg-text-2);
+  line-height: var(--pg-leading);
+}
+.pg-assistant-box .pg-assistant-field:focus,
+.pg-assistant-box .pg-assistant-field:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+.pg-assistant-field::placeholder {
+  color: var(--pg-fg-3);
+}
+.pg-assistant-box-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.pg-assistant-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  margin-right: auto;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-send {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--pg-on-accent-fill);
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+}
+.pg-assistant-send.is-stop {
+  color: var(--pg-fg-body);
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color);
+}
+.pg-assistant-send:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 4px 0;
+  color: var(--pg-fg-3);
+}
+#header #ask_toggle[aria-pressed="true"] {
+  color: var(--pg-accent);
+  background: var(--pg-hover);
+}
+
 /* ══ Selected-row action bar ═══════════════════════════════════════════════
    The strip that appears under a list once rows are ticked, on 140 screens.
    Same mistake as the page action bar and worse here: a .btn-group welds its

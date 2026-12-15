@@ -33,7 +33,7 @@ function test_designer_ai_picture_tool_is_the_studios()
 
 	pg_assert_false(in_array('draw_picture', pg_design_ai_tool_names(), true), 'not one of every request\'s page tools');
 	pg_assert_true(in_array('draw_picture', $names(array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => '')), true), 'offered in the Studio');
-	pg_assert_false(in_array('draw_picture', $names(array('page_id' => 4, 'message_id' => 9, 'note_id' => 0, 'node_id' => '')), true), 'not from a channel');
+	pg_assert_false(in_array('draw_picture', $names(array('page_id' => 0, 'message_id' => 9, 'note_id' => 0, 'node_id' => '')), true), 'not from a channel');
 	pg_assert_false(in_array('draw_picture', $names(null), true), 'not without a request');
 }
 

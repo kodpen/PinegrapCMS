@@ -52,6 +52,8 @@
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
+- cryptography-strengthening-census.md: Plan cryptography-strengthening, census of 2026-12-15: the curve, key size, cipher and hash each part of the code uses (release keys, certificates, passkeys, Web Push, DKIM, sealed values)
+- cryptography-strengthening.md: Plan draft, not to be started (2026-12-15, the architect develops it): the December 2026 curve advisories; a certificate chain warning, passkey algorithms, sealed values, what only waits; CS1-CS4
 - dashboard-goals.md: Plan (owner 2026-12-15): the new dashboard's My goals card past three goals and two spans: more goals, a ring that follows the card's size, more to count, a goal's history; the steps
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
@@ -103,6 +105,7 @@
 - panel-ask-assistant.md: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen; steps PA1-PA6; PA6 not to be started: plan assistant-talk's AT13 closes it
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - prototype-speed.md: Plan (owner 2026-12-15): the Page Design Studio's Prototype view made fast on a design of many pages; measured first, then the cuts the figures point at; the steps
+- release-signing-keys.md: Plan draft, not to be started (2026-12-15, the architect develops it): release keys kp-2026a and kp-2026b are ECDSA P-256; the software's side of a stronger signature; draft steps RK1-RK3
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
