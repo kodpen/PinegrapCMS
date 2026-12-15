@@ -128,6 +128,15 @@ function pg_install_admin_problems($username, $email)
     return $problems;
 }
 
+// Whether an installation post came from the installation screen, which runs
+// it in a hidden frame and names its progress file with a progress id; a post
+// without one (the command line) is answered without the screen. Pure.
+function pg_install_posted_from_screen($post)
+{
+    return is_array($post) && isset($post['progress_id']) && is_string($post['progress_id'])
+        && (preg_match('/^[a-f0-9]{8,32}$/', $post['progress_id']) === 1);
+}
+
 // The longest site name, in characters: config.organization_name is
 // varchar(100), the narrower of the two columns the name is written to.
 function pg_install_site_name_max_length()

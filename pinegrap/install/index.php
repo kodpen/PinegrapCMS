@@ -7864,6 +7864,16 @@ function return_to_form()
 
 	}
 
+	// The screen posts the installation into its hidden frame with a progress id. A redirect
+	// there would load the installation screen in the frame, which the screen reads as a cut
+	// request ("Please check the server error log") while the reason, such as a config.php that
+	// cannot be written, is never shown. The answer is streamed instead, as below.
+	if (($install_streaming == false) && (headers_sent() == false) && (pg_install_posted_from_screen($_POST) == true)) {
+
+		start_install_stream();
+
+	}
+
 	// Once the installation is being streamed the page has already started, so we cannot redirect
 	// any more.  We show what went wrong instead and let the visitor go back themselves.  The
 	// errors the form collected are printed here, because the screen that started the

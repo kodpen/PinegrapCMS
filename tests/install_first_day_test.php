@@ -284,3 +284,18 @@ function test_install_admin_problems_installer_calls()
 	pg_assert_contains('pg_install_admin_problems(', $source, 'the server checks the administrator');
 	pg_assert_contains("'maxlength' => (string) pg_install_admin_max_length(),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the username field stops at the column');
 }
+
+function test_install_posted_from_screen()
+{
+	pg_assert_true(pg_install_posted_from_screen(array('progress_id' => '2e30b4b0ea2cb18a')), 'the screen names its progress file');
+	pg_assert_true(!pg_install_posted_from_screen(array()), 'the command line posts none');
+	pg_assert_true(!pg_install_posted_from_screen(array('progress_id' => '')));
+	pg_assert_true(!pg_install_posted_from_screen(array('progress_id' => '../x')));
+	pg_assert_true(!pg_install_posted_from_screen(array('progress_id' => array('2e30b4b0ea2cb18a'))));
+	pg_assert_true(!pg_install_posted_from_screen(null));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$back = strpos($source, 'function return_to_form()');
+
+	pg_assert_true(($back !== false) && (strpos($source, 'pg_install_posted_from_screen($_POST)', $back) !== false), 'a refused post from the screen is answered in its frame, not redirected');
+}
