@@ -188,3 +188,17 @@ function test_workspace_agent_wake_channels_open_only()
 	pg_assert_contains('ws_agent_wake_channels_from(', workspace_agent_wake_test_source('ws_agent_wake_request'), 'the wake counts the open channels');
 	pg_assert_contains('ws_agent_wake_channels_from(', workspace_agent_wake_test_source('ws_agent_brief'), 'the brief lists the same channels');
 }
+
+function test_workspace_agent_brief_wake_names_its_own_channel()
+{
+	// Added to #alpha after the wake was made in #ops: the answer still goes
+	// into #ops, the request's channel.
+	$channels = array(array('id' => 5, 'name' => 'alpha'), array('id' => 4, 'name' => 'ops'));
+	$text = implode("\n", ws_agent_brief_wake_lines(array('kind' => 'every'), $channels, 4));
+	pg_assert_contains('Your answer goes into your channel #ops (id 4).', $text);
+
+	// Its channel no longer listed: named by its id, no other channel's name.
+	$gone = implode("\n", ws_agent_brief_wake_lines(array('kind' => 'every'), array($channels[0]), 4));
+	pg_assert_contains('Your answer goes into your channel (id 4).', $gone);
+	pg_assert_true(strpos($gone, '#alpha') === false, 'another channel is not named as the answer\'s');
+}

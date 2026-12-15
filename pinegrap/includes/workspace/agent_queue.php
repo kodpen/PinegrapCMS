@@ -1074,11 +1074,13 @@ function ws_agent_brief_wake_lines($wake, $channels, $channel_id)
     $names = array();
 
     foreach ((array) $channels as $channel) {
-        $names[] = '#' . trim(str_replace(array("\r", "\n"), ' ', (string) $channel['name'])) . ' (id ' . (int) $channel['id'] . ')';
+        $names[(int) $channel['id']] = '#' . trim(str_replace(array("\r", "\n"), ' ', (string) $channel['name'])) . ' (id ' . (int) $channel['id'] . ')';
     }
 
+    // The request's own channel, which the answer goes into, by its id:
+    // the agent may have been added to another since the wake was made.
     if ((int) $channel_id > 0) {
-        $lines[] = 'Your answer goes into your channel ' . ($names ? $names[0] : '(id ' . (int) $channel_id . ')') . '.';
+        $lines[] = 'Your answer goes into your channel ' . ($names[(int) $channel_id] ?? '(id ' . (int) $channel_id . ')') . '.';
     } elseif ($names) {
         $lines[] = 'Your channels: ' . implode(', ', $names) . '. Write where you need with workspace.messages.create, then close this request with no_answer.';
     } else {
