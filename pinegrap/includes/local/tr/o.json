@@ -854,6 +854,7 @@
     "One or More Custom Classes for the Menu Item. Separate classes with a space": "Menü Öğesi için Bir veya Daha Fazla Özel Sınıf. Sınıfları boşluk ile ayırınız",
     "One or More Custom Classes for the Menu. Separate classes with a space": "Menü için Bir veya Daha Fazla Özel Sınıf. Sınıfları boşluk ile ayırınız",
     "One or more addresses, separated by commas.": "Bir ya da daha çok adres, virgülle ayrılır.",
+    "One or more allowed IP addresses were not added because they were invalid.": "Bir veya daha fazla izinli IP adresi geçersiz oldukları için eklenmedi.",
     "One or more banned IP addresses were not added because they were invalid.": "Bir veya daha fazla yasaklı IP adresi geçersiz oldukları için eklenmedi.",
     "One or two lines for the cards of the lists.": "Listelerin kartları için bir iki satır.",
     "One or two lines for the careers page.": "Kariyer sayfası için bir iki satır.",
