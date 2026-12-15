@@ -7,7 +7,7 @@ description: What email() gained for Workspace mail (G3a #2846, #8646): cc and b
 - `cc`: an address or a list, as `bcc` (#8646), in the failure log too.
 - `headers`: only Message-ID, In-Reply-To, References, each `<id@host>` tokens (`pg_mail_thread_headers()`; anything else dropped).
 - `smtp`: host, port, user, `secret` sealed with `pg_connect_seal()` (a queued row never holds the password), `box` (the box's id, where a certificate repair stores the port); before the message's own `connection` and anything of the site; 15 s timeout; an unreadable secret is a permanent failure.
-- Port 465 is implicit TLS (SMTPS), any other port STARTTLS when offered. A port whose certificate fails while the other verifies (Natro's mail.kurumsaleposta.com: an expired `*.natrohost.com` on 587, the right one on 465) is repaired by the site and stored in the box (`platform/smtp-certificate-repair.md`). Changing only the port in the box form keeps the password.
+- Port 465 is implicit TLS (SMTPS), any other port STARTTLS when offered. A port whose certificate fails while the other verifies (Natro's mail.kurumsaleposta.com: an expired `*.natrohost.com` on 587, the right one on 465) is repaired by the site and stored in the box (`platform/smtp-certificate-repair.md`); so is a port that does not answer (`platform/smtp-port-repair.md`). Changing only the port in the box form keeps the password.
 
 ## What does a message with neither leave through?
 - Type `workspace` with no `smtp` and no `connection` (an answer through the site) leaves as system e-mail does (`pg_mail_message_route()`, `core/mail-route-other-types.md`). Before #15562 it fell to PHP `mail()`.
