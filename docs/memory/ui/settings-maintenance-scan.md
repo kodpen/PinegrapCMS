@@ -9,13 +9,13 @@ module: maintenance_scan
 - Binding rule: `plans/maintenance-scan-problem-rule.md`; decisions `workflow/decisions-made-product-228.md`, `-229.md`.
 
 ## What is a problem line?
-- Only a check in `fail` or `warn` (`pg_maintenance_scan_from_checks()`), Clean Up while a retired release place of `pg_clean_up_file_list()` is on the disk (`data/temp` is left out), and an open `security_finding` row. A healthy or not-applicable check, a tool with nothing wrong, a quarantined, ignored or gone finding give no line.
+- Only a check in `fail` or `warn` (`pg_maintenance_scan_from_checks()`), Clean Up while a retired release place of `pg_clean_up_file_list()` is on the disk (`data/temp` and a PHP `error_log` are left out), and an open `security_finding` row. A healthy or n/a check, a tool with nothing wrong, a quarantined, ignored or gone finding give no line.
 - A check and the tool that repairs it are one line (the check's words, the tool's fix). More than three open findings of one kind (`PG_MAINTENANCE_SCAN_GROUP_OVER`) are one line `security:<kind>` with `count` and `items` (finding id, place).
 - Fields: `pg_maintenance_scan_line()`; `id` is `check:<key>`, `tool:clean_up` or `security:<kind>[:<place>]`.
 - Severity: a failed check high, a warned check warning; a finding by its own severity, low as warning. Order: worst first, then oldest, then id.
 
 ## Which fix kind does each key get?
-- `pg_maintenance_scan_fix_map()`, keyed check / tool / security. The test fails for a check title of `get_system_status_checks()` (read from its `$makeIcon()` tokens), a key of `pg_maintenance_tools_list()` or a finding kind with no entry.
+- `pg_maintenance_scan_fix_map()`, keyed check / tool / security. The test fails for a check title of `get_system_status_checks()` (its `$makeIcon()` tokens), a key of `pg_maintenance_tools_list()` or a finding kind with no entry.
 - `safe`: Web Server Rules (`server_config_repair`, administrator), Write Permissions (`write_permissions_repair`, administrator), CA Certificate Bundle (`ca_bundle_update`, administrator), Database Health (`database_deep_check`, manager). Safe only while the tool list offers its button (read with role 0); else `none`.
 - `asks`: Clean Up (`clean_up`, manager); Visitor Records (`…-ways.md`); every finding kind, manager and above: `quarantine` when `pg_security_quarantinable()`, `turn_off` for `system_info_public`, else `ignore` (so `file_server_config` is Ignore only).
 - `none`: every other check; `where`: the check's `href`, a sentence. Tools that are never a line (kind ''): `database_deep_check`, `purge_cache`, `ca_bundle_update`, `storage`, `push`.

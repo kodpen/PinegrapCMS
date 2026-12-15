@@ -7,11 +7,11 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - Failures and the sales watch, told on the panel bell (`ops-alerts-bell.md`), by e-mail and as device banner. Catalogue `pg_ops_alert_codes()` (label, type, panel url, `direct`, `holds`); one sender `pg_ops_alert($code, $detail)`. #542, #543.
 
 ## Where is an alert stored?
-- A `notifications` row, `action = 'ops'`, `order_total` = code, `title` = detail (or the code). No table (owner approval 2026-10-19). `pg_notification_display()` words it; `pg_ops_alert_recent()` feeds the System Status chip "Alerts" (not scored; rows: `ops-alerts-status-chip.md`).
+- A `notifications` row, `action = 'ops'`, `order_total` = code, `title` = detail (or the code). No table (owner approval 2026-10-19). `pg_ops_alert_recent()` feeds the System Status chip "Alerts" (`ops-alerts-status-chip.md`).
 - `data/temp/ops_alerts_state.json`: send times, last pass, certificate reading (a cache).
 
 ## When is an alert sent again?
-- Once per code per 24 h: the later of the newest bell row and the state file; claimed in the state file under `flock()` first. With a subject (`pg_ops_alert($code, $detail, $subject)`, sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); with no file, the code's newest bell row (`pg_ops_alert_reads_bell()`, #11358).
+- Once per code per 24 h, or the code's `window` (`pg_ops_alert_window()`; `maintenance_scan` 23 h): the later of the newest bell row and the state file; claimed in the state file under `flock()`. With a subject (sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); no file: the code's newest bell row (`pg_ops_alert_reads_bell()`, #11358).
 - `security_finding` (#15418) and `maintenance_scan` (its job's, `ui/settings-maintenance-scan-schedule.md`) tell only what is new; this rule delays it.
 
 ## Which channels and settings?
