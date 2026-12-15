@@ -28974,24 +28974,44 @@
         var resizing = false;
         var dragRight = 0;
         var dragWidth = 0;
+        var dragMax = 0;
+        var dragX = null;
+        var dragFrame = 0;
 
-        function clampWidth(px) {
-            var max = Math.max(THREAD_MIN, main.root.clientWidth - CENTER_MIN);
+        // A drag measures the Workspace once, when it starts: reading its
+        // width on every move would lay the page out again before each one.
+        function clampWidth(px, max) {
+            max = max || Math.max(THREAD_MIN, main.root.clientWidth - CENTER_MIN);
 
             return Math.min(max, Math.max(THREAD_MIN, Math.round(px)));
         }
 
-        // The width given, as far as it fits; 0 when nothing was set.
-        function applyWidth(px) {
+        // The width given, as far as it fits; 0 when nothing was set. The
+        // same width again is not written: the columns stay as they are.
+        function applyWidth(px, max) {
             if (phone && phone.matches) {
                 return 0;
             }
 
-            var width = clampWidth(px);
+            var width = clampWidth(px, max);
+            var value = width + 'px';
 
-            main.root.style.setProperty('--ws-thread-w', width + 'px');
+            if (main.root.style.getPropertyValue('--ws-thread-w') !== value) {
+                main.root.style.setProperty('--ws-thread-w', value);
+            }
 
             return width;
+        }
+
+        // The moves of one frame make one write, the last one: the browser
+        // lays the two columns out once a frame, not once a move.
+        function dragApply() {
+            dragFrame = 0;
+
+            if (resizing && (dragX !== null)) {
+                dragWidth = applyWidth(dragRight - dragX, dragMax);
+                dragX = null;
+            }
         }
 
         function storedWidth() {
@@ -29024,6 +29044,12 @@
                 return;
             }
 
+            if (dragFrame) {
+                window.cancelAnimationFrame(dragFrame);
+            }
+
+            // Where the pointer was let go is where the edge stays.
+            dragApply();
             resizing = false;
             main.root.classList.remove('ws-thread-resizing');
 
@@ -29046,14 +29072,20 @@
             event.preventDefault();
             resizing = true;
             dragRight = panel.getBoundingClientRect().right;
+            dragMax = Math.max(THREAD_MIN, main.root.clientWidth - CENTER_MIN);
             dragWidth = 0;
+            dragX = null;
             resizer.setPointerCapture(event.pointerId);
             main.root.classList.add('ws-thread-resizing');
         });
 
         resizer.addEventListener('pointermove', function (event) {
             if (resizing) {
-                dragWidth = applyWidth(dragRight - event.clientX);
+                dragX = event.clientX;
+
+                if (!dragFrame) {
+                    dragFrame = window.requestAnimationFrame(dragApply);
+                }
             }
         });
 
