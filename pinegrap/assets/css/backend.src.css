@@ -14353,6 +14353,13 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-thread-panel {
   display: none;
 }
+/* The panel's width (workspace.js) is read by .ws-app alone. Not inherited,
+   a new width while the edge is dragged leaves the style of every message
+   under it as it was: only the two columns are laid out again. */
+@property --ws-thread-w {
+  syntax: '*';
+  inherits: false;
+}
 .ws-app.ws-thread-open {
   grid-template-columns: minmax(0, 1fr) var(--ws-thread-w, minmax(20rem, 26rem));
 }
@@ -14398,6 +14405,15 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-app.ws-thread-resizing iframe {
   pointer-events: none;
+}
+/* While the edge is dragged only the messages in sight are laid out at each
+   new width; the others keep the height they last had (auto), so neither
+   list moves and the newest line stays at the bottom. */
+.ws-pane-messages > .ws-msg {
+  contain-intrinsic-size: auto 3rem;
+}
+.ws-app.ws-thread-resizing .ws-pane-messages > .ws-msg {
+  content-visibility: auto;
 }
 .ws-send-group .pg-button {
   white-space: nowrap;
