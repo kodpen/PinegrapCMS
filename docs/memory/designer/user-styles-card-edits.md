@@ -10,6 +10,7 @@ description: How the Styles panel's User Styles cards read and edit the User Sty
 - Every handler re-parses the current text and calls one writer (`setSelector`, `removeRule`, `setDecl`, `removeDecl`, `addDecl`): only that rule's or declaration's characters change; the rest stays byte for byte. `_writeUserStylesText()` takes one `saveState()` first.
 - Before, the list was serialised back as the whole text: comments, `@font-face` and `@keyframes` were dropped, and a rule inside `@media` lost its wrapper and applied at every width (design templates ship such rules). Fixed in PR #1721.
 - A one-line rule stays on one line when a declaration is added (a missing `;` is added); a new line takes the last declaration's indent; a removed declaration or rule takes its line when nothing else is on it.
+- `addDecl()` replaces only a body of white space (the Create starter). A body holding only a comment keeps it: the declaration goes after the comment. Before, the comment was dropped with the body (bug hunt, PR #15643).
 
 ## Is Create undoable?
 - Yes: `_stylesCreateRule()` writes `PgUserStyles.appendRule()` through `_writeUserStylesText()`, one undo step. Before, it wrote without `saveState()`.
