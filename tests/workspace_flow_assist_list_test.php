@@ -469,4 +469,5 @@ function test_workspace_flow_assist_list_turn()
 	pg_assert_contains("'record_type' => \$type, 'action' => 'other'", workspace_flow_assist_list_test_source('ws_assist_tool_run'), 'another record is not proposed for');
 	pg_assert_contains("\$verdict = 'time';", workspace_flow_assist_list_test_source('ws_assist_recheck'));
 	pg_assert_contains('SUM(tokens_in)', workspace_flow_assist_list_test_source('ws_assist_job_settle'), 'every request\'s tokens');
+	pg_assert_contains('SUM(tokens_cached)', workspace_flow_assist_list_test_source('ws_assist_job_settle'), 'the cached tokens once the column exists');
 }
