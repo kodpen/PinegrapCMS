@@ -67,6 +67,33 @@ function ws_poll_person_asked($poll, $viewer_id, $message_app_id)
 }
 
 /**
+ * What the poll's box offers its reader: Close the poll, Edit, Take back and
+ * Ask again. None in an earlier version of a cleared conversation, which is
+ * kept as it was: each would be refused (ws_poll_asker_check() and the
+ * actions' gate), as the vote is. Pure.
+ *
+ * @param array $state closed, withdrawn, in_past, agent_question,
+ *                     own_question (ws_poll_person_asked()), can_post (in the
+ *                     poll's channel), again_ready (ws_poll_again_ready()),
+ *                     closer (ws_can_close_poll())
+ * @return array can_close, can_edit, can_withdraw, can_ask_again
+ */
+function ws_poll_asker_rights($state)
+{
+    $kept = !empty($state['in_past']);
+    $open = !$kept && empty($state['closed']) && empty($state['withdrawn']);
+    $asker = !$kept && !empty($state['own_question']) && !empty($state['can_post']);
+    $again = $asker && !empty($state['again_ready']);
+
+    return array(
+        'can_close'     => $open && empty($state['agent_question']) && !empty($state['closer']),
+        'can_edit'      => $open && $asker,
+        'can_withdraw'  => $open && $again,
+        'can_ask_again' => $again,
+    );
+}
+
+/**
  * Was the poll taken back? Pure.
  *
  * @param array $poll ws_polls row
