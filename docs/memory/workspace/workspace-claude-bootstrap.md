@@ -15,7 +15,7 @@ description: Claude's routine reads its instructions and each request's briefing
 - Types `WorkspaceClaudeInstructions`, `WorkspaceClaudeBrief`: `ws_openapi_objects()` (includes/workspace/api.php).
 
 ## What is the shared briefing?
-- `ws_ai_briefing($row, $asker, $agent)` (includes/workspace/ai.php): head (`ws_ai_briefing_head()`: who it is, now, who asked), then the note, task, channel, discussion, people, reply-to and request in data blocks, then `ws_ai_briefing_text()`: "Answer in …" and the assistant rules last.
+- `ws_ai_briefing($row, $asker, $agent)` (includes/workspace/ai.php): head (`ws_ai_briefing_head()`: who it is, who asked; the moment is in the head only where no part tells it), then the parts in data blocks in the order of `ai-request-stable-start.md`, then `ws_ai_briefing_text()`: "Answer in …" and the assistant rules last.
 - `ws_ai_start()` takes its `parts` as Pinegrap AI's first message; `ws_ai_system_prompt()` takes its head. Claude takes `text`.
 - `$agent` 'claude' switches the channel check to `ws_claude_channel_allowed()`, the name in the head and errors, the "left out" line of `ws_ai_channel_context()` (the context endpoint instead of read_channel), and adds the Page Design Studio case through `pg_design_ai_brief()`.
 
