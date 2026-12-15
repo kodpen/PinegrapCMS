@@ -4,7 +4,7 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 ---
 
 ## What writes no row?
-- Question not shown: social sign-up (0), contacts created with DEFAULT 1 (forms, profile, `pg_contact_quick_save()`, affiliate), retrieve-order resets, a checkout that hid the box, a widget without the control. POS sales are staff writes.
+- Question not shown: provider sign-up, a checkout that hid the box, a widget without the control (an existing contact keeps its `opt_in`, a new one starts 0: `opt-in-not-asked.md`); contacts created with DEFAULT 1 (forms, profile, `pg_contact_quick_save()`, affiliate), retrieve-order resets. POS sales are staff writes.
 - A checkout while staff are ghosting: the order's contact (or a new one) takes the staff member's answer, and the log adds no row, so it can differ from `contacts.opt_in`. Nothing in the tree sets `$_SESSION['software']['ghost']` today.
 - A signed-in buyer whose card is not updated: the contact keeps its old `opt_in`, so the log does too.
 
@@ -20,7 +20,6 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 
 ## Open for the owner?
 - Boxes start ticked (registration, membership, widgets; checkout from `orders.opt_in` DEFAULT 1): untick?
-- A designed express order without the box sets `opt_in = 0` on each order and on each contact it updates; social sign-up writes 0 unasked.
 - A signed-in buyer whose card is not updated (every member on a designed express order without an `update_contact` control, the default tree included) keeps the old `contacts.opt_in`, so a refusal there is neither stored nor logged: write an asked answer to the contact anyway?
 - DEFAULT-1 contacts have no row: step 5 must not push them to İYS as consent.
 

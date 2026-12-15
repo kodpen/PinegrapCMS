@@ -1,0 +1,31 @@
+---
+name: opt-in-not-asked
+description: What a sign-up or checkout writes to contacts.opt_in when the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in())
+module: privacy
+---
+
+## What is written to contacts.opt_in when the e-mail box was not asked?
+- An existing contact: nothing; it keeps the value it holds. A contact made by that sign-up or checkout: `0`, written by the code, never the column's default 1.
+- No consent_log row, as before: nothing was answered.
+- Where the box was asked, the answer is written as before ('1' only for a 1).
+- Owner (2026-12-15): decisions list, product part 239.
+
+## Which function decides, and who calls it?
+- `pg_consent_contact_opt_in($asked, $new_contact, $answer)` in `includes/fn/privacy.php`, pure: '1', '0', or null (write nothing).
+- `pg_member_register()`: the new contact's INSERT takes it with `$opts['opt_in_asked']`; the other contacts with the same address are updated only when it is not null.
+- `pg_member_activate()`: the matched member contact and the same-address contacts take `opt_in` only when it is not null.
+- `pg_signin_create_member()` (provider sign-up, `includes/fn/signin.php`): the new contact takes `pg_consent_contact_opt_in(false, true, 0)`; no other contact is written.
+- Checkout: billing_information.php, express_order.php (update-cart post), submit_order.php (express block) build `$sql_opt_in` from it, asked when the post carries `opt_in_displayed === 'true'`; the new contact is `$new_contact_id` / `$contact_made_here`.
+
+## What stays as it was?
+- `orders.opt_in` still follows the old rule (no box with 'false' is 1, a designed order without the box is 0).
+- The legacy entrance screens count every post as asked; a custom layout that leaves the box out still counts as asked (`consent-log-writer-gaps.md`).
+- A signed-in buyer whose card is not updated: the contact is not written at all, also a contact made there (column default), still open.
+
+## Why?
+- Before, a member sign-up on a registration widget without the box wrote 0 to every contact with that address, so a newsletter subscriber who signed up there was unsubscribed without a log row; a designed express order without the box did the same to the contact it updated.
+
+## Tests?
+- `tests/opt_in_not_asked_test.php` (the rule, and that each path above uses it); `tests/checkout_opt_in_consent_test.php` (the log call after the UPDATE).
+
+Related: docs/memory/core/consent-log-writer-gaps.md, docs/memory/core/consent-log-checkout-writer.md

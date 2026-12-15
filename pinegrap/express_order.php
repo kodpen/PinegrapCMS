@@ -1070,6 +1070,11 @@ if ($order_submitted == false) {
                            "tax_office = '" . e(trim((string) $liveform->get_field_value('tax_office'))) . "', ";
             }
             
+            // The box's answer where the screen drew it; without the box a contact
+            // made above starts at 0 and one found keeps its own opt_in.
+            $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
+            $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "', ") : '';
+
             // a contact made above is traced once it is filled in, as a create
             $audit_before = empty($new_contact_id) ? pg_audit_fetch('contacts', (int) $contact_id) : array();
             $query = "UPDATE contacts " .
@@ -1089,7 +1094,7 @@ if ($order_submitted == false) {
                          $sql_tax .
                          "email_address = '" . escape($liveform->get_field_value('billing_email_address')) . "', " .
                          "lead_source = '" . escape($liveform->get_field_value('referral_source')) . "', " .
-                         "opt_in = '$opt_in', " .
+                         $sql_opt_in .
                          "user = '$user_id', " .
                          "timestamp = UNIX_TIMESTAMP() " .
                      "WHERE id = '" . $contact_id . "'";

@@ -564,13 +564,37 @@ function pg_consent_log_resubscribes(array $change)
 }
 
 /**
+ * The contacts.opt_in a sign-up or a checkout writes, or null when it writes
+ * none. Pure. Where the e-mail box was asked the answer is written ('1' only
+ * for a 1). Where it was not (a registration or membership widget without
+ * the box, a provider sign-up, a checkout that did not draw it), an existing
+ * contact keeps the value it holds, and a contact made there starts at '0':
+ * nobody is subscribed without having been asked, and the column's default
+ * of 1 is never relied on.
+ *
+ * @param bool  $asked        the screen that posted drew the e-mail box
+ * @param bool  $new_contact  the contact is made by this sign-up or checkout
+ * @param mixed $answer       the box's value, 1 or '1' when ticked
+ * @return string|null  '1', '0', or null to leave the contact's opt_in alone
+ */
+function pg_consent_contact_opt_in($asked, $new_contact, $answer)
+{
+    if ($asked) {
+        return (is_scalar($answer) && ((string) (int) $answer === '1')) ? '1' : '0';
+    }
+
+    return $new_contact ? '0' : null;
+}
+
+/**
  * The e-mail marketing answer a checkout records when it writes the box's
  * value to the contact, or array() when that value is not the buyer's own
  * answer. Pure. The system screens and the shipped layouts post
  * opt_in_displayed 'true' when they draw the box and 'false' when the
  * contact was opted in already; a designed express order posts 'true' only
  * while its tree draws the box, and nothing without it. Without 'true' the
- * contact still gets a value, but not one the buyer chose. A custom billing
+ * contact is not written, or starts at 0 when the checkout made it
+ * (pg_consent_contact_opt_in()). A custom billing
  * information or express order layout edited to leave the box out still
  * posts 'true', because the server prints the marker from the contact, not
  * from the layout: its post looks like an unticked box, so its 0 is
