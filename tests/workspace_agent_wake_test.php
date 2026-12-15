@@ -120,6 +120,8 @@ function test_workspace_agent_wake_waiting_where()
 	pg_assert_contains('message_id = 0', $where, 'only a schedule\'s wake holds the next one');
 	pg_assert_contains("status IN ('queued', 'sent')", $where, 'a claimed wake does not');
 	pg_assert_contains('task_id = 0', $where, 'a task handed to the agent and waiting holds no wake');
+	pg_assert_contains("ai_state LIKE '{\"wake\":%'", $where, 'only a wake holds the next one: a flow job\'s request waiting for the agent does not');
+	pg_assert_same(0, strpos(ws_agent_wake_state('every', 'n', 1), '{"wake":'), 'the state a wake carries starts as the condition reads it');
 }
 
 function test_workspace_agent_brief_parts()
