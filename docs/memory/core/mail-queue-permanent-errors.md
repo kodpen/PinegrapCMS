@@ -9,6 +9,7 @@ description: Mail queue gives a message up on its first attempt when the failure
 - An internationalised address PHPMailer queues and validates later in `send()` is not marked permanent (retried as before).
 - `pg_mail_last_error_permanent()` carries the flag next to `pg_mail_last_error()`, reset by every `email()` call and set last in the `catch`.
 - PHP `mail()` failing with no SMTP server set is permanent too, without the sender notice (`mail-transport-failure.md`).
+- A connected account's size refusal or HTTP 413 is permanent too (`mail-queue-sending-hunt.md`).
 - A whitespace-only body was sent before; it now fails with "The message has no content." (PHPMailer refused only a truly empty one, `empty_message`).
 
 ## What does the queue do with it?
@@ -25,7 +26,7 @@ description: Mail queue gives a message up on its first attempt when the failure
 - `pg_notification_visible()`: role < 3 (manager and above, as `mail_queue.php`). `pg_notification_display()` reads the subject from `mail_outbox` while the row is kept (failed rows: 30 days) and links `mail_queue.php`. Bell only: no e-mail, no device banner.
 
 ## How does it relate to the ops alert "E-mails are not being sent"?
-- Different questions, no double row for one event. `mail_failed` = this message is lost (each once, at give-up). Ops `mail_failures` (`docs/memory/platform/ops-alerts.md`) = delivery is failing in volume: 10+ rows of the last day with attempts > 0 (retrying or failed), at most once a day, also by e-mail and push. A single permanent failure never reaches the ops threshold; an SMTP outage raises the ops alert during the retries and the per-message rows only when messages run out of attempts.
+- Different questions. `mail_failed` = this message is lost (each once, at give-up). Ops `mail_failures` (`docs/memory/platform/ops-alerts.md`) = delivery is failing in volume: 10+ rows of the last day with attempts > 0 (retrying or failed), at most once a day, also by e-mail and push. An SMTP outage raises the ops alert during the retries, the per-message rows only when messages run out of attempts.
 
 ## How was it verified?
 - `tests/mail_queue_test.php` (classification, give-up decision, permanent reading, notices and the summary row). No running instance: the queue run, the bell row and the screen badge were not exercised against a database.
