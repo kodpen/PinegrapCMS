@@ -548,7 +548,8 @@ function pg_problem_report_blocked($mode, $allowed, array $state, $now, $daily)
  *                       (function ($method, $url, $options), pg_curl_run()'s
  *                       answer, else pg_curl_run())
  * @return array result (sent, refused, waiting, failed, or the reason of
- *               pg_problem_report_blocked(), or empty, no_address), state
+ *               pg_problem_report_blocked(), or empty, no_address, no_state
+ *               when the state file cannot be written), state
  */
 function pg_problem_report_send($daily, array $context = array())
 {
@@ -559,10 +560,14 @@ function pg_problem_report_send($daily, array $context = array())
     $state = pg_problem_report_state_read($path);
 
     // A site switched on without the card (a hand-written settings text) has no id
-    // for its choice yet.
+    // for its choice yet. An id that cannot be kept is not sent: the next send
+    // would make another.
     if (($mode !== 0) && (($state['install_id'] === '') || ($state['id_mode'] !== $mode))) {
         $state = pg_problem_report_state_for_mode($state, $mode, bin2hex(random_bytes(16)));
-        pg_problem_report_state_write($state, $path);
+
+        if (!pg_problem_report_state_write($state, $path)) {
+            return array('result' => 'no_state', 'state' => $state);
+        }
     }
 
     $blocked = pg_problem_report_blocked($mode, $allowed, $state, $now, $daily);
@@ -580,9 +585,14 @@ function pg_problem_report_send($daily, array $context = array())
     $report = pg_problem_report_fit(isset($context['report']) ? (array) $context['report'] : pg_problem_report_build($now));
 
     // The next try is written before the call, so a second run of the
-    // general job in the same minute finds the day taken.
+    // general job in the same minute finds the day taken. A state file that
+    // cannot be written would keep no day at all: every tick of the general
+    // job would send again, so nothing is sent.
     $state['next_try'] = $now + PG_PROBLEM_REPORT_DAY;
-    pg_problem_report_state_write($state, $path);
+
+    if (!pg_problem_report_state_write($state, $path)) {
+        return array('result' => 'no_state', 'state' => $state);
+    }
 
     if ($report === null) {
         return array('result' => 'empty', 'state' => $state);
@@ -670,6 +680,7 @@ function pg_problem_report_send_message($result)
         'hosted'     => array('error', lang('A problem report is not sent from this site.'), lang('Off')),
         'empty'      => array('error', lang('The report could not be made small enough to send.'), lang('Failed')),
         'no_address' => array('error', lang('There is no Kodpen API address.'), lang('Failed')),
+        'no_state'   => array('error', lang('Nothing was sent: data/problem_report.json cannot be written.'), lang('Failed')),
     );
 
     $message = isset($messages[$result]) ? $messages[$result] : array('error', lang('The report did not get through; it is tried again tomorrow.'), lang('Failed'));
