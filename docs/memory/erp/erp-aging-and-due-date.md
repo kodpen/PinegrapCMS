@@ -14,6 +14,7 @@ description: Single source for ERP due dates and aging (includes/erp/aging.php):
 
 ## Why is an invoice that reads paid still in today's aging?
 - A settlement dated after the as-of date (a cheque receipt keeps its own date, `erp-till-future-date.md`) already counts in `paid_total` and `status`, but not in the as-of sums. `erp_aging_where_sql()` narrows a today-or-later scan to open status OR a settlement dated after the as-of date; a past date is not narrowed. Before this, such an invoice vanished from today's aging. Test: `tests/erp_aging_future_settlement_test.php`.
+- A return dated after the as-of date (the return form takes any date from the invoice's on) counts in `status` the same way, so the scan also keeps an invoice with a non-cancelled return dated after the as-of date. Before this, an invoice part-paid and covered by a later-dated return left today's aging, the dashboard cards and the cash forecast while still owed.
 
 ## How is the due date defaulted? (4.53)
 - Sources: `erp_accounts.payment_days` and `config.erp_default_due_days` / `ERP_DEFAULT_DUE_DAYS`.
