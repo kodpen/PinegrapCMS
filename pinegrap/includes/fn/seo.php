@@ -1792,9 +1792,10 @@ function pg_blogposting_author_name_for($stored, $contact_name, $field_value)
 
 /**
  * The author node of a BlogPosting: a Person for a name; the site as an
- * Organization, with its address when known, for none (an anonymous
- * submission still has a responsible publisher, and Google recommends the
- * property); null when the site has no title either.
+ * Organization, with its address and the home page's Organization @id
+ * (pg_organization_jsonld_id()) when the address is known, for none (an
+ * anonymous submission still has a responsible publisher, and Google
+ * recommends the property); null when the site has no title either.
  *
  * @param string $name       The author's name, may be blank
  * @param string $site_name  The site's title (TITLE)
@@ -1815,11 +1816,53 @@ function pg_blogposting_author_node($name, $site_name, $site_url)
         return null;
     }
 
-    $node = array('@type' => 'Organization', 'name' => $site_name);
+    $node = array('@type' => 'Organization');
+    $id = pg_organization_jsonld_id($site_url);
+
+    if ($id !== '') {
+        $node['@id'] = $id;
+    }
+
+    $node['name'] = $site_name;
     $site_url = trim((string) $site_url);
 
     if ($site_url !== '') {
         $node['url'] = $site_url;
+    }
+
+    return $node;
+}
+
+/**
+ * The publisher node of an article: the site as an Organization, named by
+ * the home page's Organization @id when the home address is known, so a
+ * reader joins it to that node; with its logo when one is set. Null when
+ * the site has no name.
+ *
+ * @param string      $site_name  The site's name (pg_jsonld_site_name())
+ * @param string      $site_url   The site's home address, may be blank
+ * @param string|null $logo_url   The organization logo's address, may be blank
+ * @return array|null
+ */
+function pg_blogposting_publisher_node($site_name, $site_url, $logo_url)
+{
+    $site_name = trim((string) $site_name);
+
+    if ($site_name === '') {
+        return null;
+    }
+
+    $node = array('@type' => 'Organization');
+    $id = pg_organization_jsonld_id($site_url);
+
+    if ($id !== '') {
+        $node['@id'] = $id;
+    }
+
+    $node['name'] = $site_name;
+
+    if (trim((string) $logo_url) !== '') {
+        $node['logo'] = array('@type' => 'ImageObject', 'url' => (string) $logo_url);
     }
 
     return $node;
@@ -2179,27 +2222,19 @@ function pg_build_blogposting_jsonld($properties)
         $data['dateModified'] = date('c', (int) $properties['modified']);
     }
 
-    // A person when we know one; the site otherwise, at the address the home
-    // page's Organization gives (pg_build_organization_jsonld()).
+    // A person when we know one; the site otherwise, at the address and by
+    // the @id the home page's Organization gives (pg_build_organization_jsonld()).
     $site_name = pg_jsonld_site_name(defined('TITLE') ? TITLE : '', defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '');
-    $author = pg_blogposting_author_node(
-        $properties['author'] ?? '',
-        $site_name,
-        (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/') : '');
+    $home_url = (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/') : '';
+    $author = pg_blogposting_author_node($properties['author'] ?? '', $site_name, $home_url);
 
     if ($author !== null) {
         $data['author'] = $author;
     }
 
     if ($site_name !== '') {
-        $publisher = array('@type' => 'Organization', 'name' => $site_name);
         $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
-
-        if (!empty($logo['url'])) {
-            $publisher['logo'] = array('@type' => 'ImageObject', 'url' => $logo['url']);
-        }
-
-        $data['publisher'] = $publisher;
+        $data['publisher'] = pg_blogposting_publisher_node($site_name, $home_url, $logo['url'] ?? '');
     }
 
     return $data;
@@ -2236,9 +2271,25 @@ function pg_home_jsonld_identity()
 }
 
 /**
+ * The @id of the site's Organization: the home address + #organization; ''
+ * when the address is blank. The home page's Organization carries it, and
+ * the WebSite block and a record page's site author and publisher name it,
+ * so they all describe one node. Pure.
+ *
+ * @param string $home_url
+ * @return string
+ */
+function pg_organization_jsonld_id($home_url)
+{
+    $home_url = trim((string) $home_url);
+
+    return ($home_url === '') ? '' : $home_url . '#organization';
+}
+
+/**
  * schema.org Organization for the site, from its name, its home address and
  * its logo (pg_resolve_config_image(): url, width, height). The @id
- * (home address + #organization) is what the WebSite block names as its
+ * (pg_organization_jsonld_id()) is what the WebSite block names as its
  * publisher. The logo is an ImageObject; width and height only when the file
  * row knows them.
  *
@@ -2252,7 +2303,7 @@ function pg_organization_jsonld($name, $home_url, $logo = null)
     $data = array(
         '@context' => 'https://schema.org',
         '@type'    => 'Organization',
-        '@id'      => $home_url . '#organization',
+        '@id'      => pg_organization_jsonld_id($home_url),
         'name'     => (string) $name,
         'url'      => $home_url,
     );
@@ -2299,7 +2350,7 @@ function pg_website_jsonld($name, $home_url, $language)
         $data['inLanguage'] = $language;
     }
 
-    $data['publisher'] = array('@id' => $home_url . '#organization');
+    $data['publisher'] = array('@id' => pg_organization_jsonld_id($home_url));
 
     return $data;
 }

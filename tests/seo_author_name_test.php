@@ -101,14 +101,26 @@ function test_seo_author_name_follows_the_form_choice()
 	pg_assert_same('', pg_blogposting_author_name_for('field:3', '', '<br />'), 'a field left blank and no contact name: the site');
 }
 
-// A person for a name; the site as an Organization with its address
-// otherwise; nothing when the site has no title either.
+// A person for a name; the site as an Organization with its address and
+// the home page's Organization @id otherwise; nothing when the site has no
+// title either.
 function test_seo_author_node_names_the_site_with_its_address()
 {
 	pg_assert_same(array('@type' => 'Person', 'name' => 'Ada Lovelace'), pg_blogposting_author_node(' Ada Lovelace ', 'Kodpen', 'https://kodpen.com/'), 'a name is a person');
-	pg_assert_same(array('@type' => 'Organization', 'name' => 'Kodpen', 'url' => 'https://kodpen.com/'), pg_blogposting_author_node('', 'Kodpen', 'https://kodpen.com/'), 'no name: the site with its address');
+	pg_assert_same(array('@type' => 'Organization', '@id' => 'https://kodpen.com/#organization', 'name' => 'Kodpen', 'url' => 'https://kodpen.com/'), pg_blogposting_author_node('', 'Kodpen', 'https://kodpen.com/'), 'no name: the site with its address and id');
 	pg_assert_same(array('@type' => 'Organization', 'name' => 'Kodpen'), pg_blogposting_author_node('', 'Kodpen', ' '), 'no address known');
 	pg_assert_same(null, pg_blogposting_author_node('', '', 'https://kodpen.com/'), 'no name and no site title: no author');
+}
+
+// The publisher of an article: the site's Organization by the home page's
+// @id, with its logo when one is set; nothing when the site has no name.
+function test_seo_publisher_node_carries_the_organization_id()
+{
+	pg_assert_same(array('@type' => 'Organization', '@id' => 'https://kodpen.com/#organization', 'name' => 'Kodpen', 'logo' => array('@type' => 'ImageObject', 'url' => 'https://kodpen.com/logo.png')), pg_blogposting_publisher_node(' Kodpen ', 'https://kodpen.com/', 'https://kodpen.com/logo.png'), 'name, id and logo');
+	pg_assert_same(array('@type' => 'Organization', '@id' => 'https://kodpen.com/#organization', 'name' => 'Kodpen'), pg_blogposting_publisher_node('Kodpen', 'https://kodpen.com/', ''), 'no logo');
+	pg_assert_same(array('@type' => 'Organization', 'name' => 'Kodpen'), pg_blogposting_publisher_node('Kodpen', ' ', null), 'no address known: no id');
+	pg_assert_same(null, pg_blogposting_publisher_node(' ', 'https://kodpen.com/', 'https://kodpen.com/logo.png'), 'no site name: no publisher');
+	pg_assert_contains('pg_blogposting_publisher_node(', seo_author_name_test_function_source('pg_build_blogposting_jsonld'), 'the builder uses the node');
 }
 
 // The BlogPosting takes its author from that node, and the record's name
