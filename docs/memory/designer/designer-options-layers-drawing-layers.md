@@ -26,7 +26,7 @@ description: Background layers as drawn for DO13 (options-layers.html, boards L1
 
 ## How is the order changed, and what of states?
 - A line is dragged by its grip, a blue line showing where it lands; with the keys, Alt with Up or Down, and one line says it ("“Picture” is now layer 2 of 3."). Each move is one undo step.
-- The layers are the same in every state: under Hover, Focus or Pressed the list is dimmed in place with "The layers are the same in every state."; "Background Color" is the row a state changes.
+- Drawn as the same in every state (dimmed under Hover, Focus or Pressed); built since as the state's own list (`designer-options-states-bg-layers.md`).
 - At 240 px the summary is cut with "…"; the kind and the small picture always show.
 
 Related: docs/memory/designer/designer-options-layers-drawing.md, docs/memory/designer/designer-options-states.md

@@ -3,9 +3,9 @@
  *
  * Visual Page Editor - the states part: the Options panel under the state
  * chosen in the Style tab's "State" row (Hover, Focus, Pressed). Color and
- * background, Border and corner and Shadow and effect show and write the
- * state's rule on the element's custom style class in User Styles
- * (window.PGOptionStates); Text, Spacing and Size and display stay closed
+ * background (its background layers too, for one element), Border and
+ * corner and Shadow and effect show and write the state's rule on the
+ * element's custom style class in User Styles (window.PGOptionStates); Text, Spacing and Size and display stay closed
  * and dimmed, the same in every state; Transition stays open, one value
  * for every state; Transform and the effects show the state's own
  * values. The canvas shows the state on the selected element, and while
@@ -196,6 +196,7 @@ StyleDesigner.definePart('states', function (K) {
             tfBox = pane.querySelector('[data-sd-tf-box]');
             if (tfBox) host.tfMark(tfBox);
         }
+        var layerImg = cls ? S.bgRead(host.text(), cls, host.state)['background-image'] : '';
         var row = pane.querySelector('[data-sd-state-row]');
         if (row) row.insertAdjacentHTML('afterend', lineHtml(host, S.count(map)));
         pane.querySelectorAll('[data-sd-key]').forEach(function (card) {
@@ -206,14 +207,20 @@ StyleDesigner.definePart('states', function (K) {
             // The corners as five rows (the corner box writes classes).
             var rd = card.querySelector('.sd-rd-rows');
             if (rd) rd.hidden = false;
-            // The background layers are the same in every state.
+            // The background layers: the state's own for one element (the
+            // part 'bglayers' reads the state's rule); the same in every
+            // state for several.
             card.querySelectorAll('[data-sd-bgl-box]').forEach(function (box) {
+                if (!several) {
+                    if (layerImg) set++;
+                    return;
+                }
                 dimRow(box);
                 var note = box.querySelector('.sd-bgl-same');
                 if (note) note.hidden = false;
             });
             card.querySelectorAll('.sd-prop-row').forEach(function (r) {
-                if (r.closest('.sd-state-off')) return;
+                if (r.closest('.sd-state-off') || r.closest('[data-sd-bgl-box]')) return;
                 // Transition is one value for every state: open, its changed
                 // dot on Normal only (the sub-head's mark says so, CSS).
                 if (r.closest('[data-sd-trans-box]')) { unmark(r); return; }
@@ -239,7 +246,10 @@ StyleDesigner.definePart('states', function (K) {
                     set++;
                     return;
                 }
-                if (S.holds(map, c.group)) {
+                // The state's own background layers hold the image the
+                // Gradient row would read: the row is not set by them.
+                var byLayers = layerImg && c.group.indexOf('bg-gradient') !== -1;
+                if (S.holds(map, c.group) && !byLayers) {
                     var v = S.match(map, c.group);
                     if (c.el.type === 'checkbox') c.el.checked = v !== '';
                     else c.el.value = v;
