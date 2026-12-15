@@ -17,6 +17,10 @@
  * The address's #assistant (the bell's line for an answer that came while
  * it was shut) opens it.
  *
+ * window.pgAssistantPanel.open(from, fresh) opens it from elsewhere on the
+ * screen (the dashboard's Assistant card), with the talk read again when
+ * fresh is set: a line was just written into it.
+ *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
  * covers it (below 1200 px), never where it is docked.
@@ -203,6 +207,33 @@
                 shut();
             }
         });
+
+        // Opened by another part of the screen. Fresh: the talk drawn
+        // before the line was written is read again.
+        window.pgAssistantPanel = {
+            open: function (from, fresh) {
+                if (fresh && (state === "drawn")) {
+                    if (talk) {
+                        talk.pause();
+                    }
+                    talk = null;
+                    state = null;
+                }
+
+                if (!isOpen()) {
+                    open(from);
+                    return;
+                }
+
+                opener = from || opener;
+                if (state === null || state === "failed") {
+                    focusWanted = true;
+                    load();
+                } else if (talk) {
+                    talk.focus();
+                }
+            }
+        };
 
         // The bell's line opens the column with #assistant; the mark is
         // taken off the address so a reload does not open it again.

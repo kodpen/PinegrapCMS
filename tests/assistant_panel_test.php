@@ -82,6 +82,7 @@ function test_assistant_panel_open_stamp_for_the_answer_writer()
 	foreach (array('pg_assistant_talk_open', 'pg_assistant_talk_send', 'pg_assistant_talk_attach', 'pg_assistant_talk_sync') as $function) {
 		pg_assert_contains('pg_assistant_panel_mark((int) $viewer[\'id\'], true);', pg_test_function_source($function), $function . ' refreshes it');
 	}
+	pg_assert_contains("if (pg_assistant_panel_place(\$request['place'] ?? '') === 'panel') {\n        pg_assistant_panel_mark(", pg_test_function_source('pg_assistant_talk_send'), 'the dashboard card\'s line does not: the card opens the column itself');
 }
 
 function test_assistant_panel_answer_rings_the_bell_only_while_shut()
@@ -188,7 +189,9 @@ function test_assistant_panel_place_built_on_the_server()
 	pg_assert_same('', pg_assistant_panel_screen('/pinegrap/x.php?a=<b>'), 'not a screen\'s file');
 
 	$send = pg_test_function_source('pg_assistant_talk_send');
-	pg_assert_contains("'place'        => 'panel',", $send, 'the place\'s origin is the server\'s');
+	pg_assert_contains("'place'        => pg_assistant_panel_place(\$request['place'] ?? ''),", $send, 'the place\'s origin is the server\'s');
+	pg_assert_same('panel', pg_assistant_panel_place('panel:view_orders.php'), 'a text the browser sends is no place: the panel');
+	pg_assert_same('dashboard', pg_assistant_panel_place('dashboard'), 'the dashboard\'s card names its own');
 	pg_assert_false(strpos($send, 'asked_place') !== false, 'no tag from the browser');
 
 	// ws_send builds the tag from the parts, and keeps only what it knows.

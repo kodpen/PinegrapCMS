@@ -4074,11 +4074,21 @@ function pg_update_backup_list()
  * together again, so the panel opens without the upgrade. Kept in the order
  * of the list (newest first).
  *
- * @param array $list pg_update_backup_list()
- * @param string $database_version config.version
+ * One archive newer than the database is offered too: one taken before a
+ * reinstall of the running version (a repair, another beta build, the stable
+ * release over a beta), which set config.version back one entry so that
+ * version's steps run again (pg_vendor_update_record_build()). Its version is
+ * the code's and the database stands at the entry before it
+ * (pg_update_rollback_same_version()); the rollback then writes the
+ * archive's version back.
+ *
+ * @param array       $list             pg_update_backup_list()
+ * @param string      $database_version config.version
+ * @param string      $code_version     pg_code_version(); '' offers no reinstall archive
+ * @param array|null  $versions         pg_upgrade_versions_list() when null
  * @return array the offered rows of $list
  */
-function pg_update_rollback_offers($list, $database_version)
+function pg_update_rollback_offers($list, $database_version, $code_version = '', $versions = null)
 {
     $offers = array();
 
@@ -4092,7 +4102,8 @@ function pg_update_rollback_offers($list, $database_version)
             continue;
         }
 
-        if (version_compare($row['version'], $database_version, '>')) {
+        if (version_compare($row['version'], $database_version, '>')
+            && !pg_update_rollback_same_version($database_version, $row['version'], $code_version, $versions)) {
             continue;
         }
 
@@ -4365,22 +4376,50 @@ function pg_update_backup_create($package)
 }
 
 /**
- * Whether a rollback sets config.version back to the version of the files it
- * put back: when the database names a later version. An upgrade that stopped
- * part-way leaves the database at a version between the old files and the
- * new ones, and the old code would then run under a later number.
+ * Whether an archive is the one taken before a reinstall of the running
+ * version whose rerun of the version's steps stopped: the archive's version
+ * is the code's, and config.version is the versions.php entry before it,
+ * where pg_vendor_update_record_build() set it.
  *
- * @param mixed  $database_version config.version, read from the table
- * @param string $files_version    the archive's version
+ * @param mixed      $database_version config.version
+ * @param string     $files_version    the archive's version
+ * @param string     $code_version     pg_code_version()
+ * @param array|null $versions         pg_upgrade_versions_list() when null
  * @return bool
  */
-function pg_update_rollback_version_reset($database_version, $files_version)
+function pg_update_rollback_same_version($database_version, $files_version, $code_version, $versions = null)
+{
+    if (!is_string($database_version) || ($database_version === '') || ((string) $code_version === '')
+        || ((string) $files_version !== (string) $code_version)) {
+        return false;
+    }
+
+    return pg_upgrade_previous_version((string) $code_version, $versions) === $database_version;
+}
+
+/**
+ * Whether a rollback writes the version of the files it put back into
+ * config.version: when the database names a later version (an upgrade that
+ * stopped part-way leaves the database between the old files and the new
+ * ones, and the old code would then run under a later number), or when the
+ * archive was taken before a reinstall of the running version whose rerun
+ * stopped (pg_update_rollback_same_version()): the files are that version's
+ * again and the database had run its steps before the reinstall.
+ *
+ * @param mixed      $database_version config.version, read from the table
+ * @param string     $files_version    the archive's version
+ * @param string     $code_version     pg_code_version(); '' for none
+ * @param array|null $versions         pg_upgrade_versions_list() when null
+ * @return bool
+ */
+function pg_update_rollback_version_reset($database_version, $files_version, $code_version = '', $versions = null)
 {
     if (!is_string($database_version) || (preg_match('/^\d{4}(\.\d+)*$/', $database_version) !== 1)) {
         return false;
     }
 
-    return version_compare($database_version, (string) $files_version, '>');
+    return version_compare($database_version, (string) $files_version, '>')
+        || pg_update_rollback_same_version($database_version, $files_version, $code_version, $versions);
 }
 
 /**
@@ -4392,8 +4431,10 @@ function pg_update_rollback_version_reset($database_version, $files_version)
  * own checksum,
  * then written over the software with the update's verified extraction; the
  * files the update added are deleted, the bytecode cache and the caches that
- * remember the old files are cleared, and config.version is set back to the
- * version of the files when the database says a later one.
+ * remember the old files are cleared, and config.version is set to the
+ * version of the files when the database says a later one, or after a
+ * reinstall of the running version whose rerun stopped
+ * (pg_update_rollback_version_reset()).
  *
  * @param string $name the archive's name in the backup folder
  * @return array array('ok' => bool, 'message' => string, 'version' => string,
@@ -4477,6 +4518,9 @@ function pg_update_rollback($name)
 
     $root = dirname(PG_FUNCTIONS_DIR);
 
+    // The running code's version, before its versions.php may be replaced.
+    $code_version = pg_code_version();
+
     $extract = pg_extract_archive($work . '/software.zip', $root . '/');
 
     pg_backup_delete_tree($work);
@@ -4526,7 +4570,9 @@ function pg_update_rollback($name)
     // the next update runs those steps again, and each one asks before it
     // changes anything. The value is read from the table: the installer,
     // where a rollback after a failed upgrade runs, defines VERSION as true.
-    if (pg_update_rollback_version_reset((string) db_value("SELECT version FROM config LIMIT 1"), $result['version'])) {
+    // After a reinstall of the running version whose rerun stopped, the
+    // database is one entry behind and gets the archive's version back.
+    if (pg_update_rollback_version_reset((string) db_value("SELECT version FROM config LIMIT 1"), $result['version'], $code_version)) {
         db("UPDATE config SET version = '" . e($result['version']) . "'");
     }
 

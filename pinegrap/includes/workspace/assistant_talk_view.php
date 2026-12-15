@@ -204,3 +204,19 @@ function ws_talk_stop($viewer, $channel)
 
     return $stopped;
 }
+
+/**
+ * The newest line of a talk for its person, or null for a talk with none
+ * left to show: what the dashboard's Assistant card shows under its field.
+ * A few rows are read, so a deleted newest line leaves the one before it.
+ *
+ * @param array $viewer  ws_viewer()
+ * @param array $channel the talk
+ * @return array|null ws_talk_line()
+ */
+function ws_talk_last_line($viewer, $channel)
+{
+    $lines = ws_talk_view_lines($viewer, ws_messages_page((int) $channel['id'], 0, 5));
+
+    return $lines ? $lines[count($lines) - 1] : null;
+}
