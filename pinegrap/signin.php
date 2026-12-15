@@ -258,6 +258,11 @@ if (!$user_id) {
 
 $username = db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'");
 
+// An account whose password the address tie removed lands on its account
+// page, which says so once; through the second step too, which carries the
+// landing on.
+$send_to = pg_signin_address_tie_notice($label, $send_to);
+
 // The button has no remember-me box: the device is kept while the site's
 // Remember Me is on, and only for the browser session when it is off, as
 // for the password and the passkey.

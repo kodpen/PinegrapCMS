@@ -118,3 +118,23 @@ function test_user_list_email_change_clears_pending_reset_link()
 
 	pg_assert_contains("((\$change['column'] === 'user_email') ? pg_user_reset_link_clear_sql(\$change['value']) . ' ' : '')", $source, 'the inline edit clears the link');
 }
+
+// A new address is not proven: the address fragment also sets
+// user_email_verified_at to 0 when the address changes, and keeps it when it
+// does not. Without the column (before the upgrade ran) it writes nothing
+// to it.
+function test_user_reset_link_clear_sql_resets_proof()
+{
+	$sql = pg_user_reset_link_clear_sql('jane@example.com', true);
+
+	pg_assert_contains("user_email_verified_at = IF(BINARY user_email = BINARY 'jane@example.com', user_email_verified_at, 0),", $sql, 'the proof ends with the address');
+	pg_assert_true(strpos(pg_user_reset_link_clear_sql('jane@example.com', false), 'user_email_verified_at') === false, 'no column, nothing written');
+
+	foreach (array('email_preferences.php', 'affiliate_sign_up_form.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$clear = strpos($source, 'pg_user_reset_link_clear_sql(');
+		$write = strpos($source, 'user_email = ?', ($clear === false) ? 0 : $clear);
+
+		pg_assert_true(($clear !== false) && ($write !== false), $file . ' writes the address through the fragment');
+	}
+}
