@@ -261,7 +261,7 @@ function test_comment_parent_published_mail_names_the_parent()
 	comment_parent_test_has('message$parent_column', $function, 'read with the comment');
 	comment_parent_test_has("\$parent = (!empty(\$comment['parent_id'])) ? pg_comment_parent_row(\$comment['parent_id']) : null;", $function, 'the parent is read only for a reply');
 
-	$display = strpos($function, "lang('Display Name') . ': ' . \$comment['name'] . \"\\n\" . \"\\n\" . pg_comment_parent_mail_line(\$parent) . \$comment_label . ': ' . \$comment['message']");
+	$display = strpos($function, "lang('Display Name') . ': ' . \$comment['name'] . \"\\n\" . \"\\n\" . pg_comment_parent_mail_line(\$parent) . pg_comment_label_line_start(\$comment_label, lang(array('info' => ''))) . ': ' . \$comment['message']");
 
 	pg_assert_true($display !== false, 'the line sits between the display name and the comment, as in add_comment.php');
 }

@@ -44,3 +44,48 @@ function test_comment_admin_mail_attachment_defaults()
 	pg_assert_true($branch !== false && $closure !== false, 'attachment branch and mail closure found');
 	pg_assert_true($defaults < $branch && $branch < $closure, 'defaults come before the branch and the closure');
 }
+
+// The moderators' addresses: the page's own, then the record's conditional
+// administrators (several to an option, separated by commas) and its form
+// editor; each once whatever its case, and never an empty one, which would
+// make the mailer refuse the whole message.
+function test_comment_admin_addresses()
+{
+	pg_assert_same(
+		array('desk@example.com', 'ann@example.com', 'bob@example.com', 'cem@example.com', 'editor@example.com'),
+		pg_comment_admin_addresses('desk@example.com', array('ann@example.com,', ' bob@example.com , ,cem@example.com'), 'editor@example.com'),
+		'a stray comma names nobody');
+	pg_assert_same(
+		array('desk@example.com', 'ann@example.com'),
+		pg_comment_admin_addresses(' desk@example.com ', array('Desk@Example.com', 'ann@example.com', 'ANN@example.com'), 'ann@example.com'),
+		'each address once, whatever its case');
+	pg_assert_same(array(), pg_comment_admin_addresses('', array(',', ' '), ''), 'no address at all');
+	pg_assert_same(array('ann@example.com'), pg_comment_admin_addresses(null, array(array(), 'ann@example.com', null), array()), 'what is no value');
+}
+
+// Both senders of the moderators' e-mail take their list from it.
+function test_comment_admin_addresses_used()
+{
+	pg_assert_contains('pg_comment_admin_addresses(', comment_admin_mail_test_source(), 'add_comment.php');
+
+	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$start = strpos($mail, 'function send_comment_email_to_administrators(');
+	$end = strpos($mail, 'function send_comment_email_to_custom_form_submitter(');
+	pg_assert_true(($start !== false) && ($end !== false), 'the scheduled and ordered comment sender is found');
+	pg_assert_contains('pg_comment_admin_addresses(', substr($mail, $start, $end - $start), 'send_comment_email_to_administrators()');
+}
+
+// Every comment e-mail is queued as a comment's, so Communication > Sends
+// lists it under Comment rather than System.
+function test_comment_mails_carry_source()
+{
+	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+
+	foreach (array('send_comment_email_to_administrators', 'send_comment_email_to_custom_form_submitter', 'send_comment_email_to_watchers') as $function) {
+		$start = strpos($mail, 'function ' . $function . '(');
+		pg_assert_true($start !== false, $function . ' is found');
+		$next = strpos($mail, "\nfunction ", $start + 10);
+		$body = substr($mail, $start, ($next === false) ? null : $next - $start);
+		pg_assert_contains("'source' => 'comment'", $body, $function . ' queues its e-mail as a comment\'s');
+	}
+}

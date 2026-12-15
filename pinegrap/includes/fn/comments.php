@@ -1420,6 +1420,50 @@ function pg_comment_watcher_addresses($watchers, $writer_user_id, $writer_email)
 }
 
 /**
+ * The addresses the moderators' e-mail about a new comment goes to, in this
+ * order: the page's own address, the conditional administrators the record's
+ * chosen options name (an option may hold several, separated by commas) and
+ * the record's form editor. Each address once, whatever its case. An empty
+ * one, as a stray comma in an option leaves, is no address: the mailer
+ * refuses a message with an empty recipient as a whole. Pure.
+ *
+ * @param mixed $page_address     page.comments_administrator_email_to_email_address
+ * @param mixed $option_addresses form_field_options.email_address values
+ * @param mixed $editor_address   the form editor's address, '' for none
+ * @return string[]
+ */
+function pg_comment_admin_addresses($page_address, $option_addresses, $editor_address)
+{
+    $candidates = array($page_address);
+
+    foreach (is_array($option_addresses) ? $option_addresses : array() as $value) {
+        if (is_scalar($value) && !is_bool($value)) {
+            foreach (explode(',', (string) $value) as $address) {
+                $candidates[] = $address;
+            }
+        }
+    }
+
+    $candidates[] = $editor_address;
+    $addresses = array();
+    $seen = array();
+
+    foreach ($candidates as $address) {
+        $address = (is_scalar($address) && !is_bool($address)) ? trim((string) $address) : '';
+        $key = mb_strtolower($address, 'UTF-8');
+
+        if (($address === '') || isset($seen[$key])) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $addresses[] = $address;
+    }
+
+    return $addresses;
+}
+
+/**
  * Whether a thread's watchers may get the e-mail about a new comment by the
  * state of its record: a form record (item type submitted_form) only while
  * the record view on the thread's page shows it ('pass',
