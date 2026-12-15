@@ -1348,11 +1348,21 @@ function api_products_update($params) {
 
 	$id = (int)$params['id'];
 
-	$existing = api_row("SELECT id, name FROM products WHERE id = '" . $id . "' LIMIT 1");
+	$existing = api_row("SELECT id, name" . (api_catalog_bin_columns() ? ", recycled" : ", 0 AS recycled") . "
+		FROM products WHERE id = '" . $id . "' LIMIT 1");
 
 	if ($existing === null) {
 
 		api_fail_not_found(lang('Product'));
+
+	}
+
+	// Edit Product neither saves nor deletes a product in the Recycle Bin. A
+	// write here would switch a binned product on while its group rows wait
+	// for the restore, and the shop would sell it again from the bin.
+	if (api_catalog_row_binned($existing)) {
+
+		api_fail(409, 'already_recycled', lang('This product is in the Recycle Bin. Restore it in the Catalog Manager first.'));
 
 	}
 
@@ -2028,6 +2038,14 @@ function api_products_bundle_whole($raw) {
 function api_catalog_bin_columns() {
 
 	return pg_schema_has('products', 'recycled') && pg_schema_has('product_groups', 'recycled');
+
+}
+
+// Whether a product or product group row read with its recycled column (or
+// 0 AS recycled before the upgrade) is in the catalogue's Recycle Bin. Pure.
+function api_catalog_row_binned($row) {
+
+	return is_array($row) && isset($row['recycled']) && is_scalar($row['recycled']) && ((int)$row['recycled'] === 1);
 
 }
 

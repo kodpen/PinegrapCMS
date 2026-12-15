@@ -430,11 +430,21 @@ function api_product_groups_update($params) {
 
 	$id = (int)$params['id'];
 
-	$existing = api_row("SELECT id, name, enabled FROM product_groups WHERE id = '" . $id . "' LIMIT 1");
+	$existing = api_row("SELECT id, name, enabled" . (api_catalog_bin_columns() ? ", recycled" : ", 0 AS recycled") . "
+		FROM product_groups WHERE id = '" . $id . "' LIMIT 1");
 
 	if ($existing === null) {
 
 		api_fail_not_found(lang('Product group'));
+
+	}
+
+	// Edit Product Group neither saves nor deletes a group in the Recycle Bin.
+	// enabled here would switch the binned group on, and the status cascade
+	// its sub-groups with it, while it waits in the bin.
+	if (api_catalog_row_binned($existing)) {
+
+		api_fail(409, 'already_recycled', lang('This product group is in the Recycle Bin. Restore it in the Catalog Manager first.'));
 
 	}
 
