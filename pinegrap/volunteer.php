@@ -88,7 +88,7 @@ if ($vo_linked === null) {
     include_once('liveform.class.php');
     $vo_notices = new liveform('my_account');
     $vo_text[1] ? $vo_notices->add_notice(h($vo_text[0])) : $vo_notices->add_error(h($vo_text[0]));
-    $vo_account = (string) get_page_type_url('my account');
+    $vo_account = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
     go(pg_safe_redirect_path($_POST['send_to'] ?? '', $vo_account));
 }
 

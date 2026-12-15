@@ -2725,7 +2725,7 @@ function send_user_to_login_home()
         exit();
         // else send user to my account page
     } else {
-        go(get_page_type_url('my account'));
+        go(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
     }
 }
 /**

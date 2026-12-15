@@ -202,5 +202,5 @@ if (ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID) {
     // prepare confirmation notice for next screen
     $liveform->add_notice(lang('The order has been retrieved.') . $order_switched_notice);
 
-    go(get_page_type_url('my account'));
+    go(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
 }

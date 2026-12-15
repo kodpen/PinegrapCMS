@@ -27,7 +27,7 @@ if (pg_session_signed_in() == false) {
 // Only a POST carrying a valid CSRF token may change anything; anything else
 // just returns to the account screen.
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-    go(get_page_type_url('my account'));
+    go(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
 }
 validate_token_field();
 
@@ -80,7 +80,7 @@ if ($action === 'logout_all') {
     log_activity(pg_log_lang(array('string' => 'user signed out of all devices')), $_SESSION['sessionusername'] ?? '');
 
     if (($current_selector !== '') && pg_auth_token_pinned($current_selector)) {
-        go($back_or(get_page_type_url('my account')));
+        go($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
     }
 
     setcookie('software[auth]', '', time() - 1000, '/');
@@ -113,7 +113,7 @@ if (strpos($action, 'unlink_') === 0) {
         log_activity(pg_log_lang(array('string' => 'user disconnected {var:1}', 'vars' => $unlink_label)), $_SESSION['sessionusername'] ?? '');
     }
 
-    go($back_or(get_page_type_url('my account')));
+    go($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
 }
 
 // Sign out one device: revoke a single token belonging to this account. If it
@@ -151,7 +151,7 @@ if ($action === 'revoke_device') {
             }
         }
     }
-    go($back_or(get_page_type_url('my account')));
+    go($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
 }
 
 // Two-step verification (includes/fn/mfa.php). Each action returns to the
@@ -368,4 +368,4 @@ if (strpos($action, 'passkey_') === 0) {
 }
 
 // Unknown or missing action.
-go($back_or(get_page_type_url('my account')));
+go($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
