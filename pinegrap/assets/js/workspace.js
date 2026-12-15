@@ -28450,7 +28450,8 @@
                     row.type = 'button';
                     var head = el('div', 'd-flex gap-3');
                     head.appendChild(el('b', '', message.assistant ? message.assistant_name : '#' + message.channel));
-                    head.appendChild(el('span', 'fg-secondary', (message.sender ? message.sender.name + ' · ' : '') + message.time));
+                    // A talk's line: its assistant names it, the time alone.
+                    head.appendChild(el('span', 'fg-secondary', ((message.sender && !message.assistant) ? message.sender.name + ' · ' : '') + message.time));
                     row.appendChild(head);
                     row.appendChild(el('small', '', self.plain(message.html)));
                     row.addEventListener('click', function () {

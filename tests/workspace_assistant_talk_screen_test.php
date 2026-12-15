@@ -151,7 +151,8 @@ function test_workspace_assistant_talk_screen_talk_view()
 	$directs = strpos($side, "'ws-side-section ws-side-directs'");
 	$group = strpos($side, "'ws-side-section ws-side-assistants'");
 	$visitors = strpos($side, "'ws-side-section ws-side-visitors'");
-	pg_assert_true(($directs !== false) && ($group > $directs) && ($group < $visitors), 'the group stands below "Direct messages"');
+	$door = strpos($side, "'ws-channel-link ws-side-direct-door no-popover'");
+	pg_assert_true(($directs !== false) && ($group > $directs) && ($group > $visitors) && ($group > $door), 'the group stands below "Direct messages", their visitors and their door');
 
 	// A line sent from the Workspace names its place; the panel's stays.
 	pg_assert_contains("=== 'workspace') ? 'workspace' : 'panel'", pg_test_function_source('pg_assistant_talk_send'));

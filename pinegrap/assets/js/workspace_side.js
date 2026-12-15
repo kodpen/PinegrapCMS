@@ -1727,7 +1727,56 @@
             scroll.appendChild(directs);
         }
 
-        // ── Assistants (includes/workspace/assistant_talk_side.php): one
+        // ── Site visitors (includes/workspace/nav.php, ws_side_chat()):
+        // the person's chat conversations with a visitor, a customer or an
+        // account outside the team, staff's AI Chat last, drawn by the
+        // chat's own script; each opens its talk in the frame ──
+
+        if (data.chat) {
+            var visitors = el('div', 'ws-side-section ws-side-visitors');
+            var visitorsHead = el('div', 'ws-side-title');
+            var visitorsShut = !!closedParts.visitors;
+            var visitorRows = chatMount(data.chat);
+
+            sectionToggle(visitorsHead, 'visitors', t('dm_visitors'), '', visitorsShut, countBadge(data.chat.unread, false));
+            visitors.appendChild(visitorsHead);
+            // Kept in the list while shut, so the rows go on counting.
+            visitorRows.hidden = visitorsShut;
+            visitors.appendChild(visitorRows);
+
+            if (state.chatMount) {
+                state.chatMount.filter(talksOnly ? state.find.trim() : '');
+            }
+
+            scroll.appendChild(visitors);
+        }
+
+        // ── Direct messages off: the head and one row to the Chat switch
+        // in Site Settings, for a person who may turn it on ──
+
+        if (!data.directs && data.directDoor && !talksOnly) {
+            var door = el('div', 'ws-side-section ws-side-directs');
+            var doorHead = el('div', 'ws-side-title');
+            var doorShut = !!closedParts.directs;
+
+            sectionToggle(doorHead, 'directs', t('dm_title'), '', doorShut, null);
+            door.appendChild(doorHead);
+
+            if (!doorShut) {
+                var doorRow = link('ws-channel-link ws-side-direct-door no-popover', data.directDoor);
+
+                doorRow.setAttribute('data-ws-side-key', 'direct-door');
+                doorRow.setAttribute('data-pg-menu-label', t('dm_door'));
+                doorRow.appendChild(icon('bi-chat-dots', 'ws-ch-icon'));
+                doorRow.appendChild(el('span', 'ws-channel-name', t('dm_door')));
+                door.appendChild(doorRow);
+            }
+
+            scroll.appendChild(door);
+        }
+
+        // ── Assistants (includes/workspace/assistant_talk_side.php), below
+        // the direct messages and their "Site visitors": one
         // row for each assistant the person may ask, their own talk with
         // it; the last line's time and a dot while an answer waits unread.
         // No count, drag, pin or row menu ──
@@ -1793,54 +1842,6 @@
             });
 
             scroll.appendChild(box);
-        }
-
-        // ── Site visitors (includes/workspace/nav.php, ws_side_chat()):
-        // the person's chat conversations with a visitor, a customer or an
-        // account outside the team, staff's AI Chat last, drawn by the
-        // chat's own script; each opens its talk in the frame ──
-
-        if (data.chat) {
-            var visitors = el('div', 'ws-side-section ws-side-visitors');
-            var visitorsHead = el('div', 'ws-side-title');
-            var visitorsShut = !!closedParts.visitors;
-            var visitorRows = chatMount(data.chat);
-
-            sectionToggle(visitorsHead, 'visitors', t('dm_visitors'), '', visitorsShut, countBadge(data.chat.unread, false));
-            visitors.appendChild(visitorsHead);
-            // Kept in the list while shut, so the rows go on counting.
-            visitorRows.hidden = visitorsShut;
-            visitors.appendChild(visitorRows);
-
-            if (state.chatMount) {
-                state.chatMount.filter(talksOnly ? state.find.trim() : '');
-            }
-
-            scroll.appendChild(visitors);
-        }
-
-        // ── Direct messages off: the head and one row to the Chat switch
-        // in Site Settings, for a person who may turn it on ──
-
-        if (!data.directs && data.directDoor && !talksOnly) {
-            var door = el('div', 'ws-side-section ws-side-directs');
-            var doorHead = el('div', 'ws-side-title');
-            var doorShut = !!closedParts.directs;
-
-            sectionToggle(doorHead, 'directs', t('dm_title'), '', doorShut, null);
-            door.appendChild(doorHead);
-
-            if (!doorShut) {
-                var doorRow = link('ws-channel-link ws-side-direct-door no-popover', data.directDoor);
-
-                doorRow.setAttribute('data-ws-side-key', 'direct-door');
-                doorRow.setAttribute('data-pg-menu-label', t('dm_door'));
-                doorRow.appendChild(icon('bi-chat-dots', 'ws-ch-icon'));
-                doorRow.appendChild(el('span', 'ws-channel-name', t('dm_door')));
-                door.appendChild(doorRow);
-            }
-
-            scroll.appendChild(door);
         }
 
         // ── "New channel" at the list's foot: a pill across its width, the
