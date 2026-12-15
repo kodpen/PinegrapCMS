@@ -454,7 +454,7 @@ description: Generated from the module field of the memory files: each includes/
 - `places`: [[place-packs]], [[tr-place-list]]
 - `preorder`: [[product-preorder]]
 - `price_history`: [[widget-currency-symbol-once]]
-- `privacy`: [[consent-log-and-audit-trail]], [[privacy-erase-after-information-answer]], [[privacy-erase-store-credit]], [[privacy-erasure-requests-answered-together]], [[privacy-request-holds-erasure]], [[sms-consent-box]]
+- `privacy`: [[consent-log-and-audit-trail]], [[opt-in-not-asked]], [[privacy-erase-after-information-answer]], [[privacy-erase-store-credit]], [[privacy-erasure-requests-answered-together]], [[privacy-request-holds-erasure]], [[sms-consent-box]]
 - `privacy_centre`: [[privacy-centre]], [[privacy-centre-screen]], [[privacy-rules-card]]
 - `privacy_export`: [[personal-data-export]], [[personal-data-export-messages]], [[personal-data-export-privacy-requests]], [[personal-data-export-role]], [[personal-data-export-support-requests]]
 - `privacy_inventory`: [[privacy-inventory]]
