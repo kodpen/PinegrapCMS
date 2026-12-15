@@ -12,6 +12,9 @@ module: calendar_writes
 - A single event ignores the number, so only the digit rule applies.
 - The cart line takes `pg_stock_notify_event_date()`: the posted number only for a repeating event (`recurrence = 1`) with separate places, else 0. Until the reserve hunt fix the handler tested the stored repeat count, so an event that no longer repeats booked the posted number and its places were never taken.
 
+## Does the event page keep the same rule?
+- Yes: the calendar event view page and the calendar event widget draw an occurrence only when `pg_calendar_event_occurrence_takes_place()` (`includes/fn/calendar.php`, over the same `pg_calendar_reserve_occurrence_ok()`) allows it; otherwise the not-found message. Before, a number past the series or a removed date showed with its date, places and Reserve button.
+
 ## Does the cart check the date again?
 - Yes, for a repeating event with separate places: `check_reservations()` drops a line whose date was removed or lies past a shortened series (`pg_calendar_reserved_date_gone()`), with the "no longer available" notice. Shared places and single events have no date to lose there.
 

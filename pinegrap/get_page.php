@@ -1612,6 +1612,15 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			$_pg_feed_names = pg_feed_channel_names($page_title, $page_meta_description, $page_name);
 			$output_channel_title = $_pg_feed_names['title'];
 			$output_channel_description = $_pg_feed_names['description'];
+			// While Calendars is switched off (Site Settings > Features) the
+			// page draws no calendar, so its feed lists no event either.
+			if (pg_sw_feature_off('calendar_view') !== '')
+			{
+				$output_channel_title = lang('Sorry, no feed is available because the item is not currently available.');
+				$output_channel_description = '';
+				set_response_code(404);
+				break;
+			}
 			// get the id for all calendars attached to this page
 			$query = "SELECT calendar_id FROM calendar_views_calendars_xref WHERE page_id = ?";
 			$result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
@@ -1621,72 +1630,17 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			{
 				$calendar_ids[] = $row;
 			}
-			$sql_where = '';
-			$sql_where_values = array();
-			// loop through all calendars in order to prepare where statement for sql
-			foreach ($calendar_ids as $calendar_id)
-			{
-				// if where statement is not blank then add OR
-				if ($sql_where != '')
-				{
-					$sql_where .= ' OR ';
-				}
-				$sql_where .= "calendar_events_calendars_xref.calendar_id = ?";
-				$sql_where_values[] = (string) $calendar_id['calendar_id'];
-			}
-			// if where statement is not blank then format sql where statment for sql
-			if ($sql_where != '')
-			{
-				$sql_where = ' AND (' . $sql_where . ')';
-			}
-			// get all calendar events
-			$query = "SELECT
-
-                        calendar_events.id,
-
-                        calendar_events.name,
-
-                        calendar_events.short_description,
-
-                        calendar_events.all_day,
-
-                        calendar_events.start_time,
-
-                        calendar_events.recurrence_number,
-
-                        calendar_events.recurrence_type,
-
-                        calendar_events.recurrence_day_sun,
-
-                        calendar_events.recurrence_day_mon,
-
-                        calendar_events.recurrence_day_tue,
-
-                        calendar_events.recurrence_day_wed,
-
-                        calendar_events.recurrence_day_thu,
-
-                        calendar_events.recurrence_day_fri,
-
-                        calendar_events.recurrence_day_sat,
-
-                        calendar_events.recurrence_month_type
-
-                    FROM calendar_events
-
-                    LEFT JOIN calendar_events_calendars_xref ON calendar_events_calendars_xref.calendar_event_id = calendar_events.id
-
-                    WHERE
-
-                        published = '1'
-
-                        $sql_where";
-			$result = db_q($query, $sql_where_values) or output_error(lang('Query failed.'));
+			// The published events of the page's calendars; a page with no
+			// calendar chosen lists none.
 			$calendar_events = array();
-			// Add each event information to array
-			while ($row = mysqli_fetch_assoc($result))
+			$_pg_feed_query = pg_calendar_view_feed_events_query(array_column($calendar_ids, 'calendar_id'));
+			if ($_pg_feed_query !== null)
 			{
-				$calendar_events[] = $row;
+				$result = db_q($_pg_feed_query[0], $_pg_feed_query[1]) or output_error(lang('Query failed.'));
+				while ($row = mysqli_fetch_assoc($result))
+				{
+					$calendar_events[] = $row;
+				}
 			}
 			// get calendar event exceptions
 			$query = "SELECT
@@ -1714,7 +1668,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				$short_description = $calendar_event['short_description'];
 				$all_day = $calendar_event['all_day'];
 				$event_start_date_and_time = $calendar_event['start_time'];
-				$recurrence_number = $calendar_event['recurrence_number'];
+				// A repeat type the feed cannot expand lists the event once.
+				$recurrence_number = pg_calendar_repeat_count($calendar_event['recurrence_number'], $calendar_event['recurrence_type']);
 				$recurrence_type = $calendar_event['recurrence_type'];
 				$recurrence_day_sun = $calendar_event['recurrence_day_sun'];
 				$recurrence_day_mon = $calendar_event['recurrence_day_mon'];
@@ -2571,42 +2526,29 @@ elseif (isset($_GET['icalendar']) && $_GET['icalendar'] == 'true')
         WHERE calendar_event_id = ?";
 	$result = db_q($query, array((string) $_GET['id'])) or output_error(lang('Query failed.'));
 	$event_calendars = array();
-	// Step through each row and add it to the array
 	while ($row = mysqli_fetch_assoc($result))
 	{
-		$event_calendars[] = $row;
+		$event_calendars[] = $row['calendar_id'];
 	}
-	$where_calendar_id = '';
-	$where_calendar_values = array();
-	// Loop through each calendar so that we can check if we are allowed to output the event on this calendar view
-	foreach ($event_calendars as $event_calendar)
+	// Is the event in a calendar this calendar event view page shows? An
+	// event in no calendar is allowed on no such page: there is no query
+	// then (an empty list would build "WHERE  AND", which fails).
+	$calendar_condition = pg_calendar_event_view_calendar_condition($event_calendars);
+	$allowed_in_view = false;
+	if ($calendar_condition !== null)
 	{
-		// check if calendar event is allowed in this view
-		$where_calendar_id .= "(calendar_id = ?) OR ";
-		$where_calendar_values[] = (string) $event_calendar['calendar_id'];
+		$query = "SELECT calendar_id
+            FROM calendar_event_views_calendars_xref
+            WHERE
+                " . $calendar_condition[0] . "
+                AND (page_id = ?)";
+		$result = db_q($query, array_merge($calendar_condition[1], array((string) $page_id))) or output_error(lang('Query failed.'));
+		$allowed_in_view = (mysqli_num_rows($result) > 0);
 	}
-	// Remove the last OR from the where_calendar_id variable and enclose it
-	if (mb_strlen($where_calendar_id) > 0)
-	{
-		$where_calendar_id = mb_substr($where_calendar_id, 0, -4);
-		$where_calendar_id = '(' . $where_calendar_id . ')';
-	}
-	// Query the rules for this calendar event view page.
-	$query = "SELECT calendar_id
-
-        FROM calendar_event_views_calendars_xref
-
-        WHERE
-
-            " . $where_calendar_id . "
-
-            AND (page_id = ?)";
-	$where_calendar_values[] = (string) $page_id;
-	$result = db_q($query, $where_calendar_values) or output_error(lang('Query failed.'));
 	// if calendar event is not allowed in this view, then output error. A
 	// designed page carrying a calendar event widget answers with the
 	// widget's own calendars.
-	if ((mysqli_num_rows($result) == 0)
+	if (!$allowed_in_view
 		&& !(function_exists('pg_sw_calendar_event_page_allows') && pg_sw_calendar_event_page_allows($page_id, (int) $_GET['id'])))
 	{
 		output_error(lang('The requested calendar event is not allowed in this calendar event view.'), 403);
