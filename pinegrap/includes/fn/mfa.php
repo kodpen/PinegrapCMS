@@ -644,6 +644,48 @@ function pg_mfa_origin_back_path($origin, $send_to)
 }
 
 /**
+ * The designed sign-in page a second step goes back to: the same-site path
+ * the login widget posts as return_to (its own page), '' when none was given
+ * or the value is not a path of this site.
+ *
+ * @param mixed $return_to
+ * @return string
+ */
+function pg_mfa_return_to($return_to)
+{
+    if (!is_scalar($return_to) || (trim((string) $return_to) === '')) {
+        return '';
+    }
+
+    $path = pg_safe_redirect_path((string) $return_to, '/__none__');
+
+    return ($path === '/__none__') ? '' : $path;
+}
+
+/**
+ * Where Cancel, a run-out record and a refused account send the visitor of a
+ * second step, as a path from the host: the designed sign-in page the
+ * sign-in was posted from, whose Messages block prints the sign-in form's
+ * notices, else the classic screen it started on with send_to kept.
+ *
+ * @param string $origin        A value of pg_mfa_origin_screen().
+ * @param string $send_to
+ * @param mixed  $return_to     The record's return_to.
+ * @param string $software_root PATH . SOFTWARE_DIRECTORY . '/'.
+ * @return string
+ */
+function pg_mfa_back_path($origin, $send_to, $return_to, $software_root)
+{
+    $page = pg_mfa_return_to($return_to);
+
+    if ($page !== '') {
+        return $page;
+    }
+
+    return (string) $software_root . pg_mfa_origin_back_path($origin, $send_to);
+}
+
+/**
  * The liveform a sign-in screen reads and its account name field.
  *
  * @param string $origin A value of pg_mfa_origin_screen().
@@ -667,8 +709,9 @@ function pg_mfa_pending_clear()
 // otherwise it stashes the verified identity as a short-lived pending record
 // and sends the visitor to mfa.php without returning. 'verify' asks for a
 // code or a passkey; 'setup' mode is for an account whose role must have a
-// second factor and has neither yet.
-function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin)
+// second factor and has neither yet. $return_to is the designed sign-in page
+// the form was posted from (pg_mfa_return_to()), '' for the classic screens.
+function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin, $return_to = '')
 {
     $totp_on = pg_mfa_enabled($user_id);
     $passkey = !$totp_on && pg_mfa_has_passkey($user_id);
@@ -678,7 +721,7 @@ function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin)
         return false;
     }
 
-    pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin);
+    pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin, $return_to);
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mfa.php');
     exit();
@@ -690,20 +733,21 @@ function pg_mfa_gate($user_id, $username, $send_to, $remember, $origin)
 // session id that may have been planted before it was typed must not carry
 // the half-signed-in state; pg_session_sign_in() renews the id once more when
 // the sign-in completes.
-function pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin)
+function pg_mfa_pending_begin($user_id, $username, $send_to, $remember, $mode, $origin, $return_to = '')
 {
     if ((session_status() === PHP_SESSION_ACTIVE) && !headers_sent()) {
         session_regenerate_id(true);
     }
 
     $_SESSION['software']['mfa_pending'] = array(
-        'user_id'  => (int) $user_id,
-        'username' => (string) $username,
-        'send_to'  => (string) $send_to,
-        'remember' => $remember ? 1 : 0,
-        'mode'     => (string) $mode,
-        'origin'   => (string) $origin,
-        'time'     => time(),
+        'user_id'   => (int) $user_id,
+        'username'  => (string) $username,
+        'send_to'   => (string) $send_to,
+        'remember'  => $remember ? 1 : 0,
+        'mode'      => (string) $mode,
+        'origin'    => (string) $origin,
+        'return_to' => pg_mfa_return_to($return_to),
+        'time'      => time(),
     );
 }
 
@@ -1353,6 +1397,25 @@ function pg_mfa_account_url()
 }
 
 /**
+ * A code field of the account screen's two-step forms. A field that takes a
+ * recovery code (XXXX-XXXX, letters and digits) opens the full keyboard on a
+ * phone; one for the authenticator app's six digits opens the number pad and
+ * takes the code the phone offers.
+ *
+ * @param string $id
+ * @param string $label    '' for "Code from your authenticator app".
+ * @param bool   $recovery Whether the field is meant for a recovery code.
+ * @return string
+ */
+function pg_mfa_account_code_field($id, $label = '', $recovery = false)
+{
+    return '<label for="' . h($id) . '" style="display:block;margin-bottom:.25em">' . h(((string) $label !== '') ? (string) $label : lang('Code from your authenticator app')) . '</label>'
+        . '<input type="text" id="' . h($id) . '" name="code" class="software_input_text" required="required"'
+        . ($recovery ? ' autocomplete="off" autocapitalize="characters"' : ' inputmode="numeric" autocomplete="one-time-code"')
+        . ' maxlength="20" spellcheck="false" style="margin-bottom:.5em"/> ';
+}
+
+/**
  * The two-step verification part of the account security section. Plain
  * markup in the style of the rest of that section, which is printed on the
  * front-end profile page and in custom layouts alike. Every form posts to
@@ -1387,11 +1450,6 @@ function pg_mfa_account_section($user_id, $password_algo, $action_url, $token)
     $form = function ($action, $inner) use ($action_url, $token) {
         return '<form method="post" action="' . h($action_url) . '" style="margin:0 0 1em" autocomplete="off">' . $token
             . '<input type="hidden" name="pg_security_action" value="' . h($action) . '"/>' . $inner . '</form>';
-    };
-
-    $code_field = function ($id, $label = '') {
-        return '<label for="' . h($id) . '" style="display:block;margin-bottom:.25em">' . h(($label !== '') ? $label : lang('Code from your authenticator app')) . '</label>'
-            . '<input type="text" id="' . h($id) . '" name="code" class="software_input_text" required="required" inputmode="numeric" autocomplete="one-time-code" maxlength="20" spellcheck="false" style="margin-bottom:.5em"/> ';
     };
 
     // Recovery codes just issued: shown until the person says they saved
@@ -1429,10 +1487,12 @@ function pg_mfa_account_section($user_id, $password_algo, $action_url, $token)
 
         $regenerate_html = $available
             ? '<p style="margin-bottom:.5em"><strong>' . h(lang('New recovery codes')) . '</strong></p>'
-                . $form('mfa_recovery_regenerate', $code_field('pg_mfa_regenerate_code')
+                . $form('mfa_recovery_regenerate', pg_mfa_account_code_field('pg_mfa_regenerate_code')
                     . '<button type="submit" class="software_input_submit_secondary">' . h(lang('New recovery codes')) . '</button>')
             : '';
 
+        // Without a readable key only a recovery code (letters and digits)
+        // can turn it off, so its field is not a number field.
         $disable_code_label = $available ? '' : lang('Code from your authenticator app or a recovery code');
 
         return $heading
@@ -1447,7 +1507,7 @@ function pg_mfa_account_section($user_id, $password_algo, $action_url, $token)
             . $regenerate_html
             . '<p style="margin-bottom:.5em"><strong>' . h(lang('Turn off')) . '</strong></p>'
             . '<p>' . h(lang('Turning it off also signs out your other devices.')) . $required_note . '</p>'
-            . $form('mfa_disable', $password_field . $code_field('pg_mfa_disable_code', $disable_code_label)
+            . $form('mfa_disable', $password_field . pg_mfa_account_code_field('pg_mfa_disable_code', $disable_code_label, !$available)
                 . '<button type="submit" class="software_input_submit_secondary">' . h(lang('Turn off')) . '</button>');
     }
 
@@ -1482,7 +1542,7 @@ function pg_mfa_account_section($user_id, $password_algo, $action_url, $token)
             . '<p><input type="text" id="pg_mfa_uri" class="software_input_text" readonly="readonly" style="width:100%" onclick="this.select()"'
                 . ' value="' . h($key_uri) . '"'
                 . ' aria-label="' . h(lang('Key link')) . '"/></p>'
-            . $form('mfa_confirm', $code_field('pg_mfa_confirm_code')
+            . $form('mfa_confirm', pg_mfa_account_code_field('pg_mfa_confirm_code')
                 . '<button type="submit" class="software_input_submit_primary">' . h(lang('Confirm and turn on')) . '</button>')
             . $form('mfa_cancel_setup', '<button type="submit" class="software_input_submit_secondary">' . h(lang('Cancel')) . '</button>');
     }

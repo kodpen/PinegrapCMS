@@ -27,8 +27,8 @@ if (!headers_sent()) {
 }
 
 // A sign-in that waited longer than the second step allows: back to the
-// screen it started on with the account name and destination kept, and the
-// reason given. Not for a browser already signed in, which the sign-in
+// screen it started on (or the designed sign-in page it was posted from) with
+// the account name and destination kept, and the reason given. Not for a browser already signed in, which the sign-in
 // screen would otherwise hold on the message instead of sending home.
 if (
     (pg_sign_in_step_state($_SESSION['software']['mfa_pending'] ?? null, pg_mfa_pending_lifetime(), time()) === 'expired')
@@ -44,8 +44,8 @@ if (
     $expired_liveform->mark_error('', lang('Your sign-in waited more than 10 minutes for its second step. Please sign in again.'));
     $expired_liveform->assign_field_value($expired_field, (string) ($expired['username'] ?? ''));
 
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/'
-        . pg_mfa_origin_back_path($expired_origin, (string) ($expired['send_to'] ?? '')));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_mfa_back_path($expired_origin,
+        (string) ($expired['send_to'] ?? ''), $expired['return_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/'));
     exit();
 }
 
@@ -79,10 +79,11 @@ $send_to  = (string) $pending['send_to'];
 $remember = !empty($pending['remember']);
 $mode     = (string) $pending['mode'];
 
-// Where Cancel goes: the screen the sign-in started on, from a fixed list.
+// Where Cancel goes: the designed sign-in page the form was posted from, else
+// the screen the sign-in started on, from a fixed list.
 $origin = pg_mfa_origin_screen($pending['origin'] ?? '');
 
-$back_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . pg_mfa_origin_back_path($origin, $send_to);
+$back_url = URL_SCHEME . HOSTNAME . pg_mfa_back_path($origin, $send_to, $pending['return_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/');
 
 // Complete the sign-in the way the sign-in flows do once nothing more is
 // owed: device limit (told the second step is done), device token, session,
