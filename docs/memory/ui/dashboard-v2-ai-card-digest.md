@@ -17,7 +17,7 @@ description: The daily digest on the dashboard's Assistant card (DD3): its state
 - Read from `ws_ai_requests` with the mark (`WS_CLAUDE_SUMMARY_MARK`), the writer's agent and the digest's channel, made since midnight.
 
 ## How does Ask about it work?
-- Offered when the chat box has an option for the writer and the writer may be asked in the digest's channel where the person may post. It puts the chat box on a talk whose root is the digest's message: the next line is posted with `parent_id` = the digest, to the writer's tag, and answers in that thread show in the box. A reload keeps it (`dashboard-v2-ai-chat-keep.md`); the digest's own message is not drawn as a line. Picking another assistant or New chat leaves it.
+- Offered when the card's field "Ask the assistant" asks the digest's writer (`dashboard-v2-ai-card.md`). It puts "About today's digest:" ("About yesterday's digest:" over yesterday's lines) in the field and focuses it; the person finishes the question, and Send writes it into their own talk, not under the digest in its channel (plan `assistant-talk` AT12; before, the card's channel chat answered in the digest's thread).
 
 ## Which picture speaks?
 - Pinegrap AI: `assets/images/pinegrap-ai.svg` (animated) as it is, 2rem, `.pg-dash-ai-picture`, no gradient or tile behind it (plan `pinegrap-ai-icon` PA2). Claude keeps the gradient circle `.pg-dash-ai-avatar` with `bi-stars`, so that rule stays.
