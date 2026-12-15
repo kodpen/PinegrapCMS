@@ -443,6 +443,7 @@
 - sms-provider-layer.md: SMS layer (PR #600): pg_sms_send() rules and kinds, account in connect_apps sms_<key> (no schema), demo sites, the account check on save, test message
 - sms-twilio-driver.md: Twilio SMS driver (includes/sms/twilio.php, PR #3647): Basic auth, Messages.json form POST, IncomingPhoneNumbers check, Messaging Service SID, sender rule, error codes, retry and uncertain rules
 - smtp-certificate-repair.md: An SMTP connection whose certificate fails: the probe that reads why, the sibling port tried with full verification, when the port is stored, what is never done; the cleaned error detail [decision: decisions-made-product-153.md]
+- smtp-port-repair.md: An SMTP port that does not answer (cannot connect, timed out, wrong TLS mode) is tried on the same host's other secure port; stored and told when it verifies; the sentence when neither answers
 - smtp-tls-mail-html-hunt.md: Bug hunt of the SMTP TLS layer (includes/fn/smtp_tls.php, 2026-12-05, PR #13580): the three faults fixed and what was read clean
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-4.md]
