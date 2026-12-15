@@ -136,9 +136,9 @@ function get_my_account($properties) {
     $affiliate_code = $contact['affiliate_code'];
     $affiliate_commission_rate = $contact['affiliate_commission_rate'];
 
-    if ($business_country) {
-        $business_country = db_value("SELECT name FROM countries WHERE code = '" . e($business_country) . "'");
-    }
+    // The stored code (or an older row's name) named in the site language,
+    // as the address book widget names it.
+    $business_country = pg_geo_country_label_site($business_country);
 
     $timezone = '';
 
@@ -372,9 +372,8 @@ function get_my_account($properties) {
                     address_book.city,
                     address_book.state,
                     address_book.zip_code,
-                    countries.name AS country
+                    address_book.country
                 FROM address_book
-                LEFT JOIN countries ON address_book.country = countries.code
                 WHERE address_book.user = '" . USER_ID. "'
                 ORDER BY address_book.last_name");
 
@@ -385,6 +384,9 @@ function get_my_account($properties) {
 
                 // Loop through the recipients in order to prepare info.
                 foreach ($recipients as $key => $recipient) {
+
+                    // The stored code named in the site language.
+                    $recipient['country'] = pg_geo_country_label_site($recipient['country']);
 
                     if ($update_url) {
                         $recipient['update_url'] = $update_url . '?id=' . $recipient['id'];

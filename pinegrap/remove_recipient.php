@@ -67,4 +67,4 @@ if ($pg_send_to !== '/__none__') {
     go($pg_send_to);
 }
 
-go(get_page_type_url('my account'));
+go(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
