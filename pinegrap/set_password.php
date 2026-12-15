@@ -137,6 +137,15 @@ if (mysqli_affected_rows(db::$con) < 1) {
     output_error(lang(array('string' => 'Sorry, the token is not valid, so we can\'t allow you to set a password. The token might be old, so please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_sign_in_screen_url('forgot password', 'forgot_password.php'))))));
 }
 
+// A link the "Forgot password" mail carried went only to the account's
+// address, so using it proves that address. A link the panel issued or the
+// order receipt showed does not (pg_set_password_link_proves_email()).
+// pg_user_email_verified_stamp() writes nothing before the upgrade adds the
+// column.
+if (pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '')) {
+    pg_user_email_verified_stamp($user['id']);
+}
+
 // Setting a password (via the reset link) invalidates every remembered session
 // for this account; a fresh token is minted below for the browser doing it.
 pg_auth_token_revoke_user($user['id']);

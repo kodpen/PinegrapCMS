@@ -6327,6 +6327,35 @@ function pg_set_password_link_issued_at($user_id)
 }
 
 /**
+ * Whether setting a password with $token proves the account's e-mail
+ * address: true for the link of the "Forgot password" mail, which goes only
+ * to the stored address (a random 16 character token, see
+ * forgot_password.php); false for a link pg_set_password_link_issue()
+ * stored (Create User, an import, Reset Password & Send Link, the order
+ * receipt), which is the signed 64 hex character token and may be shown on a
+ * screen or passed on by an administrator. The shape also tells a signed
+ * token after the encryption key changed. Pure.
+ *
+ * @param string $token     the token of the link, as posted
+ * @param int    $user_id   the account the token belongs to
+ * @param int    $issued_at user.token_timestamp
+ * @param string $key       the site's ENCRYPTION_KEY, '' without one
+ * @return bool
+ */
+function pg_set_password_link_proves_email($token, $user_id, $issued_at, $key)
+{
+    $token = (string) $token;
+
+    if (($token === '') || preg_match('/^[0-9a-f]{64}$/i', $token)) {
+        return false;
+    }
+
+    $signed = pg_set_password_link_token($user_id, $issued_at, $key);
+
+    return ($signed === '') || !hash_equals($signed, $token);
+}
+
+/**
  * The body of the e-mail add_user.php and import_users.php send when an
  * administrator opens an account and notifies its owner: the address, the
  * link to set a password (or, without one, where to get one) and the sign-in
