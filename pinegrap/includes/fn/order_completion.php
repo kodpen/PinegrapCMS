@@ -370,23 +370,29 @@ function pg_order_auto_register_none()
 
 /**
  * What auto-registration does for a billing e-mail: 'existing' (an account
- * has it: the order is linked to it), 'blocked' (none has it and the address
- * is blocked: the order goes through, no account is opened), 'new' (an
- * account is opened) or '' (no address). Pure.
+ * whose address is proven has it: the order is linked to it), 'unproven'
+ * (an account has it but its address is not proven: the order stays a
+ * guest order and no account is opened), 'blocked' (none has it and the
+ * address is blocked: the order goes through, no account is opened), 'new'
+ * (an account is opened) or '' (no address). Pure.
  *
- * @param string $email_address
- * @param int    $found_user_id the account whose e-mail it is, 0 for none
- * @param bool   $blocked       pg_email_blocked()
+ * @param string   $email_address
+ * @param int      $found_user_id the account whose e-mail it is, 0 for none
+ * @param bool     $blocked       pg_email_blocked()
+ * @param int|null $verified_at   the account's user_email_verified_at (0
+ *                                not proven, above 0 proven); null when
+ *                                the column is not there yet, which links
+ *                                every account
  * @return string
  */
-function pg_order_auto_register_action($email_address, $found_user_id, $blocked)
+function pg_order_auto_register_action($email_address, $found_user_id, $blocked, $verified_at = null)
 {
     if ((string) $email_address === '') {
         return '';
     }
 
     if ((int) $found_user_id > 0) {
-        return 'existing';
+        return (($verified_at === null) || ((int) $verified_at > 0)) ? 'existing' : 'unproven';
     }
 
     return $blocked ? 'blocked' : 'new';
@@ -394,11 +400,12 @@ function pg_order_auto_register_action($email_address, $found_user_id, $blocked)
 
 /**
  * An order's auto-registration: the account whose e-mail is the billing
- * e-mail, or a new one without a password (algo 3) with a set password link
- * issued, its contact added to the registration contact group. A blocked
- * address gets none; the order still goes through. Signs nobody in and sets
- * no cookie: the checkout does that around this call for its visitor; a
- * payment service's message has none.
+ * e-mail when that address is proven, or a new one without a password
+ * (algo 3) with a set password link issued, its contact added to the
+ * registration contact group. An account whose address is not proven and a
+ * blocked address get none; the order still goes through as a guest
+ * order. Signs nobody in and sets no cookie: the checkout does that around
+ * this call for its visitor; a payment service's message has none.
  *
  * @param string $email_address the billing e-mail
  * @param int    $contact_id    the order's contact
@@ -411,14 +418,22 @@ function pg_order_auto_register($email_address, $contact_id)
     $email_address = (string) $email_address;
     $contact_id = (int) $contact_id;
     $found_user_id = 0;
+    $verified_at = null;
 
     if ($email_address !== '') {
-        $result = db_q("SELECT user_id FROM user WHERE user_email = ?", array($email_address)) or output_error('Query failed.');
+        // Whether the account's address is proven is read once the upgrade
+        // added the column; before that every account is linked.
+        $proven_column = pg_user_email_verified_at_column();
+        $result = db_q("SELECT user_id" . ($proven_column ? ", user_email_verified_at" : "") . " FROM user WHERE user_email = ?", array($email_address)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $found_user_id = is_array($row) ? (int) $row['user_id'] : 0;
+
+        if ($proven_column && is_array($row)) {
+            $verified_at = (int) $row['user_email_verified_at'];
+        }
     }
 
-    $action = pg_order_auto_register_action($email_address, $found_user_id, ($found_user_id <= 0) && ($email_address !== '') && pg_email_blocked($email_address));
+    $action = pg_order_auto_register_action($email_address, $found_user_id, ($found_user_id <= 0) && ($email_address !== '') && pg_email_blocked($email_address), $verified_at);
 
     if ($action === 'existing') {
         return array('type' => 'existing', 'user_id' => $found_user_id) + pg_order_auto_register_none();
@@ -549,7 +564,8 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
     // The checkout page's auto-registration switch holds whichever request
     // completes the order: a guest's order goes to the account with the
-    // billing e-mail, or to one opened for it. Nobody is signed in; the
+    // billing e-mail when its address is proven, or to one opened for it
+    // when no account has the address. Nobody is signed in; the
     // customer's receipt carries the set password link.
     $user_id = (int) $order['user_id'];
     $registration = pg_order_auto_register_none();

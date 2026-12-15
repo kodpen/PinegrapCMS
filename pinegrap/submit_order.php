@@ -3465,9 +3465,11 @@ function submit_order($type) {
     // auto-registration.
     if ($auto_registration and (!USER_LOGGED_IN or $ghost)) {
 
-        // The account with the billing e-mail, or a new one (none for a
-        // blocked address: the order still goes through). This order is
-        // connected to it further below.
+        // The account with the billing e-mail when its address is proven,
+        // or a new one when no account has it (none for a blocked address or
+        // an account whose address is not proven: the order still goes
+        // through as a guest order). This order is connected to it further
+        // below.
         $registration = pg_order_auto_register($billing_email_address, $contact_id);
         $user_id = ($registration['user_id'] > 0) ? $registration['user_id'] : '';
 
