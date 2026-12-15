@@ -100,7 +100,7 @@ function test_ws_voice_unheard_is_wired()
 {
 	$ai = ws_voice_unheard_test_source('includes/workspace/ai.php');
 	pg_assert_contains('ws_voice_unheard_reason(', $ai, 'Pinegrap AI reads the reason');
-	pg_assert_contains("\$parts[] = pg_ai_data_block('request', \$request_text);\n\n        if (\$unheard !== '') {\n            \$parts[] = ws_voice_unheard_line(\$unheard);", $ai, 'the line follows the request block');
+	pg_assert_contains("\$asked[] = pg_ai_data_block('request', \$request_text);\n\n        if (\$unheard !== '') {\n            \$asked[] = ws_voice_unheard_line(\$unheard);", $ai, 'the line follows the request block');
 
 	$mcp = ws_voice_unheard_test_source('includes/workspace/mcp_ask.php');
 	pg_assert_contains("\$parts[] = \$request_text;\n\n    if (\$unheard !== '') {\n        \$parts[] = ws_voice_unheard_line(\$unheard);", $mcp, 'the MCP ask adds the line');
@@ -198,7 +198,7 @@ function test_ws_voice_heard_line_is_wired()
 {
 	$ai = ws_voice_unheard_test_source('includes/workspace/ai.php');
 	pg_assert_contains("\$heard_line = ((\$unheard === '') && function_exists('ws_voice_request_heard_line')) ? ws_voice_request_heard_line(\$message) : '';", $ai, 'Pinegrap AI reads the line');
-	pg_assert_contains("            \$parts[] = ws_voice_unheard_line(\$unheard);\n        } elseif (\$heard_line !== '') {\n            \$parts[] = \$heard_line;", $ai, 'the line follows the request block');
+	pg_assert_contains("            \$asked[] = ws_voice_unheard_line(\$unheard);\n        } elseif (\$heard_line !== '') {\n            \$asked[] = \$heard_line;", $ai, 'the line follows the request block');
 
 	$mcp = ws_voice_unheard_test_source('includes/workspace/mcp_ask.php');
 	pg_assert_contains("\$heard_line = ((\$unheard === '') && function_exists('ws_voice_request_heard_line')) ? ws_voice_request_heard_line(\$message) : '';", $mcp, 'the MCP ask reads the line');
