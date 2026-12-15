@@ -12,7 +12,7 @@ priority: 6
 ## Where is each step written?
 - `assistant-talk-rules.md`: what every step keeps. Read it first.
 - `assistant-talk-store.md` (AT1), `assistant-talk-asking.md` (AT2), `assistant-talk-memory.md` (AT3), `assistant-talk-panel.md` and `assistant-talk-panel-states.md` (AT4a, AT4b), `assistant-talk-panel-context.md` (AT5), `assistant-talk-panel-cards.md` (AT6), `assistant-talk-studio.md` (AT7), `assistant-talk-workspace.md` (AT8), `assistant-talk-channel.md` (AT9), `assistant-talk-right.md` (AT10), `assistant-talk-use.md` (AT11), `assistant-talk-leftovers.md` (AT12, AT13).
-- The plan's holder marks lines `free`; a line without the word waits. The architect frees a line when its needs have landed: AT4b, AT5 (after AT3 too) and AT6 need AT4a and share its files, so one at a time; AT12 needs AT4a; AT7 needs AT3; AT9 follows AT8 (one file); AT10 and AT11 follow the screens; AT13 is last.
+- The plan's holder marks lines `free`; a line without the word waits. The architect frees a line when its needs have landed: AT4b, AT5 (after AT3 too) and AT6 need AT4a and share its files, so one at a time; AT12 needs AT4a; AT7 needs AT3; AT8 needs AT3 and AT4a; AT9 follows AT8; AT10 and AT11 follow the screens; AT13 is last.
 
 ## Steps (claim as `[plan:assistant-talk] AT<n> — <topic>`)
 - AT1 (M) The talk's store: the schema step, a person's talk with an assistant found or made, who reads and writes it, every list that must leave it out. No screen.
@@ -31,7 +31,7 @@ priority: 6
 
 - AT7 (M) The Studio's Assistant tab shows the one talk: place lines, folded rows, one New conversation; the memory for each page goes.
 
-- AT8 (M) `free` The Workspace: the group "Assistants" and the talk opened as a conversation.
+- AT8 (M) The Workspace: the group "Assistants" and the talk opened as a conversation.
 
 - AT9 (M) A channel's first naming of an assistant: the card only the asker sees, the choice kept, Channel info's group, what a channel request is told.
 
