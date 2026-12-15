@@ -89,7 +89,7 @@ function test_panel_ask_header_draws_it()
 	// whose bar stands in the menu's drawer.
 	pg_assert_contains("if ((\$toolbar != true) && !\$bar_in_drawer && \$output_workspace_rights && !empty(\$output_workspace_rights['member'])) {", $source, 'the gate of the button');
 	pg_assert_contains("pg_panel_ask_shown(\$output_workspace_rights, \$output_ask_config, false) || pg_panel_ask_agents(),", $source, 'the config row first, the agents only when it says no');
-	pg_assert_contains("\$user['use_assistants'] ?? null", $source, 'the right read off the user row validate_user() loaded');
+	pg_assert_contains("pg_panel_ask_agents(),\n            \$user\n        );", $source, 'the right asked of the person validate_user() loaded (pg_assistant_panel_shown())');
 	pg_assert_contains("(\$output_assistant_screen !== 'workspace.php')", $source, 'not on the Workspace screen');
 
 	// Just before the bell in the bar; never in the drawer's tools.

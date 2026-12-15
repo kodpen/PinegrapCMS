@@ -3111,8 +3111,9 @@ function output_header($properties = false)
     // the bar's controls stand in the main menu's drawer: that is the Page
     // Design Studio, which has an Assistant of its own; nor on the
     // Workspace screen, where the talk is a conversation of its own. Read
-    // from the rights, the config row and the user row the header already
-    // holds; a registered agent is asked once a session in a while
+    // from the rights and the config row the header already holds, and the
+    // person's "May use assistants" once the talk's schema step has run; a
+    // registered agent is asked once a session in a while
     // (pg_panel_ask_agents()).
     $output_ask_button = '';
     $output_ask_drawer = '';
@@ -3126,7 +3127,7 @@ function output_header($properties = false)
         $output_ask_config = function_exists('waf_config_row') ? waf_config_row() : null;
         $output_ask_shown = ($output_assistant_screen !== 'workspace.php') && pg_assistant_panel_shown(
             pg_panel_ask_shown($output_workspace_rights, $output_ask_config, false) || pg_panel_ask_agents(),
-            $user['use_assistants'] ?? null
+            $user
         );
     }
     if ($output_ask_shown) {

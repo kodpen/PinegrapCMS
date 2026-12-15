@@ -4221,6 +4221,8 @@ function ws_handle_action($action, $request)
             $result = ws_message_send_file_bytes($viewer, $channel, $body, $file['name'], $file['binary'], array(
                 'parent_id' => $parent_id,
                 'file_group' => $asked_group,
+                // A talk's file: where it was sent from, as for a line (ws_send).
+                'asked_place' => ws_channel_is_assistant_talk($channel) ? ws_talk_place_for($viewer, $request) : '',
                 'voice'     => array(
                     'duration_ms' => $request['voice_duration_ms'] ?? 0,
                     'peaks'       => $request['voice_peaks'] ?? '',
