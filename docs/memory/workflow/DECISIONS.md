@@ -450,6 +450,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-234.md: What did the architect choose inside these?
 - decisions-made-product-234.md: What does the store do with a PayTR payment of an earlier attempt? (owner, 2026-12-15)
 - decisions-made-product-235.md: Which installation id does a feedback carry? (owner, 2026-12-15, agent channel poll message 2371)
+- decisions-made-product-236.md: What else does a provider sign-in remove when it ties an account not yet proven? (owner, 2026-12-15, agent channel poll message 2423)
+- decisions-made-product-236.md: Why?
 - decisions-made-product-24.md: Visitors overview: one screen, a daily summary every day, the channel rule, Search Console joined to the pages (2026-11-01)
 - decisions-made-product-24.md: Social Community template: likes, following members, member-to-member messages (#6296, owner, 2026-11-03)
 - decisions-made-product-24.md: Image editor: new tools and video editing inside it (2026-11-03)
@@ -885,6 +887,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
 - decisions-made-schema-7.md: A redacted Workspace replace hides the earlier version (owner, 2026-11-01, #4783)
+- decisions-made-schema-70.md: Where are the tokens an assistant request read from the provider's cache kept? (owner, 2026-12-15, agent channel poll message 2437)
+- decisions-made-schema-70.md: Why?
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
