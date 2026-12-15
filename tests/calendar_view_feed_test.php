@@ -1,0 +1,55 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the feeds of the site's calendar pages in get_page.php: the RSS
+ * feed of a calendar view page (?rss=true) and the .ics file of a calendar
+ * event view page (?icalendar=true).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The source of get_page.php from the RSS answer of a calendar view page to
+// the next page type's case.
+function calendar_view_feed_test_rss_case()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$start = strpos($source, "case 'calendar view':");
+	$end = ($start === false) ? false : strpos($source, "case 'catalog':", $start);
+
+	return (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
+}
+
+// A calendar view page with no calendar chosen feeds no event: the feed
+// reads only the events of the page's own calendars.
+function test_calendar_view_feed_query_needs_a_calendar()
+{
+	pg_assert_same(null, pg_calendar_view_feed_events_query(array()));
+	pg_assert_same(null, pg_calendar_view_feed_events_query(array('', '0')));
+}
+
+function test_calendar_view_feed_query_reads_published_events_of_the_calendars()
+{
+	$query = pg_calendar_view_feed_events_query(array('4', '9', '4'));
+
+	pg_assert_true(is_array($query), 'a query for two calendars');
+	pg_assert_same(array('4', '9'), $query[1], 'each calendar once');
+	pg_assert_contains("calendar_events.published = '1'", $query[0]);
+	pg_assert_contains('calendar_events_calendars_xref.calendar_id IN (?, ?)', $query[0]);
+}
+
+function test_calendar_view_feed_uses_the_calendar_query()
+{
+	$case = calendar_view_feed_test_rss_case();
+
+	pg_assert_true($case !== '', 'calendar view feed not found');
+	pg_assert_contains('pg_calendar_view_feed_events_query(', $case);
+	pg_assert_false(strpos($case, '$sql_where') !== false, 'the feed builds its own calendar condition');
+}

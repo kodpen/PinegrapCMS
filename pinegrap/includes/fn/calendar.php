@@ -110,6 +110,49 @@ function pg_calendar_event_view_calendar_condition($calendar_ids)
 }
 
 /**
+ * The query of the RSS feed of a calendar view page (get_page.php ?rss=true):
+ * the published events of the page's calendars. A page with no calendar
+ * chosen answers null, so the feed lists no event; without a calendar
+ * condition the query would read every published event of every calendar.
+ *
+ * @param array $calendar_ids the ids of the page's calendars
+ * @return array|null array($sql, $values) for db_q(), or null for no calendar
+ */
+function pg_calendar_view_feed_events_query($calendar_ids)
+{
+    $condition = pg_calendar_event_view_calendar_condition($calendar_ids);
+
+    if ($condition === null) {
+        return null;
+    }
+
+    return array(
+        "SELECT
+            calendar_events.id,
+            calendar_events.name,
+            calendar_events.short_description,
+            calendar_events.all_day,
+            calendar_events.start_time,
+            calendar_events.recurrence_number,
+            calendar_events.recurrence_type,
+            calendar_events.recurrence_day_sun,
+            calendar_events.recurrence_day_mon,
+            calendar_events.recurrence_day_tue,
+            calendar_events.recurrence_day_wed,
+            calendar_events.recurrence_day_thu,
+            calendar_events.recurrence_day_fri,
+            calendar_events.recurrence_day_sat,
+            calendar_events.recurrence_month_type
+        FROM calendar_events
+        LEFT JOIN calendar_events_calendars_xref ON calendar_events_calendars_xref.calendar_event_id = calendar_events.id
+        WHERE
+            (calendar_events.published = '1')
+            AND (calendar_events_calendars_xref." . $condition[0] . ")",
+        $condition[1],
+    );
+}
+
+/**
  * The inactive cells a month grid needs before its first day and after its
  * last day so that every row starts on the week's first day.
  *
