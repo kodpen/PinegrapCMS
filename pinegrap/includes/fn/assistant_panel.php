@@ -92,6 +92,18 @@ function pg_assistant_panel_screen($script)
 }
 
 /**
+ * The place a line is sent from: the dashboard's Assistant card says so,
+ * every other sender is the column on a panel screen. Pure.
+ *
+ * @param mixed $asked the request's place
+ * @return string dashboard | panel
+ */
+function pg_assistant_panel_place($asked)
+{
+    return ($asked === 'dashboard') ? 'dashboard' : 'panel';
+}
+
+/**
  * The column's frame, printed by output_header() after the top bar: the
  * head (a back arrow on a phone, the title, "Open in Workspace", the place
  * of "More", Close), the about line, the talk with its reading line until
@@ -285,11 +297,13 @@ function pg_assistant_talk_open($user, $request)
  * assistant_talk_send: a line into the person's talk with the assistant,
  * made on its first line. It is sent as the Workspace sends a line
  * (ws_send), which asks the talk's assistant; its place is the panel's
- * screen and the record the about line named, built on the server
- * (ws_talk_place_for()), never a text the browser sends.
+ * screen and the record the about line named, or the dashboard for the
+ * Assistant card's field, built on the server (ws_talk_place_for()), never
+ * a text the browser sends.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, body, place_screen, place_kind, place_id
+ * @param array $request assistant, body, place (dashboard, else the panel),
+ *                       place_screen, place_kind, place_id
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_send($user, $request)
@@ -307,7 +321,7 @@ function pg_assistant_talk_send($user, $request)
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
         // Posted as written: the talk's / commands come with its Context row.
         'as_text'      => 1,
-        'place'        => 'panel',
+        'place'        => pg_assistant_panel_place($request['place'] ?? ''),
         'place_screen' => is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '',
         'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
         'place_id'     => is_scalar($request['place_id'] ?? null) ? (string) $request['place_id'] : '',

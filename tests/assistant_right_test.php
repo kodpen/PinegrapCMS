@@ -134,14 +134,14 @@ function test_assistant_right_dashboard_card()
 		'digest'    => array('state' => 'today', 'text' => 'Twelve orders', 'ask' => array('key' => 'ai')),
 		'job'       => array('channel_id' => 3),
 		'no_job'    => '',
-		'chat'      => array('options' => array(array('key' => 'ai'))),
+		'talk'      => array('key' => 'ai'),
 	), 'Off.');
 
 	pg_assert_same('Twelve orders', $data['digest']['text'], 'the digest stays');
 	pg_assert_same(null, $data['digest']['ask'], 'no "Ask about it"');
 	pg_assert_same(null, $data['job'], 'no job box');
 	pg_assert_same('Off.', $data['no_job'], 'the note in its place');
-	pg_assert_false(isset($data['chat']), 'no chat field');
+	pg_assert_false(isset($data['talk']), 'no talk field');
 
 	$offline = pg_dashboard_v2_ai_switched_off(array('connected' => false, 'title' => 'Connect Claude'), 'Off.');
 	pg_assert_false(isset($offline['no_job']), 'the card without Claude keeps its own lines');
