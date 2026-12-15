@@ -495,6 +495,10 @@ function ws_direct_action_classes()
         'ws_talk_compress'     => 'manage',
         'ws_talk_new'          => 'manage',
         'ws_talk_limit'        => 'manage',
+        // A direct message keeps its own choice whether an assistant may
+        // remember its asker's talk (assistant_talk_channel.php).
+        'ws_talk_memory_choose' => 'message',
+        'ws_talk_memory_list'  => 'message',
         'ws_channel_era_rename' => 'manage',
         'ws_channel_group'     => 'manage',
         'ws_channel_pin'       => 'manage',
