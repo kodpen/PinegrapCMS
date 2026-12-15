@@ -359,7 +359,7 @@ function pg_design_ai_fix_size_refusal($ops, $size, $css_then)
             return 'This request is for the ' . strtoupper($size) . ' size alone: a style attribute changes every size. Write the value in the page CSS inside @media ' . $media . '.';
         }
 
-        if ((strtolower((string) ($op['op'] ?? '')) === 'css') && (pg_design_ai_fix_css_outside((string) ($op['css'] ?? '')) !== pg_design_ai_fix_css_outside((string) $css_then))) {
+        if ((strtolower((string) ($op['op'] ?? '')) === 'css') && (pg_design_ai_fix_css_outside((string) ($op['css'] ?? ''), $media) !== pg_design_ai_fix_css_outside((string) $css_then, $media))) {
             return 'This request is for the ' . strtoupper($size) . ' size alone: keep the page CSS outside @media ' . $media . ' as it is and write the change inside that rule.';
         }
     }
@@ -369,13 +369,17 @@ function pg_design_ai_fix_size_refusal($ops, $size, $css_then)
 
 /**
  * Page CSS without its @media blocks and comments, its white space made
- * one: what every size takes. Pure.
+ * one: what every size takes. Given $media, only the blocks of that
+ * condition are left out (case and white space aside) and every other
+ * @media block stays: what the sizes other than $media's take. Pure.
  *
- * @param string $css
+ * @param string      $css
+ * @param string|null $media an @media condition (pg_design_ai_fix_sizes()), or null for every block
  * @return string
  */
-function pg_design_ai_fix_css_outside($css)
+function pg_design_ai_fix_css_outside($css, $media = null)
 {
+    $own = ($media === null) ? null : strtolower(preg_replace('/\s+/', '', (string) $media));
     $css = preg_replace('~/\*.*?\*/~s', '', (string) $css);
     $out = '';
     $len = strlen($css);
@@ -394,6 +398,14 @@ function pg_design_ai_fix_css_outside($css)
 
         if ($open === false) {
             break;
+        }
+
+        // A block of another condition is kept whole, as the sizes it
+        // holds take it.
+        if (($own !== null) && (strtolower(preg_replace('/\s+/', '', substr($css, $at + 6, $open - $at - 6))) !== $own)) {
+            $out .= substr($css, $at, $open - $at + 1);
+            $i = $open + 1;
+            continue;
         }
 
         // Skip to the brace that closes the @media block.
