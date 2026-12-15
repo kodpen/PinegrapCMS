@@ -4,7 +4,7 @@ description: Decisions list, customer data (owner, 2026-10-28): marketing boxes 
 ---
 
 ## How is marketing consent collected?
-- The marketing boxes stay ticked as they are today (registration, membership, the widgets, checkout), and an express order without the box or a social sign-up keeps storing `opt_in` as today (#2431). Owner, 2026-10-28: visitor tracking and marketing are features of the software; KVKK impositions are not a priority.
+- The marketing boxes stay ticked as they are today (registration, membership, the widgets, checkout). Where the box is not asked (an express order without it, a social sign-up) an existing contact's `opt_in` is not written and a new contact starts 0 (`decisions-made-product-239.md`). Owner, 2026-10-28: visitor tracking and marketing are features of the software; KVKK impositions are not a priority.
 - With İYS on, a commercial e-mail goes to every opted-in address İYS has not refused, as today; İYS never narrows sending further, and the client stays optional (#2430). Owner, 2026-10-28: a site owner who is not a company cannot even register with İYS, so an approved-only rule would stop every such site from mailing.
 
 ## What does the personal data export hold?

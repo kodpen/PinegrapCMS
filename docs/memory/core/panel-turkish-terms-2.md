@@ -5,6 +5,7 @@ module: cloudflare_tools
 ---
 
 ## Which word does the panel use? (continued from [[panel-turkish-terms]])
+- Dashboard: "Pano" wherever the screen is named; "Panel" names the whole panel (`workflow/decisions-made-product-241.md`).
 - Shipping method: "nakliye yöntemi" everywhere (headings, sub-headings, messages; #4112, #4263). "gönderim" stays only in "gönderim tarihi ayarlaması" (Ship Date Adjustment) and "gönderim kesintisi".
 - Site Log file lines: one pattern, "dosya ({var:1}) oluşturuldu / düzenlendi / silindi / Yapıt Tuvali'nde oluşturuldu"; never "dosyası (x)" or "(x) dosyası" (#4263).
 - Private Label Branding card (Site Settings › Appearance, administrators only): "Özel Marka Kimliği"; its switch "Enable private label branding" ("Özel marka kimliğini etkinleştir"), the logo hint "Leave blank to use the default Pinegrap logo". The administrator's Appearance description names all four cards; "Dashboard" in a description is "Panel kartı", the card title "Panel" (#4263).

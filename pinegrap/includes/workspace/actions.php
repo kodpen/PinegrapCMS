@@ -4854,6 +4854,21 @@ function ws_handle_action($action, $request)
                 'can_clear' => ws_can_clear_channel($viewer, $channel),
             ));
 
+        // A talk with an assistant: Compress, New conversation and its limit,
+        // for its person only (assistant_talk_told.php).
+        case 'ws_talk_compress':
+        case 'ws_talk_new':
+        case 'ws_talk_limit':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_talk_action($action, $viewer, $channel, $request);
+
+            return $result['ok'] ? ws_action_ok(array_diff_key($result, array('ok' => true))) : ws_action_error($result['error']);
+
         case 'ws_channel_clear':
             $channel = ws_action_channel($viewer, $request);
 

@@ -37,12 +37,15 @@ if ($llms_site_name === '') {
     $llms_site_name = HOSTNAME_SETTING;
 }
 
+$llms_pages = pg_llms_txt_pages();
+
+// The summary line: the site-wide description, else the home page's own.
 $content = pg_llms_txt_content(
     array(
         'name'        => $llms_site_name,
-        'description' => META_DESCRIPTION,
+        'description' => pg_llms_txt_summary(META_DESCRIPTION, $llms_pages),
     ),
-    pg_llms_txt_pages(),
+    $llms_pages,
     $llms_settings['llms_text'],
     URL_SCHEME . HOSTNAME_SETTING . PATH . 'sitemap.xml',
     lang('Pages'));

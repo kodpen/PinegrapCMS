@@ -32,7 +32,7 @@ priority: 6
 
 ## What must not be skipped?
 - Pure tests `tests/workspace_assistant_talk_told_test.php`: whole turns, lines, the cut at the limit, the ceiling, no line of another person, nothing before a New conversation, `read_talk` refused for another asker's request.
-- The actions `talk_compress`, `talk_new` and `talk_limit` are gated to the talk's person and carry the token; AT5 draws them.
+- The actions `ws_talk_compress`, `ws_talk_new` and `ws_talk_limit` are gated to the talk's person, with the token; AT5 draws them.
 - `workspace/assistant-talk-told.md` is written.
 
 ## Done when?

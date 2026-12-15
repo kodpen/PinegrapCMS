@@ -198,6 +198,11 @@ function ws_agent_requests_freeze($channel_id, $last_id)
  */
 function ws_can_clear_channel($viewer, $channel)
 {
+    // A talk with an assistant is cleared by its person (New conversation).
+    if (ws_channel_is_assistant_talk($channel)) {
+        return ws_eras_ready() && ws_can_post_channel($viewer, $channel);
+    }
+
     return ws_eras_ready() && ws_can_change_channel_kind($viewer, $channel);
 }
 
@@ -459,12 +464,19 @@ function ws_channel_clear($viewer, $channel, $title = '')
         db("UPDATE ws_channels SET pinned_message_id = 0 WHERE id = '" . $channel_id . "' AND pinned_message_id <= '" . $last_id . "'");
     }
 
-    ws_message_system($channel_id, lang(array(
-        'string' => '{var:1} cleared the conversation. What was written before is kept as version {var:2}; it is listed in the channel\'s settings.',
-        'vars'   => array('<@user:' . (int) $viewer['id'] . '>', $number),
-    )));
+    // A talk with an assistant has no settings and no name: its line marks
+    // the new conversation, and the log names no line of it.
+    if (ws_channel_is_assistant_talk($channel)) {
+        ws_message_system($channel_id, lang('New conversation'));
+        log_activity(lang('a talk with an assistant began a new conversation'), (string) ($_SESSION['sessionusername'] ?? ''));
+    } else {
+        ws_message_system($channel_id, lang(array(
+            'string' => '{var:1} cleared the conversation. What was written before is kept as version {var:2}; it is listed in the channel\'s settings.',
+            'vars'   => array('<@user:' . (int) $viewer['id'] . '>', $number),
+        )));
 
-    log_activity(lang(array('string' => 'the conversation of workspace channel ({var:1}) was cleared (version {var:2} kept)', 'vars' => array($channel['name'], $number))), (string) ($_SESSION['sessionusername'] ?? ''));
+        log_activity(lang(array('string' => 'the conversation of workspace channel ({var:1}) was cleared (version {var:2} kept)', 'vars' => array($channel['name'], $number))), (string) ($_SESSION['sessionusername'] ?? ''));
+    }
 
     return array('ok' => true, 'error' => '', 'era' => ws_era_present(ws_channel_era($channel_id, $era_id)));
 }

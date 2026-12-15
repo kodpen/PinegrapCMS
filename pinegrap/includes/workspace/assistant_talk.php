@@ -173,6 +173,11 @@ function ws_assistant_talk_action_classes()
         'ws_call_start' => 'item',
         'ws_call_join'  => 'item',
         'ws_call_sync'  => 'item',
+        // Its own: Compress, New conversation and the limit
+        // (assistant_talk_told.php).
+        'ws_talk_compress' => 'message',
+        'ws_talk_new'      => 'message',
+        'ws_talk_limit'    => 'message',
     ));
 }
 
