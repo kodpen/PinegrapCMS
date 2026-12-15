@@ -891,6 +891,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-7.md: A redacted Workspace replace hides the earlier version (owner, 2026-11-01, #4783)
 - decisions-made-schema-70.md: Where are the tokens an assistant request read from the provider's cache kept? (owner, 2026-12-15, agent channel poll message 2437)
 - decisions-made-schema-70.md: Why?
+- decisions-made-schema-71.md: Where are the values of a flow's variables kept? (owner, 2026-12-15, agent channel poll message 2452)
+- decisions-made-schema-71.md: Do a data table's saved views get a table? (owner, 2026-12-15, agent channel poll message 2460)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?

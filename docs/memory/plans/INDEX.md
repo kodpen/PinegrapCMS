@@ -57,6 +57,8 @@
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
+- designer-open-items-screens.md: Plan designer-open-items, its screens in words: State row for several elements, background under a state, Balance lines, Check for issues, component options, the Assistant's proposals
+- designer-open-items.md: Plan (owner 2026-12-15): the Page Design Studio's seven open items: states for several elements, background under a state, text balance, Check for issues, component options, Assistant tools
 - discussion-edit-drawing.md: The drawing of the people picker and a discussion's two drawers (discussion-edit-drawing/edit.html): its four boards, what the architect decided in it, how it is rendered
 - discussion-edit.md: Plan (owner 2026-12-15): the people picker redrawn as a searched list of rows; a discussion gets an "Edit discussion" drawer for its name, people and agents; the steps
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
@@ -114,6 +116,7 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- tables-more.md: Plan (owner 2026-12-15): Data tables take what was left for later: cell pickers, CSV and filtered downloads, an API export, calendar and gallery views, My Day strip, the Sales pipeline
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events, TF2 to TF16 the features by the same groups
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round-templates-2.md: Review behind plan template-second-round, templates campsite to planetarium: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
