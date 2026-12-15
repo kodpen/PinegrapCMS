@@ -121,6 +121,15 @@ function test_workspace_channel_board_rules_start()
 	pg_assert_same(null, ws_board_rule_start(ws_board_rules_test_event('order.created'), 12, 12), 'not a task event');
 	pg_assert_same('', ws_board_rule_start(ws_board_rules_test_event('workspace.task.completed', 'waiting'), 12, 12)['status'], 'status only on a move');
 
+	// Every start is looked at: a later start that waits for a task event of
+	// this channel makes the flow a rule, whatever the first one waits for.
+	$two = ws_board_rules_test_event('order.created', '', 12, 'first');
+	$two['nodes'][] = array('id' => 'second', 'kind' => 'event', 'label' => '', 'x' => 0, 'y' => 128,
+		'config' => array('event' => 'workspace.task.completed', 'page_id' => 0, 'status' => '', 'channel_id' => 12));
+	pg_assert_same('second', ws_board_rule_start($two, 12, 3)['id'], 'a later task start');
+	$two['nodes'][2]['config']['channel_id'] = 13;
+	pg_assert_same(null, ws_board_rule_start($two, 12, 3), 'a later start of another channel');
+
 	// A start box named as a rule whose event was changed is no longer it.
 	$changed = ws_board_rule_start(ws_board_rules_test_event('workspace.task.overdue', '', 12, 'board_done_post'), 12, 12);
 	pg_assert_same('', ws_board_rule_key_of($changed));

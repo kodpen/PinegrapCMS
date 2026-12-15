@@ -9,6 +9,7 @@ description: The rules of a channel's board on the server (BM4 #11567): the four
 
 ## Which flows are the board's rules?
 - A flow whose event start waits for `workspace.task.completed`, `workspace.task.status_changed`, `workspace.task.overdue` or `workspace.task.column_changed` (`ws_board_rule_events()`) narrowed to the channel, or narrowed to none in a flow whose home is the channel (`ws_board_rule_start()`).
+- Every event start of the flow is looked at and the first that matches is the rule's start: a flow whose first start waits for another event but a later one for a task event of the channel is listed too; before that fix only the first event start was read and such a flow was missing from Automations.
 - Read from the live version's graph, the draft only for a flow never published; drafts, live and paused flows, never binned (`ws_board_rule_flows()`, through `ws_flow_access()`).
 
 ## What are the ready rules?
