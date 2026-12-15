@@ -23,11 +23,13 @@ validate_token_field();
 // An id sent as an array counts as not given (it would read as order 1).
 $old_order_id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
 
-// get order information
+// get order information, with the currency its amounts were charged in
 $query =
     "SELECT
         user_id,
-        status
+        status" . (pg_order_charged_ready() ? ",
+        charged_currency,
+        charged_rate" : "") . "
     FROM orders
     WHERE id = ?";
 $result = db_q($query, array((string) $old_order_id)) or output_error(lang('Query failed.'));
@@ -40,6 +42,7 @@ if (mysqli_num_rows($result) == 0) {
 $row = mysqli_fetch_assoc($result);
 $order_user_id = $row['user_id'];
 $status = $row['status'];
+$old_order = $row;
 
 // get user information
 $query =
@@ -134,6 +137,11 @@ if (($_SESSION['ecommerce']['order_id'] ?? '')) {
 // store order id in session
 $_SESSION['ecommerce']['order_id'] = $new_order_id;
 
+// The new cart follows the visitor's market before its lines are written:
+// a donation line keeps the amount written here, as no later repricing
+// touches it.
+pg_market_cart_sync();
+
 $ship_tos = array();
 
 // check if there is at least one unshippable order item
@@ -217,9 +225,15 @@ foreach ($ship_tos as $ship_to) {
         
         // loop through order items in order to create order item records for new order
         foreach ($order_items as $order_item) {
-            // if order item is a donation, then use donation amount from old order
+            // A donation keeps the amount given on the old order, carried
+            // from the currency that order was charged in into the new
+            // cart's; one whose old rate is not known is left out.
             if ($order_item['selection_type'] == 'donation') {
-                $price = $order_item['old_price'];
+                $price = pg_market_cart_carried_amount_for(pg_market_cart($new_order_id), $order_item['old_price'], $old_order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+
+                if ($price === null) {
+                    continue;
+                }
                 
             // else order item is not a donation, so use new product price
             } else {
