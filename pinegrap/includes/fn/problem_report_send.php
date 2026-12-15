@@ -226,6 +226,8 @@ function pg_problem_report_state_path()
  * hold_until  a 429's wait: nothing is sent before it, Send now included
  * feedback_hold_until  a 429's wait for Send feedback (vendor_feedback.php),
  *             apart from the report's own
+ * feedback_id Send feedback's own installation id, 32 hex, '' until the
+ *             first feedback; never the report's install_id
  *
  * @param mixed $state
  * @return array
@@ -239,6 +241,7 @@ function pg_problem_report_state_normalize($state)
         'install_id'  => $id,
         'id_mode'     => ($id === '') ? 0 : pg_problem_report_mode_value(isset($state['id_mode']) ? $state['id_mode'] : 0),
         'last_result' => $result,
+        'feedback_id' => (isset($state['feedback_id']) && is_string($state['feedback_id']) && (preg_match('/\A[0-9a-f]{32}\z/', $state['feedback_id']) === 1)) ? $state['feedback_id'] : '',
     );
 
     foreach (array('last_sent', 'last_try', 'last_status', 'next_try', 'hold_until', 'feedback_hold_until') as $key) {
