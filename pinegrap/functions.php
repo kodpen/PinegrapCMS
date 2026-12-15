@@ -139,6 +139,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_copy_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_side.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/job_parts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_rates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/markets.php');
