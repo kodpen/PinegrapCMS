@@ -312,6 +312,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_user_email_verified();     // 11.0.324
 	upgrade_2026_11_0_ws_assistant_talk();       // 11.0.323
 	upgrade_2026_11_0_order_gift_card_short();   // 11.0.325
+	upgrade_2026_11_0_ws_talk_compact_after();   // 11.0.326
 
 }
 
@@ -10960,5 +10961,24 @@ function upgrade_2026_11_0_order_gift_card_short() {
 	install_add_column('orders', 'gift_card_short', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Orders: an order whose gift cards gave less than planned now waits as awaiting payment, with the amount, until the payment is recorded.');
+
+}
+
+// 11.0.326 - The line a talk with an assistant is compressed up to
+// (includes/workspace/assistant_talk_told.php, ws_talk_compress()):
+// ws_channels.assistant_compact_after, the id of the last message whose
+// turns are told to the assistant one line each; 0 when the talk was never
+// compressed. A guarded add, so a rerun changes nothing; no data update.
+function upgrade_2026_11_0_ws_talk_compact_after() {
+
+	if (!install_table_exists('ws_channels')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_channels')));
+
+		return;
+
+	}
+
+	install_add_column('ws_channels', 'assistant_compact_after', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 }
