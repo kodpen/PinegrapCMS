@@ -737,11 +737,13 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
 
         case 'invoices_overdue':
         case 'invoices_overdue_amount':
-            $where = "direction = 'sales' AND doc_type = 'invoice' AND status IN ('issued', 'partially_paid')
-                AND due_date <> '0000-00-00' AND due_date < '" . $today . "'";
+            // The Overdue list's rule, as the ERP row of the main menu counts
+            // it: an invoice returned in full owes nothing, one with no due
+            // date is due on its issue date, and the amount is in the base
+            // currency.
             $value = ($key === 'invoices_overdue')
-                ? (int) db_value("SELECT COUNT(*) FROM erp_invoices WHERE " . $where)
-                : (int) db_value("SELECT COALESCE(SUM(grand_total - paid_total), 0) FROM erp_invoices WHERE " . $where);
+                ? (int) db_value(pg_erp_overdue_badge_sql($today))
+                : (int) db_value(pg_erp_overdue_amount_sql($today));
             break;
     }
 
