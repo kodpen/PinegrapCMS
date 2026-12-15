@@ -77,6 +77,15 @@ function test_workspace_agent_wake_parse()
 	}
 
 	pg_assert_true(!ws_agent_wake_parse('@ci every 30m ' . str_repeat('x', 251), $now)['ok'], 'a note over 250 characters');
+
+	// A day word that does not read is refused, not dropped: "tomorow"
+	// would otherwise wake it today at 21:00.
+	foreach (array('@ci at tomorow 21:00', '@ci at fridya 09:00 check', '@ci at soon 21:00') as $bad) {
+		$parsed = ws_agent_wake_parse($bad, $now);
+		pg_assert_true(!$parsed['ok'] && ($parsed['error'] !== ''), 'refused: ' . $bad);
+	}
+
+	pg_assert_same(strtotime('2026-11-13 09:00:00'), ws_agent_wake_parse('@ci at friday 09:00', $now)['at'], 'a day word that reads');
 }
 
 function test_workspace_agent_wake_values_and_after()

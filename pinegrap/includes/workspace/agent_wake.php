@@ -126,8 +126,15 @@ function ws_agent_wake_parse($text, $now)
         $day = '';
         $word = (string) array_shift($words);
 
+        // A word before the time must be a day that reads: a misspelt one
+        // is refused rather than dropped, which would wake it on another day.
         if (ws_parse_time_word($word) === '') {
             $day = ws_parse_date_word($word, $today);
+
+            if ($day === '') {
+                return $fail(lang('Say when: at 21:00, or at tomorrow 09:00.'));
+            }
+
             $word = (string) array_shift($words);
         }
 
