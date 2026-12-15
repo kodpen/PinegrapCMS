@@ -5088,6 +5088,17 @@ else {
 
 		}
 
+		// A username or e-mail address the user table cannot hold, or an address that is not one.
+		foreach (pg_install_admin_problems($liveform->get_field_value('admin_username'), $liveform->get_field_value('admin_email_address')) as $install_admin_field => $install_admin_problem) {
+
+			if ($liveform->check_field_error($install_admin_field) == false) {
+
+				$liveform->mark_error($install_admin_field, h($install_admin_problem));
+
+			}
+
+		}
+
 		// if there is not already an error for the admin e-mail address fields, check to see if admin e-mail address and confirm e-mail adress do not match
 		if (($liveform->check_field_error('admin_email_address') == false) && ($liveform->check_field_error('admin_confirm_email_address') == false)) {
 
@@ -5529,6 +5540,12 @@ else {
 		// the sign-in path reads those answers before it names a column.
 		if (function_exists('pg_schema_cache_clear')) {
 			pg_schema_cache_clear();
+		}
+
+		// The table sweep and the System Status checks cached for up to ten minutes are the
+		// replaced site's too, in its language: the new site's dashboard would show them.
+		if (function_exists('pg_db_forget_health_caches')) {
+			pg_db_forget_health_caches();
 		}
 
 		// If the MySQL server supports utf8mb4, then convert all tables that were
@@ -7850,6 +7867,16 @@ function return_to_form()
 	if ($install_cli == true) {
 
 		install_cli_fail(is_object($liveform) ? array_merge($liveform->get_errors(), $liveform->get_notices()) : array());
+
+	}
+
+	// The screen posts the installation into its hidden frame with a progress id. A redirect
+	// there would load the installation screen in the frame, which the screen reads as a cut
+	// request ("Please check the server error log") while the reason, such as a config.php that
+	// cannot be written, is never shown. The answer is streamed instead, as below.
+	if (($install_streaming == false) && (headers_sent() == false) && (pg_install_posted_from_screen($_POST) == true)) {
+
+		start_install_stream();
 
 	}
 
