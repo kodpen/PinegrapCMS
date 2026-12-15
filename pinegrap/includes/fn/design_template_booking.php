@@ -148,6 +148,26 @@ function pg_design_template_booking($tpl)
 }
 
 /**
+ * The bookings with the weekly hours the publishing person works: their own
+ * when they are staff with hours already (Publish keeps those), else the
+ * template's. Pure.
+ *
+ * @param array $booking as pg_design_template_booking()
+ * @param mixed $own     booking_staff.hours of the publisher, null when not staff
+ * @return array as pg_design_template_booking()
+ */
+function pg_design_template_booking_staff_hours($booking, $own)
+{
+    $hours = ($own === null) ? array() : pg_booking_hours_clean($own);
+
+    if ($hours) {
+        $booking['hours'] = $hours;
+    }
+
+    return $booking;
+}
+
+/**
  * Whether Publish makes the template's bookings on this site now: the
  * booking tables are there, the template carries services, and Settings >
  * Bookings has none.
@@ -249,10 +269,11 @@ function pg_design_template_booking_run($tpl, $user)
     $member = db_item("SELECT service_ids, hours FROM booking_staff WHERE user_id = '" . (int) $user['id'] . "'");
     if (is_array($member)) {
         $own = json_decode((string) $member['service_ids'], true);
-        $hours = pg_booking_hours_clean($member['hours']);
+        // Hours of their own stay, and the result lists those.
+        $booking = pg_design_template_booking_staff_hours($booking, $member['hours']);
         db_q("UPDATE booking_staff SET service_ids = ?, hours = ?, enabled = 1, updated_at = ? WHERE user_id = ?",
             array(json_encode(array_values(array_unique(array_merge(array_map('intval', is_array($own) ? $own : array()), $ids)))),
-                json_encode((object) ($hours ? $hours : $booking['hours'])), $now, (int) $user['id']));
+                json_encode((object) $booking['hours']), $now, (int) $user['id']));
     } else {
         pg_booking_settings_save_staff(array(), (int) $user['id'], $ids, $now, $booking['hours']);
     }
