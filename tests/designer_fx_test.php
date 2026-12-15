@@ -34,6 +34,13 @@ function _test_fx_cases()
 		'clamped' => array('effect' => 'slide-left', 'duration' => 1, 'delay' => 99999, 'stagger' => -5, 'distance' => 1000),
 		'rounded' => array('effect' => 'scale', 'duration' => 650.5, 'delay' => '2.4'),
 		'not numbers' => array('effect' => 'scale', 'duration' => 'fast', 'delay' => true, 'distance' => array(5), 'stagger' => ''),
+		'number texts PHP does not read' => array('effect' => 'slide-up', 'duration' => '0x10', 'delay' => '0b11', 'distance' => '0o7', 'stagger' => 'Infinity'),
+		'number texts both read' => array('effect' => 'slide-up', 'duration' => '1e3', 'delay' => ' 250 ', 'distance' => '+12', 'stagger' => '.5e2'),
+		'a number text past any float' => array('effect' => 'slide-up', 'duration' => '1e400', 'delay' => '-1e400'),
+		'repeat as zero text' => array('effect' => 'fade', 'repeat' => '0'),
+		'repeat as an empty list' => array('effect' => 'fade', 'repeat' => array()),
+		'repeat as zero' => array('effect' => 'fade', 'repeat' => 0),
+		'repeat as text' => array('effect' => 'fade', 'repeat' => 'yes'),
 		'unknown trigger and easing' => array('effect' => 'fade', 'trigger' => 'scroll', 'easing' => 'bounce'),
 		'hover drops stagger and repeat' => array('effect' => 'slide-up', 'trigger' => 'hover', 'stagger' => 100, 'repeat' => true, 'offset' => 5),
 		'click' => array('effect' => 'scale', 'trigger' => 'click', 'duration' => 300),
@@ -72,6 +79,10 @@ function _test_fx_cases()
 		'a stored curve' => array('effect' => 'slide-up', 'easing' => 'var(--pg-var-c-soft-landing,cubic-bezier(0.22,1,0.36,1))'),
 		'a curve that overshoots is held' => array('effect' => 'scale', 'easing' => 'cubic-bezier(0.34, 2.5, 0.64, -1)'),
 		'a curve leaving the time' => array('effect' => 'fade', 'easing' => 'cubic-bezier(1.4, 0, 0, 1)'),
+		'a stored curve across lines' => array('effect' => 'fade', 'easing' => "var(--pg-var-c-soft, cubic-bezier(0.22, 1,\n0.36, 1))"),
+		'a no-break space around an easing' => array('effect' => 'fade', 'easing' => "\u{00A0}linear\u{00A0}"),
+		'a no-break space in a curve' => array('effect' => 'fade', 'easing' => "cubic-bezier(0.2,\u{00A0}1, 0.3, 1)"),
+		'a no-break space in a stored curve' => array('effect' => 'fade', 'easing' => "var(--pg-var-c-soft,\u{00A0}cubic-bezier(0, 0, 1, 1))"),
 		'not a curve' => array('effect' => 'fade', 'easing' => 'cubic-bezier(0, 0, 1); color: red'),
 		'a stored curve with a bad key' => array('effect' => 'fade', 'easing' => 'var(--pg-var-c-x"y, cubic-bezier(0, 0, 1, 1))'),
 	);
@@ -95,6 +106,26 @@ function test_designer_fx_normalize()
 // stagger as the first six. Zoom out and Reveal have no distance; Blur in
 // reads it as the blur in px, Rotate in as the angle in degrees. Reveal
 // is an entrance only: a hover or click trigger is read as view.
+// A number field reads a number, or a decimal text with an optional
+// exponent and spaces around it; a hex, binary or octal text, a word and a
+// value past any float take the default. `repeat` is off for false, 0, '0',
+// '' and an empty list. An easing is trimmed of blanks only, and a stored
+// curve may break its line. The editor's twin keeps the same rules.
+function test_designer_fx_loose_values()
+{
+	$c = _test_fx_cases();
+	pg_assert_same(array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'delay' => 0, 'easing' => 'ease-out', 'distance' => 0, 'stagger' => 0, 'repeat' => false), pg_fx_normalize($c['number texts PHP does not read']), 'hex, binary, octal and Infinity take the default');
+	pg_assert_same(array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 1000, 'delay' => 250, 'easing' => 'ease-out', 'distance' => 12, 'stagger' => 50, 'repeat' => false), pg_fx_normalize($c['number texts both read']), 'exponents, spaces and a sign are read');
+	pg_assert_same(array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'delay' => 0, 'easing' => 'ease-out', 'distance' => 0, 'stagger' => 0, 'repeat' => false), pg_fx_normalize($c['a number text past any float']), 'past any float: the default');
+	pg_assert_same(false, pg_fx_normalize($c['repeat as zero text'])['repeat']);
+	pg_assert_same(false, pg_fx_normalize($c['repeat as an empty list'])['repeat']);
+	pg_assert_same(false, pg_fx_normalize($c['repeat as zero'])['repeat']);
+	pg_assert_same(true, pg_fx_normalize($c['repeat as text'])['repeat']);
+	pg_assert_same('var(--pg-var-c-soft, cubic-bezier(0.22, 1, 0.36, 1))', pg_fx_normalize($c['a stored curve across lines'])['easing'], 'a stored curve may break its line');
+	pg_assert_same('ease-out', pg_fx_normalize($c['a no-break space around an easing'])['easing'], 'only blanks are trimmed');
+	pg_assert_same('ease-out', pg_fx_normalize($c['a no-break space in a curve'])['easing']);
+}
+
 function test_designer_fx_more_entrances()
 {
 	foreach (array('zoom-out', 'blur-in', 'rotate-in', 'reveal') as $effect) {
