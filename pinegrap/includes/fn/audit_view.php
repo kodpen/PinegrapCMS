@@ -382,7 +382,6 @@ function pg_audit_view_record_url($type, $id)
     $screens = array(
         'product' => 'edit_product.php?id=',
         'page'    => 'edit_page.php?id=',
-        'file'    => 'edit_file.php?id=',
         'user'    => 'edit_user.php?id=',
         'order'   => 'view_order.php?id=',
         'offer'   => 'edit_offer.php?id=',
@@ -396,6 +395,11 @@ function pg_audit_view_record_url($type, $id)
 
     if (isset($screens[$type]) && ($id > 0)) {
         return $screens[$type] . $id;
+    }
+
+    // A file opens in the File Manager, its window open on arrival.
+    if (($type === 'file') && ($id > 0)) {
+        return 'view_folders.php?file=' . $id . '&window=1';
     }
 
     return in_array($type, array('api_app', 'api_key', 'api_device', 'oauth_client'), true) ? 'api_settings.php' : '';

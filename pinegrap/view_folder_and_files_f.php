@@ -926,7 +926,7 @@ function pg_explorer_file_payload($file, $user)
         // presentation, under the file window's rule
         // (pg_explorer_office_canvas_door()).
         'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !pg_files_include_erp_document(array($file['id'])),
-        'edit_url' => PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . (int) $file['id']);
+        'edit_url' => PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . (int) $file['id'] . '&window=1');
 }
 
 // One folder row for the client, including child counts so the UI can show
