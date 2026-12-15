@@ -980,7 +980,7 @@ function pg_panel_designer($request, $action)
                 'status' => 'success',
                 'rows'   => pg_designer_widget_ghosts(
                     isset($request['page_id']) ? (int)$request['page_id'] : 0,
-                    (isset($request['widget']) && is_array($request['widget'])) ? $request['widget'] : array(),
+                    pg_designer_preview_request_widget(isset($request['widget']) ? $request['widget'] : null, pg_designer_is_full($user)),
                     isset($request['limit']) ? (int)$request['limit'] : 10
                 ),
             ));
@@ -1037,13 +1037,20 @@ function pg_panel_designer($request, $action)
             // "Edit content here" asks for the widgets' node marks
             // (data-pg-node), by which the Preview finds the elements of a
             // record to frame; this answer only, never a stored page.
+            // A caller who may not change the widgets sends their case and
+            // record only: each is drawn from its stored tree and settings.
+            $pv_full    = pg_designer_is_full($user);
+            $pv_widgets = array();
+            foreach ((isset($request['widgets']) && is_array($request['widgets'])) ? $request['widgets'] : array() as $pv_w) {
+                $pv_widgets[] = pg_designer_preview_request_widget($pv_w, $pv_full);
+            }
             $pv_marks = !empty($request['marks']);
             $pv_setups = array();
             if ($pv_marks) pg_designer_audit_render(true);
             try {
                 $pv_html = pg_designer_preview_widgets(
                     $pv['page_id'],
-                    (isset($request['widgets']) && is_array($request['widgets'])) ? $request['widgets'] : array(),
+                    $pv_widgets,
                     $pv['comment_settings'],
                     (isset($request['preview_as']) && is_array($request['preview_as'])) ? $request['preview_as'] : null,
                     $user,
@@ -1066,7 +1073,7 @@ function pg_panel_designer($request, $action)
         case 'preview_records':
             $pr_page = isset($request['page_id']) ? (int)$request['page_id'] : 0;
             if ($pr_page > 0 && pg_designer_page_access($pr_page, $user) === 'hidden') $pr_page = 0;
-            $pr_widget = (isset($request['widget']) && is_array($request['widget'])) ? $request['widget'] : array();
+            $pr_widget = pg_designer_preview_request_widget(isset($request['widget']) ? $request['widget'] : null, pg_designer_is_full($user));
             $pr_rows   = pg_designer_preview_override_rows(array($pr_widget));
             $pr_sid    = isset($pr_widget['id']) ? (int)$pr_widget['id'] : 0;
             $pr_cfg    = isset($pr_rows[$pr_sid]) ? $pr_rows[$pr_sid]['cfg'] : null;
@@ -1086,7 +1093,7 @@ function pg_panel_designer($request, $action)
         case 'preview_record_open':
             $po_page = isset($request['page_id']) ? (int)$request['page_id'] : 0;
             if ($po_page > 0 && pg_designer_page_access($po_page, $user) === 'hidden') $po_page = 0;
-            $po_widget = (isset($request['widget']) && is_array($request['widget'])) ? $request['widget'] : array();
+            $po_widget = pg_designer_preview_request_widget(isset($request['widget']) ? $request['widget'] : null, pg_designer_is_full($user));
             $po_rows   = pg_designer_preview_override_rows(array($po_widget));
             $po_sid    = isset($po_widget['id']) ? (int)$po_widget['id'] : 0;
             $po_cfg    = isset($po_rows[$po_sid]) ? $po_rows[$po_sid]['cfg'] : null;
