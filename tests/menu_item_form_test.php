@@ -268,7 +268,7 @@ function test_menu_item_form_edit_screen_orders_ties_by_id()
 }
 
 // The id the access check passes is the id saved and deleted: never
-// $_REQUEST (a cookie named id can feed it) nor a second read of the post.
+// $_REQUEST nor a second read of the post.
 function test_menu_item_form_edit_screen_acts_on_checked_id()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');

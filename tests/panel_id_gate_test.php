@@ -64,7 +64,7 @@ function test_panel_id_gate_on_formerly_ungated_screens()
 		pg_assert_contains("output_error(lang('Record not found.')", $source, $screen);
 	}
 
-	// edit_page.php checks the id its handler reads, never a cookie of the same name.
+	// edit_page.php checks the id its handler reads, never $_REQUEST.
 	pg_assert_contains('is_scalar($requested_page_id) ? (int) $requested_page_id : 0', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'), 'edit_page');
 
 	// edit_menu_item.php too (test_menu_item_form_edit_screen_acts_on_checked_id).
@@ -257,10 +257,7 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 }
 
 // edit_user.php gates the role check on the id its handlers read ($_POST for
-// a submit, $_GET for the form), never on $_REQUEST: where cookies outrank
-// POST in $_REQUEST (no request_order set), a manager's cookie "id" naming a
-// user below them passed the check while the POST id deleted or changed an
-// administrator.
+// a submit, $_GET for the form), never on $_REQUEST.
 function test_panel_id_gate_edit_user_checks_handler_id()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
@@ -271,9 +268,7 @@ function test_panel_id_gate_edit_user_checks_handler_id()
 }
 
 // edit_contact.php checks the contact-group access of a role 3 user on the id
-// its handlers act on: the access check read $_REQUEST['id'] while the delete
-// and the save wrote $_POST['id'], so a cookie "id" naming one of the user's
-// own contacts let them delete or overwrite any other contact.
+// its delete and save act on, never $_REQUEST.
 function test_panel_id_gate_edit_contact_checks_handler_id()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
@@ -286,7 +281,7 @@ function test_panel_id_gate_edit_contact_checks_handler_id()
 }
 
 // edit_contact_group.php checks a role 3 user's group access on the id its
-// delete and save act on, never a cookie of the same name.
+// delete and save act on, never $_REQUEST.
 function test_panel_id_gate_edit_contact_group_checks_handler_id()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
