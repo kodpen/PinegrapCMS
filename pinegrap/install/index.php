@@ -5542,6 +5542,12 @@ else {
 			pg_schema_cache_clear();
 		}
 
+		// The table sweep and the System Status checks cached for up to ten minutes are the
+		// replaced site's too, in its language: the new site's dashboard would show them.
+		if (function_exists('pg_db_forget_health_caches')) {
+			pg_db_forget_health_caches();
+		}
+
 		// If the MySQL server supports utf8mb4, then convert all tables that were
 		// created above from utf8 to utf8mb4.  The sql.sql file has utf8 set by default
 		// so that is why this is necessary.  A table that is already in the right character

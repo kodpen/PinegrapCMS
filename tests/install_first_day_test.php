@@ -285,6 +285,15 @@ function test_install_admin_problems_installer_calls()
 	pg_assert_contains("'maxlength' => (string) pg_install_admin_max_length(),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the username field stops at the column');
 }
 
+function test_install_forgets_replaced_site_health_caches()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$swap = strpos($source, "lang('Put the loaded tables in place of the old ones')");
+	$forget = strpos($source, 'pg_db_forget_health_caches();');
+
+	pg_assert_true(($swap !== false) && ($forget !== false) && ($forget > $swap), 'the System Status and table sweep caches go once the new tables are in place');
+}
+
 function test_install_posted_from_screen()
 {
 	pg_assert_true(pg_install_posted_from_screen(array('progress_id' => '2e30b4b0ea2cb18a')), 'the screen names its progress file');
