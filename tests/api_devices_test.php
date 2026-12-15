@@ -133,3 +133,27 @@ function test_api_devices_sign_in_and_pairing_share_the_usable_rule()
 	$discovery = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/discovery.php');
 	pg_assert_contains("api_device_app('')", $discovery, 'discovery reads api_device_app()');
 }
+
+// Ending a person's devices also removes the OAuth codes they were issued and
+// that no token request has exchanged yet, so a code handed out just before
+// cannot open a new connection afterwards. Exchanged codes stay: the token
+// endpoint reads them to recognise one that is presented again.
+function test_api_devices_revoke_user_forgets_pending_oauth_codes()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/oauth/server.php');
+
+	pg_assert_same("DELETE FROM oauth_codes WHERE user_id = '42' AND used_timestamp = 0",
+		pg_oauth_codes_forget_user_sql(42), 'only the codes of that person not yet exchanged');
+	pg_assert_same("DELETE FROM oauth_codes WHERE user_id = '7' AND used_timestamp = 0",
+		pg_oauth_codes_forget_user_sql('7abc'), 'the id is read as a number');
+	pg_assert_same('', pg_oauth_codes_forget_user_sql(0), 'no statement without a person');
+	pg_assert_same('', pg_oauth_codes_forget_user_sql(-3), 'no statement for a negative id');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
+	$start = strpos($source, 'function api_devices_revoke_user(');
+	pg_assert_true($start !== false, 'api_devices_revoke_user found');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	pg_assert_contains('pg_oauth_codes_forget_user(', $body, 'ending every device forgets the pending codes');
+	pg_assert_true(strpos($body, 'pg_oauth_codes_forget_user(') < strpos($body, 'api_devices_ready()'),
+		'before the early return for a site without the device table');
+}

@@ -783,6 +783,41 @@ function pg_oauth_code_issue($client, $user_id, $redirect_uri, $scopes, $resourc
 
 }
 
+// The statement that removes a person's codes no token request has exchanged
+// yet, or '' without a person. Exchanged codes stay until the sweep: the token
+// endpoint reads them to recognise a code presented again. Pure.
+function pg_oauth_codes_forget_user_sql($user_id) {
+
+	$user_id = (int)$user_id;
+
+	if ($user_id < 1) {
+
+		return '';
+
+	}
+
+	return "DELETE FROM oauth_codes WHERE user_id = '" . $user_id . "' AND used_timestamp = 0";
+
+}
+
+// Removes a person's codes waiting for their token request. Called wherever
+// all of a person's devices end (api_devices_revoke_user()): a code issued a
+// moment before a password change or "sign out everywhere" would otherwise
+// still open a new connection afterwards.
+function pg_oauth_codes_forget_user($user_id) {
+
+	$sql = pg_oauth_codes_forget_user_sql($user_id);
+
+	if (($sql === '') || !pg_oauth_ready()) {
+
+		return;
+
+	}
+
+	db($sql);
+
+}
+
 // Codes stay for ten minutes past their end, long enough to recognise one
 // that is presented again, then go.
 function pg_oauth_codes_sweep() {

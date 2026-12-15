@@ -764,6 +764,11 @@ function api_devices_revoke_user($user_id) {
 	// A code shown but not yet scanned would still open a new session.
 	api_pairings_forget_user($user_id);
 
+	// Likewise an OAuth code issued but not yet exchanged for its tokens.
+	require_once(dirname(dirname(__FILE__)) . '/oauth/server.php');
+
+	pg_oauth_codes_forget_user($user_id);
+
 	if (($user_id < 1) || !api_devices_ready()) {
 
 		return;
