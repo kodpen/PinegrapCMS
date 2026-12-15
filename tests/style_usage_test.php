@@ -88,3 +88,11 @@ function test_style_usage_loop_in_rows_ends()
 	pg_assert_same(array(1, 0), style_usage_test_counts($usage, 5), 'the reachable folder');
 	pg_assert_same(false, isset($usage[6]), 'folders only in a loop are not reached');
 }
+
+function test_style_usage_posted_ids_keeps_whole_numbers_only()
+{
+	pg_assert_same(array(3, 12), pg_style_posted_ids(array('3', '12', '3', '0', '-4', 'x', '5 OR 1=1', '1.5', array('7'), null, '')));
+	pg_assert_same(array(9), pg_style_posted_ids(array(9)));
+	pg_assert_same(array(), pg_style_posted_ids('4'));
+	pg_assert_same(array(), pg_style_posted_ids(null));
+}
