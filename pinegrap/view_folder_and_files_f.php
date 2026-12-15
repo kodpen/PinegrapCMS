@@ -743,7 +743,7 @@ function pg_explorer_media_types()
 // What the file window opens in a text editor, and what it is allowed to
 // write back.
 //
-// One list for both, for the reason edit_file.php gave: two lists is how a
+// One list for both, for the reason the old Edit File screen gave: two lists is how a
 // format ends up editable on screen and silently discarded on save. .key and
 // .pub are shown but never written -- a signing key is not something to hand
 // a text box for. Everything here is plain text a person can be trusted to

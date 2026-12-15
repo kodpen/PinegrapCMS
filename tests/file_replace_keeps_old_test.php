@@ -31,38 +31,17 @@ function file_replace_keeps_old_test_source($relative)
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
-// The code save writes as a whole, and a failed write puts a renamed file
-// back under its stored name before refusing.
-function test_file_replace_keeps_old_edit_file_code_save()
+// The file window's SVG conversion deletes the SVG only after the picture
+// is written whole, and both the copy and the replacement check the write.
+function test_file_replace_keeps_old_file_window_svg_convert()
 {
-	$source = file_replace_keeps_old_test_source('edit_file.php');
+	$source = file_replace_keeps_old_test_source('includes/explorer/handle_file_window.php');
 
-	pg_assert_same(false, strpos($source, "fopen(\$file_path, 'w')"), 'no truncating fopen() over the stored file');
+	pg_assert_contains("if (!pg_file_write_whole(\$copy_path, \$svg_raster['bytes'])) {", $source, 'the copy checks the write');
 
-	$write = strpos($source, "if (!pg_file_write_whole(\$file_path, \$_POST['code'])) {");
-	pg_assert_true($write !== false, 'the code is written through pg_file_write_whole()');
-
-	$tail = ($write !== false) ? substr($source, $write, 900) : '';
-	pg_assert_contains('@rename($file_path, $old_file_path)', $tail, 'a renamed file is moved back');
-	pg_assert_contains("'{var:1} could not be written to disk.'", $tail, 'the refusal names the file');
-
-	$update = strpos($source, 'name = \'" . escape($name) . "\',');
-	pg_assert_true(($write !== false) && ($update !== false) && ($write < $update), 'the record is updated only after the write');
-}
-
-// The SVG overwrite deletes the SVG only after the raster file is whole.
-function test_file_replace_keeps_old_edit_file_svg_convert()
-{
-	$source = file_replace_keeps_old_test_source('edit_file.php');
-
-	pg_assert_same(false, strpos($source, 'file_put_contents($new_path, $image_bytes);'), 'no unchecked raster write');
-	pg_assert_same(2, substr_count($source, 'if (!pg_file_write_whole($new_path, $image_bytes)) {'), 'both conversions check the write');
-
-	$overwrite = strpos($source, '// Overwrite: replace SVG with raster');
-	$branch = ($overwrite !== false) ? substr($source, $overwrite, 1600) : '';
-	$write = strpos($branch, 'if (!pg_file_write_whole($new_path, $image_bytes)) {');
-	$unlink = strpos($branch, "@unlink(FILE_DIRECTORY_PATH . '/' . \$row['name']);");
-	pg_assert_true(($write !== false) && ($unlink !== false) && ($write < $unlink), 'the old SVG is removed after the checked write');
+	$write = strpos($source, "if (!pg_file_write_whole(\$raster_path, \$svg_raster['bytes'])) {");
+	$unlink = ($write !== false) ? strpos($source, '@unlink($old_path);', $write) : false;
+	pg_assert_true(($write !== false) && ($unlink !== false), 'the old SVG is removed after the checked write');
 }
 
 function test_file_replace_keeps_old_imported_items_refresh()

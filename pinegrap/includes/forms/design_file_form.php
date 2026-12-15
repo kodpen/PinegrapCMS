@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The design file cards, shared by the upload and the edit screens
- * (add_design_file.php, edit_design_file.php, add_file.php, edit_file.php):
+ * (add_design_file.php, edit_design_file.php, add_file.php):
  * the File Access Control card and the Description card; for the two design
  * file screens also the wide layout (form column, sticky status column,
  * sticky save bar) and the Summary card. The screens keep what differs: the dropzone

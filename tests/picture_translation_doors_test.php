@@ -57,7 +57,6 @@ function test_picture_translation_doors_move_doors_follow()
 		array('includes/explorer/handle_items.php', 'pg_explorer_handle_move', "UPDATE files SET"),
 		array('includes/explorer/handle_file_window.php', null, "UPDATE files SET"),
 		array('includes/explorer/handle_recycle.php', null, "UPDATE files SET folder = '\" . e(\$target_id)"),
-		array('edit_file.php', null, "UPDATE files SET"),
 		array('edit_files.php', null, "\"UPDATE files\n"),
 	);
 

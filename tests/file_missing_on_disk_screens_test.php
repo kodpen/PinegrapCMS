@@ -4,7 +4,7 @@
  *
  * Source tests for the screens that show a files row whose file is gone from
  * the disk (a site restored without data/files, a file removed by hand).
- * Edit File and Edit Design File say so with the theme editors' note and drop
+ * Edit Design File says so with the theme editors' note and drops
  * the preview, the image tools and the Open in New Tab and Download links;
  * Edit Comment names the attachment as not on the disk; the quote's signature
  * card shows its "drawing is missing" text instead of a broken image.
@@ -26,7 +26,7 @@ function file_missing_on_disk_source($screen)
 
 function test_file_missing_on_disk_file_screens_check_the_disk_once()
 {
-	foreach (array('edit_file', 'edit_design_file') as $screen) {
+	foreach (array('edit_design_file') as $screen) {
 		$source = file_missing_on_disk_source($screen);
 		pg_assert_true(strpos($source, "\$on_disk = is_file(FILE_DIRECTORY_PATH . '/' . \$file_name);") !== false, $screen . ' checks the disk');
 		pg_assert_true(strpos($source, "lang('The file is recorded here but is not on the disk.')") !== false, $screen . ' shows the note');
@@ -36,14 +36,6 @@ function test_file_missing_on_disk_file_screens_check_the_disk_once()
 		pg_assert_same(1, substr_count($source, "lang('Open in New Tab')"), $screen . ' has one Open in New Tab link');
 		pg_assert_true(strpos($source, "if (\$on_disk && ") !== false, $screen . ' offers the image tools only for a file on the disk');
 	}
-}
-
-function test_file_missing_on_disk_edit_file_reads_only_a_file_on_the_disk()
-{
-	$source = file_missing_on_disk_source('edit_file');
-	pg_assert_true(strpos($source, "if (\$on_disk && in_array(mb_strtolower(pathinfo(\$file_name, PATHINFO_EXTENSION)), \$viewable_formats)) {") !== false, 'the editor content is read only from the disk');
-	pg_assert_true(strpos($source, "if (\$on_disk && \$file['type'] === 'svg') {") !== false, 'the SVG convert card needs the file');
-	pg_assert_true(strpos($source, "if (!\$on_disk) {") !== false, 'the preview is replaced by the note');
 }
 
 function test_file_missing_on_disk_edit_design_file_has_no_unchecked_image_size()

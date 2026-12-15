@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests that the folder screens (add_folder.php, edit_folder.php and their
- * shared form) and the classic files list (view_files.php) are gone and that
+ * shared form), the classic files list (view_files.php) and Edit File
+ * (edit_file.php) are gone and that
  * the File Manager does their work: nothing links to them, Cleanup deletes
  * them on an updated site, the File Manager's menu panel holds only its
  * tree, the root folder is renamed and given the site's default page styles
@@ -25,7 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_folders.php');
 
 function folder_and_file_screens_retired_files()
 {
-	return array('add_folder.php', 'edit_folder.php', 'includes/forms/folder_form.php', 'view_files.php');
+	return array('add_folder.php', 'edit_folder.php', 'includes/forms/folder_form.php', 'view_files.php', 'edit_file.php');
 }
 
 function folder_and_file_screens_retired_source($path)
@@ -46,7 +47,7 @@ function test_folder_and_file_screens_retired_are_gone_and_cleaned_up()
 function test_folder_and_file_screens_retired_nothing_links_to_them()
 {
 	$root = PG_FUNCTIONS_DIR;
-	$names = array('add_folder.php', 'edit_folder.php', 'folder_form.php', 'view_files.php');
+	$names = array('add_folder.php', 'edit_folder.php', 'folder_form.php', 'view_files.php', 'edit_file.php');
 	$found = array();
 
 	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));

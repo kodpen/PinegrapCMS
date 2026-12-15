@@ -6,7 +6,7 @@ module: image
 
 ## What does it return?
 - The most frequent colour of a sample of about 50 x 50 pixels, each channel rounded to a step of 32, as `#rrggbb`; `#9696968e` (grey) when the file cannot be read or has no visible pixel.
-- Callers: `edit_file.php` (the file's picture), `view_order.php` (the contact picture).
+- Caller: `view_order.php` (the contact picture). Edit File, its other caller, was retired (`ui/edit-file-retired.md`).
 
 ## How are palette images and transparency read?
 - A palette image (GIF, 8-bit PNG) answers `imagecolorat()` with a palette index: the colour is looked up with `imagecolorsforindex()`. Reading the index as RGB gave every such picture `#000000`.

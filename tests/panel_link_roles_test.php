@@ -6,7 +6,7 @@
  * reads: report Edit and Add Filter are buttons that keep focus visible,
  * Unlock Sign-in submits its form, Create an User is a real link, the
  * Optimize, Shipment Tracking and order view Print buttons carry their
- * action's name, the edit-file previews add no unnamed tab stop, and Download
+ * action's name, the Edit Design File preview adds no unnamed tab stop, and Download
  * keeps the file's own name.
  *
  * @author      Erdal Güral (Kodpen)
@@ -90,7 +90,7 @@ function test_order_view_print_buttons_are_named()
 // screen-reader reach; Download saves under the file's own name.
 function test_edit_file_previews_and_download_names()
 {
-	foreach (array('edit_file.php', 'edit_design_file.php') as $file) {
+	foreach (array('edit_design_file.php') as $file) {
 		$source = panel_link_roles_source($file);
 
 		pg_assert_false(strpos($source, 'download="image"') !== false, $file . ': every file downloaded as image');

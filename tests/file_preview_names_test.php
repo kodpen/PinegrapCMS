@@ -32,7 +32,7 @@ function file_preview_names_tags($source, $tag)
 
 function test_file_preview_frames_carry_a_title()
 {
-	foreach (array('view_folders.php', 'edit_file.php') as $file) {
+	foreach (array('view_folders.php') as $file) {
 		$source = file_preview_names_source($file);
 
 		foreach (array('iframe', 'embed') as $tag) {
@@ -46,7 +46,6 @@ function test_file_preview_frames_carry_a_title()
 function test_file_preview_frames_are_found()
 {
 	pg_assert_true(count(file_preview_names_tags(file_preview_names_source('view_folders.php'), 'iframe')) >= 7, 'the File Manager preview frames are found');
-	pg_assert_true(count(file_preview_names_tags(file_preview_names_source('edit_file.php'), 'embed')) >= 1, 'the Edit File PDF preview is found');
 }
 
 function test_file_preview_pane_image_link_is_named()
@@ -56,9 +55,3 @@ function test_file_preview_pane_image_link_is_named()
 	pg_assert_true(strpos($source, '<a href="\' + esc(imageUrl(item)) + \'" target="_blank" draggable="false" aria-label="\' + esc(L.open_in_new_tab + \': \' + item.name) + \'">') !== false, 'the preview pane image link is named');
 }
 
-function test_edit_file_icon_preview_is_decorative()
-{
-	$source = file_preview_names_source('edit_file.php');
-
-	pg_assert_true(strpos($source, 'alt="icon preview"') === false, 'no English literal alt on the icon preview');
-}

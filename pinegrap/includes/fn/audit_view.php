@@ -491,8 +491,8 @@ function pg_audit_view_record_ids(array $rows)
 /**
  * The column a type's edit screen gates on, read with the live lookup so
  * the "Open" link is drawn only when that screen admits the viewer:
- * edit_user.php compares the account's role, edit_file.php refuses a
- * design file below Designer.
+ * edit_user.php compares the account's role, the File Manager's file
+ * window refuses a design file below Designer.
  *
  * @return array type => column of its pg_audit_view_record_tables() table
  */
@@ -543,7 +543,7 @@ function pg_audit_view_live_records(array $rows)
 
 /**
  * Whether the edit screen of a live record admits a viewer of $role:
- * edit_user.php through pg_can_open_user(), edit_file.php refusing a
+ * edit_user.php through pg_can_open_user(), the file window refusing a
  * design file above role 1. A user or file whose gate column is unknown
  * is refused rather than linked to "Access denied".
  *

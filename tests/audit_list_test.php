@@ -132,9 +132,9 @@ function test_audit_list_row_open_follows_viewer_role()
 
 	$line['entity_type'] = 'file';
 	$design = array('file' => array(4 => array('design' => '1')));
-	pg_assert_false(strpos(pg_list_row_html(pg_audit_list_row($line, $design, array(), 2)), 'edit_file.php') !== false, 'a manager gets no Open icon on a design file');
-	pg_assert_contains('edit_file.php?id=4', pg_list_row_html(pg_audit_list_row($line, $design, array(), 1)), 'a designer opens it');
-	pg_assert_contains('edit_file.php?id=4', pg_list_row_html(pg_audit_list_row($line, array('file' => array(4 => array('design' => '0'))), array(), 2)), 'a manager opens a plain file');
+	pg_assert_false(strpos(pg_list_row_html(pg_audit_list_row($line, $design, array(), 2)), 'view_folders.php?file=4') !== false, 'a manager gets no Open icon on a design file');
+	pg_assert_contains('view_folders.php?file=4&amp;window=1', pg_list_row_html(pg_audit_list_row($line, $design, array(), 1)), 'a designer opens it');
+	pg_assert_contains('view_folders.php?file=4&amp;window=1', pg_list_row_html(pg_audit_list_row($line, array('file' => array(4 => array('design' => '0'))), array(), 2)), 'a manager opens a plain file');
 
 	$line['entity_type'] = 'api_key';
 	pg_assert_contains('api_settings.php', pg_list_row_html(pg_audit_list_row($line, array(), array(), 2)), 'API types keep their link');

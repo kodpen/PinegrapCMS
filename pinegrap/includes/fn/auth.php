@@ -1133,7 +1133,7 @@ function pg_can_open_contact($user, $contact_id, $contacts_access = null)
  *
  * folder         $column IN the folders the viewer may edit ($ids, from
  *                get_folders_that_user_has_access_to()), for role 3; as
- *                check_edit_access() in edit_page.php and edit_file.php
+ *                check_edit_access() in edit_page.php and the file window
  * contact_group  $column (a contact id) in one of the viewer's contact groups
  *                ($ids), for role 3; as validate_contact_access() in
  *                edit_contact.php

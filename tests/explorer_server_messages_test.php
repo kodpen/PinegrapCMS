@@ -26,7 +26,7 @@ function test_redirect_notice_form_is_the_target_screen()
 		'/pinegrap/view_folders.php' => 'view_folders',
 		'/pinegrap/welcome.php' => 'welcome',
 		'/pinegrap/view_design_files.php#top' => 'view_design_files',
-		'/pinegrap/edit_file.php?id=3&send_to=%2Fpinegrap%2Fwelcome.php' => 'edit_file',
+		'/pinegrap/edit_page.php?id=3&send_to=%2Fpinegrap%2Fwelcome.php' => 'edit_page',
 		'https://example.com/pinegrap/view_folders.php?folder=4' => 'view_folders',
 	);
 
@@ -74,7 +74,7 @@ function test_explorer_shows_pending_messages_as_toasts()
 // redirect opens.
 function test_send_to_redirects_leave_the_notice_on_their_target()
 {
-	foreach (array('edit_file.php', 'duplicate_folder.php') as $file) {
+	foreach (array('duplicate_folder.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_false(strpos($source, "new liveform('view_folders')") !== false, $file . ' leaves nothing on the File Manager blindly');
 		pg_assert_contains('pg_redirect_notice_form(', $source, $file);

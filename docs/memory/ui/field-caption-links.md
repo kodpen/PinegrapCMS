@@ -5,7 +5,7 @@ description: Captions tied to their fields on the code-field screens, Generate L
 
 ## Why does a code field need a label for?
 - The code editor names its content from the textarea (`pgCeTextareaName()` in `pg_code_editor.js`): its `aria-label`, else `aria-labelledby`, else its first `<label>`. A caption printed before `div#edit_custom` without `for` reaches nothing, and `pgInjectAriaAndRequiredMarkers()` only looks at a label's next siblings, so the editor these screens exist for was unnamed.
-- `edit_theme_css.php`, `edit_javascript.php` and `edit_file.php` print `<label for="code">`. Generate Layout (`includes/templates/generate_layout.php`) has no visible caption; its read-only `#layout` textarea carries `aria-label` Layout.
+- `edit_theme_css.php` and `edit_javascript.php` print `<label for="code">`. Generate Layout (`includes/templates/generate_layout.php`) has no visible caption; its read-only `#layout` textarea carries `aria-label` Layout.
 
 ## How is Create File named?
 - `create_file.php`: the name box and the extension select sit in one input group under "Name and description" with no caption; they carry `aria-label` File Name and File Type.
