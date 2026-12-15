@@ -1857,7 +1857,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $number_of_items = 0;
         if(isset($_SESSION['ecommerce']['order_id'])){
             // get the number of items in the order
-            $query = "SELECT SUM(quantity) FROM order_items WHERE order_id = ?";
+            $query = "SELECT SUM(quantity) FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
             $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
             $row = mysqli_fetch_row($result);
             $number_of_items = $row[0];
