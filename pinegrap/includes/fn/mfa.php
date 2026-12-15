@@ -480,6 +480,31 @@ function pg_mfa_gate_mode($totp_on, $passkey, $required)
 }
 
 /**
+ * The step a device sign-in (POST /auth/login) owes. A device can send an
+ * authenticator code but cannot run a passkey ceremony, so: 'otp' while the
+ * account has an authenticator key, 'unsupported' when its only second
+ * factor is a passkey, 'setup' when its role requires a factor and it has
+ * neither, '' when nothing is owed.
+ *
+ * @param bool $totp_on  pg_mfa_enabled()
+ * @param bool $passkey  pg_mfa_has_passkey()
+ * @param bool $required pg_mfa_required_for_user()
+ * @return string
+ */
+function pg_mfa_device_step($totp_on, $passkey, $required)
+{
+    if ($totp_on) {
+        return 'otp';
+    }
+
+    if ($passkey) {
+        return 'unsupported';
+    }
+
+    return $required ? 'setup' : '';
+}
+
+/**
  * Accounts whose role is at or below this value must have a second factor;
  * 99 means no role is required to.
  *
