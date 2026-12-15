@@ -282,6 +282,25 @@ function pg_ap_forget_comments($actor_id, $exact = false)
 }
 
 /**
+ * The remote_actor values of a remote actor's comments, as stored, found
+ * without regard to case.
+ *
+ * @param string $actor_id
+ * @return string[]
+ */
+function pg_ap_comment_actor_ids($actor_id)
+{
+    $ids = array();
+    $result = db_q("SELECT DISTINCT remote_actor FROM comments WHERE remote_actor = ? LIMIT 50", array((string) $actor_id));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $ids[] = (string) $row['remote_actor'];
+    }
+
+    return $ids;
+}
+
+/**
  * Removes the comments a condition selects, their notifications, and
  * rebuilds the counters of the records they were on.
  *

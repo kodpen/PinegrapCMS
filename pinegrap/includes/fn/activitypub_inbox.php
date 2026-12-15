@@ -472,7 +472,8 @@ function pg_ap_actor_condition($column, $actor_id, $exact)
 
 /**
  * The addresses the site keeps for an actor, as stored, found without
- * regard to case: follower rows, reactions and Fediverse comments.
+ * regard to case: follower rows, reactions and Fediverse comments
+ * (pg_ap_comment_actor_ids(), loaded with activitypub_moderation.php).
  *
  * @param string $actor_id
  * @return string[]
@@ -483,7 +484,6 @@ function pg_ap_stored_actor_ids($actor_id)
     $queries = array(
         "SELECT actor_id AS id FROM ap_followers WHERE actor_id = ?",
         "SELECT actor_id AS id FROM ap_reactions WHERE actor_id = ? LIMIT 50",
-        "SELECT remote_actor AS id FROM comments WHERE remote_actor = ? LIMIT 50",
     );
 
     foreach ($queries as $sql) {
@@ -492,6 +492,10 @@ function pg_ap_stored_actor_ids($actor_id)
         while ($result && ($row = mysqli_fetch_assoc($result))) {
             $ids[] = (string) $row['id'];
         }
+    }
+
+    if (function_exists('pg_ap_comment_actor_ids')) {
+        $ids = array_merge($ids, pg_ap_comment_actor_ids($actor_id));
     }
 
     return array_values(array_unique($ids));
