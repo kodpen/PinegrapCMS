@@ -16,6 +16,6 @@ description: How Workspace drawer and dialog fields get their screen-reader name
 
 ## What carries its own name?
 - A control created after `formRow()` (the forward-to-note picker, `fwd_note_pick`), the record search kind select (`ref_kind`, "Kind of record"), the notes share Can read / Can edit select (`notes_share_right`, "Access").
-- `peoplePicker().set()` (a task-check suggestion adds a person) updates `aria-pressed` with `.active`.
+- `peoplePicker().set()` (a task-check suggestion adds a person) draws the rows again: each row's `aria-checked` follows `.active` (`workspace-people-picker.md`).
 
 Test: `tests/workspace_field_names_test.php`.
