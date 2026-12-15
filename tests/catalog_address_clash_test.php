@@ -32,7 +32,7 @@ function test_catalog_address_clash_skips_only_the_items_own_table()
 function test_catalog_address_clash_callers_name_their_item_type()
 {
 	$calls = array(
-		'edit_product_group.php' => "prepare_catalog_item_address_name(\$address_name, \$_POST['id'], 'product_group')",
+		'edit_product_group.php' => "prepare_catalog_item_address_name(\$address_name, \$id, 'product_group')",
 		'product_builder.php'    => "prepare_catalog_item_address_name(\$address_source, \$product_id, 'product')",
 		'import_products.php'    => "prepare_catalog_item_address_name(\$column_value, \$product_id, 'product')",
 	);

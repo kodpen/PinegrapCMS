@@ -58,7 +58,7 @@ function test_view_order_toolbar_rare_buttons_are_menu_rows()
 	$source = view_order_toolbar_test_source();
 	pg_assert_contains("'overflow' => \$output_toolbar_more", view_order_toolbar_test_call(), 'the overflow slot is filled');
 	pg_assert_contains('$output_gateway_menu_item = \'<a class="menu-item pg-link-body-emphasis"', $source, 'the payment provider panel is a menu row');
-	pg_assert_contains("ws_record_button(\$user, 'order', (int) \$_GET['id'], lang('Order') . ' ' . \$order_number, 'menu-item pg-link-body-emphasis')", $source, 'the workspace is a menu row');
+	pg_assert_contains("ws_record_button(\$user, 'order', \$id, lang('Order') . ' ' . \$order_number, 'menu-item pg-link-body-emphasis')", $source, 'the workspace is a menu row');
 	pg_assert_contains('<ul class="menu pg-menu-end">', $source, 'the three-dots menu opens to the left');
 
 	// Menu rows carry no colour: the document state is told by the badges.

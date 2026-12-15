@@ -98,5 +98,5 @@ function test_order_screen_lists_a_carts_active_lines()
 	$source = preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'));
 	pg_assert_contains('WHERE order_items.order_id = ?" . pg_order_item_active_sql() . " ORDER BY ship_to_id', $source, 'a recipient holding only saved lines is not listed');
 	pg_assert_contains('WHERE order_id = ? AND ship_to_id = ?" . pg_order_item_active_sql();', $source, 'a recipient\'s lines leave a saved line out');
-	pg_assert_contains('WHERE order_id = ?" . pg_order_item_active_sql(); $result = db_q($query, array((string) $_GET[\'id\']))', $source, 'the lines of an order without recipients leave a saved line out');
+	pg_assert_contains('WHERE order_id = ?" . pg_order_item_active_sql(); $result = db_q($query, array((string) $id))', $source, 'the lines of an order without recipients leave a saved line out');
 }

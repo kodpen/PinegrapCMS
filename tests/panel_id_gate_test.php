@@ -35,7 +35,7 @@ function test_panel_id_gate_no_bare_int_cast()
 // The screens #417 left with the bare cast now carry the scalar gate.
 function test_panel_id_gate_scalar_on_listed_screens()
 {
-	$screens = array('edit_calendar', 'edit_zone', 'view_visitor', 'print_order', 'edit_erp_invoice', 'get_erp_invoice_pdf', 'approve_affiliate');
+	$screens = array('edit_zone', 'view_visitor', 'print_order', 'edit_erp_invoice', 'get_erp_invoice_pdf', 'approve_affiliate');
 
 	foreach ($screens as $screen) {
 		pg_assert_contains("is_scalar(\$_REQUEST['id'] ?? null) ? (int) \$_REQUEST['id'] : 0", file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php'), $screen);
@@ -46,14 +46,16 @@ function test_panel_id_gate_scalar_on_listed_screens()
 // found." before the id reaches a query, a liveform index or the page.
 function test_panel_id_gate_on_formerly_ungated_screens()
 {
+	// The record screens of test_panel_id_gate_record_screens_read_one_id()
+	// carry the gate on their one id source instead.
 	$screens = array(
-		'duplicate_folder', 'duplicate_product_group', 'edit_ad_region', 'edit_arrival_date', 'edit_auto_dialog',
-		'edit_calendar_event_location', 'edit_comment', 'edit_commission', 'edit_common_region',
-		'edit_custom_style', 'edit_design_file', 'edit_designer_region', 'edit_dynamic_region',
-		'edit_email_campaign_profile', 'edit_field', 'edit_file', 'edit_javascript', 'edit_login_region', 'edit_menu',
+		'duplicate_folder', 'duplicate_product_group', 'edit_ad_region', 'edit_auto_dialog',
+		'edit_comment', 'edit_commission', 'edit_common_region',
+		'edit_design_file',
+		'edit_email_campaign_profile', 'edit_file', 'edit_javascript',
 		'edit_recurring_commission_profile', 'edit_ship_date_adjustment', 'edit_submitted_form',
 		'edit_system_style', 'edit_theme_css', 'edit_theme_file', 'edit_verified_shipping_address', 'editor_edit_file',
-		'view_email_campaign', 'view_menu_items', 'view_order', 'view_system_style_source',
+		'view_email_campaign', 'view_menu_items', 'view_system_style_source',
 	);
 
 	foreach ($screens as $screen) {
@@ -295,4 +297,44 @@ function test_panel_id_gate_edit_contact_group_checks_handler_id()
 	pg_assert_same(false, strpos($source, "\$_REQUEST['id']"), 'edit_contact_group reads no $_REQUEST id');
 	pg_assert_same(1, substr_count($source, "\$_POST['id']"), 'edit_contact_group writes no other id than the gated one');
 	pg_assert_same(1, substr_count($source, "\$_GET['id']"), 'edit_contact_group loads no other id than the gated one');
+}
+
+// The record screens read the record id from one source: the POST id on a
+// submit, the GET id on the form. The "Record not found." gate, the screen's
+// checks and every query, form field and redirect use that one $id.
+function test_panel_id_gate_record_screens_read_one_id()
+{
+	$screens = array(
+		'edit_field'                   => 'field',
+		'edit_arrival_date'            => 'arrival_date',
+		'edit_calendar'                => 'calendar',
+		'edit_calendar_event_location' => 'calendar_event_location',
+		'edit_currency'                => 'currency',
+		'edit_custom_style'            => 'style',
+		'edit_designer_region'         => 'designer_region',
+		'edit_dynamic_region'          => 'dynamic_region',
+		'edit_login_region'            => 'login_region',
+		'edit_menu'                    => 'menu',
+		'edit_product_group'           => 'product_group',
+		'theme_designer'               => 'theme',
+		'view_order'                   => 'order',
+	);
+
+	foreach ($screens as $screen => $record) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$variable = '$requested_' . $record . '_id';
+
+		pg_assert_contains($variable . " = \$_POST ? (\$_POST['id'] ?? '') : (\$_GET['id'] ?? '');", $source, $screen . ' id source');
+		pg_assert_contains('$id = is_scalar(' . $variable . ') ? (int) ' . $variable . ' : 0;', $source, $screen . ' id gate');
+		pg_assert_contains("output_error(lang('Record not found.')", $source, $screen . ' not found');
+		pg_assert_same(false, strpos($source, "\$_REQUEST['id']"), $screen . ' reads no $_REQUEST id');
+		pg_assert_same(1, substr_count($source, "\$_POST['id']"), $screen . ' acts on no other id than the gated one');
+		pg_assert_same(1, substr_count($source, "\$_GET['id']"), $screen . ' loads no other id than the gated one');
+	}
+
+	// edit_calendar checks the user's calendar access on that id.
+	pg_assert_contains('validate_calendar_access($id)', file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar.php'), 'edit_calendar access on the gated id');
+
+	// view_order's handlers read the gated id, not the id the form left in the session.
+	pg_assert_same(false, strpos(file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), "\$liveform->get('id')"), 'view_order reads no session id');
 }

@@ -25,8 +25,10 @@ $user = validate_user();
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
-// an error page.
-$id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
+// an error page. The id is the one the handlers below act on: POST on a
+// submit, GET on the form.
+$requested_field_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
+$id = is_scalar($requested_field_id) ? (int) $requested_field_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM form_fields WHERE id = '" . $id . "'") < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
@@ -42,7 +44,7 @@ $query =
         rss_field
     FROM form_fields
     WHERE form_fields.id = ?";
-$result = db_q($query, array((string) $_REQUEST['id'])) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
 // if a form field could not be found, then output error
 if (mysqli_num_rows($result) == 0) {
@@ -311,7 +313,7 @@ if (!$_POST) {
     $query = "SELECT *
              FROM form_fields
              WHERE form_fields.id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $field = mysqli_fetch_assoc($result);
 
     // Empty numbers show as their placeholders (Auto, Unlimited).
@@ -387,7 +389,7 @@ if (!$_POST) {
                 <form name="form" action="edit_field.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    <input type="hidden" name="id" value="' . h($id) . '" />
                     <input type="hidden" id="' . h($form_type_identifier_id) . '" name="' . h($form_type_identifier_id) . '" value="' . h(${$form_type_identifier_id}) . '" />
                     ' . pg_field_form_layout(
                         pg_field_form_cards($liveform, $field, array(
@@ -437,16 +439,16 @@ if (!$_POST) {
 
         // delete field
         $query = "DELETE FROM form_fields WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
         // delete field options
         $query = "DELETE FROM form_field_options WHERE form_field_id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
         // Delete target options for this field.
-        db("DELETE FROM target_options WHERE trigger_form_field_id = '" . escape($_POST['id'] ?? '') . "'");
+        db("DELETE FROM target_options WHERE trigger_form_field_id = '" . $id . "'");
 
-        db("DELETE FROM product_submit_form_fields WHERE form_field_id = '" . escape($_POST['id'] ?? '') . "'");
+        db("DELETE FROM product_submit_form_fields WHERE form_field_id = '" . $id . "'");
 
         // If this is a custom form, then delete submitted form data for this,
         // field also, because for custom forms, we don't have a way to show
@@ -461,7 +463,7 @@ if (!$_POST) {
                 FROM form_data
                 LEFT JOIN files ON form_data.file_id = files.id
                 WHERE
-                    (form_data.form_field_id = '" . e($_POST['id'] ?? '') . "')
+                    (form_data.form_field_id = '" . $id . "')
                     AND (form_data.file_id != 0)
                     AND (files.id IS NOT NULL)");
 
@@ -473,7 +475,7 @@ if (!$_POST) {
             }
 
             // Delete all submitted form data for this field.
-            db("DELETE FROM form_data WHERE form_field_id = '" . e($_POST['id'] ?? '') . "'");
+            db("DELETE FROM form_data WHERE form_field_id = '" . $id . "'");
 
         }
         
@@ -511,7 +513,7 @@ if (!$_POST) {
         // if there are errors in the liveform then send the user back to the edit field screen
         if ($liveform->check_form_errors() == true) {
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_field.php?id=' . $_POST['id'] . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_field.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to']));
             exit();
         }
 
@@ -541,7 +543,7 @@ if (!$_POST) {
             $old_upload_folder_id = db_value(
                 "SELECT upload_folder_id
                 FROM form_fields
-                WHERE id = '" . e($_POST['id'] ?? '') . "'");
+                WHERE id = '" . $id . "'");
 
             // If the upload folder that the user just selected is different
             // from the old upload folder, and the user does not have edit access
@@ -591,19 +593,19 @@ if (!$_POST) {
                     $sql_quiz
                     user = '" . $user['id'] . "',
                     timestamp = UNIX_TIMESTAMP()
-                WHERE id = '" . escape($_POST['id'] ?? '') . "'";
+                WHERE id = '" . $id . "'";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
         // The stored options are replaced by the posted ones. They are deleted
         // for every type: a field turned into a type without options would
         // keep its old options and their target options otherwise.
         $query = "DELETE FROM form_field_options WHERE form_field_id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
-        db_q("DELETE FROM target_options WHERE trigger_form_field_id = ?", array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        db_q("DELETE FROM target_options WHERE trigger_form_field_id = ?", array((string) $id)) or output_error('Query failed.');
 
         list($invalid_email_address, $invalid_trigger) = pg_field_form_save_options(
-            $_POST['id'] ?? '',
+            $id,
             $_POST['type'],
             $_POST['options'] ?? '',
             $form_type_filter,
@@ -611,7 +613,7 @@ if (!$_POST) {
             $form_type_identifier_id,
             $_POST[$form_type_identifier_id]);
 
-        pg_field_form_update_sort_order($_POST['id'] ?? '', $_POST['position'], $form_type_filter);
+        pg_field_form_update_sort_order($id, $_POST['position'], $form_type_filter);
 
         // If this is a custom form, and RSS field was not set to title before this update,
         // and now it is set to title, and pretty URLs are enabled for custom form,
