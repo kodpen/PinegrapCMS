@@ -7,7 +7,7 @@ description: Starters in the New table window (T6c, #3044): contact pipeline, sa
 - In code: `includes/workspace/wtable_starters.php`, `ws_wtable_starters()` (key => name, description, columns, rows). `ws_templates` holds channel templates (tasks, notes, summary) with their own body format, so it was not reused; the built-in channel templates live in code the same way (`ws_templates_builtin()`). No store, no schema.
 - `contacts` (Contact pipeline): Name, Company, E-mail, Phone (text), Stage (status New lead/Contacted/Proposal sent/Won/Lost, keys `s1…`), Value (money, 2 decimals, site currency), Owner (person), Next step (date). `checklist`: Item, Done (checkbox), Who (person), Due (date), Notes.
 - `sales` (Sales pipeline, tables-more TBM6): Deal name (text), Contact (record link, kinds `contact` only), Stage (the same five stages as `contacts`), Value (money), Owner (person), Next step date (date). The contact stays the customer (`workflow/decisions-made-product-11.md`); its sample rows leave Contact empty.
-- The sales starter carries `'view' => 'board'`: `ws_wtable_starter_view_query()` gives `&view=board` for the Data list's New table window to go to (the screen's redirect is not wired yet); the channel's Table window and the API keep their own answer.
+- The sales starter carries `'view' => 'board'`: the Data list's New table window goes to `?id=N&view=board` (`ws_wtable_starter_view_query()`); the channel's Table window and the API keep their own answer.
 - "Next step" is "İleri" in Turkish (a button), so the sales pipeline's column is "Next step date" ("Sonraki adım tarihi"); `contacts` still shows "İleri".
 - Names and labels go through `lang()`, so a table is made in the language of whoever makes it.
 

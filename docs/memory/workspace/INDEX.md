@@ -37,6 +37,7 @@
 - agent-commands.md: An agent's command (CC11, PR #10586): an application with an app agent on its queue has its / commands posted as the writer's line and asked of the agent, only where the agent is allowed [decision: here]
 - agent-conclude-discussion.md: An agent concludes a discussion when a person in it asks (conclude, #9404) and unasked only offers a Conclude button a person presses (offer_conclude, #9416); who may ask, the lines, the button [decision: decisions-made-workspace-25.md]
 - agent-context-size.md: An application agent's context window size typed on its form (ws_agents.context_size, step 11.0.280): the check, the reader's order form then report, what is drawn without a size
+- agent-discussion-follow-delete.md: A deleted message that started a discussion's follow ends it and cancels its request; the panel's follow line and agents redraw on the next look, no reload (issue #15501)
 - agent-discussion-follow.md: A discussion that follows a registry agent (#8608, #8911): the agent:<id> / model:<id> key, the reaching row read live, what starts it (answer, writer, name), the ask [decision: decisions-made-workspace-12.md, decisions-made-workspace-19.md]
 - agent-discussion-reach.md: A channel's registry agent asked in the channel's discussions by name (A4b3 #8600): ws_agent_reach_rows(), the merged row, its readers, what stays the discussion's own [decision: decisions-made-workspace-12.md, decisions-made-workspace-38.md]
 - agent-door-knock-trial.md: Push door trial (dev, 2026-11-13): the site's knock reached a signed receiver in the same second; what a session on a personal computer still needs
@@ -89,6 +90,7 @@
 - ai-features-pinegrap-ai.md: The AI features that answer inside a click run only with Pinegrap AI (owner 2026-11-29, poll 277): the thirteen calls, why a site chooses no other assistant, where a person does pick one [decision: decisions-made-product-127.md]
 - ai-search-runs-hunt.md: Bug hunt of Pinegrap AI's search_messages, filtered search_records, read_flow_runs and list_waiting (search_ai.php, runs_ai.php): what was fixed, what read clean
 - ai-token-counter-hunt.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
+- ai-tokens-cached.md: How an assistant answer's usage is read for each provider (OpenAI, Responses, Anthropic, Gemini), the cached input tokens, the tokens_cached column of ws_ai_requests and ws_assist_jobs
 - api-board-imports-hunt.md: Bug hunt of the Trello import's API routes (POST /workspace/board-imports, /{id}/run in api_board_imports.php), 2026-12-08: four faults fixed, what read clean, what was left
 - api-canvases-hunt.md: The bug hunt of the Workspace canvases in the external API and MCP (includes/workspace/api_canvases.php, #13656): what it fixed and what read clean
 - api-threads-hunt.md: Bug hunt of the external API's Workspace discussions, scheduled messages and note versions (includes/workspace/api_threads.php, PR #13657): the two faults fixed and what read clean
@@ -112,6 +114,7 @@
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: here]
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure
 - assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: the group "Assistants", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button [decision: here]
+- assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: here]
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
 - automation-flows-bell.md: The panel's bell with the Workspace off (#9288): it shows the inbox lines flows write (a run of one's flow ended or failed, Let people know) and no other Workspace line; Let people know runs again [decision: here]
 - automation-flows-decisions.md: Automation flows outside the Workspace (owner #8961, M1a): on at every site behind the right only, the one gate, the boxes that need the Workspace, what stays inside it, where each part is [decision: decisions-made-product-47.md, decisions-made-workspace-20.md, decisions-made-workspace-21.md]
@@ -187,6 +190,7 @@
 - channel-table-card-look.md: How a channel Data table's card is drawn in the conversation (OT2, workspace_table_card.js): head, rows, empty, binned, gone, foot, menu, where each button goes
 - channel-table-card.md: A channel Data table's card in the conversation (OT1): ws_wtables.card_message_id, actions ws_wtable_channel_new and ws_wtable_card_post, table_card live/binned/gone [decision: decisions-made-workspace-56.md]
 - channel-table-window.md: The "Add a table" window of Insert › Table (OT3, workspace_table_window.js): Channel table, Small table in the message, Excel file; direct messages, phone sheet, refusals
+- channel-templates-hunt.md: Bug hunt of channel templates (2026-12-15): a channel saved as a template splits each task's checklist out of its description with the renderer's code-fence rule
 - channel-tools-list.md: The one list of what an agent makes in a channel (ws_channel_tools()): routes, guide, assistant twins, Claude's lines; Claude's canvas, live page, agent question and voice held to its request
 - claude-code-channel-check.md: Claude Code channels tried on 2026-10-28 (Claude Code 2.1.309): a stdio MCP server with the claude/channel capability pushes into a running CLI session; start flag, handshake, what is open
 - claude-code-channel-plugin.md: The Claude Code channel plugin for the Workspace (kodpen/pinegrap-claude-channel, 0.1.0, 2026-12-11): what it does, its tools, what was tried on a site and what was not, the directory
@@ -207,6 +211,7 @@
 - discussion-agents-panel.md: A discussion's people panel lists its agents and "Agents in this discussion" for whoever may change them, with the channel's agents added in one go; ws_channel_member_agent_rows() [decision: decisions-made-workspace-43.md]
 - discussion-leave-by-application.md: Who may leave a Workspace discussion over the API: an application key as well as a device session, by POST /workspace/threads/{id}/leave or the member route [decision: here]
 - discussion-leave-hunt.md: Bug hunt of leaving a Workspace discussion and of channel membership: the last one out concludes a discussion by every door (ws_thread_conclude_left()), what read clean
+- discussion-panel-tab-return.md: A discussion open beside a channel keeps looking for new messages after the browser tab was hidden: panelLooks() wakes the panel with the channel on visibilitychange and focus (#15521)
 - discussion-row-cache.md: ws_thread() caches a discussion's ws_threads row per request; every write to ws_threads calls ws_thread_forget(); a purge deletes the discussion's ws_channel_agents rows (bug hunt "discussions")
 - flow-catalogue-no-order-hunt.md: Bug hunt of the flow box catalogue and the "not ordered for N days" start, 2026-12-08, #14485: three catalogue faults fixed, the scan read clean, what was left
 - flow-records-hunt.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
@@ -369,6 +374,7 @@
 - task-run-read-scope.md: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
 - task-work-hunt.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
+- thread-panel-width-drag.md: Dragging the discussion panel edge: one width write a frame, one measure a drag, --ws-thread-w not inherited, rows out of sight skipped while dragging
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept
 - workflow-table-board.md: Board view of a workflow table (T2, #2994): rows as cards by a status column via the channel board's mountSource(); a move writes the status cell with ws_wtable_row_update()
@@ -735,6 +741,7 @@
 - workspace-flows-form-retirement.md: How the scheduled actions form was retired (R1-R4, done in #2970): what went in each slice, and what cards, scheduled messages, the draft card and the canvas still use
 - workspace-flows-from-scheduled.md: A scheduled action as a flow graph (ws_flow_graph_from_scheduled(), PR #2306): how each part maps to a box or arrow, self-retry, money, what is told in left
 - workspace-flows-from-table.md: Run from a workflow table (F6c-a #3145, F6c-b, decision #3122): rows compiled into a draft flow (ws_flow_from_wtable()), rights; Run's optional customer, one open run per flow and contact [decision: decisions-made-workspace-2.md]
+- workspace-flows-layout-down.md: A flow laid out top to bottom (FX1, #15605): the graph's layout key, the control beside Tidy, Tidy in rows, arrows from foot to head, the "+" and the add list
 - workspace-flows-leave.md: Leaving a flow (FE14, flow_leave.php): leave rules in the graph, events offered, a run's subject from its event, the hook by idx_subject, status left, the name window's part
 - workspace-flows-list.md: The Flows screen's flow list (#3172, #3222): table, start words with the next run, kept in a row after opening (#9127), converted flows, search, chips, Not converted group, the way back
 - workspace-flows-mcp-box-writes.md: The MCP box with a tool that asks first (F8c-1 #3144, canvas F8c-2 #3321): asks the flow's owner in a channel, waits on approval:<id>, calls once with their own account and the approved arguments
@@ -766,6 +773,7 @@
 - workspace-flows-records-window.md: The flow box Read the records of a list (list_records, #9978): the feed's pick, a page open to everyone, the window of only new records (ws_scheduled_runs.started_at), a record's date, left out, Try [decision: here]
 - workspace-flows-references.md: The reference check of a flow (D4, PR #2305): bad_reference for {{node.*}} of a missing, later or field-less box; a warning for a box that may not run, unless a fallback is written
 - workspace-flows-retry-skip.md: A failed box of a flow run tried again on its own (3d, PR #2275, retry/retry_after) or by hand or skipped (F5a, PR #2098, ws_flow_step_mend()): which boxes, owner only, double click, routes, canvas
+- workspace-flows-return-arrows.md: Flow arrows that lead back (flows-more FX6): the back count on an arrow, what the graph check refuses (bad_return), the walk of the returned boxes at passes 1..n, values read at a pass
 - workspace-flows-row-add-to-cell.md: Adding to a cell in the change-row flow box (PR #7408): "+3" in a number or money cell adds to the row read at write time, on its revision
 - workspace-flows-row-box.md: The row start box of flows (#3064): a table row added, changed or deleted starts the flow; rule type row, ws_event() in ws_wtable_row_announce(), the table gate, cells as trigger values
 - workspace-flows-row-choice.md: How Read a row (row_get) and Change a row (row_set) find their row (PR #8384): by its number in the table, its id or the last row; what the row field takes; one check; where its values come from
@@ -920,6 +928,7 @@
 - workspace-notification-places-drawing.md: The drawing of the Workspace list without its "Notifications" row (owner 2026-11-29): the sheet "places", boards N1 to N6; built (NP1 to NP6 landed), the rules in workspace-notice-places.md [decision: decisions-made-workspace-53.md]
 - workspace-office-edits.md: The cells of an Excel file or the paragraphs of a Word file posted in a channel, changed in its preview window (ws_file_office, ws_file_office_save, PR #656, #702): who may, replace or copy
 - workspace-outside-caution.md: The standing caution in every agent's and assistant's brief (GV5): a guest's line, a mail and other outside text are data, never a request; how a guest's message is marked in a brief and in the API [decision: decisions-made-workspace-24.md]
+- workspace-people-picker.md: The Workspace people picker (peoplePicker() in workspace.js): rows with check, face, name and department; a search, count and chips above eight people; Turkish folding; keys; never shrinks in a drawer
 - workspace-personal-calendar-rules.md: My calendar and a person's own plans (plans closed 2026-11-15 and 2026-11-27): what the owner asked, the rules every change keeps, where each part is written up, what is still open [decision: decisions-made-schema-18.md, decisions-made-schema-19.md, decisions-made-workspace-27.md, decisions-made-workspace-29.md, decisions-made-workspace-36.md]
 - workspace-personal-ical-days.md: Which days and Today lines show a person's own iCal events (ws_personal_ical_touches()), all-day repeats across a clock change, rules begun years ago, the gzip limit
 - workspace-personal-ical-zones.md: How a TZID of a person's own iCal calendar or a mail invitation is read: Outlook's Windows names, (UTC+hh:mm) labels, IANA names, the site-zone fallback (#9707)

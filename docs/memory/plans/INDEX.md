@@ -97,6 +97,7 @@
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
+- open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-ask-assistant-pa1.md: Plan panel-ask-assistant, step PA1 in detail: the dashboard card's chat moves into a script and a function module of its own, with no change on the screen, so the drawer can use it
 - panel-ask-assistant-pa2.md: Plan panel-ask-assistant, step PA2 in detail: the top bar's "Ask the assistant" button, when it is drawn, the drawer's head, talk, field and note, its states in words, the phone
 - panel-ask-assistant-pa3.md: Plan panel-ask-assistant, step PA3 in detail: a record screen names its record, the chip "About: Order 1042" above the field, the tag the line carries, which screens name which kind

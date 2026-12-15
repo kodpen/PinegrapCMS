@@ -6447,6 +6447,167 @@ body.toolbar {
   color: var(--pg-accent);
   background: var(--pg-hover);
 }
+/* Under an answer (pg_assistant_cards.js): the work list, a proposal's
+   card, the link buttons; and the writing box's assistant picker. */
+.pg-assistant-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  list-style: none;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.pg-assistant-steps .bi-check2 {
+  color: var(--pg-success-fg-emphasis);
+}
+.pg-assistant-steps .is-refused {
+  color: var(--pg-fg-3);
+}
+.pg-assistant-work {
+  margin-top: 8px;
+}
+.pg-assistant-work .pg-assistant-steps {
+  margin-top: 6px;
+}
+.pg-assistant-work-fold,
+.pg-assistant-card-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: var(--pg-fg-2);
+  background: none;
+}
+.pg-assistant-card-undo {
+  color: var(--pg-accent);
+}
+.pg-assistant-work-fold:focus-visible,
+.pg-assistant-card-undo:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-card {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 12px;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-card-row {
+  overflow-wrap: anywhere;
+}
+.pg-assistant-card-label {
+  color: var(--pg-fg-2);
+}
+.pg-assistant-card p {
+  margin: 4px 0 0;
+}
+/* Filled first, quiet second, the ghost at the right; it wraps in a
+   narrow column. */
+.pg-assistant-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pg-assistant-card-dismiss {
+  margin-left: auto;
+}
+.pg-assistant-card-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pg-assistant-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pg-assistant-compare td,
+.pg-assistant-compare th {
+  overflow-wrap: anywhere;
+}
+.pg-assistant-who {
+  position: relative;
+}
+.pg-assistant-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-radius: var(--pg-radius);
+  color: inherit;
+  background: none;
+  font-weight: inherit;
+}
+.pg-assistant-pick:hover,
+.pg-assistant-pick[aria-expanded="true"] {
+  background: var(--pg-hover);
+}
+.pg-assistant-pick:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+/* The picker's list opens upward, on the floating surface. */
+.pg-assistant-pick-list {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  min-width: 15rem;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-lg);
+  background: var(--pg-surface-float);
+  box-shadow: var(--pg-shadow-float);
+}
+.pg-assistant-pick-list:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-pick-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--pg-radius);
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-2);
+  cursor: pointer;
+}
+.pg-assistant-pick-option:hover,
+.pg-assistant-pick-option.is-active {
+  background: var(--pg-hover);
+}
+.pg-assistant-pick-text {
+  display: grid;
+  flex: 1;
+}
+.pg-assistant-pick-option .bi-check2 {
+  color: var(--pg-accent);
+}
 
 /* ══ Selected-row action bar ═══════════════════════════════════════════════
    The strip that appears under a list once rows are ticked, on 140 screens.
@@ -14374,6 +14535,13 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-thread-panel {
   display: none;
 }
+/* The panel's width (workspace.js) is read by .ws-app alone. Not inherited,
+   a new width while the edge is dragged leaves the style of every message
+   under it as it was: only the two columns are laid out again. */
+@property --ws-thread-w {
+  syntax: '*';
+  inherits: false;
+}
 .ws-app.ws-thread-open {
   grid-template-columns: minmax(0, 1fr) var(--ws-thread-w, minmax(20rem, 26rem));
 }
@@ -14419,6 +14587,15 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-app.ws-thread-resizing iframe {
   pointer-events: none;
+}
+/* While the edge is dragged only the messages in sight are laid out at each
+   new width; the others keep the height they last had (auto), so neither
+   list moves and the newest line stays at the bottom. */
+.ws-pane-messages > .ws-msg {
+  contain-intrinsic-size: auto 3rem;
+}
+.ws-app.ws-thread-resizing .ws-pane-messages > .ws-msg {
+  content-visibility: auto;
 }
 .ws-send-group .pg-button {
   white-space: nowrap;
@@ -25062,6 +25239,8 @@ a.ws-tr-file-face:focus-visible {
 .ws-status-dot.ws-s-cancelled {
   background: var(--pg-secondary);
 }
+/* The approval form's agents as toggles (workspace_approvals.js
+   agentPicker()): pills in a box. The people picker is .ws-pp below. */
 .ws-people-select {
   display: flex;
   flex-wrap: wrap;
@@ -25090,6 +25269,228 @@ a.ws-tr-file-face:focus-visible {
   border-color: var(--ws-accent);
   background: rgba(var(--ws-accent-rgb), .14);
   font-weight: 600;
+}
+/* The people picker (workspace.js peoplePicker()): a box drawn as a field
+   holding a row a person, a search row on top above eight people with the
+   count, and a chip for each chosen person. flex: none, as a box that
+   scrolls inside itself is shrunk to nothing by a drawer's column. */
+.ws-pp {
+  display: block;
+  flex: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--pg-field-line);
+  border-radius: 12px;
+  background: var(--pg-field-bg);
+  box-shadow: var(--pg-field-shadow);
+}
+.ws-pp:has(.ws-pp-search:focus) {
+  border-color: var(--pg-accent);
+  box-shadow: var(--pg-field-shadow), 0 0 0 4px color-mix(in srgb, var(--pg-accent) 24%, transparent);
+}
+.ws-pp-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+  color: var(--pg-fg-3);
+}
+.ws-pp-search {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pg-fg-body);
+  font: inherit;
+  font-size: var(--pg-text-base);
+}
+/* The box wears the ring (.ws-pp:has(...) above), not the bare input. */
+.ws-pp .ws-pp-search:focus-visible {
+  outline: 0;
+}
+.ws-pp-search::placeholder {
+  color: var(--pg-fg-3);
+}
+.ws-pp-search::-webkit-search-cancel-button {
+  display: none;
+}
+.ws-pp-count {
+  flex: none;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-2);
+  white-space: nowrap;
+}
+.ws-pp-clear,
+.ws-pp-chip-out {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-pp-clear {
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+  border-radius: var(--pg-radius-lg);
+}
+.ws-pp-clear:hover,
+.ws-pp-chip-out:hover {
+  color: var(--pg-fg-body);
+}
+.ws-pp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+.ws-pp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 5px 0 4px;
+  border-radius: 12px;
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-medium);
+  white-space: nowrap;
+}
+.ws-pp-chip[hidden] {
+  display: none;
+}
+.ws-pp-chip-more {
+  padding: 0 8px;
+  color: var(--pg-fg-2);
+}
+.ws-pp-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-pp-chip-out {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+.ws-pp-list {
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.ws-pp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--pg-radius-lg);
+  background: none;
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-base);
+  font-weight: var(--pg-weight-medium);
+  text-align: start;
+}
+.ws-pp-row[hidden] {
+  display: none;
+}
+.ws-pp-row:hover {
+  background: var(--pg-hover);
+}
+.ws-pp-row.active {
+  background: color-mix(in srgb, var(--pg-accent) var(--pg-tint-select), transparent);
+  font-weight: var(--pg-weight-strong);
+}
+.ws-pp-row:focus-visible,
+.ws-pp-row.ws-pp-key {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--pg-accent);
+}
+.ws-pp-row:disabled {
+  opacity: .6;
+  cursor: default;
+}
+.ws-pp-row .avatar {
+  --bs-avatar-size: 24px;
+  flex: none;
+}
+.ws-pp-chip .avatar {
+  --bs-avatar-size: 16px;
+  flex: none;
+}
+.ws-pp-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--pg-fg-3);
+}
+.ws-pp-row.active .ws-pp-check {
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+  box-shadow: none;
+}
+.ws-pp-row.active .ws-pp-check::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid var(--pg-on-accent-fill);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.ws-pp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-pp-name mark {
+  padding: 0;
+  background: none;
+  color: var(--pg-accent);
+  font-weight: var(--pg-weight-title);
+}
+.ws-pp-dept {
+  flex: none;
+  max-width: 40%;
+  margin-left: auto;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-regular);
+  color: var(--pg-fg-3);
+}
+.ws-pp-none {
+  padding: 14px 12px;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-3);
+}
+.ws-pp-none[hidden] {
+  display: none;
+}
+@media (max-width: 575.98px) {
+  .ws-pp-row {
+    height: 44px;
+  }
+  .ws-pp-list {
+    max-height: 272px;
+  }
 }
 .ws-refs-field {
   display: flex;
@@ -35665,6 +36066,22 @@ html.ws-flow-layer-on body {
 .pgc-node.wsf-card:is(:hover, :focus-visible, .pgc-selected, .pgc-target) .pgc-port-in {
   opacity: 1;
 }
+/* A flow laid out top to bottom: the in port on the middle of the head,
+   the out port on the middle of the foot, where its arrows leave and end. */
+.wsf-down .pgc-node.wsf-card .pgc-port {
+  left: 50%;
+  margin-top: 0;
+  margin-left: -4px;
+}
+.wsf-down .pgc-node.wsf-card .pgc-port-in {
+  top: -4.5px;
+}
+.wsf-down .pgc-node.wsf-card .pgc-port-out {
+  top: auto;
+  right: auto;
+  bottom: -4.5px;
+  z-index: 2;
+}
 /* Flow arrows are 1.75 px; the chosen and the run view's arrows keep their own. */
 :is(.wsf-app, .wsf-embed) .pgc-edge:not(.pgc-selected) .pgc-edge-line {
   stroke-width: 1.75;
@@ -36287,6 +36704,23 @@ html.ws-flow-layer-on body {
 .wsf-strip-row > *,
 .wsf-strip-more {
   flex: none;
+}
+/* The layout beside Tidy: two icon segments as high as the strip's
+   buttons; their names are tooltips and kept for screen readers. */
+.wsf-strip .wsf-layout {
+  padding: 2px;
+}
+.wsf-strip .wsf-layout .pg-seg-item {
+  min-height: 24px;
+  padding: 0 6px;
+}
+.wsf-strip .wsf-layout .pg-seg-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* More open: its menu over the map and the add card. */
 .wsf-strip:has(> .wsf-strip-more.show) {
@@ -48138,6 +48572,145 @@ main#content.pg-install {
   .pg-fn-table td { display: block; }
   .pg-fn-table td:first-child { flex: 0 0 100%; padding-bottom: 0; border-bottom-width: 0; }
   .pg-fn-table td:last-child { flex: 1 1 auto; }
+}
+
+}
+
+/* ==========================================================================
+   Site Settings > Assistants and agents > Use by person
+   (includes/workspace/assistant_use.php): the period and the search over
+   Look A's embedded table, the total row first and strong, a person's
+   picture beside the name, the share as a 64 px bar of 4 px with its
+   percent, figures in tabular numerals at the end; a person switched off or
+   gone in the third text colour. Under 768 px the share, the last question
+   and the switch fold under the name.
+   ========================================================================== */
+@layer custom {
+
+.ws-use-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ws-use-search {
+  width: 240px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.ws-use-table .ws-use-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ws-use-table .ws-use-name {
+  width: 100%;
+}
+.ws-use-table .ws-use-total > td {
+  font-weight: var(--pg-weight-title);
+  background-color: var(--pg-surface-inset);
+}
+.ws-use-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.ws-use-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ws-use-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ws-use-person-name {
+  font-weight: var(--pg-weight-strong);
+}
+.ws-use-person-sub,
+.ws-use-when {
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+  white-space: nowrap;
+}
+.ws-use-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.ws-use-bar {
+  display: block;
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--pg-border-color-translucent);
+  overflow: hidden;
+}
+.ws-use-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--bs-primary);
+}
+.ws-use-figure {
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ws-use-off .ws-use-person-name,
+.ws-use-off .ws-use-num {
+  color: var(--pg-fg-3);
+}
+.ws-use-more {
+  padding-top: 10px;
+}
+.ws-use-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+}
+.ws-use-note + .ws-use-note {
+  margin-top: 4px;
+}
+.ws-use-cap {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-use-narrow {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .ws-use-table .ws-use-wide {
+    display: none;
+  }
+  .ws-use-narrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .ws-use-search {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  /* Person, Requests and Tokens fit 375 px: the figures as narrow as
+     they are, the name 8rem at least, a shorter bar. */
+  .ws-use-table > tbody > tr > td.ws-use-name {
+    min-width: 8rem;
+  }
+  .ws-use-bar {
+    width: 40px;
+  }
 }
 
 }

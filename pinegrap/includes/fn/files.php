@@ -784,6 +784,10 @@ function pg_clean_up_file_list()
         'edit_folder.php',
         'includes/forms/folder_form.php',
         'view_files.php',
+        // Edit File, retired with 2026.11.0: a file is renamed, moved,
+        // described, edited and converted in the File Manager's file window
+        // (view_folders.php?file=N&window=1).
+        'edit_file.php',
         // The legacy page designer, retired with 2026.11.0: a classic style
         // opens in the visual designer and a page's custom layout in
         // edit_page_layout.php.

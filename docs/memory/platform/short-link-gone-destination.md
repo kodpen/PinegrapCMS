@@ -5,7 +5,7 @@ module: short_link_redirects
 ---
 
 ## Which links outlive their destination?
-- A file delete (File Manager, Edit File, Edit Files, the bin's purge) keeps the file's short links; page, product group and product deletes remove theirs, other doors may not.
+- A file delete (File Manager, Edit Files, the bin's purge) keeps the file's short links; page, product group and product deletes remove theirs, other doors may not.
 
 ## What answers such a link?
 - `router.php` asks `pg_short_link_destination_gone()` (pure, `includes/fn/short_link_redirects.php`) right after the lookup, before the gate: no joined page name for a page, product group or product link, no file name for a file link. A gone link is dropped and the address answers as no link had it: a 404, or a `*` pattern (`short-link-redirects.md`).

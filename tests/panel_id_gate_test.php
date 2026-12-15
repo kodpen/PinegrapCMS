@@ -52,7 +52,7 @@ function test_panel_id_gate_on_formerly_ungated_screens()
 		'duplicate_folder', 'duplicate_product_group', 'edit_ad_region', 'edit_auto_dialog',
 		'edit_comment', 'edit_commission', 'edit_common_region',
 		'edit_design_file',
-		'edit_email_campaign_profile', 'edit_file', 'edit_javascript',
+		'edit_email_campaign_profile', 'edit_javascript',
 		'edit_recurring_commission_profile', 'edit_ship_date_adjustment', 'edit_submitted_form',
 		'edit_system_style', 'edit_theme_css', 'edit_theme_file', 'edit_verified_shipping_address', 'editor_edit_file',
 		'view_email_campaign', 'view_menu_items', 'view_system_style_source',

@@ -506,7 +506,7 @@ JS
 function test_workspace_flows_canvas_strip_narrow_shape()
 {
 	$result = ws_flows_canvas_test_node(
-		array('drawStrip', 'stripNarrow', 'stripLift', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle'),
+		array('drawStrip', 'stripNarrow', 'stripLift', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle', 'layoutChoice', 'layoutMark'),
 		"var STRIP_NARROW = 480;\n" . <<<'JS'
 K.button = function (className, label, icon, title) {
     var node = new FakeNode('button', className, label);
@@ -519,7 +519,8 @@ function addable() { return edit; }
 function mapShown() { return mapOn; }
 function drawMap() { if (ui.mapButton) { stripPressed(ui.mapButton, mapShown()); } }
 function drawData() {}
-function undo() {} function zoomBy() {} function fit() {} function tidy() {} function addNote() {} function mapToggle() {}
+function undo() {} function zoomBy() {} function fit() {} function tidy() {} function addNote() {} function mapToggle() {} function layoutSwitch() {}
+function laidDown() { return !!(state.graph && (state.graph.layout === 'down')); }
 ui.zoomLabel = el('span', 'wsf-zoom-label', '100%');
 // A tool of the strip by its name: an icon button by its label, the
 // percent, a divider, Tidy with its word, More.
@@ -533,7 +534,7 @@ function shape(node) {
 function draw(width, flags) {
     ui.stage = { clientWidth: width };
     ui.strip = el('div', 'wsf-strip');
-    state = { edit: flags.edit, embed: !!flags.embed, flow: flags.embed ? null : { id: 1 }, threads: !!flags.threads };
+    state = { edit: flags.edit, embed: !!flags.embed, flow: flags.embed ? null : { id: 1 }, threads: !!flags.threads, graph: { layout: flags.down ? 'down' : undefined } };
     edit = flags.edit;
     mapOn = !!flags.map;
     drawStrip();
@@ -568,6 +569,14 @@ out.threadsPressed = [state.threads, ui.threadsButton.getAttribute('aria-checked
 mapOn = true;
 drawMap();
 out.mapPressed = ui.mapButton.getAttribute('aria-checked');
+// The layout beside Tidy: the flow's own one pressed, again after an undo.
+draw(900, { edit: true });
+out.layoutRight = ui.layoutButtons.map(function (button) { return [button.getAttribute('data-layout'), button.title, button.getAttribute('aria-pressed')]; });
+state.graph.layout = 'down';
+layoutMark();
+out.layoutDown = ui.layoutButtons.map(function (button) { return button.getAttribute('aria-pressed'); });
+draw(336, { edit: true, down: true });
+out.layoutRow = ui.layoutButtons.map(function (button) { return [button.getAttribute('role'), button.getAttribute('aria-checked')]; });
 console.log(JSON.stringify(out));
 JS
 	);
@@ -576,15 +585,15 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('fl_undo', 'fl_redo', '|', 'fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit', '|', 'word:fl_tidy', 'fl_threads', 'fl_note_add', 'fl_map'), $result['wideEditor']['tools'], 'a wide canvas: the strip as before');
+	pg_assert_same(array('fl_undo', 'fl_redo', '|', 'fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit', '|', 'word:fl_tidy', 'fl_layout', 'fl_threads', 'fl_note_add', 'fl_map'), $result['wideEditor']['tools'], 'a wide canvas: the strip as before, the layout beside Tidy');
 	pg_assert_same('wsf-strip', $result['wideEditor']['cls'], 'the wide shape is not marked narrow');
 	pg_assert_same('wsf-strip-row', $result['wideEditor']['row'], 'the tools sit in the scrolling row');
 	pg_assert_same(array(), $result['wideEditor']['menu'], 'no More on a wide canvas');
 
 	pg_assert_same(array('fl_undo', 'fl_redo', '|', '%', 'fl_fit', '|', 'fl_tidy', 'more:fl_strip_more'), $result['narrowEditor']['tools'], 'a narrow canvas: Undo, Redo, the percent, Fit, Tidy as an icon, More');
 	pg_assert_same('wsf-strip wsf-strip-narrow', $result['narrowEditor']['cls'], 'the narrow shape is marked');
-	pg_assert_same(array('fl_zoom_in', 'fl_zoom_out', 'fl_threads', 'fl_note_add_row', 'fl_map'), $result['narrowEditor']['menu'], 'More: Zoom in, Zoom out, Data threads, Add a note, Map');
-	pg_assert_same(array(null, null, 'true', null, 'false'), $result['narrowEditor']['checked'], 'the data threads and the map are checked rows');
+	pg_assert_same(array('fl_zoom_in', 'fl_zoom_out', 'fl_threads', 'fl_note_add_row', 'fl_layout_down', 'fl_map'), $result['narrowEditor']['menu'], 'More: Zoom in, Zoom out, Data threads, Add a note, Top to bottom, Map');
+	pg_assert_same(array(null, null, 'true', null, 'false', 'false'), $result['narrowEditor']['checked'], 'the data threads, the layout and the map are checked rows');
 	pg_assert_same(array('menu', 'top-end', 'false'), $result['narrowEditor']['toggle'], 'More opens the look\'s menu upwards');
 	pg_assert_same('menu', $result['narrowEditor']['menuRole']);
 
@@ -599,6 +608,9 @@ JS
 
 	pg_assert_same(array(true, 'true', 'menu-item pg-link-body-emphasis selected'), $result['threadsPressed'], 'Data threads from More: shown, the row checked');
 	pg_assert_same('true', $result['mapPressed'], 'the map shown checks its row');
+	pg_assert_same(array(array('right', 'fl_layout_right', 'true'), array('down', 'fl_layout_down', 'false')), $result['layoutRight'], 'Left to right and Top to bottom, the flow\'s own one pressed');
+	pg_assert_same(array('false', 'true'), $result['layoutDown'], 'pressed again as the graph says');
+	pg_assert_same(array(array('menuitemcheckbox', 'true')), $result['layoutRow'], 'narrow: Top to bottom is a checked row of More');
 }
 
 // The strip is never wider than the canvas less 8 px a side; what still does
@@ -4339,7 +4351,7 @@ function test_workspace_flows_canvas_add_at_an_arrow()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$consts = '';
 
-	foreach (array('OFTEN_NEXT', 'SIDE_OUTCOMES', 'LAYOUT_STEP_X', 'LAYOUT_STEP_Y', 'INSERT_GAP', 'BOX_W', 'BOX_H') as $name) {
+	foreach (array('OFTEN_NEXT', 'SIDE_OUTCOMES', 'LAYOUT_STEP_X', 'LAYOUT_STEP_Y', 'INSERT_GAP', 'LAYOUT_DOWN_STEP', 'INSERT_GAP_DOWN', 'BOX_W', 'BOX_H') as $name) {
 		preg_match('/^    var ' . $name . ' = .*?;$/ms', $source, $found);
 		pg_assert_true(!empty($found), $name . ' is declared');
 		$consts .= ($found[0] ?? '') . "\n";
@@ -4370,6 +4382,11 @@ out.end = insertOnEdge(nodes, edges, 0, 'n', '').edges;
 out.missing = insertOnEdge(nodes, edges, 9, 'n', 'done');
 out.after = placeAfter(nodes, nodes[0]);
 out.afterFree = placeAfter(nodes, nodes[2]);
+var tall = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 0, y: 176 }, { id: 'c', x: 288, y: 352 }, { id: 'n', x: 1000, y: 1000 }];
+out.downClose = insertOnEdge(tall, [{ from: 'a', to: 'b', on: 'done' }, { from: 'b', to: 'c', on: 'done' }], 0, 'n', 'done', true);
+out.downWide = insertOnEdge([{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 32, y: 400 }], [{ from: 'a', to: 'b', on: 'done' }], 0, 'n', 'done', true);
+out.downAfter = placeAfter(tall, tall[0], true);
+out.downAfterFree = placeAfter(tall, tall[2], true);
 console.log(JSON.stringify(out));
 JS
 	);
@@ -4400,6 +4417,14 @@ JS
 	pg_assert_same(null, $result['missing'], 'no such arrow: nothing');
 	pg_assert_same(array('x' => 288, 'y' => 128), $result['after'], 'after a box: one column right, a row lower past a box there');
 	pg_assert_same(array('x' => 864, 'y' => 64), $result['afterFree'], 'a free place: the same row');
+	pg_assert_same('x', $result['close']['axis'], 'left to right the boxes move along x');
+	pg_assert_same(array('b' => 176, 'c' => 176), $result['downClose']['moved'], 'top to bottom the arrow\'s end and the boxes after it move one row down');
+	pg_assert_same('y', $result['downClose']['axis'], 'along y');
+	pg_assert_same(array(0, 176), array($result['downClose']['x'], $result['downClose']['y']), 'the new box stands between the two, one under the other');
+	pg_assert_same(array(), $result['downWide']['moved'], 'top to bottom with room enough nothing moves');
+	pg_assert_same(array(16, 208), array($result['downWide']['x'], $result['downWide']['y']), 'in the middle of the gap, on the grid');
+	pg_assert_same(array('x' => 288, 'y' => 176), $result['downAfter'], 'after a box top to bottom: one row under, a column further right past a box there');
+	pg_assert_same(array('x' => 288, 'y' => 528), $result['downAfterFree'], 'a free place: the same column');
 }
 
 // Several boxes copied (FE7, board B2): clipOf() takes the boxes chosen in

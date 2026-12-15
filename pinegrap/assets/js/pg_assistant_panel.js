@@ -17,6 +17,9 @@
  * The address's #assistant (the bell's line for an answer that came while
  * it was shut) opens it.
  *
+ * The writing box's picker opens another assistant's talk: it is read
+ * again, and the choice is kept for the session with the open state.
+ *
  * window.pgAssistantPanel.open(from, fresh) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
  * fresh is set: a line was just written into it.
@@ -48,6 +51,8 @@
         var talk = null;
         var opener = null;
         var focusWanted = false;
+        // The assistant chosen in the picker; the server keeps it too.
+        var chosen = "";
 
         function isOpen() {
             return !column.hidden;
@@ -71,6 +76,10 @@
         // or report it shows, as its source: all that leaves the screen.
         function opening() {
             var request = {action: "assistant_talk_open"};
+
+            if (chosen) {
+                request.assistant = chosen;
+            }
             var kind = toggle ? (toggle.getAttribute("data-pg-ask-kind") || "") : "";
             var id = toggle ? parseInt(toggle.getAttribute("data-pg-ask-id") || "", 10) : 0;
             var source = toggle ? (toggle.getAttribute("data-pg-ask-source") || "") : "";
@@ -122,7 +131,18 @@
                     source: (request.view || ""),
                     // Lines asked in the Studio, the canvas, the Workspace or
                     // the dashboard fold.
-                    here: "panel"
+                    here: "panel",
+                    // The picker: that assistant's talk, kept for the session.
+                    onPick: function (key) {
+                        chosen = key;
+                        pgAssistantTalk.send({action: "assistant_panel_state", open: 1, assistant: key});
+                        if (talk) {
+                            talk.pause();
+                        }
+                        talk = null;
+                        focusWanted = true;
+                        load();
+                    }
                 });
 
                 if (talk && !isOpen()) {

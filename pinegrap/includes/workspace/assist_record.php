@@ -818,10 +818,7 @@ function ws_assist_request_tokens($row)
         db("UPDATE ws_assist_items SET tokens = '" . $spent . "' WHERE id = '" . $item . "'");
     }
 
-    db("UPDATE ws_assist_jobs SET
-            tokens_in = (SELECT COALESCE(SUM(tokens_in), 0) FROM ws_ai_requests WHERE assist_job_id = '" . $job_id . "'),
-            tokens_out = (SELECT COALESCE(SUM(tokens_out), 0) FROM ws_ai_requests WHERE assist_job_id = '" . $job_id . "')
-        WHERE id = '" . $job_id . "'");
+    db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set($job_id) . " WHERE id = '" . $job_id . "'");
 }
 
 /**

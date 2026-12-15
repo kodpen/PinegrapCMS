@@ -666,6 +666,18 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
 }
 
 /**
+ * The largest context a person may set, as Site Settings > Assistants and
+ * agents > Use by person keeps it (config_text ws_talk_max_tokens); 0
+ * leaves each assistant's own ceiling.
+ *
+ * @return int tokens
+ */
+function ws_talk_site_cap()
+{
+    return max(0, (int) pg_config_text('ws_talk_max_tokens'));
+}
+
+/**
  * The talk's limit as its row holds it.
  *
  * @param array $channel the talk
@@ -673,7 +685,7 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
  */
 function ws_talk_limit_of($channel)
 {
-    return ws_talk_limit_view((int) ($channel['assistant_compact_tokens'] ?? 0), (string) ($channel['assistant'] ?? ''));
+    return ws_talk_limit_view((int) ($channel['assistant_compact_tokens'] ?? 0), (string) ($channel['assistant'] ?? ''), ws_talk_site_cap());
 }
 
 /**
@@ -862,7 +874,7 @@ function ws_talk_limit_set($viewer, $channel, $value)
     $view = ws_talk_limit_of($channel);
 
     if ($parsed['do'] !== 'show') {
-        $view = ws_talk_limit_view($parsed['tokens'], (string) $channel['assistant']);
+        $view = ws_talk_limit_view($parsed['tokens'], (string) $channel['assistant'], ws_talk_site_cap());
         $keep = ($parsed['do'] === 'set') ? $view['limit'] : 0;
 
         db("UPDATE ws_channels SET assistant_compact_tokens = '" . (int) $keep . "' WHERE id = '" . (int) $channel['id'] . "' AND kind = 'assistant'");

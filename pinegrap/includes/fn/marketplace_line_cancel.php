@@ -74,7 +74,8 @@ function mp_line_cancel_counts($lines)
  *
  * Answers:
  *   lines  the held lines after the drop: quantity lowered, 'dropped' raised,
- *          the line's discount_total lowered by the dropped units' share;
+ *          the line's discount_total lowered by the dropped units' share,
+ *          'dropped_discount' raised by it;
  *   drops  list of array(index, quantity, line): the held line's index, the
  *          units it drops, the line as it was held;
  *   all    true when every held unit drops: the whole package is cancelled,
@@ -116,8 +117,13 @@ function mp_line_cancel_compare($held, $live, $cancelled)
             $lines[$index]['quantity'] = $quantity - $drop;
             $lines[$index]['dropped'] = (isset($line['dropped']) ? (int) $line['dropped'] : 0) + $drop;
 
+            // The discount the dropped units carried goes with them: the
+            // note names what they came to after the line has shrunk.
+            $share = mp_line_cancel_discount_share($line, $drop);
+            $lines[$index]['dropped_discount'] = mp_line_cancel_dropped_discount($line) + $share;
+
             if (isset($line['discount_total'])) {
-                $lines[$index]['discount_total'] = (int) $line['discount_total'] - mp_line_cancel_discount_share($line, $drop);
+                $lines[$index]['discount_total'] = (int) $line['discount_total'] - $share;
             }
         }
 
@@ -162,6 +168,41 @@ function mp_line_cancel_amount($line, $units)
 
     return ((int) (isset($line['price']) ? $line['price'] : 0)) * $units
         - mp_line_cancel_discount_share($line, $units)
+        + ((int) (isset($line['tax']) ? $line['tax'] : 0)) * $units;
+}
+
+/**
+ * The discount a held line's dropped units carried: the shares recorded as
+ * they dropped, or, on a line recorded before those were kept, its unit
+ * discount for each dropped unit. Pure.
+ *
+ * @param array $line
+ * @return int
+ */
+function mp_line_cancel_dropped_discount($line)
+{
+    if (isset($line['dropped_discount'])) {
+        return (int) $line['dropped_discount'];
+    }
+
+    return ((int) (isset($line['discount']) ? $line['discount'] : 0)) * max(0, (int) (isset($line['dropped']) ? $line['dropped'] : 0));
+}
+
+/**
+ * What a held line's dropped units came to on the order, in minor units:
+ * the price less the discount they carried, plus the tax. Read from the
+ * line after the drop, whose quantity and discount_total no longer hold
+ * those units. Pure.
+ *
+ * @param array $line
+ * @return int
+ */
+function mp_line_cancel_dropped_amount($line)
+{
+    $units = max(0, (int) (isset($line['dropped']) ? $line['dropped'] : 0));
+
+    return ((int) (isset($line['price']) ? $line['price'] : 0)) * $units
+        - mp_line_cancel_dropped_discount($line)
         + ((int) (isset($line['tax']) ? $line['tax'] : 0)) * $units;
 }
 
@@ -374,7 +415,7 @@ function mp_line_cancel_notes($lines, $currency)
         $dropped[] = lang(array(
             'string' => '{var:1} × {var:2} ({var:3})',
             'vars'   => array($units, (string) (isset($line['name']) ? $line['name'] : ''),
-                mp_line_cancel_money(mp_line_cancel_amount($line, $units), $currency))
+                mp_line_cancel_money(mp_line_cancel_dropped_amount($line), $currency))
         ));
     }
 

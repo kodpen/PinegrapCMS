@@ -694,6 +694,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns = array_merge($patterns, pg_look_examples_ws_screen_patterns($p));
     $patterns[] = pg_look_examples_timeline_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
+    $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns = array_merge($patterns, pg_look_examples_record_patterns($p));
     $patterns[] = pg_look_examples_doc_head_pattern();
     $patterns[] = pg_look_examples_figure_grid_pattern();
@@ -1282,6 +1283,67 @@ function pg_look_examples_ws_list_row_pattern($p)
             . $row('ideas', '', 'bi-hash', ' ws-notjoined', '<span class="ws-side-join-now no-popover" aria-hidden="true">' . h(lang('Join')) . '</span>', false)
             . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From the Workspace list in the main menu: a 30 px row, the channel\'s tile in its colour, the marks at its end; pointing at a row shows its pin and menu in their place.')) . '</p>',
+    );
+}
+
+/**
+ * The Workspace people picker (workspace.js peoplePicker()), still: eight
+ * people or fewer as rows only, and more than eight with the search row,
+ * the count, a chip for each of the two chosen and the chosen rows tinted
+ * where they stand.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_people_picker_pattern($p)
+{
+    $face = function ($initials, $tone, $presence = '') {
+        return pg_avatar_markup(array('initials' => $initials, 'tone' => $tone, 'avatar_kind' => 'contact', 'presence' => $presence));
+    };
+    $row = function ($name, $initials, $tone, $department, $on, $presence = '') use ($face) {
+        return '<button type="button" class="ws-pp-row' . ($on ? ' active' : '') . '" role="checkbox" aria-checked="' . ($on ? 'true' : 'false') . '" tabindex="-1">'
+            . '<span class="ws-pp-check" aria-hidden="true"></span>' . $face($initials, $tone, $presence)
+            . '<span class="ws-pp-name">' . h($name) . '</span>'
+            . (($department !== '') ? '<span class="ws-pp-dept">' . h($department) . '</span>' : '')
+            . '</button>';
+    };
+    $chip = function ($name, $initials, $tone) use ($face) {
+        $out = lang(array('string' => 'Take out {var:1}', 'vars' => array($name)));
+
+        return '<span class="ws-pp-chip">' . $face($initials, $tone) . '<span class="ws-pp-chip-name">' . h($name) . '</span>'
+            . '<button type="button" class="ws-pp-chip-out" aria-label="' . h($out) . '" title="' . h($out) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>';
+    };
+    $sales = lang('Sales');
+    $few = '<div class="ws-people-select ws-pp" role="group" aria-label="' . h(lang('Eight people or fewer')) . '"><div class="ws-pp-list">'
+        . $row('Elçin Yılmaz', 'EY', 1, $sales, true, 'online')
+        . $row('Tuğba Açıkgöz', 'TA', 2, lang('Accounting'), false)
+        . $row('Mehmet Kaya', 'MK', 3, lang('Warehouse'), false, 'away')
+        . $row('Zeynep Arslan', 'ZA', 4, '', false)
+        . '</div></div>';
+    $many = '<div class="ws-people-select ws-pp" role="group" aria-label="' . h(lang('More than eight people')) . '">'
+        . '<div class="ws-pp-find"><i class="bi bi-search" aria-hidden="true"></i>'
+        . '<input type="search" class="ws-pp-search" id="' . $p . '_look_pp_search" placeholder="' . h(lang('Search people')) . '" aria-label="' . h(lang('Search people')) . '">'
+        . '<span class="ws-pp-count">' . h(lang(array('string' => '{var:1} selected', 'vars' => array(2)))) . '</span></div>'
+        . '<div class="ws-pp-chips">' . $chip('Ayhan Koç', 'AK', 1) . $chip('Canan Öztürk', 'CÖ', 3) . '</div>'
+        . '<div class="ws-pp-list">'
+        . $row('Ayşe Demir', 'AD', 0, $sales, false, 'online')
+        . $row('Ayhan Koç', 'AK', 1, lang('Support'), true)
+        . $row('Burak Tekin', 'BT', 2, '', false, 'online')
+        . $row('Canan Öztürk', 'CÖ', 3, lang('Accounting'), true)
+        . $row('Deniz Şahin', 'DŞ', 4, lang('Warehouse'), false, 'away')
+        . $row('Elçin Yılmaz', 'EY', 1, $sales, false, 'online')
+        . $row('Ferhat Ünal', 'FÜ', 5, lang('Support'), false)
+        . $row('Gizem Polat', 'GP', 6, $sales, false)
+        . $row('Hakan Çelik', 'HÇ', 7, '', false)
+        . '</div></div>';
+
+    return array(
+        'id'      => 'pattern-people-picker',
+        'title'   => lang('People picker'),
+        'classes' => array('.ws-people-select', '.ws-pp', '.ws-pp-find', '.ws-pp-search', '.ws-pp-count', '.ws-pp-chips', '.ws-pp-chip', '.ws-pp-chip-out', '.ws-pp-list', '.ws-pp-row', 'role="checkbox"', '.ws-pp-check', '.ws-pp-name', '.ws-pp-dept'),
+        'html'    => '<div class="pg-look-line pg-look-375">' . $few . '</div>'
+            . '<div class="pg-look-line pg-look-375">' . $many . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From the Workspace forms that choose people: a 40 px row a person with the check, the face, the name and the department; a search with the count and the chips once there are more than eight; six rows, then it scrolls inside and never shrinks.')) . '</p>',
     );
 }
 

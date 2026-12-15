@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the blank-name refusal of the file renames: Edit File, Edit
- * Design File and the File Manager's file window refuse a name that is empty
+ * Tests for the blank-name refusal of the file renames: Edit Design File
+ * and the File Manager's file window refuse a name that is empty
  * or only spaces before prepare_file_name() turns it into 'file'.
  *
  * @author      Erdal Güral (Kodpen)
@@ -29,20 +29,6 @@ function test_prepare_file_name_keeps_its_default_for_a_blank_name()
 
 	pg_assert_same('file', prepare_file_name('   '), 'a name of spaces becomes file');
 	pg_assert_same('file', prepare_file_name(''), 'an empty name becomes file');
-}
-
-function test_edit_file_refuses_a_blank_name_after_delete()
-{
-	$source = file_rename_blank_source('edit_file.php');
-	$check = "if (trim((string) \$_POST['name']) === '') {\n        output_error(lang('Please enter a name.') . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.');\n    }";
-
-	$delete = strpos($source, "    // DELETE\n    if (!empty(\$_POST['delete'])) {");
-	$blank = strpos($source, $check);
-	$rename = strpos($source, 'check_name_availability(');
-
-	pg_assert_true($delete !== false, 'the delete branch exists');
-	pg_assert_true($blank !== false, 'a blank name is refused');
-	pg_assert_true(($blank > $delete) && ($blank < $rename), 'the refusal sits after Delete and before the rename');
 }
 
 function test_edit_design_file_refuses_a_blank_name_in_the_save_branch()

@@ -546,7 +546,7 @@ function pg_dashboard_activity_update_row($item)
             break;
         case 'file':
             $type_name = lang('File');
-            $href = 'edit_file.php?id=' . $id;
+            $href = 'view_folders.php?file=' . $id . '&window=1';
             $icon = 'bi-file-earmark';
             break;
         case 'folder':

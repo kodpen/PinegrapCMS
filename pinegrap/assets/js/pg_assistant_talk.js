@@ -16,7 +16,10 @@
  * talk runs a line says "Working…" (later, that the answer will come
  * here), Send is Stop and the talk is read again every few seconds;
  * nothing is asked otherwise. "+" picks a file that goes with the next
- * line (assistant_talk_attach, the Workspace's upload).
+ * line (assistant_talk_attach, the Workspace's upload). Under an answer
+ * stand its work list, its proposals' cards and its link buttons, and the
+ * assistant's name is the picker (pg_assistant_cards.js); choosing another
+ * assistant calls opts.onPick(key).
  *
  * The Context row, the ring, the More menu and the commands typed with
  * "/" are pgAssistantContext's (pg_assistant_context.js); a command runs
@@ -185,6 +188,9 @@
         var lines = data.lines || [];
         var earlier = !!data.earlier;
         var running = !!data.running;
+        // The running request's work list (pg_assistant_cards.js).
+        var work = data.work || [];
+        var cards = window.pgAssistantCards || null;
         var about = data.about || null;
         var aboutOn = !!about;
         // When the last line was asked, and the text kept for "Try again"
@@ -257,7 +263,39 @@
             node.innerHTML = item.html;
             node.setAttribute("data-id", item.id);
 
+            // Under an answer: its work list, its proposals' cards, its
+            // link buttons.
+            if (cards && !item.mine && !item.quiet) {
+                node.appendChild(cards.under(item, words, decide));
+            }
+
             return node;
+        }
+
+        // Apply, Dismiss or Undo on a card: the card as it stands after
+        // is kept on its line, so a redraw shows it decided.
+        function decide(id, decision) {
+            return new Promise(function (resolve, reject) {
+                send({action: "assistant_talk_decide", assistant: assistant.key, change_id: id, decision: decision}).done(function (answer) {
+                    var after = (answer && answer.status === "success" && answer.data) ? answer.data.card : null;
+
+                    if (!after) {
+                        reject((answer && answer.message) || "");
+                        return;
+                    }
+
+                    lines.forEach(function (item) {
+                        (item.cards || []).forEach(function (one, index) {
+                            if (one.id === id) {
+                                item.cards[index] = after;
+                            }
+                        });
+                    });
+                    resolve(after);
+                }).fail(function () {
+                    reject("");
+                });
+            });
         }
 
         // A folded run: "place · n lines" and a chevron; a click opens
@@ -423,6 +461,10 @@
             noteRows(-1);
 
             if (running) {
+                var steps = cards ? cards.steps(work, words, false) : null;
+                if (steps) {
+                    log.appendChild(steps);
+                }
                 var wait = el("p", "pg-text-meta pg-assistant-wait");
                 var late = askedAt && (Date.now() - askedAt > LATE);
                 if (!late) {
@@ -480,9 +522,8 @@
         plus.title = words.add_file;
         plus.appendChild(icon("bi-plus-lg"));
         row.appendChild(plus);
-        var who = el("span", "pg-assistant-who");
-        who.appendChild(picture(assistant, "pg-assistant-face"));
-        who.appendChild(el("span", "", assistant.name));
+        // The assistant's picture and name; with two, the picker.
+        var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, opts.onPick || function () {}) : el("span", "pg-assistant-who", assistant.name);
         var ring = el("span", "pg-assistant-ring-slot");
         var go = el("button", "pg-assistant-send no-popover");
         go.type = "submit";
@@ -706,6 +747,7 @@
 
                 lines = merge(lines, got.lines || []);
                 running = !!got.running;
+                work = got.work || [];
                 if (context && got.context) {
                     context.set(got.context);
                 }

@@ -96,7 +96,7 @@ function pg_dashboard_v2_files_optimize($items, $total, $available, $token)
             'text'     => (string) ($file['name'] ?? ''),
             'note'     => convert_bytes_to_string($size, 'auto'),
             'tone'     => ($size > $large) ? 'warn' : '',
-            'url'      => 'edit_file.php?id=' . $id,
+            'url'      => 'view_folders.php?file=' . $id . '&window=1',
             'optimize' => pg_dashboard_files_can_optimize($file, $available)
                 ? 'optimize.php?id=' . $id . '&token=' . rawurlencode((string) $token) . '&send_to=welcome'
                 : '',
@@ -173,7 +173,7 @@ function pg_dashboard_v2_card_files($user, $period, $compare, $parts = array())
             'type' => strtoupper(mb_substr((string) $file['type'], 0, 4)),
             'text' => (string) $file['name'],
             'note' => convert_bytes_to_string($file['size'], 'auto') . ' · ' . get_relative_time(array('timestamp' => (int) $file['timestamp'], 'format' => 'plain_text')),
-            'url'  => 'edit_file.php?id=' . (int) $file['id'],
+            'url'  => 'view_folders.php?file=' . (int) $file['id'] . '&window=1',
         );
     }
 

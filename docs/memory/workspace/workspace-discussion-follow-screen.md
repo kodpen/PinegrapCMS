@@ -15,6 +15,7 @@ description: Stop / Follow again for the assistant a discussion follows (PR #299
 - `ws_thread_present()` adds `follow`, `follow_handle`, `follow_again`, `follow_again_handle`, `can_follow`; `ws_thread_follow_state()` (pure) decides them. The handle is `@Claude`, `@ai` or an MCP server's `@alias` (`ws_thread_follow_handle()`), '' once the server is gone.
 - Discussion panel: a soft line under the header, the assistant's sign, "@Claude follows this discussion" and a Stop pill, or only Follow again once stopped (`view.followLine()` in workspace.js, workspace-channel-panels.md). Nothing goes into the channel menu or the discussion's ⋮ menu.
 - Under the channel message: "@Claude follows this discussion" beside the "was asked" line.
+- A follow that starts or ends is drawn on the panel's next look, without a reload; deleting the message that started it ends it (agent-discussion-follow-delete.md).
 
 ## What does the API give?
 - `WorkspaceThread` carries `follow` (claude, ai, mcp:<id> or null), `follow_handle`, `follow_again`, `can_follow` (`ws_api_thread_follow_fields()`).

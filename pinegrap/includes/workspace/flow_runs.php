@@ -289,8 +289,12 @@ function ws_flow_walk($graph, $steps)
         }
     }
 
+    // An arrow that leads back is walked by ws_flow_return_walk(), at the
+    // next pass; here its end does not wait for it.
     foreach ((array) ($graph['edges'] ?? array()) as $edge) {
-        $into[(string) $edge['to']][] = $edge;
+        if (!isset($edge['back'])) {
+            $into[(string) $edge['to']][] = $edge;
+        }
     }
 
     $state = (array) $steps;
@@ -1568,7 +1572,7 @@ function ws_flow_skipped_behind($graph, $steps, $node_id)
         foreach ((array) ($graph['edges'] ?? array()) as $edge) {
             $to = (string) $edge['to'];
 
-            if (((string) $edge['from'] !== $from) || isset($seen[$to])) {
+            if (((string) $edge['from'] !== $from) || isset($seen[$to]) || isset($edge['back'])) {
                 continue;
             }
 

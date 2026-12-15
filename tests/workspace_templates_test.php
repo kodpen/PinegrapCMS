@@ -129,6 +129,30 @@ function test_workspace_templates_checklist_round_trip()
 	pg_assert_same('Only text', ws_template_task_description('Only text', array()));
 }
 
+// Only a line the message renderer opens a block of code with
+// (ws_code_fence_open()) hides the items below it: a line that starts with
+// inline code, or a fence with words after a language that is no hesap
+// block, is text, and the task counts the items under it as its checklist.
+function test_workspace_templates_checklist_fences_as_the_task_reads_them()
+{
+	$description = "```npm ci``` before the build.\n- [ ] Build\n- [ ] Deploy";
+	$split = ws_template_split_checklist($description);
+
+	pg_assert_same(array('Build', 'Deploy'), $split['items']);
+	pg_assert_same('```npm ci``` before the build.', $split['text']);
+	pg_assert_same(array('Build', 'Deploy'), array_column(ws_checklist_items($description), 'text'), 'the task counts the same items');
+
+	$split = ws_template_split_checklist("```js setup steps\n- [ ] Install");
+
+	pg_assert_same(array('Install'), $split['items']);
+	pg_assert_same('```js setup steps', $split['text']);
+
+	$split = ws_template_split_checklist("```js\n- [ ] not an item\n```\n- [ ] Ship");
+
+	pg_assert_same(array('Ship'), $split['items']);
+	pg_assert_same("```js\n- [ ] not an item\n```", $split['text']);
+}
+
 // The built-in templates pass the check every saved template passes, and
 // their order of tasks points only backwards.
 function test_workspace_templates_builtin_are_clean()

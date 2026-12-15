@@ -325,6 +325,28 @@
         return Object.keys(p).some(function (k) { return Object.prototype.hasOwnProperty.call(map, k); });
     }
 
+    // Several elements: each class's rule of the state (an element without
+    // a class reads nothing).
+    function readAll(text, classes, st) {
+        return (classes || []).map(function (cls) { return cls ? read(text, cls, st) : {}; });
+    }
+
+    // A row across several elements' maps: `held` when one of them sets
+    // it, `mixed` when they differ (or only some set it), `value` the one
+    // shared, `values` each element's ('' when unset).
+    function rowAll(maps, group) {
+        var keys = [], values = [];
+        (maps || []).forEach(function (m) {
+            var on = holds(m, group);
+            var v = on ? match(m, group) : '';
+            values.push(v);
+            keys.push((on ? '1' : '0') + v);
+        });
+        var held = keys.some(function (k) { return k.charAt(0) === '1'; });
+        var mixed = keys.some(function (k) { return k !== keys[0]; });
+        return { held: held, mixed: mixed, value: held && !mixed ? values[0] : '', values: values };
+    }
+
     function body(list) {
         return '\n' + list.map(function (d) { return '  ' + d[0] + ': ' + d[1] + ';'; }).join('\n') + '\n';
     }
@@ -1038,6 +1060,8 @@
         read: read,
         match: match,
         holds: holds,
+        readAll: readAll,
+        rowAll: rowAll,
         write: write,
         clear: clear,
         count: count,

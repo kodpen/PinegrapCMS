@@ -8087,6 +8087,7 @@
     "Applied when {var:1}, to whom {var:2} proposed it, approves": "{var:2} bunu {var:1} için önerdi; {var:1} onaylayınca uygulanır",
     "Applied when {var:1}, who asked for it, approves": "{var:1} onaylayınca uygulanır",
     "Applied · approved by {var:1}": "Uygulandı · {var:1} onayladı",
+    "Applied · {var:1}": "Uygulandı · {var:1}",
     "Applied: the stock of the products below was set to what was counted, keeping what was sold or received after each product was counted. The stock column is what the store had before.": "Uygulandı: aşağıdaki ürünlerin stoğu sayılana getirildi, her ürün sayıldıktan sonra satılan ya da alınan korundu. Stok sütunu mağazada önceden olandır.",
     "Applied: the stock of the products below was set to what was counted. The stock column is what the store had before.": "Uygulandı: aşağıdaki ürünlerin stoğu sayılana eşitlendi. Stok sütunu mağazanın önceki stoğudur.",
     "Applies": "Uygular",

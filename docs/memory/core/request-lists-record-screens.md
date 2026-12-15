@@ -1,11 +1,11 @@
 ---
 name: request-lists-record-screens
-description: Edit Page, Edit File, Edit Theme File and the Product Builder (add and edit) refuse a field posted as a list (name[]=x) before any write; pg_pb_list_fields() names the product form's own lists
+description: Edit Page, Edit Theme File and the Product Builder (add and edit) refuse a field posted as a list (name[]=x) before any write; pg_pb_list_fields() names the product form's own lists
 ---
 
 ## What does a record screen do with a field posted as a list?
-- `edit_page.php`, `edit_file.php`, `edit_theme_file.php`, `add_product.php` and `edit_product.php` call `pg_request_unexpected_lists($_POST, …)` (`includes/fn/core.php`) right after `validate_token_field()`, before any field is read or the liveform keeps the post.
-- A hit refuses the whole save with "Sorry, the value you entered for {names} is not valid.": Edit Page, Edit Theme File and Edit Product go back to the screen with the liveform error; Edit File and the new product show the error page with Go back, as their other refusals do (a long form keeps what was typed in the browser).
+- `edit_page.php`, `edit_theme_file.php`, `add_product.php` and `edit_product.php` call `pg_request_unexpected_lists($_POST, …)` (`includes/fn/core.php`) right after `validate_token_field()`, before any field is read or the liveform keeps the post.
+- A hit refuses the whole save with "Sorry, the value you entered for {names} is not valid.": Edit Page, Edit Theme File and Edit Product go back to the screen with the liveform error; the new product shows the error page with Go back, as its other refusals do (a long form keeps what was typed in the browser).
 - Refused, not read as not given (as in the settings saves): these saves write the fields they read, so a field taken as not given would be stored blank.
 - Why (PR #11076): `name[]=x` or `title[]=x` stopped Edit Page, Edit File and Edit Theme File in `trim()`, `escape()` or `mb_strrpos()` with a 500; `code[]` and `name[]` did the same on the Product Builder.
 

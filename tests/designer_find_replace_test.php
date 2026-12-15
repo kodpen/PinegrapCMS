@@ -201,7 +201,7 @@ function test_find_replace_content_level_words_only()
 	$res = find_replace_test_node(
 		'var T = n("r", "root", {}, [n("p", "content", { text: "çerez" }), n("b", "component", { btnText: "çerez" }),'
 		. ' n("a", "semantic", { tag: "div", _editable: true }, [n("ib", "component", { btnText: "çerez", title: "çerez" })])]);'
-		. 'var re = F.pattern({ search: "çerez" }).re, may = function (node, prop, inArea) { return inArea || prop === "text"; };'
+		. 'var re = F.pattern({ search: "çerez" }).re, may = F.contentLevelMay;'
 		. 'var all = F.treeCount(T, re), c = F.treeCount(T, re, may), rows = F.plan([{ key: "a", name: "A", tree: T }], re, null, may);'
 		. 'var r = F.treeReplace(T, re, "x", false, may);'
 		. 'out = { all: all, c: c, plan: rows[0].count, r: r, p: T.children[0].props.text, b: T.children[1].props.btnText, ib: T.children[2].children[0].props };'
@@ -220,6 +220,36 @@ function test_find_replace_content_level_words_only()
 
 	$part = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_findreplace.js');
 	pg_assert_true(strpos($part, "K._sdAccess() !== 'content'") !== false, 'the part filters at the content level');
+	pg_assert_true(strpos($part, 'return M.contentLevelMay;') !== false, 'the part filters with the matcher\'s content-level rule');
+}
+
+// The save keeps the stored copy of a custom HTML or custom PHP block at the
+// content level, inside a marked area too (_pg_dm_restore_locked()): its
+// code is neither counted nor replaced, or the canvas would show a change
+// the save drops. The rule is the one the part uses.
+function test_find_replace_content_level_leaves_code_blocks()
+{
+	$res = find_replace_test_node(
+		'var T = n("r", "root", {}, [n("p", "content", { text: "çerez" }),'
+		. ' n("h", "content", { contentType: "custom_html", html: "<p>çerez</p>" }),'
+		. ' n("a", "semantic", { tag: "div", _editable: true }, ['
+		. '  n("ih", "content", { contentType: "custom_html", html: "<p>çerez</p>" }),'
+		. '  n("ip", "content", { contentType: "custom_php", text: "çerez", html: "çerez" }),'
+		. '  n("it", "content", { contentType: "paragraph", text: "çerez" })])]);'
+		. 'var re = F.pattern({ search: "çerez" }).re, may = F.contentLevelMay;'
+		. 'var c = F.treeCount(T, re, may), r = F.treeReplace(T, re, "x", false, may), a = T.children[2].children;'
+		. 'out = { c: c, r: r, p: T.children[0].props.text, h: T.children[1].props.html, ih: a[0].props.html, ip: a[1].props, it: a[2].props.text };'
+	);
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(2, $res['c'], 'the code blocks are not counted');
+	pg_assert_same(2, $res['r'], 'nor replaced');
+	pg_assert_same(array('x', 'x'), array($res['p'], $res['it']), 'the text outside and inside the marked area changed');
+	pg_assert_same(array('<p>çerez</p>', '<p>çerez</p>'), array($res['h'], $res['ih']), 'a custom HTML block outside and inside the area kept its code');
+	pg_assert_same(array('çerez', 'çerez'), array($res['ip']['text'], $res['ip']['html']), 'a custom PHP block kept every word');
 }
 
 function test_find_replace_opens_the_part()

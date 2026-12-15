@@ -2552,7 +2552,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // JOIN files so file-upload fields resolve to a usable URL instead of an empty string.
     // form_data.data is empty for file-upload rows; the actual filename lives on
     // form_data.file_id → files.id → files.name. Pinegrap serves uploaded files at
-    // OUTPUT_PATH . file_name (see edit_file.php: $data_src = OUTPUT_PATH . $file_name).
+    // OUTPUT_PATH . file_name (as the File Manager's file window previews it).
     $data_rows = db_items(
         "SELECT
             form_data.form_id,

@@ -2795,6 +2795,10 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     // A decision of a discussion takes its copy in the channel with it.
     ws_thread_copy_sync($message['id']);
 
+    // A name that started a discussion's follow goes with its message while
+    // the agent has not answered (threads.php).
+    ws_thread_follow_message_deleted($message);
+
     // A voice message takes its recording and transcript with it (voice.php).
     if (function_exists('ws_voice_message_deleted')) {
         ws_voice_message_deleted($message);

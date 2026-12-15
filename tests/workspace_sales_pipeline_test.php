@@ -77,6 +77,10 @@ function test_workspace_sales_pipeline_opens_on_the_board()
 	pg_assert_same('', ws_wtable_starter_view_query('contacts'));
 	pg_assert_same('', ws_wtable_starter_view_query('nope'));
 
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+
+	pg_assert_contains("\$back = \$self_url . '?id=' . (int) \$result['table_id'] . ws_wtable_starter_view_query(\$starter);", $screen, 'the New table window goes to the starter\'s view');
+
 }
 
 // A row's stage: the label of its first status column's choice.

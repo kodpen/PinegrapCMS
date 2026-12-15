@@ -6,7 +6,8 @@
  * AI's connections, the daily digest (ws_digest_*), the voice message
  * transcripts and spoken answers
  * (ws_voice_*), the bulk delete switch and the assistant jobs of flows
- * (ws_assist_*, "Stop all" as ws_assist_stop_all) with the pane's Save, an agent
+ * (ws_assist_*, "Stop all" as ws_assist_stop_all), the largest context a
+ * person may set (ws_talk_max_tokens) with the pane's Save, an agent
  * from its drawer
  * (ws_agent_save, value its id, 0 for a new one), then the job of the card
  * button that asked for the save: Claude's (ws_claude_test,
@@ -47,6 +48,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_use.php');
 
 $ws_viewer = ws_viewer($user);
 $ws_admin = ((int) $ws_viewer['role'] === 0);
@@ -99,6 +101,22 @@ if ($ws_admin && ws_bulk_ready() && (post_value('ws_bulk_card') !== null)) {
     if ($ws_bulk === ws_bulk_delete_allowed()) {
         $ws_bulk = null;
     }
+}
+
+// The largest context a person may set (Use by person): the hidden
+// ws_use_card says the card was posted. Checked before anything is
+// written; written only when it differs.
+$ws_cap = null;
+
+if ($ws_admin && (post_value('ws_use_card') !== null) && pg_schema_has('config_text')) {
+    $ws_cap = ws_assistant_use_cap_input(post_value('ws_talk_max_tokens'));
+
+    if (!$ws_cap['ok']) {
+        $liveform->mark_error('ws_talk_max_tokens', h($ws_cap['error']));
+        return;
+    }
+
+    $ws_cap = ($ws_cap['tokens'] === ws_talk_site_cap()) ? null : $ws_cap['tokens'];
 }
 
 // An agent's drawer asked for this save: its own fields, by its id, checked
@@ -174,6 +192,10 @@ if ($ws_claude !== null) {
 
 if ($ws_bulk !== null) {
     ws_bulk_settings_save($ws_bulk);
+}
+
+if (($ws_cap !== null) && !ws_assistant_use_cap_save($ws_cap)) {
+    $liveform->add_warning(lang('The largest context could not be saved.'));
 }
 
 if ($ws_digest !== null) {

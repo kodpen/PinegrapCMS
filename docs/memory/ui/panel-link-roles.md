@@ -14,7 +14,7 @@ description: Links turned into buttons (report Edit, Add Filter, Unlock Sign-in)
 - The order view's packing slip and print-order buttons carry `aria-label` Print Packing Slip / Print Order (both read "Print" before); they are now closed with `</button>`.
 
 ## What about the edit-file screens?
-- The preview link of `edit_file.php` (an empty `stretched-link`) and the thumbnail link of `edit_design_file.php` repeat Open in New Tab: `tabindex="-1" aria-hidden="true"`, image `alt=""` (as in `order-view-picker-links.md`).
+- The thumbnail link of `edit_design_file.php` repeats Open in New Tab: `tabindex="-1" aria-hidden="true"`, image `alt=""` (as in `order-view-picker-links.md`).
 - Download uses `download="<file name>"`; it was `download="image"`, so a PDF, CSS or font was saved as "image" (the lists were fixed in #2875).
 
 ## What was not checked?

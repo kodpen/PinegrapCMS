@@ -1857,6 +1857,10 @@ function ws_ai_step($row)
         $result = ws_ai_tool_run($row, $state, $name, $call['args']);
         $held = $held || ws_ai_holds_answer($name, $result);
 
+        // A request asked in a person's talk shows each call on its work
+        // list (assistant_talk_cards.php).
+        ws_talk_work_tool($row, $name, $call['args'], $result);
+
         // A call that waits for the person's browser gets its result when
         // the Studio answers (pg_design_ai_console_answer()).
         if (is_array($result) && isset($result['wait']) && function_exists('pg_design_ai_wait_start')) {

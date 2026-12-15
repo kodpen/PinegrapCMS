@@ -718,3 +718,59 @@ JS;
 	pg_assert_same($four($def), $r['pressedNone'], 'Pressed on no border');
 	pg_assert_same($four('none'), $r['hoverNone'], 'Hover None still takes Normal\'s line away');
 }
+
+// The states the State row offers for several elements
+// (_sdStatesForAll()): those every element takes, in the row's order.
+function test_designer_option_states_for_all()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($src, '// ── Options states: pure helpers ──');
+	$to = strpos($src, '// ── end of the Options states pure helpers');
+	pg_assert_true($from !== false && $to !== false && $to > $from, 'the editor has the block of the Options states');
+
+	if ($from === false || $to === false || $to < $from) {
+		return;
+	}
+
+	$r = designer_option_states_run(substr($src, $from, $to - $from)
+		. 'console.log(JSON.stringify([_sdStatesForAll([["a", ""], ["button", ""]]), _sdStatesForAll([["a", ""], ["div", "card"]]),'
+		. ' _sdStatesForAll([["div", "btn"], ["p", "nav-link"], ["select", ""]]), _sdStatesForAll([])]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	$all = array('hover', 'focus', 'pressed');
+	pg_assert_same($all, $r[0], 'a link and a button: every state');
+	pg_assert_same(array('hover'), $r[1], 'a link and a card: Hover only');
+	pg_assert_same($all, $r[2], 'a button, a nav link and a control');
+	pg_assert_same(array(), $r[3], 'no element, no state');
+}
+
+// A row of several elements under a state (S.readAll(), S.rowAll()): each
+// element's own class read; one value when every element holds the same,
+// "— Multiple —" when they differ or only some hold it.
+function test_designer_option_states_row_all()
+{
+	$r = designer_option_states_run(
+		'var bg = ["bg-primary", "bg-success"], o = {};'
+		. 'var t = S.write(S.write(S.write("", "pgs-aaa111", "hover", bg, "bg-primary"), "pgs-bbb222", "hover", bg, "bg-primary"), "pgs-ccc333", "hover", bg, "bg-success");'
+		. 'o.maps = S.readAll(t, ["pgs-aaa111", ""], "hover");'
+		. 'o.same = S.rowAll(S.readAll(t, ["pgs-aaa111", "pgs-bbb222"], "hover"), bg);'
+		. 'o.differ = S.rowAll(S.readAll(t, ["pgs-aaa111", "pgs-ccc333"], "hover"), bg);'
+		. 'o.some = S.rowAll(S.readAll(t, ["pgs-aaa111", ""], "hover"), bg);'
+		. 'o.none = S.rowAll(S.readAll(t, ["pgs-aaa111", "pgs-bbb222"], "focus"), bg);'
+		. 'console.log(JSON.stringify(o));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('background-color' => 'var(--bs-primary)'), array()), $r['maps'], 'an element without a class reads nothing');
+	pg_assert_same(array('held' => true, 'mixed' => false, 'value' => 'bg-primary', 'values' => array('bg-primary', 'bg-primary')), $r['same'], 'the same value in each');
+	pg_assert_same(array('held' => true, 'mixed' => true, 'value' => '', 'values' => array('bg-primary', 'bg-success')), $r['differ'], 'different values');
+	pg_assert_same(array('held' => true, 'mixed' => true, 'value' => '', 'values' => array('bg-primary', '')), $r['some'], 'held by some');
+	pg_assert_same(array('held' => false, 'mixed' => false, 'value' => '', 'values' => array('', '')), $r['none'], 'held by none');
+}

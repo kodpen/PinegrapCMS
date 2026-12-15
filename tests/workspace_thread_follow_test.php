@@ -353,3 +353,59 @@ function test_workspace_thread_follow_ask_leaves_wakes_alone()
 	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the open requests query is found');
 	pg_assert_contains("message_id > 0", substr($ask, $start, $end - $start), 'only requests a message asked are read');
 }
+
+// Deleting the message whose name started the follow ends it while the
+// agent has not answered since and no later message still names it.
+function test_workspace_thread_follow_delete_ends()
+{
+	pg_assert_true(ws_thread_follow_delete_ends('agent:5', array('agent:5'), false, false), 'named, not answered');
+	pg_assert_true(ws_thread_follow_delete_ends('claude', array('ai', 'claude'), false, false), 'the last one named is followed');
+	pg_assert_false(ws_thread_follow_delete_ends('agent:5', array('agent:5'), true, false), 'answered since: the follow stays');
+	pg_assert_false(ws_thread_follow_delete_ends('agent:5', array('agent:5'), false, true), 'a later message names it again');
+	pg_assert_false(ws_thread_follow_delete_ends('agent:5', array('agent:7'), false, false), 'it named another agent');
+	pg_assert_false(ws_thread_follow_delete_ends('agent:5', array('agent:5', 'agent:7'), false, false), 'another agent was named last');
+	pg_assert_false(ws_thread_follow_delete_ends('agent:5', array(), false, false), 'it named nobody');
+	pg_assert_false(ws_thread_follow_delete_ends('', array('agent:5'), false, false), 'nobody followed');
+}
+
+// The delete of a message ends the follow it started and closes the
+// request it queued; the screens learn of it from the root message's touch.
+function test_workspace_thread_follow_delete_wired()
+{
+	$delete = workspace_thread_follow_test_source('ws_message_delete');
+
+	pg_assert_contains('ws_thread_follow_message_deleted($message)', $delete, 'the delete ends the follow');
+
+	$deleted = workspace_thread_follow_test_source('ws_thread_follow_message_deleted');
+
+	pg_assert_contains('ws_message_by_person(', $deleted, 'only a person\'s message starts a follow');
+	pg_assert_contains('ws_thread_agents_asked(', $deleted);
+	pg_assert_contains('ws_thread_follow_delete_ends(', $deleted);
+	pg_assert_contains("ws_thread_follow_set(\$channel['id'], '')", $deleted, 'the follow ends as Stop ends it');
+	pg_assert_contains('ws_agent_request_cancel(', $deleted, 'the request it queued is closed');
+	pg_assert_contains('ws_message_touch(', $deleted, 'the bar under the channel message is drawn again');
+}
+
+// The discussion panel learns a follow that started or ended without a
+// reload: the look sends the follow it shows, and the answer brings the
+// discussion's head and its agents once the follow differs.
+function test_workspace_thread_follow_sync_redraws()
+{
+	pg_assert_same(false, ws_thread_follow_sync_changed('agent:5', 'agent:5'));
+	pg_assert_same(true, ws_thread_follow_sync_changed('', 'agent:5'), 'started');
+	pg_assert_same(true, ws_thread_follow_sync_changed('agent:5', ''), 'ended');
+	pg_assert_same(false, ws_thread_follow_sync_changed(null, 'agent:5'), 'a look that sends none asks nothing');
+
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$start = strpos($actions, "case 'ws_sync':");
+	$sync = substr($actions, $start, strpos($actions, 'case ', $start + 20) - $start);
+
+	pg_assert_contains('ws_thread_follow_sync_changed(', $sync);
+	pg_assert_contains("\$out['thread'] = ws_thread_present(", $sync);
+	pg_assert_contains("\$out['agents'] = ws_channel_member_agents(", $sync);
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains('follow: self.isThread ?', $js, 'the panel sends the follow it shows');
+	pg_assert_contains('self.redrawFollow()', $js, 'the head line is drawn again');
+}

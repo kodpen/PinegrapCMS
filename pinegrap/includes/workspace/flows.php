@@ -744,7 +744,7 @@ function ws_flow_tell_of($graph)
  * Nothing is refused here; ws_flow_graph_check() says what is wrong.
  *
  * @param array|string $graph
- * @return array v, nodes, edges, notes, frames, leave (ws_flow_leave_normalize())
+ * @return array v, nodes, edges, notes, frames, leave (ws_flow_leave_normalize()), layout 'down' when top to bottom
  */
 function ws_flow_graph_normalize($graph)
 {
@@ -808,6 +808,15 @@ function ws_flow_graph_normalize($graph)
             'to'   => ws_flow_token($edge['to'] ?? '', 64),
             'on'   => $on,
         );
+
+        // A return arrow keeps how many times at most it leads back
+        // (flow_returns.php); a count out of range is kept for the graph
+        // check to name.
+        $back = $edge['back'] ?? null;
+
+        if (($back !== null) && ($back !== '') && ($back !== false)) {
+            $out['edges'][count($out['edges']) - 1]['back'] = (is_int($back) || (is_string($back) && ctype_digit($back))) ? (int) $back : 0;
+        }
     }
 
     foreach ((is_array($graph['notes'] ?? null) ? $graph['notes'] : array()) as $note) {
@@ -847,7 +856,27 @@ function ws_flow_graph_normalize($graph)
 
     $out['leave'] = ws_flow_leave_normalize($graph['leave'] ?? array());
 
+    // Top to bottom (FX1) is the one other layout; left to right is kept as
+    // no key, so a graph written before the choice existed reads the same.
+    if (($graph['layout'] ?? '') === 'down') {
+        $out['layout'] = 'down';
+    }
+
     return $out;
+}
+
+/**
+ * How many times at most an arrow leads back to a box before it: 0 for an
+ * arrow that leads on (flow_returns.php). Pure.
+ *
+ * @param array $edge ws_flow_graph_normalize() arrow
+ * @return int
+ */
+function ws_flow_edge_back($edge)
+{
+    $back = $edge['back'] ?? 0;
+
+    return (is_int($back) && ($back > 0)) ? $back : 0;
 }
 
 /**
@@ -1354,7 +1383,8 @@ function ws_flow_starts_on_join($graph)
  * What stops a graph from being published, in the order a reader fixes it:
  * too_many, bad_id, duplicate_id, unknown_kind, bad_config, no_trigger,
  * two_triggers, bad_edge, arrow_into_trigger, bad_outcome, duplicate_edge,
- * cycle, unreachable, bad_loop (ws_flow_loop_problems()), bad_reference (a
+ * cycle (a loop with no arrow that leads back on it), unreachable, bad_loop
+ * (ws_flow_loop_problems()), bad_return (ws_flow_return_problems()), bad_reference (a
  * {{node.<id>.<field>}} of a box that is not there, not before the reader,
  * or a field the box does not give).
  * A reference to a box that may not have run when the reader runs (a branch
@@ -1567,6 +1597,12 @@ function ws_flow_graph_check($graph)
 
         $seen[$key] = true;
 
+        // A return arrow orders no box: its boxes run again at the next
+        // pass (ws_flow_return_problems()).
+        if (isset($edge['back'])) {
+            continue;
+        }
+
         // Taken whenever its box is done: on always, or on the one outcome
         // the box has.
         $outcomes = (array) ($kinds[$kind]['outcomes'] ?? array());
@@ -1639,6 +1675,11 @@ function ws_flow_graph_check($graph)
     // The loops: their End boxes, bodies and the arrows in and out of them.
     if (function_exists('ws_flow_loop_problems')) {
         $problems = array_merge($problems, ws_flow_loop_problems($graph, $nodes, $names));
+    }
+
+    // The arrows that lead back and the boxes they run again.
+    if (function_exists('ws_flow_return_problems')) {
+        $problems = array_merge($problems, ws_flow_return_problems($graph, $nodes, $names));
     }
 
     return array_merge($problems, ws_flow_reference_problems($nodes, $kinds, $next, $always, $names));
@@ -3098,7 +3139,7 @@ function ws_flow_graph_present($graph, $edit = false)
         'notes' => $graph['notes'],
         'frames' => $graph['frames'] ?? array(),
         'leave'  => $graph['leave'] ?? array(),
-    );
+    ) + ((($graph['layout'] ?? '') === 'down') ? array('layout' => 'down') : array());
 }
 
 /**
@@ -4410,6 +4451,14 @@ function ws_flow_js_strings()
         'fl_tidy_hint'        => lang('Place the boxes in columns by the order of their steps; with several boxes chosen, only those'),
         'fl_tidied'           => lang('Boxes placed again'),
         'fl_tidy_none'        => lang('The boxes are tidy already'),
+        'fl_layout'           => lang('Layout'),
+        'fl_layout_right'     => lang('Left to right'),
+        'fl_layout_down'      => lang('Top to bottom'),
+        'fl_layout_ask'       => lang('Lay the boxes out again?'),
+        'fl_layout_again'     => lang('Lay them out again'),
+        'fl_layout_keep'      => lang('Keep their places'),
+        'fl_layout_right_now' => lang('The boxes go left to right'),
+        'fl_layout_down_now'  => lang('The boxes go top to bottom'),
         'fl_map'              => lang('Map of the flow'),
         'fl_key_tab'          => lang('Tab: from box to box, in the order of the arrows'),
         'fl_key_areas'        => lang('F6, Shift+F6: the bar, the boxes to add, the canvas and the chosen box, in turn'),

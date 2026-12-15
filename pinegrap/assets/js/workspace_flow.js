@@ -340,9 +340,13 @@
     // A column of the flow's layout (WS_FLOW_LAYOUT_STEP_X and _Y of
     // ws_flow_auto_layout()); a box added at an arrow whose ends stand
     // closer than INSERT_GAP moves the boxes after it one column right.
+    // Top to bottom a step is a row of LAYOUT_DOWN_STEP
+    // (WS_FLOW_LAYOUT_DOWN_STEP) and the gap INSERT_GAP_DOWN.
     var LAYOUT_STEP_X = 288;
     var LAYOUT_STEP_Y = 128;
     var INSERT_GAP = 260;
+    var LAYOUT_DOWN_STEP = 176;
+    var INSERT_GAP_DOWN = 224;
 
     // Where the boxes copied (Ctrl+C, Copy) are kept in the browser, so they
     // may be pasted into another flow.
@@ -628,6 +632,12 @@
         ((source && Array.isArray(source.leave)) ? source.leave : []).forEach(function (rule) {
             graph.leave.push({ event: String((rule && rule.event) || '') });
         });
+
+        // Top to bottom is a key of the graph (ws_flow_graph_normalize());
+        // left to right is no key.
+        if (source && (source.layout === 'down')) {
+            graph.layout = 'down';
+        }
 
         return graph;
     }
@@ -1582,6 +1592,7 @@
         ui.tidy = null;
         ui.mapButton = null;
         ui.threadsButton = null;
+        ui.layoutButtons = [];
 
         // The threads are drawn on the canvas only; the list says in words
         // what each box reads.
@@ -1602,6 +1613,10 @@
 
                 ui.tidy.setAttribute('data-refocus', 'tidy');
                 row.appendChild(ui.tidy);
+
+                if (!narrow) {
+                    row.appendChild(layoutChoice());
+                }
             }
 
             if (narrow) {
@@ -1609,6 +1624,7 @@
 
                 if (addable()) {
                     more.push(['fl_note_add_row', 'bi-sticky', addNote]);
+                    more.push(['fl_layout_down', 'bi-arrow-down', function () { layoutSwitch(!laidDown()); }, 'layout']);
                 }
 
                 more.push(['fl_map', 'bi-map', mapToggle, 'map']);
@@ -1663,6 +1679,11 @@
                 if (row[3] === 'threads') {
                     ui.threadsButton = item;
                     stripPressed(item, state.threads);
+                } else if (row[3] === 'layout') {
+                    // Checked while the boxes go top to bottom.
+                    item.setAttribute('data-layout', 'down');
+                    ui.layoutButtons.push(item);
+                    stripPressed(item, laidDown());
                 } else {
                     ui.mapButton = item;
                 }
@@ -1687,6 +1708,70 @@
         } else {
             button.setAttribute('aria-pressed', on ? 'true' : 'false');
         }
+    }
+
+    // The layout beside Tidy: two icons, "Left to right" and "Top to
+    // bottom", the flow's own one pressed (a key of the graph, so a
+    // version keeps its own).
+    function layoutChoice() {
+        var group = el('div', 'pg-seg pg-seg-icons wsf-layout');
+
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', t('fl_layout'));
+
+        [[false, 'fl_layout_right', 'bi-arrow-right', 'right'], [true, 'fl_layout_down', 'bi-arrow-down', 'down']].forEach(function (item) {
+            var choice = K.lookButton('pg-seg-item', '', item[2]);
+
+            choice.appendChild(el('span', 'pg-seg-label', t(item[1])));
+            choice.title = t(item[1]);
+            choice.setAttribute('data-layout', item[3]);
+            choice.setAttribute('data-refocus', 'layout-' + item[3]);
+            choice.addEventListener('click', function () { layoutSwitch(item[0]); });
+            ui.layoutButtons.push(choice);
+            group.appendChild(choice);
+        });
+
+        layoutMark();
+
+        return group;
+    }
+
+    // The layout's buttons (and More's row) pressed as the graph says;
+    // called again when an undo brings the other layout back.
+    function layoutMark() {
+        (ui.layoutButtons || []).forEach(function (button) {
+            stripPressed(button, (button.getAttribute('data-layout') === 'down') === laidDown());
+        });
+    }
+
+    // The other layout chosen: asked once whether the boxes are laid out
+    // again (Tidy over the whole flow, in the same undo step); kept as
+    // they stand, only the arrows' ends move.
+    function layoutSwitch(down) {
+        if (!addable() || (laidDown() === down) || state.tidying) {
+            return;
+        }
+
+        K.ask(t('fl_layout_ask'), t('fl_layout_again'), false, null, { cancel: t('fl_layout_keep') }).then(function (again) {
+            if (!addable() || (laidDown() === down) || state.tidying) {
+                return;
+            }
+
+            if (down) {
+                state.graph.layout = 'down';
+            } else {
+                delete state.graph.layout;
+            }
+
+            if (again) {
+                tidy(null, true);
+                return;
+            }
+
+            changed(true);
+            layoutMark();
+            announce(t(down ? 'fl_layout_down_now' : 'fl_layout_right_now'));
+        });
     }
 
     function stripButton(key, iconName, action) {
@@ -4042,6 +4127,9 @@
 
     function drawCanvas() {
         K.clear(ui.boxes);
+        // The ports sit on the head and the foot of a box top to bottom.
+        ui.viewport.classList.toggle('wsf-down', laidDown());
+        layoutMark();
         state.foldedAway = foldedAway();
 
         orderedNodes().forEach(function (node) {
@@ -8592,26 +8680,31 @@
     }
 
     // Tidy on the strip: the boxes placed again by the server's layout
-    // (ws_flow_tidy(): columns by the longest way in), or only the boxes
-    // chosen when there are several; frames drawn again round their boxes,
-    // notes left. One undo step; the whole flow is fitted after.
-    function tidy() {
+    // (ws_flow_tidy(): columns, or rows top to bottom, by the longest way
+    // in), or only the boxes chosen when there are several; frames drawn
+    // again round their boxes, notes left. One undo step; the whole flow
+    // is fitted after. With switched (the layout just changed), the whole
+    // flow, and the switch is that step even when no box moves.
+    function tidy(event, switched) {
         var flow = state.flow;
         var button = ui.tidy;
-        var chosen = canvas.chosen();
+        var chosen = switched ? [] : canvas.chosen();
 
         if (!addable() || state.tidying) {
             return;
         }
 
         state.tidying = true;
-        button.disabled = true;
+
+        if (button) {
+            button.disabled = true;
+        }
         K.api('ws_flow_tidy', { flow_id: flow.id, graph: draftOf(), chosen: chosen }).then(function (data) {
             if ((state.flow !== flow) || !addable()) {
                 return;
             }
 
-            if (!tidyPlaces(state.graph, data.places || {})) {
+            if (!tidyPlaces(state.graph, data.places || {}) && !switched) {
                 announce(t('fl_tidy_none'));
                 return;
             }
@@ -8622,12 +8715,21 @@
                 fit();
             }
 
-            announce(t('fl_tidied'));
+            layoutMark();
+            announce(t(switched ? (laidDown() ? 'fl_layout_down_now' : 'fl_layout_right_now') : 'fl_tidied'));
         }).catch(function (error) {
+            // The layout chosen stays; the boxes keep their places.
+            if (switched && (state.flow === flow)) {
+                changed(true);
+            }
+
             K.toast(error.message, 'danger');
         }).then(function () {
             state.tidying = false;
-            button.disabled = false;
+
+            if (button) {
+                button.disabled = false;
+            }
         });
     }
 
@@ -15349,9 +15451,11 @@
     // the new box on out (its first outcome; none for a box that ends the
     // flow) to the arrow's end. When the gap between the two ends is under
     // INSERT_GAP, the arrow's end and every box after it move one column
-    // right. Answers the new box's place, the arrows and how far each
-    // moved box goes (by id); null for no such arrow.
-    function insertOnEdge(nodes, edges, index, id, out) {
+    // right; with down (top to bottom), under INSERT_GAP_DOWN, one row
+    // lower. Answers the new box's place, the arrows, how far each moved
+    // box goes (by id) and along which axis ('x' or 'y'); null for no
+    // such arrow.
+    function insertOnEdge(nodes, edges, index, id, out, down) {
         var edge = edges[index];
         var find = function (key) { return nodes.filter(function (node) { return node.id === key; })[0] || null; };
         var from = edge ? find(edge.from) : null;
@@ -15361,7 +15465,8 @@
             return null;
         }
 
-        var shift = ((to.x - (from.x + BOX_W)) < INSERT_GAP) ? LAYOUT_STEP_X : 0;
+        var shift = down ? (((to.y - (from.y + BOX_H)) < INSERT_GAP_DOWN) ? LAYOUT_DOWN_STEP : 0)
+            : (((to.x - (from.x + BOX_W)) < INSERT_GAP) ? LAYOUT_STEP_X : 0);
         var moved = {};
 
         if (shift) {
@@ -15387,19 +15492,31 @@
             cut.push({ from: id, to: to.id, on: out });
         }
 
+        if (down) {
+            return {
+                x: Math.round(((from.x + to.x) / 2) / GRID) * GRID,
+                y: Math.round(((from.y + BOX_H + to.y + shift) / 2 - BOX_H / 2) / GRID) * GRID,
+                edges: cut,
+                moved: moved,
+                axis: 'y'
+            };
+        }
+
         return {
             x: Math.round(((from.x + BOX_W + to.x + shift) / 2 - BOX_W / 2) / GRID) * GRID,
             y: Math.round(((from.y + to.y) / 2) / GRID) * GRID,
             edges: cut,
-            moved: moved
+            moved: moved,
+            axis: 'x'
         };
     }
 
     // Where a box added after another goes: one column right of it, a row
-    // lower for each box standing there.
-    function placeAfter(nodes, from) {
-        var x = from.x + LAYOUT_STEP_X;
-        var y = from.y;
+    // lower for each box standing there; with down (top to bottom), one
+    // row under it, a column further right for each box standing there.
+    function placeAfter(nodes, from, down) {
+        var x = from.x + (down ? 0 : LAYOUT_STEP_X);
+        var y = from.y + (down ? LAYOUT_DOWN_STEP : 0);
         var taken = function () {
             return nodes.some(function (node) {
                 return (node !== from) && (Math.abs(node.x - x) < BOX_W) && (Math.abs(node.y - y) < BOX_H);
@@ -15407,7 +15524,11 @@
         };
 
         for (var tries = 0; taken() && (tries < 60); tries++) {
-            y += LAYOUT_STEP_Y;
+            if (down) {
+                x += LAYOUT_STEP_X;
+            } else {
+                y += LAYOUT_STEP_Y;
+            }
         }
 
         return { x: x, y: y };
@@ -15419,8 +15540,20 @@
         return !!(state.edit && state.flow && !state.run && !state.embed && state.graph);
     }
 
+    // Whether the flow's boxes go top to bottom (the graph's layout key).
+    function laidDown() {
+        return !!(state.graph && (state.graph.layout === 'down'));
+    }
+
+    // The middle of a box's "+": 12 px beside its right edge, or under its
+    // foot top to bottom (past the data row's half under it).
+    function plusSpot(node) {
+        return laidDown() ? { x: node.x + BOX_W / 2, y: node.y + BOX_H + DATA_ROW.half + 16 } : { x: node.x + BOX_W + 22, y: node.y + BOX_H / 2 };
+    }
+
     // The "+" after each box with an outcome that leads on and has no
-    // arrow, dashed, beside its right edge; drawn again with the arrows.
+    // arrow, dashed, beside its right edge (under its foot, top to
+    // bottom); drawn again with the arrows.
     // The arrow's "+" goes back to the arrow chosen, or away.
     function drawPluses() {
         K.clear(ui.outPluses);
@@ -15442,10 +15575,12 @@
             plus.tabIndex = -1;
             plus.setAttribute('data-plus-node', node.id);
             plus.setAttribute('data-plus-on', on);
-            plus.style.left = (node.x + BOX_W + 12) + 'px';
-            plus.style.top = (node.y + BOX_H / 2 - 10) + 'px';
+            var spot = plusSpot(node);
+
+            plus.style.left = (spot.x - 10) + 'px';
+            plus.style.top = (spot.y - 10) + 'px';
             plus.addEventListener('click', function () {
-                openAdd({ from: node.id, on: on }, { x: node.x + BOX_W + 22, y: node.y + BOX_H / 2 });
+                openAdd({ from: node.id, on: on }, plusSpot(node));
             });
             ui.outPluses.appendChild(plus);
         });
@@ -15706,7 +15841,7 @@
         var out = kindOf(node).out[0] || '';
 
         if (at.edge !== undefined) {
-            var plan = insertOnEdge(state.graph.nodes, state.graph.edges, at.edge, node.id, out);
+            var plan = insertOnEdge(state.graph.nodes, state.graph.edges, at.edge, node.id, out, laidDown());
 
             if (!plan) {
                 closeAdd(true);
@@ -15715,7 +15850,7 @@
 
             state.graph.nodes.forEach(function (item) {
                 if (plan.moved[item.id]) {
-                    item.x = coord(item.x + plan.moved[item.id]);
+                    item[plan.axis] = coord(item[plan.axis] + plan.moved[item.id]);
                 }
             });
             node.x = coord(plan.x);
@@ -15729,7 +15864,7 @@
                 return;
             }
 
-            var spot = at.point || placeAfter(state.graph.nodes, from);
+            var spot = at.point || placeAfter(state.graph.nodes, from, laidDown());
 
             node.x = coord(spot.x);
             node.y = coord(spot.y);
@@ -15780,7 +15915,7 @@
             return false;
         }
 
-        openAdd({ from: node.id, on: freeOutcome(outs, node.id, state.graph.edges) || outs[0] }, { x: node.x + BOX_W + 22, y: node.y + BOX_H / 2 });
+        openAdd({ from: node.id, on: freeOutcome(outs, node.id, state.graph.edges) || outs[0] }, plusSpot(node));
 
         return true;
     }
@@ -19431,6 +19566,9 @@
         size: function () {
             return { w: BOX_W, h: BOX_H };
         },
+        // A flow laid out top to bottom: arrows from a box's foot to the
+        // next box's head.
+        down: laidDown,
         editable: function () {
             return !!state.edit;
         },

@@ -379,6 +379,7 @@
 - decisions-made-schema-70.md: Decisions list, schema part 70 (2026-12-15): one integer column for the tokens read from a provider's cache beside the tokens in and out of an assistant request and an assistant job
 - decisions-made-schema-71.md: Decisions list, schema part 71 (2026-12-15): a table for the values of a flow's variables; no table for saved views of a data table
 - decisions-made-schema-72.md: Decisions list, schema part 72 (2026-12-15): one integer column on ws_channels for the line a talk with an assistant is compressed up to
+- decisions-made-schema-73.md: Decisions list, schema part 73 (2026-12-15): a column on config was allowed for the talk's largest context and not added; a new site setting is a config_text key and needs no schema question
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema

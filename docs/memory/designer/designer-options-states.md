@@ -6,7 +6,7 @@ description: The Options panel's State row as built (DO10, #11588): Normal, Hove
 ## What does the State row do?
 - First row of the Style tab's body (`_sdStateRowHtml()`), never in the panel's head: Normal, then Hover; Focus and Pressed only for a link, a button, a form control, a summary, a `btn` or `nav-link` (`_sdStatesFor()`).
 - A press chooses a state; the chosen one, Normal or Escape (outside a field) goes back to Normal. Another element, another tab, the search, a jump to a row, "Only what I changed" too (`_sdStateDrop()`, in `renderProperties()`, `_sdOptTabGo()`).
-- Shown for one element whose custom style is on (`_sdCustomStyleOff()`); not for several elements, the page root, a text's inner element, inside a system widget or a shared component.
+- Shown for one element whose custom style is on (`_sdCustomStyleOff()`), and for several (`designer-options-states-several.md`); not for the page root, a text's inner element, inside a system widget or a shared component.
 
 ## Where is a state's value written?
 - In User Styles, on the element's custom style class: `.pgs-xxxxxx:hover`, `:focus-visible` (Focus), `:active` (Pressed), after the base rule and before its `@media` rules, as a new Normal rule (#12025); the element gets the class the first time, as "This element" does (`custom-style.md`). One undo step per change (`_sdStateWrite()`).
@@ -31,7 +31,7 @@ description: The Options panel's State row as built (DO10, #11588): Normal, Hove
 - Part `states` (`pg_option_states.js`, `style_designer_states.js`), loaded the first time a state is chosen or an element whose class holds a state's rule is shown (`_sdStateAfter()`). Core +3.6 KB min., the part 15.4 KB (#11588).
 
 ## What is not built yet?
-- States for several selected elements ("— Multiple —") and Custom Background Color under a state: dimmed or absent.
+- Custom Background Color and the background layers under a state: dimmed.
 
 ## Where is it tested?
 - `tests/designer_option_states_test.php`: the model, `_sdStatesFor()`, `_sdStatesHeldIn()`; not the panel or canvas.

@@ -305,6 +305,25 @@ function pg_assistant_panel_words()
         'fold'       => lang(array('string' => '{var:1} lines', 'vars' => '{n}')),
         'add_file'   => lang('Add a file'),
         'too_large'  => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(pg_assistant_panel_upload_max() / 1048576))),
+        // Under an answer (pg_assistant_cards.js): its work list folded into
+        // "3 steps", a proposal's card and Compare's dialog; {n} is a count.
+        'steps_one'     => lang('1 step'),
+        'steps'         => lang(array('string' => '{var:1} steps', 'vars' => '{n}')),
+        'apply'         => lang('Apply'),
+        'compare'       => lang('Compare'),
+        'dismiss'       => lang('Dismiss'),
+        'undo'          => lang('Undo'),
+        'more_one'      => lang('1 more'),
+        'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
+        'compare_title' => lang('Before and after'),
+        'field_name'    => lang('Field'),
+        'before'        => lang('Before'),
+        'after'         => lang('After'),
+        'nothing'       => lang('Empty'),
+        'close'         => lang('Close'),
+        // The picker: {t} is the time of the talk's newest line.
+        'pick'          => lang('Choose the assistant'),
+        'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),
     );
 }
 
@@ -396,7 +415,7 @@ function pg_assistant_talk_open($user, $request)
     $viewer = ws_viewer($user);
     $assistants = pg_assistant_panel_assistants(ws_assistants());
     $data = array('words' => pg_assistant_panel_words() + pg_assistant_panel_context_words(), 'assistants' => $assistants);
-    $key = pg_assistant_panel_pick($assistants, $request['assistant'] ?? '');
+    $key = pg_assistant_panel_pick($assistants, $request['assistant'] ?? pg_assistant_panel_chosen());
 
     if ($key === '') {
         return array('status' => 'success', 'data' => $data);
@@ -424,7 +443,10 @@ function pg_assistant_talk_open($user, $request)
     $data['channel_id'] = $talk ? (int) $talk['id'] : 0;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
-    $data['running'] = $talk ? (count(ws_talk_open_requests($viewer, $talk)) > 0) : false;
+    $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();
+    $data['running'] = (count($open) > 0);
+    $data['work'] = ws_talk_work_running($open);
+    $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
 
     // Shown, the talk is read: the Workspace row's unread dot goes.
     if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
@@ -595,9 +617,11 @@ function pg_assistant_talk_sync($user, $request)
         ws_talk_side_read($viewer, $talk);
     }
 
+    $open = ws_talk_open_requests($viewer, $talk);
     $data = array(
         'lines'   => $lines,
-        'running' => count(ws_talk_open_requests($viewer, $talk)) > 0,
+        'running' => count($open) > 0,
+        'work'    => ws_talk_work_running($open),
     );
 
     if (!$data['running']) {
@@ -627,4 +651,94 @@ function pg_assistant_talk_stop($user, $request)
     }
 
     return array('status' => 'success', 'data' => array('stopped' => ws_talk_stop($viewer, $talk)));
+}
+
+/**
+ * The assistant the person last chose in the picker, kept with the open
+ * state for the session; '' for none.
+ *
+ * @return string
+ */
+function pg_assistant_panel_chosen()
+{
+    $key = (string) ($_SESSION['pg_assistant_panel_assistant'] ?? '');
+
+    return in_array($key, array('ai', 'claude'), true) ? $key : '';
+}
+
+/**
+ * Keeps the assistant chosen in the picker for the session.
+ *
+ * @param mixed $key ai | claude; anything else is not kept
+ * @return void
+ */
+function pg_assistant_panel_choose($key)
+{
+    if (in_array($key, array('ai', 'claude'), true)) {
+        $_SESSION['pg_assistant_panel_assistant'] = $key;
+    }
+}
+
+/**
+ * The picker's rows: each assistant with the time of its talk's newest
+ * line ("15:06", "Yesterday 09:12"), '' for a talk not begun. One query
+ * for both talks, asked only when the column opens.
+ *
+ * @param array   $viewer     ws_viewer()
+ * @param array[] $assistants pg_assistant_panel_assistants()
+ * @return array[] key, name, avatar, last
+ */
+function pg_assistant_panel_lasts($viewer, $assistants)
+{
+    $talks = array();
+
+    foreach ((array) $assistants as $assistant) {
+        $id = ws_talk_ids((int) $viewer['id'], $assistant['key'])[0] ?? 0;
+
+        if ($id > 0) {
+            $talks[$assistant['key']] = (int) $id;
+        }
+    }
+
+    $times = array();
+
+    if (count($assistants) > 1 && $talks) {
+        foreach ((array) db_items("SELECT channel_id, MAX(created_at) AS at FROM ws_messages
+            WHERE channel_id IN (" . implode(',', array_values($talks)) . ") AND deleted_at = 0
+            GROUP BY channel_id") as $row) {
+            $times[(int) $row['channel_id']] = (int) $row['at'];
+        }
+    }
+
+    foreach ($assistants as $index => $assistant) {
+        $assistants[$index]['last'] = ws_time_label($times[$talks[$assistant['key']] ?? 0] ?? 0);
+    }
+
+    return $assistants;
+}
+
+/**
+ * assistant_talk_decide: Apply, Dismiss or Undo on a proposal's card in
+ * the column, for a change proposed in the person's own talk, through the
+ * Workspace card's own actions (ws_talk_decide()).
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant, change_id, decision (apply, dismiss, undo)
+ * @return array a respond() answer: card
+ */
+function pg_assistant_talk_decide($user, $request)
+{
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $talk = ($key !== '') ? ws_talk_find($viewer, $key) : null;
+
+    if (!$talk) {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    $done = ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), is_string($request['decision'] ?? null) ? $request['decision'] : '');
+
+    return $done['ok']
+        ? array('status' => 'success', 'data' => array('card' => $done['card']))
+        : array('status' => 'error', 'message' => $done['error']);
 }
