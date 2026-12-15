@@ -340,7 +340,9 @@ function erp_waybill_lines_build($lines_in)
         // Digits and separators only; the separators are read the way the
         // store's country writes them (erp_quantity_in()).
         $quantity_valid = (preg_match('/^[0-9][0-9., ]*$/', $quantity_raw) === 1);
-        $quantity = $quantity_valid ? erp_quantity_in($quantity_raw) : 0.0;
+        // Judged at the four places the line is stored with: 0.00001 passed
+        // as above zero and was stored as 0, a line the invoice refuses.
+        $quantity = $quantity_valid ? erp_quantity_round(erp_quantity_in($quantity_raw)) : 0.0;
         $product_id = (int) ($line['product_id'] ?? 0);
 
         $unit_code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($line['unit_code'] ?? '')));
@@ -360,7 +362,7 @@ function erp_waybill_lines_build($lines_in)
         $lines[] = array(
             'product_id' => max(0, $product_id),
             'description' => $description,
-            'quantity' => round($quantity, 4),
+            'quantity' => $quantity,
             'unit_code' => $unit_code,
         );
     }
