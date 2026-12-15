@@ -39,10 +39,17 @@ function test_ai_prompt_stable_start_moment_line()
 }
 
 // The head can leave the moment out; it keeps who it is and who asked.
+// The head reads HOSTNAME_SETTING, which other tests need undefined, so
+// without it the source is read instead.
 function test_ai_prompt_stable_start_head_without_moment()
 {
 	if (!defined('HOSTNAME_SETTING')) {
-		define('HOSTNAME_SETTING', 'example.com');
+		$source = ai_prompt_stable_start_test_source('ws_ai_briefing_head');
+
+		pg_assert_contains("if (!\$moment) {\n        unset(\$lines[1]);", $source, 'the moment, second, left out');
+		pg_assert_contains('ws_ai_moment_line(),', $source, 'the moment line from one place');
+
+		return;
 	}
 
 	$with = ws_ai_briefing_head(array('name' => 'Ayşe'), 'agent', '@helpdesk');
