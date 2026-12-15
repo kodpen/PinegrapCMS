@@ -265,9 +265,10 @@ function pg_ap_block_remove($id)
  * pg_ap_forget_actor() for a block and for a Delete of the actor.
  *
  * @param string $actor_id
+ * @param bool   $exact    match the address byte for byte
  * @return int how many comments were removed
  */
-function pg_ap_forget_comments($actor_id)
+function pg_ap_forget_comments($actor_id, $exact = false)
 {
     $actor_id = (string) $actor_id;
 
@@ -275,7 +276,9 @@ function pg_ap_forget_comments($actor_id)
         return 0;
     }
 
-    return pg_ap_remove_comments("remote_actor = ?", array($actor_id));
+    $condition = pg_ap_actor_condition('remote_actor', $actor_id, $exact);
+
+    return pg_ap_remove_comments($condition[0], $condition[1]);
 }
 
 /**
