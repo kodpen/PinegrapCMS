@@ -79,6 +79,9 @@ function _test_fx_cases()
 		'a stored curve' => array('effect' => 'slide-up', 'easing' => 'var(--pg-var-c-soft-landing,cubic-bezier(0.22,1,0.36,1))'),
 		'a curve that overshoots is held' => array('effect' => 'scale', 'easing' => 'cubic-bezier(0.34, 2.5, 0.64, -1)'),
 		'a curve leaving the time' => array('effect' => 'fade', 'easing' => 'cubic-bezier(1.4, 0, 0, 1)'),
+		'a stored curve across lines' => array('effect' => 'fade', 'easing' => "var(--pg-var-c-soft, cubic-bezier(0.22, 1,\n0.36, 1))"),
+		'a no-break space around an easing' => array('effect' => 'fade', 'easing' => "\u{00A0}linear\u{00A0}"),
+		'a no-break space in a curve' => array('effect' => 'fade', 'easing' => "cubic-bezier(0.2,\u{00A0}1, 0.3, 1)"),
 		'not a curve' => array('effect' => 'fade', 'easing' => 'cubic-bezier(0, 0, 1); color: red'),
 		'a stored curve with a bad key' => array('effect' => 'fade', 'easing' => 'var(--pg-var-c-x"y, cubic-bezier(0, 0, 1, 1))'),
 	);
@@ -105,7 +108,8 @@ function test_designer_fx_normalize()
 // A number field reads a number, or a decimal text with an optional
 // exponent and spaces around it; a hex, binary or octal text, a word and a
 // value past any float take the default. `repeat` is off for false, 0, '0',
-// '' and an empty list. The editor's twin keeps the same rules.
+// '' and an empty list. An easing is trimmed of blanks only, and a stored
+// curve may break its line. The editor's twin keeps the same rules.
 function test_designer_fx_loose_values()
 {
 	$c = _test_fx_cases();
@@ -116,6 +120,9 @@ function test_designer_fx_loose_values()
 	pg_assert_same(false, pg_fx_normalize($c['repeat as an empty list'])['repeat']);
 	pg_assert_same(false, pg_fx_normalize($c['repeat as zero'])['repeat']);
 	pg_assert_same(true, pg_fx_normalize($c['repeat as text'])['repeat']);
+	pg_assert_same('var(--pg-var-c-soft, cubic-bezier(0.22, 1, 0.36, 1))', pg_fx_normalize($c['a stored curve across lines'])['easing'], 'a stored curve may break its line');
+	pg_assert_same('ease-out', pg_fx_normalize($c['a no-break space around an easing'])['easing'], 'only blanks are trimmed');
+	pg_assert_same('ease-out', pg_fx_normalize($c['a no-break space in a curve'])['easing']);
 }
 
 function test_designer_fx_more_entrances()
