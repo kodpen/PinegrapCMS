@@ -116,6 +116,10 @@ function test_designer_ai_fix_size_refuses_values_for_every_size()
 	pg_assert_same('', pg_design_ai_fix_size_refusal(array(array('op' => 'css', 'css' => ".hero { padding: 2rem; }\n@media (max-width: 575.98px) { .hero { padding: .5rem; margin: 0 } }")), 'xs', $then), 'a change inside @media');
 	pg_assert_true(pg_design_ai_fix_size_refusal(array(array('op' => 'css', 'css' => ".hero { padding: 3rem; }")), 'xs', $then) !== '', 'a change outside @media');
 	pg_assert_same('', pg_design_ai_fix_size_refusal(array(array('op' => 'update', 'node' => 'n1', 'attrs' => array('alt' => 'x'))), 'xs', $then), 'words and names are for every size');
+	pg_assert_true(pg_design_ai_fix_size_refusal(array(array('op' => 'css', 'css' => $then . "\n@media (min-width: 1400px) { .hero { padding: 0; } }")), 'xs', $then) !== '', 'another size\'s @media is outside this size');
+	pg_assert_true(pg_design_ai_fix_size_refusal(array(array('op' => 'css', 'css' => $then . "\n@media (min-width: 576px) { .hero { padding: 0; } }")), 'sm', $then) !== '', 'a range wider than the size is outside it');
+	pg_assert_same('', pg_design_ai_fix_size_refusal(array(array('op' => 'css', 'css' => ".hero { padding: 2rem; }\n@MEDIA (max-width:575.98px) { .hero { padding: 0; } }")), 'xs', $then), 'the size\'s own condition, spaced or cased another way');
+	pg_assert_same('', pg_design_ai_fix_size_refusal(array(array('op' => 'css', 'css' => $then . "\n@media (max-width: 575.98px) { .card { gap: 0; } }")), 'xs', $then), 'a second block of the size');
 	pg_assert_same('', pg_design_ai_fix_size('huge'), 'an unknown size is every size');
 	pg_assert_same('.a { b: c } .d { e: f }', pg_design_ai_fix_css_outside("/* x */ .a { b: c }\n@media (min-width: 1px) { .x { y: z } @supports (a: b) { .q { r: s } } }\n.d { e: f }"), 'nested blocks skipped');
 }
