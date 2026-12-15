@@ -82,6 +82,7 @@ function _test_fx_cases()
 		'a stored curve across lines' => array('effect' => 'fade', 'easing' => "var(--pg-var-c-soft, cubic-bezier(0.22, 1,\n0.36, 1))"),
 		'a no-break space around an easing' => array('effect' => 'fade', 'easing' => "\u{00A0}linear\u{00A0}"),
 		'a no-break space in a curve' => array('effect' => 'fade', 'easing' => "cubic-bezier(0.2,\u{00A0}1, 0.3, 1)"),
+		'a no-break space in a stored curve' => array('effect' => 'fade', 'easing' => "var(--pg-var-c-soft,\u{00A0}cubic-bezier(0, 0, 1, 1))"),
 		'not a curve' => array('effect' => 'fade', 'easing' => 'cubic-bezier(0, 0, 1); color: red'),
 		'a stored curve with a bad key' => array('effect' => 'fade', 'easing' => 'var(--pg-var-c-x"y, cubic-bezier(0, 0, 1, 1))'),
 	);
