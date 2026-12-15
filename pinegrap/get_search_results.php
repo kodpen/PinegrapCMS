@@ -389,7 +389,7 @@ function get_search_results($properties) {
                     // however we just add this protection anyway, because if we allow this to proceed with no
                     // filter in the SQL query then it could be a security issue.
                     if (count($folders) == 0) {
-                        return 'Sorry, you do not have access to any of the content for this search.';
+                        return lang('Sorry, you do not have access to any of the content for this search.');
                     }
                 }
 
