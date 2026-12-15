@@ -234,6 +234,21 @@ function ws_agent_wake_channel($channel_ids)
 }
 
 /**
+ * The channels a wake reaches, as the FROM and WHERE of a query on
+ * ws_channel_agents (ca) joined to ws_channels (c): those the agent is
+ * allowed in that are not archived, where an answer can still be written.
+ * Pure.
+ *
+ * @param int $agent_id
+ * @return string SQL
+ */
+function ws_agent_wake_channels_from($agent_id)
+{
+    return "ws_channel_agents ca INNER JOIN ws_channels c ON c.id = ca.channel_id
+        WHERE ca.agent_id = '" . (int) $agent_id . "' AND ca.allowed = 1 AND c.archived_at = 0";
+}
+
+/**
  * Whether a due wake makes a request: only while the agent is allowed in
  * a channel. Removed from its last one, the schedule is kept (the agent's
  * own setting) and moves on; added again, the next due time wakes it. Pure.
@@ -523,11 +538,11 @@ function ws_agent_wake_request($agent, $now)
     }
 
     $channels = array_map(function ($row) {
-        return (int) $row['channel_id'];
-    }, (array) db_items("SELECT channel_id FROM ws_channel_agents WHERE agent_id = '" . (int) $agent['id'] . "' AND allowed = 1 LIMIT 2"));
+        return (int) $row['id'];
+    }, (array) db_items("SELECT c.id FROM " . ws_agent_wake_channels_from((int) $agent['id']) . " LIMIT 2"));
 
-    // In no channel: the schedule has moved on and is kept for when the
-    // agent is added again.
+    // In no open channel (none, or only archived ones): the schedule has
+    // moved on and is kept for when the agent is added again.
     if (!ws_agent_wake_may_make($channels)) {
         return 0;
     }

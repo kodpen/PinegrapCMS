@@ -175,3 +175,14 @@ function test_workspace_agent_wake_wiring()
 
 	pg_assert_true(array_key_exists('wake', ws_api_claude_request_schema()), 'a request says what woke it');
 }
+
+function test_workspace_agent_wake_channels_open_only()
+{
+	$from = ws_agent_wake_channels_from(7);
+	pg_assert_contains("ca.agent_id = '7'", $from);
+	pg_assert_contains('ca.allowed = 1', $from);
+	pg_assert_contains('c.archived_at = 0', $from, 'an archived channel takes no wake');
+
+	pg_assert_contains('ws_agent_wake_channels_from(', workspace_agent_wake_test_source('ws_agent_wake_request'), 'the wake counts the open channels');
+	pg_assert_contains('ws_agent_wake_channels_from(', workspace_agent_wake_test_source('ws_agent_brief'), 'the brief lists the same channels');
+}

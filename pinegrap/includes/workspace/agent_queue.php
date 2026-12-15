@@ -1368,9 +1368,7 @@ function ws_agent_brief($agent, $row, $scopes)
     }
 
     if ($wake) {
-        $channels = (array) db_items("SELECT c.id, c.name FROM ws_channel_agents ca
-            INNER JOIN ws_channels c ON c.id = ca.channel_id
-            WHERE ca.agent_id = '" . (int) $agent['id'] . "' AND ca.allowed = 1
+        $channels = (array) db_items("SELECT c.id, c.name FROM " . ws_agent_wake_channels_from((int) $agent['id']) . "
             ORDER BY c.name LIMIT 20");
         $lines = array_merge($lines, ws_agent_brief_wake_lines($wake, $channels, (int) $row['channel_id']));
         $request = $wake['note'];
