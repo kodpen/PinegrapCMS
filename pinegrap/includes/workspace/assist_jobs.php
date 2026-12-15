@@ -2124,16 +2124,18 @@ function ws_assist_job_settle($job_id)
     }
 
     // The tokens of every request of the job, a list's one for each record.
+    $cached = function_exists('ws_ai_tokens_cached_ready') && ws_ai_tokens_cached_ready();
     $tokens = (function_exists('ws_ai_tokens_ready') && ws_ai_tokens_ready())
-        ? db_item("SELECT COALESCE(SUM(tokens_in), 0) AS tin, COALESCE(SUM(tokens_out), 0) AS tout FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'") : null;
-    $tokens = is_array($tokens) ? array((int) $tokens['tin'], (int) $tokens['tout']) : array(0, 0);
+        ? db_item("SELECT COALESCE(SUM(tokens_in), 0) AS tin, COALESCE(SUM(tokens_out), 0) AS tout" . ($cached ? ", COALESCE(SUM(tokens_cached), 0) AS tcached" : '')
+            . " FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'") : null;
+    $tokens = is_array($tokens) ? array((int) $tokens['tin'], (int) $tokens['tout'], (int) ($tokens['tcached'] ?? 0)) : array(0, 0, 0);
     $error = ($outcome === 'failed') ? (((string) $job['error'] !== '') ? (string) $job['error'] : (string) ($request['error'] ?? '')) : (string) $job['error'];
 
     // A list's cursor: after the last record reached in order.
     $cursor = $list ? ws_assist_list_cursor_end((int) $job['cursor_to'], $items) : (int) $job['cursor_to'];
 
     db_q("UPDATE ws_assist_jobs SET status = ?, outcome = ?, error = ?, looked = ?, skipped = ?, proposed = ?, applied = ?, rejected = ?, questions = ?,
-            tokens_in = ?, tokens_out = ?, cursor_to = ?, finished_at = ?, updated_at = ?
+            tokens_in = ?, tokens_out = ?" . ($cached ? ', tokens_cached = ' . $tokens[2] : '') . ", cursor_to = ?, finished_at = ?, updated_at = ?
         WHERE id = ? AND status IN ('running', 'waiting')",
         array(($outcome === 'failed') ? 'failed' : 'done', $outcome, mb_substr($error, 0, 255), $counts['looked'], $counts['skipped'], $counts['proposed'], $counts['applied'],
             $counts['rejected'], $counts['questions'], $tokens[0], $tokens[1], $cursor, $now, $now, (int) $job['id']));
