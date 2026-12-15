@@ -420,8 +420,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
-    // assume that no banned ip addresses are invalid until we determine otherwise
-    $invalid_banned_ip_addresses = false;
+    // The lists that held an entry that is not an address, by list type, for
+    // the notice that names them.
+    $invalid_ip_lists = array();
 
     $ip_lists_to_save = array('block' => 'banned_ip_addresses');
 
@@ -452,7 +453,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                 : (bool) preg_match('/^(?:\d{1,3}|\*)(?:\.(?:\d{1,3}|\*)){3}$/', $entry);
 
             if (!$is_valid) {
-                $invalid_banned_ip_addresses = true;
+                $invalid_ip_lists[$list_type] = true;
                 continue;
             }
 
@@ -479,9 +480,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
-    // if one or more banned IP addresses were invalid, then prepare notice to warn user
-    if ($invalid_banned_ip_addresses == true) {
-        $liveform->add_notice(lang('One or more banned IP addresses were not added because they were invalid.') );
+    // Each list with an invalid entry is named: the notice used to name the
+    // banned addresses whichever list held it.
+    if (isset($invalid_ip_lists['block'])) {
+        $liveform->add_notice(lang('One or more banned IP addresses were not added because they were invalid.'));
+    }
+
+    if (isset($invalid_ip_lists['allow'])) {
+        $liveform->add_notice(lang('One or more allowed IP addresses were not added because they were invalid.'));
     }
 
     // The ban mirror (data/temp/ban_shield.txt) is rewritten now, not within
