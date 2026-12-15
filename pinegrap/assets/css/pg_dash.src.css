@@ -22,7 +22,8 @@
      switch row takes them too, since the old dashboard draws it as well. */
 
   .pg-dash,
-  .pg-dash-switch {
+  .pg-dash-switch,
+  .pg-dash-goals-drawer {
     --pgd-fg: #1e293b;
     --pgd-strong: #0f172a;
     --pgd-soft: #334155;
@@ -87,7 +88,8 @@
   }
 
   html[data-bs-theme="dark"] .pg-dash,
-  html[data-bs-theme="dark"] .pg-dash-switch {
+  html[data-bs-theme="dark"] .pg-dash-switch,
+  html[data-bs-theme="dark"] .pg-dash-goals-drawer {
     --pgd-fg: #eaf2fb;
     --pgd-strong: #fff;
     --pgd-soft: #c7d2e0;
@@ -4672,11 +4674,39 @@
     list-style: none;
   }
 
-  /* A row of rings, each over its name, figure and toned state. */
+  /* A wrapping row of rings, each over its name, figure and toned state.
+     The ring follows the card's own width, not the window's: 44 px on a
+     narrow card, 64 from 34rem, 96 from 62rem. pg_dash_cards_personal.js
+     counts the columns to keep the card to two rows. */
+  .pg-dash-cardbox[data-card="goals"] .pg-dash-card-body {
+    container: pgdashgoals / inline-size;
+  }
+
   .pg-dash-goals {
+    --pg-dash-goal-ring: 2.75rem;
+    --pg-dash-goal-ring-line: .375rem;
+    --pg-dash-goal-ring-text: .8125rem;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
-    gap: .875rem .625rem;
+    grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+    gap: .875rem .5rem;
+  }
+
+  @container pgdashgoals (min-width: 34rem) {
+    .pg-dash-goals {
+      --pg-dash-goal-ring: 4rem;
+      --pg-dash-goal-ring-line: .5rem;
+      --pg-dash-goal-ring-text: 1rem;
+      grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
+    }
+  }
+
+  @container pgdashgoals (min-width: 62rem) {
+    .pg-dash-goals {
+      --pg-dash-goal-ring: 6rem;
+      --pg-dash-goal-ring-line: .6875rem;
+      --pg-dash-goal-ring-text: 1.375rem;
+      grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    }
   }
 
   .pg-dash-goal {
@@ -4687,6 +4717,86 @@
     gap: .25rem;
     min-width: 0;
     text-align: center;
+  }
+
+  .pg-dash-goal[hidden],
+  .pg-dash-goal-more[hidden] {
+    display: none;
+  }
+
+  .pg-dash-goals .pg-dash-goal-ring,
+  .pg-dash-goals-all .pg-dash-goal-ring {
+    width: var(--pg-dash-goal-ring);
+    height: var(--pg-dash-goal-ring);
+  }
+
+  .pg-dash-goals .pg-dash-goal-ring-value,
+  .pg-dash-goals-all .pg-dash-goal-ring-value {
+    font-size: calc(var(--pg-dash-goal-ring-text) * var(--pg-dash-ring-fit, 1));
+  }
+
+  /* "+{n} more": a quiet button in the last place of the row. */
+  .pg-dash-goal-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--pg-dash-goal-ring);
+  }
+
+  .pg-dash .pg-dash-goal-more-btn {
+    border: 1px dashed var(--pgd-line-2);
+    color: var(--pgd-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-dash-goal-dragging {
+    opacity: .4;
+  }
+
+  .pg-dash-goal-drop {
+    border-radius: .5rem;
+    outline: 2px solid var(--pgd-new-dot);
+    outline-offset: 2px;
+  }
+
+  /* The drawer's list: one goal a row, its ring at the start. */
+  .pg-dash-goals-all {
+    --pg-dash-goal-ring: 2.75rem;
+    --pg-dash-goal-ring-line: .375rem;
+    --pg-dash-goal-ring-text: .8125rem;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pg-dash-goal.pg-dash-goal-row {
+    flex-direction: row;
+    gap: .75rem;
+    padding: .5rem .25rem;
+    border-bottom: 1px solid var(--pgd-line);
+    text-align: start;
+  }
+
+  .pg-dash-goal-row .pg-dash-goal-ring {
+    margin-bottom: 0;
+  }
+
+  .pg-dash-goal-row .pg-dash-goal-main {
+    align-items: flex-start;
+  }
+
+  .pg-dash-goals-all .pg-dash-goal-grip,
+  .pg-dash-goals-all .pg-dash-goal-remove {
+    position: static;
+    flex: none;
+    opacity: 1;
+  }
+
+  .pg-dash-goals-all .pg-dash-goal-grip {
+    order: -1;
   }
 
   /* The ring: a conic arc from the top as long as the share, cyan into
@@ -4719,8 +4829,8 @@
     inset: 0;
     border-radius: 50%;
     background: conic-gradient(var(--pg-dash-ring-from) 0%, var(--pg-dash-ring-to) var(--pg-dash-ring-share, 0%), var(--pg-dash-ring-track) var(--pg-dash-ring-share, 0%));
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - .5625rem), #000 calc(100% - .5rem));
-    mask: radial-gradient(farthest-side, transparent calc(100% - .5625rem), #000 calc(100% - .5rem));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--pg-dash-goal-ring-line, .5rem) - .0625rem), #000 calc(100% - var(--pg-dash-goal-ring-line, .5rem)));
+    mask: radial-gradient(farthest-side, transparent calc(100% - var(--pg-dash-goal-ring-line, .5rem) - .0625rem), #000 calc(100% - var(--pg-dash-goal-ring-line, .5rem)));
   }
 
   .pg-dash-goal-ring-value {
@@ -4769,22 +4879,36 @@
     font-size: .75rem;
   }
 
-  /* Remove sits in the goal's corner: shown on hover, on keyboard focus
-     and always on touch screens. */
-  .pg-dash .pg-dash-goal-remove {
+  /* The grip and Remove sit in the goal's top corners: shown on hover, on
+     keyboard focus and always on touch screens. */
+  .pg-dash .pg-dash-goals .pg-dash-goal-remove,
+  .pg-dash .pg-dash-goals .pg-dash-goal-grip {
     position: absolute;
     top: 0;
     right: 0;
     opacity: 0;
   }
 
+  .pg-dash .pg-dash-goals .pg-dash-goal-grip {
+    right: auto;
+    left: 0;
+  }
+
+  .pg-dash-goal-grip {
+    cursor: grab;
+    touch-action: none;
+  }
+
   .pg-dash-goal:hover .pg-dash-goal-remove,
-  .pg-dash-goal:focus-within .pg-dash-goal-remove {
+  .pg-dash-goal:focus-within .pg-dash-goal-remove,
+  .pg-dash-goal:hover .pg-dash-goal-grip,
+  .pg-dash-goal:focus-within .pg-dash-goal-grip {
     opacity: 1;
   }
 
   @media (hover: none) {
-    .pg-dash .pg-dash-goal-remove { opacity: 1; }
+    .pg-dash .pg-dash-goals .pg-dash-goal-remove,
+    .pg-dash .pg-dash-goals .pg-dash-goal-grip { opacity: 1; }
   }
 
   .pg-dash-pin-remove { flex: none; }
@@ -4799,6 +4923,14 @@
   .pg-dash-goal-field .form-label {
     margin-bottom: .125rem;
     font-size: .75rem;
+  }
+
+  .pg-dash-goal-span {
+    grid-column: 1 / -1;
+  }
+
+  .pg-dash-goal-span .form-label {
+    display: block;
   }
 
   .pg-dash-goal-actions {

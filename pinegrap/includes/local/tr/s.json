@@ -3523,6 +3523,7 @@
     "Show all types and statuses": "Tüm tür ve durumları göster",
     "Show all values": "Tüm değerleri göster",
     "Show all {var:1}": "Tümünü göster ({var:1})",
+    "Show all {var:1} goals": "{var:1} hedefin tümünü göster",
     "Show all {var:1} looks": "{var:1} görünümün tümünü göster",
     "Show all {var}": "Tümünü göster ({var})",
     "Show an event's flowers with their photos; the work appears in Our Work at once.": "Bir etkinliğin çiçeklerini fotoğraflarıyla gösterin; çalışma hemen Çalışmalarımız'da yer alır.",

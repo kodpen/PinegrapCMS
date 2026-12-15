@@ -30,17 +30,30 @@ function test_dashboard_v2_goals_clean()
 		array('name' => '', 'metric' => 'visits', 'target' => 5),
 		array('name' => 'Zero', 'metric' => 'visits', 'target' => 0),
 		array('name' => 'Half', 'metric' => 'visits', 'target' => 2.5),
-		array('name' => 'Odd span', 'metric' => 'visits', 'target' => 3, 'span' => 'year'),
-		array('name' => 'Fourth', 'metric' => 'visits', 'target' => 3),
+		array('name' => 'Odd span', 'metric' => 'visits', 'target' => 3, 'span' => 'fortnight'),
+		array('name' => 'Yearly', 'metric' => 'forms', 'target' => 3, 'span' => 'year'),
 	), $metrics);
 
-	pg_assert_same(3, count($goals), 'at most three, the bad ones dropped');
+	pg_assert_same(4, count($goals), 'the bad ones dropped');
 	pg_assert_same(array('name' => 'October visits', 'metric' => 'visits', 'target' => 1500, 'span' => 'month'), $goals[0]);
 	pg_assert_same(20, $goals[1]['target'], 'a target typed as text');
 	pg_assert_same('week', $goals[1]['span']);
 	pg_assert_same('Odd span', $goals[2]['name'], 'a metric the person may not count is dropped');
 	pg_assert_same('month', $goals[2]['span'], 'an unknown span is a month');
+	pg_assert_same('year', $goals[3]['span']);
 	pg_assert_same(array(), pg_dashboard_v2_goals_clean('x', $metrics));
+
+	$many = array();
+	foreach (array('day', 'week', 'month', 'quarter', 'year') as $span) {
+		$many[] = array('name' => 'Goal ' . $span, 'metric' => 'visits', 'target' => 1, 'span' => $span);
+	}
+	for ($i = 1; $i <= 10; $i++) {
+		$many[] = array('name' => 'More ' . $i, 'metric' => 'forms', 'target' => $i);
+	}
+	$kept = pg_dashboard_v2_goals_clean($many, $metrics);
+	pg_assert_same(12, count($kept), 'at most twelve');
+	pg_assert_same(array('day', 'week', 'month', 'quarter', 'year'), array_column(array_slice($kept, 0, 5), 'span'), 'every span kept');
+	pg_assert_same('More 7', $kept[11]['name'], 'the order sent is kept');
 	pg_assert_same(60, mb_strlen(pg_dashboard_v2_goals_clean(array(array('name' => str_repeat('ğ', 90), 'metric' => 'forms', 'target' => 1)), $metrics)[0]['name']));
 }
 
@@ -92,6 +105,22 @@ function test_dashboard_v2_goal_span()
 	$month = pg_dashboard_v2_goal_span('month', $now);
 	pg_assert_same('2026-10-01 00:00', date('Y-m-d H:i', $month['start']));
 	pg_assert_same('2026-11-01 00:00', date('Y-m-d H:i', $month['end']));
+	$day = pg_dashboard_v2_goal_span('day', $now);
+	pg_assert_same('2026-10-15 00:00', date('Y-m-d H:i', $day['start']));
+	pg_assert_same('2026-10-16 00:00', date('Y-m-d H:i', $day['end']));
+	$quarter = pg_dashboard_v2_goal_span('quarter', $now);
+	pg_assert_same('2026-10-01 00:00', date('Y-m-d H:i', $quarter['start']));
+	pg_assert_same('2027-01-01 00:00', date('Y-m-d H:i', $quarter['end']), 'the last quarter ends with the year');
+	$first = pg_dashboard_v2_goal_span('quarter', mktime(12, 0, 0, 3, 31, 2026));
+	pg_assert_same('2026-01-01 00:00', date('Y-m-d H:i', $first['start']));
+	pg_assert_same('2026-04-01 00:00', date('Y-m-d H:i', $first['end']));
+	$year = pg_dashboard_v2_goal_span('year', $now);
+	pg_assert_same('2026-01-01 00:00', date('Y-m-d H:i', $year['start']));
+	pg_assert_same('2027-01-01 00:00', date('Y-m-d H:i', $year['end']));
+	$december = pg_dashboard_v2_goal_span('month', mktime(12, 0, 0, 12, 31, 2026));
+	pg_assert_same('2027-01-01 00:00', date('Y-m-d H:i', $december['end']));
+	$odd = pg_dashboard_v2_goal_span('fortnight', $now);
+	pg_assert_same($month, $odd, 'an unknown span is a month');
 }
 
 // Measured against the share of the span gone by.

@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The My goals card: up to three goals the person set, each a ring with how
- * far they are over its week or month and whether they are ahead of the
- * time gone by. Goals are kept in the person's layout and saved by the card
+ * The My goals card: up to twelve goals the person set, each a ring with
+ * how far they are over its day, week, month, quarter or year and whether
+ * they are ahead of the time gone by. Goals are kept in the person's layout and saved by the card
  * through dashboard_personal_save (includes/dashboard/v2/personal.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -58,6 +58,40 @@ function pg_dashboard_v2_goal_text($metric, $value)
     return pg_format_number($value, 0);
 }
 
+/**
+ * The time a goal's span has left, as text: hours under a day, days after.
+ *
+ * @param int $seconds
+ * @return string plain text
+ */
+function pg_dashboard_v2_goal_left($seconds)
+{
+    if ($seconds < 86400) {
+        $hours = max(1, (int) ceil($seconds / 3600));
+        return lang(array('string' => '{var:1} hour{suffix:1} left', 'vars' => pg_format_number($hours, 0), 'suffix' => array(($hours === 1) ? '' : 's')));
+    }
+
+    $days = (int) ceil($seconds / 86400);
+
+    return lang(array('string' => '{var:1} day{suffix:1} left', 'vars' => pg_format_number($days, 0), 'suffix' => array(($days === 1) ? '' : 's')));
+}
+
+/**
+ * The spans the goal form offers, by key.
+ *
+ * @return array key => label
+ */
+function pg_dashboard_v2_goal_span_labels()
+{
+    return array(
+        'day'     => lang('Today'),
+        'week'    => lang('This week'),
+        'month'   => lang('This month'),
+        'quarter' => lang('This quarter'),
+        'year'    => lang('This year'),
+    );
+}
+
 function pg_dashboard_v2_card_goals($user, $period, $compare)
 {
     $allowed = pg_dashboard_v2_goal_metrics_allowed($user);
@@ -75,8 +109,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
         $span = pg_dashboard_v2_goal_span($goal['span'], $now);
         $value = pg_dashboard_v2_goal_value($goal['metric'], $user, $span['start']);
         $progress = pg_dashboard_v2_goal_progress($value, $goal['target'], ($now - $span['start']) / max(1, $span['end'] - $span['start']));
-        $days = max(0, (int) ceil(($span['end'] - $now) / 86400));
-        $left = lang(array('string' => '{var:1} day{suffix:1} left', 'vars' => pg_format_number($days, 0), 'suffix' => array(($days === 1) ? '' : 's')));
+        $left = pg_dashboard_v2_goal_left($span['end'] - $now);
         $target = pg_dashboard_v2_goal_text($goal['metric'], $goal['target']);
 
         switch ($progress['state']) {
@@ -116,6 +149,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
         'goals'   => $goals,
         'stored'  => pg_dashboard_v2_goals_clean(pg_dashboard_v2_personal($user, 'goals'), array_keys($metrics)),
         'metrics' => $choices,
+        'spans'   => pg_dashboard_v2_goal_span_labels(),
         'most'    => PG_DASHBOARD_V2_MAX_GOALS,
         'locked'  => pg_dashboard_v2_locked_for($user),
         'labels'  => array(
@@ -126,11 +160,16 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             'metric' => lang('What it counts'),
             'target' => lang('Target value'),
             'span'   => lang('Period'),
-            'week'   => lang('This week'),
-            'month'  => lang('This month'),
             'save'   => lang('Save'),
             'cancel' => lang('Cancel'),
             'remove' => lang('Remove goal {var:1}'),
+            'move'   => lang('Move goal {var:1}'),
+            'hint'   => lang('Drag a goal, or move it with the arrow keys on its grip.'),
+            'place'  => lang('Position {position} of {total}'),
+            'more'   => lang('+{var:1} more'),
+            'all'    => lang('Show all {var:1} goals'),
+            'title'  => lang('My goals'),
+            'close'  => lang('Close'),
             'failed' => lang('The change could not be saved.'),
         ),
     ));
