@@ -532,6 +532,26 @@ function erp_files_waybill_payload($row, $as_edoc = false)
 }
 
 /**
+ * A sent letter's base balance as the file manager lists it: unsigned, with
+ * the side the panel writes beside an account balance, so a credit does not
+ * read as a debit.
+ *
+ * @param int $balance_base  Signed, in the base currency; positive is owed to the shop
+ * @return string
+ */
+function erp_files_letter_balance_label($balance_base)
+{
+    $balance_base = (int) $balance_base;
+    $text = erp_money_out(abs($balance_base));
+
+    if ($balance_base === 0) {
+        return $text;
+    }
+
+    return $text . ' ' . (($balance_base > 0) ? lang('owes you') : lang('you owe'));
+}
+
+/**
  * One e-mailed reconciliation letter as a file-manager entry. It opens the
  * PDF that went, through get_file.php, which checks the ERP right.
  *
@@ -564,7 +584,7 @@ function erp_files_letter_payload($row)
         'account_title' => (string) ($row['account_title'] ?? ''),
         'tax_number' => (string) ($row['tax_number'] ?? ''),
         'balance' => (int) $row['balance_base'],
-        'balance_label' => erp_money_out(abs((int) $row['balance_base'])),
+        'balance_label' => erp_files_letter_balance_label((int) $row['balance_base']),
         'sent_to' => (string) $row['sent_to'],
         'cancelled' => false,
         'timestamp' => $timestamp,

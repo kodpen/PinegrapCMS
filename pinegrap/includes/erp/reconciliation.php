@@ -135,6 +135,60 @@ function erp_reconciliation_balance($account_id, $as_of)
 }
 
 /**
+ * The letter's sentence on the balance in the account's own currency, read
+ * after the base-balance sentence. The base sentence says the side; when the
+ * own-currency figure runs the same way it only restates the amount, and when
+ * it runs the other way or the base balance is zero
+ * (erp_balance_fc_names_side()) it names its own side, worded as the base
+ * sentence is: a debit in our favour, a credit in your favour. The amount is
+ * the money formatter's alone, which already writes the symbol or the code.
+ *
+ * @param int    $balance_fc    Signed, in the account's currency; positive is a debit
+ * @param int    $balance_base  Signed, in the base currency
+ * @param string $currency_code The account's currency
+ * @return string
+ */
+function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_code)
+{
+    $balance_fc = (int) $balance_fc;
+    $amount = erp_money_out_currency(abs($balance_fc), $currency_code, false);
+
+    if (!erp_balance_fc_names_side($balance_fc, $balance_base)) {
+        return lang(array('string' => 'In the currency of your account that is {var:1}.', 'vars' => $amount));
+    }
+
+    if ($balance_fc > 0) {
+        return lang(array('string' => 'In the currency of your account that is a debit balance of {var:1} in our favour.', 'vars' => $amount));
+    }
+
+    return lang(array('string' => 'In the currency of your account that is a credit balance of {var:1} in your favour.', 'vars' => $amount));
+}
+
+/**
+ * The own-currency figure the letter's balance box prints under the base
+ * amount, above the base balance's Debit / Credit caption. When the figure
+ * runs the other way or the base balance is zero
+ * (erp_balance_fc_names_side()) it carries its own caption, so it never reads
+ * under the base one. The amount is the money formatter's alone.
+ *
+ * @param int    $balance_fc    Signed, in the account's currency; positive is a debit
+ * @param int    $balance_base  Signed, in the base currency
+ * @param string $currency_code The account's currency
+ * @return string
+ */
+function erp_reconciliation_fc_figure($balance_fc, $balance_base, $currency_code)
+{
+    $balance_fc = (int) $balance_fc;
+    $amount = erp_money_out_currency(abs($balance_fc), $currency_code, false);
+
+    if (!erp_balance_fc_names_side($balance_fc, $balance_base)) {
+        return $amount;
+    }
+
+    return $amount . ' ' . (($balance_fc > 0) ? lang('Debit') : lang('Credit'));
+}
+
+/**
  * The captions the letter prints, in the site language.
  *
  * @return array
@@ -241,7 +295,8 @@ function erp_reconciliation_data($account_id, $options)
     $amount_text = erp_money_out(abs($balance['base']), false);
 
     $show_fc = erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !== erp_base_currency());
-    $amount_fc_text = $show_fc ? erp_money_out_currency(abs($balance['fc']), $balance['currency'], false) . ' ' . $balance['currency'] : '';
+    $fc_sentence = $show_fc ? erp_reconciliation_fc_sentence($balance['fc'], $balance['base'], $balance['currency']) : '';
+    $amount_fc_text = $show_fc ? erp_reconciliation_fc_figure($balance['fc'], $balance['base'], $balance['currency']) : '';
 
     if ($balance['base'] > 0) {
         $side = 'debit';
@@ -254,8 +309,8 @@ function erp_reconciliation_data($account_id, $options)
         $sentence = lang(array('string' => 'As of {var:1}, your account in our records shows a zero balance.', 'vars' => $as_of_text));
     }
 
-    if ($amount_fc_text !== '') {
-        $sentence .= ' ' . lang(array('string' => 'In the currency of your account that is {var:1}.', 'vars' => $amount_fc_text));
+    if ($fc_sentence !== '') {
+        $sentence .= ' ' . $fc_sentence;
     }
 
     // -------------------------------------------------------- the reply terms
@@ -301,7 +356,7 @@ function erp_reconciliation_data($account_id, $options)
         // currency, the way the account screen does.
         $row_currency = strtoupper(trim((string) $row['currency']));
         if ($fx_enabled && ($row_currency !== '') && ($row_currency !== $base_currency)) {
-            $amount .= ' (' . erp_money_out_currency((int) $row['amount'], $row_currency, false) . ' ' . $row_currency . ')';
+            $amount .= ' (' . erp_money_out_currency((int) $row['amount'], $row_currency, false) . ')';
         }
 
         $movements[] = array(
