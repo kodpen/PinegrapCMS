@@ -17,4 +17,5 @@ description: GET /erp/stock/levels and POST /erp/stock/minimums: what low means 
 
 ## What about the catalogue's Recycle Bin?
 - A binned product is not listed at all, with or without `low` (`pg_catalog_bin_live_sql('p')` in the list query), as on the screen.
+- The counters leave it out the same way: `erp_stock_low_count()` (the Low tab's number, the ERP dashboard's Low stock card, the stock screen's heading, the API summary's `low_stock`), `erp_stock_low_products()` ("Most short") and the low stock bell notice (`erp_alert_low_stock()`). Before the ERP dashboard hunt they counted binned products, so the Low tab read a number its own list did not hold.
 - POST /erp/stock/minimums answers a binned product as the screen's quick save does: as a missing product ("That product could not be found.", 422 on its `product_id` field), and the `levels` it returns are read with the same filter.

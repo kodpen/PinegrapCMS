@@ -246,7 +246,7 @@ function erp_alert_low_stock()
     $rows = (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, m.min_quantity
         FROM erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
-        WHERE " . implode(' AND ', erp_alert_low_stock_minimum_where($plan)) . "
+        WHERE " . implode(' AND ', erp_alert_low_stock_minimum_where($plan)) . pg_catalog_bin_live_sql('p') . "
         ORDER BY (m.min_quantity - p.inventory_quantity) DESC, p.id ASC
         LIMIT 500");
 

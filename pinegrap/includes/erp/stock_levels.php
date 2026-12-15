@@ -282,7 +282,8 @@ function erp_stock_minimum_quick_save($product_id, $value, $user_id)
 
 /**
  * The products at or below their minimum, the furthest below first. Only
- * products on sale; a switched-off product is not bought again.
+ * products on sale; a switched-off product is not bought again, and one in
+ * the catalogue's Recycle Bin is left out as the Low filter leaves it out.
  *
  * @param int $limit
  * @return array
@@ -297,13 +298,14 @@ function erp_stock_low_products($limit = 50)
             p.inventory_quantity, m.min_quantity, (m.min_quantity - p.inventory_quantity) AS short_by
         FROM erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
-        WHERE p.inventory = '1' AND " . erp_stock_low_sql() . "
+        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND " . erp_stock_low_sql() . "
         ORDER BY (m.min_quantity - p.inventory_quantity) DESC, p.id ASC
         LIMIT " . max(1, (int) $limit));
 }
 
 /**
- * How many products on sale are at or below their minimum.
+ * How many products on sale are at or below their minimum: the products the
+ * Minimum stock screen's Low filter lists, so the Recycle Bin is left out.
  *
  * @return int
  */
@@ -316,7 +318,7 @@ function erp_stock_low_count()
     return (int) db_value("SELECT COUNT(*)
         FROM erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
-        WHERE p.inventory = '1' AND " . erp_stock_low_sql() . "");
+        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND " . erp_stock_low_sql() . "");
 }
 
 /**
