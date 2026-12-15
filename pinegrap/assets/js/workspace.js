@@ -28604,6 +28604,9 @@
                 due: (counts && !self.isThread) ? 1 : 0,
                 board: ((self.tab === 'board') && !self.isThread) ? 1 : 0,
                 panel: self.isThread ? 1 : 0,
+                // The discussion's follow as its head shows it: a follow
+                // that started or ended since brings the head again.
+                follow: self.isThread ? ((self.channel.thread || {}).follow || '') : undefined,
                 sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,
                 sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark,
                 answer_after: self.answerAfter || 0
@@ -28740,6 +28743,14 @@
                 // cards changed (workspace_board_channel.js).
                 if (data.board_stamp && (self.tab === 'board') && window.PGWsChannelBoard) {
                     window.PGWsChannelBoard.stamp(data.board_stamp);
+                }
+
+                // A discussion's follow that started or ended: its line
+                // under the head and its agents are drawn again.
+                if (self.isThread && data.thread && self.channel) {
+                    self.channel.thread = data.thread;
+                    self.channel.agents = data.agents || self.channel.agents;
+                    self.redrawFollow();
                 }
 
                 // The pinned message, as somebody may have changed it.
@@ -28945,7 +28956,9 @@
             draftTimer: null,
             draftPending: null,
             waiting: null,
-            waitBox: null
+            waitBox: null,
+            followNode: null,
+            peopleAgents: null
         };
 
         Object.keys(fresh).forEach(function (key) { view[key] = fresh[key]; });
@@ -29235,6 +29248,8 @@
 
             var following = self.followLine();
 
+            self.followNode = following;
+
             if (following) {
                 center.appendChild(following);
             }
@@ -29367,6 +29382,30 @@
             }
 
             return line;
+        };
+
+        // The follow line drawn again in its place under the head, and the
+        // agents of the people drawer when it is open.
+        view.redrawFollow = function () {
+            var self = this;
+            var fresh = self.followLine();
+            var head = panel.querySelector('.ws-thread-head');
+
+            if (self.followNode && self.followNode.parentNode) {
+                if (fresh) {
+                    self.followNode.parentNode.replaceChild(fresh, self.followNode);
+                } else {
+                    self.followNode.remove();
+                }
+            } else if (fresh && head) {
+                head.parentNode.insertBefore(fresh, head.nextSibling);
+            }
+
+            self.followNode = fresh;
+
+            if (self.peopleAgents) {
+                self.peopleAgents();
+            }
         };
 
         view.rename = function () {
@@ -29513,6 +29552,7 @@
             }
 
             drawAgents();
+            self.peopleAgents = drawAgents;
 
             // Drawn only for whoever may change them (the server's can_edit);
             // an add or a removal redraws the list above.

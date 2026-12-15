@@ -1360,6 +1360,111 @@ function ws_thread_follow_ask($viewer, $channel, $message_id, $body, $agent)
 }
 
 /**
+ * Whether deleting a message ends the follow it started: the agent it named
+ * last is the followed one, the agent has not answered in the discussion
+ * since, and no later message still there names it. Pure.
+ *
+ * @param string   $followed    the agent followed now, '' for none
+ * @param string[] $named       the agents the deleted message asked (ws_thread_agents_asked())
+ * @param bool     $answered    the followed agent answered in the discussion since the message
+ * @param bool     $named_since a later message still there names the followed agent
+ * @return bool
+ */
+function ws_thread_follow_delete_ends($followed, $named, $answered, $named_since)
+{
+    $followed = ws_thread_follow_clean($followed);
+    $named = array_values(array_filter(array_map('ws_thread_follow_clean', (array) $named)));
+
+    return ($followed !== '') && !empty($named) && ((string) end($named) === $followed) && !$answered && !$named_since;
+}
+
+/**
+ * A person's message deleted in a discussion: when its name started the
+ * follow and the agent has not answered since (ws_thread_follow_delete_ends()),
+ * the discussion follows nobody again, as after Stop, and the agent's open
+ * request for that message is cancelled. Follow again can bring it back.
+ *
+ * @param array $message the ws_messages row as it was before the delete (body kept)
+ * @return bool whether the follow ended
+ */
+function ws_thread_follow_message_deleted($message)
+{
+    if (!ws_thread_follow_ready() || !ws_message_by_person($message)) {
+        return false;
+    }
+
+    $channel = ws_channel((int) $message['channel_id']);
+
+    if (!$channel || !ws_channel_is_thread($channel)) {
+        return false;
+    }
+
+    $followed = ws_thread_follow_agent($channel['id']);
+    $message_id = (int) $message['id'];
+    $named = ws_thread_agents_asked(ws_tokens_normalise(trim((string) $message['body'])), $message_id, $channel);
+
+    // Most deletes name nobody followed: nothing more is read for them.
+    if (!ws_thread_follow_delete_ends($followed, $named, false, false)) {
+        return false;
+    }
+
+    $server_id = (strpos($followed, 'mcp:') === 0) ? (int) substr($followed, 4) : 0;
+    $where = ($server_id > 0)
+        ? " AND agent = 'mcp' AND mcp_server_id = '" . $server_id . "'"
+        : ws_ai_agent_where($followed);
+
+    $answered = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id >= '" . $message_id . "' AND status = 'answered'" . $where) > 0;
+
+    $named_since = false;
+
+    foreach ((array) db_items("SELECT id, body FROM ws_messages
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND id > '" . $message_id . "' AND deleted_at = 0 AND sender_kind = 'user'
+        ORDER BY id LIMIT 200") as $row) {
+        if (in_array($followed, ws_thread_agents_asked(ws_tokens_normalise(trim((string) $row['body'])), (int) $row['id'], $channel), true)) {
+            $named_since = true;
+            break;
+        }
+    }
+
+    if (!ws_thread_follow_delete_ends($followed, $named, $answered, $named_since)) {
+        return false;
+    }
+
+    ws_thread_follow_set($channel['id'], '');
+
+    if (function_exists('ws_agent_request_cancel')) {
+        foreach ((array) db_values("SELECT id FROM ws_ai_requests
+            WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id = '" . $message_id . "' AND status IN ('queued', 'sent', 'running')" . $where) as $request_id) {
+            ws_agent_request_cancel((int) $request_id, lang('The message that asked was deleted.'));
+        }
+    }
+
+    // The bar under the channel message drops its follow line.
+    $thread = ws_thread($channel['id']);
+
+    if ($thread) {
+        ws_message_touch((int) $thread['message_id']);
+    }
+
+    return true;
+}
+
+/**
+ * Whether the discussion panel's look brings the head and the agents again:
+ * the follow the panel shows ($known, null when the look sent none) is no
+ * longer the one followed now. Pure.
+ *
+ * @param string|null $known the follow the panel shows
+ * @param string      $now   ws_thread_follow_agent()
+ * @return bool
+ */
+function ws_thread_follow_sync_changed($known, $now)
+{
+    return ($known !== null) && (ws_thread_follow_clean($known) !== ws_thread_follow_clean($now));
+}
+
+/**
  * A discussion as the screens show it: in the channel under its message,
  * and at the head of its own panel.
  *

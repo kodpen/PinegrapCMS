@@ -2715,6 +2715,18 @@ function ws_handle_action($action, $request)
                     // The pinned message, as somebody may have changed it.
                     $out['pin'] = ws_channel_pin_present($viewer, $channel, ws_channel_membership($channel_id, $viewer['id']));
 
+                    // A discussion whose follow started or ended since the
+                    // panel drew it: its head and its agents, read again.
+                    if (isset($request['follow']) && ws_channel_is_thread($channel) && ws_thread_follow_ready()
+                        && ws_thread_follow_sync_changed((string) $request['follow'], ws_thread_follow_agent($channel_id))) {
+                        $thread = ws_thread($channel_id);
+
+                        if ($thread) {
+                            $out['thread'] = ws_thread_present($viewer, $thread, $channel);
+                            $out['agents'] = ws_channel_member_agents($channel, time());
+                        }
+                    }
+
                     // The marks on the tabs, every so often (the screen asks).
                     if (!empty($request['counts'])) {
                         $out['tab_counts'] = ws_channel_tab_counts($channel);
