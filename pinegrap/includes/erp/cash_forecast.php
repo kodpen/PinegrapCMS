@@ -368,6 +368,12 @@ function erp_cash_forecast_items($today, $horizon)
     }
 
     foreach (erp_invoice_recurrences(true) as $row) {
+        // The invoice it repeats was cancelled: its next run stops it and
+        // writes nothing, however far off that run is.
+        if (erp_invoice_recurring_source_stops($row['source_status'] ?? null)) {
+            continue;
+        }
+
         $amount = erp_cash_forecast_to_base((int) $row['grand_total'], (string) $row['currency'], $today);
 
         foreach (erp_cash_forecast_repeats((string) $row['next_date'], (int) $row['every_months'], (int) $row['day_of_month'], (string) $row['end_date'], $today, $last) as $date) {
