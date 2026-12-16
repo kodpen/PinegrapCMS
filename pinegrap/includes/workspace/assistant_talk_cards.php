@@ -329,6 +329,9 @@ function ws_talk_change_card($change, $icon)
         $line = ((string) ($change['undone'] ?? '') !== '') ? lang(array('string' => 'Undone · {var:1}', 'vars' => (string) $change['undone'])) : lang('Undone');
     } elseif ($status === 'failed') {
         $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : lang('It could not be applied.');
+    } elseif ($status === 'stale') {
+        // Not written over: the record changed after the proposal.
+        $line = lang('The record changed after the proposal, so it was not applied.');
     }
 
     return array(

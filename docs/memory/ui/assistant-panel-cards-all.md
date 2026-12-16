@@ -14,6 +14,7 @@ module: assistant_panel
 - One request: `api.php assistant_talk_decide` with `message_id`, `all: 1`, `decision` apply or dismiss, to `ws_talk_decide_all()`. It refuses an answer that is not a line of the person's own talk, then sends each waiting card through the Workspace's own `ws_ai_change_apply` / `ws_ai_change_dismiss` via `ws_handle_action()`, with the person's rights. No second road writes a change; no new action, table or column.
 - A change that fails does not stop the rest. The answer is the cards as they stand after (one still waiting carries `trouble`, its failure's sentence, shown on the card), the row, and one sentence from `ws_talk_bulk_sentence()`: "9 applied." or "7 applied, 2 could not be applied." ("3 dismissed." for Dismiss all).
 - While it runs every button under the answer is off.
+- A change the record moved under (status `stale`) now has its card line too: "The record changed after the proposal, so it was not applied.", with the failure's triangle (`is-trouble`, the sentence wraps beside it). Before, such a card showed neither a line nor buttons.
 
 ## Why is a decision's line not in the talk?
 - Owner (2026-12-16): ten applied cards came up as ten of the person's own bubbles when the next line was sent. Each applied change writes a `decision` message under the answer (`parent_id`) in the decider's name.

@@ -6385,6 +6385,11 @@ body.toolbar {
   align-items: center;
   gap: 6px;
 }
+/* A failure's sentence wraps beside its icon, not under it. */
+.pg-assistant-card-done.is-trouble {
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
 .pg-assistant-links {
   display: flex;
   flex-wrap: wrap;

@@ -102,6 +102,9 @@ function test_assistant_cards_card_states()
 	pg_assert_same('Dismissed', $dismissed['line']);
 	pg_assert_false($dismissed['can_undo'], 'only an applied change is undone');
 
+	$stale = ws_talk_change_card(pg_test_talk_change(array('status' => 'stale', 'can_apply' => false, 'can_dismiss' => false)), '');
+	pg_assert_same('The record changed after the proposal, so it was not applied.', $stale['line'], 'a card not written over says why');
+
 	// A decider who may not make the change: the server's own answer is
 	// kept, and the sentence says why.
 	$refused = ws_talk_change_card(pg_test_talk_change(array('can_apply' => false, 'no_right' => true)), '');

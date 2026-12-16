@@ -293,8 +293,9 @@
                 node.appendChild(foot);
             }
         } else if (data.line) {
-            var done = el("p", "pg-text-meta pg-assistant-card-done");
-            done.appendChild(icon((data.status === "applied") ? "bi-check2" : ((data.status === "failed") ? "bi-exclamation-triangle" : "bi-dash-circle")));
+            var troubleLine = (data.status === "failed") || (data.status === "stale");
+            var done = el("p", "pg-text-meta pg-assistant-card-done" + (troubleLine ? " is-trouble" : ""));
+            done.appendChild(icon((data.status === "applied") ? "bi-check2" : (troubleLine ? "bi-exclamation-triangle" : "bi-dash-circle")));
             done.appendChild(el("span", "", data.line));
             if (data.can_undo) {
                 var undo = el("button", "pg-assistant-card-undo", words.undo);
