@@ -296,6 +296,9 @@ function pg_cart_recovery_untouched($from, $to, $now)
  *   revenue; the cart is still left, reached and came back.
  * - A partial refund keeps the cart recovered; its revenue is the recovered
  *   total less the refund, never below zero.
+ * - The revenue is in base minor units: an order charged in another currency
+ *   (order_charged_currency, order_charged_rate) is converted at its rate,
+ *   and counts 0 when no rate is known (pg_order_base_amount()).
  * - A cart still open and started under 6 hours before now was not left:
  *   null, so it is in no figure until the 6 hours pass.
  *
@@ -327,7 +330,12 @@ function pg_cart_recovery_touch_read(array $row, $now)
             $row['recovered'] = 0;
             $row['completed_total'] = 0;
         } else {
-            $row['completed_total'] = max(0, (int) $row['completed_total'] - $order['refunded_amount']);
+            $left = max(0, (int) $row['completed_total'] - $order['refunded_amount']);
+
+            $row['completed_total'] = pg_order_base_amount($left, array(
+                'charged_currency' => isset($row['order_charged_currency']) ? (string) $row['order_charged_currency'] : '',
+                'charged_rate'     => isset($row['order_charged_rate']) ? $row['order_charged_rate'] : 0,
+            ));
         }
     }
 
@@ -370,8 +378,16 @@ function pg_cart_recovery_touches_read(array $rows, $now)
  */
 function pg_cart_recovery_touch_rows($from, $to, $now)
 {
+    // A market order's total is in its own currency; the revenue reads it
+    // in base (pg_cart_recovery_touch_read()).
+    $charged = pg_order_charged_ready()
+        ? "orders.charged_currency AS order_charged_currency,
+            orders.charged_rate AS order_charged_rate,"
+        : '';
+
     $result = db_q(
         "SELECT
+            " . $charged . "
             cart_recovery_touch.order_id,
             cart_recovery_touch.channel,
             cart_recovery_touch.source_type,
