@@ -379,10 +379,11 @@ function ws_direct_action_classes()
 {
     return array(
         // Messages: send, edit and delete one's own, a reply, a reaction, a
-        // file and a group of files, voice, mark read, the notify choice,
-        // search in the talk, the sync, a call.
+        // file and a group of files, voice, mark read and unread, the
+        // notify choice, search in the talk, the sync, a call.
         'ws_channel_get'       => 'message',
         'ws_channel_open'      => 'message',
+        'ws_channel_unread'    => 'message',
         'ws_messages_before'   => 'message',
         'ws_sync'              => 'message',
         'ws_send'              => 'message',
