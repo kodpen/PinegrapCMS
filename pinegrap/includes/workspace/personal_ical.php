@@ -554,8 +554,8 @@ function ws_personal_ical_moment($property)
 /**
  * The events of a person's calendar between two moments, timed and all-day,
  * a repeating event given as its occurrences: FREQ DAILY, WEEKLY (with
- * BYDAY), MONTHLY (also on the nth weekday: BYDAY=2TU, -1FR, or one weekday
- * with BYSETPOS) and YEARLY with INTERVAL, COUNT and UNTIL; a BYMONTHDAY or
+ * BYDAY, in weeks that start on WKST), MONTHLY (also on the nth weekday:
+ * BYDAY=2TU, -1FR, or one weekday with BYSETPOS) and YEARLY with INTERVAL, COUNT and UNTIL; a BYMONTHDAY or
  * BYMONTH that only repeats the start's own day or month (as Outlook writes
  * them) is read as the plain rule. EXDATE leaves an occurrence out and an
  * event with a RECURRENCE-ID takes its place. A rule this reader does not
@@ -672,6 +672,7 @@ function ws_personal_ical_events($text, $from, $to)
         $count = isset($rule['COUNT']) ? max(1, (int) $rule['COUNT']) : 0;
         $until = isset($rule['UNTIL']) ? ws_personal_ical_moment(array('value' => $rule['UNTIL'])) : null;
         $days = array();
+        $week_start = 1;
 
         if (($frequency === 'WEEKLY') && isset($rule['BYDAY'])) {
             foreach (explode(',', $rule['BYDAY']) as $day) {
@@ -680,7 +681,12 @@ function ws_personal_ical_events($text, $from, $to)
                 }
             }
 
-            sort($days);
+            // The week starts on WKST (Monday when it is left out): with an
+            // INTERVAL, a Sunday belongs to the week that WKST=SU starts.
+            $week_start = $weekdays[$rule['WKST'] ?? 'MO'] ?? 1;
+            usort($days, function ($a, $b) use ($week_start) {
+                return (($a - $week_start + 7) % 7) - (($b - $week_start + 7) % 7);
+            });
         }
 
         // Without COUNT the walk starts at the last period that cannot reach
@@ -721,17 +727,17 @@ function ws_personal_ical_events($text, $from, $to)
                 $base->modify('+' . ($period * $interval) . ' ' . $steps[$frequency]);
             }
 
-            // A week with BYDAY gives each of its days, from its Monday.
+            // A week with BYDAY gives each of its days, from its first day.
             $candidates = ($base && ($base >= $start)) ? array($base) : array();
 
             if (!empty($days)) {
                 $candidates = array();
-                $monday = clone $base;
-                $monday->modify('-' . ((int) $monday->format('N') - 1) . ' days');
+                $first_day = clone $base;
+                $first_day->modify('-' . (((int) $first_day->format('N') - $week_start + 7) % 7) . ' days');
 
                 foreach ($days as $day) {
-                    $candidate = clone $monday;
-                    $candidate->modify('+' . ($day - 1) . ' days');
+                    $candidate = clone $first_day;
+                    $candidate->modify('+' . (($day - $week_start + 7) % 7) . ' days');
 
                     if ($candidate >= $start) {
                         $candidates[] = $candidate;
