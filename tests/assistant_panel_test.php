@@ -316,10 +316,17 @@ function test_assistant_panel_talk_lines()
 	pg_assert_same(ws_day_label('2026-12-01'), ws_talk_day_label(mktime(9, 0, 0, 12, 1, 2026), $now));
 
 	$line = ws_talk_line(array('id' => 9, 'mine' => true, 'kind' => 'message', 'html' => '<p>Hi</p>', 'time' => '11:00', 'timestamp' => $now - 3600), 'Orders', $now);
-	pg_assert_same(array('id' => 9, 'mine' => true, 'quiet' => false, 'html' => '<p>Hi</p>', 'time' => '11:00', 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Orders', 'origin' => ''), $line);
+	pg_assert_same(array('id' => 9, 'mine' => true, 'quiet' => false, 'html' => '<p>Hi</p>', 'time' => '11:00', 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Orders', 'origin' => '', 'file' => null), $line);
 	pg_assert_same('studio', ws_talk_line(array('id' => 11, 'html' => 'x', 'timestamp' => $now), 'Studio · Home page', $now, 'studio')['origin'], 'where it was asked, for the fold');
 	pg_assert_contains("ws_talk_place_parse(\$tag)", pg_test_function_source('ws_talk_view_lines'));
 	pg_assert_true(ws_talk_line(array('id' => 10, 'kind' => 'system', 'html' => 'x', 'timestamp' => $now), '', $now)['quiet'], 'a refusal is a quiet line');
+
+	// A file the line carries is named with its address; a line with a
+	// file and no words is kept.
+	$file = ws_talk_line(array('id' => 12, 'mine' => true, 'html' => '', 'timestamp' => $now, 'file' => array('id' => 3, 'name' => 'report.pdf', 'url' => '/files/report.pdf', 'thumb' => '')), 'Workspace', $now);
+	pg_assert_same(array('name' => 'report.pdf', 'url' => '/files/report.pdf'), $file['file']);
+	pg_assert_contains("&& empty(\$payload['file']['name'])", pg_test_function_source('ws_talk_view_lines'), 'a file alone is a line');
+	pg_assert_contains('if (item.file && item.file.name) {', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 }
 
 function test_assistant_panel_script()

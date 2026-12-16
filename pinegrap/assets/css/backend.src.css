@@ -6107,6 +6107,18 @@ body.toolbar {
 .pg-assistant-me a {
   color: inherit;
 }
+/* The file a line carries, by name, under its words. */
+.pg-assistant-line-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-line-file:not(:first-child) {
+  margin-top: 4px;
+}
 .pg-assistant-answer {
   margin-top: 10px;
 }

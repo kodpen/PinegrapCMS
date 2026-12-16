@@ -268,6 +268,17 @@
             node.innerHTML = item.html;
             node.setAttribute("data-id", item.id);
 
+            // The file the line carries (a file sent with "+"), by name.
+            if (item.file && item.file.name) {
+                var file = el("a", "pg-assistant-line-file");
+                file.href = item.file.url || "#";
+                file.target = "_blank";
+                file.rel = "noopener";
+                file.appendChild(icon("bi-paperclip"));
+                file.appendChild(el("span", "", item.file.name));
+                node.appendChild(file);
+            }
+
             // Under an answer: its work list, its proposals' cards, its
             // link buttons.
             if (cards && !item.mine && !item.quiet) {
@@ -531,17 +542,21 @@
         var library = !!data.library && !!(window.pgPicker && window.pgPicker.open);
         if (library) {
             var plusWrap = el("span", "pg-menu-wrap pg-assistant-add-wrap");
-            var plusMenu = el("div", "menu pg-assistant-add-menu");
+            var plusMenu = el("ul", "menu pg-assistant-add-menu");
             plus.setAttribute("data-bs-toggle", "menu");
             plus.setAttribute("data-bs-placement", "top-start");
             plus.setAttribute("aria-expanded", "false");
             [["bi-laptop", words.from_device, fromDevice], ["bi-folder2-open", words.from_manager, fromManager]].forEach(function (item) {
                 var entry = el("button", "menu-item");
+                var mark = icon(item[0]);
+                var entryItem = el("li");
                 entry.type = "button";
-                entry.appendChild(icon(item[0]));
-                entry.appendChild(document.createTextNode(" " + item[1]));
+                mark.classList.add("me-3");
+                entry.appendChild(mark);
+                entry.appendChild(document.createTextNode(item[1]));
                 entry.addEventListener("click", item[2]);
-                plusMenu.appendChild(entry);
+                entryItem.appendChild(entry);
+                plusMenu.appendChild(entryItem);
             });
             plusWrap.appendChild(plus);
             plusWrap.appendChild(plusMenu);
