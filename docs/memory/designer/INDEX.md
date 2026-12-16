@@ -140,6 +140,7 @@
 - comments-widget-recent-panel.md: The recent comments list's panel section: what it shows, the pages it offers and how each is labelled, tabs whose components are not loaded yet, notes, record filters, the stored page list
 - comments-widget-recent-reads.md: The statements a list of recent comments sends, the merge, when it is exact, index hints, measured cost, the idx_author index (11.0.36), page cache
 - comments-widget-recent.md: The Comments widget's recent mode (kind comments_recent): what a list shows, options, record filters, what it never does, tokens and flags, checks
+- comments-widget-replies-in-place.md: Comments widget, replies in place (comment-thread-look CTL2): the reply box under the comment, replies closed behind "View N more replies", "Show more comments"; options, bindings, the browser's part
 - comments-widget-replies.md: Replies in the comments widget: order units, quotes, reply/cancel/share on links and buttons, the kept parent_id and ?reply_to=, pg_comment_reply_ok, init_comment_actions
 - comments-widget-save-warnings.md: Save warnings about a page's comments not drawn (block plus widget, two widgets, nested record widget, comments off; an e-mail page only two widgets): census, approximation, codes
 - comments-widget-turns-on.md: Placing the Comments widget on a page turns its comments on (pg_comments) with a toast; the "Turn comments on" button; what never turns them on (#15214, #15185)
