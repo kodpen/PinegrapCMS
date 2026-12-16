@@ -25,7 +25,9 @@ The plan's holder marks lines `free`; a line without the word waits.
 
 - CS2 (S) `free` Passkeys: `pg_webauthn_algorithms()` also takes ES384 (-35, P-384 with SHA-384) and ES512 (-36, P-521 with SHA-512) and offers them first; the key check of `includes/webauthn/cose.php` learns both curves; stored ES256 passkeys keep working. No screen changes.
 
-- CS3 (S) Sealed values, the census: every place that seals with AES-256-CBC and no MAC, its stored form and its readers, sent to the architect; nothing changes.
+- CS3 (S) `free` Sealed values, the census: every place that seals with AES-256-CBC and no MAC, its stored form and its readers, sent to the architect; nothing changes.
+
+- CS5: `cryptography-strengthening-own-side.md`, with what is the software's own to do and what is not.
 
 - CS4 (S) Close-out, by the architect: lasting decisions to `platform/` and `core/`; the part below becomes a topic file.
 
