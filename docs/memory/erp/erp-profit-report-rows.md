@@ -8,6 +8,7 @@ description: ERP profit and loss rows (#14519): no margin on a negative revenue,
 
 ## Which By account row does an uninvoiced order join?
 - `erp_profit_order_account_key()`: its ERP account, else its contact, else its buyer's name. Before #14519 every order with neither shared one row under the first buyer's name.
+- The buyer's name is matched through `pg_list_search_fold()`, so AYŞE YILMAZ and Ayşe Yılmaz are one row. Until the ERP bug hunt of 2026-12-16 a plain `mb_strtolower()` kept Turkish I, İ and ı apart and split one buyer into two By account rows.
 - A row an order opened for an ERP account takes the account card's title; it took the order's billing name, "#1043" for a walk-in sale.
 
 ## How is a bundle without a move costed?

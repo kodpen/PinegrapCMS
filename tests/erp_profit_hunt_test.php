@@ -57,6 +57,20 @@ function test_erp_profit_order_account_key_keeps_buyers_apart()
 	pg_assert_true(is_string($ada) && ($ada !== 'c0'), 'never the shared c0 row');
 }
 
+// One buyer without a contact typed in capitals on one order and in
+// lower case on another: Turkish I, İ and ı fold apart under a plain
+// lower-casing, so AYŞE YILMAZ and Ayşe Yılmaz were two By account rows.
+function test_erp_profit_order_account_key_folds_turkish_capitals()
+{
+	$key = function ($customer) {
+		return erp_profit_order_account_key(array('account_id' => 0, 'contact_id' => 0, 'customer' => $customer));
+	};
+
+	pg_assert_same($key('Ayşe Yılmaz'), $key('AYŞE YILMAZ'), 'a dotless ı and its capital I are one buyer');
+	pg_assert_same($key('İrem Işık'), $key('irem ışık'), 'a dotted İ and its small i are one buyer');
+	pg_assert_true($key('Ayşe Yılmaz') !== $key('Ayse Yilmaz'), 'other letters stay apart');
+}
+
 // A bundle of two parts, one costed at 40.00 and one with no cost known:
 // adding up the known part alone understated its cost with no note.
 function test_erp_profit_bundle_unit_needs_every_component()

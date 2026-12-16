@@ -323,7 +323,8 @@ function erp_profit_margin($profit, $revenue)
 /**
  * The By account row an uninvoiced order joins: its ERP account, else its
  * contact, else its buyer's name, so orders with neither are not all put
- * under the first buyer's name.
+ * under the first buyer's name. The name is matched in any capitals, Turkish
+ * ones too.
  *
  * @param array $line  erp_profit_order_lines() entry: account_id, contact_id, customer
  * @return int|string
@@ -340,7 +341,9 @@ function erp_profit_order_account_key($line)
 
     $customer = trim((string) ($line['customer'] ?? ''));
 
-    return 'n:' . (function_exists('mb_strtolower') ? mb_strtolower($customer, 'UTF-8') : strtolower($customer));
+    // Turkish I, İ and ı fold to one letter (pg_list_search_fold()): a plain
+    // lower-casing kept AYŞE YILMAZ and Ayşe Yılmaz as two buyers.
+    return 'n:' . pg_list_search_fold($customer);
 }
 
 /**
