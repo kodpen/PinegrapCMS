@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The Context row, the ring, the commands and New conversation's mark.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel_context.php');
+
 /**
  * How long a column that was open counts as open for the process that
  * writes an assistant's answer, in seconds: an open column refreshes its
@@ -193,7 +196,7 @@ function pg_assistant_panel_place($asked)
 /**
  * The column's frame, printed by output_header() after the top bar: the
  * head (a back arrow on a phone, the title, "Open in Workspace", the place
- * of "More", Close), the about line, the talk with its reading line until
+ * of "More", Close), the Context row, the about line, the talk with its reading line until
  * assistant_talk_open answers, and the foot the writing box is drawn in.
  *
  * @param bool   $open   open for this session
@@ -215,6 +218,7 @@ function pg_assistant_panel_column($open, $screen)
                 <span class="pg-assistant-more"></span>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-close no-popover" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
+            <div class="pg-assistant-context" hidden></div>
             <div class="pg-assistant-about" hidden></div>
             <div class="pg-assistant-talk">
                 <p class="pg-text-meta pg-assistant-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' . h(lang('Loading...')) . '</span></p>
@@ -399,14 +403,18 @@ function pg_assistant_panel_pick($assistants, $asked)
  * words.
  *
  * @param array $user    validate_user()
- * @param array $request kind, id, view (the screen's source), assistant, before_id
+ * With past, the lines of the conversations before the last New
+ * conversation (the fold above its mark row), before_id paging them.
+ *
+ * @param array $user    validate_user()
+ * @param array $request kind, id, view (the screen's source), assistant, before_id, past
  * @return array a respond() answer
  */
 function pg_assistant_talk_open($user, $request)
 {
     $viewer = ws_viewer($user);
     $assistants = pg_assistant_panel_assistants(ws_assistants());
-    $data = array('words' => pg_assistant_panel_words(), 'assistants' => $assistants);
+    $data = array('words' => pg_assistant_panel_words() + pg_assistant_panel_context_words(), 'assistants' => $assistants);
     $key = pg_assistant_panel_pick($assistants, $request['assistant'] ?? pg_assistant_panel_chosen());
 
     if ($key === '') {
@@ -420,6 +428,13 @@ function pg_assistant_talk_open($user, $request)
     }
 
     $talk = ws_talk_find($viewer, $key);
+
+    if (!empty($request['past'])) {
+        $past = $talk ? ws_talk_past_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
+
+        return array('status' => 'success', 'data' => array('assistant' => $key, 'lines' => $past['lines'], 'earlier' => $past['earlier']));
+    }
+
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
     $data['assistant'] = $key;
@@ -456,6 +471,10 @@ function pg_assistant_talk_open($user, $request)
         if ($about) {
             $data['about'] = $about;
         }
+
+        $data['commands'] = pg_assistant_panel_commands();
+        $data['previous'] = $talk ? pg_assistant_panel_previous($viewer, $talk) : null;
+        $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')));
     }
 
     return array('status' => 'success', 'data' => $data);
@@ -476,6 +495,11 @@ function pg_assistant_talk_open($user, $request)
  */
 function pg_assistant_talk_send($user, $request)
 {
+    // A command is run by assistant_talk_command, never kept as a line.
+    if (pg_assistant_panel_command($request['body'] ?? '') !== null) {
+        return array('status' => 'error', 'message' => lang('No such command.'));
+    }
+
     $viewer = ws_viewer($user);
 
     // Sent from the open column; the dashboard's card opens it itself
@@ -527,6 +551,10 @@ function pg_assistant_talk_send($user, $request)
  */
 function pg_assistant_talk_attach($user, $request)
 {
+    if (pg_assistant_panel_command($request['body'] ?? '') !== null) {
+        return array('status' => 'error', 'message' => lang('No such command.'));
+    }
+
     $viewer = ws_viewer($user);
     pg_assistant_panel_mark((int) $viewer['id'], true);
     $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
@@ -563,11 +591,11 @@ function pg_assistant_talk_attach($user, $request)
 /**
  * assistant_talk_sync: the lines of the person's talk after the last one
  * the column has, and whether a request of it is still open. Asked only
- * while one runs.
+ * while one runs; once none is, the Context figure after it too.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, after_id
- * @return array a respond() answer: lines, running
+ * @param array $request assistant, after_id, kind, id, view
+ * @return array a respond() answer: lines, running, context (once ended)
  */
 function pg_assistant_talk_sync($user, $request)
 {
@@ -590,12 +618,18 @@ function pg_assistant_talk_sync($user, $request)
     }
 
     $open = ws_talk_open_requests($viewer, $talk);
-
-    return array('status' => 'success', 'data' => array(
+    $data = array(
         'lines'   => $lines,
         'running' => count($open) > 0,
         'work'    => ws_talk_work_running($open),
-    ));
+    );
+
+    if (!$data['running']) {
+        $about = pg_assistant_panel_about($user, $viewer, (string) ($request['kind'] ?? ''), (int) ($request['id'] ?? 0), (string) ($request['view'] ?? ''));
+        $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')));
+    }
+
+    return array('status' => 'success', 'data' => $data);
 }
 
 /**

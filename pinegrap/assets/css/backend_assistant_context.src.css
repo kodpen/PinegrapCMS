@@ -1,0 +1,237 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The panel Assistant's Context (assets/js/pg_assistant_context.js): the
+ * Context row under the head, the ring beside Send and its popover, the
+ * commands typed with "/" above the writing box, a command's figures as a
+ * small card and New conversation's mark row. Joined to backend.min.css
+ * after backend.src.css (includes/asset_lists/css/backend.txt).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+/* The Context row under the head, opened to its kinds. */
+.pg-assistant-context {
+  flex: none;
+  padding: 6px 12px 0 16px;
+}
+.pg-assistant-context-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  color: var(--pg-fg-2);
+  background: transparent;
+  font-size: var(--pg-text-meta);
+  text-align: left;
+  cursor: pointer;
+}
+.pg-assistant-context-row:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-context-name {
+  color: var(--pg-fg-body);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-context-row .pg-assistant-bar {
+  flex: 1;
+}
+.pg-assistant-context-figure {
+  min-width: 2.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pg-assistant-context-row.is-warning .pg-assistant-context-figure {
+  color: var(--pg-warning-fg-emphasis);
+}
+.pg-assistant-context-open {
+  padding: 4px 0 8px;
+  box-shadow: inset 0 -1px 0 var(--pg-border-color);
+}
+.pg-assistant-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--pg-radius-pill);
+  background: var(--pg-quiet);
+}
+.pg-assistant-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pg-accent);
+}
+.pg-assistant-bar.is-warning > i {
+  background: var(--pg-warning);
+}
+.pg-assistant-bar.is-danger > i {
+  background: var(--pg-danger);
+}
+.pg-assistant-kinds {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  margin: 4px 0 0;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-kinds dt {
+  color: var(--pg-fg-2);
+  font-weight: normal;
+}
+.pg-assistant-kinds dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pg-assistant-shortened {
+  margin: 6px 0 0;
+}
+.pg-assistant-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+/* The ring beside Send, and its popover above it. */
+.pg-assistant-ring-slot {
+  position: relative;
+  display: inline-flex;
+}
+.pg-assistant-ring {
+  --p: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--pg-ring-tone, var(--pg-accent)) calc(var(--p) * 1%), var(--pg-quiet) 0);
+  position: relative;
+  cursor: pointer;
+}
+/* The ring's hole: the writing box's own ground over the middle. */
+.pg-assistant-ring::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--pg-field-bg);
+}
+.pg-assistant-ring.is-warning {
+  --pg-ring-tone: var(--pg-warning);
+}
+.pg-assistant-ring.is-danger {
+  --pg-ring-tone: var(--pg-danger);
+}
+.pg-assistant-ring:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-pop,
+.pg-assistant-commands {
+  z-index: 5;
+  padding: 10px 12px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-lg);
+  background: var(--pg-surface-float);
+  box-shadow: var(--pg-shadow-float);
+}
+.pg-assistant-foot {
+  position: relative;
+}
+.pg-assistant-pop {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 2px);
+  width: min(18rem, calc(100% - 24px));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.pg-assistant-pop:focus {
+  outline: 0;
+}
+.pg-assistant-meter + .pg-assistant-meter {
+  margin-top: 10px;
+}
+.pg-assistant-meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-meter-head span {
+  color: var(--pg-fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.pg-assistant-meter small {
+  display: block;
+  margin-top: 3px;
+}
+.pg-assistant-pop-foot {
+  margin: 10px 0 0;
+}
+/* The commands typed with "/", above the writing box. */
+.pg-assistant-commands {
+  margin-bottom: 6px;
+  padding: 4px;
+}
+.pg-assistant-command {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--pg-radius-sm);
+  font-size: var(--pg-text-meta);
+  cursor: pointer;
+}
+.pg-assistant-command.is-chosen,
+.pg-assistant-command:hover {
+  background: var(--pg-hover);
+}
+.pg-assistant-command code {
+  flex: none;
+  width: 9.5rem;
+  color: var(--pg-fg-body);
+  font-family: var(--pg-font-mono);
+}
+.pg-assistant-command span {
+  color: var(--pg-fg-2);
+}
+.pg-assistant-problem {
+  margin: 6px 4px 0;
+  color: var(--pg-danger-fg-emphasis);
+}
+/* A command's figures as a small card, and New conversation's mark row. */
+.pg-assistant-figures {
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-card);
+  background: var(--pg-surface-1);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-figures > b {
+  display: block;
+  margin-bottom: 6px;
+}
+.pg-assistant-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  color: var(--pg-fg-3);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-mark::before,
+.pg-assistant-mark::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--pg-border-color);
+}

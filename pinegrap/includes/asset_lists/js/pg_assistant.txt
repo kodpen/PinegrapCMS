@@ -5,6 +5,7 @@
 # toggle and its kept open state. The top bar prints it in the head
 # wherever its button is drawn (pg_js_bundle_tags_once()).
 
+assets/js/pg_assistant_context.js
 assets/js/pg_assistant_talk.js
 assets/js/pg_assistant_cards.js
 assets/js/pg_assistant_panel.js
