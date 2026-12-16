@@ -98,7 +98,7 @@
     var call = null;
     var shown = {};
     var answered = {};
-    var ringTone = { ctx: null, timer: null };
+    var ringTone = { ctx: null, timer: null, waking: false };
     var hooks = null;
 
     // The open channel's head: its Join button, shown while a call is on.
@@ -125,6 +125,15 @@
         }
 
         return (channel.members || []).length >= ((channel.kind === 'guest') ? 1 : 2);
+    }
+
+    // Does the head offer Voice call and Video call? Where it carries the
+    // call buttons and the person may write in the conversation: who may
+    // not (a direct message whose other person left the team) joins a call
+    // there but does not start one, as the server holds
+    // (ws_call_party_check()).
+    function startsCalls(channel, view) {
+        return callable(channel, view) && !!view.post;
     }
 
     // Is a channel's call a group's? More than two members, or a guest
@@ -334,6 +343,50 @@
         var still = (rings || []).map(function (ring) { return ring.call_id; });
 
         return Object.keys(seen).map(Number).filter(function (id) { return still.indexOf(id) < 0; });
+    }
+
+    // The Workspace's own sentence for a device that failed to start
+    // (getUserMedia's rejection), never the browser's text: refused, not
+    // found (named by missingDevice()), busy in another program, or failed.
+    function deviceErrorKey(error) {
+        var name = error ? String(error.name || '') : '';
+
+        if ((name === 'NotAllowedError') || (name === 'SecurityError') || (name === 'PermissionDeniedError')) {
+            return 'call_denied';
+        }
+
+        if ((name === 'NotFoundError') || (name === 'OverconstrainedError') || (name === 'DevicesNotFoundError')) {
+            return 'call_no_device';
+        }
+
+        if ((name === 'NotReadableError') || (name === 'AbortError') || (name === 'TrackStartError')) {
+            return 'call_device_busy';
+        }
+
+        return 'call_device_failed';
+    }
+
+    // Which device a call found missing, from the browser's list of them
+    // (enumerateDevices()): the microphone, or a video call's camera; the
+    // general sentence when both are there or the list could not be read.
+    function missingDevice(kind, devices) {
+        if (!devices || (typeof devices.length !== 'number')) {
+            return 'call_no_device';
+        }
+
+        var has = function (what) {
+            return devices.some(function (device) { return device && (device.kind === what); });
+        };
+
+        if (!has('audioinput')) {
+            return 'call_no_microphone';
+        }
+
+        if ((kind === 'video') && !has('videoinput')) {
+            return 'call_no_camera';
+        }
+
+        return 'call_no_device';
     }
 
     // A call's length: m:ss, or h:mm:ss past an hour.
@@ -576,6 +629,44 @@
         }
     }
 
+    // The ring's sound context, resumed: a context made before the
+    // person's first click on the page starts suspended and stays so, so it
+    // is resumed on every ring and, while still suspended, on the page's
+    // next click or key.
+    function ringContext() {
+        var Context = window.AudioContext || window.webkitAudioContext;
+
+        if (!Context) {
+            return null;
+        }
+
+        ringTone.ctx = ringTone.ctx || new Context();
+
+        var ctx = ringTone.ctx;
+
+        if ((ctx.state === 'suspended') && ctx.resume) {
+            ctx.resume().catch(function () {});
+
+            if (!ringTone.waking) {
+                var wake = function () {
+                    document.removeEventListener('pointerdown', wake, true);
+                    document.removeEventListener('keydown', wake, true);
+                    ringTone.waking = false;
+
+                    if (ringTone.ctx && (ringTone.ctx.state === 'suspended')) {
+                        ringTone.ctx.resume().catch(function () {});
+                    }
+                };
+
+                ringTone.waking = true;
+                document.addEventListener('pointerdown', wake, true);
+                document.addEventListener('keydown', wake, true);
+            }
+        }
+
+        return ctx;
+    }
+
     // Two short tones every two seconds while a card rings, when the
     // person's sound switch is on (the mention's switch).
     function ringStart() {
@@ -591,9 +682,7 @@
 
         var beep = function () {
             try {
-                ringTone.ctx = ringTone.ctx || new Context();
-
-                var ctx = ringTone.ctx;
+                var ctx = ringContext();
 
                 [[523, 0], [659, 0.25]].forEach(function (note) {
                     var osc = ctx.createOscillator();
@@ -610,7 +699,7 @@
                     osc.stop(at + 0.25);
                 });
             } catch (error) {
-                // A page not clicked yet may not sound; the card still shows.
+                // A context the browser would not make: the card still shows.
             }
         };
 
@@ -724,7 +813,7 @@
         var starts = [];
         var group = isGroup(channel);
 
-        [['voice', 'bi-telephone', 'call_voice'], ['video', 'bi-camera-video', 'call_video']].forEach(function (one) {
+        (startsCalls(channel, view) ? [['voice', 'bi-telephone', 'call_voice'], ['video', 'bi-camera-video', 'call_video']] : []).forEach(function (one) {
             var node = makeButton('pg-icon-button', '', one[1], t(one[2]));
 
             node.setAttribute('aria-label', t(one[2]));
@@ -873,6 +962,10 @@
 
             mine.id = result.call_id;
             mine.memberId = result.member_id;
+            // The ring's time counts from here: the seconds the browser's
+            // permission prompt took are not the caller's to lose.
+            mine.since = Date.now();
+            mine.aloneSince = mine.since;
             // The member's own servers, the relay's credentials among them.
             mine.ice = result.ice || null;
             mine.readAt = Date.now();
@@ -897,10 +990,27 @@
                 keepAlive(mine.sharing, mine.hand).forEach(function (kind) { send(0, kind, ''); });
             }, PING_EVERY);
         }).catch(function (error) {
-            var denied = error && (error.name === 'NotAllowedError' || error.name === 'NotFoundError' || error.name === 'SecurityError');
-
             finish(mine, false);
-            h().toast(denied ? t('call_denied') : ((error && error.message) || t('call_ended')), 'danger');
+
+            // The server's refusal is already in the Workspace's words; a
+            // request lost on the network is fetch's TypeError.
+            if (mine.stream) {
+                h().toast((error && (error.name !== 'TypeError') && error.message) ? error.message : t(error && (error.name === 'TypeError') ? 'call_lost' : 'call_ended'), 'danger');
+                return;
+            }
+
+            var key = deviceErrorKey(error);
+
+            if ((key !== 'call_no_device') || !navigator.mediaDevices.enumerateDevices) {
+                h().toast(t(key), 'danger');
+                return;
+            }
+
+            navigator.mediaDevices.enumerateDevices().then(function (devices) {
+                h().toast(t(missingDevice(kind, devices)), 'danger');
+            }, function () {
+                h().toast(t(key), 'danger');
+            });
         });
     }
 
@@ -2527,6 +2637,9 @@
         // The pure parts, for the tests.
         callable: callable,
         isGroup: isGroup,
+        startsCalls: startsCalls,
+        deviceErrorKey: deviceErrorKey,
+        missingDevice: missingDevice,
         joinState: joinState,
         restartDue: restartDue,
         placeOutcome: placeOutcome,

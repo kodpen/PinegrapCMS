@@ -255,6 +255,12 @@ function ws_call_party_check($party, $channel, $start)
         return lang('Only the members of the channel take part in its calls.');
     }
 
+    // A member who may not write in the conversation (a direct message
+    // whose other person left the team) joins a call there, never starts one.
+    if ($start && empty($party['may_post'])) {
+        return lang('Only those who may write in this conversation start a call in it.');
+    }
+
     return '';
 }
 
@@ -699,18 +705,22 @@ function ws_call_member_names($members)
 }
 
 /**
- * A person as a party of a call in a channel.
+ * A person as a party of a call in a channel. Whether they may write there
+ * is asked only for a start: who may not write joins a call but does not
+ * start one, and the one-second reads of a call stay as cheap as before.
  *
- * @param array $viewer
- * @param array $channel
- * @return array
+ * @param array      $viewer
+ * @param array|null $channel
+ * @param bool       $start   the party is starting a call
+ * @return array kind, id, member, may_post
  */
-function ws_call_party_person($viewer, $channel)
+function ws_call_party_person($viewer, $channel, $start = false)
 {
     return array(
-        'kind'   => 'user',
-        'id'     => (int) $viewer['id'],
-        'member' => is_array($channel) && (bool) ws_channel_membership((int) $channel['id'], (int) $viewer['id']),
+        'kind'     => 'user',
+        'id'       => (int) $viewer['id'],
+        'member'   => is_array($channel) && (bool) ws_channel_membership((int) $channel['id'], (int) $viewer['id']),
+        'may_post' => $start && is_array($channel) && ws_can_post_channel($viewer, $channel),
     );
 }
 
@@ -1366,14 +1376,15 @@ function ws_call_channel_people($channel_id)
 /**
  * The calls ringing a person now, in any channel of theirs: the part of the
  * channel screen's look (ws_sync) that rings them where a mention would.
- * null while no call is live on the site, so an idle look asks nothing.
+ * null while no call is live on the site, so an idle look asks nothing, and
+ * while calls are turned off, so a ring shown before the switch goes.
  *
  * @param array $viewer
  * @return array[]|null call_id, channel_id, kind, caller_id, caller
  */
 function ws_call_rings_for($viewer)
 {
-    if (!ws_calls_live_somewhere() || !ws_calls_ready()) {
+    if (!ws_calls_live_somewhere() || !ws_calls_ready() || !ws_calls_on()) {
         return null;
     }
 
@@ -1467,6 +1478,11 @@ function ws_call_js_strings()
         'call_lost'       => lang('The connection was lost.'),
         'call_busy'       => lang('You are already in a call.'),
         'call_denied'     => lang('Microphone or camera permission was denied.'),
+        'call_no_device'  => lang('The microphone or camera was not found.'),
+        'call_no_microphone' => lang('No microphone was found.'),
+        'call_no_camera'  => lang('No camera was found.'),
+        'call_device_busy' => lang('The microphone or camera is in use by another program.'),
+        'call_device_failed' => lang('The microphone or camera could not be started.'),
         'call_unsupported' => lang('Calls are not supported in this browser.'),
         'call_join'       => lang('Join the call'),
         'call_join_count' => ws_js_template('Join the call ({var:1}/{var:2})', 2),

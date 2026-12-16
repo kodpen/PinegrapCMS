@@ -11,6 +11,7 @@ description: Workspace calls on the server (CL1, #10499, step 11.0.243): tables,
 
 ## Who may take part?
 - A person with a membership row in the channel: reading a public channel is not enough. A direct conversation is a private channel of its two people.
+- A member who may not write there (a direct message whose other person left the team) joins, never starts (`calls-start-ring-devices.md`).
 - A guest only in its own room (`ws_guests.channel_id`), joining, never starting; a guest a channel was shared with to read only does not join.
 - No call in an archived channel, a mailbox room or a discussion. Four people at most (`WS_CALL_MAX_MEMBERS`): the fifth gets "This call is full."
 - Ending for everyone: the starter or whoever `ws_can_manage_channel()`; others leave. The last one out ends the call.

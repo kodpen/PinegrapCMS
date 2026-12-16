@@ -6548,7 +6548,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
-            $party = ws_call_party_person($viewer, $channel);
+            $party = ws_call_party_person($viewer, $channel, $action === 'ws_call_start');
             $result = ($action === 'ws_call_start')
                 ? ws_call_start($party, $channel, (string) ($request['kind'] ?? ''))
                 : ws_call_join($party, $channel, (int) ($request['call_id'] ?? 0), !empty($request['again']));
