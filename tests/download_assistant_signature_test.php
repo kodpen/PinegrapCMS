@@ -4,8 +4,10 @@
  *
  * Tests of the download assistant's signature check (download_assistant.php
  * at the root): its copy of the release keys, the manifest it reads, the
- * verdict from what was fetched, the package against the signed entry, and,
- * read as text, the order of the checks around the download.
+ * verdict from what was fetched, the two-line signature file against a key
+ * pair (a P-384 pair made here and NIST's SLH-DSA vector), the package
+ * against the signed entry, and, read as text, the order of the checks
+ * around the download.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -54,29 +56,6 @@ function download_assistant_signature_test_manifest(array $change = array())
 	}
 
 	return $manifest;
-}
-
-/**
- * A throwaway P-256 pair: array(private key, public PEM), or null without
- * OpenSSL.
- *
- * @return array|null
- */
-function download_assistant_signature_test_pair()
-{
-	if (!function_exists('openssl_sign') || !defined('OPENSSL_KEYTYPE_EC')) {
-		return null;
-	}
-
-	$made = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1'));
-
-	if (!is_array($made)) {
-		return null;
-	}
-
-	$details = openssl_pkey_get_details($made['key']);
-
-	return array($made['key'], $details['key']);
 }
 
 /**
@@ -173,52 +152,113 @@ function test_download_assistant_signature_verdict()
 	}
 
 	$no_openssl = da_signature_verdict($f(200, '{}'), $f(200, 'AAAA'), 'full', '', array(), false);
-	pg_assert_same('openssl', $no_openssl['reason'], 'published but no OpenSSL: refused, never unsigned');
+	pg_assert_same('signature', $no_openssl['reason'], 'published, no OpenSSL and nothing verifies: refused, never unsigned');
+}
 
-	$pair = download_assistant_signature_test_pair();
+// The signed manifest once both signatures verified: the entry of the kind
+// asked, a manifest the software would not read, an older version.
+function test_download_assistant_signed_manifest_verdict()
+{
+	download_assistant_signature_test_load();
 
-	if ($pair === null) {
+	$manifest = json_encode(download_assistant_signature_test_manifest());
+
+	$passed = da_signed_manifest_verdict($manifest, 'full', '');
+	pg_assert_same('verified', $passed['verdict'], 'verified');
+	pg_assert_same(array('size' => 3400, 'sha256' => str_repeat('b', 64)), $passed['entry'], 'the full entry for an install');
+
+	$update = da_signed_manifest_verdict($manifest, 'update', '2026.11.0');
+	pg_assert_same('verified', $update['verdict'], 'an update from an older version');
+	pg_assert_same(1200, $update['entry']['size'], 'the update entry for an update');
+
+	$same = da_signed_manifest_verdict($manifest, 'update', '2026.12.0');
+	pg_assert_same('verified', $same['verdict'], 'the same version is not older');
+
+	$older = da_signed_manifest_verdict($manifest, 'update', '2026.12.1');
+	pg_assert_same('older', $older['reason'], 'an update older than the installed version');
+
+	$unread = da_signed_manifest_verdict(json_encode(download_assistant_signature_test_manifest(array('schema' => 2))), 'full', '');
+	pg_assert_same('manifest', $unread['reason'], 'signed but not a manifest the software reads');
+}
+
+/**
+ * NIST's valid SLH-DSA-SHA2-192s vector with an empty context: its message
+ * stands for the manifest bytes, its key as the PEM OpenSSL writes.
+ *
+ * @return array message, signature (raw), pem
+ */
+function download_assistant_signature_test_slh_vector()
+{
+	$file = json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/slh_dsa/sha2_192s_sigver.json'), true);
+
+	foreach ($file['tests'] as $test) {
+		if ($test['testPassed'] && ($test['context'] === '')) {
+			$der = "\x30\x40\x30\x0b\x06\x09\x60\x86\x48\x01\x65\x03\x04\x03\x16\x03\x31\x00" . hex2bin($test['pk']);
+
+			return array(
+				'message'   => hex2bin($test['message']),
+				'signature' => hex2bin($test['signature']),
+				'pem'       => "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n",
+			);
+		}
+	}
+
+	return null;
+}
+
+// The two-line signature file against key pairs: with OpenSSL both lines
+// must verify under one pair, without it the second alone. The vector's
+// message is no manifest, so a file that verifies stops at 'manifest'.
+function test_download_assistant_signature_pair()
+{
+	download_assistant_signature_test_load();
+
+	$f = 'download_assistant_signature_test_fetched';
+	$vector = download_assistant_signature_test_slh_vector();
+	$message = $vector['message'];
+	$slh_line = base64_encode($vector['signature']);
+	$broken = $vector['signature'];
+	$broken[100] = chr(ord($broken[100]) ^ 0x01);
+	$empty = "-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----\n";
+
+	// Without OpenSSL: the second line alone.
+	$keys = array('test-a' => array('ecdsa' => $empty, 'slh_dsa' => $vector['pem']));
+
+	pg_assert_same('manifest', da_signature_verdict($f(200, $message), $f(200, "AAAA\n" . $slh_line . "\n"), 'full', '', $keys, false)['reason'], 'no OpenSSL: the second line verifies');
+	pg_assert_same('signature', da_signature_verdict($f(200, $message), $f(200, "AAAA\n" . base64_encode($broken) . "\n"), 'full', '', $keys, false)['reason'], 'no OpenSSL: the second line changed');
+	pg_assert_same('signature', da_signature_verdict($f(200, $message), $f(200, $slh_line), 'full', '', $keys, false)['reason'], 'no OpenSSL: one line');
+	pg_assert_same('signature', da_signature_verdict($f(200, $message . ' '), $f(200, "AAAA\n" . $slh_line . "\n"), 'full', '', $keys, false)['reason'], 'no OpenSSL: other bytes');
+
+	if (!function_exists('openssl_sign') || !defined('OPENSSL_KEYTYPE_EC')) {
 		pg_assert_true(true, 'OpenSSL is not available here');
 		return;
 	}
 
-	list($private, $public) = $pair;
-	$other = download_assistant_signature_test_pair();
-	$keys = array('test-other' => $other[1], 'test-a' => $public);
+	$made = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1'));
+	openssl_sign($message, $signature, $made['key'], OPENSSL_ALGO_SHA384);
+	$ecdsa_line = base64_encode($signature);
+	$pair = array('ecdsa' => openssl_pkey_get_details($made['key'])['key'], 'slh_dsa' => $vector['pem']);
+	$other = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1'));
+	$other_pair = array('ecdsa' => openssl_pkey_get_details($other['key'])['key'], 'slh_dsa' => $vector['pem']);
+	$file = $ecdsa_line . "\r\n" . $slh_line . "\r\n";
 
-	$sign = function ($bytes) use ($private) {
-		openssl_sign($bytes, $signature, $private, OPENSSL_ALGO_SHA256);
-		return chunk_split(base64_encode($signature), 20, "\r\n") . "  \n";
-	};
+	pg_assert_same('manifest', da_signature_verdict($f(200, $message), $f(200, $file), 'full', '', array('test-other' => $other_pair, 'test-a' => $pair), true)['reason'], 'both lines verify under one of the pairs');
+	pg_assert_same('signature', da_signature_verdict($f(200, $message), $f(200, $file), 'full', '', array('test-other' => $other_pair), true)['reason'], 'the first line under another key');
+	pg_assert_same('signature', da_signature_verdict($f(200, $message), $f(200, $ecdsa_line . "\n" . base64_encode($broken)), 'full', '', array('test-a' => $pair), true)['reason'], 'the second line changed');
+	pg_assert_same('signature', da_signature_verdict($f(200, $message), $f(200, "AAAA\n" . $slh_line), 'full', '', array('test-a' => $pair), true)['reason'], 'with OpenSSL the first line is never skipped');
+	pg_assert_same('signature', da_signature_verdict($f(200, $message), $f(200, $ecdsa_line), 'full', '', array('test-a' => $pair), true)['reason'], 'the first line alone');
+	pg_assert_same('openssl', da_signature_verdict($f(200, $message), $f(200, $file), 'full', '', array('test-a' => $pair), true, array('prime256v1'))['reason'], 'an OpenSSL without P-384');
 
-	$manifest = json_encode(download_assistant_signature_test_manifest());
+	// The assistant's pair check answers as the software's does.
+	$files = array($file, $ecdsa_line . "\n" . base64_encode($broken), $slh_line . "\n" . $ecdsa_line, $ecdsa_line, '');
 
-	$passed = da_signature_verdict($f(200, $manifest), $f(200, $sign($manifest)), 'full', '', $keys);
-	pg_assert_same('verified', $passed['verdict'], 'signed by one of the keys: verified');
-	pg_assert_same(array('size' => 3400, 'sha256' => str_repeat('b', 64)), $passed['entry'], 'the full entry for an install');
+	foreach ($files as $index => $text) {
+		foreach (array(true, false) as $openssl) {
+			pg_assert_same(pg_vendor_update_verify_pair($message, $text, $pair, $openssl), da_signature_verify_pair($message, $text, $pair, $openssl), 'file ' . $index . ($openssl ? ' with' : ' without') . ' OpenSSL: the same answer');
+		}
+	}
 
-	$update = da_signature_verdict($f(200, $manifest), $f(200, $sign($manifest)), 'update', '2026.11.0', $keys);
-	pg_assert_same('verified', $update['verdict'], 'an update from an older version');
-	pg_assert_same(1200, $update['entry']['size'], 'the update entry for an update');
-
-	$same = da_signature_verdict($f(200, $manifest), $f(200, $sign($manifest)), 'update', '2026.12.0', $keys);
-	pg_assert_same('verified', $same['verdict'], 'the same version is not older');
-
-	$older = da_signature_verdict($f(200, $manifest), $f(200, $sign($manifest)), 'update', '2026.12.1', $keys);
-	pg_assert_same('older', $older['reason'], 'an update older than the installed version');
-
-	$wrong = da_signature_verdict($f(200, $manifest . ' '), $f(200, $sign($manifest)), 'full', '', $keys);
-	pg_assert_same('signature', $wrong['reason'], 'other bytes: the signature fails');
-
-	$other_key = da_signature_verdict($f(200, $manifest), $f(200, $sign($manifest)), 'full', '', array('test-other' => $other[1]));
-	pg_assert_same('signature', $other_key['reason'], 'not one of the keys');
-
-	$garbled = da_signature_verdict($f(200, $manifest), $f(200, 'not*base64'), 'full', '', $keys);
-	pg_assert_same('signature', $garbled['reason'], 'not base64');
-
-	$unread = json_encode(download_assistant_signature_test_manifest(array('schema' => 2)));
-	$bad_manifest = da_signature_verdict($f(200, $unread), $f(200, $sign($unread)), 'full', '', $keys);
-	pg_assert_same('manifest', $bad_manifest['reason'], 'signed but not a manifest the software reads');
+	pg_assert_same(pg_vendor_update_signature_lines(" a b\r\n\n\tc\n"), da_signature_lines(" a b\r\n\n\tc\n"), 'the same lines');
 }
 
 // The package on disk against the signed entry: size, then SHA-256.
@@ -256,7 +296,7 @@ function test_download_assistant_signature_messages()
 
 	pg_assert_same(8, count($texts), 'one text per reason');
 	pg_assert_contains('2026.12.0', da_signature_message('older', '2026.12.0', '2026.12.1'), 'the older text names the version');
-	pg_assert_contains('openssl', da_signature_message('openssl', '', ''), 'the extension is named');
+	pg_assert_contains('OpenSSL', da_signature_message('openssl', '', ''), 'OpenSSL is named');
 }
 
 // The signature is asked before the package is downloaded, the package is
@@ -276,7 +316,7 @@ function test_download_assistant_signature_order_and_screen()
 	pg_assert_true($verdict !== false && $verdict < $download, 'the signature before the download');
 	pg_assert_true($package !== false && $download < $package && $package < $open, 'the package against the entry before it is opened');
 	pg_assert_contains("da_fetch_small('https://kodpen.com/manifest.json', 65536)", $source, 'manifest capped at 64 KB');
-	pg_assert_contains("da_fetch_small('https://kodpen.com/manifest.json.sig', 4096)", $source, 'signature capped at 4 KB');
+	pg_assert_contains("da_fetch_small('https://kodpen.com/manifest.json.sig', 32768)", $source, 'signature capped at 32 KB');
 	pg_assert_contains('if ((int) curl_getinfo($handle, CURLINFO_HTTP_CODE) !== 200) {', $source, 'a 404 page is not read against the cap');
 
 	foreach (array('fresh', 'update') as $state) {
@@ -291,8 +331,8 @@ function test_download_assistant_signature_order_and_screen()
 }
 
 // The assistant's verifier follows the key's curve as the software's does:
-// a P-384 release verifies with SHA-384; on a server whose OpenSSL lacks the
-// curve the package is refused for OpenSSL, never as a forged signature.
+// a P-384 signature verifies with SHA-384 only; a curve this OpenSSL lacks
+// is unverifiable.
 function test_download_assistant_signature_digest_follows_the_curve()
 {
 	download_assistant_signature_test_load();
@@ -302,7 +342,6 @@ function test_download_assistant_signature_digest_follows_the_curve()
 		return;
 	}
 
-	$f = 'download_assistant_signature_test_fetched';
 	$made = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1'));
 	$public = openssl_pkey_get_details($made['key'])['key'];
 	$manifest = json_encode(download_assistant_signature_test_manifest());
@@ -314,14 +353,4 @@ function test_download_assistant_signature_digest_follows_the_curve()
 	pg_assert_same(1, da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA384), $public), 'P-384 with SHA-384 verifies');
 	pg_assert_same(0, da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA256), $public), 'P-384 with SHA-256 does not');
 	pg_assert_same('unverifiable', da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA384), $public, array('prime256v1')), 'an OpenSSL without P-384');
-
-	$keys = array('test-384' => $public);
-	$passed = da_signature_verdict($f(200, $manifest), $f(200, $sign(OPENSSL_ALGO_SHA384)), 'full', '', $keys);
-	pg_assert_same('verified', $passed['verdict'], 'a P-384 release is verified');
-
-	$lacking = da_signature_verdict($f(200, $manifest), $f(200, $sign(OPENSSL_ALGO_SHA384)), 'full', '', $keys, true, array('prime256v1'));
-	pg_assert_same('openssl', $lacking['reason'], 'the curve missing: refused for OpenSSL');
-
-	$wrong = da_signature_verdict($f(200, $manifest), $f(200, $sign(OPENSSL_ALGO_SHA256)), 'full', '', $keys);
-	pg_assert_same('signature', $wrong['reason'], 'the other digest: a signature that does not verify');
 }
