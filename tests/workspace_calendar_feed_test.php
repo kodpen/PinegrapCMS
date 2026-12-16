@@ -215,3 +215,26 @@ function test_workspace_calendar_feed_holder_disabled_refused()
 	pg_assert_same('refused', ws_calendar_feed_holder_state(array('id' => 5), false, false), 'out of the team');
 	pg_assert_same('open', ws_calendar_feed_holder_state(array('id' => 5), false, true), 'enabled member');
 }
+
+// The plan items are read for the person alone, so the read's limit is spent on their own items, not the site's.
+function test_workspace_calendar_feed_plan_where_reads_the_person()
+{
+	$where = ws_calendar_feed_plan_where(12, array(3, 5), 1790000000, 1830000000, true, true);
+
+	pg_assert_contains("skipped = 0", $where, 'a day left out is no day');
+	pg_assert_contains("(yearly = 0 AND starts_at <= '1830000000' AND ends_at >= '1790000000')", $where, 'the window');
+	pg_assert_contains("(yearly = 1 AND starts_at <= '1830000000')", $where, 'a yearly item however long ago it began');
+	pg_assert_contains("scope = 'company'", $where, 'the company\'s');
+	pg_assert_contains("(scope = 'department' AND department_id IN (3,5))", $where, 'the person\'s departments');
+	pg_assert_contains("(scope = 'people' AND id IN (SELECT event_id FROM ws_event_people WHERE user_id = '12'))", $where, 'the person\'s own');
+	pg_assert_false(strpos($where, 'kind') !== false, 'both kinds');
+
+	$alone = ws_calendar_feed_plan_where(12, array(), 1790000000, 1830000000, true, true);
+
+	pg_assert_false(strpos($alone, "scope = 'department'") !== false, 'no department to read');
+	pg_assert_contains("scope = 'company'", $alone, 'the company\'s still');
+
+	pg_assert_contains("kind = 'holiday'", ws_calendar_feed_plan_where(12, array(), 1, 2, false, true), 'days off only');
+	pg_assert_contains("kind <> 'holiday'", ws_calendar_feed_plan_where(12, array(), 1, 2, true, false), 'plan only');
+	pg_assert_same('', ws_calendar_feed_plan_where(12, array(), 1, 2, false, false), 'neither');
+}
