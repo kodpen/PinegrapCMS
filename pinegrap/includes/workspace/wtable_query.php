@@ -410,11 +410,19 @@ function ws_wtable_query_total_text($column, $value)
  * @param bool   $totals_all the totals are over every row kept
  * @param array  $row_choices column id => ws_wtable_link_choices(), the rows
  *                            a row link column is compared with
+ * @param array  $keep      name => value the view's address keeps beside the
+ *                          query (the calendar's view, column and month)
  * @return string HTML
  */
-function ws_wtable_screen_query_bar($self_url, $table_id, $columns, $screen, $team, $totals_all, $row_choices = array())
+function ws_wtable_screen_query_bar($self_url, $table_id, $columns, $screen, $team, $totals_all, $row_choices = array(), $keep = array())
 {
-    $table_url = $self_url . '?id=' . (int) $table_id;
+    $table_url = $self_url . '?id=' . (int) $table_id . (empty($keep) ? '' : '&' . http_build_query($keep));
+    $kept_fields = '';
+
+    foreach ((array) $keep as $key => $value) {
+        $kept_fields .= '<input type="hidden" name="' . h((string) $key) . '" value="' . h((string) $value) . '">';
+    }
+
     $typed = array_values((array) $screen['typed']);
     $screen['typed'] = $typed;
     $lines = $typed;
@@ -534,7 +542,7 @@ function ws_wtable_screen_query_bar($self_url, $table_id, $columns, $screen, $te
     // join, the order; Clear at the left of the foot, Close and Apply at the
     // right. A refused query is told under the bar, not here.
     return '<form method="get" action="' . h($self_url) . '#ws-wt-rows" class="ws-wt-query" id="ws-wt-query" role="search" aria-label="' . h(lang('Filter and sort rows')) . '">
-        <input type="hidden" name="id" value="' . (int) $table_id . '">' . ($totals_all ? '<input type="hidden" name="totals" value="all">' : '') . '
+        <input type="hidden" name="id" value="' . (int) $table_id . '">' . $kept_fields . ($totals_all ? '<input type="hidden" name="totals" value="all">' : '') . '
         <div class="ws-bar-box-body">
             <span class="pg-field-label mb-0">' . h(lang('Which rows')) . '</span>
             ' . $out . '

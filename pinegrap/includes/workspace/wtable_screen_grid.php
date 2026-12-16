@@ -356,7 +356,8 @@ function ws_wtable_grid_script_config($url, $table_id, $token, $columns, $types 
  * after ?id=N: the conditions, the sort and the totals switch read again as
  * the screen reads them (ws_wtable_query_from_get()), then the page, an
  * offset (from) while a query is on, else the position the page starts
- * after (after, after_id). Anything else the post carried is dropped. Pure.
+ * after (after, after_id); on the calendar view its date column and month
+ * instead of the page. Anything else the post carried is dropped. Pure.
  *
  * @param mixed $raw the page's query as the form sent it (wt_back)
  * @return string '' or '&…', ready to follow ?id=N
@@ -381,6 +382,13 @@ function ws_wtable_grid_back_qs($raw)
     $number = function ($key) use ($get) {
         return (is_string($get[$key] ?? null) && ctype_digit($get[$key])) ? (int) $get[$key] : 0;
     };
+
+    // The calendar view shows every row of its month: no page, but its date
+    // column and month.
+    if (($get['view'] ?? '') === 'calendar') {
+        return $qs . '&view=calendar' . (($number('by') > 0) ? '&by=' . $number('by') : '')
+            . ((is_string($get['month'] ?? null) && preg_match('/^\d{4}-\d{2}$/', $get['month'])) ? '&month=' . $get['month'] : '');
+    }
 
     if ($active) {
         return $qs . (($number('from') > 0) ? '&from=' . $number('from') : '');
