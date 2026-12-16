@@ -9,10 +9,10 @@ description: Pinegrap AI drafts a flow (propose_flow, read_flow; D8a #2605): cat
 ## What is its schema?
 - Built from the catalogue (pure): `kind` an enum of the kinds, `on` an enum of every outcome plus `always`, the description one line per kind (`ws_flow_ai_catalogue_text()`: starts, outcomes, values, filled texts, settings with type or words). No invented kind or setting: `ws_flow_ai_node()` refuses a kind or a settings key the catalogue does not list.
 - `ws_flow_ai_catalogue()` adds hints (a start box's subject, a condition's rule, which box asks): `workspace-flow-ai-hints.md`.
-- New flow: name, boxes (id, kind, label, settings), arrows (from, to, on). Existing flow: flow_id and changes, never the whole graph (refused).
+- New flow: name, boxes, arrows, variables (`workspace-flows-api-audit.md`). Existing flow: flow_id and changes, never the whole graph (refused).
 
 ## How is a patch made?
-- `ws_flow_patch_apply($graph, $ops, $keys)` (pure): add, connect, remove (a box with its arrows, or an arrow), set (label, settings merged); at most 40; errors say `changes[i]`. Returns the ops as read (a removed box keeps its name for the card) and `touched`; the same ops on the same graph give the same graph.
+- `ws_flow_patch_apply($graph, $ops, $keys)` (pure): add, connect (`back`: a return arrow), remove (a box or an arrow), set (label, settings merged), declare; at most 40; errors say `changes[i]`. Returns the ops as read (a removed box keeps its name) and `touched`; same ops, same graph give the same graph.
 
 ## Where do boxes go?
 - `ws_flow_auto_layout($graph, $placed)` (pure): never the model's places. Columns by the longest way in, 288 apart, rows 128 apart from 96; an added box a column after the one it follows, a row lower while the spot is taken; placed boxes stay.
