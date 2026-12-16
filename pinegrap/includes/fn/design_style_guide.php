@@ -102,10 +102,18 @@ function pg_style_guide_contrast_pairs($model)
             $fg = _pg_theme_rgb($colours[$p[0]][$mode]);
             $bg = _pg_theme_rgb($colours[$p[1]][$mode]);
             if (!$fg || !$bg) continue;
-            $ratio = round(_pg_theme_contrast($fg, $bg), 2);
+            // The verdict is taken on the measured ratio, as WCAG asks; the
+            // shown ratio is rounded to two places, but never up onto a
+            // threshold the pair misses: 4.4987 reads 4.49, not a 4.50 that
+            // fails.
+            $raw = _pg_theme_contrast($fg, $bg);
+            $ratio = round($raw, 2);
+            foreach (array(4.5, 3) as $limit) {
+                if ($raw < $limit && $ratio >= $limit) $ratio = $limit - 0.01;
+            }
             $rows[] = array(
                 'text' => $p[0], 'surface' => $p[1], 'mode' => $mode, 'ratio' => $ratio,
-                'ok' => $ratio >= 4.5, 'large_ok' => $ratio >= 3, 'custom' => $colours[$p[0]]['custom'],
+                'ok' => $raw >= 4.5, 'large_ok' => $raw >= 3, 'custom' => $colours[$p[0]]['custom'],
             );
         }
     }

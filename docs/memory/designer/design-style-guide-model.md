@@ -24,4 +24,5 @@ module: design_style_guide
 
 ## Which contrast pairs are measured?
 - Light then dark: every colour but the surface as text on the surface (own colours included, marked `custom`), and the surface as a button label on brand and accent.
-- Each pair: `ratio` (two places, `_pg_theme_contrast()`), `ok` at 4.5:1 (body text), `large_ok` at 3:1 (large text). Bootstrap's white on `#0d6efd` measures exactly 4.5.
+- Each pair: `ratio` (`_pg_theme_contrast()` to two places, never rounded up onto 4.5 or 3 when the pair misses it), `ok` at 4.5:1 (body text), `large_ok` at 3:1 (large text), both taken on the measured ratio. Bootstrap's white on `#0d6efd` measures 4.5008 and passes.
+- Why: a ratio of 4.4987 (`#018580` on white) was rounded to 4.50 and shown as a pass, while WCAG fails it; it now reads 4.49 and "Large text only".
