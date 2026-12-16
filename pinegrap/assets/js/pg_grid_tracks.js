@@ -150,8 +150,10 @@
                 if (!sizes.length || sizes.length > MAX || !sizes.every(Boolean)) return null;
                 return sizes.join(' ');
             case 'fit':
+                // A zero width in any unit is refused: the browser would
+                // count the track as 1px and fit hundreds of columns.
                 var min = length(spec.min);
-                if (axis !== 'columns' || !min || min === '0') return null;
+                if (axis !== 'columns' || !min || parseFloat(min) === 0) return null;
                 return 'repeat(auto-fit, minmax(min(' + min + ', 100%), 1fr))';
             case 'typed':
                 var t = String(spec.value == null ? '' : spec.value).replace(/\s+/g, ' ').trim();
