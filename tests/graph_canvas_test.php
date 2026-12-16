@@ -229,6 +229,62 @@ JS
 	pg_assert_same(array(16, 32, 3, 'task_2', 'M0 0 C48 0 -38 20 10 20'), $result['helpers'], 'the geometry helpers');
 }
 
+// While a pan, a zoom or a pinch runs the viewport carries pgc-moving and
+// --pgc-zoom keeps its value: a new zoom restyles everything sized by it,
+// so it is written once, when the gesture ends (the wheel 150 ms after its
+// last turn, a pinch or a drag with its pointer). A zoom by key or by Fit
+// is no gesture and writes it at once; an unchanged zoom is not written.
+function test_graph_canvas_zoom_written_when_the_move_ends()
+{
+	$result = graph_canvas_test_node(<<<'JS'
+var out = {};
+var writes = [];
+ui.viewport.style.setProperty = function (name, value) { writes.push(name + '=' + value); ui.viewport.style[name] = value; };
+ui.viewport.classes = {};
+ui.viewport.classList = { add: function (name) { ui.viewport.classes[name] = true; }, remove: function (name) { delete ui.viewport.classes[name]; } };
+state.view = { x: 0, y: 0, k: 1 };
+view.apply();
+view.apply();
+out.still = [writes.slice(), view.moving()];
+writes = [];
+view.wheel({ preventDefault: function () {}, deltaX: 0, deltaY: -100, ctrlKey: true, metaKey: false, clientX: 500, clientY: 350 });
+view.wheel({ preventDefault: function () {}, deltaX: 0, deltaY: -100, ctrlKey: true, metaKey: false, clientX: 500, clientY: 350 });
+out.during = [writes.slice(), view.moving(), !!ui.viewport.classes['pgc-moving'], ui.zoomLabel.textContent];
+setTimeout(function () {
+    out.after = [writes.slice(), view.moving(), !!ui.viewport.classes['pgc-moving']];
+    writes = [];
+    view.zoomBy(1.2);
+    out.key = [writes.slice(), view.moving()];
+    writes = [];
+    var pinch = view.pinchStart([{ x: 200, y: 150 }, { x: 300, y: 150 }]);
+    view.pinchMove(pinch, [{ x: 150, y: 150 }, { x: 350, y: 150 }]);
+    out.pinch = [writes.slice(), view.moving()];
+    view.end();
+    out.pinchEnd = [writes.slice(), view.moving(), !!ui.viewport.classes['pgc-moving']];
+    writes = [];
+    view.begin();
+    state.view.x += 30;
+    view.apply();
+    view.end();
+    out.pan = [writes.slice(), view.moving()];
+    console.log(JSON.stringify(out));
+}, 220);
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('--pgc-zoom=1'), false), $result['still'], 'written once while the zoom stays the same');
+	pg_assert_same(array(array(), true, true, '149%'), $result['during'], 'a wheel zoom moves the layer and the label, not --pgc-zoom');
+	pg_assert_same(array(array('--pgc-zoom=1.4918246976412703'), false, false), $result['after'], 'the wheel at rest: written once');
+	pg_assert_same(array(array('--pgc-zoom=1.7901896371695243'), false), $result['key'], 'a zoom by key is written at once');
+	pg_assert_same(array(array(), true), $result['pinch'], 'a pinch writes nothing while it runs');
+	pg_assert_same(array(array('--pgc-zoom=2'), false, false), $result['pinchEnd'], 'and its zoom when it ends');
+	pg_assert_same(array(array(), false), $result['pan'], 'a pan leaves the zoom as it is');
+}
+
 // zoomTo(): one box whole in the middle of the viewport (800 x 600 here),
 // 48 px clear of its edges, its size from the host, the zoom within the
 // host's bounds; a box taller than the viewport at the smallest zoom shows
@@ -333,9 +389,9 @@ out.panning = !!ui.viewport.classes['is-panning'];
 pointer('pointermove', 1, 202, 201);
 out.small = [state.view.x, state.view.y];
 pointer('pointermove', 1, 230, 210);
-out.pan = [state.view.x, state.view.y];
+out.pan = [state.view.x, state.view.y, canvas.view.moving()];
 pointer('pointerup', 1, 230, 210);
-out.panEnd = [!!ui.viewport.classes['is-panning'], canvas.dragging()];
+out.panEnd = [!!ui.viewport.classes['is-panning'], canvas.dragging(), canvas.view.moving()];
 pointer('pointerdown', 2, 300, 300, 'box');
 pointer('pointermove', 2, 310, 300, 'box');
 pointer('pointerup', 2, 310, 300, 'box');
@@ -346,8 +402,9 @@ pointer('pointerdown', 4, 300, 300, 'link');
 pointer('pointerdown', 5, 300, 300, 'box');
 pointer('pointerdown', 6, 400, 300);
 pointer('pointermove', 6, 450, 300);
-out.pinch = [canvas.dragging(), state.view.k];
+out.pinch = [canvas.dragging(), state.view.k, canvas.view.moving()];
 pointer('pointerup', 6, 450, 300);
+out.pinchEnd = canvas.view.moving();
 pointer('pointerup', 5, 300, 300);
 state.view = { x: 0, y: 0, k: 1 };
 out.keys = [key('Delete'), key('ArrowRight'), state.view.x, key('+'), state.view.k, key('x'), key('ArrowLeft', 'link')];
@@ -372,11 +429,12 @@ JS
 
 	pg_assert_true($result['panning'], 'the empty canvas pans');
 	pg_assert_same(array(0, 0), $result['small'], 'nothing moves within 4 px');
-	pg_assert_same(array(30, 10), $result['pan'], 'the view follows the pointer');
-	pg_assert_same(array(false, null), $result['panEnd'], 'the pan ends with its pointer');
+	pg_assert_same(array(30, 10, true), $result['pan'], 'the view follows the pointer, a move running');
+	pg_assert_same(array(false, null, false), $result['panEnd'], 'the pan and its move end with its pointer');
 	pg_assert_same(array(30, null), $result['box'], 'the adapter\'s drag moves no view');
 	pg_assert_same(null, $result['taken'], 'a press the adapter took is no drag');
-	pg_assert_same(array(null, 1.5), $result['pinch'], 'a second finger cancels the drag and pinches');
+	pg_assert_same(array(null, 1.5, true), $result['pinch'], 'a second finger cancels the drag and pinches');
+	pg_assert_false($result['pinchEnd'], 'the pinch\'s move ends when a finger lifts');
 	pg_assert_same(array(true, true, -32, true, 1.2, false, false), $result['keys'], 'the adapter\'s key, then arrows pan, + zooms; other keys and a link\'s keys are left');
 	pg_assert_same(array(true, false), array($result['space'], $result['spaceUp']), 'Space held on the canvas');
 	pg_assert_same(array(

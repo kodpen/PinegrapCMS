@@ -9391,8 +9391,10 @@ a.sd-publish-main .bi { color: #fff; }
 .sd-proto-sk-link { fill: var(--sd-accent); }
 /* A frame's page picture (_sdProtoPicBox()): the page 1280 wide in a
    sandboxed frame scaled into the box's 228 x 285 (PGProtoHotspots.picSize()),
-   over its sketch until it has loaded; a fade and the foot over the cut. */
-.sd-proto-pic { position: relative; }
+   over its sketch until it has loaded; a fade and the foot over the cut.
+   Contained: a picture's frame loading or resizing restyles and lays out
+   nothing outside its box. */
+.sd-proto-pic { position: relative; contain: layout paint style; }
 .sd-proto-pic-page {
     position: absolute; top: 6px; left: 10px; border: 0;
     transform-origin: 0 0; background: #fff; opacity: 0; transition: opacity .2s ease;

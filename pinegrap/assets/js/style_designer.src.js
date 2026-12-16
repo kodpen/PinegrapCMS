@@ -88525,9 +88525,10 @@ const StyleDesigner = (function () {
     }
 
     // After a pan or zoom: at a new zoom the reach and the handle are set
-    // again, once on the next frame.
+    // again, once on the next frame after the move has ended.
     function _sdProtoZoomSoon() {
         var g = _sdProto.grip;
+        if (_sdProtoMoving()) return;
         if (g.soon || !window.requestAnimationFrame) return;
         g.soon = window.requestAnimationFrame(function () {
             g.soon = 0;
@@ -90260,6 +90261,7 @@ const StyleDesigner = (function () {
     function _sdProtoPicSoon() {
         var P = _sdProto.pics;
         clearTimeout(P.refill);
+        if (_sdProtoMoving()) return;
         P.refill = setTimeout(function () {
             var ui = _sdProto.ui;
             if (!ui || !_sdProto.open) return;
@@ -90274,10 +90276,18 @@ const StyleDesigner = (function () {
         }, 300);
     }
 
+    // Whether a pan, a zoom or a drag of the view runs: the pictures stand
+    // still meanwhile (no load starts, no refill); the core reads the view
+    // once more when it ends, which calls _sdProtoPicSoon() again.
+    function _sdProtoMoving() {
+        return !!(_sdProto.canvas && _sdProto.canvas.view.moving());
+    }
+
     // Starts the waiting pictures still near the view, up to the cap of
-    // those loading at once.
+    // those loading at once; none while the view moves.
     function _sdProtoPicPump() {
         var P = _sdProto.pics;
+        if (_sdProtoMoving()) return;
         while (P.loading < SD_PROTO_PIC.loading && P.wait.length) {
             var id = P.wait.shift();
             var box = P.boxes[id];

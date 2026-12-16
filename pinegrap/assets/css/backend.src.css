@@ -35703,6 +35703,11 @@ html.ws-flow-layer-on body {
   left: 0;
   transform-origin: 0 0;
 }
+/* Promoted to a layer of its own only while the view moves (pgc-moving): a
+   lasting promotion would keep a large layer's memory for nothing. */
+.pgc-viewport.pgc-moving .pgc-layer {
+  will-change: transform;
+}
 .pgc-edges {
   position: absolute;
   top: 0;
