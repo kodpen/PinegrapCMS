@@ -26,8 +26,9 @@
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
 - assistant-prompt-cache.md: Plan (owner 2026-12-15): assistant requests use the providers' prompt caching: cached tokens counted, a stable start of every request, Anthropic's cache marks, the use screens; the steps
 - assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
+- assistant-reach-records.md: Plan assistant-reach, steps AR5-AR7, written from census AR2: a product's pictures, options and prices, a page's address, folder and search engine fields, an order marked as shipped
 - assistant-reach-settings.md: Plan assistant-reach, step AR3: site settings as a proposal kind (setting): which fields may be on the list and which never, who is offered one, who applies, the card
-- assistant-reach.md: Plan (owner 2026-12-16): what an assistant may change from a talk beyond a record's fields: a page's content and design, site settings, the census of the rest; steps AR1-AR4
+- assistant-reach.md: Plan (owner 2026-12-16): what an assistant may change from a talk beyond a record's fields: a page's content and design, site settings, more of a product, a page and an order; steps AR1-AR7
 - assistant-talk-add-file.md: Plan assistant-talk, step AT14 (owner 2026-12-16): the writing box takes a file of the file manager; the picker changes the assistant in the Workspace; the ring and the picker's list redrawn
 - assistant-talk-apply-all.md: Plan assistant-talk, step AT15 (owner 2026-12-16): one answer's proposals decided together in the Assistant ("Apply all", "Dismiss all"); a decision's line not drawn as the person's bubble
 - assistant-talk-asking.md: Plan assistant-talk, step AT2 in detail: a line sent into a talk asks its assistant with no name written, the answer comes back as a line, the place each line carries and the words a place shows
