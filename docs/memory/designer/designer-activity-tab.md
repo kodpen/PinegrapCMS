@@ -15,7 +15,7 @@ module: designer_activity
 ## How do the three choosers narrow?
 - `activity_list` takes `person` (`me`, a user id, `customers`, `schedule`), `page` (a page id) and `kind` (`version`, `page`, `share`, `design`, `component`, `file`); `pg_designer_activity_filter()` normalises them, junk widens.
 - `pg_designer_activity_filter_sql($part, $filter)` puts them on each store's query (parts `revision`, `audit_page`, `audit_file`, `audit_style`, `audit_component`, `link`, `revoke`, `verdict`, `comment`), false skips the part. So a narrowed list is still fifty from the whole design. A share link, a design file, the design and a component have no page: a chosen page leaves them out. A trail line with source `job` is the schedule's, never a person's. Customers: every answer and a guest's comment.
-- Person menu: Everyone, Me, the people in the rows read so far, Customers (designer roles only), The schedule. Page menu: a search field, Every page, the open page first with "open now", then by name (`K.pages`). The search folds the Turkish i family (`İ`, `I`, `ı` read as `i`), so "ile" finds "İletişim" and "hakkimizda" finds "Hakkımızda"; before the fold JavaScript's lower case of `İ` (i and a combining dot) hid such pages from the search (designer bug hunt). Kind menu: Everything and the six; a content editor gets the first two.
+- Person menu: Everyone, Me, the people in the rows read so far, Customers (designer roles only), The schedule. Page menu: a search field, Every page, the open page first with "open now", then by name (`K.pages`). Kind menu: Everything and the six; a content editor gets the first two.
 - A narrowing chooser turns blue and shows its choice. Narrowed to nothing: "Nothing matches the three." with "Show everything".
 
 ## What is a row?
