@@ -14393,7 +14393,10 @@ function pg_erp_overdue_badge_count()
  * paid_total and status count every settlement whatever its date, and a
  * cheque receipt keeps the date written on it, so an invoice that reads paid
  * only because of a settlement dated after today is still a candidate and
- * only settlements dated up to today are subtracted. Pure.
+ * only settlements dated up to today are subtracted. A return takes any date
+ * from the invoice's on and counts in the status the same way, so one dated
+ * after today keeps the invoice a candidate and only returns dated up to
+ * today are subtracted. Pure.
  *
  * @param string $today Y-m-d
  * @return string
@@ -14407,7 +14410,7 @@ function pg_erp_overdue_badge_sql($today)
 /**
  * What is overdue on the rows pg_erp_overdue_badge_sql() counts, in the base
  * currency: each invoice's booked base total less the base of what was paid
- * by today and of its live returns, as the aging report's open_base reads it
+ * by today and of its live returns dated by today, as the aging report's open_base reads it
  * (erp_aging_invoices()). A foreign invoice paid at a higher rate can read
  * as over-covered in base while money is still owed in its own currency; it
  * adds nothing rather than a negative. Pure.
@@ -14422,7 +14425,7 @@ function pg_erp_overdue_amount_sql($today)
     return "SELECT COALESCE(SUM(GREATEST(0, i.grand_total_base
             - (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
             - (SELECT COALESCE(SUM(r.grand_total_base), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'))), 0)
+                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $today . "'))), 0)
         FROM erp_invoices i
         WHERE " . pg_erp_overdue_where_sql($today);
 }
@@ -14451,11 +14454,12 @@ function pg_erp_overdue_where_sql($today)
     $today = pg_erp_overdue_day($today);
 
     return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
-          AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "'))
+          AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "')
+            OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date > '" . $today . "'))
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
           AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled') > 0";
+                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $today . "') > 0";
 }
 
 /**
