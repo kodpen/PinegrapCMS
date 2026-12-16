@@ -10191,6 +10191,7 @@
     "There is no local sale yet.": "Henüz yerel satış yok.",
     "There is no location database yet. It is downloaded when a setting needs the visitor's location: on saving, and then once a month by the general job.": "Henüz konum veritabanı yok. Bir ayar ziyaretçinin konumuna ihtiyaç duyduğunda indirilir: kaydederken, sonra da genel görev tarafından ayda bir.",
     "There is no mailbox you can send from. A mailbox needs a way to send answers and a channel you can write in.": "Gönderebileceğiniz bir posta kutusu yok. Bir posta kutusunun yanıt gönderme yolu ve yazabildiğiniz bir kanalı olmalı.",
+    "There is no market {var:1}.": "{var:1} numaralı bir pazar yok.",
     "There is no open invoice in this currency on the account to allocate the rest to.": "Kalanın tahsis edilebileceği, bu para biriminde açık bir fatura cari hesapta yok.",
     "There is no other Page Design Studio page to add.": "Eklenebilecek başka Sayfa Tasarım Stüdyosu sayfası yok.",
     "There is no other version to compare it with.": "Karşılaştırılacak başka bir sürüm yok.",

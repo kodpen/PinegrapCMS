@@ -40,7 +40,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // column (ws_change_value()).
 function workspace_change_limits_test_text_kinds()
 {
-	return array('text', 'long', 'email', 'keywords', 'code');
+	return array('text', 'long', 'email', 'keywords', 'code', 'address');
 }
 
 // The columns of one table in a setup SQL file, as name => the most

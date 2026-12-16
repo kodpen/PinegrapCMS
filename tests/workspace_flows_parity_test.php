@@ -1143,7 +1143,8 @@ function workspace_flows_parity_read_condition_kinds()
 // The kinds of record a condition looks at, with their fields, as
 // ws_scheduled_record_types() builds them from the change catalogue (read
 // from source: its probes drop kinds a site does not run): the kinds it
-// skips left out, a form's answers left out, the task's own fields.
+// skips left out, the sets of values (a form's answers, a product's
+// pictures) left out, the task's own fields.
 function workspace_flows_parity_record_types()
 {
 	$source = workspace_flows_parity_source('ws_scheduled_record_types');
@@ -1160,9 +1161,12 @@ function workspace_flows_parity_record_types()
 		$writes[] = '$out' . (empty($write['written_as']) ? '' : '[' . implode('][', $write['written_as']) . ']') . ' ' . $write['operator'];
 	}
 
-	preg_match_all("/\\\$field\[0\]\s*!==\s*'([a-z_]+)'/", $source, $dropped);
+	// The kinds of field dropped: one in_array() list over $field[0].
+	$dropped = preg_match('/in_array\(\$field\[0\], array\(([^)]*)\)/', $source, $list) ? array_map(function ($kind) {
+		return trim($kind, " '");
+	}, explode(',', $list[1])) : array();
 
-	if (($flow !== 'foreach if continue return return') || ($writes !== array('$out =', '$out[$type] =', "\$out['task'] =")) || (count($dropped[1]) !== 1)) {
+	if (($flow !== 'foreach if continue return return') || ($writes !== array('$out =', '$out[$type] =', "\$out['task'] =")) || empty($dropped)) {
 		throw new RuntimeException('ws_scheduled_record_types() is no longer the loop workspace_flows_parity_record_types() models (control flow "' . $flow . '", writes ' . implode(', ', $writes) . '): teach the reader what it does now.');
 	}
 
@@ -1177,7 +1181,7 @@ function workspace_flows_parity_record_types()
 		$out[$type] = array();
 
 		foreach ($info['fields'] as $name => $field) {
-			if ($field[0] !== $dropped[1][0]) {
+			if (!in_array($field[0], $dropped, true)) {
 				$out[$type][$name] = $field;
 			}
 		}
@@ -2350,7 +2354,7 @@ function workspace_flows_parity_table()
 			array(array('task'), 3, 'condition box: a task (status, priority, due date)'),
 		),
 		'record_fields' => array(
-			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address'), 3, 'condition box: a field of a product'),
 			array(array('stock.quantity'), 3, 'condition box: a product\'s stock'),
 			array(workspace_flows_parity_prefixed('order', 'status notes po_number custom_field_1 custom_field_2 tracking_numbers'), 3, 'condition box: a field of an order'),
 			array(workspace_flows_parity_prefixed('contact', 'salutation first_name last_name suffix nickname company title department office_location email opt_in phone business_phone business_fax website address_1 address_2 city state zip country home_address_1 home_address_2 home_city home_state home_zip home_country home_phone home_fax lead_source tax_number tax_office description member_id expiration_date'), 3, 'condition box: a field of a contact'),
@@ -2435,6 +2439,7 @@ function workspace_flows_parity_table()
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
+			array(array('product.images', 'product.options', 'product.market_prices'), 3, 'change box: a product\'s pictures, options and prices by market, sets of values written whole (no condition reads them)'),
 		),
 		'digest_filters' => array(
 			array(array('open', 'week', 'overdue', 'stale'), 3, 'task e-mail box: which tasks'),

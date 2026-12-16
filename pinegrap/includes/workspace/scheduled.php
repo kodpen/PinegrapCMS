@@ -513,9 +513,10 @@ function ws_scheduled_record_types()
             continue;
         }
 
-        // A form's answers are a set, not one value to wait on.
+        // A form's answers, a product's pictures, options and prices by
+        // market are sets, not one value to wait on.
         $fields = array_filter($info['fields'], function ($field) {
-            return $field[0] !== 'answers';
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
