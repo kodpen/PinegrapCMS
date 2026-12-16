@@ -32,6 +32,15 @@
  * conversation began, and the lines before it fold under "Previous
  * conversation · n lines", read when it is opened.
  *
+ * A line of the person or the assistant (not a quiet one) stands in a
+ * .pg-assistant-line: a reply's box over it (the answered line's name and
+ * words, hooked to the bubble), its reactions under it and a short bar on
+ * hover, on focus and under a tapped line on a phone: the reaction picker,
+ * Reply and Copy. The same entries, the emoji row on top, open as a menu
+ * on a right click, a long press and the menu key. A reaction is the
+ * Workspace's (ws_react) and asks nobody; Reply puts "Replying to …" over
+ * the field and the next line goes with the answered line (parent_id).
+ *
  * The holder holds .pg-assistant-context, .pg-assistant-about,
  * .pg-assistant-talk and .pg-assistant-foot (and .pg-assistant-more in its
  * head). opts: id (the field's id prefix), screen (the panel screen's
@@ -224,6 +233,15 @@
         // kept until the next load.
         var notes = [];
         var context = null;
+        // A line's bar and menu: the emojis offered, the line a reply
+        // answers ({id, name, text}), the menu open, what opened it, when,
+        // and when the menu key was last pressed on a line.
+        var quick = data.reactions || [];
+        var replyTo = null;
+        var menu = null;
+        var menuOpener = null;
+        var menuAt = 0;
+        var keyAt = 0;
 
         var log = el("div", "pg-assistant-log");
         log.setAttribute("role", "log");
@@ -287,6 +305,437 @@
 
             return node;
         }
+
+        // A line of the person or the assistant with its reply box, its
+        // reactions and its bar; a quiet line stays as it is.
+        function lineRow(item) {
+            var node = line(item);
+
+            if (item.quiet) {
+                return node;
+            }
+
+            var wrap = el("div", "pg-assistant-line " + (item.mine ? "pg-assistant-line-me" : "pg-assistant-line-answer"));
+            wrap.setAttribute("data-line", item.id);
+            wrap.setAttribute("role", "article");
+            wrap.tabIndex = -1;
+
+            if (item.parent) {
+                wrap.appendChild(replyBox(item.parent));
+            }
+            wrap.appendChild(node);
+            if (item.reactions && item.reactions.length) {
+                wrap.appendChild(reactionRow(item));
+            }
+            wrap.appendChild(lineBar(item, wrap));
+
+            // A right click, the menu key and Shift+F10 open the menu; a
+            // keyboard one stands at the line, not at the pointer.
+            wrap.addEventListener("keydown", function (event) {
+                if ((event.key === "ContextMenu") || (event.shiftKey && event.key === "F10")) {
+                    keyAt = Date.now();
+                }
+            }, true);
+            wrap.addEventListener("contextmenu", function (event) {
+                var keyed = (Date.now() - keyAt < 400) || (!event.clientX && !event.clientY);
+
+                // A link keeps the browser's own menu.
+                if (!keyed && event.target.closest("a")) {
+                    return;
+                }
+                event.preventDefault();
+                var box = wrap.getBoundingClientRect();
+                openMenu(item, keyed ? box.left + 12 : event.clientX, keyed ? box.top + 12 : event.clientY, false, wrap);
+            });
+
+            // A long press on a touch screen; iOS fires no contextmenu, and
+            // Android's is kept from opening it twice.
+            var press = 0;
+            wrap.addEventListener("touchstart", function (event) {
+                if (event.touches.length !== 1) {
+                    return;
+                }
+                var touch = event.touches[0];
+                window.clearTimeout(press);
+                press = window.setTimeout(function () {
+                    press = 0;
+                    if (!menu) {
+                        openMenu(item, touch.clientX, touch.clientY, false, wrap);
+                    }
+                }, 550);
+            }, {passive: true});
+            ["touchend", "touchmove", "touchcancel"].forEach(function (name) {
+                wrap.addEventListener(name, function () {
+                    window.clearTimeout(press);
+                }, {passive: true});
+            });
+
+            // A tap on a phone shows the bar under the line.
+            wrap.addEventListener("click", function (event) {
+                if (event.target.closest("a, button, input, textarea, select")) {
+                    return;
+                }
+                var on = !wrap.classList.contains("is-active");
+                Array.prototype.forEach.call(log.querySelectorAll(".pg-assistant-line.is-active"), function (other) {
+                    other.classList.remove("is-active");
+                });
+                wrap.classList.toggle("is-active", on);
+            });
+
+            return wrap;
+        }
+
+        // The answered line as a small box hooked to the reply: its name,
+        // then its words, cut after two lines; a deleted one reads "An
+        // earlier message". A click brings the line into view.
+        function replyBox(parent) {
+            var holderNode = el("div", "pg-assistant-replyto");
+            var box = el("button", "pg-assistant-quote no-popover");
+            var text = el("span", "pg-assistant-quote-text");
+            var gone = parent.deleted || (!parent.name && !parent.text);
+
+            box.type = "button";
+            if (gone) {
+                text.textContent = words.earlier_message;
+                box.title = words.earlier_message + "\n" + words.reply_go_to;
+            } else {
+                if (parent.name) {
+                    text.appendChild(el("b", "", parent.name));
+                    text.appendChild(document.createTextNode(" "));
+                }
+                text.appendChild(document.createTextNode(parent.text));
+                box.title = (parent.name ? parent.name + ": " : "") + parent.text + "\n" + words.reply_go_to;
+            }
+            box.appendChild(text);
+            box.addEventListener("click", function (event) {
+                event.stopPropagation();
+                if (!parent.deleted) {
+                    jumpTo(parent.id);
+                }
+            });
+            holderNode.appendChild(box);
+
+            return holderNode;
+        }
+
+        // A drawn line brought into view and lit up for a moment.
+        function jumpTo(id) {
+            var target = log.querySelector('[data-line="' + id + '"]');
+
+            if (!target) {
+                return;
+            }
+            target.scrollIntoView({block: "center", behavior: "smooth"});
+            target.classList.add("is-flash");
+            window.setTimeout(function () {
+                target.classList.remove("is-flash");
+            }, 1600);
+        }
+
+        // The reactions under a line, as a channel's: the emoji and the
+        // count, who left it in the tooltip; a click leaves or takes back
+        // one's own.
+        function reactionRow(item) {
+            var row = el("div", "pg-assistant-reactions");
+
+            item.reactions.forEach(function (group) {
+                var chip = el("button", "pg-assistant-react no-popover" + (group.mine ? " is-mine" : ""));
+                chip.type = "button";
+                chip.appendChild(el("span", "pg-assistant-react-emoji", group.emoji));
+                chip.appendChild(el("span", "pg-assistant-react-count", String(group.count)));
+                chip.title = String(words.reacted_by || "").replace("{who}", (group.who || []).join(", ")).replace("{e}", group.emoji);
+                chip.setAttribute("aria-label", chip.title);
+                chip.setAttribute("aria-pressed", group.mine ? "true" : "false");
+                if (item.can_react) {
+                    chip.addEventListener("click", function (event) {
+                        event.stopPropagation();
+                        react(item, group.emoji, false);
+                    });
+                } else {
+                    chip.disabled = true;
+                }
+                row.appendChild(chip);
+            });
+
+            return row;
+        }
+
+        // Leaves or takes back an emoji; "on" leaves it whatever was there.
+        // The line comes back with its reactions.
+        function react(item, emoji, on) {
+            var request = {action: "ws_react", message_id: item.id, emoji: emoji};
+
+            if (on) {
+                request.on = 1;
+            }
+            send(request).done(function (answer) {
+                var got = (answer && answer.status === "success" && answer.data && answer.data.message) ? answer.data.message : null;
+
+                if (!got) {
+                    return;
+                }
+                [lines, past].forEach(function (list) {
+                    list.forEach(function (one) {
+                        if (one.id === item.id) {
+                            one.reactions = got.reactions || [];
+                        }
+                    });
+                });
+                draw(true);
+            });
+        }
+
+        // The words of a line as plain text, a block a line.
+        function plainText(item) {
+            var box = document.createElement("div");
+            box.innerHTML = item.html || "";
+            Array.prototype.forEach.call(box.querySelectorAll("br, p, li, div, pre, tr, h1, h2, h3, h4, h5, h6, blockquote"), function (node) {
+                node.appendChild(document.createTextNode("\n"));
+            });
+
+            return (box.textContent || "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+        }
+
+        function copyLine(item) {
+            var text = plainText(item);
+            var done = function () {
+                say.textContent = "";
+                say.textContent = words.copied;
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done, function () {
+                    copyByHand(text);
+                    done();
+                });
+                return;
+            }
+            copyByHand(text);
+            done();
+        }
+
+        // Where the clipboard API is not offered (no secure context).
+        function copyByHand(text) {
+            var area = el("textarea", "visually-hidden");
+            area.value = text;
+            document.body.appendChild(area);
+            area.select();
+            try {
+                document.execCommand("copy");
+            } catch (e) {
+                // Nothing more can be done; the words stay on the screen.
+            }
+            area.remove();
+        }
+
+        // Reply: the row over the field names the line; the next line goes
+        // with it.
+        function startReply(item) {
+            var first = plainText(item).replace(/\s+/g, " ");
+
+            replyTo = {
+                id: item.id,
+                name: item.mine ? (data.me || "") : assistant.name,
+                text: (first.length > 80) ? first.slice(0, 79).trim() + "…" : (first || (item.file ? item.file.name : ""))
+            };
+            drawReply();
+            field.focus();
+        }
+
+        // The line's bar: the reaction picker, Reply, Copy.
+        function lineBar(item) {
+            var bar = el("div", "pg-assistant-bar");
+            bar.setAttribute("role", "toolbar");
+            bar.setAttribute("aria-label", words.actions);
+
+            function tool(name, label, act) {
+                var b = el("button", "pg-icon-button pg-icon-button-sm no-popover");
+                b.type = "button";
+                b.title = label;
+                b.setAttribute("aria-label", label);
+                b.appendChild(icon(name));
+                b.addEventListener("click", function (event) {
+                    event.stopPropagation();
+                    act(b);
+                });
+                bar.appendChild(b);
+
+                return b;
+            }
+
+            if (item.can_react && quick.length) {
+                var pick = tool("bi-emoji-smile", words.add_reaction, function (b) {
+                    var box = b.getBoundingClientRect();
+                    openMenu(item, box.left, box.bottom + 4, true, b);
+                });
+                pick.setAttribute("aria-haspopup", "menu");
+                pick.setAttribute("aria-expanded", "false");
+            }
+            tool("bi-reply", words.reply, function () {
+                startReply(item);
+            });
+            tool("bi-copy", words.copy, function () {
+                copyLine(item);
+            });
+
+            return bar;
+        }
+
+        // The line's menu: the emoji row on top, then Reply and Copy; from
+        // the bar's picker, the emoji row alone.
+        function openMenu(item, x, y, emojiOnly, opener) {
+            closeMenu(false);
+
+            var list = el("ul", "menu show pg-assistant-ctx");
+            list.setAttribute("role", "menu");
+            list.setAttribute("aria-label", words.actions);
+            list.tabIndex = -1;
+            menuOpener = opener || document.activeElement;
+            menuAt = Date.now();
+
+            if (item.can_react && quick.length) {
+                var mine = (item.reactions || []).filter(function (group) {
+                    return group.mine;
+                }).map(function (group) {
+                    return group.emoji;
+                });
+                var row = el("li", "pg-assistant-ctx-emoji");
+                row.setAttribute("role", "none");
+                quick.forEach(function (emoji) {
+                    var b = el("button", "no-popover" + ((mine.indexOf(emoji) !== -1) ? " is-mine" : ""), emoji);
+                    b.type = "button";
+                    b.setAttribute("role", "menuitem");
+                    b.title = String(words.react_with || "").replace("{e}", emoji);
+                    b.setAttribute("aria-label", b.title);
+                    b.addEventListener("click", function () {
+                        closeMenu(true);
+                        react(item, emoji, mine.indexOf(emoji) === -1);
+                    });
+                    row.appendChild(b);
+                });
+                list.appendChild(row);
+            }
+
+            if (!emojiOnly) {
+                [["bi-reply", words.reply, function () { startReply(item); }], ["bi-copy", words.copy, function () { copyLine(item); }]].forEach(function (entry) {
+                    var li = el("li");
+                    var b = el("button", "menu-item");
+                    var mark = icon(entry[0]);
+                    li.setAttribute("role", "none");
+                    b.type = "button";
+                    b.setAttribute("role", "menuitem");
+                    mark.classList.add("me-3");
+                    b.appendChild(mark);
+                    b.appendChild(el("span", "flex-fill", entry[1]));
+                    b.addEventListener("click", function () {
+                        closeMenu(false);
+                        entry[2]();
+                    });
+                    li.appendChild(b);
+                    list.appendChild(li);
+                });
+            }
+
+            if (!list.children.length) {
+                return;
+            }
+            document.body.appendChild(list);
+            menu = list;
+
+            // Kept on the screen.
+            var box = list.getBoundingClientRect();
+            list.style.left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8)) + "px";
+            list.style.top = Math.max(8, Math.min(y, window.innerHeight - box.height - 8)) + "px";
+
+            var first = list.querySelector("button");
+            if (first) {
+                first.focus();
+            }
+            if (menuOpener && menuOpener.hasAttribute && menuOpener.hasAttribute("aria-haspopup")) {
+                menuOpener.setAttribute("aria-expanded", "true");
+            }
+        }
+
+        function closeMenu(giveBack) {
+            if (!menu) {
+                return;
+            }
+            var had = menu.contains(document.activeElement);
+            menu.remove();
+            menu = null;
+            if (menuOpener && menuOpener.hasAttribute && menuOpener.hasAttribute("aria-haspopup")) {
+                menuOpener.setAttribute("aria-expanded", "false");
+            }
+            if ((giveBack || had) && menuOpener && menuOpener.isConnected) {
+                menuOpener.focus();
+            }
+            menuOpener = null;
+        }
+
+        // The menu's keys, taken on the window before Bootstrap's own
+        // handler of every .menu: arrows, Home and End move, Escape and
+        // Tab close it.
+        window.addEventListener("keydown", function (event) {
+            if (!menu || !menu.contains(event.target)) {
+                return;
+            }
+            var items = Array.prototype.slice.call(menu.querySelectorAll("button"));
+            var at = items.indexOf(document.activeElement);
+
+            if (event.key === "Escape" || event.key === "Tab") {
+                event.stopPropagation();
+                event.preventDefault();
+                closeMenu(true);
+                return;
+            }
+            var next = {ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: items.length - 1}[event.key];
+            if (next === undefined || !items.length) {
+                return;
+            }
+            event.stopPropagation();
+            event.preventDefault();
+            items[(next + items.length) % items.length].focus();
+        }, true);
+
+        window.addEventListener("mousedown", function (event) {
+            if (menu && !menu.contains(event.target)) {
+                closeMenu(false);
+            }
+        }, true);
+        window.addEventListener("resize", function () {
+            closeMenu(false);
+        });
+        window.addEventListener("blur", function () {
+            closeMenu(false);
+        });
+        // A scroll closes it, but not the glide of the wheel that opened it.
+        window.addEventListener("scroll", function () {
+            if (menu && (Date.now() - menuAt > 300)) {
+                closeMenu(false);
+            }
+        }, true);
+
+        // Up and Down move between the lines; one line holds the Tab stop.
+        log.addEventListener("keydown", function (event) {
+            var current = event.target;
+
+            if (!current.classList || !current.classList.contains("pg-assistant-line")) {
+                return;
+            }
+            var all = Array.prototype.slice.call(log.querySelectorAll(".pg-assistant-line"));
+            var at = all.indexOf(current);
+            var next = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1}[event.key];
+
+            if (next === undefined || next < 0 || next >= all.length) {
+                return;
+            }
+            event.preventDefault();
+            all.forEach(function (one) {
+                one.tabIndex = -1;
+            });
+            all[next].tabIndex = 0;
+            all[next].focus();
+        });
 
         // Apply, Dismiss or Undo on a card: the card as it stands after
         // is kept on its line, so a redraw shows it decided.
@@ -392,7 +841,7 @@
             button.appendChild(chevron);
             box.hidden = !open;
             row.lines.forEach(function (item) {
-                box.appendChild(line(item));
+                box.appendChild(lineRow(item));
             });
             button.addEventListener("click", function () {
                 opened[row.key] = box.hidden;
@@ -451,7 +900,7 @@
                         box.appendChild(more);
                     }
                     past.forEach(function (item) {
-                        box.appendChild(line(item));
+                        box.appendChild(lineRow(item));
                     });
                     log.appendChild(box);
                 }
@@ -527,7 +976,7 @@
                     where.appendChild(el("span", "", item.place));
                     log.appendChild(where);
                 }
-                log.appendChild(line(item));
+                log.appendChild(lineRow(item));
                 noteRows(item.id);
             });
 
@@ -568,6 +1017,12 @@
                 log.appendChild(trouble);
             }
 
+            // The newest line holds the Tab stop.
+            var drawn = log.querySelectorAll(".pg-assistant-line");
+            if (drawn.length) {
+                drawn[drawn.length - 1].tabIndex = 0;
+            }
+
             // The newest line stays in sight; earlier lines put above keep
             // the one that was in sight where it was.
             talkBox.scrollTop = keepPlace ? (talkBox.scrollHeight - fromFoot) : talkBox.scrollHeight;
@@ -585,6 +1040,10 @@
         field.placeholder = words.field;
         field.maxLength = data.max || 4000;
         var row = el("div", "pg-assistant-box-row");
+        // Reply: "Replying to …" above the field until sent, with a close
+        // button.
+        var replyRow = el("div", "pg-assistant-reply");
+        replyRow.hidden = true;
         // "+": a file for the next line, shown above the field until sent.
         var chip = el("div", "pg-assistant-file");
         chip.hidden = true;
@@ -632,6 +1091,7 @@
         row.appendChild(who);
         row.appendChild(ring);
         row.appendChild(go);
+        form.appendChild(replyRow);
         form.appendChild(chip);
         form.appendChild(label);
         form.appendChild(field);
@@ -742,6 +1202,30 @@
                 draw(false);
                 later();
             });
+        }
+
+        // The line the next one replies to, named over the field.
+        function drawReply() {
+            replyRow.textContent = "";
+            replyRow.hidden = !replyTo;
+
+            if (!replyTo) {
+                return;
+            }
+
+            replyRow.appendChild(icon("bi-reply"));
+            replyRow.appendChild(el("span", "pg-assistant-reply-text", String(words.replying_to || "").replace("{name}", replyTo.name).replace("{text}", replyTo.text)));
+            var off = el("button", "pg-icon-button pg-icon-button-sm no-popover");
+            off.type = "button";
+            off.setAttribute("aria-label", words.remove);
+            off.title = words.remove;
+            off.appendChild(icon("bi-x-lg"));
+            off.addEventListener("click", function () {
+                replyTo = null;
+                drawReply();
+                field.focus();
+            });
+            replyRow.appendChild(off);
         }
 
         // The file waiting for the next line, or why it was not taken.
@@ -902,6 +1386,12 @@
                 request.continues = continues;
             }
 
+            // A reply goes with the line it answers; "Go on" never does.
+            var replying = continues ? null : replyTo;
+            if (replying) {
+                request.parent_id = replying.id;
+            }
+
             // A file of the file manager goes by its id; the server posts
             // the copy.
             if (file && file.library) {
@@ -949,6 +1439,10 @@
                     staged = null;
                     drawFile("");
                 }
+                if (replying && (replyTo === replying)) {
+                    replyTo = null;
+                    drawReply();
+                }
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
                 }
@@ -992,6 +1486,13 @@
         field.addEventListener("keydown", function (event) {
             // The command list's keys first.
             if (context && context.key(event)) {
+                return;
+            }
+            // Escape lets go of the line being replied to.
+            if ((event.key === "Escape") && replyTo) {
+                event.preventDefault();
+                replyTo = null;
+                drawReply();
                 return;
             }
             if ((event.key === "Enter") && !event.shiftKey && !event.isComposing) {

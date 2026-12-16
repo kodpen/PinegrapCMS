@@ -316,7 +316,8 @@ function test_assistant_panel_talk_lines()
 	pg_assert_same(ws_day_label('2026-12-01'), ws_talk_day_label(mktime(9, 0, 0, 12, 1, 2026), $now));
 
 	$line = ws_talk_line(array('id' => 9, 'mine' => true, 'kind' => 'message', 'html' => '<p>Hi</p>', 'time' => '11:00', 'timestamp' => $now - 3600), 'Orders', $now);
-	pg_assert_same(array('id' => 9, 'mine' => true, 'quiet' => false, 'html' => '<p>Hi</p>', 'time' => '11:00', 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Orders', 'origin' => '', 'file' => null), $line);
+	pg_assert_same(array('id' => 9, 'mine' => true, 'quiet' => false, 'html' => '<p>Hi</p>', 'time' => '11:00', 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Orders', 'origin' => '', 'file' => null,
+		'parent' => null, 'reactions' => array(), 'can_react' => false), $line);
 	pg_assert_same('studio', ws_talk_line(array('id' => 11, 'html' => 'x', 'timestamp' => $now), 'Studio · Home page', $now, 'studio')['origin'], 'where it was asked, for the fold');
 	pg_assert_contains("ws_talk_place_parse(\$tag)", pg_test_function_source('ws_talk_view_lines'));
 	pg_assert_true(ws_talk_line(array('id' => 10, 'kind' => 'system', 'html' => 'x', 'timestamp' => $now), '', $now)['quiet'], 'a refusal is a quiet line');
@@ -419,4 +420,24 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 		array('fold', 'Workspace', array(8, 9)),
 	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines stand, a new day starts a new row');
 	pg_assert_same(9, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
+}
+
+function test_assistant_panel_talk_line_reply_and_reactions()
+{
+	$now = mktime(12, 0, 0, 12, 15, 2026);
+	$quote = ws_talk_line_quote(array('id' => 4, 'deleted_at' => 0), 'Claude', 'The answer it replies to');
+	$line = ws_talk_line(array('id' => 5, 'mine' => true, 'html' => 'x', 'timestamp' => $now, 'can_react' => true,
+		'reactions' => array(array('emoji' => '👍', 'count' => 1, 'mine' => true, 'who' => array('Ayşe')))), '', $now, '', $quote);
+
+	pg_assert_same(array('id' => 4, 'name' => 'Claude', 'text' => 'The answer it replies to', 'deleted' => false), $line['parent'], 'a reply carries the line it answers');
+	pg_assert_same('👍', $line['reactions'][0]['emoji'], 'its reactions, as a channel\'s');
+	pg_assert_true($line['can_react']);
+	pg_assert_same(array('id' => 4, 'name' => '', 'text' => '', 'deleted' => true), ws_talk_line_quote(array('id' => 4, 'deleted_at' => 99), 'Claude', 'gone'), 'a deleted one keeps no words');
+
+	$view = pg_test_function_source('ws_talk_view_lines');
+	pg_assert_contains('ws_talk_line_quotes($viewer, $rows', $view, 'the answered lines are read once for the page');
+	$send = pg_test_function_source('pg_assistant_talk_send');
+	pg_assert_contains("'parent_id'", $send, 'a reply is sent with the line it answers');
+	pg_assert_contains("'parent_id'", pg_test_function_source('pg_assistant_talk_attach'));
+	pg_assert_contains("'reactions'", pg_test_function_source('pg_assistant_talk_open'), 'the quick reactions for the bar and the menu');
 }

@@ -78,10 +78,12 @@ function ws_talk_day_label($timestamp, $now)
  * @param array  $payload ws_message_payloads() row
  * @param string $place   ws_talk_place_label() of its asked place, '' for none
  * @param int    $now
- * @param string $origin  ws_talk_place_parse()'s origin, '' for none
- * @return array id, mine, quiet, html, time, day, day_label, place, origin, file (name, url | null)
+ * @param string     $origin  ws_talk_place_parse()'s origin, '' for none
+ * @param array|null $parent  ws_talk_line_quote() of the line it replies to, null for none
+ * @return array id, mine, quiet, html, time, day, day_label, place, origin, file (name, url | null),
+ *               parent, reactions (ws_reactions_map()'s groups), can_react
  */
-function ws_talk_line($payload, $place, $now, $origin = '')
+function ws_talk_line($payload, $place, $now, $origin = '', $parent = null)
 {
     $timestamp = (int) ($payload['timestamp'] ?? 0);
 
@@ -96,7 +98,76 @@ function ws_talk_line($payload, $place, $now, $origin = '')
         'place'     => (string) $place,
         'origin'    => (string) $origin,
         'file'      => !empty($payload['file']['name']) ? array('name' => (string) $payload['file']['name'], 'url' => (string) ($payload['file']['url'] ?? '')) : null,
+        'parent'    => is_array($parent) ? $parent : null,
+        'reactions' => array_values((array) ($payload['reactions'] ?? array())),
+        'can_react' => !empty($payload['can_react']),
     );
+}
+
+/**
+ * The line a reply answers, as its box draws it: the sender's name and an
+ * excerpt of its words; a deleted one keeps neither. Pure.
+ *
+ * @param array  $row  the answered ws_messages row (id, deleted_at)
+ * @param string $name its sender's name
+ * @param string $text an excerpt of its words
+ * @return array id, name, text, deleted
+ */
+function ws_talk_line_quote($row, $name, $text)
+{
+    $deleted = ((int) ($row['deleted_at'] ?? 0) > 0);
+
+    return array(
+        'id'      => (int) ($row['id'] ?? 0),
+        'name'    => $deleted ? '' : (string) $name,
+        'text'    => $deleted ? '' : (string) $text,
+        'deleted' => $deleted,
+    );
+}
+
+/**
+ * The lines the replies among a talk's rows answer, read once: any line of
+ * the same talk, however old. A line with no words names its file.
+ *
+ * @param array   $viewer ws_viewer()
+ * @param array[] $rows   ws_messages rows of the talk
+ * @return array answered id => ws_talk_line_quote()
+ */
+function ws_talk_line_quotes($viewer, $rows)
+{
+    $ids = array();
+    $channel_id = 0;
+
+    foreach ((array) $rows as $row) {
+        if ((int) ($row['parent_id'] ?? 0) > 0) {
+            $ids[(int) $row['parent_id']] = true;
+            $channel_id = (int) $row['channel_id'];
+        }
+    }
+
+    if (!$ids) {
+        return array();
+    }
+
+    $found = (array) db_items("SELECT id, channel_id, sender_kind, sender_id, body, file_name, deleted_at FROM ws_messages
+        WHERE id IN (" . implode(',', array_keys($ids)) . ") AND channel_id = '" . $channel_id . "'");
+    $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $found));
+    $out = array();
+
+    foreach ($found as $row) {
+        $name = ($row['sender_kind'] === 'user')
+            ? (string) ($people[(int) $row['sender_id']]['name'] ?? ws_person_name($row['sender_id']))
+            : (string) (ws_app_sender((int) $row['sender_id'])['name'] ?? '');
+        $text = ws_plain_excerpt($viewer, (string) $row['body'], 90);
+
+        if (($text === '') && ((string) $row['file_name'] !== '')) {
+            $text = (string) $row['file_name'];
+        }
+
+        $out[(int) $row['id']] = ws_talk_line_quote($row, $name, $text);
+    }
+
+    return $out;
 }
 
 /**
@@ -138,6 +209,9 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         $tags[(int) $row['id']] = (string) ($row['asked_place'] ?? '');
     }
 
+    // A reply's box: the line it answers, drawn or not.
+    $quotes = ws_talk_line_quotes($viewer, $rows);
+
     foreach (ws_message_payloads($viewer, $rows) as $payload) {
         if (!empty($payload['deleted']) || ((trim((string) ($payload['html'] ?? '')) === '') && empty($payload['file']['name'])) || ws_talk_line_left_out($payload)) {
             continue;
@@ -150,7 +224,9 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         }
 
         $parsed = ($tag !== '') ? ws_talk_place_parse($tag) : null;
-        $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now, $parsed ? $parsed['origin'] : '');
+        $parent_id = (int) ($payload['parent_id'] ?? 0);
+        $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now, $parsed ? $parsed['origin'] : '',
+            ($parent_id > 0) ? ($quotes[$parent_id] ?? ws_talk_line_quote(array('id' => $parent_id, 'deleted_at' => 1), '', '')) : null);
 
         if (!empty($payload['changes'])) {
             $changes[(int) $payload['id']] = $payload['changes'];

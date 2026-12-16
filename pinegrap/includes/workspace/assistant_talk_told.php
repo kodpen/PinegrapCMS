@@ -719,12 +719,90 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     }
 
     $parts[] = 'When the request needs what was said earlier and is not above, ' . $read . '. Look only when it helps.';
-    // The screen it was asked on (assistant_talk_screen.php).
     $message = ws_message((int) $row['message_id']);
+
+    // A reply: the line it answers, told whole however old it is.
+    $replied = is_array($message) ? ws_talk_reply_told(ws_talk_reply_line($asker, $channel, $message)) : '';
+
+    if ($replied !== '') {
+        $parts[] = 'The person\'s line replies to this earlier line of the talk; what they ask is about it.';
+        $parts[] = pg_ai_data_block('replying_to', $replied);
+    }
+
+    // The screen it was asked on (assistant_talk_screen.php).
     $parts = array_merge($parts, is_array($message) ? ws_talk_screen_parts($asker, $message, $row, $claude) : array());
     $parts[] = '';
 
     return $parts;
+}
+
+/**
+ * The line a reply of a talk answers, as told: its id, when, who wrote it
+ * and its words whole (up to WS_TALK_TOLD_WHOLE); a deleted one is said to
+ * be gone. '' for no line. Pure.
+ *
+ * @param array|null $line ws_talk_reply_line(): id, at, who (person | assistant), text, deleted
+ * @return string
+ */
+function ws_talk_reply_told($line)
+{
+    if (!is_array($line) || ((int) ($line['id'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    $head = 'Line ' . (int) $line['id'] . ' · ' . date('Y-m-d H:i', (int) ($line['at'] ?? 0)) . ' · '
+        . ((($line['who'] ?? '') === 'assistant') ? 'Assistant' : 'Person') . ':';
+
+    if (!empty($line['deleted'])) {
+        return $head . ' (deleted since; its words are gone)';
+    }
+
+    return $head . "\n" . ws_talk_cut((string) ($line['text'] ?? ''), WS_TALK_TOLD_WHOLE);
+}
+
+/**
+ * The line of the same talk a message replies to, read for what the
+ * assistant is told: any line, before the last New conversation too. Null
+ * when the message replies to none, or to a line of another channel.
+ *
+ * @param array $asker   ws_ai_viewer()
+ * @param array $channel the talk
+ * @param array $message ws_message() of the request's line
+ * @return array|null id, at, who, text, deleted
+ */
+function ws_talk_reply_line($asker, $channel, $message)
+{
+    $parent_id = (int) ($message['parent_id'] ?? 0);
+
+    if ($parent_id <= 0) {
+        return null;
+    }
+
+    $row = db_item("SELECT id, sender_kind, body, file_name, created_at, deleted_at FROM ws_messages
+        WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "'");
+
+    if (!is_array($row)) {
+        return null;
+    }
+
+    $deleted = ((int) $row['deleted_at'] > 0);
+    $text = '';
+
+    if (!$deleted) {
+        $text = ws_ai_text($asker, (string) $row['body'], ws_refs_resolve($asker, ws_tokens((string) $row['body'])), WS_TALK_TOLD_WHOLE);
+
+        if ((trim($text) === '') && ((string) $row['file_name'] !== '')) {
+            $text = '[file: ' . (string) $row['file_name'] . ']';
+        }
+    }
+
+    return array(
+        'id'      => (int) $row['id'],
+        'at'      => (int) $row['created_at'],
+        'who'     => ((string) $row['sender_kind'] === 'user') ? 'person' : 'assistant',
+        'text'    => $text,
+        'deleted' => $deleted,
+    );
 }
 
 /**
