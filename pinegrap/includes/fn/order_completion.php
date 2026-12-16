@@ -1386,8 +1386,8 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
 
 /**
  * The addresses a receipt is copied to: the store's order address first,
- * then each product's receipt BCC address in line order, once each, the
- * ones validate_email_address() accepts. Pure.
+ * then each product's receipt BCC address in line order, once per mailbox
+ * (capitals aside), the ones validate_email_address() accepts. Pure.
  *
  * @param string   $store_address     ECOMMERCE_EMAIL_ADDRESS
  * @param string[] $product_addresses products.order_receipt_bcc_email_address of each line
@@ -1397,15 +1397,21 @@ function pg_order_receipt_bcc_list($store_address, array $product_addresses)
 {
     $addresses = array();
 
+    // Keyed by the lowercase address: one mailbox typed in other capitals
+    // on another product is still one copy.
+    $seen = array();
+
     if ((string) $store_address !== '') {
         $addresses[] = (string) $store_address;
+        $seen[strtolower((string) $store_address)] = true;
     }
 
     foreach ($product_addresses as $address) {
         $address = (string) $address;
 
-        if (($address !== '') && !in_array($address, $addresses) && validate_email_address($address)) {
+        if (($address !== '') && !isset($seen[strtolower($address)]) && validate_email_address($address)) {
             $addresses[] = $address;
+            $seen[strtolower($address)] = true;
         }
     }
 
