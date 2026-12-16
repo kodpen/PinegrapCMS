@@ -10,7 +10,7 @@ description: Clip shape and Mask under Shadow and effect's "More" as built (DO14
 ## What does each offer?
 - Clip shape: None, Circle ("Size", "Center"), Ellipse ("Width", "Height", "Center"), Rounded inset ("Inset", "Corner"), Slant ("Edge" Top, Bottom, Both; "Amount"; "Direction" Up to the right, Up to the left), Arrow ("Points" Right, Left, Down, Up; "Point"). Center is the nine places of Origin.
 - Mask: None, Fade ("Edge", "Length"), Picture ("Picture" with the folder button, then "Size" Contain, Cover, Original and "Position").
-- A hand-written value no row reads shows "Custom" and is kept until another is chosen.
+- A hand-written value no row reads shows "Custom" and is kept until another is chosen. A circle, ellipse or inset whose numbers a row cannot hold (`33.5%`, `inset(60%)`) is Custom too.Fixed: it read rounded or clamped, and the next change in another row wrote that number over it.
 - The first shape chosen in a browser shows once: "What the shape cuts away cannot be clicked, and a shadow is cut with it." (localStorage `pgSdShapeHint`).
 
 ## What is written?
@@ -30,9 +30,9 @@ description: Clip shape and Mask under Shadow and effect's "More" as built (DO14
 
 ## How does it load, and what did it cost?
 - Part `shape` (`includes/designer_parts/shape.php`, `when: always`): loaded when "More" is drawn or an element with a shape is selected.
-- Built with `php tools/build_js.php`: core 3,117,299 → 3,117,921 bytes (+0.6 KB; gzip +0.2 KB); part `states` +0.2 KB; part `shape` 20.2 KB (7.5 KB gzip).
+- Part `shape` is 20.2 KB (7.5 KB gzip) built.
 
 ## Where is it tested?
-- `tests/designer_clip_shape_test.php` (the model, Node). The part was driven once with a stub host in Chromium (rows, writes, preview, state, reset, outline); the full editor was not run.
+- `tests/designer_clip_shape_test.php` (the model, Node). The part was driven once with a stub host in Chromium; the full editor was not run.
 
 Related: docs/memory/designer/designer-options-effects.md, docs/memory/designer/designer-options-pointer.md, docs/memory/designer/designer-options-layers-drawing-shape.md
