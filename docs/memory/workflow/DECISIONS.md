@@ -462,6 +462,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-240.md: What does the site do when the SMTP port it was given does not answer? (owner, 2026-12-15, said to the architect)
 - decisions-made-product-240.md: Which way does a mail leave that is neither system nor campaign? (owner, 2026-12-15, said to the architect)
 - decisions-made-product-241.md: What is the Dashboard called in Turkish? (owner, 2026-12-15, agent channel poll 2540)
+- decisions-made-product-242.md: Are a flow's e-mails counted as opened and clicked? (owner, 2026-12-16, agent channel poll 2684)
+- decisions-made-product-243.md: Is the software made ready for post-quantum cryptography? (owner, 2026-12-16, agent channel message 2707)
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
