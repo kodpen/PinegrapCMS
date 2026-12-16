@@ -5,6 +5,8 @@
  * Panel actions - pages, folders, forms, common regions, menus and uploads.
  *
  *   upload_file            uploads a file into a folder
+ *   upload_files           stores the files of a multipart upload (the
+ *                          product screens and the Pictures card)
  *   get_common_regions     the common regions (LiveSite migration)
  *   get_folders            the folders (LiveSite migration)
  *   get_form               one custom form
@@ -129,6 +131,92 @@ function pg_panel_upload_file($request, $action)
     );
     echo encode_json($response);
     exit();
+}
+
+/**
+ * The upload door of the screens that store files in the background and show
+ * each one at once: the product and variant set screens and the Pictures
+ * card (product_builder.js). A multipart POST of file[] with token, folder,
+ * description, design and image_profile, sent to
+ * api.php?action=upload_files so a body PHP discarded for being over
+ * post_max_size still reaches this handler.
+ *
+ * Every file goes through pg_file_store_upload() with the rules Upload File
+ * holds it to, and the answer is pg_file_upload_answer(): status, files,
+ * failed, minimum_dimension. A request it cannot take is refused with a
+ * status (413 body discarded, 400 no file, 403 folder), status 'error',
+ * the sentence in message and again in error.
+ */
+function pg_panel_upload_files($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    $refuse = function ($status, $message) {
+        http_response_code($status);
+        respond(array(
+            'status'  => 'error',
+            'message' => $message,
+            'error'   => $message));
+    };
+
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+
+    $user = validate_user();
+
+    // A basic user with no edit right anywhere may not upload, as on
+    // Upload File (validate_area_access()).
+    if (((int) $user['role'] === 3) && (no_acl_check($user['id']) == false)) {
+        log_activity(lang('access denied because user had no edit rights'), $_SESSION['sessionusername']);
+        $refuse(403, lang('Access denied.'));
+    }
+
+    $upload_limits = pg_upload_limits();
+
+    // The body is gone, the token with it: said before the token check, or
+    // the answer would be an expired session instead of the size.
+    if (pg_post_body_discarded()) {
+        $message = lang(array(
+            'string' => 'Nothing was uploaded. The request was {var:1} and this server accepts at most {var:2} in one upload. Send fewer files at a time, or raise post_max_size and upload_max_filesize on the server.',
+            'vars'   => array(
+                convert_bytes_to_string((int) ($_SERVER['CONTENT_LENGTH'] ?? 0), 1),
+                convert_bytes_to_string($upload_limits['post_max'], 1))));
+
+        log_activity($message);
+
+        $refuse(413, $message);
+    }
+
+    validate_token();
+
+    if (empty($_FILES['file']['name'][0])) {
+        $refuse(400, lang('Please select a file.'));
+    }
+
+    $folder = isset($request['folder']) ? (string) $request['folder'] : '';
+
+    if (check_edit_access($folder) == false) {
+        log_activity(lang('access denied to upload file into folder'), $_SESSION['sessionusername']);
+        $refuse(403, lang('Access denied.'));
+    }
+
+    // 'product' only when the caller asks and the shop's product pipeline
+    // is on; otherwise the file is stored as sent.
+    $image_settings = pg_image_settings();
+    $image_profile = pg_upload_image_profile($request['image_profile'] ?? '', $image_settings);
+
+    $stored = pg_file_store_upload_batch($_FILES['file'], array(
+        'folder'         => $folder,
+        'description'    => (string) ($request['description'] ?? ''),
+        'design'         => ($user['role'] <= 1) ? (string) ($request['design'] ?? '') : null,
+        'image_profile'  => $image_profile,
+        'image_settings' => $image_settings,
+        'file_max'       => $upload_limits['file_max']));
+
+    return pg_file_upload_answer($stored['files'], $stored['failed'], $image_profile, $image_settings);
 }
 
 function pg_panel_get_common_regions($request, $action)

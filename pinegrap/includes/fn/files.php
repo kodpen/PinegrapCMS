@@ -1769,9 +1769,9 @@ function pg_upload_limit_hint($app_max = 0)
 }
 
 /**
- * The rules an upload sent to add_file.php is held to: 'product' (compressed,
- * scaled down to the shop's product ceiling, checked against its minimum)
- * only when the caller asked for it and the shop's product pipeline
+ * The rules a library upload (Upload File, the panel's upload_files) is
+ * held to: 'product' (compressed, scaled down to the shop's product
+ * ceiling, checked against its minimum) only when the caller asked for it and the shop's product pipeline
  * (image_product_optimize) is on; '' otherwise, and the file is stored as
  * sent (but for the site's upload cap). The product and variant set screens
  * ask; the Pictures card does not while its "Compress and scale down"
@@ -1994,6 +1994,87 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         // The rest of a picture tile's facts (the product screens' menu).
         'folder'        => (int) ($options['folder'] ?? 0),
         'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success'))));
+}
+
+/**
+ * Stores every file of a multipart upload's file[] field through
+ * pg_file_store_upload(), one by one: a file that fails does not stop the
+ * rest. Each refusal is written to the Site Log. Used by Upload File
+ * (add_file.php) and the panel's upload_files action
+ * (includes/panel/content.php).
+ *
+ * @param array $files   $_FILES['file'] (name, tmp_name, size, error lists)
+ * @param array $options pg_file_store_upload()'s options
+ * @return array 'files' (each stored file), 'failed' (name, message)
+ */
+function pg_file_store_upload_batch($files, $options)
+{
+    $uploaded = array();
+    $failed = array();
+    $file_max = isset($options['file_max']) ? (int) $options['file_max'] : 0;
+
+    $names = (is_array($files) && isset($files['name']) && is_array($files['name'])) ? $files['name'] : array();
+
+    foreach ($names as $index => $file_name) {
+
+        $file_name = (string) $file_name;
+
+        $error = isset($files['error'][$index]) ? (int) $files['error'][$index] : UPLOAD_ERR_NO_FILE;
+
+        if ($error !== UPLOAD_ERR_OK) {
+
+            // An empty slot of the form (an unused row of the fallback file
+            // input) is not a failure and says nothing.
+            if ($error !== UPLOAD_ERR_NO_FILE) {
+                $message = pg_upload_error_message($file_name, $error, $file_max);
+
+                log_activity($message);
+
+                $failed[] = array('name' => $file_name, 'message' => $message);
+            }
+
+            continue;
+        }
+
+        $stored = pg_file_store_upload(
+            (string) $files['tmp_name'][$index],
+            $file_name,
+            (int) $files['size'][$index],
+            $options);
+
+        if ($stored['ok']) {
+            $uploaded[] = $stored['file'];
+        } else {
+            log_activity($stored['message']);
+
+            $failed[] = array('name' => $file_name, 'message' => $stored['message']);
+        }
+    }
+
+    return array('files' => $uploaded, 'failed' => $failed);
+}
+
+/**
+ * The JSON answer to a screen that uploads in the background and shows each
+ * file at once: the stored names (prepare_file_name() and get_unique_name()
+ * may have changed the one sent), the files that did not make it, and the
+ * product minimum for the caller's own warning. 'success' says the request
+ * was handled; a batch where one photo was too big and four were fine is
+ * not a failed request.
+ *
+ * @param array  $uploaded       stored files (pg_file_store_upload()'s file)
+ * @param array  $failed         name, message
+ * @param string $image_profile  pg_upload_image_profile()
+ * @param array  $image_settings pg_image_settings()
+ * @return array
+ */
+function pg_file_upload_answer($uploaded, $failed, $image_profile, $image_settings)
+{
+    return array(
+        'status'            => 'success',
+        'files'             => array_values((array) $uploaded),
+        'failed'            => array_values((array) $failed),
+        'minimum_dimension' => ($image_profile === 'product') ? (int) ($image_settings['product_min_dimension'] ?? 0) : 0);
 }
 
 /**

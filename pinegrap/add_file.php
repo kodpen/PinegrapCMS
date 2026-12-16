@@ -455,28 +455,13 @@ if (!$_POST) {
 
     // Which set of rules the incoming images are held to.
     //
-    // Opt-in and deliberately narrow: 'product' is the only value, and only
-    // the product and variant set screens send it. Everything else that posts
-    // here — the file manager form, the image picker's own dropzone, the
-    // editor's upload box — keeps landing byte for byte as the visitor sent
-    // it, because a file in the library can be a design asset or a print
-    // original and resizing one behind the operator's back is not a service.
-    // The Pictures card leaves the field out when its "Compress and scale
-    // down" switch is off, and the file is stored as sent.
+    // Opt-in and deliberately narrow: 'product' is the only value, and the
+    // screens that send it (the product and variant set screens, the
+    // Pictures card) post to the panel's upload_files action. What arrives
+    // here lands as sent, because a file in the library can be a design
+    // asset or a print original.
     $image_settings = pg_image_settings();
     $image_profile = pg_upload_image_profile($_POST['image_profile'] ?? '', $image_settings);
-
-    // Names of everything written, for the JSON caller further down.
-    $uploaded_files = array();
-
-    // And everything that did not get written. A file can fail on its own
-    // while the rest of the batch succeeds — one photo over
-    // upload_max_filesize, one connection dropped half way — and the old code
-    // never looked at the error code at all: it copied an empty temporary name
-    // over a real path and then wrote a database row for a file that was not
-    // there. The file list then showed a row whose link answered 404 and whose
-    // optimize button reported the file missing.
-    $failed_files = array();
 
     // Every file is stored by pg_file_store_upload() (includes/fn/files.php),
     // the browser's and the cloud picker's alike, so neither skips a rule.
@@ -488,61 +473,12 @@ if (!$_POST) {
         'image_settings' => $image_settings,
         'file_max'       => $upload_limits['file_max']);
 
-    foreach (($_FILES['file']['name'] ?? array()) as $index => $file_name) {
-
-        $upload_error = isset($_FILES['file']['error'][$index])
-            ? (int) $_FILES['file']['error'][$index]
-            : UPLOAD_ERR_NO_FILE;
-
-        if ($upload_error !== UPLOAD_ERR_OK) {
-
-            // UPLOAD_ERR_NO_FILE is an empty slot in the form, not a failure,
-            // and saying something about it would mean an error message for
-            // every unused row of the fallback file input.
-            if ($upload_error !== UPLOAD_ERR_NO_FILE) {
-
-                if (($upload_error === UPLOAD_ERR_INI_SIZE) || ($upload_error === UPLOAD_ERR_FORM_SIZE)) {
-                    $failed_message = lang(array(
-                        'string' => '{var:1} is larger than {var:2}, the biggest single file this server accepts.',
-                        'vars'   => array($file_name, convert_bytes_to_string($upload_limits['file_max'], 1))));
-
-                } elseif ($upload_error === UPLOAD_ERR_PARTIAL) {
-                    $failed_message = lang(array(
-                        'string' => '{var:1} only arrived in part, so it was not saved. Please try again.',
-                        'vars'   => array($file_name)));
-
-                } else {
-                    $failed_message = lang(array(
-                        'string' => 'The server could not accept {var:1}. Please try again.',
-                        'vars'   => array($file_name)));
-                }
-
-                log_activity($failed_message);
-
-                $failed_files[] = array(
-                    'name'    => $file_name,
-                    'message' => $failed_message);
-            }
-
-            continue;
-        }
-
-        $stored = pg_file_store_upload(
-            $_FILES['file']['tmp_name'][$index],
-            $file_name,
-            (int) $_FILES['file']['size'][$index],
-            $store_options);
-
-        if ($stored['ok']) {
-            $uploaded_files[] = $stored['file'];
-        } else {
-            log_activity($stored['message']);
-
-            $failed_files[] = array(
-                'name'    => $file_name,
-                'message' => $stored['message']);
-        }
-    }
+    // What was written and what was not: a file can fail on its own (over
+    // upload_max_filesize, a dropped connection) while the rest of the batch
+    // lands, and a failed file never gets a row.
+    $stored_batch = pg_file_store_upload_batch($_FILES['file'] ?? array(), $store_options);
+    $uploaded_files = $stored_batch['files'];
+    $failed_files = $stored_batch['failed'];
 
     if ($cloud_provider !== '') {
         $cloud_choice = json_decode((string) ($_POST['cloud_choice'] ?? ''), true);
@@ -572,27 +508,11 @@ if (!$_POST) {
         }
     }
 
-    // Screens that upload in the background and then have to show the file
-    // straight away ask for JSON. They need the stored name back, which is not
-    // the name the browser sent: prepare_file_name() replaces spaces and a few
-    // other characters that break the file's URL, and get_unique_name() adds a
-    // suffix when the name is taken.
-    //
-    // Opt-in, so nothing that posts to this script today changes: the file
-    // manager form and the picker's dropzone never send this field.
+    // The cloud picker asks for JSON (the product screens and the Pictures
+    // card post to the panel's upload_files action, which answers the same).
     if (isset($_POST['jsonreturn']) && $_POST['jsonreturn'] == 'true') {
         header('Content-Type: application/json; charset=utf-8');
-        echo encode_json(array(
-            // The request itself was handled, which is what this reports.
-            // Whether every file in it survived is the 'failed' list — a batch
-            // where one photo was too big and four were fine is not a failed
-            // request, and answering that it is would throw away the four.
-            'status'            => 'success',
-            'files'             => $uploaded_files,
-            'failed'            => $failed_files,
-            // Sent so the caller can word its own warning without keeping a
-            // second copy of the limit.
-            'minimum_dimension' => ($image_profile === 'product') ? (int) $image_settings['product_min_dimension'] : 0));
+        echo encode_json(pg_file_upload_answer($uploaded_files, $failed_files, $image_profile, $image_settings));
         exit();
     }
 
