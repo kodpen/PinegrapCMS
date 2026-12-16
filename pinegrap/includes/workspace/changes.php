@@ -197,7 +197,7 @@ function ws_change_types()
             'right'   => 'ecommerce',
             'tag'     => 'order',
             'table'   => 'orders',
-            'actions' => array('update'),
+            'actions' => array('update', 'ship'),
             'names'   => array('order_number'),
             'fields'  => array(
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
@@ -212,6 +212,16 @@ function ws_change_types()
                 // order screen and the API's shipment write it; the customer
                 // is not mailed from here.
                 'tracking_numbers'    => array('lines', array(20, 100), lang('Tracking Numbers'), '__tracking_numbers'),
+            ),
+            // "Mark as shipped" for one shipping address, as View Order's
+            // button writes it (change_order_ship.php): the address (the
+            // order's only one when left out), its tracking numbers with a
+            // carrier for each, and the ship date (today when left out). It
+            // mails the customer where the shop does on shipping: tier 3.
+            'ship'    => array(
+                'address_id' => array('int', array(1, 2147483647), lang('Shipping address'), ''),
+                'parcels'    => array('parcels', array(20, 100), lang('Tracking Numbers'), ''),
+                'ship_date'  => array('date', 0, lang('Ship Date'), ''),
             ),
         ),
         'contact' => array(
@@ -686,6 +696,11 @@ function ws_change_fields_for($type, $action)
         return array();
     }
 
+    // An order marked as shipped takes its own.
+    if ($action === 'ship') {
+        return $type['ship'] ?? array();
+    }
+
     return $type['fields'];
 }
 
@@ -698,7 +713,7 @@ function ws_change_fields_for($type, $action)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? null));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? null)));
 }
 
 /**
@@ -966,6 +981,11 @@ function ws_change_value($field, $value)
 
             return array_values($ids);
 
+        // An order's parcels marked as shipped: number and carrier
+        // (change_order_ship.php).
+        case 'parcels':
+            return function_exists('ws_order_ship_parcels_value') ? ws_order_ship_parcels_value($value, $field[1]) : null;
+
         // A new form's fields (assist_form_new.php).
         case 'form_fields':
             return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
@@ -1004,6 +1024,11 @@ function ws_change_value_refusal($field, $value, $label)
 
     if (ws_change_value($field, $value) !== null) {
         return '';
+    }
+
+    // An order's parcels say what they take.
+    if ($field[0] === 'parcels') {
+        return lang(array('string' => '{var:1}: at most {var:2} tracking numbers of up to {var:3} characters, each with a carrier of up to 20 characters or none.', 'vars' => array((string) $label, (int) $field[1][0], (int) $field[1][1])));
     }
 
     $number = $value;
@@ -2361,6 +2386,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return '';
 
         case 'order':
+            // Marked as shipped: View Order's rules for the address
+            // (change_order_ship.php).
+            if ($action === 'ship') {
+                return function_exists('ws_order_ship_check') ? ws_order_ship_check($record, $values) : lang('Invalid request.');
+            }
+
             // A status moves the way the external API moves it
             // (pg_order_status_move()): never to or from a basket, and out of
             // cancelled only to complete or exported, through the restore.
@@ -2886,7 +2917,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             // A sales quote turned into an invoice draft: the quote is the
             // whole change, so no field is taken.
         } else {
-            if (empty($fields)) {
+            // An order marked as shipped may name nothing: its only address,
+            // no tracking number, today.
+            if (empty($fields) && ($action !== 'ship')) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -3008,6 +3041,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $list = ws_change_erp_quote_fill($list);
                 }
             }
+        }
+
+        // The address an order is marked shipped for is named on the card.
+        if (($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_fill')) {
+            $list = ws_order_ship_fill($record, $list);
         }
 
         $proposed = array();
@@ -3218,7 +3256,16 @@ function ws_change_show($type, $name, $value, $limit = 300)
             return $value ? lang('Yes') : lang('No');
 
         case 'int':
+            // The address an order is marked shipped for, by its name.
+            if (($type === 'order') && ($name === 'address_id') && function_exists('ws_order_ship_show')) {
+                return (string) ws_order_ship_show($type, $name, $value);
+            }
+
             return (string) (int) $value;
+
+        // An order's parcels: "number (carrier)".
+        case 'parcels':
+            return function_exists('ws_order_ship_parcels_text') ? ws_order_ship_parcels_text($value) : '';
 
         case 'ids':
             // Calendars by their names; records by their number (the card
@@ -3632,6 +3679,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         if ($sees && $cancels) {
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
+        } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
+            $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && ($action === 'delete')) {
             $warning = ws_change_binned($type)
                 ? lang('This moves the record to the Recycle Bin, where it can be restored.')
@@ -3671,6 +3720,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'add'    => lang('Into the group'),
             'remove' => lang('Out of the group'),
             'invoice' => lang('Into an invoice draft'),
+            'ship'    => lang('Mark as shipped'),
         );
 
         $out[(int) $row[$by]][] = array(
@@ -4208,6 +4258,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
 
         case 'remove':
             $sentence = 'Taken out of {var:1} on Claude\'s proposal. {var:2}';
+            break;
+
+        case 'ship':
+            $sentence = '{var:1} was marked as shipped on Claude\'s proposal. {var:2}';
             break;
 
         // A sales quote turned into an invoice draft: the draft is tagged.
@@ -4972,6 +5026,11 @@ function ws_change_write_stock($viewer, $action, $record, $values)
  */
 function ws_change_write_order($viewer, $action, $record, $values)
 {
+    // Marked as shipped through View Order's own write (change_order_ship.php).
+    if ($action === 'ship') {
+        return function_exists('ws_order_ship_write') ? ws_order_ship_write($viewer, $record, $values) : array('ok' => false, 'error' => lang('Invalid request.'), 'id' => 0);
+    }
+
     $status = $values['status'] ?? null;
     $move = ($status === null) ? 'none' : pg_order_status_move((string) $record['status'], (string) $status);
 
