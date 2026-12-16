@@ -22,10 +22,14 @@
 - assistant-capabilities-job.md: Plan assistant-capabilities, step AC1 in detail: the leave for one job in a talk, the card that asks, what each choice does, which changes always ask, the leave taken back
 - assistant-capabilities-make.md: Plan assistant-capabilities, steps AC6 to AC8 in detail: a piece drawn in the background by the server or an open panel tab; the video's and the document's cards; the close-out
 - assistant-capabilities-screen.md: Plan assistant-capabilities, steps AC2 and AC3 in detail: what the assistant is told about the screen it is asked on, a page's figures; draw_picture for Claude, the picture's card
-- assistant-capabilities.md: Plan (owner 2026-12-14), not before plan assistant-talk's AT7 has landed: what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
+- assistant-capabilities.md: Plan (owner 2026-12-14): what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
 - assistant-prompt-cache.md: Plan (owner 2026-12-15): assistant requests use the providers' prompt caching: cached tokens counted, a stable start of every request, Anthropic's cache marks, the use screens; the steps
+- assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
+- assistant-reach-settings.md: Plan assistant-reach, step AR3: site settings as a proposal kind (setting): which fields may be on the list and which never, who is offered one, who applies, the card
+- assistant-reach.md: Plan (owner 2026-12-16): what an assistant may change from a talk beyond a record's fields: a page's content and design, site settings, the census of the rest; steps AR1-AR4
 - assistant-talk-add-file.md: Plan assistant-talk, step AT14 (owner 2026-12-16): the writing box takes a file of the file manager; the picker changes the assistant in the Workspace; the ring and the picker's list redrawn
+- assistant-talk-apply-all.md: Plan assistant-talk, step AT15 (owner 2026-12-16): one answer's proposals decided together in the Assistant ("Apply all", "Dismiss all"); a decision's line not drawn as the person's bubble
 - assistant-talk-asking.md: Plan assistant-talk, step AT2 in detail: a line sent into a talk asks its assistant with no name written, the answer comes back as a line, the place each line carries and the words a place shows
 - assistant-talk-channel.md: Plan assistant-talk, step AT9 in detail: a channel's first naming of an assistant, the card only the asker sees, the request held until the choice, Channel info's group, what is told
 - assistant-talk-drawing.md: Drawing of the assistant talk (owner 2026-12-14): five sheets, which board belongs to which step AT1 to AT13 and AC1 to AC8, what the drawing fixes for every place that shows the talk
