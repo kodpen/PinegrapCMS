@@ -45,6 +45,9 @@ function test_erp_expense_categories_name_clash()
 	pg_assert_same(0, erp_expense_categories_name_clash($stored, array(99 => array('name' => 'Rent')), ''), 'a row the list does not know is skipped');
 	pg_assert_same(0, erp_expense_categories_name_clash(array(1 => 'Rent', 2 => 'Rent'), array(1 => array('name' => 'Rent'), 2 => array('name' => 'Rent')), ''), 'two stored rows of one name left as they are do not block a save');
 	pg_assert_same(4, erp_expense_categories_name_clash(array(1 => 'Rent', 2 => 'Rent', 4 => 'Fuel'), array(4 => array('name' => 'rent')), ''), 'a rename onto a name stored twice is refused');
+	pg_assert_same(-1, erp_expense_categories_name_clash(array(1 => 'Kira'), array(), 'KİRA'), 'a new name typed in Turkish capitals clashes with the stored name');
+	pg_assert_same(-1, erp_expense_categories_name_clash(array(1 => 'Isıtma'), array(), 'ISITMA'), 'a dotless capital I clashes with a stored dotless i');
+	pg_assert_same(2, erp_expense_categories_name_clash(array(1 => 'İletişim', 2 => 'Other'), array(2 => array('name' => 'iletişim')), ''), 'a rename onto a name with a dotted capital İ is refused');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
 	$start = (int) strpos($source, 'function erp_expense_categories_save(');
