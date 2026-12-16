@@ -213,6 +213,39 @@ JS
 	), $r);
 }
 
+// A size in any CSS length unit is a track: a row of the screen's
+// dynamic height (100dvh), a side of the smaller viewport side (30vmin)
+// or a print unit is no longer refused as Fixed sizes or As many as fit,
+// and a stored value of such sizes reads as Fixed sizes, not Custom.
+function test_designer_grid_tracks_all_length_units()
+{
+	$r = designer_grid_tracks_run(<<<'JS'
+var none = G.parse('', 'rows');
+out = {
+	rows: G.edit(none, 'sizes', 'auto 100dvh auto', 'rows'),
+	cols: G.edit(none, 'sizes', '30vmin 1fr 20VMAX', 'columns'),
+	units: ['100svh', '100lvh', '50dvw', '2ex', '12pt', '1pc', '2cm', '10mm', '1in', '30cqw', '20cqi'].map(G.track),
+	minmax: G.track('minmax(20vmin, 1fr)'),
+	fit: G.edit(G.parse('', 'columns'), 'min', '25vmin', 'columns'),
+	read: G.parse('auto 100dvh', 'rows').mode,
+	bad: [G.track('12qq'), G.track('-10px'), G.track('10 px')]
+};
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same('auto 100dvh auto', $r['rows'], 'a row of the dynamic viewport height');
+	pg_assert_same('30vmin 1fr 20vmax', $r['cols'], 'vmin and vmax columns');
+	pg_assert_same(array('100svh', '100lvh', '50dvw', '2ex', '12pt', '1pc', '2cm', '10mm', '1in', '30cqw', '20cqi'), $r['units'], 'every length unit is a track');
+	pg_assert_same('minmax(20vmin, 1fr)', $r['minmax']);
+	pg_assert_same('repeat(auto-fit, minmax(min(25vmin, 100%), 1fr))', $r['fit'], 'a smallest width in vmin');
+	pg_assert_same('fixed', $r['read'], 'a stored dvh row reads as Fixed sizes');
+	pg_assert_same(array('', '', ''), $r['bad'], 'an unknown unit, a negative size and a split value stay refused');
+}
+
 // Choosing a mode starts from what the element shows: its count kept, a
 // sensible value where it has none, so no further choice is needed.
 function test_designer_grid_tracks_pick()

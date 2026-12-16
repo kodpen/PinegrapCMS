@@ -48,7 +48,10 @@
     var START_COUNT_FIXED = 2;
     var START_MIN = '200px';
 
-    var LEN = /^(?:\d*\.?\d+)(?:px|%|rem|em|vw|vh|ch)$/i;
+    // Every CSS length unit, as the spacing box takes them: the viewport's
+    // small, large and dynamic sizes (100dvh), vmin and vmax, container
+    // query units and the print units, not only px, %, rem, em, vw, vh, ch.
+    var LEN = /^(?:\d*\.?\d+)(?:px|%|r?em|ch|ex|vw|vh|vmin|vmax|[sdl]v[hw]|cq[whib]|cqmin|cqmax|cm|mm|in|pt|pc)$/i;
     var FR = /^(?:\d*\.?\d+)fr$/i;
     var NUM = /^\+?(?:\d*\.?\d+)$/;
     var EQUAL = /^repeat\(\s*(\d+)\s*,\s*(?:minmax\(\s*0(?:px)?\s*,\s*1fr\s*\)|1fr)\s*\)$/i;
