@@ -340,8 +340,8 @@ if ($list_page === false) {
 }
 
 // The list named to the assistant: its heading names the view.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view($heading ?? lang('Pages'));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view($heading ?? lang('Pages'));
 
 echo
 pg_page_shell(

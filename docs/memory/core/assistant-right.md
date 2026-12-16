@@ -20,7 +20,7 @@ description: The right "May use assistants" (user.use_assistants): the one funct
 - Site API: `permissions.use_assistants` is read for a key that may read users, on before the column exists; a write with it is refused as "not offered".
 
 ## What does a person with it off meet?
-- Panel: `pg_panel_ask_shown()` says no, so no top bar button and no account menu row. The docked Assistant column asks the same function first, with the `validate_user()` row (`pg_assistant_panel_shown()`), so a screen asks no query for the right.
+- Panel: `pg_assistant_panel_offered()` says no, so no top bar button and no account menu row. The docked Assistant column asks the same function first, with the `validate_user()` row (`pg_assistant_panel_shown()`), so a screen asks no query for the right.
 - Channels: `ws_message_ask_assistants()` skips Claude and Pinegrap AI (no request queued, no discussion follow); the answer carries `off`, the line "Assistants are switched off for your account, so Pinegrap AI was not asked." for the writer alone. MCP aliases and registry agents are not this switch's.
 - Studio Assistant tab: `ai_state` answers `switched_off` with the note "Assistants are switched off for your account. An administrator can switch them on." (`ws_assistants_off_note()`), no requests, marks or "Show earlier"; the tab hides the writing box and the scope row. `ai_ask`, `ai_earlier`, `ai_compress` are refused.
 - Dashboard Assistant card: the digest and waiting proposals stay; no talk field, no job box, no "Ask about it"; the job box's place holds the note (`pg_dashboard_v2_ai_switched_off()`).

@@ -3403,8 +3403,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // toolbar's filters by their labels; the advanced filters' free text
     // stays on the screen.
     $view_orders_state = $_SESSION['software']['ecommerce']['view_orders'] ?? array();
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-    pg_panel_ask_view(lang('View Orders'), array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    pg_assistant_panel_view(lang('View Orders'), array(
         lang('Period')        => pg_list_period_heading($view_orders_state),
         lang('Status')        => (($view_orders_state['status'] ?? '') !== 'any') ? ($status_filter_options[$view_orders_state['status'] ?? ''] ?? '') : '',
         lang('Order Type')    => (($view_orders_state['type'] ?? '') !== 'any') ? ($type_filter_options[$view_orders_state['type'] ?? ''] ?? '') : '',

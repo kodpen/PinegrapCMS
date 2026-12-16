@@ -1089,8 +1089,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-    pg_panel_ask_view(lang($heading), array(lang('Group') => $view_contacts_group));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    pg_assistant_panel_view(lang($heading), array(lang('Group') => $view_contacts_group));
 
     $output .=
     pg_page_shell(

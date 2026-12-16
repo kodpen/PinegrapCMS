@@ -821,6 +821,15 @@ function pg_clean_up_file_list()
         // before the sheet reader (includes/fn/sheet_read.php) and the xlsx
         // writer (includes/fn/xlsx_write.php) took its place.
         'includes/phpexcel',
+        // The top bar's "Ask the assistant" drawer and the chat that talked
+        // with an assistant in a Workspace channel, retired with 2026.11.0:
+        // the panel's Assistant column (includes/fn/assistant_panel.php)
+        // shows the person's own talk.
+        'includes/fn/panel_ask.php',
+        'includes/asset_lists/js/pg_ask.txt',
+        'assets/js/pg_ask_drawer.js',
+        'assets/js/pg_ask_talk.js',
+        'assets/js/pg_ask.min.js',
     );
 }
 

@@ -5747,9 +5747,8 @@
   /* ── Assistant card ───────────────────────────────────────────────────── */
 
   /* Every rule below names the card's own root, kept at zero specificity
-     with :where(): the top bar's drawer #ask_assistant draws its talk with
-     the same class names (pg_ask_talk.js) on every screen that loads this
-     sheet, and has rules of its own in backend.src.css. */
+     with :where(), so a rule of the card never reaches another part of the
+     page that uses the same class names. */
 
   .pg-dash-card-chip[data-tone="good"] {
     border-color: var(--pgd-good-line);

@@ -104,10 +104,10 @@ $output_fx_note = erp_fx_enabled()
     : '';
 
 // The report named to the assistant: its side and the day it is read on.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('Aging report'), array(
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('Aging report'), array(
     lang('Direction') => $direction_titles[$direction],
-    lang('Date')      => pg_panel_ask_view_dates($as_of, $as_of),
+    lang('Date')      => pg_assistant_panel_view_dates($as_of, $as_of),
 ));
 
 echo
