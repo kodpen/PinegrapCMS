@@ -5,7 +5,7 @@ description: A flow laid out top to bottom (FX1, #15605): the graph's layout key
 
 ## Where is the layout kept?
 - A key of the graph JSON: `layout: 'down'` for top to bottom; left to right is no key, so a graph written before it reads the same (`ws_flow_graph_normalize()`, `ws_flow_graph_present()`, `graphOf()` in workspace_flow.js). Anything else sent is dropped. A version keeps its own, as it keeps frames; no schema.
-- The API's flow routes keep the layout a draft has when they replace boxes; sending it over the API is FX8's audit.
+- The API's flow routes take it as `layout` (`right` or `down`) and name it on every graph they hand out: `workspace-flows-api-audit.md`.
 
 ## How is it chosen? (layoutChoice(), layoutSwitch())
 - The bottom strip: a `pg-seg` of two icons beside Tidy, "Left to right" (`bi-arrow-right`) and "Top to bottom" (`bi-arrow-down`), the flow's own pressed, names as tooltips (`fl_layout_*`). Only while the draft may change (`addable()`).

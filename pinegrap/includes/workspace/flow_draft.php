@@ -89,8 +89,9 @@ function ws_flow_draft_proposal_input($change)
     }
 
     // The parts of a flow's graph as POST /workspace/flows takes them
-    // (ws_api_flow_input()): frames and leave events too, never dropped.
-    $parts = array_values(array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave'), array_keys($sent)));
+    // (ws_api_flow_input()): frames, leave events and variables too, never
+    // dropped. The layout is a word, not a list.
+    $parts = array_values(array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave', 'variables'), array_keys($sent)));
 
     foreach ($parts as $part) {
         if (!(is_array($sent[$part]) && (empty($sent[$part]) || $is_list($sent[$part])))) {
@@ -99,7 +100,7 @@ function ws_flow_draft_proposal_input($change)
     }
 
     if (array_key_exists('template', $sent)) {
-        if (!empty($parts)) {
+        if (!empty($parts) || array_key_exists('layout', $sent)) {
             return $fail(lang('Send a template or boxes, not both.'));
         }
 
@@ -121,6 +122,10 @@ function ws_flow_draft_proposal_input($change)
 
         foreach ($parts as $part) {
             $graph[$part] = $sent[$part];
+        }
+
+        if (($sent['layout'] ?? '') === 'down') {
+            $graph['layout'] = 'down';
         }
 
         // Boxes sent without places, as an assistant writes them, are laid
@@ -1662,12 +1667,18 @@ function ws_flow_ai_tool($catalogue)
         'from' => array('type' => 'string', 'description' => 'The id of the box the arrow leaves.'),
         'to'   => array('type' => 'string', 'description' => 'The id of the box it leads to.'),
         'on'   => array('type' => 'string', 'enum' => array_keys($outcomes), 'description' => 'The outcome of the from box the arrow is taken on.'),
+        'back' => array('type' => 'integer', 'description' => 'Only on an arrow to an earlier box: the boxes between run again, at most this many times (1-50); beside it the box needs an arrow on another outcome that goes on.'),
     );
+    $variable = array('type' => 'object', 'properties' => (object) array(
+        'name'  => array('type' => 'string', 'description' => 'Small letters, digits and _, starting with a letter.'),
+        'kind'  => array('type' => 'string', 'enum' => ws_flow_variable_kinds()),
+        'start' => array('type' => 'string', 'description' => 'Its value when the flow is first published.'),
+    ), 'required' => array('name', 'kind'));
 
     $description = 'Draft a flow: boxes joined by arrows, run one after another. Only when the request asks to build or change a flow, a process of several steps, or an automation with conditions or approvals. '
         . 'Nothing runs and nothing is saved: it waits under your answer as a draft, and the person who asked opens it on the Flows canvas and publishes it. '
         . 'A new flow: name, boxes and arrows, exactly one box that starts it. A flow that exists: flow_id (find it with read_flow) and changes, never the whole flow. '
-        . 'A text setting may take {{node.ID.VALUE}} (a value of an earlier box) or {{trigger.FIELD}} (what started the run). Places on the canvas are set for you. '
+        . 'A text setting may take {{node.ID.VALUE}} (a value of an earlier box), {{trigger.FIELD}} (what started the run) or {{var.NAME}} (a variable the flow declares, kept between runs). Places on the canvas are set for you. '
         . ws_flow_ai_box_choice_text($catalogue) . ' '
         . "Kinds of box:\n" . ws_flow_ai_catalogue_text($catalogue);
 
@@ -1679,9 +1690,10 @@ function ws_flow_ai_tool($catalogue)
             'flow_id' => array('type' => 'integer', 'description' => 'A flow that exists, to change with changes.'),
             'boxes'   => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) $box, 'required' => array('id', 'kind'))),
             'arrows'  => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) $arrow, 'required' => array('from', 'to'))),
-            'changes' => array('type' => 'array', 'description' => 'For flow_id, in order: add (id, kind, label, settings), connect (from, to, on), remove (id for a box with its arrows; from and to for an arrow), set (id, and label or settings to change).', 'items' => array('type' => 'object', 'properties' => (object) (array(
-                'op' => array('type' => 'string', 'enum' => array('add', 'connect', 'remove', 'set')),
-            ) + $box + $arrow), 'required' => array('op'))),
+            'variables' => array('type' => 'array', 'description' => 'The values a new flow keeps between runs, at most ' . WS_FLOW_MAX_VARIABLES . '; a set_variable box changes one.', 'items' => $variable),
+            'changes' => array('type' => 'array', 'description' => 'For flow_id, in order: add (id, kind, label, settings), connect (from, to, on, back), remove (id for a box with its arrows; from and to for an arrow), set (id, and label or settings to change), declare (variable, added or replacing the one of its name).', 'items' => array('type' => 'object', 'properties' => (object) (array(
+                'op' => array('type' => 'string', 'enum' => array('add', 'connect', 'remove', 'set', 'declare')),
+            ) + $box + $arrow + array('variable' => $variable)), 'required' => array('op'))),
             'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does.'),
         ), 'required' => array()),
     ));
@@ -1735,10 +1747,13 @@ function ws_flow_ai_node($box, $keys, $where)
 }
 
 /**
- * An arrow the model sent, as an arrow of the graph (pure).
+ * An arrow the model sent, as an arrow of the graph (pure). A return arrow
+ * keeps back, the most times it leads back (flow_returns.php), as the graph
+ * keeps it: a count the graph check refuses (0, past WS_FLOW_BACK_MAX) is
+ * kept for the check to name.
  *
  * @param mixed $arrow
- * @return array from, to, on
+ * @return array from, to, on; back when sent
  */
 function ws_flow_ai_edge($arrow)
 {
@@ -1746,8 +1761,14 @@ function ws_flow_ai_edge($arrow)
     $text = function ($value) {
         return is_scalar($value) ? (string) $value : '';
     };
+    $edge = array('from' => $text($arrow['from'] ?? ''), 'to' => $text($arrow['to'] ?? ''), 'on' => $text($arrow['on'] ?? ''));
+    $back = $arrow['back'] ?? null;
 
-    return array('from' => $text($arrow['from'] ?? ''), 'to' => $text($arrow['to'] ?? ''), 'on' => $text($arrow['on'] ?? ''));
+    if (($back !== null) && ($back !== '') && ($back !== false) && ($back !== 0) && ($back !== '0')) {
+        $edge['back'] = (is_int($back) || (is_string($back) && ctype_digit($back))) ? (int) $back : 0;
+    }
+
+    return $edge;
 }
 
 /**
@@ -1898,6 +1919,9 @@ function ws_flow_ai_graph($args, $keys, $context = array())
         $graph['edges'][] = ws_flow_ai_edge_outcome($edge, $kind_of[$edge['from']] ?? '');
     }
 
+    // The variables its boxes read and set; the graph check names a wrong one.
+    $graph['variables'] = is_array($args['variables'] ?? null) ? $args['variables'] : array();
+
     return array('ok' => true, 'error' => '', 'graph' => ws_flow_auto_layout(ws_flow_ai_question_boxes(ws_flow_graph_normalize($graph), $context), array()));
 }
 
@@ -1982,9 +2006,19 @@ function ws_flow_patch_apply($graph, $ops, $keys)
             }
 
             $edge = ws_flow_ai_edge_outcome($edge, (string) $graph['nodes'][$index_of($edge['from'])]['kind']);
+            $same = -1;
 
-            if (!in_array($edge, $graph['edges'], true)) {
+            foreach ($graph['edges'] as $at => $line) {
+                if (($line['from'] === $edge['from']) && ($line['to'] === $edge['to']) && ($line['on'] === $edge['on'])) {
+                    $same = $at;
+                }
+            }
+
+            // The arrow there already takes the count sent, or loses it.
+            if ($same < 0) {
                 $graph['edges'][] = $edge;
+            } else {
+                $graph['edges'][$same] = $edge;
             }
 
             $kept[] = array('op' => 'connect') + $edge;
@@ -2011,6 +2045,7 @@ function ws_flow_patch_apply($graph, $ops, $keys)
             }
 
             $edge = ws_flow_ai_edge($op);
+            unset($edge['back']);
             $left = array_values(array_filter($graph['edges'], function ($line) use ($edge) {
                 return !(($line['from'] === $edge['from']) && ($line['to'] === $edge['to']) && (($edge['on'] === '') || ($line['on'] === $edge['on'])));
             }));
@@ -2052,7 +2087,30 @@ function ws_flow_patch_apply($graph, $ops, $keys)
             continue;
         }
 
-        return $fail($where . 'op is add, connect, remove or set.');
+        // A variable declared, or the one of its name declared again: a
+        // set_variable box and {{var.NAME}} read only a declared one.
+        if ($what === 'declare') {
+            $made = ws_flow_variables_normalize(array(is_array($op['variable'] ?? null) ? $op['variable'] : array()));
+            $variable = $made[0] ?? array('name' => '', 'kind' => '');
+
+            if (!ws_flow_variable_name_valid($variable['name']) || !in_array($variable['kind'], ws_flow_variable_kinds(), true)) {
+                return $fail($where . 'variable is {name, kind, start}: a name of small letters, digits and _ starting with a letter, and kind number or text.');
+            }
+
+            $names = array_column($graph['variables'], 'name');
+            $at = array_search($variable['name'], $names, true);
+
+            if ($at === false) {
+                $graph['variables'][] = $variable;
+            } else {
+                $graph['variables'][$at] = $variable;
+            }
+
+            $kept[] = array('op' => 'declare', 'variable' => $variable);
+            continue;
+        }
+
+        return $fail($where . 'op is add, connect, remove, set or declare.');
     }
 
     $graph = ws_flow_graph_normalize($graph);
@@ -2248,6 +2306,8 @@ function ws_flow_patch_lines($ops, $graph)
             $line = array(lang('Connects'), $arrow);
         } elseif ($what === 'remove') {
             $line = array(lang('Removes'), isset($op['id']) ? (string) ($op['name'] ?? $op['id']) : $arrow);
+        } elseif ($what === 'declare') {
+            $line = array(lang('Variables'), (string) ($op['variable']['name'] ?? ''));
         } elseif ($what === 'set') {
             $fields = array_keys((array) ($op['settings'] ?? array()));
 

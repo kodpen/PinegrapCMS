@@ -65,7 +65,8 @@ function ws_api_flow_version_schema()
 /**
  * A graph as the API hands it out: a box's settings always an object, even
  * an end's empty ones; a hook's address whole only to whoever may change
- * the flow (ws_flow_graph_present()).
+ * the flow (ws_flow_graph_present()); layout always named, right for the
+ * left to right a graph keeps as no key.
  *
  * @param array $graph ws_flow_graph_normalize()
  * @param bool  $edit  the reader may change the flow
@@ -73,7 +74,7 @@ function ws_api_flow_version_schema()
  */
 function ws_api_flow_graph_present($graph, $edit = false)
 {
-    return ws_flow_graph_present($graph, $edit);
+    return ws_flow_graph_present($graph, $edit) + array('layout' => 'right');
 }
 
 // What ws_api_flow_graph_present() returns.
@@ -82,11 +83,12 @@ function ws_api_flow_graph_schema()
     return array(
         'v'     => 'integer',
         'nodes' => array(array('id' => 'string', 'kind' => 'string', 'label' => 'string', 'x' => 'integer', 'y' => 'integer', 'config' => 'object')),
-        'edges' => array(array('from' => 'string', 'to' => 'string', 'on' => 'string')),
+        'edges' => array(array('from' => 'string', 'to' => 'string', 'on' => 'string', 'back' => 'integer')),
         'notes' => array(array('id' => 'string', 'text' => 'string', 'x' => 'integer', 'y' => 'integer', 'w' => 'integer', 'h' => 'integer', 'by' => 'string', 'day' => 'string')),
         'frames' => array(array('id' => 'string', 'name' => 'string', 'x' => 'integer', 'y' => 'integer', 'w' => 'integer', 'h' => 'integer', 'folded' => 'boolean')),
         'leave'  => array(array('event' => 'string')),
         'variables' => array(array('name' => 'string', 'kind' => 'string', 'start' => 'string')),
+        'layout' => 'string',
     );
 }
 
@@ -543,8 +545,9 @@ function ws_api_flow_version_numbers($runs)
 
 /**
  * The fields of a flow write, in the shape ws_flow_save() reads; only those
- * sent. nodes, edges, notes, frames, leave and variables are the parts of the draft: a part not
- * sent is kept from the draft as it is ($current), or empty on a new flow.
+ * sent. nodes, edges, notes, frames, leave, variables and layout are the
+ * parts of the draft: a part not sent is kept from the draft as it is
+ * ($current), or empty on a new flow.
  * Boxes sent without a place are laid out (ws_flow_draft_place()).
  *
  * @param array      $params
@@ -561,13 +564,18 @@ function ws_api_flow_input($params, $current = null)
         }
     }
 
-    $sent = array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave', 'variables'), array_keys($params));
+    $sent = array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave', 'variables', 'layout'), array_keys($params));
 
     if (($current === null) || !empty($sent)) {
         $graph = ($current !== null) ? ws_flow_graph_of($current) : ws_flow_graph_empty();
 
         foreach ($sent as $part) {
-            $graph[$part] = (array) $params[$part];
+            $graph[$part] = ($part === 'layout') ? (is_scalar($params[$part]) ? (string) $params[$part] : '') : (array) $params[$part];
+        }
+
+        // Left to right is a graph with no layout key (ws_flow_graph_normalize()).
+        if (($graph['layout'] ?? '') !== 'down') {
+            unset($graph['layout']);
         }
 
         // Boxes sent without a place, as an assistant writes them, are laid
@@ -1100,7 +1108,7 @@ function ws_api_flow_from_template($templates, $params, $data)
         return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'data' => array());
     };
 
-    if (array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave', 'variables'), array_keys($params))) {
+    if (array_intersect(array('nodes', 'edges', 'notes', 'frames', 'leave', 'variables', 'layout'), array_keys($params))) {
         return $refused(lang('Send a template or boxes, not both.'), 422, 'template');
     }
 

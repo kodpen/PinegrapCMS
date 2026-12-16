@@ -263,7 +263,7 @@ function test_ws_flow_ai_tool_from_catalogue()
 	pg_assert_same($kinds, $box->kind['enum'], 'kinds from the catalogue');
 	pg_assert_true(in_array('always', $arrow->on['enum'], true), 'arrows on always');
 	pg_assert_true(in_array('approved', $arrow->on['enum'], true), 'and on the outcomes of the kinds');
-	pg_assert_same(array('add', 'connect', 'remove', 'set'), $params->changes['items']['properties']->op['enum'], 'patch operations');
+	pg_assert_same(array('add', 'connect', 'remove', 'set', 'declare'), $params->changes['items']['properties']->op['enum'], 'patch operations');
 
 	foreach ($catalogue as $kind) {
 		pg_assert_contains('- ' . $kind['kind'] . ' "', $tool['function']['description'], $kind['kind'] . ' described');
