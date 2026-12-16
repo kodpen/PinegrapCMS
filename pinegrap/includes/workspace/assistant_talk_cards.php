@@ -56,7 +56,7 @@ function ws_talk_work_path($request_id)
 
 /**
  * A request's work list as kept: rows of tool, ok, report (the report a
- * read_report call read), at.
+ * read_report call read), at; the page report's row also page, from, to.
  *
  * @param int $request_id
  * @return array[]
@@ -155,7 +155,7 @@ function ws_talk_work_append($lines, $line)
  * @param array  $args   what it was called with
  * @param mixed  $result what the model was told
  * @param int    $now
- * @return array|null tool, ok, report, at
+ * @return array|null tool, ok, report, at; page, from, to for the page report
  */
 function ws_talk_work_line($name, $args, $result, $now)
 {
@@ -167,8 +167,19 @@ function ws_talk_work_line($name, $args, $result, $now)
 
     $ok = !(is_array($result) && isset($result['error']));
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
+    $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
 
-    return array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
+    // The page report keeps the page and the days its route read, for the
+    // link button that opens them (ws_talk_report_link()).
+    if ($report === 'page') {
+        $figures = (array) ($result['figures'] ?? array());
+        $day = '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/';
+        $line['page'] = (int) ($figures['page_id'] ?? 0);
+        $line['from'] = preg_match($day, (string) ($figures['from'] ?? '')) ? (string) $figures['from'] : '';
+        $line['to'] = preg_match($day, (string) ($figures['to'] ?? '')) ? (string) $figures['to'] : '';
+    }
+
+    return $line;
 }
 
 /**
@@ -281,12 +292,41 @@ function ws_talk_report_screens()
         'traffic'     => $visitors,
         'top_content' => $visitors,
         'page_clicks' => $visitors,
+        'page'        => $visitors,
         'search'      => array('file' => 'search_console.php', 'text' => lang('Open Search Console'), 'icon' => 'bi-search'),
         'not_found'   => array('file' => 'view_not_found_log.php', 'text' => lang('Open the not found log'), 'icon' => 'bi-signpost-split'),
         'vat'         => array('file' => 'erp_vat_report.php', 'text' => lang('Open the VAT report'), 'icon' => 'bi-receipt'),
         'profit'      => array('file' => 'erp_profit.php', 'text' => lang('Open profit'), 'icon' => 'bi-cash-stack'),
         'aging'       => array('file' => 'erp_aging.php', 'text' => lang('Open aging'), 'icon' => 'bi-hourglass-split'),
     );
+}
+
+/**
+ * Where a report's link button opens: its screen, and for the page report
+ * the Visitors overview on the days read with that page's clicks and
+ * scrolling chosen (includes/visitors/clicks.php). Pure.
+ *
+ * @param array        $screen ws_talk_report_screens() entry
+ * @param string|array $read   a report key, or its work row (report, page, from, to)
+ * @return string the file and its query
+ */
+function ws_talk_report_link($screen, $read)
+{
+    $file = (string) $screen['file'];
+
+    if (!is_array($read) || ((string) ($read['report'] ?? '') !== 'page') || ((int) ($read['page'] ?? 0) <= 0)) {
+        return $file;
+    }
+
+    $query = array();
+
+    if (((string) ($read['from'] ?? '') !== '') && ((string) ($read['to'] ?? '') !== '')) {
+        $query = array('p' => 'custom', 'from' => (string) $read['from'], 'to' => (string) $read['to']);
+    }
+
+    $query['clicks_page'] = (string) (int) $read['page'];
+
+    return $file . '?' . http_build_query($query, '', '&') . '#clicks';
 }
 
 /**
@@ -297,9 +337,9 @@ function ws_talk_report_screens()
  * model wrote is never one: only tags and reports are read. Each target
  * once, at most WS_TALK_LINKS. Pure.
  *
- * @param string[] $reports the report keys the request read for the
- *                          reader (ws_talk_work_line(): only a read that
- *                          passed their rights is kept)
+ * @param array    $reports the report keys the request read for the
+ *                          reader, or their work rows (ws_talk_work_line():
+ *                          only a read that passed their rights is kept)
  * @param array[]  $tokens  ws_tokens() of the answer's words
  * @param array    $refs    ws_refs_resolve() of those tokens
  * @param array    $screens ws_talk_report_screens()
@@ -311,15 +351,17 @@ function ws_talk_link_buttons($reports, $tokens, $refs, $screens, $base)
     $out = array();
     $seen = array();
 
-    foreach ((array) $reports as $key) {
+    foreach ((array) $reports as $read) {
+        $key = is_array($read) ? (string) ($read['report'] ?? '') : (string) $read;
         $screen = $screens[$key] ?? null;
+        $link = $screen ? ws_talk_report_link($screen, $read) : '';
 
-        if (!$screen || isset($seen[$screen['file']])) {
+        if (!$screen || isset($seen[$link])) {
             continue;
         }
 
-        $seen[$screen['file']] = true;
-        $out[] = array('text' => $screen['text'], 'url' => $base . $screen['file'], 'icon' => $screen['icon']);
+        $seen[$link] = true;
+        $out[] = array('text' => $screen['text'], 'url' => $base . $link, 'icon' => $screen['icon']);
     }
 
     foreach ((array) $tokens as $token) {
@@ -518,7 +560,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
         foreach ($work[$id] as $step) {
             if ((string) ($step['report'] ?? '') !== '') {
-                $reports[] = (string) $step['report'];
+                $reports[] = $step;
             }
         }
 

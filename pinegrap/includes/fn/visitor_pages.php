@@ -414,3 +414,54 @@ function pg_visitor_pages($from, $to, $google)
         'summary_to'   => is_array($landing) ? $landing['summary_to'] : null,
     );
 }
+
+/**
+ * One page's views on each day of a window, from the content rollup (the
+ * page drawn, records shown on it included), days without views left out.
+ *
+ * @param int    $page_id
+ * @param string $first   Y-m-d
+ * @param string $last    Y-m-d
+ * @return array list of array('date' => Y-m-d, 'page_views' => int), oldest first
+ */
+function pg_visitor_page_days($page_id, $first, $last)
+{
+    if (((int) $page_id <= 0) || !function_exists('pg_visitor_rollup_ready') || !pg_visitor_rollup_ready()) {
+        return array();
+    }
+
+    $rows = db_items("SELECT stat_date, SUM(views) AS views
+        FROM visitor_content_hourly
+        WHERE page_id = '" . (int) $page_id . "' AND stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'
+        GROUP BY stat_date
+        ORDER BY stat_date");
+    $out = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if ((int) $row['views'] > 0) {
+            $out[] = array('date' => (string) $row['stat_date'], 'page_views' => (int) $row['views']);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The day of a window a page was viewed most, the earliest of equal days;
+ * null for a window without views. Pure.
+ *
+ * @param array $days pg_visitor_page_days()
+ * @return array|null date, page_views
+ */
+function pg_visitor_page_busiest(array $days)
+{
+    $best = null;
+
+    foreach ($days as $day) {
+        if (((int) $day['page_views'] > 0) && (!$best || ((int) $day['page_views'] > $best['page_views']))) {
+            $best = array('date' => (string) $day['date'], 'page_views' => (int) $day['page_views']);
+        }
+    }
+
+    return $best;
+}

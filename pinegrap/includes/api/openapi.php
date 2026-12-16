@@ -1142,6 +1142,7 @@ function api_openapi_objects()
         'AiVisibilityReport' => 'api_ai_visibility_report_schema',
         'SearchReport' => 'api_search_report_schema',
         'PagesReport' => 'api_pages_report_schema',
+        'PageDay'     => 'api_page_day_schema',
         'SiteLogEntry' => 'api_site_log_schema',
         'FediverseFollower' => 'api_fediverse_follower_schema',
         'FediverseDelivery' => 'api_fediverse_delivery_schema',

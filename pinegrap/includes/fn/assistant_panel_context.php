@@ -106,8 +106,9 @@ function pg_assistant_panel_usage_load()
 }
 
 /**
- * The tokens of the screen a line is asked from: the record or the list the
- * about line names, as its words; 0 for none.
+ * The tokens of the screen a line is asked from: the `screen` block the
+ * brief tells of the record or the list the about line names
+ * (ws_talk_screen_text()); 0 for none.
  *
  * @param array|null $about pg_assistant_panel_about()
  * @param string     $view  the list's source
@@ -119,7 +120,12 @@ function pg_assistant_panel_screen_tokens($about, $view)
         return 0;
     }
 
-    return ws_talk_tokens(!empty($about['view']) ? (string) $view : (string) ($about['label'] ?? ''));
+    $kind = (string) ($about['kind'] ?? '');
+    $facts = !empty($about['view'])
+        ? array('screen' => (string) $view, 'reads' => ws_talk_screen_reads((string) $view))
+        : array('screen' => $kind, 'kind' => $kind, 'id' => (int) ($about['id'] ?? 0), 'kind_name' => $kind, 'label' => (string) ($about['label'] ?? ''));
+
+    return ws_talk_tokens(ws_talk_screen_text($facts));
 }
 
 /**
