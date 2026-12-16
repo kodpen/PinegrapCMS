@@ -23,7 +23,7 @@ description: The workflow tables screen workspace_wtables.php (T1e #2966, redraw
 - Shares drawer: whoever reaches the table sees the list; whoever manages it shares with a team member (view/edit) or a public/private channel they read (view), and takes a share back. The `wtable_shared` bell line opens `workspace_wtables.php?scope=shared` (the inbox row names no table).
 
 ## Where are the other views?
-- `?view=board`: cards by a status column (`workflow-table-board.md`). Import: `workflow-table-import.md`; Run from table: `workspace-flows-from-table.md`.
+- `?view=board`: `workflow-table-board.md`; `?view=calendar`: `workflow-table-calendar.md`. Import: `workflow-table-import.md`; Run from table: `workspace-flows-from-table.md`.
 
 ## What is left out?
-- Saved views, calendar and gallery views: `workflow-tables-later.md`. The bin: `workflow-tables-bin-screens.md`.
+- Saved views and the gallery view: `workflow-tables-later.md`. The bin: `workflow-tables-bin-screens.md`.
