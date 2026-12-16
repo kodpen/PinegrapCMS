@@ -1,13 +1,17 @@
 ---
 name: workflow-tables-export
-description: A workflow table downloads as an Excel file (TX1): who may, what each cell becomes, the shared xlsx writer the ERP export also uses
+description: A workflow table downloads as Excel or CSV, all rows or only what the filter shows, from the screen and GET /workspace/tables/{id}/export: who may, what each cell becomes, the shared xlsx writer
 module: xlsx_write
 ---
 
 ## What does it do?
-- Since #8408 the table screen's toolbar has Download as Excel for whoever may view the table (`ws_wtable_for()`, view): `workspace_wtables.php?id=<n>&download=xlsx`, a GET, no token (it changes nothing).
-- One sheet named after the table (`pg_xlsx_sheet_title()`: no `[]*?/\:`, 31 letters), a bold frozen heading row, every row in the table's order (`ws_wtable_rows()`, the 5000-row limit). Before it a table left the Workspace only by copying cells.
-- The file name is the table's name in ASCII (`ws_wtable_export_file_name()`, Turkish letters folded), `table-<id>.xlsx` when nothing is left.
+- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, TBM2): Excel and CSV; while the table view's filter or sort is on, also "Excel, only what the filter shows" and "CSV, only what the filter shows". Before TBM2 it was one entry, Download as Excel (#8408).
+- `workspace_wtables.php?id=<n>&download=xlsx|csv`, a GET, no token (it changes nothing); the filtered entries add the screen's query (`q`, `join`, `sort`, `dir`, `ws_wtable_query_params()`), read as the rows card reads it (`ws_wtable_query_from_screen()`). A query that does not fit downloads every row, as the screen then shows every row.
+- The entries have no head key: in the document head's menu they read "Download: Excel" and so on, among the kind's own rows.
+- `ws_wtable_export_write()` (wtable_screen.php) reads the rows, applies the query, fills lookups and writes the temporary file; the screen and the API both call it.
+- Excel: one sheet named after the table (`pg_xlsx_sheet_title()`: no `[]*?/\:`, 31 letters), a bold frozen heading row, every row in the table's order (`ws_wtable_rows()`, the 5000-row limit). Before it a table left the Workspace only by copying cells.
+- The file name is the table's name in ASCII (`ws_wtable_export_file_name($name, $id, $format)`, Turkish letters folded), `table-<id>.xlsx` / `.csv` when nothing is left.
+- CSV (`ws_wtable_export_csv()`, pure): a UTF-8 byte order mark, the headings, every cell quoted by `pg_csv_export_line()` (the importers' reader); numbers with a dot, a date ISO, text cells and headings behind `pg_csv_formula_guard()`. The table import does not take the guard off yet: a text `=x` comes back as `'=x`.
 
 ## What does each cell become?
 - `ws_wtable_export_cell()` beside `ws_wtable_screen_cell_text()` in `includes/workspace/wtable_screen.php`, pure, tested in `tests/workspace_wtable_export_test.php`.
@@ -23,5 +27,5 @@ module: xlsx_write
 - A cell value `array('date' => 'Y-m-d' | 'Y-m-d H:i')` is a date; int/float a number; anything else inline text; '' and null leave the cell out.
 - The download writes to a `tempnam()` file under `data/temp`, sends it and deletes it.
 
-## What is left?
-- A download of what the screen's filter shows, a CSV download, an export route in the API (`workflow-tables-later.md`).
+## Where is it in the API?
+- `GET /workspace/tables/{id}/export` (`workspace.tables.export`, `workspace:read`, binary, no MCP tool): `format` xlsx (default) or csv, and the rows listing's `where`, `join`, `sort`, `dir` (`workflow-tables-query.md`); an unfit query 422 as the listing answers (`ws_api_wtable_query_refused()`).

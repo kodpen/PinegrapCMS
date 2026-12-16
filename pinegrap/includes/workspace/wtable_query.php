@@ -229,6 +229,36 @@ function ws_wtable_query_from_get($get)
 }
 
 /**
+ * The engine's query from the screen's as typed: each condition's value
+ * read the screen's way (ws_wtable_query_screen_value()) when its column is
+ * the table's, as typed otherwise, so the check names it. Pure but for
+ * lang().
+ *
+ * @param array  $columns     column id => column
+ * @param array  $screen      ws_wtable_query_from_get()
+ * @param array  $people      user id => brief (name)
+ * @param string $date_format DATE_FORMAT: month_day or day_month
+ * @return array ws_wtable_query()
+ */
+function ws_wtable_query_from_screen($columns, $screen, $people = array(), $date_format = '')
+{
+    $where = array();
+
+    foreach ((array) ($screen['typed'] ?? array()) as $line) {
+        $column = $columns[(string) $line['column']] ?? null;
+        $where[] = array('column' => $line['column'], 'op' => $line['op'],
+            'value' => is_array($column) ? ws_wtable_query_screen_value($column, $line['value'], $people, $date_format) : $line['value']);
+    }
+
+    return array(
+        'where' => $where,
+        'join'  => (string) ($screen['join'] ?? 'all'),
+        'sort'  => (int) ($screen['sort'] ?? 0),
+        'dir'   => (string) ($screen['dir'] ?? 'asc'),
+    );
+}
+
+/**
  * A value typed into the bar as a condition compares it: a figure and money
  * the site's way (money to minor units, rounded), a date as ISO or in the
  * site's order, a status by its label or key, a checkbox by yes or no, a

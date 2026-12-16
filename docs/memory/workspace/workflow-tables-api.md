@@ -4,7 +4,7 @@ description: Workflow tables in the external API and MCP (api_wtables.php, T1d1 
 ---
 
 ## Where are the routes?
-- `includes/workspace/api_wtables.php`: `ws_wtable_api_routes()`, merged at the end of `ws_api_routes()`. Paths `/workspace/tables` (+ `/{id}/home`), `…/{id}/columns/{column_id}`, `…/{id}/rows/{row_id}` (+ `/move`), `…/{id}/shares/{share_id}`; ids `workspace.tables.*`, `.table_columns.*`, `.table_rows.*`, `.table_shares.*`. Scopes `workspace:read`/`:write`. Tests `tests/workspace_api_wtables_test.php`.
+- `includes/workspace/api_wtables.php`: `ws_wtable_api_routes()`, merged at the end of `ws_api_routes()`. Paths `/workspace/tables` (+ `/{id}/home`, `/{id}/export`), `…/{id}/columns/{column_id}`, `…/{id}/rows/{row_id}` (+ `/move`), `…/{id}/shares/{share_id}`; ids `workspace.tables.*`, `.table_columns.*`, `.table_rows.*`, `.table_shares.*`. Scopes `workspace:read`/`:write`. Tests `tests/workspace_api_wtables_test.php`.
 - Objects `WorkspaceTable` (columns null in the list), `WorkspaceTableColumn` (options an object), `WorkspaceTableRow`. A row is built by `ws_wtable_row_present()` (wtable_rows.php, cells and formula_errors as objects even when empty) so other code hands it out the same; `ws_api_wtable_row_present()` wraps it beside its schema.
 - `WorkspaceTableShare` (`ws_api_wtable_share_present()`): `level` as given, `effective_level` what it gives now ('' for a person who left the team).
 

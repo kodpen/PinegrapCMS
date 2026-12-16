@@ -151,7 +151,8 @@ function test_ws_api_wtables_export_route()
 // Reading and writing tables, columns and rows are tools, as notes are, and
 // so is restoring a deleted row; deleting a table or a column takes it from
 // everybody, the bin of tables is its owner's, and sharing a table or moving
-// it into a channel or out of it is the person's own: those are no tools.
+// it into a channel or out of it is the person's own: those are no tools; nor is the export,
+// whose answer is a file.
 function test_ws_api_wtables_mcp_tools()
 {
 	$routes = ws_api_wtables_test_routes();
@@ -159,7 +160,7 @@ function test_ws_api_wtables_mcp_tools()
 		'workspace.tables.home', 'workspace.tables.delete', 'workspace.tables.delete_post', 'workspace.tables.deleted', 'workspace.tables.restore',
 		'workspace.table_columns.delete', 'workspace.table_columns.delete_post',
 		'workspace.table_shares.set', 'workspace.table_shares.delete', 'workspace.table_shares.delete_post',
-		'workspace.table_rows.purge',
+		'workspace.table_rows.purge', 'workspace.tables.export',
 	);
 
 	foreach ($routes as $id => $route) {
