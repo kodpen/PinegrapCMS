@@ -119,6 +119,7 @@ description: Generated from the module field of the memory files: each includes/
 - `collection_pages`: [[collection-pages]], [[collection-pages-made]]
 - `collection_rows`: [[collection-rows]], [[collection-rows-delete-history]], [[collection-rows-list]], [[collection-rows-outside]], [[collection-rows-site-form]], [[collection-rows-writer]]
 - `collections`: [[collection-references]], [[collection-switch]]
+- `comment_likes`: [[comment-likes]]
 - `comment_list_edit`: [[list-table-quick-edit-comments]]
 - `comments`: [[comment-anonymous-name]], [[comment-label-stored-and-mail-line]], [[comment-moderation-recycle-bin]], [[comment-replies]], [[comment-thread-rules]], [[comment-thread-verify]], [[comments-moderation-counters]], [[comments-reviews-hunt]], [[comments-widget-item-threads]], [[comments-widget-pages]], [[comments-widget-product-page]], [[designed-page-comment-names]], [[page-comments-hunt]], [[product-review-order]], [[scheduled-comment-claim]]
 - `commerce_list`: [[commerce-list-columns-hunt]], [[list-table-commerce-lists]], [[list-table-order-side-lists]]
