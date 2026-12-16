@@ -34,6 +34,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 ## Clusters
 
 - `ai-write-*`: 8 files; start at `ai-write.md`.
+- `assistant-panel-*`: 6 files; start at `assistant-panel.md`.
 - `bootstrap-6-*`: 12 files; start at `bootstrap-6.md`.
 - `calendar-event-*`: 9 files.
 - `dashboard-v2-*`: 53 files; start at `dashboard-v2-overview.md`.
