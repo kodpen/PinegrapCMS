@@ -333,7 +333,7 @@ function ws_talk_change_card($change, $icon)
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
-        'icon'        => ($icon !== '') ? $icon : 'bi-pencil-square',
+        'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : 'bi-pencil-square'),
         'kind'        => (string) ($change['type_label'] ?? ''),
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
@@ -342,6 +342,10 @@ function ws_talk_change_card($change, $icon)
         'more'        => max(0, count($rows) - WS_TALK_CARD_ROWS),
         'hidden'      => !empty($change['hidden']),
         'warning'     => (string) ($change['warning'] ?? ''),
+        // A quiet line under the rows (a settings change: "Changes the whole
+        // site."), and a card that is applied by itself, never with others.
+        'note'        => (string) ($change['note'] ?? ''),
+        'alone'       => !empty($change['alone']),
         'status'      => $status,
         'line'        => $line,
         'can_apply'   => $here && !empty($change['can_apply']),

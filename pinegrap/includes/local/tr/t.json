@@ -8547,6 +8547,7 @@
     "The site's own account at the service pays for the transcripts.": "Dökümlerin ücretini sitenin hizmetteki kendi hesabı öder.",
     "The site's own key is on P-256; nothing is needed for it.": "Sitenin kendi anahtarı P-256 üzerinde; bunun için bir şey gerekmiyor.",
     "The site's pages: edit their content and publish them": "Sitenin sayfaları: içeriklerini düzenleyin ve yayımlayın",
+    "The site's settings have no door for an application, so an application cannot propose a change to them.": "Site ayarlarına bir uygulama için kapı yok; bu yüzden bir uygulama onlarda değişiklik öneremez.",
     "The site's {var:1} account. SMS is switched on, and its provider chosen, on the SMS card of Site Settings › Communication.": "Sitenin {var:1} hesabı. SMS, Site Ayarları › İletişim'deki SMS kartında açılır ve sağlayıcısı orada seçilir.",
     "The site's {var:1} application. Whether its real-time rates are used, its environment and account number are set on the Shipping card of Site Settings › Ecommerce.": "Sitenin {var:1} uygulaması. Anlık ücretlerinin kullanılıp kullanılmayacağı, ortamı ve hesap numarası Site Ayarları › E-Ticaret'teki Nakliye kartında ayarlanır.",
     "The site's {var:1} connection. Address autocomplete is switched on, and its provider chosen, on the Address Autocomplete card of Site Settings › Ecommerce.": "Sitenin {var:1} bağlantısı. Adres otomatik tamamlama, Site Ayarları › E-ticaret'teki Adres Otomatik Tamamlama kartında açılır ve sağlayıcısı orada seçilir.",

@@ -225,7 +225,11 @@ function ws_api_proposal_scopes($changes)
     $closed = ws_proposal_closed_change($changes, $types);
 
     if ($closed >= 0) {
-        api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . lang('No API scope reads user accounts, so an application cannot propose a change to one.'));
+        $closed_type = (string) (array_values((array) $changes)[$closed]['type'] ?? '');
+
+        api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . (($closed_type === 'setting')
+            ? lang('The site\'s settings have no door for an application, so an application cannot propose a change to them.')
+            : lang('No API scope reads user accounts, so an application cannot propose a change to one.')));
     }
 
     foreach (ws_proposal_scopes($changes, $types) as $scope) {

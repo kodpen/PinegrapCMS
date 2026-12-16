@@ -212,6 +212,11 @@
         if (data.more) {
             node.appendChild(el("div", "pg-text-meta pg-assistant-card-row", count(words, "more_one", "more", data.more)));
         }
+        // A quiet line under the rows: a settings change says the whole
+        // site changes.
+        if (data.note) {
+            node.appendChild(el("p", "pg-text-meta pg-assistant-card-row", data.note));
+        }
         if (data.warning && data.status === "pending") {
             node.appendChild(el("p", "pg-text-meta pg-assistant-card-warning", data.warning));
         }
