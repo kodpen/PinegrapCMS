@@ -91,6 +91,7 @@
 - ai-request-stable-start.md: The order of an assistant request's system text and first message so two requests of one talk start with the same bytes for the providers' prompt cache
 - ai-search-runs-hunt.md: Bug hunt of Pinegrap AI's search_messages, filtered search_records, read_flow_runs and list_waiting (search_ai.php, runs_ai.php): what was fixed, what read clean
 - ai-token-counter-hunt.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
+- ai-tokens-cached-screens.md: Where the tokens an assistant read from the provider's prompt cache are shown: an agent's token line, Use by person's Tokens column, the panel Assistant's Context row
 - ai-tokens-cached.md: How an assistant answer's usage is read for each provider (OpenAI, Responses, Anthropic, Gemini), the cached input tokens, the tokens_cached column of ws_ai_requests and ws_assist_jobs
 - anthropic-cache-marks.md: The prompt cache marks an Anthropic (Claude) model assistant request carries: where they go, the least cached length, why the newest message is left out, what Anthropic's page said (2026-12-16)
 - api-board-imports-hunt.md: Bug hunt of the Trello import's API routes (POST /workspace/board-imports, /{id}/run in api_board_imports.php), 2026-12-08: four faults fixed, what read clean, what was left
