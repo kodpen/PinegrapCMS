@@ -262,7 +262,7 @@ function pg_legal_document_city_line($zip, $district, $city, $state)
     $city = trim((string) $city);
     $state = trim((string) $state);
 
-    if (mb_strtolower($state, 'UTF-8') === mb_strtolower($city, 'UTF-8')) {
+    if (pg_order_view_same_place($state, $city)) {
         $state = '';
     }
 

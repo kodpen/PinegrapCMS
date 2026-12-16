@@ -419,7 +419,7 @@ function pg_sw_list_order_sources()
 // once, as the order view writes it.
 function _pg_sw_list_order_city_line($zip, $city, $state, $district = '')
 {
-    $state = (mb_strtolower(trim((string)$state)) === mb_strtolower(trim((string)$city))) ? '' : trim((string)$state);
+    $state = pg_order_view_same_place($state, $city) ? '' : trim((string)$state);
     // The district before the city, left out when it repeats the city, as
     // the panel's order screen prints it.
     $district = pg_order_view_district($district, $city);
