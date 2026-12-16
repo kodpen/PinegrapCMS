@@ -2357,7 +2357,7 @@ function workspace_flows_parity_table()
 			array(workspace_flows_parity_prefixed('erp_account', 'title email phone address district city state postcode tax_number tax_office payment_days status notes country_code currency credit_limit invoice_email invoice_mail overdue_notify_days overdue_notify_customer'), 3, 'condition box: a field of an ERP account'),
 			array(workspace_flows_parity_prefixed('product_group', 'name title short_description full_description meta_description meta_keywords keywords enabled'), 3, 'condition box: a field of a product group'),
 			array(workspace_flows_parity_prefixed('user', 'role email'), 3, 'condition box: a field of a user'),
-			array(workspace_flows_parity_prefixed('page', 'title meta_description search search_keywords sitemap noindex meta_keywords comments comments_open comments_publish comments_login'), 3, 'condition box: a field of a page'),
+			array(workspace_flows_parity_prefixed('page', 'title meta_description search search_keywords sitemap noindex meta_keywords comments comments_open comments_publish comments_login address folder_id nofollow canonical_url noarchive max_snippet style mobile_style'), 3, 'condition box: a field of a page'),
 			array(workspace_flows_parity_prefixed('file', 'description folder_id content'), 3, 'condition box: a field of a file'),
 			array(workspace_flows_parity_prefixed('offer', 'status description start_date end_date'), 3, 'condition box: a field of an offer'),
 			array(array('form.complete'), 3, 'condition box: a form submission (its answers are a set, not a field)'),

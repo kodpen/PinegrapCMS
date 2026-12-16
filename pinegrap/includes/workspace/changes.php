@@ -408,7 +408,10 @@ function ws_change_types()
         ),
         // A page's details, as the page screen and the external API write
         // them; what the page shows is designed on the page itself. Whoever
-        // may edit the page's folder may change them.
+        // may edit the page's folder may change them. The address, the
+        // folder, the search engine fields past noindex and the styles are
+        // read, checked and written by change_page.php; the address and the
+        // folder are tier 3 (visitors' links, who may open the page).
         'page' => array(
             'label'   => lang('Page'),
             'right'   => '',
@@ -429,7 +432,16 @@ function ws_change_types()
                 'comments_open'    => array('bool', 0, lang('Allow New Comments'), 'comments_allow_new_comments'),
                 'comments_publish' => array('bool', 0, lang('Automatically Publish Comments'), 'comments_automatic_publish'),
                 'comments_login'   => array('bool', 0, lang('Require Login to Comment'), 'comments_require_login_to_comment'),
+                'address'          => array('page_address', 100, lang('Address'), 'page_name'),
+                'folder_id'        => array('int', array(1, 2147483647), lang('Folder'), '__page_folder'),
+                'nofollow'         => array('bool', 0, lang('Do Not Follow Links on This Page (nofollow)'), 'nofollow'),
+                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url'),
+                'noarchive'        => array('bool', 0, lang('Do Not Keep a Cached Copy (noarchive)'), 'noarchive'),
+                'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
+                'style'            => array('int', array(0, 2147483647), lang('Page Style'), 'page_style'),
+                'mobile_style'     => array('int', array(0, 2147483647), lang('Mobile Page Style'), 'mobile_style_id'),
             ),
+            'tier3'   => array('address', 'folder_id'),
         ),
         // A file in the file manager: its description, its folder and, for a
         // text file, its words. Its name is its address, so it is not changed
@@ -594,7 +606,13 @@ function ws_change_types()
     // A page is closed to search engines only where the upgrade that added
     // the switch was taken.
     if (!function_exists('pg_page_noindex_ready') || !pg_page_noindex_ready()) {
-        unset($types['page']['fields']['noindex']);
+        unset($types['page']['fields']['noindex'], $types['page']['fields']['nofollow']);
+    }
+
+    // The canonical address, noarchive and the snippet length came with a
+    // later upgrade.
+    if (!function_exists('pg_page_seo_extras_ready') || !pg_page_seo_extras_ready()) {
+        unset($types['page']['fields']['canonical_url'], $types['page']['fields']['noarchive'], $types['page']['fields']['max_snippet']);
     }
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
@@ -969,6 +987,11 @@ function ws_change_value($field, $value)
         // A new form's fields (assist_form_new.php).
         case 'form_fields':
             return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
+
+        // A page's address, cleaned as the page screen cleans a name
+        // (change_page.php).
+        case 'page_address':
+            return function_exists('ws_page_reach_address_value') ? ws_page_reach_address_value($value) : null;
     }
 
     return null;
@@ -1843,6 +1866,11 @@ function ws_change_record($type, $id)
         $row['__tracking_numbers'] = ws_change_order_tracking($row['id']);
     }
 
+    // A page's folder, a draft's being where Publish puts it.
+    if (($type === 'page') && function_exists('ws_page_reach_record')) {
+        $row = ws_page_reach_record($row);
+    }
+
     // A form's text answers by field name, and the kind of each field.
     if ($type === 'form') {
         $row['__answers'] = array();
@@ -2420,6 +2448,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 }
 
                 return '';
+            }
+
+            // The address, the folder, the search engine fields past noindex
+            // and the styles (change_page.php).
+            $reach = function_exists('ws_page_reach_check') ? ws_page_reach_check($viewer, $record, $values) : '';
+
+            if ($reach !== '') {
+                return $reach;
             }
 
             // The three search switches as they would be after the change.
@@ -3209,6 +3245,13 @@ function ws_change_show($type, $name, $value, $limit = 300)
 {
     $types = ws_change_types();
     $field = isset($types[$type]) ? (ws_change_field($types[$type], $name) ?? array('text')) : array('text');
+
+    // A page's folder with who may open it there, a style by its name.
+    $page = function_exists('ws_page_reach_show') ? ws_page_reach_show($type, $name, $value) : null;
+
+    if ($page !== null) {
+        return $page;
+    }
 
     switch ($field[0]) {
         case 'money':
@@ -5899,8 +5942,12 @@ function ws_change_write_page($viewer, $action, $record, $values)
     $fields = ws_change_types()['page']['fields'];
     $set = array();
 
+    // The address, the folder and the snippet length as the page screen
+    // writes them (change_page.php).
+    $reach = function_exists('ws_page_reach_sql') ? ws_page_reach_sql($record, $values) : array('names' => array(), 'parts' => array());
+
     foreach ($values as $name => $value) {
-        if (isset($fields[$name])) {
+        if (isset($fields[$name]) && !in_array($name, $reach['names'], true)) {
             $set[$fields[$name][3]] = is_bool($value) ? ($value ? 1 : 0) : $value;
         }
     }
@@ -5915,7 +5962,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
         }
     }
 
-    $parts = array();
+    $parts = $reach['parts'];
 
     foreach ($set as $column => $value) {
         $parts[] = $column . " = '" . e((string) $value) . "'";
@@ -5927,6 +5974,11 @@ function ws_change_write_page($viewer, $action, $record, $values)
 
     db("UPDATE page SET " . implode(', ', $parts) . ", page_timestamp = UNIX_TIMESTAMP(), page_user = '" . (int) $viewer['id'] . "'
         WHERE page_id = '" . $id . "' LIMIT 1");
+
+    // A draft's new folder, the old address kept as a redirect.
+    if (function_exists('ws_page_reach_after')) {
+        ws_page_reach_after($viewer, $record, $values);
+    }
 
     // Site search keeps its own index of the promoted keywords.
     if (function_exists('update_tag_cloud_keywords_for_page') && (array_key_exists('page_search', $set) || array_key_exists('page_search_keywords', $set))) {
@@ -5949,7 +6001,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'Page ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['page_name'])));
 
-    pg_announce('page.updated', array('id' => $id, 'name' => (string) $record['page_name']));
+    pg_announce('page.updated', array('id' => $id, 'name' => (string) ($values['address'] ?? $record['page_name'])));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
 }

@@ -3743,6 +3743,8 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON list of {attribute_id, mode (set, multiply or adjust), options: a list of {option_id, amount in minor units, or factor, or percent}}; at most one attribute sets the price)';
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
+            case 'page_address':
+                return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
                 return '';
         }
