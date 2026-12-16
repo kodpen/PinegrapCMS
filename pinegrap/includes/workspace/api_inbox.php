@@ -135,6 +135,7 @@ function ws_api_inbox_present($viewer, $row)
         'note_id'           => ($note_id > 0) ? $note_id : null,
         'plan_item_id'      => ($event_id > 0) ? $event_id : null,
         'meeting_url'       => ($join !== '') ? $join : null,
+        'call_state'        => isset($described['call_state']) ? (string) $described['call_state'] : null,
         'created_at'        => api_time($row['created_at']),
         'deleted'           => false,
     );
@@ -167,6 +168,7 @@ function ws_api_inbox_deleted_present($row)
         'note_id'           => null,
         'plan_item_id'      => null,
         'meeting_url'       => null,
+        'call_state'        => null,
         'created_at'        => api_time($row['created_at']),
         'deleted'           => true,
     );
@@ -190,6 +192,7 @@ function ws_api_inbox_schema()
         'note_id'           => 'integer?',
         'plan_item_id'      => 'integer?',
         'meeting_url'       => 'string?',
+        'call_state'        => 'string?',
         'created_at'        => 'datetime',
         'deleted'           => 'boolean',
     );

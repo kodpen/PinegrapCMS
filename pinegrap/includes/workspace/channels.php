@@ -1082,9 +1082,10 @@ function ws_channel_set_notify($viewer, $channel, $notify)
 
 /**
  * The WHERE condition of the reader's unread notification lines in a channel
- * up to a message: every kind, and the lines that name no message. Ids are
- * bare integers: a quoted id makes MySQL 8 compare as text ('9' > '157').
- * Pure.
+ * up to a message: every kind but a call's, and the lines that name no
+ * message. A call's line is read only by accepting or declining it, and a
+ * missed call's stays unread (call_notice.php). Ids are bare integers: a
+ * quoted id makes MySQL 8 compare as text ('9' > '157'). Pure.
  *
  * @param int $channel_id
  * @param int $user_id
@@ -1101,7 +1102,7 @@ function ws_channel_notices_condition($channel_id, $user_id, $message_id)
         return '';
     }
 
-    return "user_id = " . $user_id . " AND channel_id = " . $channel_id . " AND read_at = 0 AND (message_id = 0 OR message_id <= " . $message_id . ")";
+    return "user_id = " . $user_id . " AND channel_id = " . $channel_id . " AND read_at = 0 AND kind <> 'call' AND (message_id = 0 OR message_id <= " . $message_id . ")";
 }
 
 /**

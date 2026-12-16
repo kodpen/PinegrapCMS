@@ -10,7 +10,7 @@ description: Start here for Workspace voice and video calls (CL1-CL8, then CN1-C
 
 ## Which rules does every change keep?
 - No library, no CDN, no outside service but the STUN and TURN addresses of the Calls card, and the background effects' pinned files, which the server fetches once when their switch is turned on (`calls-background.md`). No recording, no transcript, nothing of the media stored. No schema beyond the CL1 tables: new marks are signal kinds (`calls-share.md`, `calls-hand.md`).
-- A call rings only while the Workspace is open in a browser: no push service.
+- No push service of its own: a call in a conversation of two writes the person a `call` inbox line, which the site's own push queue sends to their devices at once (`calls-notification.md`).
 - The signalling rides the existing live reads; an idle channel costs one file check (`calls-signalling.md`). A change must not raise that.
 - What the browser remembers (devices, mute, camera, size, background) is one `localStorage` key, never sent to the site (`calls-choices.md`).
 - Texts through `lang()`; look A (`pg-icon-button`s, an active one `is-active` with `aria-pressed`); a change of the window's look goes into both `backend.src.css` and `workspace_guest.css`; tests for the server's rules and the pure browser parts.

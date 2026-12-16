@@ -63,6 +63,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | canvas_edited (an agent edited one's canvas: canvas_edit.php)
  *                         | question_asked (an application asks one with a checklist
  *                           or a poll: interact.php)
+ *                         | call (a call rings one in a conversation of two: call_notice.php)
  * @param array  $data     channel_id, message_id, task_id, note_id, event_id, actor_id; quiet: no device banner;
  *                         batch: the device is queued but not woken here - the caller
  *                         tells many people in a row and calls ws_push_batch_done();
@@ -755,6 +756,14 @@ function ws_inbox_describe($viewer, $row)
                 'place' => $place,
             );
 
+        // A call rang the person (call_notice.php): its words follow the
+        // call's state, read now.
+        case 'call':
+            if (function_exists('ws_call_notice_describe')) {
+                return ws_call_notice_describe($row, $actor, $base, $place);
+            }
+            break;
+
         // An application asks with a checklist or a poll (interact.php).
         case 'question_asked':
             $message = ((int) $row['message_id'] > 0) ? ws_message($row['message_id']) : null;
@@ -1097,6 +1106,11 @@ function ws_inbox_row_visible($viewer, $row)
         if (!$message || (((int) $message['deleted_at'] > 0) && ((string) $row['kind'] !== 'mail_held'))) {
             return false;
         }
+    }
+
+    // With calls switched off a call's line is not shown.
+    if (($row['kind'] === 'call') && (!function_exists('ws_calls_on') || !ws_calls_on())) {
+        return false;
     }
 
     // A meeting's notice is there as long as the meeting is.
