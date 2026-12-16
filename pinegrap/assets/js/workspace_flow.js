@@ -13177,6 +13177,7 @@
                 words.appendChild(el('div', 'pg-text-meta fg-secondary text-truncate', same
                     ? t('fl_var_now', stored.value === '' ? '—' : stored.value) + (stored.changed_at ? ' · ' + when(stored.changed_at * 1000) + (by ? ' · ' + by : '') : '')
                     : t('fl_var_start_shown', (item.start === '') ? '—' : item.start)));
+                words.title = words.textContent;
                 row.appendChild(words);
 
                 if (state.edit && same) {
