@@ -123,6 +123,7 @@
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
 - assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words
 - assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads [decision: here]
+- assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply [decision: here]
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: here]
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure
 - assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: the group "Assistants", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button [decision: here]
