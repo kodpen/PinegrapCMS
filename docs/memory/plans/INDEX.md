@@ -23,6 +23,7 @@
 - assistant-capabilities-download.md: Plan assistant-capabilities, step AC9 (owner 2026-12-16): a design the assistant makes in the talk on an Artifact Canvas, its card, and Download of a design, a video and a document
 - assistant-capabilities-job.md: Plan assistant-capabilities, step AC1 in detail: the leave for one job in a talk, the card that asks, what each choice does, which changes always ask, the leave taken back
 - assistant-capabilities-make.md: Plan assistant-capabilities, steps AC6 to AC8 in detail: a piece drawn in the background by the server or an open panel tab; the video's and the document's cards; the close-out
+- assistant-capabilities-picture-place.md: Plan assistant-capabilities, step AC3: where a picture drawn in a talk is saved, and how a proposed record's picture becomes one visitors can open
 - assistant-capabilities-screen.md: Plan assistant-capabilities, steps AC2 and AC3 in detail: what the assistant is told about the screen it is asked on, a page's figures; draw_picture for Claude, the picture's card
 - assistant-capabilities.md: Plan (owner 2026-12-14): what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video, designs to download; steps AC1-AC9
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
