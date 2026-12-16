@@ -147,6 +147,15 @@ function pg_ops_alert_codes()
             'type'  => 'error',
             'url'   => 'welcome.php',
         ),
+        // A certificate authority of the site's chain has a key on P-256
+        // (pg_ops_alerts_check_certificate()); told once a certificate, its
+        // subject being the leaf's fingerprint.
+        'cert_chain_p256' => array(
+            'label'  => lang('A certificate authority in this site\'s chain uses a P-256 key'),
+            'type'   => 'warning',
+            'url'    => 'welcome.php',
+            'window' => 315360000,
+        ),
         // An ad service refused every event of a day
         // (includes/fn/ad_conversions_log.php); the detail names the service.
         'ad_events_refused' => array(
@@ -2063,6 +2072,254 @@ function pg_ops_certificate_state($ends, $now, $days)
 }
 
 /**
+ * The public key a certificate carries: its type, its curve for an EC key,
+ * its size in bits.
+ *
+ * @param mixed $certificate an X.509 certificate as openssl_x509_read()
+ *                           accepts it (PEM text or the captured object)
+ * @return array array('type' => 'ec'|'rsa'|'other'|'', 'curve' => string,
+ *               'bits' => int); type '' when the key could not be read
+ */
+function pg_ops_certificate_key($certificate)
+{
+    $key = array('type' => '', 'curve' => '', 'bits' => 0);
+
+    if (!function_exists('openssl_pkey_get_public') || !function_exists('openssl_pkey_get_details')) {
+        return $key;
+    }
+
+    $public = @openssl_pkey_get_public($certificate);
+    $details = $public ? @openssl_pkey_get_details($public) : false;
+
+    if (!is_array($details) || !isset($details['type'])) {
+        return $key;
+    }
+
+    $key['bits'] = isset($details['bits']) ? (int) $details['bits'] : 0;
+
+    if (defined('OPENSSL_KEYTYPE_EC') && ((int) $details['type'] === OPENSSL_KEYTYPE_EC)) {
+        $key['type'] = 'ec';
+        $key['curve'] = isset($details['ec']['curve_name']) ? (string) $details['ec']['curve_name'] : '';
+    } elseif ((int) $details['type'] === OPENSSL_KEYTYPE_RSA) {
+        $key['type'] = 'rsa';
+    } else {
+        $key['type'] = 'other';
+    }
+
+    return $key;
+}
+
+/**
+ * Whether a key (pg_ops_certificate_key()) is on the P-256 curve, by either
+ * of the names OpenSSL gives it. Pure.
+ *
+ * @param array $key
+ * @return bool
+ */
+function pg_ops_certificate_key_p256(array $key)
+{
+    return isset($key['type'], $key['curve'])
+        && ($key['type'] === 'ec')
+        && in_array(strtolower((string) $key['curve']), array('prime256v1', 'secp256r1', 'p-256'), true);
+}
+
+/**
+ * A key identifier as upper-case hex without separators: the subject key
+ * identifier as OpenSSL prints it ("AB:CD:…"), or the authority key
+ * identifier, which OpenSSL 1.1 prints as "keyid:AB:CD:…" with more lines
+ * after it. Pure.
+ *
+ * @param string $text
+ * @return string '' for none
+ */
+function pg_ops_certificate_key_id($text)
+{
+    $text = (string) $text;
+
+    if (preg_match('/keyid:([0-9A-Fa-f:]+)/', $text, $match)) {
+        $text = $match[1];
+    } else {
+        $text = (string) strtok($text, "\r\n");
+    }
+
+    return strtoupper((string) preg_replace('/[^0-9A-Fa-f]/', '', $text));
+}
+
+/**
+ * Whether $parent, as openssl_x509_parse() gives it, is the certificate
+ * that issued $child: its subject is the child's issuer and, when both carry
+ * the identifiers, its subject key is the child's authority key - which
+ * tells apart two roots of the same name. Pure.
+ *
+ * @param array $child
+ * @param array $parent
+ * @return bool
+ */
+function pg_ops_certificate_issued_by(array $child, array $parent)
+{
+    if (!isset($child['issuer'], $parent['subject']) || !is_array($child['issuer']) || ($child['issuer'] != $parent['subject'])) {
+        return false;
+    }
+
+    $authority = isset($child['extensions']['authorityKeyIdentifier']) ? pg_ops_certificate_key_id($child['extensions']['authorityKeyIdentifier']) : '';
+    $subject = isset($parent['extensions']['subjectKeyIdentifier']) ? pg_ops_certificate_key_id($parent['extensions']['subjectKeyIdentifier']) : '';
+
+    return ($authority === '') || ($subject === '') || ($authority === $subject);
+}
+
+/**
+ * The root that issued a certificate, looked up in a CA store's PEM text.
+ *
+ * @param array  $child as openssl_x509_parse() gives it
+ * @param string $pem   the store's file, every certificate in it
+ * @return string the root's PEM block, '' when the store has none that fits
+ */
+function pg_ops_certificate_store_root(array $child, $pem)
+{
+    if (!preg_match_all('/-----BEGIN CERTIFICATE-----[A-Za-z0-9+\/=\s]+-----END CERTIFICATE-----/', (string) $pem, $blocks)) {
+        return '';
+    }
+
+    foreach ($blocks[0] as $block) {
+        $parsed = @openssl_x509_parse($block);
+
+        if (is_array($parsed) && pg_ops_certificate_issued_by($child, $parsed)) {
+            return $block;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The verdict on a certificate chain's keys. Pure.
+ *
+ * Only a certificate authority's key counts: a browser that refuses a CA on
+ * P-256 refuses the chain, while the site's own key on P-256 is a quiet fact
+ * the site's provider changes at the next renewal anyway.
+ *
+ * - 'ca_p256'     a certificate authority of the chain, the root included
+ *                 when it was read, has a key on P-256
+ * - 'root_unread' none of the authorities read does, but the root was not
+ *                 read: the server did not send it and the CA store did not
+ *                 hold it, or outbound TLS uses the server's own store
+ * - 'clear'       every authority up to the root was read, none on P-256
+ *
+ * @param array $leaf        the site's own key (pg_ops_certificate_key())
+ * @param array $authorities the certificate authorities, leaf side first:
+ *                           each array('name' => string, 'key' => array)
+ * @param bool  $root_read   whether the root is among $authorities
+ * @return array array('verdict' => string, 'authorities' => string[] the
+ *               names of the authorities on P-256, 'leaf_p256' => bool)
+ */
+function pg_ops_certificate_chain_verdict(array $leaf, array $authorities, $root_read)
+{
+    $p256 = array();
+
+    foreach ($authorities as $authority) {
+        if (is_array($authority) && isset($authority['key']) && is_array($authority['key']) && pg_ops_certificate_key_p256($authority['key'])) {
+            $p256[] = isset($authority['name']) ? (string) $authority['name'] : '';
+        }
+    }
+
+    if ($p256) {
+        $verdict = 'ca_p256';
+    } elseif (!$root_read) {
+        $verdict = 'root_unread';
+    } else {
+        $verdict = 'clear';
+    }
+
+    return array(
+        'verdict'     => $verdict,
+        'authorities' => $p256,
+        'leaf_p256'   => pg_ops_certificate_key_p256($leaf),
+    );
+}
+
+/**
+ * A certificate's name as the chain verdict shows it: its common name, else
+ * its organisation, else its one-line subject.
+ *
+ * @param array $parsed as openssl_x509_parse() gives it
+ * @return string
+ */
+function pg_ops_certificate_name(array $parsed)
+{
+    foreach (array('CN', 'O') as $field) {
+        if (!empty($parsed['subject'][$field])) {
+            $value = $parsed['subject'][$field];
+            return is_array($value) ? (string) end($value) : (string) $value;
+        }
+    }
+
+    return isset($parsed['name']) ? (string) $parsed['name'] : '';
+}
+
+/**
+ * Read the chain a server sent and judge its keys.
+ *
+ * The server sends the leaf and its intermediates, seldom the root: a chain
+ * whose last certificate is not self-signed has its root looked up in the
+ * CA store outbound TLS verifies against (pg_ca_bundle_effective()). With
+ * the server's own store in use there is no file to read it from, and the
+ * root is told as not read.
+ *
+ * @param array  $chain   the captured certificates, leaf first
+ * @param string $ca_file the CA store's file, '' for the server's own store
+ * @return array the verdict (pg_ops_certificate_chain_verdict()) and
+ *               'leaf' => the leaf's SHA-256 fingerprint; array() when the
+ *               chain holds no readable leaf
+ */
+function pg_ops_certificate_chain_read(array $chain, $ca_file)
+{
+    $chain = array_values($chain);
+
+    $parsed = array();
+
+    foreach ($chain as $certificate) {
+        $read = @openssl_x509_parse($certificate);
+
+        if (!is_array($read)) {
+            break;
+        }
+
+        $parsed[] = $read;
+    }
+
+    if (!$parsed) {
+        return array();
+    }
+
+    $authorities = array();
+
+    for ($i = 1; $i < count($parsed); $i++) {
+        $authorities[] = array('name' => pg_ops_certificate_name($parsed[$i]), 'key' => pg_ops_certificate_key($chain[$i]));
+    }
+
+    $last = $parsed[count($parsed) - 1];
+    $root_read = (count($parsed) > 1) && pg_ops_certificate_issued_by($last, $last);
+
+    if (!$root_read && ((string) $ca_file !== '') && is_readable($ca_file)) {
+
+        $root = pg_ops_certificate_store_root($last, (string) @file_get_contents($ca_file));
+
+        if ($root !== '') {
+            $root_parsed = @openssl_x509_parse($root);
+            $authorities[] = array('name' => is_array($root_parsed) ? pg_ops_certificate_name($root_parsed) : '', 'key' => pg_ops_certificate_key($root));
+            $root_read = true;
+        }
+    }
+
+    $verdict = pg_ops_certificate_chain_verdict(pg_ops_certificate_key($chain[0]), $authorities, $root_read);
+
+    $fingerprint = function_exists('openssl_x509_fingerprint') ? @openssl_x509_fingerprint($chain[0], 'sha256') : false;
+    $verdict['leaf'] = is_string($fingerprint) ? strtolower($fingerprint) : '';
+
+    return $verdict;
+}
+
+/**
  * When the certificate the site's host name answers with runs out.
  *
  * The host is checked the way every outgoing call is (no private or reserved
@@ -2071,12 +2328,16 @@ function pg_ops_certificate_state($ends, $now, $days)
  * rather than as a failed connection. The same reading as the Workspace's
  * web check (ws_scheduled_ssl_check()), which needs the Workspace loaded.
  *
+ * The chain is captured on the same connection and judged by
+ * pg_ops_certificate_chain_read().
+ *
  * @param string $host
- * @return array array('ok' => bool, 'ends' => int, 'error' => string)
+ * @return array array('ok' => bool, 'ends' => int, 'error' => string,
+ *               'chain' => the chain's verdict, array() when not read)
  */
 function pg_ops_certificate_end($host)
 {
-    $result = array('ok' => false, 'ends' => 0, 'error' => '');
+    $result = array('ok' => false, 'ends' => 0, 'error' => '', 'chain' => array());
 
     if (!function_exists('stream_socket_client') || !function_exists('openssl_x509_parse')) {
         $result['error'] = 'openssl';
@@ -2096,6 +2357,7 @@ function pg_ops_certificate_end($host)
 
     $context = stream_context_create(array('ssl' => array(
         'capture_peer_cert' => true,
+        'capture_peer_cert_chain' => true,
         'verify_peer'       => false,
         'verify_peer_name'  => false,
         'SNI_enabled'       => true,
@@ -2127,6 +2389,12 @@ function pg_ops_certificate_end($host)
     $result['ok'] = true;
     $result['ends'] = (int) $parsed['validTo_time_t'];
 
+    $chain = isset($params['options']['ssl']['peer_certificate_chain']) && is_array($params['options']['ssl']['peer_certificate_chain'])
+        ? $params['options']['ssl']['peer_certificate_chain']
+        : array($certificate);
+
+    $result['chain'] = pg_ops_certificate_chain_read($chain, function_exists('pg_ca_bundle_effective') ? (string) pg_ca_bundle_effective() : '');
+
     return $result;
 }
 
@@ -2139,9 +2407,13 @@ function pg_ops_certificate_end($host)
  * that fails says nothing: a firewall that blocks the server from calling its
  * own address is not an expiring certificate.
  *
+ * A certificate authority of the chain on P-256 is told once a certificate:
+ * the alert's subject is the leaf's fingerprint, so a renewed certificate
+ * whose chain still has one is told again, and nothing else is.
+ *
  * @param int $now
- * @return string the code of the problem found, '' for none; pg_ops_alert()
- *                decides whether it is told again
+ * @return string|string[] the codes of the problems found, '' or array() for
+ *                none; pg_ops_alert() decides whether each is told again
  */
 function pg_ops_alerts_check_certificate($now)
 {
@@ -2160,7 +2432,9 @@ function pg_ops_alerts_check_certificate($now)
     $state = pg_ops_alert_state();
     $known = (is_array($state) && isset($state['cert']) && is_array($state['cert'])) ? $state['cert'] : array();
 
-    $fresh = isset($known['host'], $known['checked_at'], $known['ends'])
+    // A reading kept before the chain was read has no 'chain' and is read
+    // again.
+    $fresh = isset($known['host'], $known['checked_at'], $known['ends'], $known['chain'])
         && ((string) $known['host'] === $host)
         && !pg_ops_alert_due((int) $known['checked_at'], $now);
 
@@ -2172,6 +2446,7 @@ function pg_ops_alerts_check_certificate($now)
             'host'       => $host,
             'checked_at' => (int) $now,
             'ends'       => $read['ok'] ? $read['ends'] : 0,
+            'chain'      => $read['ok'] ? $read['chain'] : array(),
         );
 
         pg_ops_alert_state(function ($state) use ($known) {
@@ -2180,10 +2455,24 @@ function pg_ops_alerts_check_certificate($now)
         });
     }
 
+    $found = array();
+
+    $chain = is_array($known['chain']) ? $known['chain'] : array();
+
+    if (isset($chain['verdict'], $chain['leaf']) && ($chain['verdict'] === 'ca_p256') && ($chain['leaf'] !== '')) {
+
+        pg_ops_alert('cert_chain_p256', lang(array(
+            'string' => 'A certificate authority in the chain of {var:1} uses a P-256 key ({var:2}). Ask the certificate\'s provider for a chain whose certificate authorities use P-384 or RSA keys of 3072 bits or more.',
+            'vars'   => array($host, implode(', ', isset($chain['authorities']) ? (array) $chain['authorities'] : array())),
+        )), (string) $chain['leaf']);
+
+        $found[] = 'cert_chain_p256';
+    }
+
     $verdict = pg_ops_certificate_state($known['ends'], $now, $days);
 
     if (($verdict !== 'expiring') && ($verdict !== 'expired')) {
-        return '';
+        return $found;
     }
 
     $date = date('d.m.Y', (int) $known['ends']);
@@ -2192,7 +2481,9 @@ function pg_ops_alerts_check_certificate($now)
         ? lang(array('string' => 'The certificate of {var:1} ran out on {var:2}', 'vars' => array($host, $date)))
         : lang(array('string' => 'The certificate of {var:1} ends in {var:2} days ({var:3})', 'vars' => array($host, (int) floor(((int) $known['ends'] - (int) $now) / 86400), $date))));
 
-    return 'cert_expiring';
+    $found[] = 'cert_expiring';
+
+    return $found;
 }
 
 /**
