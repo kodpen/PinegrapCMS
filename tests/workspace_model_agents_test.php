@@ -10,7 +10,7 @@
  * loop's failure sentences name the assistant, that its own row in a
  * channel decides whether it is asked there, and that the Site Log line of
  * its answer names it, and that a scheduled-action draft in its request asks
- * its own readiness.
+ * its own readiness, and Anthropic's cache marks.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -174,6 +174,59 @@ function test_workspace_model_anthropic_request_final()
 	// A history that starts with the assistant gets a user line first.
 	$odd = ws_model_payload('anthropic', 'model-a', array('messages' => array(array('role' => 'assistant', 'content' => 'Hi'))));
 	pg_assert_same('user', $odd['messages'][0]['role']);
+}
+
+function test_workspace_model_anthropic_cache_marks()
+{
+	$mark = array('type' => 'ephemeral');
+	$long = str_repeat('Rule. ', WS_MODEL_ANTHROPIC_CACHE_MIN);
+
+	// A loop's request: tools, a long system text, the briefing, a call and its answers.
+	$body = workspace_model_agents_test_loop_body();
+	$body['messages'][0]['content'] = $long;
+	$out = ws_model_payload('anthropic', 'model-a', $body);
+
+	pg_assert_same(array(array('type' => 'text', 'text' => trim($long), 'cache_control' => $mark)), $out['system'], 'the end of the system text is marked');
+	pg_assert_true(!isset($out['tools'][0]['cache_control']) && !isset($out['tools'][1]['cache_control']), 'the tools alone are too short');
+
+	$before = $out['messages'][1]['content'];
+	pg_assert_same($mark, end($before)['cache_control'], 'the message before the newest ends with a mark');
+	pg_assert_true(!isset($before[0]['cache_control']), 'only its last block');
+
+	foreach ($out['messages'][2]['content'] as $block) {
+		pg_assert_true(!isset($block['cache_control']), 'the newest message is never marked');
+	}
+
+	pg_assert_true(substr_count(json_encode($out), '"cache_control"') <= 4, 'four marks at most');
+
+	// Long tools: the last of them is marked as well.
+	$body['tools'][1]['function']['description'] = $long;
+	$out = ws_model_payload('anthropic', 'model-a', $body);
+	pg_assert_same($mark, $out['tools'][1]['cache_control'], 'the end of the tools is marked');
+	pg_assert_true(!isset($out['tools'][0]['cache_control']));
+	pg_assert_same(3, substr_count(json_encode($out), '"cache_control"'));
+
+	// The start up to a mark counts what stands before it: a short system text after long tools is marked.
+	$body['messages'][0]['content'] = 'You are helpful.';
+	$out = ws_model_payload('anthropic', 'model-a', $body);
+	pg_assert_same($mark, $out['system'][0]['cache_control']);
+
+	// A short request goes out unmarked, its system text a string.
+	$short = workspace_model_agents_test_loop_body();
+	$out = ws_model_payload('anthropic', 'model-a', $short);
+	pg_assert_same('You are helpful.', $out['system']);
+	pg_assert_same(0, substr_count(json_encode($out), 'cache_control'), 'shorter than the least cached length');
+
+	// One message: nothing before the newest to mark.
+	$one = ws_model_payload('anthropic', 'model-a', array('messages' => array(
+		array('role' => 'system', 'content' => $long),
+		array('role' => 'user', 'content' => 'Hello'),
+	)));
+	pg_assert_same($mark, $one['system'][0]['cache_control']);
+	pg_assert_true(!isset($one['messages'][0]['content'][0]['cache_control']));
+
+	pg_assert_true(!ws_model_anthropic_cache_long(WS_MODEL_ANTHROPIC_CACHE_MIN * WS_MODEL_ANTHROPIC_CACHE_CHARS - 1));
+	pg_assert_true(ws_model_anthropic_cache_long(WS_MODEL_ANTHROPIC_CACHE_MIN * WS_MODEL_ANTHROPIC_CACHE_CHARS));
 }
 
 function test_workspace_model_anthropic_answer()
