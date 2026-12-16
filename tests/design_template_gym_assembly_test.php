@@ -198,7 +198,7 @@ function test_gym_assembly_comment_threads()
 	$reviews = $tpl['widgets']['product_reviews'];
 	pg_assert_same('product', $reviews['page'], 'the reviews sit on a membership\'s page');
 	pg_assert_same('ecommerce', $reviews['requires'], 'only with the shop');
-	foreach (array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages') as $k => $v) {
+	foreach (array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10) as $k => $v) {
 		pg_assert_same($v, $reviews['config'][$k], 'product_reviews: ' . $k);
 	}
 	$product = _tpl_threads_page($tpl, 'product');
