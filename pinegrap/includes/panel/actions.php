@@ -209,6 +209,10 @@ function pg_panel_actions()
 
         // Folder rights are checked per folder by the handler.
         'upload_file' => array('file' => 'content.php', 'handler' => 'pg_panel_upload_file', 'exempt' => true, 'token' => true, 'write' => true),
+        // The product screens' and the Pictures card's multipart upload:
+        // every backend role with an edit right; the handler checks the
+        // session, the body size, the token and the folder in that order.
+        'upload_files' => array('file' => 'content.php', 'handler' => 'pg_panel_upload_files', 'exempt' => true, 'token' => true, 'write' => true),
         // get_common_regions, get_folders, get_pages and test are called by
         // the LiveSite migration on another site, with a user name and a
         // password in the body; their names and answers are a contract.

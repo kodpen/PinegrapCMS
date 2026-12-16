@@ -60,7 +60,7 @@ function pg_test_panel_exempt_names()
 		'software_backup', 'software_update', 'software_update_check',
 		'sort_menu_items', 'tour_seen', 'update_dashboard_widgets',
 		'update_product_group_status', 'update_product_status',
-		'update_toolbar_properties', 'upload_file', 'user_online_check',
+		'update_toolbar_properties', 'upload_file', 'upload_files', 'user_online_check',
 		'user_pinned_app_update', 'write_permissions_repair',
 	);
 }
