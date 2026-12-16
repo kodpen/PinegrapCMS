@@ -302,16 +302,11 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
         return $fail(lang('Only an open count can be changed.'));
     }
 
-    $name = (trim((string) ($product['short_description'] ?? '')) !== '') ? (string) $product['short_description'] : (string) $product['name'];
+    $name = erp_stock_count_product_name($product);
+    $refusal = erp_stock_count_product_refusal($product, (bool) pg_bundle_ids_among(array($product['id'])), pg_catalog_product_binned($product['id']));
 
-    if ((int) $product['inventory'] !== 1) {
-        return $fail(lang(array('string' => '{var:1} does not track stock, so it is not counted.', 'vars' => $name)));
-    }
-
-    // A bundle's stock is its components' (includes/fn/bundles.php): they are
-    // counted, the bundle is not.
-    if (pg_bundle_ids_among(array($product['id']))) {
-        return $fail(lang(array('string' => '{var:1} is a bundle: count the products in it instead.', 'vars' => $name)));
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
     $quantity = (int) $quantity;
@@ -348,6 +343,45 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
     $counted = (int) db_value("SELECT counted FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product['id'] . "'");
 
     return array('success' => true, 'error' => '', 'product' => $name, 'counted' => $counted);
+}
+
+/**
+ * A product's name as the count names it: its title, its SKU without one.
+ *
+ * @param array $product  products row: name, short_description
+ * @return string
+ */
+function erp_stock_count_product_name($product)
+{
+    return (trim((string) ($product['short_description'] ?? '')) !== '') ? (string) $product['short_description'] : (string) ($product['name'] ?? '');
+}
+
+/**
+ * Why a product cannot be put on a count, or ''. A product that does not
+ * track stock has no figure to set; a bundle's stock is its components'
+ * (includes/fn/bundles.php), so they are counted and the bundle is not; a
+ * product in the catalogue's Recycle Bin is left out as the ERP's product
+ * search and barcode reads leave it out, or applying the count would move
+ * the stock of a deleted product. Pure.
+ *
+ * @param array $product  products row: name, short_description, inventory
+ * @param bool  $bundle   pg_bundle_ids_among() names it
+ * @param bool  $binned   pg_catalog_product_binned()
+ * @return string
+ */
+function erp_stock_count_product_refusal($product, $bundle, $binned)
+{
+    $name = erp_stock_count_product_name($product);
+
+    if ($binned) {
+        return lang(array('string' => '{var:1} is in the Recycle Bin, so it is not counted.', 'vars' => $name));
+    }
+
+    if ((int) ($product['inventory'] ?? 0) !== 1) {
+        return lang(array('string' => '{var:1} does not track stock, so it is not counted.', 'vars' => $name));
+    }
+
+    return $bundle ? lang(array('string' => '{var:1} is a bundle: count the products in it instead.', 'vars' => $name)) : '';
 }
 
 /**
