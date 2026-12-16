@@ -169,16 +169,20 @@ function comments_widget_test_column($entries, $key)
 function test_comments_widget_options_defaults_and_clamps()
 {
 	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0,
-		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages');
+		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false);
 	pg_assert_same($defaults, pg_comments_widget_options(array()), 'defaults');
 	pg_assert_same($defaults, pg_comments_widget_options('x'), 'not an array');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 1, 'featured' => true, 'layout' => array('threaded'))), 'enums that are not strings');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 'random', 'featured' => 'pinned', 'layout' => 'tree')), 'unknown words');
 
 	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more'));
+		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true));
 	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more'), $kept, 'every option kept');
+		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true), $kept, 'every option kept');
+
+	foreach (array(array(true, true), array('1', true), array(1, true), array(false, false), array('0', false), array('yes', false), array(2, false)) as $case) {
+		pg_assert_same($case[1], pg_comments_widget_options(array('likes' => $case[0]))['likes'], 'likes ' . var_export($case[0], true));
+	}
 	pg_assert_same($defaults, pg_comments_widget_options(array('reply_box' => 'inline', 'long_thread' => true)), 'reply box and long thread: unknown words');
 
 	foreach (array(array(2, 2), array('5', 5), array(3, 3), array(4, 0), array('1', 0), array(-2, 0), array('x', 0), array(true, 0), array(0, 0)) as $case) {

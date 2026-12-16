@@ -268,6 +268,8 @@ function pg_comments_page_override($row, $override)
  * - long_thread: 'pages' (default: page links) or 'more' (one "Show more
  *   comments" link to the next page, which the browser draws under the
  *   list); only with per_page set.
+ * - likes: false (default) or true: signed-in members like comments
+ *   (comment_like.php); read by pg_comment_likes_switch().
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -308,6 +310,7 @@ function pg_comments_widget_options($cfg)
         'reply_box' => $word('reply_box', array('foot', 'under'), 'foot'),
         'replies_shown' => in_array($shown, array(0, 2, 3, 5), true) ? $shown : 0,
         'long_thread' => $word('long_thread', array('pages', 'more'), 'pages'),
+        'likes' => pg_comment_likes_switch($cfg),
     );
 }
 

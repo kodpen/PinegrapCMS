@@ -44,7 +44,7 @@ function test_skiresort_reviews_product_page()
 	$w = $tpl['widgets']['product_reviews'];
 	pg_assert_same('product', $w['page']);
 	pg_assert_same('ecommerce', $w['requires'], 'only with the shop');
-	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'),
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false),
 		pg_comments_widget_options($w['config']), 'newest first, one answer deep');
 	$json = json_encode($w['tree'], JSON_UNESCAPED_UNICODE);
 	foreach (array('Guest reviews', 'Review this product', 'Submit review', 'Stop new reviews') as $words) {
