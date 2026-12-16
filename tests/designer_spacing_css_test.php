@@ -172,6 +172,30 @@ function test_spacing_css_shorthands()
 	pg_assert_same(".pgs-abc123 {\n  margin: 8px;\n  padding-top: 2px;\n}\n", $r['kept'], 'the other kind is not touched');
 }
 
+// A shorthand marked !important: the flag is the declaration's, not its last
+// value's, so no side reads "!important" and a side changed in the box
+// leaves the other three valid and still important.
+function test_spacing_css_shorthand_important()
+{
+	$r = spacing_css_test_run(
+		'var c = "pgs-abc123", o = {};'
+		. 'var sides = function (x) { return [x.t.value, x.e.value, x.b.value, x.s.value]; };'
+		. 'var rule = ".pgs-abc123 {\n  margin: 0 auto !important;\n}\n";'
+		. 'o.read = sides(S.read(rule, c, "m", "xs"));'
+		. 'o.side = S.write(rule, c, "m", "xs", ["t"], "8px");'
+		. 'o.style = S.styleWrite("padding: 4px!IMPORTANT", "p", ["b"], "2px");'
+		. 'console.log(JSON.stringify(o));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('0 !important', 'auto !important', '0 !important', 'auto !important'), $r['read'], 'each side keeps the flag');
+	pg_assert_same(".pgs-abc123 {\n  margin-top: 8px;\n  margin-right: auto !important;\n  margin-bottom: 0 !important;\n  margin-left: auto !important;\n}\n", $r['side'], 'the other sides stay valid');
+	pg_assert_same('padding-top: 4px !important; padding-right: 4px !important; padding-bottom: 2px; padding-left: 4px !important', $r['style'], 'the style attribute alike');
+}
+
 // The values a side takes: any CSS length, auto on margins, a var(--…);
 // a bare number is pixels; a value with ; { or } is refused, and so is a
 // word, auto on padding and a negative padding. A refused value writes

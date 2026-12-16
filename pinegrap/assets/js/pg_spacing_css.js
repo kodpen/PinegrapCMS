@@ -90,12 +90,17 @@
         return out;
     }
 
-    // A shorthand's four sides (top, right, bottom, left), or null.
+    // A shorthand's four sides (top, right, bottom, left), or null. A
+    // trailing `!important` belongs to the whole declaration, not to its
+    // last value: each side keeps it.
     function four(v) {
-        var w = words(v);
+        var imp = /\s*!\s*important\s*$/i;
+        var str = String(v || '');
+        var flag = imp.test(str) ? ' !important' : '';
+        var w = words(str.replace(imp, ''));
         if (!w.length || w.length > 4) return null;
         var t = w[0], e = w.length > 1 ? w[1] : t, b = w.length > 2 ? w[2] : t, s = w.length > 3 ? w[3] : e;
-        return { t: t, e: e, b: b, s: s };
+        return { t: t + flag, e: e + flag, b: b + flag, s: s + flag };
     }
 
     // A function value with its parentheses balanced.
