@@ -673,13 +673,16 @@ function da_manifest_read($bytes, $kind)
 
 /**
  * openssl_verify() of the manifest bytes against a signature file: its
- * blanks and line breaks stripped, then strict base64. The software's
- * pg_vendor_update_verify().
+ * blanks and line breaks stripped, then strict base64; SHA-256 for a P-256
+ * key, SHA-384 for a P-384 key. The software's pg_vendor_update_verify().
  *
- * @return int|false|null openssl_verify()'s answer; null when it is not
+ * @param array|null $curves the curves this OpenSSL knows; null asks it
+ * @return int|false|string|null openssl_verify()'s answer; false for a key
+ *                        neither P-256 nor P-384; 'unverifiable' when this
+ *                        OpenSSL lacks the key's curve; null when it is not
  *                        called (no OpenSSL, no signature, not base64)
  */
-function da_signature_verify($manifest, $signature, $key)
+function da_signature_verify($manifest, $signature, $key, $curves = null)
 {
     if (!function_exists('openssl_verify')) {
         return null;
@@ -692,7 +695,36 @@ function da_signature_verify($manifest, $signature, $key)
         return null;
     }
 
-    return @openssl_verify((string) $manifest, $raw, (string) $key, OPENSSL_ALGO_SHA256);
+    // The digest follows the key's curve, read from the PEM's own bytes:
+    // P-256 with SHA-256, P-384 with SHA-384. Any other key is refused; a
+    // curve this server's OpenSSL lacks cannot be checked here at all.
+    $kinds = array(
+        '3059301306072a8648ce3d020106082a8648ce3d030107034200' => array('prime256v1', 91, OPENSSL_ALGO_SHA256),
+        '3076301006072a8648ce3d020106052b81040022036200' => array('secp384r1', 120, OPENSSL_ALGO_SHA384),
+    );
+    $der = preg_match('/\A\s*-----BEGIN PUBLIC KEY-----([A-Za-z0-9+\/=\s]+)-----END PUBLIC KEY-----\s*\z/', (string) $key, $match)
+        ? base64_decode(preg_replace('/\s+/', '', $match[1]), true) : false;
+    $kind = null;
+
+    foreach ($kinds as $head => $candidate) {
+        if (is_string($der) && (strlen($der) === $candidate[1]) && (strpos(bin2hex($der), $head) === 0)) {
+            $kind = $candidate;
+        }
+    }
+
+    if ($kind === null) {
+        return false;
+    }
+
+    if ($curves === null) {
+        $curves = function_exists('openssl_get_curve_names') ? openssl_get_curve_names() : array($kind[0]);
+    }
+
+    if (!is_array($curves) || !in_array($kind[0], $curves, true)) {
+        return 'unverifiable';
+    }
+
+    return @openssl_verify((string) $manifest, $raw, (string) $key, $kind[2]);
 }
 
 /**
@@ -708,11 +740,12 @@ function da_signature_verify($manifest, $signature, $key)
  * @param string    $kind      'update' or 'full'
  * @param string    $installed the installed version on an update, else ''
  * @param array     $keys      key id => PEM (da_release_keys())
- * @param bool|null $openssl   null for this server
+ * @param bool|null  $openssl   null for this server
+ * @param array|null $curves    the curves OpenSSL knows; null for this server
  * @return array verdict 'unsigned', 'verified' or 'failed'; reason on a
  *               failure; entry and version when verified
  */
-function da_signature_verdict(array $manifest, array $signature, $kind, $installed, array $keys, $openssl = null)
+function da_signature_verdict(array $manifest, array $signature, $kind, $installed, array $keys, $openssl = null, $curves = null)
 {
     $failed = function ($reason, $version = '') {
         return array('verdict' => 'failed', 'reason' => $reason, 'version' => $version);
@@ -747,16 +780,23 @@ function da_signature_verdict(array $manifest, array $signature, $kind, $install
     }
 
     $verified = false;
+    $unverifiable = false;
 
     foreach ($keys as $key) {
-        if (da_signature_verify($manifest['body'], $signature['body'], $key) === 1) {
+        $result = da_signature_verify($manifest['body'], $signature['body'], $key, $curves);
+
+        if ($result === 1) {
             $verified = true;
             break;
         }
+
+        $unverifiable = $unverifiable || ($result === 'unverifiable');
     }
 
+    // No key verified, and one of them this server could not check: that
+    // is a server that cannot verify, never a forged signature.
     if (!$verified) {
-        return $failed('signature');
+        return $failed($unverifiable ? 'openssl' : 'signature');
     }
 
     $read = da_manifest_read($manifest['body'], $kind);
