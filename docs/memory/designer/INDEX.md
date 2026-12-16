@@ -590,7 +590,8 @@
 - designer-canvas-style-designer.md: style_designer.js canvas rules: widget tree root, lockstep cfg, table loop areas, the two wrapper models (IFRAME_CSS, measuring, chrome, column padding, margins), express order frame, cycle guard.
 - designer-canvas-theme-view.md: The editor's Dark/Light canvas view and the theme switchers on the canvas are one state on the canvas <html>, never stored: applyCanvasTheme(), pgThemeNoStore, why not <body>.
 - designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers [decision: here]
-- designer-check-for-issues.md: The Studio's "Check for issues" window (DSO4): every page's Publish check findings in one window, its four groups, a row's Show, Check again, where it opens and who gets it
+- designer-check-for-issues-own.md: Check for issues, its own checks (DSO5): Classes defined nowhere with Remove the class, Inline styles with Move into a class and Move all, what is never listed, undo
+- designer-check-for-issues.md: The Studio's "Check for issues" window (DSO4): every page's Publish check findings in one window, its six groups, a row's Show, Check again, where it opens and who gets it
 - designer-chrome-measures.md: The Page Design Studio chrome's sizes beside its colour tokens: type, heights, gaps, corners, shadows, focus ring, changed dot, the Options panel's parts in order and each control's states [decision: here]
 - designer-chrome-tokens.md: The Page Design Studio chrome's --sd-* colour tokens in style_designer.css: which token is for what, the measured ratios, the four areas that read tokens only, and the test that checks them
 - designer-class-dedupe.md: How the designer replaces a class of the same family when one is added (deduplicateCssClass, _sdClassFamily): breakpoint, bg- colours only, conflict mark, test
