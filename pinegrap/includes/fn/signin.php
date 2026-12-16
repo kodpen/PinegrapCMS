@@ -803,13 +803,15 @@ function pg_signin_google_app_save($client_id, $client_secret)
 
     if ($mode === 'seal') {
 
-        list($sealed, $iv) = encrypt_string_with_iv($client_secret);
+        // Stored whole ("pgenc2:<base64>"); the IV column is kept for values
+        // sealed before and left empty.
+        $sealed = encrypt_string_with_iv($client_secret);
 
-        if ((string) $sealed === '') {
+        if ((string) $sealed[0] === '') {
             return false;
         }
 
-        db_q("UPDATE config SET oauth_google_client_secret = ?, oauth_google_secret_iv = ?", array((string) $sealed, (string) $iv));
+        db_q("UPDATE config SET oauth_google_client_secret = ?, oauth_google_secret_iv = ''", array($sealed[0] . ':' . $sealed[1]));
 
     } elseif ($mode === 'clear') {
         db("UPDATE config SET oauth_google_client_secret = '', oauth_google_secret_iv = ''");

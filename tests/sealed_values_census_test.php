@@ -24,8 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 function sealed_census_functions()
 {
 	return array(
-		'encrypt_string_with_iv', 'pg_connect_seal', 'encrypt_credit_card_number', 'openssl_encrypt',
-		'decode_ssl_keys', 'pg_ssl_keys_open', 'pg_connect_unseal', 'decrypt_credit_card_number', 'openssl_decrypt',
+		'encrypt_string_with_iv', 'pg_connect_seal', 'encrypt_credit_card_number', 'openssl_encrypt', 'pg_sealed_value_seal',
+		'decode_ssl_keys', 'pg_ssl_keys_open', 'pg_connect_unseal', 'decrypt_credit_card_number', 'openssl_decrypt', 'pg_sealed_value_open',
 	);
 }
 
