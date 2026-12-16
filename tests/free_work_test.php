@@ -433,3 +433,29 @@ function test_free_work_steps_skip_notes_on_a_step()
 	pg_assert_false(free_work_step_done($steps[1][1]));
 	pg_assert_false(free_work_step_done($steps[2][1]));
 }
+
+// A step landed under another name of its plan's family (a part's file or
+// the parent plan) is landed; a plan that only shares the first words of
+// its name, or a deleted one, is no relative.
+function test_free_work_holder_reads_a_tag_of_the_same_family()
+{
+	$names = array('assistant-reach', 'assistant-reach-records', 'assistant-talk', 'assistant-talk-apply-all', 'assistants-settings-tidy', 'cryptography-strengthening', 'cryptography-strengthening-sealed');
+
+	pg_assert_same(array('assistant-reach-records'), free_work_related('assistant-reach', $names));
+	pg_assert_same(array('assistant-talk'), free_work_related('assistant-talk-apply-all', $names));
+	pg_assert_same(array('cryptography-strengthening'), free_work_related('cryptography-strengthening-sealed', $names));
+	pg_assert_same(array(), free_work_related('assistant', array('assistants-settings-tidy')));
+
+	$landed = free_work_landed(array(
+		'[plan:assistant-reach-records] AR7 — an order marked as shipped from a change card (#15780)',
+		'[plan:assistant-talk] AT15 — proposals decided together (#15755)',
+		'[plan:cryptography-strengthening] CS7 — card numbers in the authenticated form (#15807)',
+	));
+
+	pg_assert_same(15780, free_work_holder('assistant-reach', 'AR7', $landed, free_work_related('assistant-reach', $names)));
+	pg_assert_same(0, free_work_holder('assistant-reach', 'AR7', $landed));
+	pg_assert_same(15755, free_work_holder('assistant-talk-apply-all', 'AT15', $landed, free_work_related('assistant-talk-apply-all', $names)));
+	pg_assert_same(15807, free_work_holder('cryptography-strengthening-sealed', 'CS7', $landed, free_work_related('cryptography-strengthening-sealed', $names)));
+	pg_assert_same(0, free_work_holder('cryptography-strengthening-sealed', 'CS8', $landed, free_work_related('cryptography-strengthening-sealed', $names)));
+	pg_assert_same(0, free_work_holder('assistants-settings-tidy', 'AT15', $landed, free_work_related('assistants-settings-tidy', $names)));
+}

@@ -289,13 +289,19 @@ function free_work_step_done($line)
 // The open PR that holds a step: its title names "[plan:<plan>]" and the
 // step's ID as a word. A numbered step is looked for only between the tag
 // and the " — " before the topic, so a number in the topic holds nothing.
-// $titles is number => title. Returns the number or 0.
-function free_work_holder($plan, $id, array $titles)
+// $titles is number => title; $related lists more plan names whose tag
+// holds the step too (free_work_related()). Returns the number or 0.
+function free_work_holder($plan, $id, array $titles, array $related = array())
 {
 	// "[plan:x]", "[plan:x-steps]" and "[plan:x-steps-2]" all name plan x,
 	// with or without the file's ".md".
-	$base = preg_replace('/-steps(-\d+)?$/', '', (string) $plan);
-	$tag = '/\[plan:' . preg_quote($base, '/') . '(?:-steps(?:-\d+)?)?(?:\.md)?\]/';
+	$bases = array();
+
+	foreach (array_merge(array((string) $plan), $related) as $name) {
+		$bases[] = preg_quote(preg_replace('/-steps(-\d+)?$/', '', (string) $name), '/');
+	}
+
+	$tag = '/\[plan:(?:' . implode('|', array_unique($bases)) . ')(?:-steps(?:-\d+)?)?(?:\.md)?\]/';
 	$pattern = '/(?<![A-Za-z0-9.])' . preg_quote((string) $id, '/') . '(?![A-Za-z0-9])/';
 
 	foreach ($titles as $number => $title) {
@@ -316,6 +322,28 @@ function free_work_holder($plan, $id, array $titles)
 	}
 
 	return 0;
+}
+
+// The plans of the same family as $plan, among the plan names of the files
+// there are now: one whose name starts with "$plan-" (a part such as
+// assistant-reach-records) or whose name "$plan" starts with (the parent
+// plan, as assistant-talk is to assistant-talk-apply-all). A step of one
+// family is often claimed under another of its names, so such a PR holds
+// it. A deleted plan is no relative: an old plan's step IDs may be reused.
+function free_work_related($plan, array $names)
+{
+	$plan = (string) $plan;
+	$related = array();
+
+	foreach ($names as $name) {
+		$name = (string) $name;
+
+		if (($name !== $plan) && ((strpos($name, $plan . '-') === 0) || (strpos($plan, $name . '-') === 0))) {
+			$related[$name] = true;
+		}
+	}
+
+	return array_keys($related);
 }
 
 // The landed PRs of the plans, as free_work_holder() reads them: the
@@ -691,6 +719,16 @@ foreach ($files as $file => $plan) {
 	}
 }
 
+// Every plan name a file has now, by its file name and by its claim tag.
+$family_names = array();
+
+foreach ($files as $file => $plan) {
+	$family_names[preg_replace('/-steps(-\d+)?$/', '', basename($file, '.md'))] = true;
+	$family_names[$plan[0]] = true;
+}
+
+$family_names = array_keys($family_names);
+
 $free = array();
 $free_low = array();
 $held = array();
@@ -712,6 +750,7 @@ foreach ($files as $file => $plan) {
 	$label = $name . ' [' . $plans[$name][0] . ']';
 	$sequential = free_work_sequential($text);
 	$waiting = false;
+	$related = free_work_related($name, $family_names);
 
 	foreach (free_work_steps($text) as $step) {
 		list($id, $rest) = $step;
@@ -720,12 +759,12 @@ foreach ($files as $file => $plan) {
 			continue;
 		}
 
-		if ((strpos($id, ' ') === false) && free_work_holder($name, $id, $landed)) {
+		if ((strpos($id, ' ') === false) && free_work_holder($name, $id, $landed, $related)) {
 			continue;
 		}
 
 		// "D5 part 4" is held by a PR on D5.
-		$holder = free_work_holder($name, strtok($id, ' '), $titles);
+		$holder = free_work_holder($name, strtok($id, ' '), $titles, $related);
 
 		if ($holder) {
 			$held[] = "$name $id #$holder";
