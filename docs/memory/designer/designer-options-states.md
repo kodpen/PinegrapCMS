@@ -1,6 +1,6 @@
 ---
 name: designer-options-states
-description: The Options panel's State row as built (DO10, #11588): Normal, Hover, Focus, Pressed; the state's rule in User Styles, which rows write, the canvas view, the part 'states', what is not built yet
+description: The Options panel's State row as built (DO10, #11588): Normal, Hover, Focus, Pressed; the state's rule in User Styles, which rows write, the canvas view, the part 'states'
 ---
 
 ## What does the State row do?
@@ -15,7 +15,7 @@ description: The Options panel's State row as built (DO10, #11588): Normal, Hove
 
 ## Which rows write under a state?
 - Color and background (Text Color, Background Color, Gradient, Opacity), Border and corner (Border, Color, Width, the five radius rows instead of the corner box), Shadow and effect (Shadow).
-- Dimmed in place: Text Opacity, Bg Opacity, Custom Background Color, Bg Image and its rows, Placeholder, Animation, Focus Ring.
+- Dimmed in place: Text Opacity, Bg Opacity, Placeholder, Animation, Focus Ring. The background layers are the state's own for one element (`designer-options-states-bg-layers.md`).
 - Text, Spacing and Size and display stay closed and dimmed with the summary "same in every state"; their heads do not open.
 - A row set in the state has the changed dot; its arrow reads "Reset to Normal" and takes that one value out (`_sdStateRowReset()`). A row not set shows Normal's value in grey. An untouched writable section reads "as Normal". The heads' and the tab's counts are the state's.
 - The line under the row: "2 options set for Hover" with "Reset this state" (the state's rule removed, one undo step, no question), or "Nothing is set for Hover.". The first time, a line of what a state is for with "Got it".
@@ -29,9 +29,6 @@ description: The Options panel's State row as built (DO10, #11588): Normal, Hove
 
 ## How does it load?
 - Part `states` (`pg_option_states.js`, `style_designer_states.js`), loaded the first time a state is chosen or an element whose class holds a state's rule is shown (`_sdStateAfter()`). Core +3.6 KB min., the part 15.4 KB (#11588).
-
-## What is not built yet?
-- Custom Background Color and the background layers under a state: dimmed.
 
 ## Where is it tested?
 - `tests/designer_option_states_test.php`: the model, `_sdStatesFor()`, `_sdStatesHeldIn()`; not the panel or canvas.

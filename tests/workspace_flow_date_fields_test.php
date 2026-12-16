@@ -45,3 +45,16 @@ function test_flow_date_inputs_carry_their_hook()
 	pg_assert_true(strpos($src, "String(value || '').replace(' ', 'T').slice(0, 16)") !== false, 'a date and time value still goes in as Y-m-d\\TH:i');
 	pg_assert_true(strpos($src, "typed.replace('T', ' ').slice(0, 16) + ':00'") !== false, 'and is still stored as Y-m-d H:i:s');
 }
+
+function test_flow_schedule_box_starts_on_the_local_day()
+{
+	$src = workspace_flow_date_source('assets/js/workspace_flow.js');
+
+	// toISOString() gives the day in UTC: east of Greenwich after midnight
+	// it is still yesterday, so a one-off "At a time" box would start on a
+	// day already gone and never run.
+	pg_assert_same(0, preg_match('/toISOString\(\)/', $src), 'no day in the flow editor is read in UTC');
+	pg_assert_same(1, preg_match('/function localDay\(at\) \{/', $src), 'one helper gives a moment\'s day on the person\'s clock');
+	pg_assert_true(strpos($src, "config = { date: localDay(new Date()), time: '09:00', repeat: 'none'") !== false, 'a new schedule box starts on today\'s local day');
+	pg_assert_true(strpos($src, 'day: localDay(new Date())') !== false, 'a note on the strip is signed with the same day');
+}

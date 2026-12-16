@@ -248,6 +248,20 @@ function ws_channel_agents_can_add($viewer, $channel)
 }
 
 /**
+ * Whether the viewer may change the channel's agents: the registry is
+ * there and ws_channel_agent_add_problem() lets them. The settings
+ * section's can_edit, and the channel detail's agents_can_edit.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @return bool
+ */
+function ws_channel_agents_can_edit($viewer, $channel)
+{
+    return ws_agents_ready() && (ws_channel_agent_add_problem($viewer, $channel) === '');
+}
+
+/**
  * What the settings section needs about one channel.
  *
  * @param array $viewer
@@ -273,7 +287,7 @@ function ws_channel_agents_panel_state($viewer, $channel)
     // One grouped read of the requests for every agent of the channel, for
     // the card's working and waiting states.
     $counts = ws_agent_request_counts($agents, $now);
-    $can_edit = (ws_channel_agent_add_problem($viewer, $channel) === '');
+    $can_edit = ws_channel_agents_can_edit($viewer, $channel);
     $addable = ws_channel_agents_addable(ws_agents_list(), $in);
 
     // In a discussion the channel's agents not yet its own, offered as a

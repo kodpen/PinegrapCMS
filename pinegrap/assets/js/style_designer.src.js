@@ -63592,14 +63592,20 @@ const StyleDesigner = (function () {
     // The element's colour, gradient and picture layers as a list: the
     // part 'bglayers' (pg_bg_layers.js, style_designer_bglayers.js), run
     // when the element has a background or "Add layer" is pressed. The
-    // core draws the place and the empty list.
+    // core draws the place and the empty list. Under a state chosen in the
+    // State row the list is the state's (PGOptionStates.bgRead()).
     function _sdBglHas(n) {
+        if (_sdOptState && _sdStateNode() === n && window.PGOptionStates) {
+            var cls = PgCustomStyle.classOf(n.props.cssClass);
+            return !!cls && !!window.PGOptionStates.bgRead(_userStylesGet(), cls, _sdOptState)['background-image'];
+        }
         return !!(getAttrStyleProp(n, 'background-image') || getAttrStyleProp(n, 'background-color') || getAttrStyleProp(n, 'background'));
     }
 
     function _sdBglHtml(n) {
+        var inState = !!_sdOptState && _sdStateNode() === n;
         var empty = _sdBglHas(n) ? '' :
-            '<p class="sd-bgl-none">' + esc(_sdT('No layer. The background colour above shows.')) + '</p>' +
+            '<p class="sd-bgl-none">' + esc(inState ? _sdT('No layer in this state; the Normal layers show.') : _sdT('No layer. The background colour above shows.')) + '</p>' +
             '<div class="sd-bgl-foot"><span></span><button type="button" class="btn btn-sm btn-outline theme-secondary" data-sd-bgl-add>' +
             '<i class="bi bi-plus-lg" aria-hidden="true"></i> ' + esc(_sdT('Add layer')) + '</button></div>';
         return '<div class="sd-sp-divider"></div><div class="sd-bgl" data-sd-bgl-box>' +
@@ -106223,6 +106229,8 @@ const StyleDesigner = (function () {
             _sdSelectRender: _sdSelectRender,
             _sdSeoCheckBody: _sdSeoCheckBody,
             _sdSmartActiveHost: _sdSmartActiveHost,
+            _sdStateNode: _sdStateNode,
+            _sdStateWrite: _sdStateWrite,
             _sdT: _sdT,
             _sdTfOrigins: _sdTfOrigins,
             _sdThemeDrawerFromSettings: _sdThemeDrawerFromSettings,

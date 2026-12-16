@@ -6,7 +6,7 @@ description: Bug hunt of read receipts and the @herkes hint of a discussion (202
 ## What was read?
 - `includes/workspace/acks.php`: who may ask (`ws_ack_can_request()`), who is counted (`ws_ack_counted_ids()`: channel members now, in the team, the writer left out), the Read it answer, who sees the list, the day-old reminder, the waiting list of the overview.
 - `assets/js/workspace_acks.js`: the button, the count, the Who has read it drawer, the pinned bar, the Today rows.
-- `includes/workspace/everyone_hint.php`: the line under a discussion's `@herkes` that woke nobody, the one-go list of the channel's agents in the people panel, the add of several; `agents.php` / `messages.php` read for the callers only.
+- `includes/workspace/everyone_hint.php`: the line under a discussion's `@herkes` that woke nobody, the one-go list of the channel's agents in Edit discussion, the add of several; `agents.php` / `messages.php` read for the callers only.
 
 ## What was fixed?
 - Stop asking for read receipts left every reminded person's "asks for your read receipt" line unread, in the Workspace inbox and the bell, leading to a message with no Read it button any more. `ws_ack_request()` off now marks the message's `ack_reminder` lines read and syncs each bell (`ws_bell_sync_read()`). Test: `tests/workspace_acks_test.php`.

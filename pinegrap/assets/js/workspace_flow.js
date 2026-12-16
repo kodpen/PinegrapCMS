@@ -8551,6 +8551,15 @@
         return card;
     }
 
+    // A moment's day as Y-m-d on the person's own clock. The ISO string would
+    // give the UTC day, which east of Greenwich is still yesterday for the
+    // first hours after midnight.
+    function localDay(at) {
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+        return at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate());
+    }
+
     // Note on the strip: a note in the middle of what the canvas shows,
     // signed with the person's first name and today; its text focused.
     function addNote() {
@@ -8567,8 +8576,6 @@
 
         var rect = ui.viewport.getBoundingClientRect();
         var middle = canvasPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        var now = new Date();
-        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
         var note = {
             id: decorId(state.graph.notes, 'note_'),
             text: '',
@@ -8577,7 +8584,7 @@
             w: NOTE_SIZE.w,
             h: NOTE_SIZE.h,
             by: String((BOOT.me && BOOT.me.name) || '').trim().split(/\s+/)[0] || '',
-            day: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
+            day: localDay(new Date())
         };
 
         state.graph.notes.push(note);
@@ -15324,7 +15331,7 @@
         } else if (kind === 'approval') {
             config = { channel_id: homeChannelId(), title: '', text: '', approvers: [], rule: 'any', closes_in: '' };
         } else if (kind === 'schedule') {
-            config = { date: new Date().toISOString().slice(0, 10), time: '09:00', repeat: 'none', every: 1, days: [], until: '' };
+            config = { date: localDay(new Date()), time: '09:00', repeat: 'none', every: 1, days: [], until: '' };
         } else if (kind === 'event') {
             config = { event: '', page_id: 0, status: '', channel_id: 0 };
         } else if ((kind === 'join') || (kind === 'mention')) {

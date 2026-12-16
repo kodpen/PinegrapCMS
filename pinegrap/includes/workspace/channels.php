@@ -159,6 +159,12 @@ function ws_channel_detail($viewer, $channel)
     // The channel's agents beside its people (channel_agents_panel.php),
     // and a person's last seen, which only a manager reads.
     $brief['agents'] = ws_channel_member_agents($channel, time());
+    // Whether the reader may change its agents (the settings section's
+    // can_edit) and there is an agent to change or add: a discussion's
+    // "Edit discussion" draws its agents' part and its people drawer
+    // "Manage" only then.
+    $brief['agents_can_edit'] = function_exists('ws_channel_agents_can_edit') && ws_channel_agents_can_edit($viewer, $channel)
+        && ((int) db_value("SELECT COUNT(*) FROM ws_agents") > 0);
     // Whether the channel has a repository link this reader may see: with
     // an agent, it gives Channel info its Activity tab (channel_activity.php).
     $brief['repository_linked'] = function_exists('ws_channel_activity_link_name') && (ws_channel_activity_link_name($viewer, $channel) !== '');

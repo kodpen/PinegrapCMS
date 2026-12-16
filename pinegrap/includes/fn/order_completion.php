@@ -4617,7 +4617,9 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
         db_q("UPDATE orders SET gift_card_short = ? WHERE id = ?", array((string) $short, (string) $order_id)) or output_error('Query failed.');
     }
 
-    $error_message = pg_order_gift_card_error_message($order_number, $required_amount, $current_redemption_amount, $gift_card_errors);
+    // The amounts are in the order's currency: written with its symbol.
+    $charged = pg_order_charged_ready() ? db_item("SELECT charged_currency FROM orders WHERE id = '" . (int) $order_id . "'") : array();
+    $error_message = pg_order_gift_card_error_message($order_number, $required_amount, $current_redemption_amount, $gift_card_errors, pg_order_money_symbol(is_array($charged) ? $charged : array()));
 
     log_activity($error_message, $log_user);
 
@@ -4661,11 +4663,16 @@ function pg_order_gift_card_redeem_take($amount, $balance)
  * @param int    $redeemed_amount minor units
  * @param array  $errors          gift_card_code, amount, givex, and
  *                                curl_errno + curl_error or error_message
+ * @param array|null $money       symbol and suffix of the order's currency
+ *                                (pg_order_money_symbol()), which every
+ *                                amount is in; null for the base currency
  * @return string
  */
-function pg_order_gift_card_error_message($order_number, $required_amount, $redeemed_amount, array $errors)
+function pg_order_gift_card_error_message($order_number, $required_amount, $redeemed_amount, array $errors, $money = null)
 {
     $detail = '';
+    $symbol = isset($money['symbol']) ? (string) $money['symbol'] : BASE_CURRENCY_SYMBOL;
+    $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 
     foreach ($errors as $error) {
         if ($error['givex'] == false) {
@@ -4676,7 +4683,7 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
         $detail .= ' ' . pg_log_lang(array('string' => 'Gift card: {var:1}. Attempted redemption amount: {var:2}.', 'vars' => array(
             $protected_gift_card_code,
-            pg_money_text($error['amount'] / 100, BASE_CURRENCY_SYMBOL)
+            pg_money_text($error['amount'] / 100, $symbol, $suffix)
         )));
 
         if (isset($error['curl_errno']) == TRUE) {
@@ -4693,8 +4700,8 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
     return pg_log_lang(array('string' => 'Order ({var:1}) was accepted, but one or more gift cards could not be redeemed. The order should not be fulfilled until the payment is settled. Total to redeem: {var:2}. Total redeemed: {var:3}.', 'vars' => array(
         $order_number,
-        pg_money_text($required_amount / 100, BASE_CURRENCY_SYMBOL),
-        pg_money_text($redeemed_amount / 100, BASE_CURRENCY_SYMBOL)
+        pg_money_text($required_amount / 100, $symbol, $suffix),
+        pg_money_text($redeemed_amount / 100, $symbol, $suffix)
     ))) . $detail;
 }
 

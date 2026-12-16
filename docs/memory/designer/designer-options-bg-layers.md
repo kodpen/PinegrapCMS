@@ -24,7 +24,7 @@ module: output
 
 ## Order, keys, states?
 - A grip dragged (a blue line where it lands), Alt with Up or Down on the list; Enter opens, Delete removes. On the strip: Left/Right choose a stop, with Shift move it 1 %, Enter adds one in the widest gap, a press adds one of the colour found there (`mixAt()`, canvas colours of the palette). Every add, removal and move is one undo step and is read out in a live line.
-- Under Hover, Focus or Pressed the list is dimmed in place with "The layers are the same in every state." (part `states` dims `[data-sd-bgl-box]`).
+- Under Hover, Focus or Pressed the list is the state's own, written to the state's rule (`designer-options-states-bg-layers.md`); with several elements selected the list is not shown.
 - A slider or a dragged stop shows on the canvas element at once and is written when let go.
 
 ## How does it load, and what did it cost?

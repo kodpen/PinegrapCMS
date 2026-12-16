@@ -808,6 +808,7 @@ function pg_explorer_file_row($file_id)
             files.type,
             files.size,
             files.design,
+            files.theme,
             files.optimized,
             files.attachment,
             files.image_width,
