@@ -135,3 +135,18 @@ function test_erp_waybill_quantity_is_judged_as_stored()
 	pg_assert_same('', $built['error'], 'a quantity that rounds up to the fourth place is taken');
 	pg_assert_same(0.0001, $built['lines'][0]['quantity'] ?? null, 'at the figure it is stored with');
 }
+
+// A quantity past what the DECIMAL(15,4) column holds is refused on its box,
+// as the invoice refuses it: it was saved clipped (or the save failed with
+// the database's own error) and the note's invoice then refused the line.
+function test_erp_waybill_quantity_past_the_column_is_refused()
+{
+	$built = erp_waybill_lines_build(array(array('description' => 'Vida', 'quantity' => '100000000000')));
+	pg_assert_same('lines[0][quantity]', $built['field'] ?? '', 'a quantity the column cannot hold is refused on its box');
+	pg_assert_same(array(), $built['lines'], 'and no line is kept');
+	pg_assert_same(lang(array('string' => 'Line {var:1}: the quantity is too large.', 'vars' => 1)), $built['error'], 'in words that say why');
+
+	$built = erp_waybill_lines_build(array(array('description' => 'Vida', 'quantity' => '99999999999.9999')));
+	pg_assert_same('', $built['error'], 'the most the column holds is taken');
+	pg_assert_same(99999999999.9999, $built['lines'][0]['quantity'] ?? null, 'at that figure');
+}
