@@ -300,9 +300,9 @@
         var span = segment(data.spans || {}, "month");
 
         var actions = el("div", "pg-dash-goal-actions");
-        var keep = el("button", "btn btn-solid theme-primary btn-sm", L.save);
+        var keep = el("button", "pg-button pg-button-fill pg-button-sm", L.save);
         keep.type = "submit";
-        var stop = button("btn btn-outline theme-secondary btn-sm", L.cancel);
+        var stop = button("pg-button pg-button-quiet pg-button-sm", L.cancel);
         actions.appendChild(keep);
         actions.appendChild(stop);
         form.appendChild(actions);
