@@ -337,7 +337,10 @@
         SIZES.forEach(function (s) { if (!shown && d[s] && d[s] !== 'none') shown = d[s]; });
         var made = [], prev = '';
         SIZES.forEach(function (s) {
-            var t = hideAt[s] ? 'none' : (d[s] === 'none' ? '' : d[s]);
+            // A size hidden before and shown now takes the display in force
+            // elsewhere at once, so the first sizes (XS, before any class)
+            // get it too rather than the element's default.
+            var t = hideAt[s] ? 'none' : (d[s] === 'none' ? shown : d[s]);
             if (t === prev) return;
             if (!t) {
                 t = shown || 'block';
