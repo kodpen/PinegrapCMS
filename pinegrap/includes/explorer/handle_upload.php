@@ -22,7 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //
 // Optimize means the site's own picture profile -- the same ceiling and
 // quality the upload screen applies -- so a file that comes in through the
-// file manager and one that comes in through add_file.php end up the same
+// file manager and one that comes in through the upload_files action end up the same
 // size.
 //
 // WebP on its own only changes the format: nothing is scaled, because
@@ -145,7 +145,7 @@ function pg_explorer_handle_upload($type, $request, $user)
 
         // A 24 megapixel photo takes a couple of seconds to resample,
         // and an upload is a queue of them. The same allowance
-        // add_file.php gives itself for the same work.
+        // the other upload doors give themselves for the same work.
         @set_time_limit(120);
 
         $image_options = pg_explorer_upload_image_options(pg_image_settings(), $optimize, $to_webp, $file_extension);
@@ -210,7 +210,7 @@ function pg_explorer_handle_upload($type, $request, $user)
     $optimized_flag = (($optimize) && ($image_report) && ($image_report['status'] === 'success')) ? '1' : '0';
 
     // A designer's flag, and only a designer's: role 2 and 3 have no
-    // say over which files the design owns. Same gate add_file.php has.
+    // say over which files the design owns. Same gate as pg_file_store_upload().
     $design_flag = ((isset($request['design']) && ($request['design'] == true)) && ($user['role'] <= 1)) ? '1' : '0';
 
     $description = isset($request['description']) ? trim((string) $request['description']) : '';

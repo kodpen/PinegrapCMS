@@ -82,7 +82,7 @@ if (!$_POST) {
         $output_maxfiles = 'maxFiles: ' . $max_number_of_files . ',';
     }
 
-    // The server's own ceilings, as on Upload File (add_file.php): a file
+    // The server's own ceilings (pg_upload_limits()): a file
     // over upload_max_filesize arrives with no content, and a queue over
     // post_max_size arrives with no body at all.
     $dropzone_file_max_mb = ($upload_limits['file_max'] > 0)
@@ -395,7 +395,7 @@ if (!$_POST) {
                 continue;
             }
 
-            // The same sentences Upload File (add_file.php) gives.
+            // The same sentences the panel's upload_files action gives.
             if (($upload_error === UPLOAD_ERR_INI_SIZE) || ($upload_error === UPLOAD_ERR_FORM_SIZE)) {
                 $failed_message = lang(array(
                     'string' => '{var:1} is larger than {var:2}, the biggest single file this server accepts.',

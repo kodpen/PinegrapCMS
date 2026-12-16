@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the rules add_file.php holds an upload to
+ * Tests for the rules a library upload is held to
  * (pg_upload_image_profile() in includes/fn/files.php): a product photo
  * only when asked and the shop's product pipeline is on, otherwise the
  * file is stored as sent.
@@ -34,10 +34,6 @@ function test_add_file_profile_only_when_asked_and_on()
 
 function test_add_file_stores_as_sent_without_the_profile()
 {
-	$add_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_file.php');
-
-	pg_assert_contains("pg_upload_image_profile(\$_POST['image_profile'] ?? '', \$image_settings)", $add_file, 'add_file.php asks the one function');
-
 	$store = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/files.php');
 	$store = substr($store, strpos($store, 'function pg_file_store_upload('));
 

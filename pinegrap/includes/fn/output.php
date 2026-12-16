@@ -5370,7 +5370,6 @@ function output_menu($properties = false)
         // the view that is open.
         case 'view_folders.php':
         case 'duplicate_folder.php':
-        case 'add_file.php':
         case 'create_file.php':
             $active_menu = 1;
             break;

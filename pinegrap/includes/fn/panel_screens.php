@@ -75,7 +75,7 @@ function pg_panel_search_screens()
         array('folders', 'Pages', 'Comments', 'bi-chat-dots', 'view_comments.php', array('yorum', 'comment', 'com', 'yor')),
         array('manage', 'Pages', 'Auto Dialogs', 'bi-chat-square-text', 'view_auto_dialogs.php', array('dialog', 'auto', 'oto', 'diy')),
         array('folders', 'Files', 'Files', 'bi-folder2-open', 'view_folders.php?view=files', array('dosya', 'dosyalar', 'file', 'files', 'fil', 'dos')),
-        array('folders', 'Files', 'Add File', 'bi-file-earmark-arrow-up', 'add_file.php', array('dosya yukle', 'dosya ekle', 'upload', 'add file', 'yukle')),
+        array('folders', 'Files', 'Add File', 'bi-file-earmark-arrow-up', 'view_folders.php?view=files&upload=1', array('dosya yukle', 'dosya ekle', 'upload', 'add file', 'yukle')),
         array('ecommerce', 'Store', 'Orders', 'bi-receipt', 'view_orders.php', array('siparis', 'siparisler', 'order', 'orders', 'ord', 'sip')),
         array('ecommerce', 'Store', 'Products', 'bi-box-seam', 'view_products.php', array('urun', 'urunler', 'product', 'products', 'pro', 'uru')),
         array('ecommerce', 'Store', 'Create {var:1}', 'bi-box-seam', 'add_product.php', array('urun ekle', 'urun olustur', 'add product', 'create product', 'yeni urun', 'urunek'), 'Product'),

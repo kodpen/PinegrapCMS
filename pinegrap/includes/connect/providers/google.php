@@ -42,7 +42,7 @@ return array(
     'client_auth'      => 'post',
     'token_per_scope'  => false,
     'console_url'      => 'https://console.cloud.google.com/apis/credentials',
-    // The Google Picker of the Upload File screen (purpose file_picker)
+    // The Google Picker of the File Manager's Upload window (purpose file_picker)
     // needs a browser API key besides the client; without one the screen
     // offers no Google Drive.
     'options'          => array(

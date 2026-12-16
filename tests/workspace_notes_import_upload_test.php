@@ -73,7 +73,7 @@ function test_workspace_notes_import_upload_max_fits_one_request()
 	pg_assert_same(WS_NOTE_IMPORT_UPLOAD_MAX, ws_note_import_upload_max(array('file_max' => 500 * $mb, 'request_max' => 500 * $mb)), 'limits above the import');
 }
 
-// add_file.php's sentences: each names the file, and they differ.
+// The library upload's sentences: each names the file, and they differ.
 function test_workspace_notes_import_upload_error_names_the_file()
 {
 	pg_assert_same('', ws_note_import_upload_error('Toplantı.md', UPLOAD_ERR_OK, 2097152), 'nothing to say');

@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The cloud file picker of the Upload File screen (add_file.php): a file
- * from the person's Google Drive, OneDrive or Dropbox goes into the file
- * library.
+ * The cloud file picker of the File Manager's Upload window
+ * (view_folders.php, the panel's cloud_pick action): a file from the
+ * person's Google Drive, OneDrive or Dropbox goes into the file library.
  *
  * The browser opens the provider's own picker (the Google Picker, the
  * OneDrive file picker v8, the Dropbox Chooser) and hands back only the
@@ -677,7 +677,7 @@ function pg_cloud_picker_connection($provider, $user_id)
 }
 
 /**
- * What the Upload File screen offers this person: the providers they can
+ * What the Upload window offers this person: the providers they can
  * pick from now (with what the browser's picker needs), and those whose
  * application is set up but whose account they have not connected yet.
  * Nothing set up: both are empty and the screen is as it was.
@@ -740,6 +740,66 @@ function pg_cloud_picker_choices($user_id)
     }
 
     return $choices;
+}
+
+/**
+ * The cloud picker's parts of the File Manager's Upload window: a "Pick from
+ * …" button for each provider the person can pick from and a "Connect your …
+ * account" button for each they can connect, in the row of "Choose files";
+ * the status line under the row; and, outside the window, the Connect forms,
+ * the picker's settings and its script. All empty when nothing is set up.
+ * Connect comes back to the File Manager with the window open, and the
+ * status line says what the connection did.
+ *
+ * @param int $user_id
+ * @return array buttons, status, after (HTML)
+ */
+function pg_cloud_picker_upload_parts($user_id)
+{
+    $parts = array('buttons' => '', 'status' => '', 'after' => '');
+    $choices = pg_cloud_picker_choices($user_id);
+
+    if (!$choices['pick'] && !$choices['connect']) {
+        return $parts;
+    }
+
+    $config = array(
+        'pick'  => array(),
+        'texts' => array(
+            'downloading'   => lang('Downloading the file to the server…'),
+            'failed'        => lang('Sorry, the file could not be added. Please try again.'),
+            'load_failed'   => lang('The picker could not be loaded. Check the connection and try again.'),
+            'popup_blocked' => lang('The browser blocked the picker window. Allow pop-ups for this site and try again.'),
+        ));
+
+    $icons = array('google' => 'bi-google', 'onedrive' => 'bi-microsoft', 'dropbox' => 'bi-dropbox');
+
+    foreach ($choices['pick'] as $key => $pick) {
+        $config['pick'][$key] = $pick['client'];
+
+        $parts['buttons'] .= '<button type="button" class="pg-button pg-button-sm" data-pg-cloud-pick="' . h($key) . '"><span class="bi ' . h($icons[$key]) . '" aria-hidden="true"></span>' . h(lang(array('string' => 'Pick from {var:1}', 'vars' => array($pick['label'])))) . '</button>';
+    }
+
+    foreach ($choices['connect'] as $key => $label) {
+        // The button sits in the window but submits its own form, placed
+        // outside it (the settings Connect-button pattern).
+        $parts['buttons'] .= '<button type="submit" form="pg_cloud_connect_' . h($key) . '" class="pg-button pg-button-sm pg-button-ghost"><span class="bi ' . h($icons[$key]) . '" aria-hidden="true"></span>' . h(lang(array('string' => 'Connect your {var:1} account', 'vars' => array($label)))) . '</button>';
+
+        $parts['after'] .= '<form id="pg_cloud_connect_' . h($key) . '" action="connect.php" method="post" hidden>'
+            . pg_connect_start_fields(pg_cloud_picker_connect_provider($key), 'file_picker', 'view_folders.php?view=files&upload=1&picker_connect=1', 'person')
+            . '</form>';
+    }
+
+    $flash = isset($_GET['picker_connect']) ? pg_connect_flash_take() : null;
+
+    $parts['status'] = '<p id="pg_cloud_status" class="small mt-3 mb-0' . (($flash && ($flash['kind'] === 'error')) ? ' fg-danger' : '') . '" role="status" aria-live="polite">' . ($flash ? h($flash['text']) : '') . '</p>';
+
+    if ($choices['pick']) {
+        $parts['after'] .= '<script type="application/json" id="pg_cloud_picker_config">' . str_replace('</', '<\/', encode_json($config)) . '</script>'
+            . pg_js_bundle_tags('assets/js/cloud_file_picker.min.js');
+    }
+
+    return $parts;
 }
 
 /**
@@ -839,4 +899,67 @@ function pg_cloud_picker_token_answer($user)
         'token'      => $token['token'],
         'kind'       => $drive['kind'],
         'picker_url' => $drive['picker_url']));
+}
+
+/**
+ * A file picked in the person's cloud storage (cloud_provider and
+ * cloud_choice, the id or link the browser's picker handed back), downloaded
+ * no further than the biggest single upload and stored through
+ * pg_file_store_upload() into folder, with description and, for a designer
+ * or administrator, design. The token is checked by the caller.
+ *
+ * @param array $user
+ * @param array $request
+ * @return array pg_file_upload_answer(); a refusal ends the request
+ */
+function pg_cloud_picker_store($user, $request)
+{
+    $provider = (string) ($request['cloud_provider'] ?? '');
+    $choices = pg_cloud_picker_choices((int) $user['id']);
+
+    if (!isset($choices['pick'][$provider])) {
+        pg_cloud_picker_json(404, array('status' => 'error', 'message' => lang('This kind of connection is not available.')));
+    }
+
+    $folder = (string) ($request['folder'] ?? '');
+
+    // The folder right before anything is downloaded.
+    if (check_edit_access($folder) == false) {
+        log_activity(lang('access denied to upload file into folder'), $_SESSION['sessionusername']);
+        pg_cloud_picker_json(403, array('status' => 'error', 'message' => lang('Access denied.')));
+    }
+
+    $upload_limits = pg_upload_limits();
+    $image_settings = pg_image_settings();
+    // Stored as picked: a file in the library can be a design asset or a
+    // print original, so no product photo processing.
+    $image_profile = '';
+
+    $choice = json_decode((string) ($request['cloud_choice'] ?? ''), true);
+
+    $fetched = pg_cloud_picker_fetch($provider, $choice, pg_cloud_picker_connection($provider, (int) $user['id']), $upload_limits['file_max']);
+
+    $stored = $fetched['ok']
+        ? pg_file_store_upload($fetched['path'], $fetched['name'], $fetched['size'], array(
+            'folder'         => $folder,
+            'description'    => (string) ($request['description'] ?? ''),
+            'design'         => ($user['role'] <= 1) ? (string) ($request['design'] ?? '') : null,
+            'image_profile'  => $image_profile,
+            'image_settings' => $image_settings,
+            'file_max'       => $upload_limits['file_max']))
+        : array('ok' => false, 'message' => $fetched['message']);
+
+    if ($fetched['ok']) {
+        @unlink($fetched['path']);
+    }
+
+    if ($stored['ok']) {
+        return pg_file_upload_answer(array($stored['file']), array(), $image_profile, $image_settings);
+    }
+
+    log_activity($stored['message']);
+
+    return pg_file_upload_answer(array(), array(array(
+        'name'    => ($fetched['name'] !== '') ? $fetched['name'] : $provider,
+        'message' => $stored['message'])), $image_profile, $image_settings);
 }

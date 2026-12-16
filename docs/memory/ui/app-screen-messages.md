@@ -19,7 +19,7 @@ module: core
 ## Where does a send_to redirect leave its notice?
 - `pg_redirect_notice_form($location)` (`includes/fn/core.php`, pure) gives the form named after the script the redirect opens (`/pinegrap/welcome.php` -> `welcome`), or `''` for a target that is no script (a site page): no notice is left then.
 - `duplicate_folder.php` uses it. Before, it always wrote to `view_folders` and the notice surfaced whenever the File Manager was next opened, hours later too (#5216).
-- `add_file.php`, `create_file.php` and `optimize.php` still write to `view_folders`: they land there (or, in `optimize.php`, pick the form per target themselves).
+- `create_file.php` and `optimize.php` still write to `view_folders`: they land there (or, in `optimize.php`, pick the form per target themselves).
 
 ## Tests?
 - `tests/explorer_server_messages_test.php`.

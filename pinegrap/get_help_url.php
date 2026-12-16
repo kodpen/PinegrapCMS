@@ -166,7 +166,6 @@ function get_help_url($properties = array())
         'edit_auto_dialog'    => 'pages-cont#create-edit-auto-dialog',
 
         // Files
-        'add_file'          => 'files#upload-files',
         'editor_edit_file'  => 'files#edit-file',
 
         // Calendars

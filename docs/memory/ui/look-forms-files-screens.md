@@ -5,7 +5,7 @@ description: Form fields, the form list view, file, calendar event and booking s
 
 ## Which screens moved?
 - Form fields (`includes/forms/field_form.php`), Edit Form List View, Import Submitted Forms; Create File, Edit File, Import ZIP; the calendar, location and event forms (`includes/forms/calendar_*form.php`); Edit Booking's New booking card titles and fields; the Bookings day cards' titles.
-- The form item view, Upload (`add_file.php`) and the calendar lists were already look A but for buttons: untouched.
+- The form item view, Upload (`add_file.php`, retired since, `upload-file-retired.md`) and the calendar lists were already look A but for buttons: untouched.
 
 ## What changed on them?
 - Card titles: the upper-case `text-uppercase h5 fg-primary fw-bold` titles, the `div` titles with `pg-title-section`, and Edit Booking's `card-header > h2.h6` are `h2.card-header.bg-reset.border-0.pg-title-section`. A Bookings day card's `h2.h6` is `pg-title-section`.

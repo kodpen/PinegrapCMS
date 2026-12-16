@@ -2,8 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The design file cards, shared by the upload screens
- * (add_design_file.php, add_file.php):
+ * The design file cards of the upload screen (add_design_file.php):
  * the File Access Control card and the Description card; also the wide
  * layout (form column, sticky status column, sticky save bar) and the
  * Summary card the code editors draw. The rename the All Design Files

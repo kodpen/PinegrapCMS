@@ -7,6 +7,9 @@
  *   upload_file            uploads a file into a folder
  *   upload_files           stores the files of a multipart upload (the
  *                          product screens and the Pictures card)
+ *   cloud_pick             the cloud picker of the File Manager's Upload
+ *                          window: the picker's token, or a picked file
+ *                          downloaded and stored
  *   get_common_regions     the common regions (LiveSite migration)
  *   get_folders            the folders (LiveSite migration)
  *   get_form               one custom form
@@ -141,8 +144,8 @@ function pg_panel_upload_file($request, $action)
  * api.php?action=upload_files so a body PHP discarded for being over
  * post_max_size still reaches this handler.
  *
- * Every file goes through pg_file_store_upload() with the rules Upload File
- * holds it to, and the answer is pg_file_upload_answer(): status, files,
+ * Every file goes through pg_file_store_upload(), the library's upload
+ * rules, and the answer is pg_file_upload_answer(): status, files,
  * failed, minimum_dimension. A request it cannot take is refused with a
  * status (413 body discarded, 400 no file, 403 folder), status 'error',
  * the sentence in message and again in error.
@@ -168,7 +171,7 @@ function pg_panel_upload_files($request, $action)
     $user = validate_user();
 
     // A basic user with no edit right anywhere may not upload, as on
-    // Upload File (validate_area_access()).
+    // the File Manager (validate_area_access()).
     if (((int) $user['role'] === 3) && (no_acl_check($user['id']) == false)) {
         log_activity(lang('access denied because user had no edit rights'), $_SESSION['sessionusername']);
         $refuse(403, lang('Access denied.'));
@@ -217,6 +220,45 @@ function pg_panel_upload_files($request, $action)
         'file_max'       => $upload_limits['file_max']));
 
     return pg_file_upload_answer($stored['files'], $stored['failed'], $image_profile, $image_settings);
+}
+
+/**
+ * The cloud picker of the File Manager's Upload window
+ * (assets/js/cloud_file_picker.js). A multipart POST with token and either
+ * cloud_action=token (the Google Picker's or the OneDrive picker's token,
+ * pg_cloud_picker_token_answer()) or cloud_provider, cloud_choice, folder,
+ * description and design: the server downloads the picked file and stores it
+ * through pg_file_store_upload() (pg_cloud_picker_store()). Answered in JSON
+ * with pg_file_upload_answer()'s fields.
+ */
+function pg_panel_cloud_pick($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+
+    $user = validate_user();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+
+    // A basic user with no edit right anywhere may not upload
+    // (validate_area_access()), from the cloud or the computer.
+    if (((int) $user['role'] === 3) && (no_acl_check($user['id']) == false)) {
+        log_activity(lang('access denied because user had no edit rights'), $_SESSION['sessionusername']);
+        pg_cloud_picker_json(403, array('status' => 'error', 'message' => lang('Access denied.')));
+    }
+
+    validate_token();
+
+    if ((string) ($request['cloud_action'] ?? '') === 'token') {
+        pg_cloud_picker_token_answer($user);
+    }
+
+    pg_cloud_picker_json(200, pg_cloud_picker_store($user, $request));
 }
 
 function pg_panel_get_common_regions($request, $action)

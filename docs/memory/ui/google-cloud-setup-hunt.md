@@ -11,7 +11,7 @@ module: google_cloud
 - The sign-in redirect address was listed only on the host the panel was open on (`pg_signin_redirect_uri()` uses the request's host, `connections-provider-page.md`).
 - Symptom: with www and the bare name both answering (Redirect other host names to the site address is off by default), a visitor on the other host met Google's or Microsoft's `redirect_uri_mismatch`.
 - Now `pg_google_cloud_redirect_list()` lists it on the site address and, when the panel is on another host (case and a trailing dot aside), on that host too; the texts then say "Add every address" and "Every address must be added".
-- Google Drive's row named only the Google Drive API, while the Upload File screen's "Pick from Google Drive" loads the Google Picker, which Google refuses until the Google Picker API (`picker.googleapis.com`) is on in the project. Drive's `apis` now lists both.
+- Google Drive's row named only the Google Drive API, while the Upload window's "Pick from Google Drive" loads the Google Picker, which Google refuses until the Google Picker API (`picker.googleapis.com`) is on in the project. Drive's `apis` now lists both.
 - Met on the screen: the provider's set-up step said "Add the redirect address below" over two or three addresses; Google's and Microsoft's steps now say "every redirect address shown below", right for a drawer's one address too.
 
 ## What read clean?
