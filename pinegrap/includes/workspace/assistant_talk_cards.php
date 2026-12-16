@@ -1,0 +1,504 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace: what a screen draws under an answer of a person's talk with
+ * an assistant, besides its words. The work list of the request (one row a
+ * tool call, kept in a small file a request while it runs and after it is
+ * answered), the card of each change the answer proposes (from
+ * ws_changes_map(), decided through the Workspace card's own actions), and
+ * the link buttons of the records and reports the answer names. The
+ * panel's Assistant column reads them through ws_talk_view_lines() and the
+ * action assistant_talk_decide (includes/fn/assistant_panel.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * How many rows a request's work list keeps; past it the oldest go.
+ */
+if (!defined('WS_TALK_WORK_LINES')) {
+    define('WS_TALK_WORK_LINES', 40);
+}
+
+/**
+ * How many of a proposal's fields its card shows before "n more".
+ */
+if (!defined('WS_TALK_CARD_ROWS')) {
+    define('WS_TALK_CARD_ROWS', 6);
+}
+
+/**
+ * How many link buttons stand under one answer.
+ */
+if (!defined('WS_TALK_LINKS')) {
+    define('WS_TALK_LINKS', 4);
+}
+
+/**
+ * The file that keeps a talk request's work list: one a request, in data/
+ * (closed to the web). No table or column.
+ *
+ * @param int $request_id
+ * @return string '' for no request
+ */
+function ws_talk_work_path($request_id)
+{
+    return ((int) $request_id > 0) ? PG_FUNCTIONS_DIR . '/data/assistant_talk/request-' . (int) $request_id . '.json' : '';
+}
+
+/**
+ * A request's work list as kept: rows of tool, ok, report (the report a
+ * read_report call read), at.
+ *
+ * @param int $request_id
+ * @return array[]
+ */
+function ws_talk_work_read($request_id)
+{
+    $path = ws_talk_work_path($request_id);
+
+    if (($path === '') || !is_file($path)) {
+        return array();
+    }
+
+    $data = json_decode((string) @file_get_contents($path), true);
+
+    return (is_array($data) && isset($data['lines']) && is_array($data['lines'])) ? array_values($data['lines']) : array();
+}
+
+/**
+ * One more row on a list; past WS_TALK_WORK_LINES the oldest go. Pure.
+ *
+ * @param array[] $lines
+ * @param array   $line
+ * @return array[]
+ */
+function ws_talk_work_append($lines, $line)
+{
+    $lines = array_values((array) $lines);
+    $lines[] = $line;
+
+    return (count($lines) > WS_TALK_WORK_LINES) ? array_slice($lines, -WS_TALK_WORK_LINES) : $lines;
+}
+
+/**
+ * The row a tool call leaves on the list of a talk's request, or null for
+ * a call that is no step of the work (the answer, a refusal to go on).
+ * Pure.
+ *
+ * @param string $name   the tool
+ * @param array  $args   what it was called with
+ * @param mixed  $result what the model was told
+ * @param int    $now
+ * @return array|null tool, ok, report, at
+ */
+function ws_talk_work_line($name, $args, $result, $now)
+{
+    $name = (string) $name;
+
+    if (($name === '') || in_array($name, array('answer', 'fail'), true)) {
+        return null;
+    }
+
+    $ok = !(is_array($result) && isset($result['error']));
+    $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
+
+    return array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
+}
+
+/**
+ * After each tool call of Pinegrap AI (ws_ai_step()): a request asked in a
+ * person's talk keeps the call as a row of its work list.
+ *
+ * @param array  $row    the request
+ * @param string $name
+ * @param array  $args
+ * @param mixed  $result
+ * @return void
+ */
+function ws_talk_work_tool($row, $name, $args, $result)
+{
+    $channel_id = (int) ($row['channel_id'] ?? 0);
+    $line = ws_talk_work_line($name, is_array($args) ? $args : array(), $result, time());
+
+    if (!$line || ($channel_id <= 0) || !function_exists('ws_channel_is_assistant_talk')) {
+        return;
+    }
+
+    $channel = ws_channel($channel_id);
+
+    if (!is_array($channel) || !ws_channel_is_assistant_talk($channel)) {
+        return;
+    }
+
+    $path = ws_talk_work_path((int) $row['id']);
+    $dir = dirname($path);
+
+    if (($path === '') || (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir))) {
+        return;
+    }
+
+    $lines = ws_talk_work_append(ws_talk_work_read((int) $row['id']), $line);
+    @file_put_contents($path, (string) json_encode(array('lines' => $lines), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+}
+
+/**
+ * What a row of the work list says, in the person's language. Pure but for
+ * lang().
+ *
+ * @param string $tool
+ * @return string
+ */
+function ws_talk_work_label($tool)
+{
+    $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk');
+    $propose = array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow');
+
+    if ($tool === 'read_report') {
+        return lang('Read a report');
+    }
+
+    if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting'), true)) {
+        return lang('Searched');
+    }
+
+    if (in_array($tool, $read, true)) {
+        return lang('Read a record');
+    }
+
+    if (in_array($tool, $propose, true)) {
+        return lang('Prepared a proposal');
+    }
+
+    if (in_array($tool, array('draw_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page'), true)) {
+        return lang('Drew on a canvas');
+    }
+
+    if (($tool === 'page_rewrite') || (strpos($tool, 'page_') === 0)) {
+        return lang('Changed the page');
+    }
+
+    return lang('Used a tool');
+}
+
+/**
+ * A work list as a screen draws it: each row's words and whether it was
+ * done or refused. Pure but for lang().
+ *
+ * @param array[] $lines ws_talk_work_read()
+ * @return array[] text, ok
+ */
+function ws_talk_work_rows($lines)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? '')), 'ok' => !empty($line['ok']));
+    }
+
+    return $out;
+}
+
+/**
+ * The panel screen each report read_report reads opens on, and the words
+ * of its button. The Visitors overview shows the traffic, content and
+ * page clicks reports too. Pure but for lang().
+ *
+ * @return array report key => file, text, icon
+ */
+function ws_talk_report_screens()
+{
+    $visitors = array('file' => 'visitors.php', 'text' => lang('Open visitors'), 'icon' => 'bi-bar-chart');
+
+    return array(
+        'sales'       => array('file' => 'view_order_report.php', 'text' => lang('Open the sales report'), 'icon' => 'bi-graph-up'),
+        'visitors'    => $visitors,
+        'traffic'     => $visitors,
+        'top_content' => $visitors,
+        'page_clicks' => $visitors,
+        'search'      => array('file' => 'search_console.php', 'text' => lang('Open Search Console'), 'icon' => 'bi-search'),
+        'not_found'   => array('file' => 'view_not_found_log.php', 'text' => lang('Open the not found log'), 'icon' => 'bi-signpost-split'),
+        'vat'         => array('file' => 'erp_vat_report.php', 'text' => lang('Open the VAT report'), 'icon' => 'bi-receipt'),
+        'profit'      => array('file' => 'erp_profit.php', 'text' => lang('Open profit'), 'icon' => 'bi-cash-stack'),
+        'aging'       => array('file' => 'erp_aging.php', 'text' => lang('Open aging'), 'icon' => 'bi-hourglass-split'),
+    );
+}
+
+/**
+ * The link buttons under an answer: first the reports its request read,
+ * each opening its panel screen, then the records its words tag, each
+ * opening the record's own screen. A record the reader may not open (not
+ * known to them, gone, or with no screen) gives none; a web address the
+ * model wrote is never one: only tags and reports are read. Each target
+ * once, at most WS_TALK_LINKS. Pure.
+ *
+ * @param string[] $reports the report keys the request read for the
+ *                          reader (ws_talk_work_line(): only a read that
+ *                          passed their rights is kept)
+ * @param array[]  $tokens  ws_tokens() of the answer's words
+ * @param array    $refs    ws_refs_resolve() of those tokens
+ * @param array    $screens ws_talk_report_screens()
+ * @param string   $base    the panel's address, ending in /
+ * @return array[] text, url, icon
+ */
+function ws_talk_link_buttons($reports, $tokens, $refs, $screens, $base)
+{
+    $out = array();
+    $seen = array();
+
+    foreach ((array) $reports as $key) {
+        $screen = $screens[$key] ?? null;
+
+        if (!$screen || isset($seen[$screen['file']])) {
+            continue;
+        }
+
+        $seen[$screen['file']] = true;
+        $out[] = array('text' => $screen['text'], 'url' => $base . $screen['file'], 'icon' => $screen['icon']);
+    }
+
+    foreach ((array) $tokens as $token) {
+        $type = (string) ($token['type'] ?? '');
+
+        // People, groups, applications and messages are no record to open.
+        if (in_array($type, array('user', 'dept', 'app', 'message'), true)) {
+            continue;
+        }
+
+        $ref = $refs[$type . ':' . (int) ($token['id'] ?? 0)] ?? null;
+
+        if (!$ref || empty($ref['known']) || !empty($ref['gone']) || ((string) $ref['url'] === '') || isset($seen[$ref['url']])) {
+            continue;
+        }
+
+        $seen[$ref['url']] = true;
+        $out[] = array('text' => ltrim((string) $ref['label'], '#@'), 'url' => (string) $ref['url'], 'icon' => ((string) $ref['icon'] !== '') ? (string) $ref['icon'] : 'bi-box-arrow-up-right');
+    }
+
+    return array_slice($out, 0, WS_TALK_LINKS);
+}
+
+/**
+ * A proposed change as the panel's card draws it, from its entry of
+ * ws_changes_map(): the title with the record kind's icon, at most
+ * WS_TALK_CARD_ROWS rows and how many more, what the reader may do, the
+ * decided line, and the before and after "Compare" shows (none for a new
+ * record, nor for a kind the panel does not decide: those are decided in
+ * the Workspace). Pure but for lang().
+ *
+ * @param array  $change ws_changes_map() entry
+ * @param string $icon   the record kind's icon
+ * @return array
+ */
+function ws_talk_change_card($change, $icon)
+{
+    $action = (string) ($change['action'] ?? 'update');
+    $status = (string) ($change['status'] ?? 'pending');
+    $here = !in_array((string) ($change['type'] ?? ''), array('mcp_call', 'scheduled', 'flow'), true) && ($action !== 'bulk') && ($action !== 'draft');
+    $fields = array_values((array) ($change['fields'] ?? array()));
+    $rows = array();
+    $compare = array();
+
+    foreach ($fields as $field) {
+        $from = (string) ($field['from'] ?? '');
+        $to = (string) ($field['to'] ?? '');
+        $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''));
+
+        if (($from !== '') || ($action === 'update')) {
+            $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to);
+        }
+    }
+
+    $name = ((string) ($change['record_label'] ?? '') !== '') ? (string) $change['record_label'] : '';
+    $decided = (string) ($change['decided'] ?? '');
+    $line = '';
+
+    if ($status === 'applied') {
+        $line = ($decided !== '') ? lang(array('string' => 'Applied · {var:1}', 'vars' => $decided)) : lang('Applied');
+    } elseif ($status === 'dismissed') {
+        $line = lang('Dismissed');
+    } elseif ($status === 'undone') {
+        $line = ((string) ($change['undone'] ?? '') !== '') ? lang(array('string' => 'Undone · {var:1}', 'vars' => (string) $change['undone'])) : lang('Undone');
+    } elseif ($status === 'failed') {
+        $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : lang('It could not be applied.');
+    }
+
+    return array(
+        'id'          => (int) ($change['id'] ?? 0),
+        'icon'        => ($icon !== '') ? $icon : 'bi-pencil-square',
+        'kind'        => (string) ($change['type_label'] ?? ''),
+        'action'      => (string) ($change['action_label'] ?? ''),
+        'name'        => $name,
+        'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
+        'rows'        => array_slice($rows, 0, WS_TALK_CARD_ROWS),
+        'more'        => max(0, count($rows) - WS_TALK_CARD_ROWS),
+        'hidden'      => !empty($change['hidden']),
+        'warning'     => (string) ($change['warning'] ?? ''),
+        'status'      => $status,
+        'line'        => $line,
+        'can_apply'   => $here && !empty($change['can_apply']),
+        'can_dismiss' => $here && !empty($change['can_dismiss']),
+        'can_undo'    => $here && !empty($change['can_undo']) && ($status === 'applied'),
+        'no_right'    => !empty($change['no_right']) ? lang('You may not change a record of this kind, so this cannot be applied.') : '',
+        'elsewhere'   => (!$here && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
+        'compare'     => ($here && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
+    );
+}
+
+/**
+ * The record kinds' icons, by the type of a proposed change.
+ *
+ * @param array $viewer ws_viewer()
+ * @return array change type => icon
+ */
+function ws_talk_change_icons($viewer)
+{
+    $tags = ws_ref_types($viewer);
+    $out = array();
+
+    foreach (ws_change_types() as $type => $info) {
+        $tag = (string) ($info['tag'] ?? '');
+        $out[$type] = ($tag !== '') ? (string) ($tags[$tag]['icon'] ?? '') : '';
+    }
+
+    return $out;
+}
+
+/**
+ * What stands under each answer of a talk besides its words: the work
+ * list of the request it answered, the cards of the changes it proposes,
+ * and its link buttons. Read once for all the lines given: one query for
+ * the requests, and the tags' own.
+ *
+ * @param array   $viewer  ws_viewer()
+ * @param array[] $rows    ws_messages rows of the talk
+ * @param array   $changes message id => ws_changes_map() entries
+ * @param array[] $lines   ws_talk_line() rows
+ * @return array[] the lines, an answer with steps, cards and links
+ */
+function ws_talk_extras($viewer, $rows, $changes, $lines)
+{
+    $bodies = array();
+    $answers = array();
+
+    foreach ((array) $rows as $row) {
+        $bodies[(int) $row['id']] = (string) ($row['body'] ?? '');
+    }
+
+    foreach ($lines as $line) {
+        if (!$line['mine'] && !$line['quiet']) {
+            $answers[] = (int) $line['id'];
+        }
+    }
+
+    if (empty($answers)) {
+        return $lines;
+    }
+
+    $requests = array();
+
+    foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
+        $requests[(int) $request['reply_message_id']] = (int) $request['id'];
+    }
+
+    $tokens = array();
+    $work = array();
+
+    foreach ($answers as $id) {
+        $tokens[$id] = ws_tokens($bodies[$id] ?? '');
+        $work[$id] = isset($requests[$id]) ? ws_talk_work_read($requests[$id]) : array();
+    }
+
+    $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
+    $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
+    $screens = ws_talk_report_screens();
+    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+
+    foreach ($lines as $index => $line) {
+        $id = (int) $line['id'];
+
+        if (!in_array($id, $answers, true)) {
+            continue;
+        }
+
+        $reports = array();
+
+        foreach ($work[$id] as $step) {
+            if ((string) ($step['report'] ?? '') !== '') {
+                $reports[] = (string) $step['report'];
+            }
+        }
+
+        $cards = array();
+
+        foreach ((array) ($changes[$id] ?? array()) as $change) {
+            $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
+        }
+
+        $lines[$index]['steps'] = ws_talk_work_rows($work[$id]);
+        $lines[$index]['cards'] = $cards;
+        $lines[$index]['links'] = ws_talk_link_buttons($reports, $tokens[$id], $refs, $screens, $base);
+    }
+
+    return $lines;
+}
+
+/**
+ * The work list of the request of a talk that runs now: the person's
+ * newest open one.
+ *
+ * @param int[] $open ws_talk_open_requests()
+ * @return array[] ws_talk_work_rows()
+ */
+function ws_talk_work_running($open)
+{
+    $open = array_values((array) $open);
+
+    return $open ? ws_talk_work_rows(ws_talk_work_read((int) $open[count($open) - 1])) : array();
+}
+
+/**
+ * Apply, Dismiss or Undo on a card of the person's own talk: the change
+ * must have been proposed in that talk; then the Workspace card's own
+ * action decides it, with the person as the decider and their rights
+ * (ws_change_apply(), ws_change_dismiss(), ws_agent_change_undo()).
+ *
+ * @param array  $viewer    ws_viewer()
+ * @param array  $talk      the talk
+ * @param int    $change_id
+ * @param string $decision  apply | dismiss | undo
+ * @return array ok, error, card (ws_talk_change_card() as it stands after)
+ */
+function ws_talk_decide($viewer, $talk, $change_id, $decision)
+{
+    $actions = array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo');
+    $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
+
+    if (!isset($actions[$decision]) || !is_array($row) || ((int) $row['channel_id'] !== (int) $talk['id'])) {
+        return array('ok' => false, 'error' => lang('That proposal could not be found.'), 'card' => null);
+    }
+
+    $done = ws_handle_action($actions[$decision], array('change_id' => (int) $row['id']));
+
+    if (($done['status'] ?? '') !== 'success') {
+        return array('ok' => false, 'error' => (string) ($done['message'] ?? lang('An error occurred.')), 'card' => null);
+    }
+
+    $card = null;
+
+    foreach ((array) (ws_changes_map($viewer, array((int) $row['message_id']))[(int) $row['message_id']] ?? array()) as $change) {
+        if ((int) $change['id'] === (int) $row['id']) {
+            $card = ws_talk_change_card($change, (string) (ws_talk_change_icons($viewer)[(string) $change['type']] ?? ''));
+        }
+    }
+
+    return array('ok' => true, 'error' => '', 'card' => $card);
+}

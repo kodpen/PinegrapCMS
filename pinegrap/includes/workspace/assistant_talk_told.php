@@ -666,6 +666,18 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
 }
 
 /**
+ * The largest context a person may set, as Site Settings > Assistants and
+ * agents > Use by person keeps it (config_text ws_talk_max_tokens); 0
+ * leaves each assistant's own ceiling.
+ *
+ * @return int tokens
+ */
+function ws_talk_site_cap()
+{
+    return max(0, (int) pg_config_text('ws_talk_max_tokens'));
+}
+
+/**
  * The talk's limit as its row holds it.
  *
  * @param array $channel the talk
@@ -673,7 +685,7 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
  */
 function ws_talk_limit_of($channel)
 {
-    return ws_talk_limit_view((int) ($channel['assistant_compact_tokens'] ?? 0), (string) ($channel['assistant'] ?? ''));
+    return ws_talk_limit_view((int) ($channel['assistant_compact_tokens'] ?? 0), (string) ($channel['assistant'] ?? ''), ws_talk_site_cap());
 }
 
 /**
@@ -862,7 +874,7 @@ function ws_talk_limit_set($viewer, $channel, $value)
     $view = ws_talk_limit_of($channel);
 
     if ($parsed['do'] !== 'show') {
-        $view = ws_talk_limit_view($parsed['tokens'], (string) $channel['assistant']);
+        $view = ws_talk_limit_view($parsed['tokens'], (string) $channel['assistant'], ws_talk_site_cap());
         $keep = ($parsed['do'] === 'set') ? $view['limit'] : 0;
 
         db("UPDATE ws_channels SET assistant_compact_tokens = '" . (int) $keep . "' WHERE id = '" . (int) $channel['id'] . "' AND kind = 'assistant'");
@@ -892,7 +904,8 @@ function ws_talk_context($talk, $viewer, $screen = 0)
 {
     $assistant = (string) ($talk['assistant'] ?? '');
     $limit = ws_talk_limit_of($talk)['limit'];
-    $told = ws_talk_told_text(ws_talk_told_turns($viewer, $talk), $limit, (int) ($talk['assistant_compact_after'] ?? 0));
+    $turns = ws_talk_told_turns($viewer, $talk);
+    $told = ws_talk_told_text($turns, $limit, (int) ($talk['assistant_compact_after'] ?? 0));
     $tools = 0;
 
     // Pinegrap AI's tool definitions go with every call; Claude's are its own.
@@ -902,8 +915,54 @@ function ws_talk_context($talk, $viewer, $screen = 0)
 
     $view = ws_talk_context_view(array('conversation' => $told['tokens'], 'screen' => $screen, 'tools' => $tools), $limit, $told['shortened']);
     $view['usage'] = (($assistant === 'ai') && function_exists('pg_design_ai_usage')) ? pg_design_ai_usage() : null;
+    $view['cache'] = ws_talk_cache_read($talk, $turns);
 
     return $view;
+}
+
+/**
+ * What the provider read from its prompt cache for the answers of the
+ * turns told: the requests of the conversation's questions, found by their
+ * messages (idx_message). Null before the column's schema step, for Claude
+ * (its runs count no tokens here) and before any answer counted tokens.
+ *
+ * @param array   $talk
+ * @param array[] $turns ws_talk_told_turns()
+ * @return array|null ws_talk_cache_view()
+ */
+function ws_talk_cache_read($talk, $turns)
+{
+    $ids = array_values(array_filter(array_map('intval', array_column((array) $turns, 'id'))));
+
+    if (empty($ids) || ((string) ($talk['assistant'] ?? '') === 'claude') || !function_exists('ws_ai_tokens_cached_ready') || !ws_ai_tokens_cached_ready()) {
+        return null;
+    }
+
+    $row = db_item("SELECT SUM(tokens_in) AS sent, SUM(tokens_cached) AS cached FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id IN (" . implode(',', $ids) . ")");
+
+    return ws_talk_cache_view((int) ($row['sent'] ?? 0), (int) ($row['cached'] ?? 0));
+}
+
+/**
+ * The cache figure of the Context row: the tokens read from the provider's
+ * cache and their share of the input sent, in whole percents. Pure.
+ *
+ * @param int $sent   input tokens of the answers, the cached part included
+ * @param int $cached of them, read from the cache
+ * @return array|null tokens, percent; null when nothing was sent
+ */
+function ws_talk_cache_view($sent, $cached)
+{
+    $sent = max(0, (int) $sent);
+
+    if ($sent === 0) {
+        return null;
+    }
+
+    $cached = min($sent, max(0, (int) $cached));
+
+    return array('tokens' => $cached, 'percent' => (int) floor($cached * 100 / $sent));
 }
 
 /**

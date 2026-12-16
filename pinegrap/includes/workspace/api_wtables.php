@@ -38,6 +38,12 @@ function ws_wtable_api_routes()
 {
     $id = array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
     $column_id = array('name' => 'column_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
+    // The query of the rows listing, which the export takes too.
+    $query_where = array('name' => 'where', 'in' => 'query', 'type' => 'string', 'max_length' => 4000,
+        'description' => 'A JSON list of at most ' . WS_WTABLE_WHERE_MAX . ' conditions, each {"column": column id, "op": eq|neq|lt|gt|lte|gte|contains|not_contains|starts|empty|not_empty, "value": text}. A column compares by its type: text without case (contains, starts), number, money and formula by size (money in minor units, 1250 for 12.50), a date as YYYY-MM-DD or YYYY-MM-DD HH:MM, a status by its key, a checkbox as 1 or 0, a person or a linked record by its number, a list by an item it holds or not (contains, not_contains). An unfit comparison or value answers 422.');
+    $query_join = array('name' => 'join', 'in' => 'query', 'type' => 'enum', 'values' => ws_wtable_where_joins(), 'default' => 'all', 'description' => 'all: every condition holds; any: one does.');
+    $query_sort = array('name' => 'sort', 'in' => 'query', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'The column id the rows are sorted by; 0 keeps the table\'s order. A lookup or rollup column neither sorts nor takes a condition (422).');
+    $query_dir = array('name' => 'dir', 'in' => 'query', 'type' => 'enum', 'values' => ws_wtable_sort_directions(), 'default' => 'asc', 'description' => 'desc reverses the order: by no column, the last row first.');
     $row_id = array('name' => 'row_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
     $share_id = array('name' => 'share_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
     $limits = ws_wtable_limits();
@@ -232,6 +238,27 @@ function ws_wtable_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.tables.export',
+            'method'      => 'GET',
+            'path'        => '/workspace/tables/{id}/export',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_wtables_export',
+            'binary'      => true,
+            'mcp'         => false,
+            'summary'     => 'Download a workflow table as Excel or CSV',
+            'description' => 'A table the owner reaches as a file, as its own bytes rather than JSON, as Download on the table\'s screen gives it: xlsx, one sheet with a bold heading row, or csv, UTF-8 with a byte order mark and every cell quoted. Each cell as the screen shows it (a person by name, a status by its label); money as a figure, its currency in the heading; a date as a date (ISO in CSV). Content-Disposition carries the file\'s name.'
+                . ' With where, only the rows meeting its conditions, joined by join; with sort, in that column\'s order (dir), as GET /workspace/tables/{id}/rows takes them. A table not reached: 404; an unfit query: 422.',
+            'params'      => array(
+                $id,
+                array('name' => 'format', 'in' => 'query', 'type' => 'enum', 'values' => ws_wtable_export_formats(), 'default' => 'xlsx', 'description' => 'xlsx: an Excel workbook; csv: comma-separated text.'),
+                $query_where,
+                $query_join,
+                $query_sort,
+                $query_dir,
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.table_columns.create',
             'method'      => 'POST',
             'path'        => '/workspace/tables/{id}/columns',
@@ -321,11 +348,10 @@ function ws_wtable_api_routes()
                 $id,
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 100),
                 array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200),
-                array('name' => 'where', 'in' => 'query', 'type' => 'string', 'max_length' => 4000,
-                    'description' => 'A JSON list of at most ' . WS_WTABLE_WHERE_MAX . ' conditions, each {"column": column id, "op": eq|neq|lt|gt|lte|gte|contains|not_contains|starts|empty|not_empty, "value": text}. A column compares by its type: text without case (contains, starts), number, money and formula by size (money in minor units, 1250 for 12.50), a date as YYYY-MM-DD or YYYY-MM-DD HH:MM, a status by its key, a checkbox as 1 or 0, a person or a linked record by its number, a list by an item it holds or not (contains, not_contains). An unfit comparison or value answers 422.'),
-                array('name' => 'join', 'in' => 'query', 'type' => 'enum', 'values' => ws_wtable_where_joins(), 'default' => 'all', 'description' => 'all: every condition holds; any: one does.'),
-                array('name' => 'sort', 'in' => 'query', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'The column id the rows are sorted by; 0 keeps the table\'s order. A lookup or rollup column neither sorts nor takes a condition (422).'),
-                array('name' => 'dir', 'in' => 'query', 'type' => 'enum', 'values' => ws_wtable_sort_directions(), 'default' => 'asc', 'description' => 'desc reverses the order: by no column, the last row first.'),
+                $query_where,
+                $query_join,
+                $query_sort,
+                $query_dir,
                 array('name' => 'key', 'in' => 'query', 'type' => 'string', 'max_length' => 2000,
                     'description' => 'The value of the table\'s key column (a column whose options hold key: true, filled in and different on every row): the list holds the one row with that key, or none. A text key is matched without case, a number key by its value. A table without a key column answers 422.'),
             ),
@@ -1529,6 +1555,55 @@ function ws_api_wtables_deleted($params)
     api_ok_list($rows, count($rows));
 }
 
+/**
+ * Refuses a query that does not fit the table with 422, naming the sort
+ * only when the conditions alone fit; returns when it fits.
+ *
+ * @param array $columns
+ * @param array $query ws_wtable_query()
+ * @return void
+ */
+function ws_api_wtable_query_refused($columns, $query)
+{
+    $refusal = ws_wtable_query_refusal($columns, $query);
+
+    if ($refusal !== '') {
+        api_fail(422, 'validation_failed', $refusal, (ws_wtable_query_refusal($columns, array('sort' => 0) + $query) === '') ? 'sort' : 'where');
+    }
+}
+
+/**
+ * A table as a download, Excel or CSV, written as the table screen's
+ * Download writes it (ws_wtable_export_write()), with the rows listing's
+ * query; the file goes once it is sent.
+ */
+function ws_api_wtables_export($params)
+{
+    $viewer = ws_api_viewer();
+    $table = ws_api_wtable_or_404($viewer, $params['id']);
+    $format = in_array((string) ($params['format'] ?? 'xlsx'), ws_wtable_export_formats(), true) ? (string) $params['format'] : 'xlsx';
+    $columns = ws_wtable_columns((int) $table['id']);
+    $query = ws_wtable_query((string) ($params['where'] ?? ''), (string) ($params['join'] ?? 'all'), (int) ($params['sort'] ?? 0), (string) ($params['dir'] ?? 'asc'));
+
+    if (ws_wtable_query_active($query)) {
+        ws_api_wtable_query_refused($columns, $query);
+    }
+
+    $path = ws_wtable_export_write($viewer, $table, $format, $query);
+
+    if ($path === false) {
+        api_fail_server(lang('The file could not be written. Check that data/temp is writable.'));
+    }
+
+    // api_send_file() ends the request; the file goes after it is sent.
+    register_shutdown_function(function () use ($path) {
+        @unlink($path);
+    });
+
+    api_send_file($path, ($format === 'csv') ? 'text/csv; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ws_wtable_export_file_name((string) $table['name'], (int) $table['id'], $format));
+}
+
 function ws_api_wtables_restore($params)
 {
     $viewer = ws_api_viewer();
@@ -1821,12 +1896,7 @@ function ws_api_wtable_rows_query($table, $columns, $query, $limit, $from, $curs
         api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
     }
 
-    $refusal = ws_wtable_query_refusal($columns, $query);
-
-    if ($refusal !== '') {
-        // The sort is named only when the conditions alone fit.
-        api_fail(422, 'validation_failed', $refusal, (ws_wtable_query_refusal($columns, array('sort' => 0) + $query) === '') ? 'sort' : 'where');
-    }
+    ws_api_wtable_query_refused($columns, $query);
 
     $kept = ws_wtable_query_rows($columns, ws_wtable_rows((int) $table['id'], $columns), $query);
     $page = ws_wtable_query_page($kept, $from, $limit);

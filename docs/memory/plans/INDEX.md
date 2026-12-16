@@ -25,6 +25,7 @@
 - assistant-capabilities.md: Plan (owner 2026-12-14), not before plan assistant-talk's AT7 has landed: what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
 - assistant-prompt-cache.md: Plan (owner 2026-12-15): assistant requests use the providers' prompt caching: cached tokens counted, a stable start of every request, Anthropic's cache marks, the use screens; the steps
+- assistant-talk-add-file.md: Plan assistant-talk, step AT14 (owner 2026-12-16): the writing box takes a file of the file manager; the picker changes the assistant in the Workspace; the ring and the picker's list redrawn
 - assistant-talk-asking.md: Plan assistant-talk, step AT2 in detail: a line sent into a talk asks its assistant with no name written, the answer comes back as a line, the place each line carries and the words a place shows
 - assistant-talk-channel.md: Plan assistant-talk, step AT9 in detail: a channel's first naming of an assistant, the card only the asker sees, the request held until the choice, Channel info's group, what is told
 - assistant-talk-drawing.md: Drawing of the assistant talk (owner 2026-12-14): five sheets, which board belongs to which step AT1 to AT13 and AC1 to AC8, what the drawing fixes for every place that shows the talk
@@ -53,7 +54,7 @@
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
 - cryptography-strengthening-census.md: Plan cryptography-strengthening, census of 2026-12-15: the curve, key size, cipher and hash each part of the code uses (release keys, certificates, passkeys, Web Push, DKIM, sealed values)
-- cryptography-strengthening.md: Plan draft, not to be started (2026-12-15, the architect develops it): the December 2026 curve advisories; a certificate chain warning, passkey algorithms, sealed values, what only waits; CS1-CS4
+- cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
 - dashboard-goals.md: Plan (owner 2026-12-15): the new dashboard's My goals card past three goals and two spans: more goals, a ring that follows the card's size, more to count, a goal's history; the steps
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
@@ -61,15 +62,13 @@
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - designer-open-items-screens.md: Plan designer-open-items, its screens in words: State row for several elements, background under a state, Balance lines, Check for issues, component options, the Assistant's proposals
 - designer-open-items.md: Plan (owner 2026-12-15): the Page Design Studio's seven open items: states for several elements, background under a state, text balance, Check for issues, component options, Assistant tools
-- discussion-edit-drawing.md: The drawing of the people picker and a discussion's two drawers (discussion-edit-drawing/edit.html): its four boards, what the architect decided in it, how it is rendered
-- discussion-edit.md: Plan (owner 2026-12-15): the people picker redrawn as a searched list of rows; a discussion gets an "Edit discussion" drawer for its name, people and agents; the steps
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn
 - file-screens-removal-upload.md: Plan file-screens-removal, read on development 2026-12-14: Upload File (add_file.php) is the upload door of other screens and the cloud picker's only place; where both go
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
-- flows-more-screens.md: Plan flows-more, its screens in words and the rules of each part: the top to bottom layout, opens and clicks in Counts, a split's winner, flow variables, the counted return arrow
-- flows-more.md: Plan (owner 2026-12-15): Flows takes what its redraw left out: top to bottom layout, flow variables, return arrows, e-mail opens and clicks, a split's winner; the API audited; the steps
+- flows-more-screens.md: Plan flows-more, its screens in words and the rules of each part: the top to bottom layout, flow variables, the counted return arrow
+- flows-more.md: Plan (owner 2026-12-15): Flows takes what its redraw left out: top to bottom layout, flow variables, return arrows; the API audited; the steps
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
@@ -84,29 +83,15 @@
 - integrations-census-today-2.md: Census (2026-11-17) of the outside services the product connects to today, the rest: mail, SMS, chat, accounts, files, analytics, maps, AI, and what the market's lists hold that is absent here
 - integrations-census-today.md: Census (2026-11-17) of the outside services the product connects to today, the selling side: how they were counted, payments, shipping, marketplaces, e-documents, how a new one is added
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
-- maintenance-scan-ms1.md: Plan maintenance-scan, step MS1 in detail: the module maintenance_scan, the problem lines built from checks, tools and findings, the joined run, the state row, the tests; no screen
-- maintenance-scan-ms2.md: Plan maintenance-scan, step MS2 in detail: the Site Settings category Maintenance scan, its head and Scan now, the Problems row read only, the Tools and Security Scan cards moved in
-- maintenance-scan-ms3.md: Plan maintenance-scan, step MS3 in detail: the tick boxes, Fix the selected, the confirm with its effects, the panel action that runs each ticked fix, results, refusals, tests
-- maintenance-scan-ms4.md: Plan maintenance-scan, step MS4 in detail: Clean Up shows its list and deletes inside the Tools row and the Problems line, clean_up.php becomes a redirect, what stays of the tool
-- maintenance-scan-ms5-ms6.md: Plan maintenance-scan, steps MS5 and MS6 in detail: the schedule and the report of a scheduled scan; then every maintenance line that still leaves the section, and the dashboard's links
-- maintenance-scan-problem-rule.md: Plan maintenance-scan, the rule every step keeps: what counts as a problem line (only what a check found wrong, never a tool with nothing wrong), its fields, its fix kind, what is one line
-- maintenance-scan-screens-rows.md: Plan maintenance-scan, the screen in words, part 2: a row at work and its result, the confirm, the Tools row with Clean Up in place, Quarantine and ignored, Schedule, the old places, the Turkish names
-- maintenance-scan-screens.md: Plan maintenance-scan, the screen in words, part 1: the pane, its head, the Problems row with its bar, its list rows, the tick boxes and each row's states; the markup each part is copied from
-- maintenance-scan.md: Plan (owner 2026-12-13): a Site Settings section "Maintenance scan" that runs the System Status checks, the maintenance tools and the Security Scan as one scan and fixes what is ticked; steps MS1-MS7
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
-- panel-ask-assistant-pa1.md: Plan panel-ask-assistant, step PA1 in detail: the dashboard card's chat moves into a script and a function module of its own, with no change on the screen, so the drawer can use it
-- panel-ask-assistant-pa2.md: Plan panel-ask-assistant, step PA2 in detail: the top bar's "Ask the assistant" button, when it is drawn, the drawer's head, talk, field and note, its states in words, the phone
-- panel-ask-assistant-pa3.md: Plan panel-ask-assistant, step PA3 in detail: a record screen names its record, the chip "About: Order 1042" above the field, the tag the line carries, which screens name which kind
-- panel-ask-assistant-pa4-pa5.md: Plan panel-ask-assistant, steps PA4 and PA5 in detail: a list or report screen names itself and its named filters in words; the sentence before the first question, the agent guide
-- panel-ask-assistant-rules.md: Plan panel-ask-assistant, the rules every step keeps: what leaves a screen (a tag or a few words, never its HTML), whose rights read, one talk for the card and the drawer, the cost on a screen load
-- panel-ask-assistant.md: Plan (owner 2026-12-10, opened 2026-12-13): "Ask the assistant" on every panel screen; steps PA1-PA6; PA6 not to be started: plan assistant-talk's AT13 closes it
+- open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - prototype-speed.md: Plan (owner 2026-12-15): the Page Design Studio's Prototype view made fast on a design of many pages; measured first, then the cuts the figures point at; the steps
-- release-signing-keys-second-signature.md: Plan release-signing-keys, draft not to be started: a second, post-quantum release signature (SLH-DSA, checked in plain PHP) beside the curve; what PHP can verify, sizes, draft steps RK4-RK5
-- release-signing-keys.md: Plan draft, not to be started (2026-12-15, the architect develops it): release keys kp-2026a and kp-2026b are ECDSA P-256; the software's side of a stronger signature; draft steps RK1-RK3
+- release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
+- release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy

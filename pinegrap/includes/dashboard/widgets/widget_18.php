@@ -255,7 +255,7 @@ function pg_dashboard_widget_18($request, $user)
             <div class="d-flex align-items-center justify-content-between" style="gap:6px">
                 <a class="text-truncate text-decoration-none" style="font-size:.75rem"
                    title="' . h($fm_item['name']) . '"
-                   href="edit_file.php?id=' . h($fm_item['id']) . '&amp;send_to=' . h(PATH . SOFTWARE_DIRECTORY . '/welcome.php') . '">' . h($fm_shorten($fm_item['name'])) . '</a>
+                   href="view_folders.php?file=' . (int) $fm_item['id'] . '&amp;window=1">' . h($fm_shorten($fm_item['name'])) . '</a>
                 <span class="fg-secondary flex-shrink-0" style="font-size:.6875rem">' . h(convert_bytes_to_string($fm_size, 1)) . '</span>
             </div>
             <div class="progress mt-1" style="height:4px;background:var(--pg-bg-2)">

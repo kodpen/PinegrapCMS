@@ -10,7 +10,7 @@ module: files
 
 ## What is the rule now?
 - A save of a file's record asks `pg_file_save_name($posted, $stored)` (`includes/fn/files.php`): a posted name that equals the stored name after `trim()` is kept exactly as stored; a changed name is prepared with `prepare_file_name()` as every other way of naming a file does.
-- The file window's save uses it. Edit File (`edit_file.php`) keeps an unchanged name the same way (bug hunt PR #14019).
+- The file window's save uses it.
 - A new door that saves a file's record with a name field keeps this rule: never prepare a name the person did not change.
 
 ## Where is it tested?

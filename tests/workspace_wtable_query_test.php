@@ -292,3 +292,40 @@ function test_workspace_wtable_query_bar_leaves_joined_columns_out()
 	pg_assert_false(strpos($sort[1] ?? '', 'Order total') !== false, 'no rollup to sort by');
 	pg_assert_contains(lang('The rows cannot be sorted by a lookup or rollup column.'), ws_wtable_query_refusal($columns, ws_wtable_query(array(), 'all', 8)), 'the store refuses one');
 }
+
+// The calendar view's address stays when its filter is applied or cleared.
+function test_workspace_wtable_query_bar_keeps_view()
+{
+	$columns = array('3' => array('id' => 3, 'name' => 'Name', 'type' => 'text', 'options' => array()));
+	$screen = ws_wtable_query_from_get(array('sort' => '3'));
+	$html = ws_wtable_screen_query_bar('workspace_wtables.php', 7, $columns, $screen, array(), false, array(), array('view' => 'calendar', 'by' => '4', 'month' => '2026-02'));
+
+	pg_assert_contains('<input type="hidden" name="view" value="calendar"><input type="hidden" name="by" value="4"><input type="hidden" name="month" value="2026-02">', $html);
+	pg_assert_contains('href="workspace_wtables.php?id=7&amp;view=calendar&amp;by=4&amp;month=2026-02#ws-wt-rows"', $html, 'Clear keeps the calendar');
+
+	$bare = ws_wtable_screen_query_bar('workspace_wtables.php', 7, $columns, $screen, array(), false);
+	pg_assert_false(strpos($bare, 'name="view"') !== false, 'the table view keeps nothing more');
+}
+
+// The screen's typed conditions become the engine's query, as the rows card
+// and the download that keeps the filter read them alike.
+function test_workspace_wtable_query_from_screen()
+{
+	$columns = array(
+		'3' => array('name' => 'Price', 'type' => 'money', 'options' => array('decimals' => 2)),
+		'5' => array('name' => 'State', 'type' => 'status', 'options' => array('choices' => array(array('key' => 'k1', 'label' => 'Done')))),
+	);
+	$screen = ws_wtable_query_from_get(array('q' => array(array('c' => '3', 'o' => 'gte', 'v' => '12.50'), array('c' => '5', 'o' => 'eq', 'v' => 'done'), array('c' => '9', 'o' => 'eq', 'v' => 'x')), 'join' => 'any', 'sort' => '3', 'dir' => 'desc'));
+
+	pg_assert_same(array(
+		'where' => array(
+			array('column' => 3, 'op' => 'gte', 'value' => '1250'),
+			array('column' => 5, 'op' => 'eq', 'value' => 'k1'),
+			array('column' => 9, 'op' => 'eq', 'value' => 'x'),
+		),
+		'join' => 'any',
+		'sort' => 3,
+		'dir'  => 'desc',
+	), ws_wtable_query_from_screen($columns, $screen, array(), 'day_month'));
+	pg_assert_false(ws_wtable_query_active(ws_wtable_query_from_screen($columns, ws_wtable_query_from_get(array()), array(), '')), 'no query from an empty address');
+}

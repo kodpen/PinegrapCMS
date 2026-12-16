@@ -237,8 +237,8 @@ if ($show_edoc || $show_over_limit) {
 }
 
 // The list named to the assistant, with what it shows.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('Accounts'), array(
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('Accounts'), array(
     lang('Show') => $edoc_only ? lang('Not ready for e-documents') : ($over_limit_only ? lang('Over their credit limit') : ''),
 ));
 

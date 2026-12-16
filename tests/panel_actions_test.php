@@ -40,7 +40,7 @@ function pg_test_panel_function_source($function_name)
 function pg_test_panel_exempt_names()
 {
 	return array(
-		'add_to_cart', 'ai_write', 'ask_assistant_open', 'assistant_panel_state', 'assistant_talk_attach', 'assistant_talk_open', 'assistant_talk_send', 'assistant_talk_stop', 'assistant_talk_sync', 'backend_search', 'bulk_assign_barcodes',
+		'add_to_cart', 'ai_write', 'assistant_panel_state', 'assistant_talk_attach', 'assistant_talk_command', 'assistant_talk_decide', 'assistant_talk_open', 'assistant_talk_send', 'assistant_talk_stop', 'assistant_talk_sync', 'backend_search', 'bulk_assign_barcodes',
 		'check_unread_notifications', 'contact_quick_save', 'dashboard_cards', 'dashboard_layout_save', 'dashboard_personal_save', 'dashboard_switch',
 		'database_deep_check', 'delete_product_barcode', 'designer',
 		'designer_file', 'edit_notifications', 'eo_default_tree',
@@ -60,7 +60,7 @@ function pg_test_panel_exempt_names()
 		'software_backup', 'software_update', 'software_update_check',
 		'sort_menu_items', 'tour_seen', 'update_dashboard_widgets',
 		'update_product_group_status', 'update_product_status',
-		'update_toolbar_properties', 'upload_file', 'user_online_check',
+		'update_toolbar_properties', 'upload_file', 'upload_files', 'user_online_check',
 		'user_pinned_app_update', 'write_permissions_repair',
 	);
 }

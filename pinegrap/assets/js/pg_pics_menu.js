@@ -171,7 +171,7 @@
     /* The image_profile an upload from the card is sent with: 'product'
        (compressed, scaled down to the shop's ceiling) unless the options
        sheet's "Compress and scale down" switch is off or greyed, when the
-       field is left out and add_file.php stores the file as sent. A card
+       field is left out and the upload stores the file as sent. A card
        without the switch keeps sending 'product'. */
     function uploadProfile(sw) {
         return (!sw || (sw.checked && !sw.disabled)) ? 'product' : '';

@@ -401,3 +401,17 @@ function test_subscription_checkout_record_from_either_completion()
 	// No database in the runner: nothing is made and nothing throws.
 	pg_assert_same(0, pg_subscription_checkout_record(501, 'stripe', array('card_ref' => 'cus_1|pm_1')));
 }
+
+function test_subscription_of_a_market_order_is_in_the_order_currency()
+{
+	// A market's order keeps its line amounts in its charged currency: the
+	// subscription made from a line is charged in that currency, not the base.
+	pg_assert_same('EUR', pg_subscription_order_currency(array('id' => '501', 'charged_currency' => 'eur'), 'TRY'), 'a market order in euros');
+	pg_assert_same('TRY', pg_subscription_order_currency(array('id' => '501', 'charged_currency' => ''), 'TRY'), 'an order in the base currency');
+	pg_assert_same('TRY', pg_subscription_order_currency(array('id' => '501'), 'TRY'), 'a site without the column');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions.php');
+	$create = substr($source, strpos($source, 'function pg_subscription_checkout_create('), 2400);
+	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency' : ''", $create, 'the order is read with its charged currency');
+	pg_assert_contains('pg_subscription_order_currency($order)', $create);
+}

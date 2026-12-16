@@ -17,7 +17,19 @@
         "colour": 0,
         "bar": 0
     },
+    "assets/css/backend_assistant_context.src.css": {
+        "size": 0,
+        "weight": 0,
+        "colour": 0,
+        "bar": 0
+    },
     "assets/css/backend_ws_table_card.src.css": {
+        "size": 0,
+        "weight": 0,
+        "colour": 0,
+        "bar": 0
+    },
+    "assets/css/backend_ws_discussion.src.css": {
         "size": 0,
         "weight": 0,
         "colour": 0,
@@ -121,10 +133,6 @@
     },
     "assets/js/pg_dash.js": {
         "button": 1,
-        "tabs": 0
-    },
-    "assets/js/pg_ask_talk.js": {
-        "button": 2,
         "tabs": 0
     },
     "assets/js/pg_dash_cards_content.js": {

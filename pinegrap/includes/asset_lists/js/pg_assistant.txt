@@ -1,8 +1,11 @@
 # assets/js/pg_assistant.min.js
 # The panel's Assistant column: the talk with an assistant drawn into a
-# holder (window.pgAssistantTalk), then the column that holds it, its
+# holder (window.pgAssistantTalk), what stands under an answer and the
+# assistant picker (window.pgAssistantCards), then the column that holds it, its
 # toggle and its kept open state. The top bar prints it in the head
 # wherever its button is drawn (pg_js_bundle_tags_once()).
 
+assets/js/pg_assistant_context.js
 assets/js/pg_assistant_talk.js
+assets/js/pg_assistant_cards.js
 assets/js/pg_assistant_panel.js

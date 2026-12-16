@@ -855,7 +855,9 @@ function _expand_shared_refs($html, $depth = 0, $ancestors = array())
             continue;
         }
         $trees[$sid]        = $sc_tree;
-        $replacements[$sid] = _pg_shared_tree_html($sid, $sc_tree, $depth, $ancestors);
+        // The component's own drawing has each of its options at its first
+        // value, as a place with no choice draws it.
+        $replacements[$sid] = _pg_shared_tree_html($sid, pg_co_apply_options($sc_tree, array()), $depth, $ancestors);
     }
 
     return _pg_shared_refs_replace($html, $replacements, $trees, function ($sid, $tree) use ($depth, $ancestors) {
@@ -904,7 +906,7 @@ function _pg_shared_refs_replace($html, $own, $trees, $render)
             if (!isset($placed[$key])) {
                 $tree    = $trees[$sid];
                 $applied = pg_co_place_tree($tree, pg_co_place_decode($m[2]));
-                $placed[$key] = ($applied === $tree) ? $own[$sid] : call_user_func($render, $sid, $applied);
+                $placed[$key] = ($applied === pg_co_apply_options($tree, array())) ? $own[$sid] : call_user_func($render, $sid, $applied);
             }
             return $placed[$key];
         },
@@ -5797,13 +5799,17 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
             // regex-matchable on the server). See `_expand_shared_refs()` for the expander.
             // A widget placement's own content values (widgets_placement.php)
             // ride in a marker just before it; none without values.
-            // A place's own values of the component's open fields and its
-            // variant (component_overrides.php) ride in the next one; none
-            // without.
+            // A place's own values of the component's open fields, its
+            // variant and its option choices (component_overrides.php) ride
+            // in the next one; none without.
             $sc_id = isset($props['sharedId']) ? (int)$props['sharedId'] : 0;
             if ($sc_id > 0) {
                 $placement = pg_sw_placement_marker(isset($props['placement']) ? $props['placement'] : null);
-                $place     = pg_co_place_marker(isset($props['_place']) ? $props['_place'] : null, isset($props['_variant']) ? $props['_variant'] : '');
+                $place     = pg_co_place_marker(
+                    isset($props['_place']) ? $props['_place'] : null,
+                    isset($props['_variant']) ? $props['_variant'] : '',
+                    isset($props['_choices']) ? $props['_choices'] : null
+                );
                 $html .= $pad . $placement . $place . '<!--pg-shared-ref:' . $sc_id . '-->' . "\n";
             }
             break;
@@ -11325,6 +11331,31 @@ function pg_designer_preview_request_widget($widget, $full)
     $out = array();
     foreach (array('id', 'case', 'record') as $key) {
         if (array_key_exists($key, $widget)) $out[$key] = $widget[$key];
+    }
+    return $out;
+}
+
+/**
+ * The pages of a preview_widgets_batch request (the Prototype view's
+ * pictures: assets/js/pg_proto_hotspots.js picBatches()): each entry's page
+ * id, widget rows and comment settings, at most 12 entries, the most a
+ * request draws. Every entry keeps its place, a malformed one as a page
+ * with no widgets, so each picture reads its answer by its place. Pure.
+ *
+ * @param mixed $batch the request's `batch`
+ * @return array [{page_id, widgets, comment_settings}]
+ */
+function pg_designer_preview_batch($batch)
+{
+    $out = array();
+    if (!is_array($batch)) return $out;
+    foreach (array_slice(array_values($batch), 0, 12) as $one) {
+        $one = is_array($one) ? $one : array();
+        $out[] = array(
+            'page_id'          => isset($one['page_id']) ? (int)$one['page_id'] : 0,
+            'widgets'          => (isset($one['widgets']) && is_array($one['widgets'])) ? array_values($one['widgets']) : array(),
+            'comment_settings' => (isset($one['comment_settings']) && is_array($one['comment_settings'])) ? $one['comment_settings'] : null,
+        );
     }
     return $out;
 }

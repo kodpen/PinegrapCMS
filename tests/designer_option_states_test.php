@@ -718,3 +718,101 @@ JS;
 	pg_assert_same($four($def), $r['pressedNone'], 'Pressed on no border');
 	pg_assert_same($four('none'), $r['hoverNone'], 'Hover None still takes Normal\'s line away');
 }
+
+// The states the State row offers for several elements
+// (_sdStatesForAll()): those every element takes, in the row's order.
+function test_designer_option_states_for_all()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($src, '// ── Options states: pure helpers ──');
+	$to = strpos($src, '// ── end of the Options states pure helpers');
+	pg_assert_true($from !== false && $to !== false && $to > $from, 'the editor has the block of the Options states');
+
+	if ($from === false || $to === false || $to < $from) {
+		return;
+	}
+
+	$r = designer_option_states_run(substr($src, $from, $to - $from)
+		. 'console.log(JSON.stringify([_sdStatesForAll([["a", ""], ["button", ""]]), _sdStatesForAll([["a", ""], ["div", "card"]]),'
+		. ' _sdStatesForAll([["div", "btn"], ["p", "nav-link"], ["select", ""]]), _sdStatesForAll([])]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	$all = array('hover', 'focus', 'pressed');
+	pg_assert_same($all, $r[0], 'a link and a button: every state');
+	pg_assert_same(array('hover'), $r[1], 'a link and a card: Hover only');
+	pg_assert_same($all, $r[2], 'a button, a nav link and a control');
+	pg_assert_same(array(), $r[3], 'no element, no state');
+}
+
+// A row of several elements under a state (S.readAll(), S.rowAll()): each
+// element's own class read; one value when every element holds the same,
+// "— Multiple —" when they differ or only some hold it.
+function test_designer_option_states_row_all()
+{
+	$r = designer_option_states_run(
+		'var bg = ["bg-primary", "bg-success"], o = {};'
+		. 'var t = S.write(S.write(S.write("", "pgs-aaa111", "hover", bg, "bg-primary"), "pgs-bbb222", "hover", bg, "bg-primary"), "pgs-ccc333", "hover", bg, "bg-success");'
+		. 'o.maps = S.readAll(t, ["pgs-aaa111", ""], "hover");'
+		. 'o.same = S.rowAll(S.readAll(t, ["pgs-aaa111", "pgs-bbb222"], "hover"), bg);'
+		. 'o.differ = S.rowAll(S.readAll(t, ["pgs-aaa111", "pgs-ccc333"], "hover"), bg);'
+		. 'o.some = S.rowAll(S.readAll(t, ["pgs-aaa111", ""], "hover"), bg);'
+		. 'o.none = S.rowAll(S.readAll(t, ["pgs-aaa111", "pgs-bbb222"], "focus"), bg);'
+		. 'console.log(JSON.stringify(o));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('background-color' => 'var(--bs-primary)'), array()), $r['maps'], 'an element without a class reads nothing');
+	pg_assert_same(array('held' => true, 'mixed' => false, 'value' => 'bg-primary', 'values' => array('bg-primary', 'bg-primary')), $r['same'], 'the same value in each');
+	pg_assert_same(array('held' => true, 'mixed' => true, 'value' => '', 'values' => array('bg-primary', 'bg-success')), $r['differ'], 'different values');
+	pg_assert_same(array('held' => true, 'mixed' => true, 'value' => '', 'values' => array('bg-primary', '')), $r['some'], 'held by some');
+	pg_assert_same(array('held' => false, 'mixed' => false, 'value' => '', 'values' => array('', '')), $r['none'], 'held by none');
+}
+
+// The background layers under a state (S.bgRead(), S.bgWrite()): the
+// layer properties of the state's rule, written with !important; the
+// Gradient row's value and the Background blend row's lone value are the
+// rows', not a list's.
+function test_designer_option_states_bg_layers()
+{
+	$r = designer_option_states_run(
+		'var cls = "pgs-abc123", o = {};'
+		. 'var vals = { "background-image": "linear-gradient(red, red), url(\"a.jpg\")", "background-color": "", "background": "",'
+		. ' "background-size": "auto, cover", "background-position": "", "background-repeat": "", "background-attachment": "", "background-blend-mode": "" };'
+		. 'o.one = S.bgWrite(".pgs-abc123 {\n  color: red;\n}\n", cls, "hover", vals);'
+		. 'o.read = S.bgRead(o.one, cls, "hover");'
+		. 'o.normal = S.bgRead(o.one, cls, "focus");'
+		. 'o.count = S.count(S.read(o.one, cls, "hover"));'
+		. 'o.sections = S.sections(o.one, cls);'
+		. 'var none = {}; Object.keys(vals).forEach(function (k) { none[k] = ""; });'
+		. 'o.cleared = S.bgWrite(o.one, cls, "hover", none);'
+		. 'var rows = S.write(S.write("", cls, "hover", ["bg-gradient"], "bg-gradient"), cls, "hover", ["bg-primary"], "bg-primary");'
+		. 'rows = S.fxWrite(rows, cls, "hover", "bgblend", "multiply");'
+		. 'o.rowsRead = S.bgRead(rows, cls, "hover");'
+		. 'o.rowsKept = S.bgWrite(rows, cls, "hover", none) === rows;'
+		. 'o.bad = S.bgWrite("", cls, "visited", vals);'
+		. 'console.log(JSON.stringify(o));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_contains("background-image: linear-gradient(red, red), url(\"a.jpg\") !important;", $r['one'], 'the list in the state\'s rule, with !important');
+	pg_assert_contains("background-size: auto, cover !important;", $r['one']);
+	pg_assert_true(strpos($r['one'], 'background-position') === false && strpos($r['one'], 'background-color') === false, 'what the list does not set is not written');
+	pg_assert_same(array('background-image' => 'linear-gradient(red, red), url("a.jpg")', 'background-size' => 'auto, cover'), $r['read'], 'read back without !important');
+	pg_assert_same(array(), $r['normal'], 'another state holds no layers');
+	pg_assert_same(1, $r['count'], 'the layers count as one row');
+	pg_assert_same(array('hover'), $r['sections']['colors'], 'they ring Color and background');
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n}\n", rtrim($r['cleared']) . "\n", 'no layer left: the rule goes');
+	pg_assert_same(array(), $r['rowsRead'], 'the Gradient row\'s value is no list');
+	pg_assert_true($r['rowsKept'], 'clearing the list keeps the rows\' values');
+	pg_assert_same('', $r['bad'], 'only the three states');
+}

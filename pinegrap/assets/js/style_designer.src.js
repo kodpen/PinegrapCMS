@@ -15018,7 +15018,22 @@ const StyleDesigner = (function () {
         return '';
     }
 
-    // Runs draw(tree) with the place's variant and values in the component's nodes, and
+    // A place's option choices (props._choices) when the component has
+    // options (root props._options), else null; {} for a place with none,
+    // which still draws each option's first value. Asks for the model the
+    // first time, as _sdPlaceValues() does.
+    function _sdPlaceChoices(refNode, tree) {
+        var list = tree && tree.props ? tree.props._options : null;
+        if (!Array.isArray(list) || !list.length) return null;
+        if (_sdPartLoaded('overrides') && window.PGComponentOverrides) return window.PGComponentOverrides.placeChoices(refNode);
+        if (!_sdPlaceAsked) {
+            _sdPlaceAsked = true;
+            _sdPartLoad('overrides').then(function () { render(); }, function () { /* drawn as the component has it */ });
+        }
+        return null;
+    }
+
+    // Runs draw(tree) with the place's variant, option choices and values in the component's nodes, and
     // puts the component's own back after: the drawing's handlers keep the
     // component's nodes, never a copy. A node a value hides is left out of
     // its parent's children while draw runs. Answers what draw answers.
@@ -15026,7 +15041,8 @@ const StyleDesigner = (function () {
     function _sdPlaceDraw(refNode, tree, draw) {
         var values = _sdPlaceValues(refNode);
         var vname = _sdPlaceVariant(refNode);
-        if ((!values && !vname) || !tree) return draw(tree);
+        var choices = _sdPlaceChoices(refNode, tree);
+        if ((!values && !vname && !choices) || !tree) return draw(tree);
         var C = window.PGComponentOverrides, originals = [], saved = [], placed, vtree;
         (function tag(n) {
             if (!n || typeof n !== 'object') return;
@@ -15036,6 +15052,7 @@ const StyleDesigner = (function () {
         })(tree);
         try {
             vtree = C.applyVariant(tree, vname);
+            if (choices) vtree = C.applyOptions(vtree, choices);
             placed = values ? C.apply(vtree, C.safeValues(vtree, values)) : vtree;
         }
         finally { originals.forEach(function (n) { delete n.__sdPlace; }); }
@@ -28683,6 +28700,14 @@ const StyleDesigner = (function () {
         return press ? ['hover', 'focus', 'pressed'] : ['hover'];
     }
 
+    // The states several elements share: those each takes (_sdStatesFor()),
+    // in the row's order. `list`: [tag, cssClass] per element.
+    function _sdStatesForAll(list) {
+        if (!list || !list.length) return [];
+        var each = list.map(function (e) { return _sdStatesFor(e[0], e[1]); });
+        return each[0].filter(function (st) { return each.every(function (l) { return l.indexOf(st) !== -1; }); });
+    }
+
     var _SD_STATE_PSEUDO = { hover: ':hover', focus: ':focus-visible', pressed: ':active' };
     var _sdOwnParsed = { text: null, list: [] };
 
@@ -28763,6 +28788,35 @@ const StyleDesigner = (function () {
         return n;
     }
 
+    // Several elements the State row is drawn for: each may have a custom
+    // style (_sdCustomStyleOff()) and none is the page root; or null.
+    function _sdStateNodes() {
+        if (selectedNodes.length < 2 || typeof PgCustomStyle === 'undefined' || !window.PgUserStyles) return null;
+        var list = selectedNodes.slice();
+        return list.every(function (n) { return n && n.props && n.type !== 'root' && !_sdCustomStyleOff(n); }) ? list : null;
+    }
+
+    // The elements a state is written to: the one element, the several
+    // selected, or null.
+    function _sdStateTargets() {
+        var n = _sdStateNode();
+        return n ? [n] : _sdStateNodes();
+    }
+
+    // Which elements a chosen state belongs to (_sdOptStateId).
+    function _sdStateKey(nodes) {
+        return (nodes || []).map(function (n) { return n._id; }).join(',');
+    }
+
+    // The states any of `nodes` holds a value in.
+    function _sdStateHeldAny(nodes) {
+        var held = [];
+        (nodes || []).forEach(function (n) {
+            _sdStateHeld(n).forEach(function (st) { if (held.indexOf(st) === -1) held.push(st); });
+        });
+        return held;
+    }
+
     // The states whose rule the element's custom style class holds, read as
     // the part reads them (_sdStatesHeldIn()): a state's rule inside a media
     // query is not the state's.
@@ -28772,10 +28826,11 @@ const StyleDesigner = (function () {
     }
 
     // The State row: a label and one group, a ring on a state that holds a
-    // value. The line under it is the part's (_sdStateAfter()).
-    function _sdStateRowHtml(node) {
-        var held = _sdStateHeld(node);
-        var states = _sdStatesFor(_sdIdTag(node), node.props.cssClass);
+    // value (on any of several elements); for several elements only the
+    // states each takes. The line under it is the part's (_sdStateAfter()).
+    function _sdStateRowHtml(nodes) {
+        var held = _sdStateHeldAny(nodes);
+        var states = _sdStatesForAll(nodes.map(function (n) { return [_sdIdTag(n), n.props.cssClass]; }));
         var seg = function (st) {
             var on = st === _sdOptState;
             var has = held.indexOf(st) !== -1;
@@ -28803,8 +28858,8 @@ const StyleDesigner = (function () {
     // A state chosen in the row; the chosen one, or Normal, goes back to
     // Normal. The part is loaded first.
     function _sdStateGo(st) {
-        var node = _sdStateNode();
-        if (!node) return;
+        var nodes = _sdStateTargets();
+        if (!nodes) return;
         if (st === _sdOptState) st = '';
         var done = function () {
             renderProperties();
@@ -28814,9 +28869,10 @@ const StyleDesigner = (function () {
         };
         if (!st) { _sdStateDrop(); done(); return; }
         _sdPartLoad('states').then(function () {
-            if (selectedNode !== node) return;
+            var now = _sdStateTargets();
+            if (!now || _sdStateKey(now) !== _sdStateKey(nodes)) return;
             _sdOptState = st;
-            _sdOptStateId = node._id;
+            _sdOptStateId = _sdStateKey(nodes);
             done();
         }, _sdPartFailed);
     }
@@ -28835,19 +28891,29 @@ const StyleDesigner = (function () {
     }
 
     // Writes the state's rule as one undo step: `fn(text, cls)` gives the
-    // new User Styles text; the element gets its custom style class the
-    // first time (as _sdWriteCustomStyle() does).
+    // new User Styles text for one element's class, run for each element
+    // the state is written to; an element gets its custom style class the
+    // first time a change is written to it (as _sdWriteCustomStyle() does).
     function _sdStateWrite(fn) {
-        var node = _sdStateNode();
-        if (!node || !_sdMayEdit(node)) return;
+        var nodes = _sdStateTargets();
+        if (!nodes || !nodes.every(function (n) { return _sdMayEdit(n); })) return;
         if (_sdPanelLockReason(null, 'design')) { _sdContentNudge('design'); return; }
-        var cls = PgCustomStyle.classOf(node.props.cssClass) || _sdNewCustomStyleClass();
-        if (!cls) return;
         var text = _userStylesGet();
-        var next = fn(text, cls);
+        var next = text;
+        var adds = [];
+        nodes.forEach(function (n) {
+            var cls = PgCustomStyle.classOf(n.props.cssClass);
+            var fresh = !cls;
+            if (fresh) cls = _sdNewCustomStyleClass(next);
+            if (!cls) return;
+            var after = fn(next, cls);
+            if (after === next) return;
+            next = after;
+            if (fresh) adds.push([n, cls]);
+        });
         if (next === text) return;
         saveState();
-        if (String(node.props.cssClass || '').split(/\s+/).indexOf(cls) === -1) _sdSetNodeClass(node, '', cls);
+        adds.forEach(function (a) { _sdSetNodeClass(a[0], '', a[1]); });
         _userStylesSet(next);
         render();
     }
@@ -28858,12 +28924,17 @@ const StyleDesigner = (function () {
             state: _sdOptState,
             name: _sdStateName,
             node: selectedNode,
+            // Several elements: each one and its custom style class ('' for
+            // one without), a control drawn "— Multiple —".
+            nodes: _sdStateTargets() || [],
+            clsList: function () { return (_sdStateTargets() || []).map(function (n) { return PgCustomStyle.classOf(n.props.cssClass) || ''; }); },
+            mixed: function (el, values, row) { _sdMcDrawMixed(el, _sdMcVals(values), row); },
             panel: document.getElementById('sd-properties'),
             canvasDoc: canvasDoc,
             canvasEl: function () { return _sdCanvasInnerOf(selectedNode); },
             cls: function () { return PgCustomStyle.classOf(selectedNode.props.cssClass); },
             text: _userStylesGet,
-            held: function () { return _sdStateHeld(selectedNode); },
+            held: function () { return _sdStateHeldAny(_sdStateTargets()); },
             write: _sdStateWrite,
             go: _sdStateGo,
             locked: function () { return !_collab.mayEdit || !!_sdPanelLockReason(null, 'design'); },
@@ -28875,13 +28946,14 @@ const StyleDesigner = (function () {
         };
     }
 
-    // After markModifiedProps() in the single element's panel: the part
+    // After markModifiedProps() in the single element's panel (after the
+    // rows are marked in the panel of several elements): the part
     // draws the panel under the chosen state, or the rings of Normal's
     // section heads. With nothing held and Normal chosen nothing loads; an
     // element holding a state's rule loads the part (its values count in
     // "Only what I changed") and draws the panel again.
     function _sdStateAfter(panel) {
-        if (!_sdOptState && !(_sdStateNode() && _sdStateHeld(selectedNode).length)) return;
+        if (!_sdOptState && !_sdStateHeldAny(_sdStateTargets()).length) return;
         if (!_sdPartLoaded('states')) {
             _sdPartLoad('states').then(function () { renderProperties(); }, _sdPartFailed);
             return;
@@ -29593,6 +29665,53 @@ const StyleDesigner = (function () {
     // Once per panel: Letter spacing's slider shows its number and the
     // canvas while dragged (inline, dropped when let go) and writes when
     // let go; a field or a list writes on change; "More" and "Less".
+    // ── Options: Balance lines (Style › Text) ──
+    // A switch under Line Height for a heading and a text element: on
+    // writes `text-wrap: balance` on the element's custom style class at
+    // the chosen screen size (_sdSpSize), as Font Size by size does
+    // (PGSizeStyle.balanceWrite(), part 'spacing'), one undo step. Nothing
+    // is read or loaded while the User Styles hold no text-wrap for the
+    // element.
+    var _sdBalLoading = false;
+
+    function _sdBalOn(node) {
+        var cls = PgCustomStyle.classOf(node.props.cssClass);
+        var text = cls ? _userStylesGet() : '';
+        if (!cls || text.indexOf('text-wrap') === -1 || text.indexOf('.' + cls) === -1) return false;
+        if (_sdPartLoaded('spacing') && window.PGSizeStyle) return window.PGSizeStyle.balanceOn(text, cls, _sdSpSize);
+        if (!_sdBalLoading) {
+            _sdBalLoading = true;
+            _sdPartLoad('spacing').then(function () {
+                _sdBalLoading = false;
+                if (selectedNode === node) renderProperties();
+            }, function () { _sdBalLoading = false; _sdPartFailed(); });
+        }
+        return false;
+    }
+
+    function _sdBalRowHtml(node) {
+        var at = _sdSpSize === 'xs' ? '' : _sdT('From {var} up', _sdSpSize.toUpperCase());
+        return row(_sdT('Balance lines'), swAttr('data-sd-balance="1" aria-describedby="sd-bal-hint"' + (at ? ' title="' + esc(at) + '"' : ''), _sdBalOn(node))) +
+            '<div class="sd-mc-note" id="sd-bal-hint"><span class="bi bi-info-circle" aria-hidden="true"></span><span>' +
+            esc(_sdT('Browsers that do not know it keep the usual wrap.')) + '</span></div>';
+    }
+
+    // Once per panel: the switch writes at the chosen size.
+    function _sdBalBind(panel) {
+        if (!panel || panel._sdBal) return;
+        panel._sdBal = true;
+        panel.addEventListener('change', function (e) {
+            var t = e.target;
+            if (!t || !t.hasAttribute || !t.hasAttribute('data-sd-balance')) return;
+            var node = _sdStateNode(), on = t.checked, size = _sdSpSize;
+            if (!node) return;
+            _sdPartLoad('spacing').then(function () {
+                if (_sdStateNode() !== node || !window.PGSizeStyle) return;
+                _sdStateWrite(function (text, cls) { return window.PGSizeStyle.balanceWrite(text, cls, size, on); });
+            }, _sdPartFailed);
+        });
+    }
+
     function _sdTxBind(panel) {
         if (!panel || panel._sdTx || !panel.querySelector('[data-sd-tx-box]')) return;
         panel._sdTx = true;
@@ -39997,6 +40116,9 @@ const StyleDesigner = (function () {
         var srch = document.getElementById('sd-props-search');
         var all = _sdSectAllOnce || _sdReviewOn || !!(srch && srch.value.trim());
         _sdSectAllOnce = false;
+        // A state is held while these elements and the Style tab are open.
+        var stNodes = _sdStateNodes();
+        if (_sdOptState && (all || !stNodes || _sdOptStateId !== _sdStateKey(nodes))) _sdStateDrop();
         // A Style or Advanced section opens by its rule when it holds for
         // every element (_sdOptOpenByDefault()).
         var ctx = nodes.map(_sdOptCtx).reduce(function (a, c) {
@@ -40029,6 +40151,9 @@ const StyleDesigner = (function () {
         ].concat(keyed.keyed)));
         var shown = _sdOptTabsShown(plan);
         _sdOptTab = _sdOptTabPick(_sdOptTab, shown);
+        if (_sdOptTab !== 'style') _sdStateDrop();
+        // "State", the first row of the Style tab's body.
+        if (stNodes && plan.style) plan.style = _sdStateRowHtml(stNodes) + plan.style;
         var drawn = '';
         shown.forEach(function (t) {
             if (all || t === _sdOptTab) drawn += '<div class="sd-otab-pane" data-sd-otab="' + t + '">' + plan[t] + '</div>';
@@ -40042,7 +40167,13 @@ const StyleDesigner = (function () {
         _sdHideBootstrapControls(panel);
         _postProcessMultiPanel(nodes, panel);
         var counts = {};
-        panel.querySelectorAll('[data-sd-otab]').forEach(function (pane) { counts[pane.getAttribute('data-sd-otab')] = _sdMcMark(pane, nodes, true); });
+        // Under a state the part marks the Style tab's rows with the
+        // state's values (_sdStateAfter()).
+        var stOn = !!_sdOptState;
+        panel.querySelectorAll('[data-sd-otab]').forEach(function (pane) {
+            var t = pane.getAttribute('data-sd-otab');
+            if (!(stOn && t === 'style')) counts[t] = _sdMcMark(pane, nodes, true);
+        });
         Object.keys(_sdOptHeld).forEach(function (t) {
             var tpl = document.createElement('template');
             tpl.innerHTML = _sdOptHeld[t];
@@ -40052,6 +40183,9 @@ const StyleDesigner = (function () {
         });
         bindMultiPropEvents(nodes);
         _sdSpBoxBind(nodes);
+        _sdStateAfter(panel);
+        var stPane = stOn ? panel.querySelector('[data-sd-otab="style"]') : null;
+        if (stPane) counts.style = _sdSectHeadsFill(stPane);
         _sdMcHead(nodes, alike, shown, counts);
         if (alike) _sdQuickDraw(panel, nodes);
         // Content level: the panel edits only when every element may be edited.
@@ -41711,6 +41845,7 @@ const StyleDesigner = (function () {
         var list = panel.querySelector('.sd-co-list[data-sd-co-sid]');
         if (list) _sdPartCall('overrides', 'fillList', [list, parseInt(list.getAttribute('data-sd-co-sid'), 10) || 0]).catch(_sdPartFailed);
         _sdCoVarsFill(panel);
+        _sdCoOptsFill(panel);
         var entries = _sdIsContentLevel() ? [] : _sdCoEntries(node);
         if (!entries.length) return;
         var mark = function (holder, e) {
@@ -41772,13 +41907,13 @@ const StyleDesigner = (function () {
         return _sdCoMemo;
     }
 
-    // Whether component `sid` (an ordinary one, loaded) has an open field
-    // or a variant: its places get "This place".
+    // Whether component `sid` (an ordinary one, loaded) has an open field,
+    // a variant or an option: its places get "This place".
     function _sdCoHasSid(sid) {
         var m = _sdCoMemoNow();
         if (!Object.prototype.hasOwnProperty.call(m.has, sid)) {
             var c = _sharedCache[sid];
-            m.has[sid] = !!(c && c.tree && !c.system_region_config && (_sdCoHas(c.tree) || _sdCoVariants(c.tree).length > 0));
+            m.has[sid] = !!(c && c.tree && !c.system_region_config && (_sdCoHas(c.tree) || _sdCoVariants(c.tree).length > 0 || _sdCoOptions(c.tree).length > 0));
         }
         return m.has[sid];
     }
@@ -41961,6 +42096,30 @@ const StyleDesigner = (function () {
         box.querySelector('[data-co-var-add]').addEventListener('click', function () {
             _sdPartCall('overrides', 'addVariant', [box, sid]).catch(_sdPartFailed);
         });
+    }
+
+    // ── Options (the part 'compoptions') ─────────────────────────────────
+    // A component may keep up to twelve options on its root
+    // (props._options): a switch or a list of choices, each setting a class
+    // or an attribute on one of its elements; a place picks its values
+    // (props._choices, under "This place"). The part draws and edits the
+    // list in the "Shared Component" section.
+    function _sdCoOptions(t) {
+        var l = t && t.props && t.props._options;
+        return Array.isArray(l) ? l.filter(function (o) { return o && typeof o.id === 'string'; }) : [];
+    }
+
+    function _sdCoOptsHtml(sid) {
+        return '<p class="sd-co-sub">' + esc(_sdT('Options')) + '</p><div class="sd-co-opts" data-sd-co-opts="' + sid + '"></div>';
+    }
+
+    function _sdCoOptsFill(panel) {
+        var box = panel.querySelector('.sd-co-opts[data-sd-co-opts]');
+        if (!box) return;
+        // The part reads the model the part 'overrides' brings.
+        _sdPartLoad('overrides').then(function () {
+            return _sdPartCall('compoptions', 'fillOptions', [box, parseInt(box.getAttribute('data-sd-co-opts'), 10) || 0]);
+        }).catch(_sdPartFailed);
     }
 
     // Ends a variant's editing done by the part: `fn` puts the component's
@@ -42480,7 +42639,7 @@ const StyleDesigner = (function () {
         if (_sdOptTab !== 'style') _sdStateDrop();
         // "State", the first row of the Style tab's body.
         var _stNode = _sdStateNode();
-        if (_stNode && _plan.style) _plan.style = _sdStateRowHtml(_stNode) + _plan.style;
+        if (_stNode && _plan.style) _plan.style = _sdStateRowHtml([_stNode]) + _plan.style;
         var _drawn = '';
         _shown.forEach(function (t) {
             if (_allBodies || t === _sdOptTab) _drawn += '<div class="sd-otab-pane" data-sd-otab="' + t + '">' + _plan[t] + '</div>';
@@ -42507,6 +42666,7 @@ const StyleDesigner = (function () {
         _sdTfBind(panel);
         _sdEffBind(panel);
         _sdTxBind(panel);
+        _sdBalBind(panel);
         _sdPtBind(panel);
         _sdShapeBind(panel);
         var _counts = {};
@@ -46520,7 +46680,7 @@ const StyleDesigner = (function () {
                 row('ID', '<span class="sd-prop-static">' + (sid || '—') + '</span>') +
                 row(_sdT('Status'), statusHtml) +
                 contentHtml +
-                ((!_cfg && sid > 0 && cached && cached.tree && !_sdIsContentLevel()) ? _sdCoSectHtml(sid, cached.tree) + _sdCoVarsHtml(sid, cached.tree) : '') +
+                ((!_cfg && sid > 0 && cached && cached.tree && !_sdIsContentLevel()) ? _sdCoSectHtml(sid, cached.tree) + _sdCoVarsHtml(sid, cached.tree) + _sdCoOptsHtml(sid) : '') +
                 usageHtml +
                 actionHtml
             );
@@ -58046,6 +58206,8 @@ const StyleDesigner = (function () {
             row(_sdT('Font Weight'),  selStyleGroup(n.props, ['fw-lighter','fw-light','fw-normal','fw-medium','fw-semibold','fw-bold','fw-bolder'], 'Default')) +
             row(_sdT('Font Style'),   selStyleGroup(n.props, ['fst-italic','fst-normal'], 'Default')) +
             row(_sdT('Line Height'),  selStyleGroup(n.props, ['lh-1','lh-sm','lh-base','lh-lg'], 'Default')) +
+            // A heading's or a text's lines evened out (_sdBalRowHtml()).
+            (n === selectedNode && _sdStateNode() && _sdOptIsText(n.type, n.props.tag, n.props.contentType) ? _sdBalRowHtml(n) : '') +
             row(_sdT('Decoration'),   selStyleGroup(n.props, ['text-decoration-none','text-decoration-underline','text-decoration-line-through','text-decoration-overline'], 'Default')) +
             row(_sdT('Reset Color'),  swAttr('data-util-toggle="text-reset"', hasCls('text-reset'))) +
             row(_sdT('Monospace'),    swAttr('data-util-toggle="font-monospace"', hasCls('font-monospace'))) +
@@ -63522,14 +63684,20 @@ const StyleDesigner = (function () {
     // The element's colour, gradient and picture layers as a list: the
     // part 'bglayers' (pg_bg_layers.js, style_designer_bglayers.js), run
     // when the element has a background or "Add layer" is pressed. The
-    // core draws the place and the empty list.
+    // core draws the place and the empty list. Under a state chosen in the
+    // State row the list is the state's (PGOptionStates.bgRead()).
     function _sdBglHas(n) {
+        if (_sdOptState && _sdStateNode() === n && window.PGOptionStates) {
+            var cls = PgCustomStyle.classOf(n.props.cssClass);
+            return !!cls && !!window.PGOptionStates.bgRead(_userStylesGet(), cls, _sdOptState)['background-image'];
+        }
         return !!(getAttrStyleProp(n, 'background-image') || getAttrStyleProp(n, 'background-color') || getAttrStyleProp(n, 'background'));
     }
 
     function _sdBglHtml(n) {
+        var inState = !!_sdOptState && _sdStateNode() === n;
         var empty = _sdBglHas(n) ? '' :
-            '<p class="sd-bgl-none">' + esc(_sdT('No layer. The background colour above shows.')) + '</p>' +
+            '<p class="sd-bgl-none">' + esc(inState ? _sdT('No layer in this state; the Normal layers show.') : _sdT('No layer. The background colour above shows.')) + '</p>' +
             '<div class="sd-bgl-foot"><span></span><button type="button" class="btn btn-sm btn-outline theme-secondary" data-sd-bgl-add>' +
             '<i class="bi bi-plus-lg" aria-hidden="true"></i> ' + esc(_sdT('Add layer')) + '</button></div>';
         return '<div class="sd-sp-divider"></div><div class="sd-bgl" data-sd-bgl-box>' +
@@ -75868,6 +76036,7 @@ const StyleDesigner = (function () {
         var C = window.PGComponentOverrides, ctree = _sharedCache[sid].tree;
         if (C && _sdPartLoaded('overrides')) {
             ctree = C.applyVariant(ctree, C.placeVariant(node));
+            ctree = C.applyOptions(ctree, C.placeChoices(node));
             ctree = C.apply(ctree, C.safeValues(ctree, C.placeValues(node)));
         }
         saveState();
@@ -84306,12 +84475,13 @@ const StyleDesigner = (function () {
         // the page_clicks read of each selected page by id, the arrows
         // carrying a note; the map read and the tabs it was asked with.
         visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
-        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0 } };
+        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, prep: {}, ahead: {}, ask: [] } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
-    // widget requests among them, and at most this many alive; past it the
-    // one farthest from view goes back to its sketch. Made within this many
-    // pixels of the view.
+    // widget requests among them, and at most this many alive at any zoom
+    // (fewer when the frames are large, none below 15 %: _sdProtoPicMax());
+    // past it the one farthest from view goes back to its sketch. Made
+    // within this many pixels of the view.
     var SD_PROTO_PIC = { loading: 6, alive: 48, margin: 200 };
 
     var SD_PROTO_MARKS = {
@@ -84554,10 +84724,11 @@ const StyleDesigner = (function () {
             if (_sdProto.canvas && _sdProto.view.k > 0) _sdProto.canvas.view.zoomBy(1 / _sdProto.view.k);
         });
         // Below 15% only the start, the selected and the hovered frame keep
-        // their names far away (sd-proto-farthest).
+        // their names far away (sd-proto-farthest); set when a move ends, as
+        // a class on the viewport restyles everything under it.
         ui.zoomLabel = { set textContent(text) {
             zoomBtn.textContent = _sdT('{var:1}%', parseInt(text, 10) || 0);
-            if (ui.viewport && _sdProto.view) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);
+            if (ui.viewport && _sdProto.view && !_sdProtoMoving()) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);
         } };
         var zoomIn = _sdProtoButton('bi-plus-lg', _sdT('Zoom In'), function () { if (_sdProto.canvas) _sdProto.canvas.view.zoomBy(1.2); });
         // Fit shows everything, so a zoom to a frame is forgotten.
@@ -88449,9 +88620,10 @@ const StyleDesigner = (function () {
     }
 
     // After a pan or zoom: at a new zoom the reach and the handle are set
-    // again, once on the next frame.
+    // again, once on the next frame after the move has ended.
     function _sdProtoZoomSoon() {
         var g = _sdProto.grip;
+        if (_sdProtoMoving()) return;
         if (g.soon || !window.requestAnimationFrame) return;
         g.soon = window.requestAnimationFrame(function () {
             g.soon = 0;
@@ -90055,6 +90227,7 @@ const StyleDesigner = (function () {
         }
         _sdProtoSelect(_sdProto.selected);
         _sdProtoPicWatch();
+        _sdProtoPicPrep();
         _sdProtoSuggestArrows();
         _sdProtoFlowsDraw();
         if (_sdProto.search) _sdProtoSearchRun(true);
@@ -90177,13 +90350,16 @@ const StyleDesigner = (function () {
         Object.keys(P.boxes).forEach(function (id) { P.io.observe(P.boxes[id]); });
     }
 
-    // After the view has moved: the boxes near it nearest its centre, up to
-    // the cap of those alive, that are back at their sketch (dropped by the
-    // cap while farther away) join the queue. The observer does not call
+    // After the view has moved: the pictures past the zoom's cap go back to
+    // their sketch at once; then the boxes near it nearest its centre, up
+    // to that cap, that are back at their sketch (dropped by the cap while
+    // farther away or smaller) join the queue. The observer does not call
     // again for a box that stayed near the view.
     function _sdProtoPicSoon() {
         var P = _sdProto.pics;
         clearTimeout(P.refill);
+        if (_sdProtoMoving()) return;
+        _sdProtoPicCap();
         P.refill = setTimeout(function () {
             var ui = _sdProto.ui;
             if (!ui || !_sdProto.open) return;
@@ -90192,16 +90368,33 @@ const StyleDesigner = (function () {
             var fresh = window.PGProtoHotspots.picRefill(ids.map(function (id) {
                 var r = P.boxes[id].getBoundingClientRect();
                 return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
-            }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, P.live, SD_PROTO_PIC.alive);
+            }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, P.live, _sdProtoPicMax());
             P.wait = fresh.concat(P.wait.filter(function (id) { return fresh.indexOf(id) < 0; }));
             _sdProtoPicPump();
         }, 300);
     }
 
+    // Whether a pan, a zoom or a drag of the view runs: the pictures stand
+    // still meanwhile (no load starts, no refill); the core reads the view
+    // once more when it ends, which calls _sdProtoPicSoon() again.
+    function _sdProtoMoving() {
+        return !!(_sdProto.canvas && _sdProto.canvas.view.moving());
+    }
+
+    // How many pictures may live at the view's zoom: fewer when each is
+    // large, none below 15 % (PGProtoHotspots.picAlive()), at most
+    // SD_PROTO_PIC.alive.
+    function _sdProtoPicMax() {
+        var ui = _sdProto.ui;
+        var view = ui && ui.viewport ? { w: ui.viewport.clientWidth, h: ui.viewport.clientHeight } : null;
+        return window.PGProtoHotspots.picAlive(_sdProto.view ? _sdProto.view.k : 1, view, SD_PROTO_PIC.alive, SD_PROTO_PIC.margin);
+    }
+
     // Starts the waiting pictures still near the view, up to the cap of
-    // those loading at once.
+    // those loading at once; none while the view moves, none far away.
     function _sdProtoPicPump() {
         var P = _sdProto.pics;
+        if (_sdProtoMoving() || !_sdProtoPicMax()) return;
         while (P.loading < SD_PROTO_PIC.loading && P.wait.length) {
             var id = P.wait.shift();
             var box = P.boxes[id];
@@ -90217,12 +90410,11 @@ const StyleDesigner = (function () {
         var P = _sdProto.pics;
         var H = window.PGProtoHotspots;
         var gen = P.gen;
-        var raw = _sdProtoPicRaw(item);
-        if (raw === null) return;
-        // A shared part's widgets are asked for with the page it is edited on.
-        var onPage = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : null;
-        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (onPage && onPage.page_id) || 0);
-        var key = raw + '\n' + (payload ? JSON.stringify(payload) : '') + '\n' + (canvasDarkTheme ? 'dark' : 'light');
+        var input = _sdProtoPicInput(item, false);
+        if (!input) return;
+        var raw = input.raw;
+        var payload = input.payload;
+        var key = input.key;
         var job = { stage: 'doc', done: false };
         var pic = { box: box, frame: null, job: job, marks: [] };
         var timer = 0;
@@ -90260,12 +90452,141 @@ const StyleDesigner = (function () {
         var hit = P.cache[item.id];
         if (hit && hit.key === key) { show(hit.doc); return; }
         if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw))); return; }
-        _pgApiPost('preview_widgets', payload).then(function (res) {
-            var ok = !!(res && res.status === 'success' && res.html);
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(ok ? res.html : {}, raw)) : '');
-        }, function () {
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml({}, raw)) : '');
+        _sdProtoPicWidgets(item.id, input).then(function (html) {
+            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '');
         });
+    }
+
+    // A picture's inputs: its markup, its widget request (null without
+    // widgets) and the key its document is cached by; null without its
+    // tree. The markup is built once for each drawing of the map (P.gen),
+    // in idle time (_sdProtoPicPrep()) or here; with `built`, only one
+    // already built is read and nothing is built.
+    function _sdProtoPicInput(item, built) {
+        var P = _sdProto.pics;
+        var pre = P.prep[item.id];
+        var raw;
+        if (pre && pre.gen === P.gen) raw = pre.raw;
+        else if (built) return null;
+        else {
+            raw = _sdProtoPicRaw(item);
+            P.prep[item.id] = { gen: P.gen, raw: raw };
+        }
+        if (raw === null) return null;
+        // A shared part's widgets are asked for with the page it is edited on.
+        var onPage = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : null;
+        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (onPage && onPage.page_id) || 0);
+        var ask = payload ? JSON.stringify(payload) : '';
+        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
+    }
+
+    // After the map is drawn, the pictures' markup is built in idle slices,
+    // nearest the view first, so a picture coming near finds it ready; a
+    // page without widgets gets its whole document into the cache. A new
+    // drawing of the map (P.gen) or closing the view stops it.
+    function _sdProtoPicPrep() {
+        var P = _sdProto.pics;
+        var H = window.PGProtoHotspots;
+        var gen = P.gen;
+        var order = null;
+        var later = function (fn) {
+            if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 2000 });
+            else setTimeout(function () { fn(null); }, 50);
+        };
+        var slice = function (deadline) {
+            var ui = _sdProto.ui;
+            if (gen !== P.gen || !ui || !_sdProto.open) return;
+            if (!order) {
+                var done = {};
+                Object.keys(P.prep).forEach(function (id) { if (P.prep[id].gen === gen) done[id] = true; });
+                var vr = ui.viewport.getBoundingClientRect();
+                order = H.picPrepOrder(Object.keys(P.boxes).map(function (id) {
+                    var r = P.boxes[id].getBoundingClientRect();
+                    return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
+                }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, done);
+            }
+            // One a slice at least, more while the idle time lasts.
+            do {
+                var item = _sdProto.byId[order.shift()];
+                var pre = item ? P.prep[item.id] : null;
+                if (!item || (pre && pre.gen === gen)) continue;
+                var input = _sdProtoPicInput(item, false);
+                var hit = input ? P.cache[item.id] : null;
+                if (input && !input.payload && !(hit && hit.key === input.key)) {
+                    P.cache[item.id] = { key: input.key, doc: H.picDoc(_sdPreviewDocHtml({}, input.raw)) };
+                }
+            } while (order.length && deadline && deadline.timeRemaining() > 8);
+            if (order.length) later(slice);
+        };
+        later(slice);
+    }
+
+    // A picture's widgets (sid => html, null when the request failed).
+    // The pictures started together are asked for in one request
+    // (_sdProtoPicAsk()); an answer asked ahead for this picture's request
+    // is taken instead of asking again.
+    function _sdProtoPicWidgets(id, input) {
+        var P = _sdProto.pics;
+        var ahead = P.ahead[id];
+        if (ahead && ahead.gen === P.gen && ahead.ask === input.ask) return ahead.answer;
+        var one = _sdProtoPicOne(id, input);
+        P.ask.push(one);
+        if (P.ask.length === 1) setTimeout(_sdProtoPicAsk, 0);
+        return one.answer;
+    }
+
+    // One picture's widget answer to come, kept for its id in this drawing
+    // of the map (P.ahead).
+    function _sdProtoPicOne(id, input) {
+        var P = _sdProto.pics;
+        var one = { gen: P.gen, ask: input.ask, payload: input.payload, answer: null, done: null };
+        one.answer = new Promise(function (resolve) { one.done = resolve; });
+        P.ahead[id] = one;
+        return one;
+    }
+
+    // Sends the widget requests waiting: the pictures waiting in the queue
+    // whose markup is built fill the first request up to
+    // PGProtoHotspots.PIC_BATCH, so the pages near the view are asked for
+    // together; then one request a batch. A failed request is not kept, so
+    // its pictures ask again when they are made again.
+    function _sdProtoPicAsk() {
+        var P = _sdProto.pics;
+        var H = window.PGProtoHotspots;
+        var asks = P.ask.filter(function (one) { return one.gen === P.gen; });
+        var drop = P.ask.filter(function (one) { return one.gen !== P.gen; });
+        P.ask = [];
+        drop.forEach(function (one) { one.done(null); });
+        if (!asks.length) return;
+        P.wait.forEach(function (id) {
+            var item = _sdProto.byId[id];
+            if (asks.length >= H.PIC_BATCH || !item || P.live[id] || !P.near[id]) return;
+            var input = _sdProtoPicInput(item, true);
+            var hit = input ? P.cache[id] : null;
+            var ahead = P.ahead[id];
+            if (!input || !input.payload || (hit && hit.key === input.key) || (ahead && ahead.gen === P.gen && ahead.ask === input.ask)) return;
+            asks.push(_sdProtoPicOne(id, input));
+        });
+        H.picBatches(asks).forEach(function (group) {
+            _pgApiPost('preview_widgets_batch', { batch: group.map(function (one) { return one.payload; }) }).then(function (res) {
+                group.forEach(function (one, i) {
+                    var html = H.picBatchHtml(res, i);
+                    if (html === null) _sdProtoPicForget(one);
+                    one.done(html);
+                });
+            }, function () {
+                group.forEach(function (one) {
+                    _sdProtoPicForget(one);
+                    one.done(null);
+                });
+            });
+        });
+    }
+
+    // A failed widget answer leaves the pictures' answers asked ahead.
+    function _sdProtoPicForget(one) {
+        var P = _sdProto.pics;
+        Object.keys(P.ahead).forEach(function (id) { if (P.ahead[id] === one) delete P.ahead[id]; });
     }
 
     // A loaded picture: its markers read in page pixels and the marks put
@@ -90431,18 +90752,20 @@ const StyleDesigner = (function () {
         }, 150);
     }
 
-    // Past the cap of pictures alive, the ones farthest from the view's
-    // centre go back to their sketch.
+    // Past the cap of pictures alive at the view's zoom (_sdProtoPicMax()),
+    // the ones farthest from the view's centre go back to their sketch; the
+    // page opened whole stays.
     function _sdProtoPicCap() {
         var P = _sdProto.pics;
         var ids = Object.keys(P.live).filter(function (id) { return P.live[id].frame && P.live[id].job.done; });
-        if (ids.length <= SD_PROTO_PIC.alive || !_sdProto.ui) return;
+        var max = _sdProtoPicMax();
+        if (ids.length <= max || !_sdProto.ui) return;
         var vr = _sdProto.ui.viewport.getBoundingClientRect();
         var order = window.PGProtoHotspots.picOrder(ids.map(function (id) {
             var r = P.live[id].box.getBoundingClientRect();
             return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
         }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height });
-        order.slice(SD_PROTO_PIC.alive).forEach(function (id) {
+        order.slice(max).forEach(function (id) {
             if (id === P.full) return;
             var pic = P.live[id];
             if (pic.frame && pic.frame.parentNode) pic.frame.parentNode.removeChild(pic.frame);
@@ -90455,7 +90778,7 @@ const StyleDesigner = (function () {
             delete P.rects[id];
         });
         // Their arrows leave from the middle again.
-        _sdProto.canvas.reroute(order.slice(SD_PROTO_PIC.alive));
+        _sdProto.canvas.reroute(order.slice(max));
     }
 
     // The tab a frame's links are edited on: a page's own, a shared
@@ -106109,6 +106432,7 @@ const StyleDesigner = (function () {
             _sdLivePreviewSchedule: _sdLivePreviewSchedule,
             _sdLocale: _sdLocale,
             _sdLookDrawingOf: _sdLookDrawingOf,
+            _sdNewCustomStyleClass: _sdNewCustomStyleClass,
             _sdNodeSetBinding: _sdNodeSetBinding,
             _sdPageBodyAttrs: _sdPageBodyAttrs,
             _sdPageEdit: _sdPageEdit,
@@ -106153,6 +106477,8 @@ const StyleDesigner = (function () {
             _sdSelectRender: _sdSelectRender,
             _sdSeoCheckBody: _sdSeoCheckBody,
             _sdSmartActiveHost: _sdSmartActiveHost,
+            _sdStateNode: _sdStateNode,
+            _sdStateWrite: _sdStateWrite,
             _sdT: _sdT,
             _sdTfOrigins: _sdTfOrigins,
             _sdThemeDrawerFromSettings: _sdThemeDrawerFromSettings,

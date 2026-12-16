@@ -9391,8 +9391,10 @@ a.sd-publish-main .bi { color: #fff; }
 .sd-proto-sk-link { fill: var(--sd-accent); }
 /* A frame's page picture (_sdProtoPicBox()): the page 1280 wide in a
    sandboxed frame scaled into the box's 228 x 285 (PGProtoHotspots.picSize()),
-   over its sketch until it has loaded; a fade and the foot over the cut. */
-.sd-proto-pic { position: relative; }
+   over its sketch until it has loaded; a fade and the foot over the cut.
+   Contained: a picture's frame loading or resizing restyles and lays out
+   nothing outside its box. */
+.sd-proto-pic { position: relative; contain: layout paint style; }
 .sd-proto-pic-page {
     position: absolute; top: 6px; left: 10px; border: 0;
     transform-origin: 0 0; background: #fff; opacity: 0; transition: opacity .2s ease;
@@ -10511,6 +10513,8 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 .sd-is-where { margin: 2px 0 0; font-size: .74rem; color: var(--sd-label); overflow-wrap: anywhere; }
 .sd-is-how { margin: 2px 0 0; font-size: .74rem; color: var(--sd-text-muted); }
 .sd-is-show { flex: none; }
+.sd-is-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.sd-is-listhead { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .sd-is-note { display: flex; gap: 8px; margin: 0 0 8px; font-size: .76rem; color: var(--sd-text-muted); }
 .sd-is-state { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 16px; text-align: center; }
 .sd-is-state-icon { font-size: 1.5rem; color: var(--sd-text-muted); }
@@ -10524,7 +10528,7 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
     .sd-is-group { width: auto; flex: none; white-space: nowrap; }
     .sd-is-list { max-height: none; }
     .sd-is-row { flex-wrap: wrap; }
-    .sd-is-show { margin-inline-start: 28px; }
+    .sd-is-acts { flex-basis: calc(100% - 28px); margin-inline-start: 28px; justify-content: flex-start; }
 }
 .sd-move-handle { display: none; }
 .sd-move-head { gap: 8px; }

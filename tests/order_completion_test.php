@@ -714,6 +714,27 @@ function test_order_completion_gift_card_error_message()
 	pg_assert_same(false, strpos($message, 'ABCDEFGHIJKL'), 'never the whole code');
 }
 
+// An order kept in another currency: the shortfall's amounts (asked of the
+// cards, redeemed, tried per card) are in the order's currency and are
+// written with its symbol, never the base one.
+function test_order_completion_gift_card_error_message_order_currency()
+{
+	$money = array('symbol' => 'EUR-SIGN ', 'suffix' => '');
+	$message = pg_order_gift_card_error_message('1001', 5000, 2000, array(
+		array('gift_card_code' => 'ABCDEFGHIJKL', 'amount' => 3000, 'error_message' => 'Card spent.', 'givex' => false),
+	), $money);
+
+	pg_assert_contains('Total to redeem: ' . pg_money_text(50, 'EUR-SIGN ') . '.', $message, 'asked of the cards, in the order currency');
+	pg_assert_contains('Total redeemed: ' . pg_money_text(20, 'EUR-SIGN ') . '.', $message, 'redeemed, in the order currency');
+	pg_assert_contains('Attempted redemption amount: ' . pg_money_text(30, 'EUR-SIGN ') . '.', $message, 'tried, in the order currency');
+
+	$base = pg_order_gift_card_error_message('1001', 5000, 2000, array());
+	pg_assert_contains('Total to redeem: ' . pg_money_text(50, BASE_CURRENCY_SYMBOL) . '.', $base, 'no money given: the base symbol');
+
+	$source = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_gift_cards');
+	pg_assert_contains('pg_order_money_symbol(', $source, 'the completion passes the order currency');
+}
+
 function test_order_completion_checkout_page_id()
 {
 	pg_assert_same(17, pg_order_checkout_page_id('17'), 'a page id');

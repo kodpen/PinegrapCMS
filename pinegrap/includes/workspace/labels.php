@@ -173,6 +173,27 @@ function ws_label_name_clean($name)
 }
 
 /**
+ * Whether two label names are one, case not counted: lower cased by the
+ * general rule (IDEA is idea) or by the Turkish one, where the capital of i
+ * is İ and the capital of ı is I (İADE is iade, IŞIK is ışık).
+ * mb_strtolower() alone turns İ into i and a combining dot, and I into i.
+ * Letters are not folded beyond case: kır and kir stay two names. Pure.
+ *
+ * @param string $a
+ * @param string $b
+ * @return bool
+ */
+function ws_label_names_same($a, $b)
+{
+    $turkish = function ($text) {
+        return mb_strtolower(str_replace(array('İ', 'I'), array('i', 'ı'), (string) $text), 'UTF-8');
+    };
+
+    return (mb_strtolower((string) $a, 'UTF-8') === mb_strtolower((string) $b, 'UTF-8'))
+        || ($turkish($a) === $turkish($b));
+}
+
+/**
  * The first tone none of the given labels uses, or the first tone when all
  * are taken: what a new label starts with. Pure.
  *
@@ -253,7 +274,7 @@ function ws_label_fields_check($data, $label, $taken, $active, $limit)
         }
 
         foreach ((array) $taken as $other) {
-            if (mb_strtolower((string) $other, 'UTF-8') === mb_strtolower($name, 'UTF-8')) {
+            if (ws_label_names_same((string) $other, $name)) {
                 return $fail('name_taken', 'name');
             }
         }

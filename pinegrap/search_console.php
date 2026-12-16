@@ -620,9 +620,9 @@ $liveform->remove_form();
 $auto_link = $just_connected && !$linked && $can_manage && (count($accounts) === 1);
 
 // The report named to the assistant: its period while the site is linked.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('Google Search Console'), array(
-	lang('Period') => isset($period['from'], $period['to'], $days) ? lang(array('string' => '{var:1} days', 'vars' => $days)) . ' (' . pg_panel_ask_view_dates($period['from'], $period['to']) . ')' : '',
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('Google Search Console'), array(
+	lang('Period') => isset($period['from'], $period['to'], $days) ? lang(array('string' => '{var:1} days', 'vars' => $days)) . ' (' . pg_assistant_panel_view_dates($period['from'], $period['to']) . ')' : '',
 ));
 
 echo pg_page_shell(array(

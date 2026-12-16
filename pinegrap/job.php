@@ -606,23 +606,9 @@ if (
 
     // An order put on the customer's account (ERP, 10.60) is an offline
     // payment too, but no transfer is coming: it is paid by the account's
-    // due date, once it is invoiced. It is never cancelled here.
-    $sql_not_on_account = pg_schema_has('orders', 'erp_on_account')
-        ? 'AND (erp_on_account = 0)'
-        : '';
-
-    $unpaid_orders = db_items(
-        "SELECT id, order_number
-        FROM orders
-        WHERE
-            (payment_method = 'Offline Payment')
-            AND (paid_at = 0)
-            AND (status = 'complete')
-            AND (order_date < '" . $cancel_before_timestamp . "')
-            AND (COALESCE(erp_invoice_id, 0) = 0)
-            " . $sql_not_on_account . "
-        ORDER BY order_date ASC
-        LIMIT 50");
+    // due date, once it is invoiced. It is never cancelled here. A shipped
+    // order is left out by the query, so it never takes a place in the batch.
+    $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50));
 
     $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
 

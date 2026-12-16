@@ -27,6 +27,13 @@
  *   variantPropOk(key): named sets of classes and options (root
  *   props._variants), a place keeping only the name (props._variant); a
  *   renamed variant keeps its former names (`was`) and answers to them.
+ * - options(tree), cleanChoices(choices), choicesKept(tree, choices),
+ *   placeChoices(refNode), applyOptions(tree, choices) (the same object
+ *   when the component has no option), optionAttrOk(name): up to twelve
+ *   options on the root (props._options), each a switch or a list of
+ *   choices setting a class or an attribute on a node inside; a place
+ *   keeps option id => the chosen value's index (props._choices), the
+ *   first value where it has none. newFieldId(taken, 'op_') names one.
  *
  * Nothing runs at load but the definition. tests/component_overrides_test.php
  * runs it in Node beside the PHP functions.
@@ -61,11 +68,11 @@
 
     // Random so that a field opened after another was closed never inherits
     // the old field's values.
-    function newFieldId(taken) {
+    function newFieldId(taken, prefix) {
         var chars = 'abcdefghijklmnopqrstuvwxyz0123456789', seen = {}, id, i;
         (taken || []).forEach(function (t) { seen[String(t)] = true; });
         do {
-            id = 'of_';
+            id = typeof prefix === 'string' ? prefix : 'of_';
             for (i = 0; i < 8; i++) {
                 id += chars.charAt(Math.floor(Math.random() * 36));
             }
@@ -419,6 +426,140 @@
         return out;
     }
 
+    // Options (root props._options): see component_overrides.php.
+    var OPTION_ATTRS = {
+        role: true, title: true, target: true, rel: true, loading: true,
+        hidden: true, lang: true, dir: true, tabindex: true
+    };
+
+    function optionAttrOk(name) {
+        if (typeof name !== 'string' || name === '') return false;
+        if (has(OPTION_ATTRS, name)) return true;
+        if (name.indexOf('data-pg-') === 0) return false;
+        return /^(data-[a-z0-9][a-z0-9_.-]{0,59}|aria-[a-z]{1,30})$/.test(name);
+    }
+
+    function optionLabel(label) {
+        return typeof label === 'string' ? cleanVariantName(label) : '';
+    }
+
+    function classNames(value) {
+        return String(value).split(/[ \t\n\r\f\v]+/).filter(function (n) { return n !== ''; });
+    }
+
+    function optionValue(set, value) {
+        if (typeof value !== 'string') return '';
+        if (set === 'class') {
+            return classNames(value).filter(function (n) { return /^[A-Za-z0-9_-]{1,100}$/.test(n); }).join(' ');
+        }
+        return Array.from(value).slice(0, 200).join('');
+    }
+
+    function options(tree) {
+        var list = tree && isObject(tree.props) ? tree.props._options : null, out = [], ids = {};
+        if (!Array.isArray(list)) return out;
+        for (var i = 0; i < list.length && out.length < 12; i++) {
+            var entry = list[i];
+            if (!isObject(entry)) continue;
+            var id = entry.id, kind = entry.kind, set = entry.set, attr = has(entry, 'attr') ? entry.attr : '';
+            var node = (typeof entry.node === 'string' || typeof entry.node === 'number') ? String(entry.node) : '';
+            if (!validFieldId(id) || has(ids, id)) continue;
+            if ((kind !== 'switch' && kind !== 'choices') || (set !== 'class' && set !== 'attr') || node === '') continue;
+            if (set === 'attr' && !optionAttrOk(attr)) continue;
+            var choices = [], max = kind === 'switch' ? 2 : 12;
+            (Array.isArray(entry.choices) ? entry.choices : []).some(function (c) {
+                if (!isObject(c)) return false;
+                choices.push({ label: optionLabel(c.label), value: optionValue(set, c.value) });
+                return choices.length >= max;
+            });
+            if (choices.length < 2) continue;
+            ids[id] = true;
+            var option = { id: id, label: optionLabel(entry.label), kind: kind, node: node, set: set };
+            if (set === 'attr') option.attr = attr;
+            option.choices = choices;
+            out.push(option);
+        }
+        return out;
+    }
+
+    function cleanChoices(choices) {
+        var out = {}, n = 0;
+        if (!isObject(choices)) return out;
+        Object.keys(choices).some(function (id) {
+            var index = choices[id];
+            if (!validFieldId(id)) return false;
+            if (typeof index === 'boolean') index = index ? 1 : 0;
+            if (typeof index !== 'number' || index % 1 !== 0 || index < 0 || index > 11) return false;
+            out[id] = index;
+            return ++n >= 12;
+        });
+        return out;
+    }
+
+    function choicesKept(tree, choices) {
+        var count = {}, out = {}, clean = cleanChoices(choices);
+        options(tree).forEach(function (o) { count[o.id] = o.choices.length; });
+        Object.keys(clean).forEach(function (id) {
+            if (has(count, id) && clean[id] < count[id]) out[id] = clean[id];
+        });
+        return out;
+    }
+
+    function placeChoices(ref) {
+        return ref && isObject(ref.props) ? cleanChoices(ref.props._choices) : {};
+    }
+
+    function optionOnProps(props, option) {
+        var chosen = option.choices[option.index].value, out = {};
+        Object.keys(props).forEach(function (k) { out[k] = props[k]; });
+        if (option.set === 'class') {
+            var had = typeof props.cssClass === 'string' ? classNames(props.cssClass) : [], off = {}, names = [];
+            option.choices.forEach(function (c) { classNames(c.value).forEach(function (n) { off[n] = true; }); });
+            had.forEach(function (n) { if (!has(off, n)) names.push(n); });
+            classNames(chosen).forEach(function (n) { if (names.indexOf(n) === -1) names.push(n); });
+            if (names.join(' ') !== had.join(' ') || names.length !== had.length) out.cssClass = names.join(' ');
+            return out;
+        }
+        var attrs = Array.isArray(props._attrs) ? props._attrs : [];
+        var kept = attrs.filter(function (a) {
+            return !(isObject(a) && typeof a.name === 'string' && a.name.toLowerCase() === option.attr);
+        });
+        if (chosen !== '') kept.push({ name: option.attr, value: chosen });
+        if (kept.length !== attrs.length || chosen !== '') {
+            if (kept.length) out._attrs = kept;
+            else delete out._attrs;
+        }
+        return out;
+    }
+
+    // The tree drawn with a place's choices, a copy; a component with no
+    // option answers the same tree object.
+    function applyOptions(tree, choices) {
+        var list = options(tree);
+        if (!list.length) return tree;
+        var clean = cleanChoices(choices), byNode = {};
+        list.forEach(function (o) {
+            var index = has(clean, o.id) ? clean[o.id] : 0;
+            o.index = index < o.choices.length ? index : 0;
+            (byNode[o.node] = byNode[o.node] || []).push(o);
+        });
+        function walk(node, top) {
+            if (!node || typeof node !== 'object') return node;
+            var copy = {};
+            Object.keys(node).forEach(function (k) { copy[k] = node[k]; });
+            var id = nodeId(node);
+            if (id !== '' && has(byNode, id)) {
+                var props = isObject(node.props) ? node.props : {};
+                byNode[id].forEach(function (o) { props = optionOnProps(props, o); });
+                copy.props = props;
+            }
+            if (!top && node.type === 'shared_ref') return copy;
+            if (Array.isArray(node.children)) copy.children = node.children.map(function (c) { return walk(c, false); });
+            return copy;
+        }
+        return walk(tree, true);
+    }
+
     window.PGComponentOverrides = {
         KINDS: KINDS,
         validFieldId: validFieldId,
@@ -437,6 +578,12 @@
         variantChanges: variantChanges,
         placeVariant: placeVariant,
         applyVariant: applyVariant,
-        variantNodes: variantNodes
+        variantNodes: variantNodes,
+        optionAttrOk: optionAttrOk,
+        options: options,
+        cleanChoices: cleanChoices,
+        choicesKept: choicesKept,
+        placeChoices: placeChoices,
+        applyOptions: applyOptions
     };
 })();

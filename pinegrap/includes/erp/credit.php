@@ -243,6 +243,21 @@ function erp_credit_input_value($kurus)
 }
 
 /**
+ * Whether a credit limit typed on the account form can be read: digits and
+ * the separators the site's figures use, no sign. The form fills the box
+ * with erp_credit_input_value(), whose thousands mark is a no-break space
+ * where the figures are grouped with a space, so that mark passes as a space
+ * does; erp_kurus() drops it like any other group mark. Pure.
+ *
+ * @param string $text  trimmed
+ * @return bool
+ */
+function erp_credit_limit_text_valid($text)
+{
+    return preg_match('/^[0-9.,\s]+$/', str_replace("\xC2\xA0", ' ', (string) $text)) === 1;
+}
+
+/**
  * The accounts over their limit, most over first.
  *
  * @param int $limit

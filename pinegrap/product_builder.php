@@ -3578,7 +3578,7 @@ function pg_pb_render_image_picker($images = array(), $options = array())
  *
  * On whenever the screen opens; it is saved nowhere. When the shop's
  * product upload pipeline (image_product_optimize) is off the switch is off
- * and cannot be turned on: add_file.php would ignore image_profile anyway.
+ * and cannot be turned on: the upload would ignore image_profile anyway.
  *
  * @param array $settings pg_image_settings()
  * @return array 'on' (bool), 'locked' (bool), 'ceiling' (int, the long edge

@@ -112,13 +112,14 @@ function pg_panel_actions()
         // The top bar's "Ask the assistant" drawer, on its first opening:
         // the dashboard card's chat for every role with a seat in the
         // Workspace; the handler checks the session, the token and that gate.
-        'ask_assistant_open' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_ask_assistant_open', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_panel_state' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_panel_state', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_open' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_open', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_send' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_send', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_attach' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_attach', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_sync', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_stop' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_stop', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_talk_command' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_command', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_talk_decide' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true),
         // The caller's own layout of the new dashboard, every backend role;
         // the handler checks the session, the token and the role's lock.
         'dashboard_layout_save' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_layout_save', 'exempt' => true, 'token' => true, 'write' => true),
@@ -208,6 +209,10 @@ function pg_panel_actions()
 
         // Folder rights are checked per folder by the handler.
         'upload_file' => array('file' => 'content.php', 'handler' => 'pg_panel_upload_file', 'exempt' => true, 'token' => true, 'write' => true),
+        // The product screens' and the Pictures card's multipart upload:
+        // every backend role with an edit right; the handler checks the
+        // session, the body size, the token and the folder in that order.
+        'upload_files' => array('file' => 'content.php', 'handler' => 'pg_panel_upload_files', 'exempt' => true, 'token' => true, 'write' => true),
         // get_common_regions, get_folders, get_pages and test are called by
         // the LiveSite migration on another site, with a user name and a
         // password in the body; their names and answers are a contract.
@@ -324,6 +329,10 @@ function pg_panel_actions()
         // role and the token.
         'clean_up_list' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'clean_up_run' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        // Site Settings > Assistants and agents > Use by person: the figures,
+        // and a person's switch saved at once; the handler checks the token,
+        // then Administrators only.
+        'assistant_use_by_person' => array('file' => 'assistant_use.php', 'handler' => 'pg_panel_assistant_use_by_person', 'exempt' => false, 'token' => true, 'write' => true),
     );
 
     // Live chat in the panel is open to every backend role, role 3 included;

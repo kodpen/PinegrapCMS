@@ -27,7 +27,7 @@ function test_erp_overdue_badge_counts_what_is_still_owed()
 	pg_assert_contains("IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '2026-11-29'", $sql, 'past their due date, as the aging reads it');
 	pg_assert_contains("i.issue_date <= '2026-11-29'", $sql, 'issued by today, as the list');
 	pg_assert_contains("(SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r", $sql, 'less what was returned');
-	pg_assert_contains("r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled') > 0", $sql, 'live returns of the invoice');
+	pg_assert_contains("r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '2026-11-29') > 0", $sql, 'live returns of the invoice dated by today');
 }
 
 // A settlement dated after today is not money in hand today.
@@ -35,7 +35,7 @@ function test_erp_overdue_badge_counts_invoice_paid_by_a_later_settlement()
 {
 	$sql = pg_erp_overdue_badge_sql('2026-12-15');
 
-	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '2026-12-15'))", $sql, 'paid only by a settlement dated later is still a candidate');
+	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '2026-12-15')", $sql, 'paid only by a settlement dated later is still a candidate');
 	pg_assert_contains("i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15') - ", $sql, 'less only what was paid by today');
 	pg_assert_same(false, strpos($sql, 'i.paid_total'), 'the stored total counts every settlement whatever its date');
 }
@@ -46,4 +46,47 @@ function test_erp_overdue_badge_takes_only_a_date()
 
 	pg_assert_contains("< '" . $today . "'", pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"), 'anything else reads as today');
 	pg_assert_same(false, strpos(pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"), "OR '1'"), 'nothing of it reaches the query');
+}
+
+// The overdue amount reads the same rows as the count, in the base currency:
+// booked base total less the base of what was paid by today and returned.
+function test_erp_overdue_amount_sums_what_is_still_owed_in_base()
+{
+	$sql = pg_erp_overdue_amount_sql('2026-12-15');
+
+	pg_assert_contains('SUM(GREATEST(0, i.grand_total_base', $sql, 'the booked base total, never below zero');
+	pg_assert_contains("SUM(s.amount_base), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15'", $sql, 'less the base of what was paid by today');
+	pg_assert_contains("SUM(r.grand_total_base), 0) FROM erp_invoices r", $sql, 'less the base of live returns');
+	pg_assert_contains(substr(pg_erp_overdue_badge_sql('2026-12-15'), strpos(pg_erp_overdue_badge_sql('2026-12-15'), 'WHERE')), $sql, 'over the rows the count counts');
+	pg_assert_same(false, strpos($sql, 'paid_total'), 'the stored total counts every settlement whatever its date');
+}
+
+// The Workspace's scheduled counts "Overdue sales invoices" and "Amount
+// overdue on sales invoices" ask the same question as the menu count: an
+// invoice returned in full, which stays issued, owes nothing; one with no
+// due date is due on its issue date; amounts of several currencies are summed
+// in the base currency.
+function test_erp_overdue_workspace_counts_read_the_menu_rule()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
+
+	pg_assert_contains("db_value(pg_erp_overdue_badge_sql(\$today))", $source, 'the count of overdue invoices');
+	pg_assert_contains("db_value(pg_erp_overdue_amount_sql(\$today))", $source, 'the amount overdue');
+	pg_assert_same(false, strpos($source, 'grand_total - paid_total'), 'no sum of document-currency totals less every settlement');
+}
+
+// A return dated after today (the return form takes any date from the
+// invoice's on) is not money off today, as on the Overdue list: an invoice
+// whose status reads paid only because of such a return is still counted, and
+// the return is not taken off what is owed today.
+function test_erp_overdue_badge_counts_invoice_paid_by_a_later_return()
+{
+	$sql = pg_erp_overdue_badge_sql('2026-12-15');
+
+	pg_assert_contains("OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date > '2026-12-15'))", $sql, 'paid only by a return dated later is still a candidate');
+	pg_assert_contains("r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '2026-12-15') > 0", $sql, 'less only what was returned by today');
+
+	$amount = pg_erp_overdue_amount_sql('2026-12-15');
+
+	pg_assert_contains("WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '2026-12-15'))), 0)", $amount, 'the amount takes off only the base of what was returned by today');
 }

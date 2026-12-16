@@ -48,9 +48,11 @@ function pg_dashboard_v2_goal_spans()
 }
 
 /**
- * What a goal may count over its span: the "since your last
- * sign-in" chips' counts (pg_dashboard_v2_chip_count()) that make sense as
- * a goal, and the revenue of completed orders.
+ * What a goal may count over its span: the "since your last sign-in"
+ * chips' counts (pg_dashboard_v2_chip_count()) that make sense as a goal,
+ * new accounts of the User role, and from the shop the revenue of
+ * completed orders, new customers, the average order value and return
+ * requests. The list is the goal form's order.
  *
  * @return array key => array(label, gate) — gate a figure gate
  */
@@ -61,11 +63,60 @@ function pg_dashboard_v2_goal_metrics()
         'forms'       => array('label' => lang('Form entries'), 'gate' => 'forms'),
         'comments'    => array('label' => lang('Comments'), 'gate' => 'staff'),
         'subscribers' => array('label' => lang('New subscribers'), 'gate' => 'staff'),
+        'members'     => array('label' => lang('New members'), 'gate' => 'staff'),
         'files'       => array('label' => lang('Files uploaded'), 'gate' => 'files'),
         'tasks_done'  => array('label' => lang('Tasks done'), 'gate' => 'workspace'),
         'orders'      => array('label' => lang('Orders'), 'gate' => 'shop'),
+        'customers'   => array('label' => lang('New customers'), 'gate' => 'shop_summary'),
         'revenue'     => array('label' => lang('Revenue'), 'gate' => 'shop_summary'),
+        'aov'         => array('label' => lang('Average order value'), 'gate' => 'shop_summary'),
+        'returns'     => array('label' => lang('Returns'), 'gate' => 'shop'),
     );
+}
+
+/**
+ * The metrics a goal may narrow to one record ("Only for"), and the kind of
+ * record: a form for form entries, a product group for the shop's orders,
+ * revenue and average order value, a page for visits (the page's views)
+ * and comments. The kinds are the panel search's result types. Pure.
+ *
+ * @return array metric => kind (form, product_group, page)
+ */
+function pg_dashboard_v2_goal_narrowing()
+{
+    return array(
+        'forms'    => 'form',
+        'orders'   => 'product_group',
+        'revenue'  => 'product_group',
+        'aov'      => 'product_group',
+        'visits'   => 'page',
+        'comments' => 'page',
+    );
+}
+
+/**
+ * Whether the record a goal narrows to is there: a form page, a page or a
+ * product group not in the Recycle Bin.
+ *
+ * @param string $kind a value of pg_dashboard_v2_goal_narrowing()
+ * @param int    $id
+ * @return bool
+ */
+function pg_dashboard_v2_goal_only_known($kind, $id)
+{
+    $id = (int) $id;
+
+    switch ((string) $kind) {
+        case 'form':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+            return (int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . $id . "' AND " . pg_form_page_sql('page') . pg_designer_not_binned_sql('page_folder')) > 0;
+        case 'page':
+            return (int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . $id . "'" . pg_designer_not_binned_sql('page_folder')) > 0;
+        case 'product_group':
+            return (int) db_value("SELECT COUNT(*) FROM product_groups WHERE id = '" . $id . "' AND recycled = 0") > 0;
+    }
+
+    return false;
 }
 
 /**
@@ -113,14 +164,19 @@ function pg_dashboard_v2_line_clean($text, $most)
  * Goals sent by the card, cleaned: at most twelve, in the order sent, each
  * with a name, a metric the person may count, a whole target above zero and
  * a span of pg_dashboard_v2_goal_spans() (an unknown one is a month). A
- * goal missing any of them is dropped. Pure.
+ * goal missing any of them is dropped. A goal on a metric of
+ * pg_dashboard_v2_goal_narrowing() may carry `only`, the id of the one
+ * record it counts; with $known given, a goal whose record is not known is
+ * dropped, and `only` on any other metric is left out. Pure but for $known.
  *
- * @param mixed    $goals
- * @param string[] $metrics the metric keys the person may count
- * @return array list of name, metric, target, span
+ * @param mixed         $goals
+ * @param string[]      $metrics the metric keys the person may count
+ * @param callable|null $known   (string $kind, int $id) => bool
+ * @return array list of name, metric, target, span and, narrowed, only
  */
-function pg_dashboard_v2_goals_clean($goals, $metrics)
+function pg_dashboard_v2_goals_clean($goals, $metrics, $known = null)
 {
+    $narrowing = pg_dashboard_v2_goal_narrowing();
     $out = array();
 
     foreach (is_array($goals) ? $goals : array() as $goal) {
@@ -137,12 +193,25 @@ function pg_dashboard_v2_goals_clean($goals, $metrics)
             continue;
         }
 
-        $out[] = array(
+        $clean = array(
             'name'   => $name,
             'metric' => $metric,
             'target' => $target,
             'span'   => in_array($goal['span'] ?? '', pg_dashboard_v2_goal_spans(), true) ? $goal['span'] : 'month',
         );
+
+        $only = $goal['only'] ?? 0;
+        $only = (is_int($only) || (is_string($only) && ctype_digit($only))) ? (int) $only : 0;
+
+        if (($only > 0) && isset($narrowing[$metric])) {
+            if (($known !== null) && !$known($narrowing[$metric], $only)) {
+                continue;
+            }
+
+            $clean['only'] = $only;
+        }
+
+        $out[] = $clean;
 
         if (count($out) >= PG_DASHBOARD_V2_MAX_GOALS) {
             break;
@@ -510,7 +579,9 @@ function pg_dashboard_v2_personal_save($user, $part, $value)
 
     switch ((string) $part) {
         case 'goals':
-            $clean = pg_dashboard_v2_goals_clean($value, pg_dashboard_v2_goal_metrics_allowed($user));
+            // A goal narrowed to a record that is gone (deleted, binned)
+            // leaves with the save, as one on a metric no longer counted.
+            $clean = pg_dashboard_v2_goals_clean($value, pg_dashboard_v2_goal_metrics_allowed($user), 'pg_dashboard_v2_goal_only_known');
             break;
         case 'pins':
             $clean = pg_dashboard_v2_pins_clean($value);

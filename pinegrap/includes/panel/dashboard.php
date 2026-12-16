@@ -747,28 +747,3 @@ function pg_panel_contact_quick_save($request, $action)
 
     respond($result['ok'] ? array('status' => 'success') : array('status' => 'error', 'message' => $result['error']));
 }
-
-function pg_panel_ask_assistant_open($request, $action)
-{
-    // Exempt from the general gate: every panel role with a seat in the
-    // Workspace may ask an assistant. The session, the token and the
-    // Workspace gate (pg_dashboard_workspace_rights()) are checked here.
-    global $user;
-
-    if (!USER_LOGGED_IN) {
-        respond(panel_login_refusal());
-    }
-
-    validate_token();
-
-    $user = validate_user();
-    session_write_close();
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-
-    // The record the screen named, as its kind and id, or the list or report
-    // it shows, as its source: nothing else of the screen is sent
-    // (pg_panel_ask_subject_of() and pg_panel_ask_view_source_of() refuse any
-    // other shape).
-    respond(pg_panel_ask_open($user, $request['kind'] ?? '', $request['id'] ?? 0, $request['view'] ?? ''));
-}

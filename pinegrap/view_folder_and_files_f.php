@@ -743,7 +743,7 @@ function pg_explorer_media_types()
 // What the file window opens in a text editor, and what it is allowed to
 // write back.
 //
-// One list for both, for the reason edit_file.php gave: two lists is how a
+// One list for both, for the reason the old Edit File screen gave: two lists is how a
 // format ends up editable on screen and silently discarded on save. .key and
 // .pub are shown but never written -- a signing key is not something to hand
 // a text box for. Everything here is plain text a person can be trusted to
@@ -808,6 +808,7 @@ function pg_explorer_file_row($file_id)
             files.type,
             files.size,
             files.design,
+            files.theme,
             files.optimized,
             files.attachment,
             files.image_width,
@@ -926,7 +927,7 @@ function pg_explorer_file_payload($file, $user)
         // presentation, under the file window's rule
         // (pg_explorer_office_canvas_door()).
         'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !pg_files_include_erp_document(array($file['id'])),
-        'edit_url' => PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . (int) $file['id']);
+        'edit_url' => PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . (int) $file['id'] . '&window=1');
 }
 
 // One folder row for the client, including child counts so the UI can show

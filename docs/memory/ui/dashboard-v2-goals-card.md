@@ -1,12 +1,11 @@
 ---
 name: dashboard-v2-goals-card
-description: New dashboard My goals card: twelve goals, what a goal counts, its spans day to year, the ring by the card's own width, two rows and "+{n} more" in a drawer, moving goals by grip and arrow keys
+description: New dashboard My goals card: twelve goals, its spans day to year, the ring by the card's own width, two rows and "+{n} more" in a drawer, moving goals by grip and arrow keys
 ---
 
 ## What may a goal count?
-- At most twelve goals (`PG_DASHBOARD_V2_MAX_GOALS`; three before DG1), kept in the order the card sends: name (60 characters), metric, whole target, span.
-- Metrics are the sign-in chip counts that make sense as goals (`pg_dashboard_v2_chip_count()`: visits, forms, comments, subscribers, files, tasks_done, orders) and `revenue` (complete and exported orders, minor units turned into whole ones; gate `shop_summary`).
-- `files` (goal and sign-in chip) counts only the files the person's Files card and file list show (`pg_dashboard_files_where()`: no archived folders, design files only for roles 0-1, a User only their granted folders, 0 with none) through `pg_dashboard_v2_files_count_sql()`; it counted every file on the site, so a User's chip named uploads in folders they cannot open.
+- At most twelve goals (`PG_DASHBOARD_V2_MAX_GOALS`; three before DG1), kept in the order the card sends: name (60 characters), metric, whole target, span and, narrowed, `only`.
+- The metrics, their gates, the queries and "Only for": `dashboard-v2-goal-metrics.md`.
 - The tone compares the share reached with the share of the span gone by: ahead (good), behind (warn), reached (good). A goal on a metric the person can no longer count stays stored but is not drawn; the next goal save drops it.
 
 ## Over which span does a goal run?
@@ -21,4 +20,4 @@ description: New dashboard My goals card: twelve goals, what a goal counts, its 
 - By the grip (shown on hover, focus or touch, in the corner opposite Remove) or the arrow keys on it, Left/Up earlier, Right/Down later, read out as "Position {position} of {total}"; on the card only among the shown rings, in the drawer among all.
 - Each move saves the whole list; saves run one at a time, and a refused one puts back the list before it. The card edits the drawn goals only: a goal on a metric the person can no longer count leaves with the first save, as any goal save drops it.
 
-Related: docs/memory/ui/dashboard-v2-personal-cards.md, docs/memory/plans/dashboard-goals.md
+Related: docs/memory/ui/dashboard-v2-goal-metrics.md, docs/memory/ui/dashboard-v2-personal-cards.md, docs/memory/plans/dashboard-goals.md

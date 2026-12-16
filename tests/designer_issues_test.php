@@ -72,14 +72,15 @@ function designer_issues_test_pages()
 function test_designer_issues_groups()
 {
 	$got = designer_issues_test_eval('[PgDesignIssues.groups(), ["a11y", "links", "seo", "weight", "content", "other"].map(function (g) {'
-		. ' return PgDesignIssues.groupOf({ group: g }); })]');
+		. ' return PgDesignIssues.groupOf({ group: g }); }), ["classes", "inline"].map(function (g) { return PgDesignIssues.groupOf({ group: g }); })]');
 
 	if ($got === null) {
 		return;
 	}
 
-	pg_assert_same(array('html', 'links', 'seo', 'publish'), $got[0]);
+	pg_assert_same(array('html', 'links', 'seo', 'publish', 'classes', 'inline'), $got[0]);
 	pg_assert_same(array('html', 'links', 'seo', 'publish', 'publish', 'publish'), $got[1]);
+	pg_assert_same(array('classes', 'inline'), $got[2], 'the window\'s own checks keep their groups');
 }
 
 // Every page's findings in one list: by group, blocking first, then the
@@ -95,10 +96,10 @@ function test_designer_issues_gather()
 
 	pg_assert_same(array('f', 'a', 'b', 'g', 'c', 'e'), array_map(function ($r) { return $r['finding']['id']; }, $got['rows']));
 	pg_assert_same(array('html', 'p2', 'About', 'block'), array($got['rows'][0]['group'], $got['rows'][0]['key'], $got['rows'][0]['page'], $got['rows'][0]['level']));
-	pg_assert_same(array('html' => 2, 'links' => 2, 'seo' => 0, 'publish' => 2), $got['counts']);
+	pg_assert_same(array('html' => 2, 'links' => 2, 'seo' => 0, 'publish' => 2, 'classes' => 0, 'inline' => 0), $got['counts']);
 	pg_assert_same(6, $got['total']);
 	pg_assert_same(2, $got['blocking']);
-	pg_assert_same(array('html' => array(), 'links' => array(), 'seo' => array('Home'), 'publish' => array()), $got['failed']);
+	pg_assert_same(array('html' => array(), 'links' => array(), 'seo' => array('Home'), 'publish' => array(), 'classes' => array(), 'inline' => array()), $got['failed']);
 	pg_assert_same(array('Contact'), $got['unchecked']);
 	pg_assert_same(2, $got['checked']);
 }
@@ -133,4 +134,125 @@ function test_designer_issues_pick()
 	}
 
 	pg_assert_same(array('links', 'seo', 'html', 'html', 'seo', array('b', 'g')), $got);
+}
+
+// A page's tree with classes and inline styles, as the designer keeps it.
+function designer_issues_test_tree()
+{
+	return '{ _id: "r", type: "root", props: {}, children: ['
+		. '{ _id: 1, type: "section", props: { cssClass: "container hero-x pgs-ab12cd", _attrs: [{ name: "style", value: "color: red; padding: 4px" }] }, children: ['
+		. '{ _id: 2, type: "p", props: { cssClass: "active pg-fx bi bi-star software_price sd-ghost lead ghost-y" } },'
+		. '{ _id: 3, type: "p", props: { cssClass: "ghost-y", _attrs: [{ name: "style", value: "  " }] } },'
+		. '{ _id: 4, type: "p", props: { cssClass: "{__kind}-x", _attrs: [{ name: "style", value: "color: {__colour}" }] } },'
+		. '{ _id: 5, type: "p", props: { cssClass: "bound-z", _bindings: { cssClass: "kind", style: "colour" }, _attrs: [{ name: "Style", value: "margin: 0" }] } },'
+		. '{ _id: 6, type: "shared_ref", props: { cssClass: "ref-only", _attrs: [{ name: "style", value: "margin: 0" }] }, children: [] }'
+		. '] }] }';
+}
+
+// The classes any stylesheet defines, read from the selectors: escaped
+// names unescaped, numbers and pseudo-classes not taken for classes.
+function test_designer_issues_defined_classes()
+{
+	$got = designer_issues_test_eval('Object.keys(PgDesignIssues.definedClasses(['
+		. '".container, .hero-x > a:hover", ".md\\\\:flex .w-1\\\\/2", "a[href$=\\".x\\"]", "@media (min-width: 1.5em)", ".a.b::before", "", null'
+		. '])).sort()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('a', 'b', 'container', 'hero-x', 'md:flex', 'w-1/2', 'x'), $got);
+}
+
+// A class starting with a digit, as the browser writes its selector
+// (".\\32 col", ".-\\31 x"), is read whole: its escaped first letter takes
+// its number and the space that ends it. A code point past the BMP is one
+// letter.
+function test_designer_issues_defined_classes_escaped_first_letter()
+{
+	$got = designer_issues_test_eval('Object.keys(PgDesignIssues.definedClasses(['
+		. '".\\\\32 col", ".-\\\\31 x > p", ".\\\\1F600 a", ".\\\\0 z"'
+		. '])).sort()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('-1x', '2col', "\u{1F600}a", "\u{FFFD}z"), $got);
+}
+
+// Classes an element carries that no stylesheet defines: one finding per
+// element and class, each named (a custom style class whose rule is gone
+// too); state classes, the site's and the icon
+// families, a class built from a token, a bound class and a shared
+// component's placement never listed.
+function test_designer_issues_class_findings()
+{
+	$got = designer_issues_test_eval('PgDesignIssues.classFindings(' . designer_issues_test_tree() . ', { container: true, lead: true })');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('1', 'hero-x'),
+		array('1', 'pgs-ab12cd'),
+		array('2', 'ghost-y'),
+		array('3', 'ghost-y'),
+	), array_map(function ($f) { return array($f['node'], $f['cls']); }, $got));
+	pg_assert_same(array('classes', 'look', 'class_undefined'), array($got[0]['group'], $got[0]['level'], $got[0]['code']));
+	pg_assert_same(4, count(array_unique(array_map(function ($f) { return $f['id']; }, $got))), 'each finding has its own id');
+}
+
+// Inline styles that can move into the element's own class: a written
+// style only, never an empty one, one built from a token, a bound style or
+// a shared component's placement.
+function test_designer_issues_inline_findings()
+{
+	$got = designer_issues_test_eval('PgDesignIssues.inlineFindings(' . designer_issues_test_tree() . ')');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(1, count($got));
+	pg_assert_same(array('1', 'inline', 'look', 'inline_style', 'color: red; padding: 4px'),
+		array($got[0]['node'], $got[0]['group'], $got[0]['level'], $got[0]['code'], $got[0]['style']));
+}
+
+// "Move into a class": the inline declarations come after what the class
+// already holds, so they keep winning as they did inline; "Remove the
+// class" drops one class and keeps the others' order.
+function test_designer_issues_moved_body_and_class_removed()
+{
+	$got = designer_issues_test_eval('[PgDesignIssues.movedBody("margin: 0;\\n", [{ name: "color", value: "red" }, { name: "padding", value: "4px !important" }]),'
+		. ' PgDesignIssues.movedBody("", [{ name: "color", value: "red" }]),'
+		. ' PgDesignIssues.movedBody("margin: 0", [{ name: "", value: "x" }]),'
+		. ' PgDesignIssues.withoutClass("a  ghost-y b ghost-y", "ghost-y"), PgDesignIssues.withoutClass("", "x")]');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array("margin: 0;\ncolor: red;\npadding: 4px !important;", 'color: red;', 'margin: 0', 'a b', ''), $got);
+}
+
+// The window's own findings gathered with the Publish check's: under
+// Classes and Inline styles, after the other groups.
+function test_designer_issues_gather_own_groups()
+{
+	$got = designer_issues_test_eval('PgDesignIssues.gather([{ key: "p1", name: "Home", found: ['
+		. '{ id: "i", group: "inline", level: "look", code: "inline_style" },'
+		. '{ id: "c", group: "classes", level: "look", code: "class_undefined" },'
+		. '{ id: "a", group: "a11y", level: "look", code: "img_alt" },'
+		. '{ id: "f", group: "classes", level: "failed", code: "classes_failed" }'
+		. '] }])');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('a', 'c', 'i'), array_map(function ($r) { return $r['finding']['id']; }, $got['rows']));
+	pg_assert_same(array('Home'), $got['failed']['classes']);
+	pg_assert_same(1, $got['counts']['inline']);
 }

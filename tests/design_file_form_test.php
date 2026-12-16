@@ -74,21 +74,13 @@ function test_design_file_form_description_card_with_the_name()
 function test_design_file_form_screens_use_the_cards()
 {
 	$add = file_get_contents(PG_FUNCTIONS_DIR . '/add_design_file.php');
-	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_design_file.php');
 
-	foreach (array('add_design_file.php' => $add, 'edit_design_file.php' => $edit) as $screen => $source) {
-		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');", $source, $screen . ' loads the cards');
-		pg_assert_false(strpos($source, 'id="description"') !== false, $screen . ' draws no description box itself');
-	}
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');", $add, 'add_design_file.php loads the cards');
+	pg_assert_false(strpos($add, 'id="description"') !== false, 'add_design_file.php draws no description box itself');
 
 	pg_assert_contains("pg_design_file_form_access_card(select_folder(isset(\$_GET['id']) ? \$_GET['id'] : '', 0))", $add, 'upload folder card');
 	pg_assert_contains("pg_design_file_form_description_card('', true)", $add, 'upload description card');
 	pg_assert_contains('class="dropzone"', $add, 'dropzone stays in the upload screen');
-
-	pg_assert_contains("pg_design_file_form_access_card(select_folder(\$file_folder), array('design' => true, 'theme' => \$theme_row))", $edit, 'edit folder card');
-	pg_assert_contains('pg_design_file_form_description_card($file_description, false, $file_name, 100)', $edit, 'edit name and description card');
-	pg_assert_false(strpos($edit, 'id="name"') !== false, 'edit_design_file.php draws no name box itself');
-	pg_assert_contains('name="delete" value="Delete"', $edit, 'delete stays in the edit screen');
 }
 
 function test_design_file_form_layout_columns()
@@ -119,13 +111,7 @@ function test_design_file_form_summary_card()
 function test_design_file_form_screens_use_the_layout()
 {
 	$add = file_get_contents(PG_FUNCTIONS_DIR . '/add_design_file.php');
-	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_design_file.php');
 
-	foreach (array('add_design_file.php' => $add, 'edit_design_file.php' => $edit) as $screen => $source) {
-		pg_assert_contains('pg_design_file_form_layout(', $source, $screen . ' draws the wide layout');
-		pg_assert_false(strpos($source, 'style="bottom:.5rem;"') !== false, $screen . ' keeps no save bar of its own');
-	}
-
-	pg_assert_contains('pg_design_file_form_summary_card($output_thumbnail, $summary_rows)', $edit, 'edit Summary with the thumbnail');
-	pg_assert_contains("\$summary_rows[lang('Access')]", $edit, 'edit Summary names the access');
+	pg_assert_contains('pg_design_file_form_layout(', $add, 'add_design_file.php draws the wide layout');
+	pg_assert_false(strpos($add, 'style="bottom:.5rem;"') !== false, 'add_design_file.php keeps no save bar of its own');
 }

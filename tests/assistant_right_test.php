@@ -27,7 +27,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
@@ -73,7 +73,7 @@ function test_assistant_right_answer()
 
 function test_assistant_right_places_ask_it()
 {
-	pg_assert_contains('ws_user_may_use_assistants((int) $rights[\'id\'])', assistant_right_test_body('includes/fn/panel_ask.php', 'pg_panel_ask_shown'), 'the top bar\'s button');
+	pg_assert_contains('ws_user_may_use_assistants((int) $rights[\'id\'])', assistant_right_test_body('includes/fn/assistant_panel.php', 'pg_assistant_panel_offered'), 'the top bar\'s button');
 	pg_assert_contains('ws_user_may_use_assistants($me)', assistant_right_test_body('includes/workspace/access.php', 'ws_talk_can_read'), 'the talk\'s gates');
 	pg_assert_contains('!ws_user_may_use_assistants($viewer)', assistant_right_test_body('includes/workspace/messages.php', 'ws_message_ask_assistants'), 'a channel naming an assistant');
 	pg_assert_contains('ws_user_may_use_assistants($user)', assistant_right_test_body('includes/designer_ai.php', 'pg_design_ai_may_use'), 'the Studio');
@@ -88,7 +88,7 @@ function test_assistant_right_places_ask_it()
 	}
 
 	// A member is still shown the button while nothing says no.
-	pg_assert_true(pg_panel_ask_shown(array('member' => true, 'id' => 7), array('ws_ai_enabled' => 1, 'ws_ai_app_id' => 4), false), 'on before the migration');
+	pg_assert_true(pg_assistant_panel_offered(array('member' => true, 'id' => 7), array('ws_ai_enabled' => 1, 'ws_ai_app_id' => 4), false), 'on before the migration');
 }
 
 function test_assistant_right_channel_line()

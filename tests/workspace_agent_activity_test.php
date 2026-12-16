@@ -174,14 +174,22 @@ function test_workspace_ai_usage_tokens_cached()
 function test_workspace_ai_tokens_periods()
 {
 	$periods = ws_ai_tokens_periods(array(
-		array('week' => 1, 'tokens_in' => '100', 'tokens_out' => '20'),
+		array('week' => 1, 'tokens_in' => '100', 'tokens_out' => '20', 'tokens_cached' => '60'),
 		array('week' => '0', 'tokens_in' => 50, 'tokens_out' => 5),
 		array('week' => 1, 'tokens_in' => null, 'tokens_out' => null),
+		array('week' => 0, 'tokens_in' => 10, 'tokens_out' => 0, 'tokens_cached' => 99),
 	));
 
-	pg_assert_same(array('in' => 100, 'out' => 20), $periods['d7']);
-	pg_assert_same(array('in' => 150, 'out' => 25), $periods['d30'], 'the week is within the month');
-	pg_assert_same(array('d7' => array('in' => 0, 'out' => 0), 'd30' => array('in' => 0, 'out' => 0)), ws_ai_tokens_periods(array()));
+	pg_assert_same(array('in' => 100, 'out' => 20, 'cached' => 60), $periods['d7']);
+	pg_assert_same(array('in' => 160, 'out' => 25, 'cached' => 70), $periods['d30'], 'the week is within the month; never more cached than sent');
+	pg_assert_same(array('d7' => array('in' => 0, 'out' => 0, 'cached' => 0), 'd30' => array('in' => 0, 'out' => 0, 'cached' => 0)), ws_ai_tokens_periods(array()));
+}
+
+// The agents' token line names what was read from the cache, once any was.
+function test_workspace_ai_tokens_text_cached()
+{
+	pg_assert_same(lang(array('string' => '{var:1} in, {var:2} out', 'vars' => array('150', '25'))), ws_ai_tokens_text(array('in' => 150, 'out' => 25, 'cached' => 0)), 'nothing cached: as before');
+	pg_assert_same(lang(array('string' => '{var:1} in ({var:2} from the cache), {var:3} out', 'vars' => array('160', '70', '25'))), ws_ai_tokens_text(array('in' => 160, 'out' => 25, 'cached' => 70)), 'the cached part of the input');
 }
 
 function test_workspace_agent_activity_tokens()
@@ -194,8 +202,8 @@ function test_workspace_agent_activity_tokens()
 	));
 
 	pg_assert_same(array(9, 4), array_keys($tokens), 'Pinegrap AI is not a registry agent');
-	pg_assert_same(array('in' => 10, 'out' => 4), $tokens[9]['d7']);
-	pg_assert_same(array('in' => 16, 'out' => 4), $tokens[9]['d30'], 'every status counts');
+	pg_assert_same(array('in' => 10, 'out' => 4, 'cached' => 0), $tokens[9]['d7']);
+	pg_assert_same(array('in' => 16, 'out' => 4, 'cached' => 0), $tokens[9]['d30'], 'every status counts');
 }
 
 function test_workspace_ai_tokens_text()

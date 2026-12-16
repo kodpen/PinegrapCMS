@@ -961,6 +961,20 @@ function _pg_design_tokens_color($v)
     return $rgb ? _pg_theme_hex($rgb) : null;
 }
 
+// A cubicBezier value (a list of four numbers) as an own curve's value
+// "x1, y1, x2, y2" (pg_fx_curve_numbers()), or null.
+function _pg_design_tokens_curve($v)
+{
+    if (!is_array($v) || count($v) !== 4) return null;
+    $nums = array();
+    foreach (array_values($v) as $n) {
+        if (!is_int($n) && !is_float($n)) return null;
+        $nums[] = _pg_design_variable_num($n);
+    }
+    $out = pg_fx_curve_numbers(implode(', ', $nums));
+    return $out === null ? null : implode(', ', $out);
+}
+
 // A dimension ("16px", or the 2025 object {value, unit}) as written in a
 // model ("16px", "1rem"), or null.
 function _pg_design_tokens_dimension($v)
@@ -996,11 +1010,12 @@ function _pg_design_tokens_key($path)
     return (isset($list[$name]) && $name !== 'shadow') ? $name : '';
 }
 
-// The kind of a token the model would take: color, size, font, number or
-// weight; otherwise the token's own type (gradient, duration ...).
+// The kind of a token the model would take: color, size, font, number,
+// weight or curve; otherwise the token's own type (gradient, duration ...).
 function _pg_design_tokens_kind($type, $value)
 {
-    $map = array('color' => 'color', 'dimension' => 'size', 'fontfamily' => 'font', 'number' => 'number', 'fontweight' => 'weight');
+    $map = array('color' => 'color', 'dimension' => 'size', 'fontfamily' => 'font', 'number' => 'number', 'fontweight' => 'weight',
+                 'cubicbezier' => 'curve');
     $t = strtolower((string)$type);
     if (isset($map[$t])) return $map[$t];
     if ($t !== '') return $t;
@@ -1042,7 +1057,7 @@ function pg_design_variables_tokens_import($text, $model, $defaults)
     $size_def = array('kind' => 'length', 'rem' => array(0, 20), 'px' => array(0, 320));
     $color_def = array('kind' => 'color');
     $used = 0;
-    $own = array('color' => 0, 'size' => 0);
+    $own = array('color' => 0, 'size' => 0, 'curve' => 0);
     $left = array();
     $own_keys = array();
     foreach ($m['custom'] as $i => $c) $own_keys[$c['key']] = $i;
@@ -1086,13 +1101,16 @@ function pg_design_variables_tokens_import($text, $model, $defaults)
                     }
                 }
             }
-        } elseif ($kind === 'color' || $kind === 'size') {
+        } elseif ($kind === 'color' || $kind === 'size' || $kind === 'curve') {
             $slug = trim(substr(trim(strtolower((string)preg_replace('/[^a-zA-Z0-9]+/', '-', implode('-', $t['path'] && $t['path'][0] === 'own' ? array_slice($t['path'], 1) : $t['path']))), '-'), 0, 30), '-');
             $row = null;
             if ($slug !== '' && $kind === 'color') {
                 $light = _pg_design_tokens_color($value);
                 $dark = isset($t['ext']['dark']) ? _pg_design_tokens_color($t['ext']['dark']) : null;
                 if ($light !== null) $row = array('kind' => 'color', 'light' => $light, 'dark' => $dark !== null ? $dark : $light);
+            } elseif ($slug !== '' && $kind === 'curve') {
+                $v = _pg_design_tokens_curve($value);
+                if ($v !== null) $row = array('kind' => 'curve', 'value' => $v);
             } elseif ($slug !== '') {
                 $v = _pg_design_tokens_dimension($value);
                 $v = ($v === null) ? null : pg_design_variable_value($size_def, $v);
@@ -1155,7 +1173,7 @@ function pg_design_variables_tokens_import($text, $model, $defaults)
         'tokens'     => count($tokens) + ($shadow !== null ? 1 : 0),
         'changed'    => $changed,
         'groups'     => $groups,
-        'own'        => $own['color'] + $own['size'],
+        'own'        => $own['color'] + $own['size'] + $own['curve'],
         'own_kinds'  => $own,
         'left'       => array_sum($left),
         'left_kinds' => $left,

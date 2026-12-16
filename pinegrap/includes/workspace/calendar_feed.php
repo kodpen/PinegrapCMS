@@ -570,14 +570,14 @@ function ws_calendar_feed_plan_items($viewer, $details, $since, $until, $plan, $
 {
     $from = (int) strtotime($since . ' 00:00:00');
     $to = (int) strtotime($until . ' 23:59:59');
+    $departments = ws_user_department_ids((int) $viewer['id']);
+    $where = ws_calendar_feed_plan_where((int) $viewer['id'], $departments, $from, $to, $plan, $holidays);
 
-    // A yearly item is read once, however long ago it began, and carries a
-    // yearly rule; a day read from a holiday calendar and left out is no day
-    // off anywhere.
-    $rows = (array) db_items("SELECT * FROM ws_events
-        WHERE skipped = 0
-        AND ((yearly = 0 AND starts_at <= '" . $to . "' AND ends_at >= '" . $from . "')
-            OR (yearly = 1 AND starts_at <= '" . $to . "'))
+    if ($where === '') {
+        return array();
+    }
+
+    $rows = (array) db_items("SELECT * FROM ws_events WHERE " . $where . "
         ORDER BY starts_at, id
         LIMIT " . WS_CALENDAR_FEED_LIMIT);
 
@@ -597,7 +597,6 @@ function ws_calendar_feed_plan_items($viewer, $details, $since, $until, $plan, $
         $people[(int) $row['event_id']][] = (int) $row['user_id'];
     }
 
-    $departments = ws_user_department_ids((int) $viewer['id']);
     $kinds = ws_event_kinds();
     $url = ws_calendar_feed_panel_url('workspace_calendar.php');
     $items = array();
@@ -667,6 +666,53 @@ function ws_calendar_feed_plan_items($viewer, $details, $since, $until, $plan, $
     }
 
     return $items;
+}
+
+/**
+ * The plan items a person's calendar reads, as the condition after WHERE:
+ * those in the window, a yearly one however long ago it began (it carries a
+ * yearly rule), never a day read from a holiday calendar and left out, only
+ * the kinds asked for, and only the company's, the person's departments'
+ * and their own. The read is bounded, so it is narrowed to the person here:
+ * read for the whole site, other people's items filled the bound and the
+ * person's later ones were cut. Pure.
+ *
+ * @param int   $user_id
+ * @param int[] $departments the person's departments (ws_user_department_ids())
+ * @param int   $from        unix time, the window's first moment
+ * @param int   $to          unix time, the window's last moment
+ * @param bool  $plan        meetings, visits, leave and the rest
+ * @param bool  $holidays    the days off
+ * @return string '' when neither kind is asked for
+ */
+function ws_calendar_feed_plan_where($user_id, $departments, $from, $to, $plan, $holidays)
+{
+    if (!$plan && !$holidays) {
+        return '';
+    }
+
+    $where = array(
+        'skipped = 0',
+        "((yearly = 0 AND starts_at <= '" . (int) $to . "' AND ends_at >= '" . (int) $from . "')"
+            . " OR (yearly = 1 AND starts_at <= '" . (int) $to . "'))",
+    );
+
+    if (!$plan || !$holidays) {
+        $where[] = $holidays ? "kind = 'holiday'" : "kind <> 'holiday'";
+    }
+
+    // ws_event_applies() as a condition.
+    $scopes = array("scope = 'company'");
+    $departments = array_values(array_unique(array_filter(array_map('intval', (array) $departments))));
+
+    if (!empty($departments)) {
+        $scopes[] = "(scope = 'department' AND department_id IN (" . implode(',', $departments) . "))";
+    }
+
+    $scopes[] = "(scope = 'people' AND id IN (SELECT event_id FROM ws_event_people WHERE user_id = '" . (int) $user_id . "'))";
+    $where[] = '(' . implode(' OR ', $scopes) . ')';
+
+    return implode(' AND ', $where);
 }
 
 /**

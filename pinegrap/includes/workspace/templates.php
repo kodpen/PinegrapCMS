@@ -630,13 +630,16 @@ function ws_template_split_checklist($description)
     $code = false;
 
     foreach (preg_split('/\r\n|\r|\n/', (string) $description) as $line) {
+        // A block of code opens and closes as the renderer reads it
+        // (ws_code_fence_open()), so the items are the ones the task counts
+        // (ws_checklist_items()).
         if ($code) {
-            $code = !preg_match('/^\s*```\s*$/', $line);
+            $code = !ws_code_fence_close($line);
             $text[] = $line;
             continue;
         }
 
-        if (preg_match('/^\s*```/', $line)) {
+        if (ws_code_fence_open($line) !== null) {
             $code = true;
             $text[] = $line;
             continue;

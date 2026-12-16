@@ -80,3 +80,32 @@ function test_erp_profit_report_names_order_accounts_by_their_card()
 	pg_assert_true($body !== '', 'erp_profit_report() found');
 	pg_assert_true(strpos($body, 'FROM erp_accounts WHERE id IN (') !== false, 'the account rows of orders read the account card titles');
 }
+
+// A bundle line sold while one of its parts had no cost yet: that part's move
+// holds 0 and the other's 40.00. Added up, the line read 40.00 as a known
+// cost, understated with no note; it is now left to the missing-move path.
+function test_erp_profit_move_costs_leave_out_a_line_with_an_uncosted_move()
+{
+	$costs = erp_profit_move_costs(array(
+		array('line_id' => 5, 'kind' => 'sale', 'cost_total' => 4000),
+		array('line_id' => 5, 'kind' => 'sale', 'cost_total' => 0),
+		array('line_id' => 6, 'kind' => 'sale', 'cost_total' => 1500),
+		array('line_id' => 6, 'kind' => 'sale', 'cost_total' => 2500),
+		array('line_id' => 7, 'kind' => 'sales_return', 'cost_total' => 700),
+		array('line_id' => 8, 'kind' => 'sale', 'cost_total' => 0),
+	));
+
+	pg_assert_false(isset($costs['sale:5']), 'a bundle line with a part of no cost has no known cost');
+	pg_assert_same(4000, $costs['sale:6'] ?? null, 'every part costed adds up');
+	pg_assert_same(700, $costs['sales_return:7'] ?? null, 'a return keeps its own key');
+	pg_assert_false(isset($costs['sale:8']), 'a single move of no cost is unknown too');
+}
+
+// The report reads the line costs through erp_profit_move_costs(), not its
+// own sum of the moves.
+function test_erp_profit_report_reads_move_costs_through_the_helper()
+{
+	$body = erp_profit_hunt_test_function_body('erp_profit_report');
+
+	pg_assert_true(strpos($body, 'erp_profit_move_costs(') !== false, 'the report uses erp_profit_move_costs()');
+}

@@ -924,6 +924,53 @@ function erp_overdue_sms_queued_at($account_id, $notified_at, $second_notified_a
 }
 
 /**
+ * Whether the reminders treat an invoice as a claim that can be late: an
+ * issued sales invoice with something still owed on it today. The stored
+ * status counts every settlement and return whatever its date, so an invoice
+ * paid only by a cheque dated after today reads paid while the digest
+ * (erp_aging_invoices() as of today) still lists it; the amount open today
+ * decides, as it does there. An invoice returned in full stays issued yet
+ * owes nothing. Pure.
+ *
+ * @param array $invoice     direction, doc_type, status
+ * @param int   $open_today  What is owed today (erp_overdue_open_today())
+ * @return bool
+ */
+function erp_overdue_is_claim($invoice, $open_today)
+{
+    return ((string) ($invoice['direction'] ?? '') === 'sales')
+        && ((string) ($invoice['doc_type'] ?? '') === 'invoice')
+        && in_array((string) ($invoice['status'] ?? ''), array('issued', 'partially_paid', 'paid'), true)
+        && ((int) $open_today > 0);
+}
+
+/**
+ * What an invoice still owes today in its own currency: its total less the
+ * settlements and the live returns dated by today, as the aging report reads
+ * it (erp_aging_invoices()). Never below 0.
+ *
+ * @param int    $invoice_id
+ * @param string $today  Y-m-d
+ * @return int
+ */
+function erp_overdue_open_today($invoice_id, $today)
+{
+    $invoice_id = (int) $invoice_id;
+    $today = escape((string) $today);
+
+    $open = (int) db_value("SELECT i.grand_total
+            - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
+                WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
+                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
+                  AND r.issue_date <= '" . $today . "')
+        FROM erp_invoices i
+        WHERE i.id = '" . $invoice_id . "' LIMIT 1");
+
+    return max(0, $open);
+}
+
+/**
  * Where one invoice stands with the reminders, for its screen.
  *
  * @param array $invoice  The erp_invoices row (SELECT *), with or without the
@@ -951,15 +998,10 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         'customer_address'     => '',
     );
 
-    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] !== 'invoice')
-        || !in_array((string) $invoice['status'], array('issued', 'partially_paid'), true)) {
-        return $state;
-    }
-
-    // An invoice returned in full stays issued (erp_invoice_refresh_paid())
-    // yet owes nothing, and the digest leaves it out: the card said it would
-    // be announced in the next digest, which never came.
-    if (function_exists('erp_invoice_open_amount') && (erp_invoice_open_amount($invoice) <= 0)) {
+    // Only what the digest would list: open today. A full return leaves the
+    // invoice issued but owing nothing; a cheque dated after today leaves it
+    // paid but still owing today.
+    if (!erp_overdue_is_claim($invoice, erp_overdue_open_today((int) ($invoice['id'] ?? 0), date('Y-m-d', $now)))) {
         return $state;
     }
 
@@ -1004,9 +1046,10 @@ function erp_overdue_invoice_state($invoice, $now = 0)
 /**
  * Puts the reminders for one invoice off until a date.
  *
- * Only a claim that can be late takes a snooze: an open sales invoice. The
- * date has to be ahead of today and within a year; a snooze is a pause, not a
- * way of dropping a document from the reminders for good.
+ * Only a claim that can be late takes a snooze: a sales invoice open today
+ * (erp_overdue_is_claim()). The date has to be ahead of today and within a
+ * year; a snooze is a pause, not a way of dropping a document from the
+ * reminders for good.
  *
  * @param int    $invoice_id
  * @param string $until  Y-m-d
@@ -1022,8 +1065,7 @@ function erp_overdue_snooze($invoice_id, $until)
 
     $invoice = db_item("SELECT id, direction, doc_type, status FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
 
-    if (!is_array($invoice) || ((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] !== 'invoice')
-        || !in_array((string) $invoice['status'], array('issued', 'partially_paid'), true)) {
+    if (!is_array($invoice) || !erp_overdue_is_claim($invoice, erp_overdue_open_today($invoice_id, date('Y-m-d')))) {
         return array('success' => false, 'error' => lang('Only an open sales invoice can have its reminders put off.'), 'until' => 0);
     }
 

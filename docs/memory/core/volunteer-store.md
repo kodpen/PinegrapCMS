@@ -23,7 +23,7 @@ description: The five volunteer_* tables (11.0.270): JSON and DATETIME columns, 
 - `pg_contact_holders()`: `volunteers.contact_id`, merge `move` (both profiles stay), erase `find`.
 
 ## What does the export give?
-- Sections `volunteers` ("Volunteering"), `volunteer_documents`, `volunteer_hours` after `feedback`: profiles with the programme's name, documents (kind, number, valid until, added), every shift and hours row with the shift's place and times. Never the file, `link_hash`, `seen_by` or the coordinators.
+- Sections `volunteers` ("Volunteering"), `volunteer_documents`, `volunteer_hours` after `feedback`: profiles with the programme's name, documents (kind, number, valid until, added), every shift and hours row with the shift's place and times. Never the file, `link_hash` or the coordinators.
 
 ## Inventory and retention?
 - Inventory lines for the three tables, subject `volunteer` ("Volunteers"), retention `left_volunteers` ("Rule: volunteers who left").

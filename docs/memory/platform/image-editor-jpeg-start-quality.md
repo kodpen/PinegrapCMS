@@ -13,7 +13,7 @@ module: image
 - `pg_image_jpeg_start_quality($path, $ceiling = 92)`: reads the first 256 KB; the lower of the ceiling and the reading, never below 40 (the panel's lowest); the ceiling when nothing is read (PNG, WebP, a missing file).
 - Artifact Canvas save and the `estimate` action: `pg_image_editor_export_start()` sets the start on the picture as it was opened (the version base included) when the request chose no quality. The estimate answers `start_quality`.
 - Export panel: `M.exportStart()`, `M.exportDefaults(start)`, `M.exportRequest(ex, own, start)`; the panel takes `start_quality` from the first estimate and moves the slider to it until the user moves it. Only a quality other than the start is sent.
-- The File Manager's rotate (`includes/explorer/handle_files_media.php`) and Edit File's rotate buttons (`edit_file.php`) encode at `pg_image_jpeg_start_quality()` too.
+- The File Manager's rotate (`includes/explorer/handle_files_media.php`) encodes at `pg_image_jpeg_start_quality()` too.
 
 ## What was the symptom?
 - A flip and Save of a JPEG saved at about 70 grew 1.5-2.6 times (written at 92), and Optimize opened on +61 % for a 46 KB JPEG.

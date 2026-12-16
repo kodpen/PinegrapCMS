@@ -2041,6 +2041,72 @@
         });
     }
 
+    // Below this zoom no picture lives: every frame shows its sketch.
+    var PIC_FAR = 0.15;
+
+    // How many pictures may live at zoom `k`: as many frames as can stand
+    // within `margin` screen pixels of a view `view` ({ w, h }) in a grid of
+    // picture frames (layout()'s width and gap, the head and the picture's
+    // box), one more column and row for those cut by its edges, at most
+    // `max`. Fewer when each is large; none below PIC_FAR or for a zoom that
+    // is no number.
+    function picAlive(k, view, max, margin) {
+        k = Number(k);
+        max = Math.max(0, parseInt(max, 10) || 0);
+        if (!isFinite(k) || k < PIC_FAR || !max) return 0;
+        var m = Math.max(0, Number(margin) || 0);
+        var w = Math.max(0, Number(view && view.w) || 0) + 2 * m;
+        var h = Math.max(0, Number(view && view.h) || 0) + 2 * m;
+        var cols = Math.ceil(w / ((FRAME.w + GRID.gap) * k)) + 1;
+        var rows = Math.ceil(h / ((FRAME.head + picSize().box + GRID.gap) * k)) + 1;
+
+        return Math.min(max, cols * rows);
+    }
+
+    // Opening a large design: the widgets of the pictures started together
+    // are asked for in one preview_widgets_batch request, at most this
+    // many pages each, the server's limit (pg_designer_preview_batch()).
+    var PIC_BATCH = 12;
+
+    // `list` cut into batches of at most `max` (PIC_BATCH when not given),
+    // in the order given; none for an empty list.
+    function picBatches(list, max) {
+        var size = parseInt(max, 10) > 0 ? parseInt(max, 10) : PIC_BATCH;
+        var items = Array.isArray(list) ? list : [];
+        var out = [];
+
+        for (var i = 0; i < items.length; i += size) {
+            out.push(items.slice(i, i + size));
+        }
+
+        return out;
+    }
+
+    // The widget markup (sid => html) of the picture at `index` of a batch
+    // request's answer, or null when the request failed or its place holds
+    // no map: the picture is then drawn without its widgets. An empty
+    // array is PHP's empty map.
+    function picBatchHtml(res, index) {
+        if (!isObject(res) || res.status !== 'success' || !Array.isArray(res.batch)) {
+            return null;
+        }
+
+        var one = res.batch[index];
+
+        return (isObject(one) || Array.isArray(one)) ? one : null;
+    }
+
+    // Which pictures' documents to build next in idle time: the boxes
+    // ({ id, x, y, w, h }) nearest the view's centre first (picOrder()),
+    // less those built (`done`, id => truthy).
+    function picPrepOrder(boxes, view, done) {
+        done = isObject(done) ? done : {};
+
+        return picOrder(boxes, view).filter(function (id) {
+            return !done[id];
+        });
+    }
+
     // ── Drawing an arrow ──
 
     // Whether a press at `at` ({ x, y }, canvas units) takes the head of an
@@ -3688,6 +3754,12 @@
         markState: markState,
         picOrder: picOrder,
         picRefill: picRefill,
+        picAlive: picAlive,
+        PIC_FAR: PIC_FAR,
+        PIC_BATCH: PIC_BATCH,
+        picBatches: picBatches,
+        picBatchHtml: picBatchHtml,
+        picPrepOrder: picPrepOrder,
         picLong: picLong,
         PIC_FRAME: PIC_FRAME,
         picHead: picHead,

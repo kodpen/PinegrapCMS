@@ -62,6 +62,8 @@
     var ZOOM_MAX = 2;
     // The lowest zoom a host may ask for (a map of whole pages).
     var ZOOM_FLOOR = 0.05;
+    // How long the wheel rests before its gesture has ended (ms).
+    var WHEEL_REST = 150;
     var SVG_NS = 'http://www.w3.org/2000/svg';
     // Undo goes back at most HISTORY_MAX steps; a change that is not
     // structural made within HISTORY_FOLD ms of the one before it (typing,
@@ -1639,9 +1641,45 @@
     // the middle of everything), host.far a zoom below which the viewport
     // carries the class pgc-far (never without it). The zoom is written as
     // --pgc-zoom on the viewport.
+    // While a gesture runs (begin() to end(): a pan or a pinch, the wheel
+    // until it has rested WHEEL_REST ms) the layer is promoted (an inline
+    // will-change: a class on the viewport or the layer would restyle
+    // everything under it), and --pgc-zoom and pgc-far keep their values:
+    // a change of either restyles everything under the viewport, so they
+    // are written once, when the gesture ends, and apply() reads the view
+    // once more then. moving() says whether one runs.
     function viewport(host) {
         var zoomMin = Math.max(ZOOM_FLOOR, host.zoomMin || ZOOM_MIN);
         var zoomMax = host.zoomMax || ZOOM_MAX;
+        var moving = false;
+        var rest = 0;
+        // The element and the value --pgc-zoom was last written on.
+        var written = { el: null, k: null };
+
+        function begin() {
+            if (moving) {
+                return;
+            }
+
+            moving = true;
+            host.ui.layer.style.willChange = 'transform';
+        }
+
+        function end() {
+            clearTimeout(rest);
+
+            if (!moving) {
+                return;
+            }
+
+            moving = false;
+            host.ui.layer.style.willChange = '';
+            apply();
+        }
+
+        function isMoving() {
+            return moving;
+        }
 
         function apply() {
             var ui = host.ui;
@@ -1660,11 +1698,15 @@
 
             // The zoom for styles that keep a size on the screen
             // (calc(12px / var(--pgc-zoom))), and pgc-far below host.far.
-            if (ui.viewport.style.setProperty) {
+            if (!moving && ui.viewport.style.setProperty && ((written.el !== ui.viewport) || (written.k !== v.k))) {
                 ui.viewport.style.setProperty('--pgc-zoom', String(v.k));
+                written.el = ui.viewport;
+                written.k = v.k;
             }
 
-            if (host.far && ui.viewport.classList) {
+            // A class on the viewport restyles everything under it: pgc-far
+            // too waits for the gesture's end.
+            if (!moving && host.far && ui.viewport.classList) {
                 if (v.k < host.far) {
                     ui.viewport.classList.add('pgc-far');
                 } else {
@@ -1778,6 +1820,9 @@
         // Ctrl+wheel zooms about the pointer, the wheel alone pans.
         function wheel(event) {
             event.preventDefault();
+            begin();
+            clearTimeout(rest);
+            rest = setTimeout(end, WHEEL_REST);
 
             if (event.ctrlKey || event.metaKey) {
                 zoomAt(event.clientX, event.clientY, Math.exp(-event.deltaY * 0.002));
@@ -1793,6 +1838,8 @@
         // A pinch starting with two pointers ({ x, y } in client units).
         function pinchStart(points) {
             var v = host.view();
+
+            begin();
 
             return {
                 d: Math.max(1, Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)),
@@ -1816,7 +1863,7 @@
             apply();
         }
 
-        return { apply: apply, zoomAt: zoomAt, zoomBy: zoomBy, fit: fit, zoomTo: zoomTo, point: point, reveal: reveal, wheel: wheel, pinchStart: pinchStart, pinchMove: pinchMove };
+        return { apply: apply, zoomAt: zoomAt, zoomBy: zoomBy, fit: fit, zoomTo: zoomTo, point: point, reveal: reveal, wheel: wheel, pinchStart: pinchStart, pinchMove: pinchMove, begin: begin, end: end, moving: isMoving };
     }
 
     // ── Autosave ───────────────────────────────────────────────────────
@@ -3144,6 +3191,7 @@
 
             if (current.kind === 'move' && adapter.fixed && adapter.fixed(current.item)) {
                 // A box that keeps its place: the drag pans the canvas.
+                view.begin();
                 v.x = current.vx + dx;
                 v.y = current.vy + dy;
                 view.apply();
@@ -3327,6 +3375,7 @@
             if (drag.kind === 'pan') {
                 var v = adapter.view();
 
+                view.begin();
                 v.x = drag.vx + dx;
                 v.y = drag.vy + dy;
                 view.apply();
@@ -3341,6 +3390,7 @@
             if (pinch) {
                 if (Object.keys(pointers).length < 2) {
                     pinch = null;
+                    view.end();
                 }
 
                 return;
@@ -3354,6 +3404,7 @@
 
             drag = null;
             ui.viewport.classList.remove(classes.panning);
+            view.end();
 
             if (!releaseOwn(event, done)) {
                 adapter.release(event, done);
@@ -3367,6 +3418,7 @@
 
             drag = null;
             ui.viewport.classList.remove(classes.panning);
+            view.end();
             ui.temp.classList.add(classes.hidden);
             clearTargets();
 
@@ -3471,6 +3523,7 @@
             pinch = null;
             drag = null;
             drawn = {};
+            view.end();
 
             if (watcher) {
                 watcher.disconnect();

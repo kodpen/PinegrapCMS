@@ -213,19 +213,23 @@
     function addDecl(text, rule, name, value) {
         text = String(text);
         var decl = String(name).trim() + ': ' + String(value).trim() + ';';
-        var body = _trim(text, rule.bodyFrom, rule.bodyTo);
+        // The end of the body's last text, a comment included.
+        var end = rule.bodyTo;
+        while (end > rule.bodyFrom && /\s/.test(text.charAt(end - 1))) end--;
         var ruleIndent = _indentAt(text, rule.from) || '';
-        if (body[0] === body[1]) {
+        // Only a body of white space is replaced; a comment in it stays and
+        // the declaration goes after it.
+        if (end === rule.bodyFrom) {
             return _splice(text, rule.bodyFrom, rule.bodyTo, '\n' + ruleIndent + '  ' + decl + '\n' + ruleIndent);
         }
         var last = rule.decls[rule.decls.length - 1];
-        var semi = (last && last.semi === -1 && last.to === body[1]) ? ';' : '';
+        var semi = (last && last.semi === -1 && last.to === end) ? ';' : '';
         if (text.slice(rule.bodyFrom, rule.bodyTo).indexOf('\n') === -1) {
             // A rule written on one line stays on one line.
-            return _splice(text, body[1], body[1], semi + ' ' + decl);
+            return _splice(text, end, end, semi + ' ' + decl);
         }
         var indent = (last && _indentAt(text, last.from)) || (ruleIndent + '  ');
-        return _splice(text, body[1], body[1], semi + '\n' + indent + decl);
+        return _splice(text, end, end, semi + '\n' + indent + decl);
     }
 
     function appendRule(text, selector) {

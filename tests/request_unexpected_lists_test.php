@@ -144,7 +144,6 @@ function test_request_unexpected_lists_record_screens()
 	// screen => array(the check, what the save reads first after it)
 	$screens = array(
 		'edit_page.php'       => array('pg_request_unexpected_lists($_POST);', "\$name = trim(\$_POST['name']);"),
-		'edit_file.php'       => array('pg_request_unexpected_lists($_POST);', "\$name = (trim((string) \$_POST['name'])"),
 		'edit_theme_file.php' => array('pg_request_unexpected_lists($_POST);', '$liveform->add_fields_to_session();'),
 		'add_product.php'     => array('pg_request_unexpected_lists($_POST, pg_pb_list_fields());', "if (trim(\$_POST['name']) === '')"),
 		'edit_product.php'    => array('pg_request_unexpected_lists($_POST, pg_pb_list_fields());', "\$_POST['merchant_push']"),
@@ -164,7 +163,7 @@ function test_request_unexpected_lists_record_screens()
 
 	// The page, file and theme file forms draw no list: one drawn later is
 	// refused on every save until the check names it.
-	$plain = array('edit_page.php', 'includes/forms/page_form.php', 'includes/fn/page_type_pane.php', 'seo.php', 'seo_structure.php', 'edit_file.php', 'edit_theme_file.php', 'includes/forms/theme_file_form.php', 'includes/forms/design_file_form.php');
+	$plain = array('edit_page.php', 'includes/forms/page_form.php', 'includes/fn/page_type_pane.php', 'seo.php', 'seo_structure.php', 'edit_theme_file.php', 'includes/forms/theme_file_form.php', 'includes/forms/design_file_form.php');
 
 	foreach ($plain as $file) {
 		pg_assert_same(array(), request_unexpected_lists_test_drawn((string) file_get_contents($pinegrap . '/' . $file)), $file . ' draws no list field');

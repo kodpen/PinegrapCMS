@@ -53,7 +53,85 @@ function pg_explorer_svg_raster_name($name, $extension)
     return prepare_file_name(pg_file_name_stem($name) . '.' . $extension);
 }
 
-// What edit_file.php was: a file's name, folder, description and
+// Whether a CSS file is a system theme: one whose settings the theme
+// designer keeps in system_theme_css_rules. Its Theme switch is on and
+// locked, and its editor button reads "Edit Theme".
+function pg_explorer_file_is_system_theme($file_id)
+{
+    return (int) db_value("SELECT COUNT(*) FROM system_theme_css_rules WHERE file_id = '" . e((int) $file_id) . "'") > 0;
+}
+
+// The editor a design file of this kind opens in, as Edit Design File drew
+// its button: a CSS file the theme's CSS editor ("Edit Theme" for a system
+// theme, else "Edit CSS"), a JavaScript file its own editor, JSON, text, SVG
+// and XML the plain editor. send_to brings the person back to the file
+// window. $base: the panel's address ending in a slash, PATH .
+// SOFTWARE_DIRECTORY . '/' when not given. Null for every other kind.
+function pg_explorer_design_file_editor($extension, $system_theme, $file_id, $base = null)
+{
+    $base = ($base === null) ? PATH . SOFTWARE_DIRECTORY . '/' : (string) $base;
+    $extension = mb_strtolower((string) $extension);
+    $file_id = (int) $file_id;
+
+    if ($extension === 'css') {
+        $label = $system_theme ? lang('Edit Theme') : lang('Edit CSS');
+        $script = 'edit_theme_css.php';
+    } elseif ($extension === 'js') {
+        $label = lang('Edit JavaScript');
+        $script = 'edit_javascript.php';
+    } elseif (in_array($extension, array('json', 'txt', 'svg', 'xml'), true)) {
+        $label = lang(array('string' => 'Edit {var:1}', 'vars' => strtoupper($extension)));
+        $script = 'editor_edit_file.php';
+    } else {
+        return null;
+    }
+
+    $back = $base . 'view_folders.php?file=' . $file_id . '&window=1';
+
+    return array(
+        'label' => $label,
+        'url' => $base . $script . '?id=' . $file_id . '&send_to=' . urlencode($back));
+}
+
+// What the file window adds for a design file, for Designer and up: the
+// Theme switch of a CSS file (checked as stored; on and locked for a system
+// theme) and the editor button of its kind. Null for anyone else and for a
+// file that is not a design file. $base as pg_explorer_design_file_editor().
+function pg_explorer_design_file_tools($file, $user, $system_theme, $base = null)
+{
+    if (($user['role'] > 1) || ($file['design'] != 1)) {
+        return null;
+    }
+
+    $extension = pg_explorer_file_type($file);
+
+    return array(
+        'theme' => ($extension === 'css')
+            ? array('checked' => ($system_theme || (($file['theme'] ?? 0) == 1)), 'locked' => (bool) $system_theme)
+            : null,
+        'editor' => pg_explorer_design_file_editor($extension, $system_theme, $file['id'], $base));
+}
+
+// The Theme value the file window saves, or null to keep the stored one.
+// Saved as Edit Design File saved it: by Designer and up, for a design file
+// saved under a .css name that is not a system theme, and only when the
+// window sent the switch.
+function pg_explorer_file_save_theme($request, $user, $file, $extension, $system_theme)
+{
+    if (
+        ($user['role'] > 1)
+        || ($file['design'] != 1)
+        || (mb_strtolower((string) $extension) !== 'css')
+        || $system_theme
+        || !isset($request['theme'])
+    ) {
+        return null;
+    }
+
+    return ((string) $request['theme'] === '1') ? '1' : '0';
+}
+
+// What the old Edit File screen was: a file's name, folder, description and
 // design flag, and for a text format its contents, in one place --
 // now a window on the file manager rather than a screen of its own.
 // The text is read here and written by explorer_file_save; every
@@ -121,6 +199,7 @@ function pg_explorer_handle_file_get($type, $request, $user)
     $payload['canvas_doc'] = $payload['on_disk'] ? pg_image_editor_canvas_slides_doc((int) $file['id']) : null;
 
     $payload['editor_max_label'] = convert_bytes_to_string(pg_explorer_editor_max_bytes());
+    $payload['design_tools'] = pg_explorer_design_file_tools($file, $user, ($extension === 'css') && pg_explorer_file_is_system_theme($file['id']));
     $payload['webp_copy'] = pg_explorer_file_webp_copy($file, $extension, $path);
 
     respond(array('status' => 'success', 'request' => $type, 'file' => $payload));
@@ -385,6 +464,10 @@ function pg_explorer_handle_file_save($type, $request, $user)
         $size_sql = "size = '" . e((int) filesize($new_path)) . "',";
     }
 
+    // A design CSS file's Theme switch; a system theme keeps its own.
+    $theme = pg_explorer_file_save_theme($request, $user, $file, $extension, ($extension === 'css') && pg_explorer_file_is_system_theme($file_id));
+    $theme_sql = ($theme === null) ? '' : "theme = '" . e($theme) . "',";
+
     db(
         "UPDATE files SET
             name = '" . e($name) . "',
@@ -392,6 +475,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
             description = '" . e($description) . "',
             type = '" . e($extension) . "',
             design = '" . e($design) . "',
+            " . $theme_sql . "
             " . $size_sql . "
             timestamp = UNIX_TIMESTAMP(),
             user = '" . e($user['id']) . "'

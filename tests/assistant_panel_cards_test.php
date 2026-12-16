@@ -1,0 +1,209 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the panel's Assistant draws under an answer and its
+ * picker (includes/workspace/assistant_talk_cards.php,
+ * assets/js/pg_assistant_cards.js): the work list's rows, a proposal's
+ * card in each state, the decision routed through the Workspace card's
+ * own actions for the talk's own changes only, the link buttons (a record
+ * the reader may not open and a model's own address are never one), and
+ * the picker as a listbox. Reading the rows needs the database and is held
+ * in source here.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+function test_assistant_cards_work_list()
+{
+	pg_assert_same(null, ws_talk_work_line('answer', array(), array(), 1), 'the answer is no step');
+	pg_assert_same(null, ws_talk_work_line('fail', array(), array(), 1), 'nor a refusal to go on');
+	pg_assert_same(array('tool' => 'read_record', 'ok' => true, 'report' => '', 'at' => 5), ws_talk_work_line('read_record', array('type' => 'product'), array('name' => 'Mug'), 5));
+	pg_assert_same(false, ws_talk_work_line('read_record', array(), array('error' => 'Not found.'), 5)['ok'], 'a refused call is kept as refused');
+	pg_assert_same('visitors', ws_talk_work_line('read_report', array('report' => 'visitors'), array('rows' => array()), 5)['report'], 'a report read is kept for its button');
+	pg_assert_same('', ws_talk_work_line('read_report', array('report' => 'visitors'), array('error' => 'That report cannot be read here.'), 5)['report'], 'a report refused gives no button');
+
+	$lines = array();
+
+	for ($i = 0; $i < WS_TALK_WORK_LINES + 3; $i++) {
+		$lines = ws_talk_work_append($lines, array('tool' => 'read_record', 'ok' => true, 'n' => $i));
+	}
+
+	pg_assert_same(WS_TALK_WORK_LINES, count($lines), 'the list keeps its limit');
+	pg_assert_same(3, $lines[0]['n'], 'the oldest go');
+
+	$rows = ws_talk_work_rows(array(array('tool' => 'read_report', 'ok' => true), array('tool' => 'propose_change', 'ok' => false)));
+	pg_assert_same(array(array('text' => 'Read a report', 'ok' => true), array('text' => 'Prepared a proposal', 'ok' => false)), $rows);
+	pg_assert_same('Used a tool', ws_talk_work_label('something_new'));
+
+	// Kept only for a request asked in a talk, after each of Pinegrap AI's
+	// calls, in a file a request.
+	pg_assert_contains('ws_channel_is_assistant_talk($channel)', pg_test_function_source('ws_talk_work_tool'));
+	pg_assert_contains("/data/assistant_talk/request-", pg_test_function_source('ws_talk_work_path'));
+	pg_assert_contains('ws_talk_work_tool($row, $name, $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'));
+}
+
+function pg_test_talk_change($over = array())
+{
+	return array_merge(array(
+		'id' => 4, 'type' => 'product', 'type_label' => 'Product', 'action' => 'update', 'action_label' => '',
+		'record_html' => '<a>Mug</a>', 'record_label' => '', 'hidden' => false, 'warning' => '', 'status' => 'pending',
+		'error' => '', 'decided' => '', 'undone' => '', 'can_apply' => true, 'can_dismiss' => true, 'can_undo' => false, 'no_right' => false,
+		'fields' => array(array('label' => 'Price', 'from' => '10.00', 'to' => '12.00', 'html' => '')),
+	), $over);
+}
+
+function test_assistant_cards_card_states()
+{
+	$waiting = ws_talk_change_card(pg_test_talk_change(), 'bi-box-seam');
+	pg_assert_true($waiting['can_apply'] && $waiting['can_dismiss'], 'waiting: Apply and Dismiss');
+	pg_assert_same(array(array('label' => 'Price', 'from' => '10.00', 'to' => '12.00')), $waiting['compare'], 'Compare has the before and after');
+	pg_assert_same('bi-box-seam', $waiting['icon']);
+	pg_assert_same('', $waiting['line'], 'nothing decided yet');
+
+	$new = ws_talk_change_card(pg_test_talk_change(array('action' => 'create', 'action_label' => 'New record', 'record_label' => 'Ceramic mug', 'fields' => array(array('label' => 'Name', 'from' => '', 'to' => 'Ceramic mug')))), '');
+	pg_assert_same(array(), $new['compare'], 'a new record draws no Compare');
+	pg_assert_same('Ceramic mug', $new['name']);
+	pg_assert_same('', $new['record_html'], 'the name stands in for the tag');
+
+	$many = array();
+
+	for ($i = 0; $i < 8; $i++) {
+		$many[] = array('label' => 'F' . $i, 'from' => '', 'to' => 'v');
+	}
+
+	$long = ws_talk_change_card(pg_test_talk_change(array('fields' => $many)), '');
+	pg_assert_same(WS_TALK_CARD_ROWS, count($long['rows']), 'at most six rows');
+	pg_assert_same(2, $long['more'], 'and "2 more"');
+
+	$applied = ws_talk_change_card(pg_test_talk_change(array('status' => 'applied', 'decided' => '15:24', 'can_apply' => false, 'can_dismiss' => false, 'can_undo' => true)), '');
+	pg_assert_same('Applied · 15:24', $applied['line']);
+	pg_assert_true($applied['can_undo'], 'Undo where it can be undone');
+	pg_assert_false($applied['can_apply'] || $applied['can_dismiss'], 'a decided card has no Apply or Dismiss');
+
+	$dismissed = ws_talk_change_card(pg_test_talk_change(array('status' => 'dismissed', 'can_apply' => false, 'can_dismiss' => false, 'can_undo' => true)), '');
+	pg_assert_same('Dismissed', $dismissed['line']);
+	pg_assert_false($dismissed['can_undo'], 'only an applied change is undone');
+
+	// A decider who may not make the change: the server's own answer is
+	// kept, and the sentence says why.
+	$refused = ws_talk_change_card(pg_test_talk_change(array('can_apply' => false, 'no_right' => true)), '');
+	pg_assert_false($refused['can_apply'], 'no Apply for a person who may not make it');
+	pg_assert_contains('may not change a record of this kind', $refused['no_right']);
+
+	$bulk = ws_talk_change_card(pg_test_talk_change(array('action' => 'bulk')), '');
+	pg_assert_false($bulk['can_apply'] || $bulk['can_dismiss'], 'a bulk change is decided in the Workspace');
+	pg_assert_same('Decide it in the Workspace.', $bulk['elsewhere']);
+
+	$hidden = ws_talk_change_card(pg_test_talk_change(array('hidden' => true)), '');
+	pg_assert_same(array(), $hidden['compare'], 'no values for a reader who may not see them');
+}
+
+function test_assistant_cards_decided_through_the_workspace_card()
+{
+	$decide = pg_test_function_source('ws_talk_decide');
+
+	// Only a change of the person's own talk, and only through the
+	// Workspace card's actions: no second road writes a change.
+	pg_assert_contains("(int) \$row['channel_id'] !== (int) \$talk['id']", $decide, 'a change of another channel is refused');
+	pg_assert_contains("'apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo'", $decide);
+	pg_assert_contains('ws_handle_action($actions[$decision]', $decide);
+	pg_assert_false(strpos($decide, 'UPDATE ') !== false, 'nothing written here');
+
+	// The Workspace's apply lets only the asker with the right decide.
+	pg_assert_contains('$may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row[\'record_id\']);', pg_test_function_source('ws_changes_map'));
+
+	$actions = pg_panel_actions();
+	pg_assert_same(array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true), $actions['assistant_talk_decide'] ?? null);
+	pg_assert_contains('ws_talk_find($viewer, $key)', pg_test_function_source('pg_assistant_talk_decide'), 'the person\'s own talk, behind its gate');
+}
+
+function test_assistant_cards_link_buttons()
+{
+	$screens = ws_talk_report_screens();
+	$tokens = array(
+		array('sigil' => '#', 'type' => 'product', 'id' => 3),
+		array('sigil' => '#', 'type' => 'order', 'id' => 9),
+		array('sigil' => '#', 'type' => 'page', 'id' => 2),
+		array('sigil' => '@', 'type' => 'user', 'id' => 1),
+		array('sigil' => '#', 'type' => 'product', 'id' => 3),
+	);
+	$refs = array(
+		'product:3' => array('label' => '#Ceramic mug', 'url' => '/backend/edit_product.php?id=3', 'known' => true, 'icon' => 'bi-box-seam'),
+		// Not known to the reader: no button.
+		'order:9'   => array('label' => '#Order 9', 'url' => '/backend/view_order.php?id=9', 'known' => false, 'icon' => 'bi-receipt'),
+		// Gone: no button.
+		'page:2'    => array('label' => '#Home page', 'url' => '/backend/page.php?id=2', 'known' => true, 'gone' => true, 'icon' => 'bi-file-earmark'),
+		'user:1'    => array('label' => '@Ayşe', 'url' => '/backend/edit_user.php?id=1', 'known' => true, 'icon' => 'bi-person'),
+	);
+
+	$links = ws_talk_link_buttons(array('visitors', 'traffic', 'nope'), $tokens, $refs, $screens, '/backend/');
+	pg_assert_same(array(
+		array('text' => 'Open visitors', 'url' => '/backend/visitors.php', 'icon' => 'bi-bar-chart'),
+		array('text' => 'Ceramic mug', 'url' => '/backend/edit_product.php?id=3', 'icon' => 'bi-box-seam'),
+	), $links, 'the report once, then the records the reader may open, each once; no person');
+
+	// A model's own address: only tags and reports are read, never the
+	// words, so a link written in the answer gives no button.
+	$written = ws_tokens('See <a href="https://evil.example/">this</a> and https://evil.example/x');
+	pg_assert_same(array(), ws_talk_link_buttons(array(), $written, array(), $screens, '/backend/'), 'a written address is never a button');
+
+	foreach ($screens as $key => $screen) {
+		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . $screen['file']), 'the screen of ' . $key . ' is there');
+	}
+}
+
+function test_assistant_cards_on_the_lines()
+{
+	pg_assert_contains("ws_talk_extras(\$viewer, \$rows, \$changes, \$out)", pg_test_function_source('ws_talk_view_lines'));
+	pg_assert_contains(', false);', pg_test_function_source('ws_talk_last_line'), 'the dashboard card reads no cards');
+	pg_assert_contains("'work'    => ws_talk_work_running(\$open)", pg_test_function_source('pg_assistant_talk_sync'), 'the running work list comes with each read');
+	pg_assert_contains('pg_assistant_panel_chosen()', pg_test_function_source('pg_assistant_talk_open'), 'the picker\'s choice kept for the session');
+	pg_assert_contains('pg_assistant_panel_choose($request[\'assistant\'] ?? \'\');', file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php'), 'kept by the state action, whose session stays open');
+
+	pg_assistant_panel_choose('nobody');
+	pg_assert_same('', pg_assistant_panel_chosen(), 'only an assistant is kept');
+	pg_assistant_panel_choose('claude');
+	pg_assert_same('claude', pg_assistant_panel_chosen());
+	unset($_SESSION['pg_assistant_panel_assistant']);
+}
+
+function test_assistant_cards_script()
+{
+	$bundles = pg_js_bundles();
+	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
+
+	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
+
+	// The picker is a listbox with its active option named.
+	pg_assert_contains('list.setAttribute("role", "listbox");', $cards);
+	pg_assert_contains('option.setAttribute("role", "option");', $cards);
+	pg_assert_contains('"aria-activedescendant"', $cards);
+	pg_assert_contains('open.setAttribute("aria-haspopup", "listbox");', $cards);
+	pg_assert_contains('if (assistants.length < 2) {', $cards, 'one assistant: no caret');
+
+	// A decided card keeps no Apply, Compare or Dismiss in the tab order.
+	pg_assert_contains('if (data.status === "pending") {', $cards);
+	pg_assert_contains('action: "assistant_talk_decide"', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
+
+	// The link buttons open the server's addresses, in the same tab.
+	pg_assert_contains('link.href = item.url;', $cards);
+	pg_assert_false(strpos($cards, '_blank') !== false, 'never a new tab');
+}

@@ -1,0 +1,486 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What the talk with an assistant draws under an answer besides its words,
+ * and the assistant picker (window.pgAssistantCards, used by
+ * pg_assistant_talk.js in the same bundle):
+ *
+ * - steps(): the work list of the request: one row a step, a check on a
+ *   done one and an x on a refused one. While the request runs the rows
+ *   stand open above the "Working…" line; under an answer they fold into
+ *   one row "3 steps" that opens them.
+ * - card(): a change the answer proposes (the answer's line.cards, built by
+ *   ws_talk_change_card()): its title with the record kind's icon, at most six rows
+ *   and "2 more", then a foot of "Apply" (filled), "Compare" (quiet) and
+ *   "Dismiss" (ghost, at the right). The buttons call the api.php action
+ *   assistant_talk_decide, which decides it through the Workspace card's own
+ *   actions; a decided card shows one quiet line, "Applied · 15:24" with
+ *   "Undo" where the change can be undone, or "Dismissed", and its buttons
+ *   are gone from the tab order. "Compare" shows the before and after in a
+ *   dialog.
+ * - links(): the records and reports the answer names, as small quiet
+ *   buttons that open them in the same tab.
+ * - picker(): the assistant's picture and name in the writing box; with two
+ *   assistants a caret, and a list (a listbox) that opens upward: each one's
+ *   picture, name and the time of its talk's newest line, a check on the
+ *   chosen one.
+ *
+ * The words come translated from the server (pg_assistant_panel_words()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+(function () {
+    "use strict";
+
+    var seq = 0;
+
+    function el(tag, className, text) {
+        var node = document.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+        if (text) {
+            node.textContent = text;
+        }
+
+        return node;
+    }
+
+    function icon(name) {
+        var node = el("i", "bi " + name);
+        node.setAttribute("aria-hidden", "true");
+
+        return node;
+    }
+
+    function button(className, text, iconName) {
+        var node = el("button", "pg-button pg-button-sm " + className);
+        node.type = "button";
+        if (iconName) {
+            node.appendChild(icon(iconName));
+        }
+        node.appendChild(document.createTextNode(text));
+
+        return node;
+    }
+
+    function count(words, one, many, n) {
+        return (n === 1) ? words[one] : String(words[many] || "").replace("{n}", n);
+    }
+
+    // The rows of a work list.
+    function stepRows(rows) {
+        var list = el("ul", "pg-assistant-steps");
+
+        rows.forEach(function (row) {
+            var item = el("li", row.ok ? "" : "is-refused");
+            item.appendChild(icon(row.ok ? "bi-check2" : "bi-x-lg"));
+            item.appendChild(el("span", "", row.text));
+            list.appendChild(item);
+        });
+
+        return list;
+    }
+
+    // A request's work list: open while it runs, folded under its answer.
+    function steps(rows, words, folded) {
+        if (!rows || !rows.length) {
+            return null;
+        }
+        if (!folded) {
+            return stepRows(rows);
+        }
+
+        var box = el("div", "pg-assistant-work");
+        var toggle = el("button", "pg-text-meta pg-assistant-work-fold");
+        var list = stepRows(rows);
+        var chevron = icon("bi-chevron-down");
+
+        seq += 1;
+        list.id = "pg_assistant_steps_" + seq;
+        list.hidden = true;
+        toggle.type = "button";
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-controls", list.id);
+        toggle.appendChild(icon("bi-list-check"));
+        toggle.appendChild(el("span", "", count(words, "steps_one", "steps", rows.length)));
+        toggle.appendChild(chevron);
+        toggle.addEventListener("click", function () {
+            list.hidden = !list.hidden;
+            toggle.setAttribute("aria-expanded", list.hidden ? "false" : "true");
+            chevron.className = "bi " + (list.hidden ? "bi-chevron-down" : "bi-chevron-up");
+        });
+        box.appendChild(toggle);
+        box.appendChild(list);
+
+        return box;
+    }
+
+    // The before and after of a change, in a dialog built once.
+    var compareDialog = null;
+
+    function compare(data, words) {
+        if (!window.pgUI) {
+            return;
+        }
+        if (!compareDialog) {
+            compareDialog = pgUI.dialog.build({
+                id: "pg_assistant_compare",
+                title: words.compare_title,
+                size: "lg",
+                footer: false,
+                closeLabel: words.close
+            });
+            document.body.appendChild(compareDialog.root);
+        }
+
+        var table = el("table", "table pg-assistant-compare");
+        var head = el("tr", "");
+        [words.field_name, words.before, words.after].forEach(function (text) {
+            var cell = el("th", "", text);
+            cell.scope = "col";
+            head.appendChild(cell);
+        });
+        var thead = el("thead", "");
+        thead.appendChild(head);
+        table.appendChild(thead);
+        var body = el("tbody", "");
+        data.compare.forEach(function (row) {
+            var line = el("tr", "");
+            var name = el("th", "", row.label);
+            name.scope = "row";
+            line.appendChild(name);
+            line.appendChild(el("td", row.from ? "" : "pg-text-meta", row.from || words.nothing));
+            line.appendChild(el("td", row.to ? "" : "pg-text-meta", row.to || words.nothing));
+            body.appendChild(line);
+        });
+        table.appendChild(body);
+
+        compareDialog.body.textContent = "";
+        var title = el("p", "pg-text-2", data.name || "");
+        if (data.name) {
+            compareDialog.body.appendChild(title);
+        }
+        compareDialog.body.appendChild(table);
+        pgUI.dialog.show(compareDialog.root);
+    }
+
+    // A proposal's card. decide(id, decision) answers with the card as it
+    // stands after, or rejects with the server's sentence.
+    function card(data, words, decide) {
+        var node = el("div", "pg-card-inner pg-assistant-card");
+        node.setAttribute("data-change", data.id);
+
+        var title = el("div", "pg-assistant-card-title");
+        title.appendChild(icon(data.icon || "bi-pencil-square"));
+        var what = el("span", "");
+        var kind = data.action ? data.action + " · " + data.kind : data.kind;
+        what.appendChild(document.createTextNode(kind + ((data.name || data.record_html) ? ": " : "")));
+        if (data.name) {
+            what.appendChild(el("strong", "", data.name));
+        } else if (data.record_html) {
+            var tag = el("span", "");
+            // The server's markup of the record's tag (ws_render_inline()).
+            tag.innerHTML = data.record_html;
+            what.appendChild(tag);
+        }
+        title.appendChild(what);
+        node.appendChild(title);
+
+        data.rows.forEach(function (row) {
+            var line = el("div", "pg-assistant-card-row");
+            line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
+            if (row.from && row.to) {
+                line.appendChild(el("s", "pg-text-meta", row.from));
+                line.appendChild(document.createTextNode(" → "));
+            }
+            if (row.html) {
+                var value = el("span", "");
+                // A list of records, as tags (ws_render_inline()).
+                value.innerHTML = row.html;
+                line.appendChild(value);
+            } else {
+                line.appendChild(document.createTextNode(row.to || row.from));
+            }
+            node.appendChild(line);
+        });
+
+        if (data.more) {
+            node.appendChild(el("div", "pg-text-meta pg-assistant-card-row", count(words, "more_one", "more", data.more)));
+        }
+        if (data.warning && data.status === "pending") {
+            node.appendChild(el("p", "pg-text-meta pg-assistant-card-warning", data.warning));
+        }
+
+        var trouble = el("p", "pg-text-meta pg-assistant-card-error");
+        trouble.setAttribute("role", "alert");
+        trouble.hidden = true;
+
+        function act(decision, buttons) {
+            buttons.forEach(function (one) {
+                one.disabled = true;
+            });
+            trouble.hidden = true;
+
+            decide(data.id, decision).then(function (after) {
+                var fresh = card(after || data, words, decide);
+                node.parentNode.replaceChild(fresh, node);
+                var focus = fresh.querySelector("button") || fresh;
+                if (focus === fresh) {
+                    fresh.tabIndex = -1;
+                }
+                focus.focus();
+            }, function (message) {
+                buttons.forEach(function (one) {
+                    one.disabled = false;
+                });
+                trouble.textContent = message || words.failed;
+                trouble.hidden = false;
+            });
+        }
+
+        if (data.status === "pending") {
+            var foot = el("div", "pg-assistant-card-foot");
+            var apply = data.can_apply ? button("pg-button-fill", words.apply) : null;
+            var look = (data.compare && data.compare.length) ? button("pg-button-quiet", words.compare) : null;
+            var dismiss = data.can_dismiss ? button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss) : null;
+            var deciding = [apply, dismiss].filter(Boolean);
+
+            // One order: the filled one first, the quiet one, the ghost at
+            // the right.
+            [apply, look, dismiss].forEach(function (one) {
+                if (one) {
+                    foot.appendChild(one);
+                }
+            });
+            if (apply) {
+                apply.addEventListener("click", function () {
+                    act("apply", deciding);
+                });
+            }
+            if (look) {
+                look.addEventListener("click", function () {
+                    compare(data, words);
+                });
+            }
+            if (dismiss) {
+                dismiss.addEventListener("click", function () {
+                    act("dismiss", deciding);
+                });
+            }
+
+            var why = data.no_right || data.elsewhere;
+            if (why) {
+                node.appendChild(el("p", "pg-text-meta", why));
+            }
+            if (foot.firstChild) {
+                node.appendChild(foot);
+            }
+        } else if (data.line) {
+            var done = el("p", "pg-text-meta pg-assistant-card-done");
+            done.appendChild(icon((data.status === "applied") ? "bi-check2" : ((data.status === "failed") ? "bi-exclamation-triangle" : "bi-dash-circle")));
+            done.appendChild(el("span", "", data.line));
+            if (data.can_undo) {
+                var undo = el("button", "pg-assistant-card-undo", words.undo);
+                undo.type = "button";
+                undo.addEventListener("click", function () {
+                    act("undo", [undo]);
+                });
+                done.appendChild(document.createTextNode(" · "));
+                done.appendChild(undo);
+            }
+            node.appendChild(done);
+        }
+
+        node.appendChild(trouble);
+
+        return node;
+    }
+
+    // The link buttons under an answer: the server's addresses only.
+    function links(items) {
+        if (!items || !items.length) {
+            return null;
+        }
+
+        var row = el("div", "pg-assistant-links");
+
+        items.forEach(function (item) {
+            var link = el("a", "pg-button pg-button-quiet pg-button-sm");
+            link.href = item.url;
+            link.appendChild(icon(item.icon || "bi-box-arrow-up-right"));
+            link.appendChild(document.createTextNode(item.text));
+            row.appendChild(link);
+        });
+
+        return row;
+    }
+
+    // What stands under an answer: its folded work list, its cards, its
+    // link buttons.
+    function under(item, words, decide) {
+        var out = document.createDocumentFragment();
+        var work = steps(item.steps, words, true);
+
+        if (work) {
+            out.appendChild(work);
+        }
+        (item.cards || []).forEach(function (one) {
+            out.appendChild(card(one, words, decide));
+        });
+
+        var row = links(item.links);
+
+        if (row) {
+            out.appendChild(row);
+        }
+
+        return out;
+    }
+
+    // The assistant's picture and name in the writing box; with more than
+    // one assistant it opens a listbox upward, and choosing another calls
+    // pick(key).
+    function picker(assistants, current, words, picture, pick) {
+        var wrap = el("span", "pg-assistant-who");
+        var face = picture(current, "pg-assistant-face");
+
+        if (assistants.length < 2) {
+            wrap.appendChild(face);
+            wrap.appendChild(el("span", "", current.name));
+            return wrap;
+        }
+
+        seq += 1;
+        var id = "pg_assistant_pick_" + seq;
+        var open = el("button", "pg-assistant-pick no-popover");
+        var list = el("ul", "pg-assistant-pick-list");
+        var active = 0;
+
+        open.type = "button";
+        open.setAttribute("aria-haspopup", "listbox");
+        open.setAttribute("aria-expanded", "false");
+        open.setAttribute("aria-controls", id);
+        open.title = words.pick;
+        open.appendChild(face);
+        open.appendChild(el("span", "", current.name));
+        open.appendChild(icon("bi-chevron-down"));
+        list.id = id;
+        list.hidden = true;
+        list.tabIndex = -1;
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", words.pick);
+
+        var options = assistants.map(function (one, index) {
+            var option = el("li", "pg-assistant-pick-option");
+            option.id = id + "_" + one.key;
+            option.setAttribute("role", "option");
+            option.setAttribute("aria-selected", (one.key === current.key) ? "true" : "false");
+            option.appendChild(picture(one, "pg-assistant-face"));
+            var text = el("span", "pg-assistant-pick-text");
+            text.appendChild(el("span", "", one.name));
+            if (one.last) {
+                text.appendChild(el("small", "pg-text-meta", String(words.last || "").replace("{t}", one.last)));
+            }
+            option.appendChild(text);
+            if (one.key === current.key) {
+                option.appendChild(icon("bi-check2"));
+                active = index;
+            }
+            option.addEventListener("click", function () {
+                choose(index);
+            });
+            list.appendChild(option);
+
+            return option;
+        });
+
+        function mark(index) {
+            active = (index + options.length) % options.length;
+            options.forEach(function (option, at) {
+                option.classList.toggle("is-active", at === active);
+            });
+            list.setAttribute("aria-activedescendant", options[active].id);
+        }
+
+        function show() {
+            list.hidden = false;
+            open.setAttribute("aria-expanded", "true");
+            mark(active);
+            list.focus();
+        }
+
+        function hide(back) {
+            list.hidden = true;
+            open.setAttribute("aria-expanded", "false");
+            if (back) {
+                open.focus();
+            }
+        }
+
+        function choose(index) {
+            var key = assistants[index].key;
+            hide(true);
+            if (key !== current.key) {
+                pick(key);
+            }
+        }
+
+        open.addEventListener("click", function () {
+            if (list.hidden) {
+                show();
+            } else {
+                hide(false);
+            }
+        });
+
+        open.addEventListener("keydown", function (event) {
+            if ((event.key === "ArrowUp") || (event.key === "ArrowDown")) {
+                event.preventDefault();
+                show();
+            }
+        });
+
+        list.addEventListener("keydown", function (event) {
+            var keys = {ArrowDown: 1, ArrowUp: -1};
+
+            if (keys[event.key]) {
+                event.preventDefault();
+                mark(active + keys[event.key]);
+            } else if (event.key === "Home") {
+                event.preventDefault();
+                mark(0);
+            } else if (event.key === "End") {
+                event.preventDefault();
+                mark(options.length - 1);
+            } else if ((event.key === "Enter") || (event.key === " ")) {
+                event.preventDefault();
+                choose(active);
+            } else if (event.key === "Escape") {
+                // Taken here, so the column does not shut with it.
+                event.preventDefault();
+                event.stopPropagation();
+                hide(true);
+            } else if (event.key === "Tab") {
+                hide(false);
+            }
+        });
+
+        list.addEventListener("focusout", function (event) {
+            if (!wrap.contains(event.relatedTarget)) {
+                hide(false);
+            }
+        });
+
+        wrap.appendChild(open);
+        wrap.appendChild(list);
+
+        return wrap;
+    }
+
+    window.pgAssistantCards = {steps: steps, card: card, links: links, under: under, picker: picker};
+})();

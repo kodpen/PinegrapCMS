@@ -171,11 +171,125 @@
             return value;
         }
 
+        // "Only for": one record of the kind the picked metric narrows to
+        // (data.narrow), found through the panel's search as "+ Pin" finds
+        // one; hidden while the metric counts everything.
+        function narrowField() {
+            var row = el("div", "pg-dash-goal-field pg-dash-goal-only");
+            var text = el("label", "form-label", L.only);
+            text.setAttribute("for", "pg_dash_goal_only");
+            var input = el("input", "form-control form-control-sm");
+            input.type = "search";
+            input.id = "pg_dash_goal_only";
+            input.autocomplete = "off";
+            var found = el("ul", "pg-dash-pin-found");
+            var chosen = el("div", "pg-dash-goal-only-chosen");
+            var chosenText = el("span", "pg-dash-item-text");
+            var every = button("pg-button pg-button-ghost pg-button-sm", L.every);
+            var said = status();
+            var value = {id: 0};
+            var timer = null;
+            var asked = 0;
+
+            chosen.appendChild(chosenText);
+            chosen.appendChild(every);
+            chosen.hidden = true;
+
+            function kind() {
+                return (data.narrow || {})[metric.value] || "";
+            }
+
+            function pick(id, name) {
+                value.id = id;
+                chosenText.textContent = name;
+                chosen.hidden = !id;
+                input.hidden = !!id;
+                found.textContent = "";
+                said.textContent = "";
+                if (!id) {
+                    input.value = "";
+                }
+            }
+
+            function redraw() {
+                var k = kind();
+                row.hidden = !k;
+                input.placeholder = (L.find || {})[k] || "";
+                pick(0, "");
+            }
+
+            every.addEventListener("click", function () {
+                pick(0, "");
+                input.focus();
+            });
+
+            input.addEventListener("input", function () {
+                window.clearTimeout(timer);
+                var query = input.value.trim();
+                found.textContent = "";
+                said.textContent = "";
+                if (query.length < 2) {
+                    return;
+                }
+                timer = window.setTimeout(function () {
+                    var mine = ++asked;
+                    var k = kind();
+                    $.ajax({
+                        contentType: "application/json",
+                        url: "api.php",
+                        data: JSON.stringify({action: "backend_search", search: query, offset: 0}),
+                        type: "POST",
+                        dataType: "json"
+                    }).done(function (answer) {
+                        if (mine !== asked) {
+                            return;
+                        }
+                        var results = ((answer && answer.results) || []).filter(function (result) {
+                            return result.type === k;
+                        });
+                        if (!results.length) {
+                            said.textContent = L.nothing;
+                            return;
+                        }
+                        results.slice(0, 8).forEach(function (result) {
+                            var item = el("li");
+                            var choice = button("pg-dash-pin-choice", "");
+                            choice.appendChild(el("span", "pg-dash-pin-choice-text", result.name));
+                            if (result.sub) {
+                                choice.appendChild(el("span", "pg-dash-pin-choice-note", result.sub));
+                            }
+                            choice.addEventListener("click", function () {
+                                pick(parseInt(result.id, 10) || 0, result.name);
+                            });
+                            item.appendChild(choice);
+                            found.appendChild(item);
+                        });
+                    }).fail(function () {
+                        if (mine === asked) {
+                            said.textContent = L.failed;
+                        }
+                    });
+                }, 250);
+            });
+
+            metric.addEventListener("change", redraw);
+
+            row.appendChild(text);
+            row.appendChild(input);
+            row.appendChild(chosen);
+            row.appendChild(found);
+            row.appendChild(said);
+            form.appendChild(row);
+            redraw();
+            return value;
+        }
+
         var name = field("name", L.name, el("input", "form-control form-control-sm"));
         name.type = "text";
         name.maxLength = 60;
         name.required = true;
         var metric = field("metric", L.metric, select(data.metrics));
+        var only = narrowField();
         var target = field("target", L.target, el("input", "form-control form-control-sm"));
         target.type = "number";
         target.min = "1";
@@ -186,9 +300,9 @@
         var span = segment(data.spans || {}, "month");
 
         var actions = el("div", "pg-dash-goal-actions");
-        var keep = el("button", "btn btn-solid theme-primary btn-sm", L.save);
+        var keep = el("button", "pg-button pg-button-fill pg-button-sm", L.save);
         keep.type = "submit";
-        var stop = button("btn btn-outline theme-secondary btn-sm", L.cancel);
+        var stop = button("pg-button pg-button-quiet pg-button-sm", L.cancel);
         actions.appendChild(keep);
         actions.appendChild(stop);
         form.appendChild(actions);
@@ -211,12 +325,16 @@
                 name.reportValidity();
                 return;
             }
-            var goals = list.concat([{
+            var goal = {
                 name: name.value.trim(),
                 metric: metric.value,
                 target: parseInt(target.value, 10) || 0,
                 span: span.key
-            }]);
+            };
+            if (only.id && (data.narrow || {})[metric.value]) {
+                goal.only = only.id;
+            }
+            var goals = list.concat([goal]);
             keep.disabled = true;
             save("goals", goals, function () {
                 pgDash.reload(entry);
@@ -359,6 +477,9 @@
         var main = el("div", "pg-dash-goal-main");
         main.appendChild(el("span", "pg-dash-goal-name", goal.name));
         main.appendChild(el("span", "pg-dash-goal-figure", goal.value + " " + goal.of));
+        if (goal.only) {
+            main.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.only));
+        }
         var tone = el("span", "pg-dash-item-note", goal.note);
         tone.setAttribute("data-tone", goal.tone);
         main.appendChild(tone);

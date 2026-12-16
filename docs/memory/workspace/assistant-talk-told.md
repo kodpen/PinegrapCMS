@@ -12,7 +12,7 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 
 ## What is the limit?
 - Tokens at four characters a token. Unset: a quarter of the window (Pinegrap AI 131,072 → 32,768; Claude 200,000 → 50,000).
-- Ceiling: the window less 40,000 for the brief, the tools and the answer (`ws_talk_limit_view()`); a site cap (AT11) lowers it. A higher value is cut to it, kept cut, and the answer says "The most allowed here is … tokens; set to that."
+- Ceiling: the window less 40,000 for the brief, the tools and the answer (`ws_talk_limit_view()`); `ws_talk_site_cap()` lowers it. A higher value is cut to it; the answer says "The most allowed here is … tokens; set to that."
 - Over the limit the oldest whole turn becomes a line until it fits; with all lines, the oldest lines go. No model summarises; nothing is deleted. A retried Pinegrap AI call gets half the limit.
 
 ## How is the rest read?

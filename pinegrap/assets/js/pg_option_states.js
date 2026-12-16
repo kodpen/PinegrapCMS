@@ -59,7 +59,9 @@
     var FAMILIES = [
         { sect: 'colors', props: ['color'] },
         { sect: 'colors', props: ['background-color'] },
-        { sect: 'colors', props: ['background-image'] },
+        // The Gradient row, or the background layers with their lists
+        // (bgWrite()): one row.
+        { sect: 'colors', props: ['background-image', 'background-size', 'background-position', 'background-repeat', 'background-attachment'] },
         { sect: 'colors', props: ['opacity'] },
         { sect: 'border', props: ['border', 'border-top', 'border-bottom', 'border-inline-start', 'border-inline-end',
             'border-style', 'border-top-style', 'border-bottom-style', 'border-inline-start-style', 'border-inline-end-style'] },
@@ -325,6 +327,28 @@
         return Object.keys(p).some(function (k) { return Object.prototype.hasOwnProperty.call(map, k); });
     }
 
+    // Several elements: each class's rule of the state (an element without
+    // a class reads nothing).
+    function readAll(text, classes, st) {
+        return (classes || []).map(function (cls) { return cls ? read(text, cls, st) : {}; });
+    }
+
+    // A row across several elements' maps: `held` when one of them sets
+    // it, `mixed` when they differ (or only some set it), `value` the one
+    // shared, `values` each element's ('' when unset).
+    function rowAll(maps, group) {
+        var keys = [], values = [];
+        (maps || []).forEach(function (m) {
+            var on = holds(m, group);
+            var v = on ? match(m, group) : '';
+            values.push(v);
+            keys.push((on ? '1' : '0') + v);
+        });
+        var held = keys.some(function (k) { return k.charAt(0) === '1'; });
+        var mixed = keys.some(function (k) { return k !== keys[0]; });
+        return { held: held, mixed: mixed, value: held && !mixed ? values[0] : '', values: values };
+    }
+
     function body(list) {
         return '\n' + list.map(function (d) { return '  ' + d[0] + ': ' + d[1] + ';'; }).join('\n') + '\n';
     }
@@ -391,6 +415,47 @@
             });
         });
         return out;
+    }
+
+    // ── Background layers ──
+    // Under a state the layers list (pg_bg_layers.js) reads and writes the
+    // state's rule instead of the element's style attribute. Every value
+    // carries !important: Normal's layers are inline and would win.
+    var BG_PROPS = ['background-image', 'background-size', 'background-position', 'background-repeat', 'background-attachment', 'background-blend-mode'];
+
+    // The Gradient row's own background image.
+    function bgRowImage() {
+        var d = decls('bg-gradient');
+        return d && d[0] ? d[0][1] : '';
+    }
+
+    // The state's layer properties as PGBgLayers.read() takes a style;
+    // empty while the state sets no background image of its own (the
+    // Gradient row's value is the row's).
+    function bgRead(text, cls, st) {
+        var map = read(text, cls, st), out = {};
+        BG_PROPS.forEach(function (p) {
+            if (Object.prototype.hasOwnProperty.call(map, p)) out[p] = map[p];
+        });
+        if (!out['background-image'] || out['background-image'] === bgRowImage()) return {};
+        return out;
+    }
+
+    // The text with the state's rule holding `vals` (PGBgLayers.write():
+    // '' takes a property out). The Gradient row's image and the
+    // Background blend row's lone value stay when the list takes nothing.
+    function bgWrite(text, cls, st, vals) {
+        text = String(text || '');
+        if (!U() || !CLASS_RE.test(cls) || !PSEUDO[st]) return text;
+        var old = read(text, cls, st);
+        vals = vals || {};
+        BG_PROPS.forEach(function (p) {
+            var v = String(vals[p] || '').trim();
+            if (!v && p === 'background-image' && old[p] === bgRowImage()) return;
+            if (!v && p === 'background-blend-mode' && String(old[p] || '').indexOf(',') === -1) return;
+            text = tfPut(text, cls, st, p, v ? v + ' !important' : '');
+        });
+        return text;
     }
 
     // ── Transition ──
@@ -1038,6 +1103,10 @@
         read: read,
         match: match,
         holds: holds,
+        readAll: readAll,
+        bgRead: bgRead,
+        bgWrite: bgWrite,
+        rowAll: rowAll,
         write: write,
         clear: clear,
         count: count,

@@ -893,7 +893,7 @@ function erp_account_form_check_formats($liveform, $country_code = '')
 
     $credit_limit = trim((string) $liveform->get_field_value('credit_limit'));
 
-    if (($credit_limit !== '') && ((preg_match('/^[0-9.,\s]+$/', $credit_limit) !== 1) || (erp_kurus($credit_limit) < 0))) {
+    if (($credit_limit !== '') && (!erp_credit_limit_text_valid($credit_limit) || (erp_kurus($credit_limit) < 0))) {
         $liveform->mark_error('credit_limit', lang('Enter the credit limit as an amount, or leave it empty for none.'));
     }
 

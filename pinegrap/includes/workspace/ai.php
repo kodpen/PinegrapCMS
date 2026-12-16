@@ -1857,6 +1857,10 @@ function ws_ai_step($row)
         $result = ws_ai_tool_run($row, $state, $name, $call['args']);
         $held = $held || ws_ai_holds_answer($name, $result);
 
+        // A request asked in a person's talk shows each call on its work
+        // list (assistant_talk_cards.php).
+        ws_talk_work_tool($row, $name, $call['args'], $result);
+
         // A call that waits for the person's browser gets its result when
         // the Studio answers (pg_design_ai_console_answer()).
         if (is_array($result) && isset($result['wait']) && function_exists('pg_design_ai_wait_start')) {
@@ -3872,7 +3876,10 @@ function ws_ai_system_prompt($row, $asker, $readable)
     $task = ((int) ($row['task_id'] ?? 0) > 0);
     $name = ws_person_name($asker['id']);
 
-    $lines = array_merge(ws_ai_briefing_head($asker, 'ai'), array(
+    // The moment is left out: it is the first message's, after the standing
+    // text, so the system text stays byte for byte the same from one request
+    // of a talk to the next and the provider can read it from its cache.
+    $lines = array_merge(ws_ai_briefing_head($asker, 'ai', '', false), array(
         '',
         'How to work:',
         $note
@@ -3974,34 +3981,79 @@ function ws_ai_request_language($text)
  * An agent of another service (an MCP agent, an outside application) is
  * told who asked by name only: the site's tags mean nothing to it.
  *
- * @param array  $asker ws_ai_viewer(), or for an agent array('name' => ...)
- * @param string $agent ai | claude | agent
- * @param string $name  the agent's name on this site (agent only)
+ * @param array  $asker  ws_ai_viewer(), or for an agent array('name' => ...)
+ * @param string $agent  ai | claude | agent
+ * @param string $name   the agent's name on this site (agent only)
+ * @param bool   $moment false leaves the "Now:" line out (ws_ai_moment_line()
+ *                       then goes after the standing text)
  * @return string[]
  */
-function ws_ai_briefing_head($asker, $agent, $name = '')
+function ws_ai_briefing_head($asker, $agent, $name = '', $moment = true)
 {
-    $today = date('Y-m-d') . ' (' . date('l') . '), ' . date('H:i') . ' ' . date_default_timezone_get();
-
     if ($agent === 'agent') {
-        return array(
+        $lines = array(
             'You are ' . $name . ', an agent asked from the Workspace of the Pinegrap site ' . HOSTNAME_SETTING . '.',
-            'Now: ' . $today . '.',
+            ws_ai_moment_line(),
             'The request comes from ' . (isset($asker['name']) ? (string) $asker['name'] : ws_person_name($asker['id'])) . '.',
+        );
+    } else {
+        $running = (($agent === 'ai') && function_exists('ws_model_running')) ? ws_model_running() : null;
+        $lines = array(
+            ($agent === 'claude')
+                ? 'You are Claude, the assistant people call with @Claude in the Workspace of the Pinegrap site ' . HOSTNAME_SETTING . '.'
+                : ($running
+                    ? 'You are ' . (string) $running['name'] . ', the assistant people call with @' . (string) $running['handle'] . ' in the Workspace of the Pinegrap site ' . HOSTNAME_SETTING . '.'
+                    : 'You are Pinegrap AI, the assistant people call with @ai in the Workspace of the Pinegrap site ' . HOSTNAME_SETTING . '.'),
+            ws_ai_moment_line(),
+            'The request comes from ' . ws_person_name($asker['id']) . ' <@user:' . (int) $asker['id'] . '>.',
         );
     }
 
-    $running = (($agent === 'ai') && function_exists('ws_model_running')) ? ws_model_running() : null;
+    if (!$moment) {
+        unset($lines[1]);
+    }
 
-    return array(
-        ($agent === 'claude')
-            ? 'You are Claude, the assistant people call with @Claude in the Workspace of the Pinegrap site ' . HOSTNAME_SETTING . '.'
-            : ($running
-                ? 'You are ' . (string) $running['name'] . ', the assistant people call with @' . (string) $running['handle'] . ' in the Workspace of the Pinegrap site ' . HOSTNAME_SETTING . '.'
-                : 'You are Pinegrap AI, the assistant people call with @ai in the Workspace of the Pinegrap site ' . HOSTNAME_SETTING . '.'),
-        'Now: ' . $today . '.',
-        'The request comes from ' . ws_person_name($asker['id']) . ' <@user:' . (int) $asker['id'] . '>.',
-    );
+    return array_values($lines);
+}
+
+/**
+ * The line that tells an assistant the moment: date, weekday, time and
+ * the site's time zone.
+ *
+ * @param int|null $now a Unix time, null for now
+ * @return string
+ */
+function ws_ai_moment_line($now = null)
+{
+    $now = ($now === null) ? time() : (int) $now;
+
+    return 'Now: ' . date('Y-m-d', $now) . ' (' . date('l', $now) . '), ' . date('H:i', $now) . ' ' . date_default_timezone_get() . '.';
+}
+
+/**
+ * The first message of a request, put together in the order that keeps its
+ * start the same from one request of a talk or a channel to the next: what
+ * stands (the discussion's message, the people of the workspace, the
+ * channel's memory), then what grows at its end (the talk so far or the
+ * channel's latest messages), then what changes with every request (who is
+ * present now, the moment, where it was asked, the request and what goes
+ * with it). A provider caches only an unchanged start. Pure.
+ *
+ * @param array $sections standing, told, changing, request (each string[];
+ *                        a missing one is empty)
+ * @return string[]
+ */
+function ws_ai_briefing_order($sections)
+{
+    $parts = array();
+
+    foreach (array('standing', 'told', 'changing', 'request') as $key) {
+        foreach (array_values((array) ($sections[$key] ?? array())) as $line) {
+            $parts[] = (string) $line;
+        }
+    }
+
+    return $parts;
 }
 
 /**
@@ -4091,6 +4143,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
     $more = $claude ? 'GET /workspace/channels/{id}/context?limit=<n> reads them; ask for only as many messages as the request needs' : 'read_channel reads them';
     $message = null;
     $parts = array();
+    // Set where the moment is one of the parts, after the standing text.
+    $moment_told = false;
 
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'parts' => array(), 'request' => '', 'message' => null, 'text' => '');
@@ -4129,6 +4183,9 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = '';
         $request_text = ws_ai_text($asker, (string) $row['note_text'], null, 2000);
 
+        $parts[] = ws_ai_moment_line();
+        $parts[] = '';
+        $moment_told = true;
         $parts[] = 'The line of the note that asks you:';
         $parts[] = pg_ai_data_block('request', $request_text);
     } elseif ((int) ($row['task_id'] ?? 0) > 0) {
@@ -4188,6 +4245,9 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
         $request_text = ws_ai_text($asker, (string) $row['note_text'], null, 2000);
 
+        $parts[] = ws_ai_moment_line();
+        $parts[] = '';
+        $moment_told = true;
         $parts[] = 'The instruction of ' . ws_person_name($asker['id']) . ':';
         $parts[] = ($request_text !== '') ? pg_ai_data_block('request', $request_text) : '(none: work on the task as its title, description and notes say)';
 
@@ -4207,7 +4267,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             return $fail(lang('Claude may not be asked in this channel.'));
         }
 
-        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel));
+        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel), ws_ai_moment_line());
+        $moment_told = true;
         // The instruction is English; the summary is in the site's language.
         $request_text = '';
     } else {
@@ -4232,20 +4293,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         // tried again with less.
         $tries = (int) ($row['ai_attempts'] ?? 0);
 
-        // A talk with an assistant is told as its own conversation
-        // (assistant_talk_told.php): the person's turns, never a channel's.
-        if (ws_channel_is_assistant_talk($channel)) {
-            $parts = array_merge($parts, ws_talk_told_parts($asker, $channel, $row, $claude));
-        } else {
-            $parts[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more));
-            $parts[] = '';
-
-            // The asker's own talk is named, never told, and only after they
-            // chose "Remember" here (assistant_talk_channel.php).
-            if (function_exists('ws_talk_channel_told_parts')) {
-                $parts = array_merge($parts, ws_talk_channel_told_parts($asker, $row, $claude));
-            }
-        }
+        // The parts in the order of ws_ai_briefing_order(): what stands,
+        // what grows at its end, what changes with every request.
+        $standing = array();
+        $told = array();
+        $changing = array();
+        $asked = array();
 
         // A discussion (threads.php) talks over one message of a channel:
         // that message, and where it was written.
@@ -4254,38 +4307,58 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parent = $thread ? ws_thread_parent_channel($channel) : null;
 
         if ($about && $parent && ((int) $about['deleted_at'] === 0)) {
-            $parts[] = 'This is a discussion about message ' . (int) $about['id'] . ' of the channel #' . $parent['name'] . ':';
-            $parts[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_ai_heard_text($asker, $about, 2000));
-            $parts[] = 'Decisions marked and tasks opened here go into #' . $parent['name'] . ' as well.';
+            $standing[] = 'This is a discussion about message ' . (int) $about['id'] . ' of the channel #' . $parent['name'] . ':';
+            $standing[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_ai_heard_text($asker, $about, 2000));
+            $standing[] = 'Decisions marked and tasks opened here go into #' . $parent['name'] . ' as well.';
 
             // A discussion that follows the assistant asks it without its
             // name (ws_thread_follow_ask()).
             if (function_exists('ws_thread_follow_agent') && (ws_thread_follow_agent($channel['id']) === ($claude ? 'claude' : 'ai'))) {
-                $parts[] = ws_ai_followed_sentence();
+                $standing[] = ws_ai_followed_sentence();
             }
 
-            $parts[] = '';
+            $standing[] = '';
         }
-        $parts[] = 'People in the workspace:';
-        $parts[] = pg_ai_data_block('people', ws_ai_team_text());
-        $parts[] = '';
-        $parts = array_merge($parts, ws_ai_briefing_people_parts($asker, ws_tokens((string) $message['body'])));
+
+        $standing[] = 'People in the workspace:';
+        $standing[] = pg_ai_data_block('people', ws_ai_team_text());
+        $standing[] = '';
 
         // The channel's memory as an index (an agent reads the entries it
         // needs through the API) and its decision lines.
         if ($claude) {
-            $parts = array_merge($parts, ws_ai_memory_parts($asker, $channel));
+            $standing = array_merge($standing, ws_ai_memory_parts($asker, $channel));
         }
+
+        // A talk with an assistant is told as its own conversation
+        // (assistant_talk_told.php): the person's turns, never a channel's.
+        if (ws_channel_is_assistant_talk($channel)) {
+            $told = ws_talk_told_parts($asker, $channel, $row, $claude);
+        } else {
+            $told[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more));
+            $told[] = '';
+
+            // The asker's own talk is named, never told, and only after they
+            // chose "Remember" here (assistant_talk_channel.php).
+            if (function_exists('ws_talk_channel_told_parts')) {
+                $told = array_merge($told, ws_talk_channel_told_parts($asker, $row, $claude));
+            }
+        }
+
+        $changing = ws_ai_briefing_people_parts($asker, ws_tokens((string) $message['body']));
+        $changing[] = ws_ai_moment_line();
+        $changing[] = '';
+        $moment_told = true;
 
         // Written as a reply (to one of the assistant's answers, say): the
         // message it answers.
         $parent = ((int) $message['parent_id'] > 0) ? ws_message($message['parent_id']) : null;
 
         if ($parent && ((int) $parent['deleted_at'] === 0)) {
-            $parts[] = 'The request answers message ' . (int) $parent['id'] . ':';
-            $parts[] = pg_ai_data_block('message', ws_ai_author($parent) . ': ' . ws_ai_heard_text($asker, $parent, 2000));
-            $parts[] = 'Carry the conversation on from there.';
-            $parts[] = '';
+            $asked[] = 'The request answers message ' . (int) $parent['id'] . ':';
+            $asked[] = pg_ai_data_block('message', ws_ai_author($parent) . ': ' . ws_ai_heard_text($asker, $parent, 2000));
+            $asked[] = 'Carry the conversation on from there.';
+            $asked[] = '';
         }
 
         $request_text = ws_ai_heard_text($asker, $message, 4000);
@@ -4296,24 +4369,24 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         // it, so it answers what was said (voice.php).
         $heard_line = (($unheard === '') && function_exists('ws_voice_request_heard_line')) ? ws_voice_request_heard_line($message) : '';
 
-        $parts[] = 'The request (message ' . (int) $message['id'] . '):';
-        $parts[] = pg_ai_data_block('request', $request_text);
+        $asked[] = 'The request (message ' . (int) $message['id'] . '):';
+        $asked[] = pg_ai_data_block('request', $request_text);
 
         if ($unheard !== '') {
-            $parts[] = ws_voice_unheard_line($unheard);
+            $asked[] = ws_voice_unheard_line($unheard);
         } elseif ($heard_line !== '') {
-            $parts[] = $heard_line;
+            $asked[] = $heard_line;
         }
 
         // The files it carries, every file sent with it (ws_file_groups.php).
-        $parts = array_merge($parts, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message))));
+        $asked = array_merge($asked, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message))));
 
         // Tagged outside a message (a shared note, a table cell, a task).
         $item = function_exists('ws_item_of') ? ws_item_of($row) : null;
 
         if ($item) {
-            $parts[] = '';
-            $parts = array_merge($parts, ws_item_brief_lines($item));
+            $asked[] = '';
+            $asked = array_merge($asked, ws_item_brief_lines($item));
         }
 
         // Asked to approve (approval_agents.php): the site's own run answers
@@ -4321,20 +4394,22 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $approval = function_exists('ws_approval_agent_request_of') ? ws_approval_agent_request_of($row) : null;
 
         if ($approval) {
-            $parts[] = '';
-            $parts = array_merge($parts, ws_approval_agent_brief_lines($approval, $agent === 'ai'));
+            $asked[] = '';
+            $asked = array_merge($asked, ws_approval_agent_brief_lines($approval, $agent === 'ai'));
         }
 
         // A person answered the question this assistant asked (agent_question.php).
         $answered = function_exists('ws_agent_question_request_of') ? ws_agent_question_request_of($row) : null;
 
         if ($answered) {
-            $parts[] = '';
-            $parts = array_merge($parts, ws_agent_question_brief_lines($answered));
+            $asked[] = '';
+            $asked = array_merge($asked, ws_agent_question_brief_lines($answered));
         }
+
+        $parts = ws_ai_briefing_order(array('standing' => $standing, 'told' => $told, 'changing' => $changing, 'request' => $asked));
     }
 
-    $text = array_merge(ws_ai_briefing_head($asker, $agent), array(''), $parts);
+    $text = array_merge(ws_ai_briefing_head($asker, $agent, '', !$moment_told), array(''), $parts);
 
     return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text)));
 }

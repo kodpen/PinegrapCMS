@@ -45,7 +45,7 @@ function pg_test_design_file_quick_fields()
 
 function pg_test_design_file_quick_cells(array $over = array())
 {
-	return pg_design_file_list_cells(pg_test_design_file_quick_row($over), pg_test_design_file_quick_fields(), false, '/pinegrap/view_design_files.php');
+	return pg_design_file_list_cells(pg_test_design_file_quick_row($over), pg_test_design_file_quick_fields(), false);
 }
 
 // Every value the design file screen changes and the list shows is an
@@ -83,7 +83,7 @@ function test_design_file_quick_cells()
 
 	pg_assert_same('site.css', $cells['name']['attributes']['data-pg-edit-value'], 'the name opens as stored');
 	pg_assert_same('3', $cells['folder']['attributes']['data-pg-edit-value'], 'the folder opens as its id');
-	pg_assert_contains('edit_design_file.php?id=21&amp;send_to=%2Fpinegrap%2Fview_design_files.php', $cells['name']['html'], 'the name links to the screen and back');
+	pg_assert_contains('<a href="view_folders.php?file=21&amp;window=1"', $cells['name']['html'], 'the name opens the File Manager\'s file window');
 	pg_assert_same('css', $cells['type']['html'], 'the type is the extension');
 	pg_assert_contains('download="site.css"', $cells['actions']['html'], 'the download names the file');
 	pg_assert_false($built['image'], 'a CSS file is no image');
@@ -162,10 +162,6 @@ function test_design_file_list_screen_uses_the_shared_code()
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/design_file_list_edit.php');
 	pg_assert_contains('pg_design_file_form_refusal(', $list, 'the screen\'s name check');
 	pg_assert_contains('pg_design_file_form_save(', $list, 'the screen\'s save');
-
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_design_file.php');
-	pg_assert_contains('pg_design_file_form_refusal($name_posted, $stored_name, $id)', $screen, 'the screen checks with the shared code');
-	pg_assert_contains("pg_design_file_form_save(\$id, \$stored_name, \$name, \$_POST, (int) \$user['id'])", $screen, 'and saves with it');
 }
 
 // A name stored before today's file name rules ("theme__dark.css",
@@ -189,9 +185,6 @@ function test_design_file_form_name_keeps_an_unchanged_stored_name()
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/design_file_list_edit.php');
 	pg_assert_contains("pg_design_file_form_name(\$post['name'], \$stored_name)", $list, 'the quick edit saves under the kept name');
-
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_design_file.php');
-	pg_assert_contains('$name = pg_design_file_form_name($name_posted, $stored_name);', $screen, 'the screen saves under the kept name');
 }
 
 // A cell left with the value it opened with writes nothing: no new Last

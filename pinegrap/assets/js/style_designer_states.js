@@ -3,14 +3,16 @@
  *
  * Visual Page Editor - the states part: the Options panel under the state
  * chosen in the Style tab's "State" row (Hover, Focus, Pressed). Color and
- * background, Border and corner and Shadow and effect show and write the
- * state's rule on the element's custom style class in User Styles
- * (window.PGOptionStates); Text, Spacing and Size and display stay closed
+ * background (its background layers too, for one element), Border and
+ * corner and Shadow and effect show and write the state's rule on the
+ * element's custom style class in User Styles (window.PGOptionStates); Text, Spacing and Size and display stay closed
  * and dimmed, the same in every state; Transition stays open, one value
  * for every state; Transform and the effects show the state's own
  * values. The canvas shows the state on the selected element, and while
  * a Transform row is used the place the element keeps. On Normal it rings
- * the section heads a state changes.
+ * the section heads a state changes. With several elements selected a
+ * row reads each element's own class: one value when they agree,
+ * "— Multiple —" when they differ; a change is written to each.
  * Not needed to open a page: the core runs this file the first time a
  * state is chosen or an element holding a state's rule is shown
  * (_sdPartLoad(), pg_designer_parts()) and hands it the panel through a
@@ -42,6 +44,16 @@ StyleDesigner.definePart('states', function (K) {
     function names(list) {
         if (list.length < 2) return list[0] || '';
         return _sdT('{var:1} and {var:2}', [list.slice(0, -1).join(', '), list[list.length - 1]]);
+    }
+
+    // Whether the host is the panel of several elements.
+    function many(host) {
+        return !!(host.nodes && host.nodes.length > 1);
+    }
+
+    // The custom style classes the host's elements hold ('' dropped).
+    function classes(host) {
+        return many(host) ? host.clsList().filter(Boolean) : [host.cls()].filter(Boolean);
     }
 
     function hintSeen() {
@@ -139,9 +151,17 @@ StyleDesigner.definePart('states', function (K) {
     // Normal: a ring on the head of each section a state changes, its tip
     // naming the states.
     function rings(host) {
-        var cls = host.cls();
-        if (!cls) return;
-        var by = S.sections(host.text(), cls);
+        var list = classes(host);
+        if (!list.length) return;
+        var text = host.text();
+        var by = {};
+        list.forEach(function (cls) {
+            var one = S.sections(text, cls);
+            Object.keys(one).forEach(function (key) {
+                by[key] = by[key] || [];
+                one[key].forEach(function (st) { if (by[key].indexOf(st) === -1) by[key].push(st); });
+            });
+        });
         Object.keys(by).forEach(function (key) {
             if (!by[key].length) return;
             var card = host.panel.querySelector('[data-sd-otab="style"] [data-sd-key="' + key + '"]');
@@ -156,8 +176,13 @@ StyleDesigner.definePart('states', function (K) {
     // The panel under the chosen state.
     function underState(host) {
         var pane = host.panel.querySelector('[data-sd-otab="style"]');
-        var cls = host.cls();
+        var several = many(host);
+        var clsList = several ? host.clsList() : [];
+        var maps = several ? S.readAll(host.text(), clsList, host.state) : null;
+        var cls = several ? '' : host.cls();
         var map = cls ? S.read(host.text(), cls, host.state) : {};
+        // Several elements: the line counts the rows any of them sets.
+        if (several) maps.forEach(function (m) { Object.keys(m).forEach(function (p) { map[p] = m[p]; }); });
         if (!pane) return;
         host.panel.classList.add('sd-state-on');
         // Transform and the effects: the state's own values, Normal's in
@@ -171,6 +196,7 @@ StyleDesigner.definePart('states', function (K) {
             tfBox = pane.querySelector('[data-sd-tf-box]');
             if (tfBox) host.tfMark(tfBox);
         }
+        var layerImg = cls ? S.bgRead(host.text(), cls, host.state)['background-image'] : '';
         var row = pane.querySelector('[data-sd-state-row]');
         if (row) row.insertAdjacentHTML('afterend', lineHtml(host, S.count(map)));
         pane.querySelectorAll('[data-sd-key]').forEach(function (card) {
@@ -181,14 +207,20 @@ StyleDesigner.definePart('states', function (K) {
             // The corners as five rows (the corner box writes classes).
             var rd = card.querySelector('.sd-rd-rows');
             if (rd) rd.hidden = false;
-            // The background layers are the same in every state.
+            // The background layers: the state's own for one element (the
+            // part 'bglayers' reads the state's rule); the same in every
+            // state for several.
             card.querySelectorAll('[data-sd-bgl-box]').forEach(function (box) {
+                if (!several) {
+                    if (layerImg) set++;
+                    return;
+                }
                 dimRow(box);
                 var note = box.querySelector('.sd-bgl-same');
                 if (note) note.hidden = false;
             });
             card.querySelectorAll('.sd-prop-row').forEach(function (r) {
-                if (r.closest('.sd-state-off')) return;
+                if (r.closest('.sd-state-off') || r.closest('[data-sd-bgl-box]')) return;
                 // Transition is one value for every state: open, its changed
                 // dot on Normal only (the sub-head's mark says so, CSS).
                 if (r.closest('[data-sd-trans-box]')) { unmark(r); return; }
@@ -201,7 +233,23 @@ StyleDesigner.definePart('states', function (K) {
                 if (!writable(c)) { dimRow(r); return; }
                 var lbl = r.querySelector('.sd-prop-label');
                 unmark(r);
-                if (S.holds(map, c.group)) {
+                if (several) {
+                    var all = S.rowAll(maps, c.group);
+                    if (!all.held) { r.classList.add('sd-state-normal'); return; }
+                    if (all.mixed) host.mixed(c.el, all.values, r);
+                    else {
+                        if (c.el.type === 'checkbox') c.el.checked = all.value !== '';
+                        else c.el.value = all.value;
+                        if (c.el.classList.contains('sd-cp-select')) cpSync(c.el);
+                    }
+                    if (lbl) { lbl.classList.add('sd-prop-modified'); lbl.dataset.resetKind = 'state'; }
+                    set++;
+                    return;
+                }
+                // The state's own background layers hold the image the
+                // Gradient row would read: the row is not set by them.
+                var byLayers = layerImg && c.group.indexOf('bg-gradient') !== -1;
+                if (S.holds(map, c.group) && !byLayers) {
                     var v = S.match(map, c.group);
                     if (c.el.type === 'checkbox') c.el.checked = v !== '';
                     else c.el.value = v;
@@ -223,32 +271,36 @@ StyleDesigner.definePart('states', function (K) {
             b.title = _sdT('Reset to Normal');
             b.setAttribute('aria-label', _sdT('Reset {var} to Normal', name));
         });
-        view(host, map);
+        view(host, several ? host.nodes.map(function (n, i) { return { id: n._id, cls: clsList[i], map: maps[i] }; })
+            : [{ id: host.node._id, cls: cls, map: map }]);
     }
 
-    // The canvas: the selected element drawn in the state, its toolbar
-    // naming it. Canvas only; nothing of it is saved.
-    function view(host, map) {
+    // The canvas: each selected element drawn in the state with its own
+    // values, its toolbar naming it. Canvas only; nothing of it is saved.
+    // `list`: [{ id, cls, map }].
+    function view(host, list) {
         var doc = host.canvasDoc;
         if (!doc || !doc.head) return;
         var el = doc.getElementById(VIEW_ID);
-        var id = String(host.node._id || '').replace(/["\\]/g, '');
-        var cls = host.cls();
         if (!el) {
             el = doc.createElement('style');
             el.id = VIEW_ID;
             doc.head.appendChild(el);
         }
-        var sel = '[data-sd-id="' + id + '"]';
+        var name = String(host.name(host.state)).replace(/["\\\n]/g, '');
         var css = '';
-        var decl = Object.keys(map).map(function (p) { return p + ': ' + map[p] + ' !important;'; }).join(' ');
-        // A line's width and colour fallbacks first, as on the site, so
-        // the state's own Width and Color win over them.
-        if (cls && S.lineIn(map)) css += S.fillCss([sel + ' > .' + cls, '.' + cls + sel]);
-        if (cls && decl) css += sel + ' > .' + cls + ', .' + cls + sel + ' { ' + decl + ' }\n';
-        css += sel + '.sd-selected > .sd-tb::before { content: "' + String(host.name(host.state)).replace(/["\\\n]/g, '') + '";' +
-            ' display: flex; align-items: center; padding: 0 6px; height: 18px; font-size: 9px; font-weight: 700;' +
-            ' text-transform: uppercase; letter-spacing: .04em; color: #fff; background: rgba(0,0,0,.25); }\n';
+        list.forEach(function (t) {
+            var sel = '[data-sd-id="' + String(t.id || '').replace(/["\\]/g, '') + '"]';
+            var cls = t.cls, map = t.map || {};
+            var decl = Object.keys(map).map(function (p) { return p + ': ' + map[p] + ' !important;'; }).join(' ');
+            // A line's width and colour fallbacks first, as on the site, so
+            // the state's own Width and Color win over them.
+            if (cls && S.lineIn(map)) css += S.fillCss([sel + ' > .' + cls, '.' + cls + sel]);
+            if (cls && decl) css += sel + ' > .' + cls + ', .' + cls + sel + ' { ' + decl + ' }\n';
+            css += sel + '.sd-selected > .sd-tb::before { content: "' + name + '";' +
+                ' display: flex; align-items: center; padding: 0 6px; height: 18px; font-size: 9px; font-weight: 700;' +
+                ' text-transform: uppercase; letter-spacing: .04em; color: #fff; background: rgba(0,0,0,.25); }\n';
+        });
         el.textContent = css;
     }
 

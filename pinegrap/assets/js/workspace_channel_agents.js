@@ -41,9 +41,11 @@
      * @param {HTMLElement} holder
      * @param {object}      channel the channel as the screen holds it (id)
      * @param {object}      [options] reveal: scroll to the section once drawn
-     *                      (Manage in Channel info); discussion: drawn in a
-     *                      discussion's people panel, worded for it and left
-     *                      out for whoever may not change its agents;
+     *                      (Manage in Channel info, Manage in a
+     *                      discussion's people drawer); discussion: drawn in
+     *                      a discussion's Edit discussion drawer, worded for
+     *                      it and left out for whoever may not change its
+     *                      agents;
      *                      changed(channel): the channel read again after an
      *                      add or a removal
      */
@@ -507,7 +509,7 @@
             h.clear(root);
 
             // In a discussion whoever may not change its agents sees none of
-            // this: the agents are listed above it.
+            // this: its people drawer lists them.
             if (!state || !state.ready || (!state.agents.length && !state.addable.length) || (discussion && !state.can_edit)) {
                 root.classList.add('d-none');
                 return;
@@ -515,10 +517,9 @@
 
             root.classList.remove('d-none');
             // The drawer's other parts are titled with field labels
-            // (.pg-field-label); the section's title matches them.
-            // In a discussion's people panel it is titled as the panel's other
-            // sections are.
-            var title = root.appendChild(discussion ? el('h3', 'ws-panel-kicker mt-5', t('cha_title')) : el('div', 'pg-field-label', t('cha_title')));
+            // (.pg-field-label), in Channel settings as in Edit discussion;
+            // the section's title matches them.
+            var title = root.appendChild(el('div', 'pg-field-label', t('cha_title')));
             root.appendChild(el('div', 'pg-field-help ws-cha-intro', t('cha_help')));
 
             if (!state.agents.length) {

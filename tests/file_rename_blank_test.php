@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the blank-name refusal of the file renames: Edit File, Edit
- * Design File and the File Manager's file window refuse a name that is empty
+ * Tests for the blank-name refusal of the file renames: the design files
+ * list's quick edit and the File Manager's file window refuse a name that is empty
  * or only spaces before prepare_file_name() turns it into 'file'.
  *
  * @author      Erdal Güral (Kodpen)
@@ -31,31 +31,10 @@ function test_prepare_file_name_keeps_its_default_for_a_blank_name()
 	pg_assert_same('file', prepare_file_name(''), 'an empty name becomes file');
 }
 
-function test_edit_file_refuses_a_blank_name_after_delete()
+// The design files list's quick edit renames through the shared check, which
+// refuses a blank name before prepare_file_name() and the availability check.
+function test_design_file_rename_refuses_a_blank_name()
 {
-	$source = file_rename_blank_source('edit_file.php');
-	$check = "if (trim((string) \$_POST['name']) === '') {\n        output_error(lang('Please enter a name.') . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.');\n    }";
-
-	$delete = strpos($source, "    // DELETE\n    if (!empty(\$_POST['delete'])) {");
-	$blank = strpos($source, $check);
-	$rename = strpos($source, 'check_name_availability(');
-
-	pg_assert_true($delete !== false, 'the delete branch exists');
-	pg_assert_true($blank !== false, 'a blank name is refused');
-	pg_assert_true(($blank > $delete) && ($blank < $rename), 'the refusal sits after Delete and before the rename');
-}
-
-function test_edit_design_file_refuses_a_blank_name_in_the_save_branch()
-{
-	$source = file_rename_blank_source('edit_design_file.php');
-	$else = strpos($source, "        \$notice = lang('The design file was deleted successfully.');\n    }\n    else\n    {");
-	$refusal = strpos($source, 'pg_design_file_form_refusal($name_posted, $stored_name, $id)');
-
-	pg_assert_true($else !== false, 'the save branch follows the delete branch');
-	pg_assert_true(($refusal !== false) && ($refusal > $else), 'the save branch checks the name, Delete does not');
-
-	// The shared check refuses a blank name before prepare_file_name() and
-	// the availability check.
 	$form = file_rename_blank_source('includes/forms/design_file_form.php');
 	$blank = strpos($form, "if (\$name_posted === '') {\n        return lang('Please enter a name.');\n    }");
 	$prepare = strpos($form, '$name = pg_design_file_form_name($name_posted, $stored_name);');

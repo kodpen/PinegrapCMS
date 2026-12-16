@@ -229,6 +229,36 @@ function ws_wtable_query_from_get($get)
 }
 
 /**
+ * The engine's query from the screen's as typed: each condition's value
+ * read the screen's way (ws_wtable_query_screen_value()) when its column is
+ * the table's, as typed otherwise, so the check names it. Pure but for
+ * lang().
+ *
+ * @param array  $columns     column id => column
+ * @param array  $screen      ws_wtable_query_from_get()
+ * @param array  $people      user id => brief (name)
+ * @param string $date_format DATE_FORMAT: month_day or day_month
+ * @return array ws_wtable_query()
+ */
+function ws_wtable_query_from_screen($columns, $screen, $people = array(), $date_format = '')
+{
+    $where = array();
+
+    foreach ((array) ($screen['typed'] ?? array()) as $line) {
+        $column = $columns[(string) $line['column']] ?? null;
+        $where[] = array('column' => $line['column'], 'op' => $line['op'],
+            'value' => is_array($column) ? ws_wtable_query_screen_value($column, $line['value'], $people, $date_format) : $line['value']);
+    }
+
+    return array(
+        'where' => $where,
+        'join'  => (string) ($screen['join'] ?? 'all'),
+        'sort'  => (int) ($screen['sort'] ?? 0),
+        'dir'   => (string) ($screen['dir'] ?? 'asc'),
+    );
+}
+
+/**
  * A value typed into the bar as a condition compares it: a figure and money
  * the site's way (money to minor units, rounded), a date as ISO or in the
  * site's order, a status by its label or key, a checkbox by yes or no, a
@@ -380,11 +410,19 @@ function ws_wtable_query_total_text($column, $value)
  * @param bool   $totals_all the totals are over every row kept
  * @param array  $row_choices column id => ws_wtable_link_choices(), the rows
  *                            a row link column is compared with
+ * @param array  $keep      name => value the view's address keeps beside the
+ *                          query (the calendar's view, column and month)
  * @return string HTML
  */
-function ws_wtable_screen_query_bar($self_url, $table_id, $columns, $screen, $team, $totals_all, $row_choices = array())
+function ws_wtable_screen_query_bar($self_url, $table_id, $columns, $screen, $team, $totals_all, $row_choices = array(), $keep = array())
 {
-    $table_url = $self_url . '?id=' . (int) $table_id;
+    $table_url = $self_url . '?id=' . (int) $table_id . (empty($keep) ? '' : '&' . http_build_query($keep));
+    $kept_fields = '';
+
+    foreach ((array) $keep as $key => $value) {
+        $kept_fields .= '<input type="hidden" name="' . h((string) $key) . '" value="' . h((string) $value) . '">';
+    }
+
     $typed = array_values((array) $screen['typed']);
     $screen['typed'] = $typed;
     $lines = $typed;
@@ -504,7 +542,7 @@ function ws_wtable_screen_query_bar($self_url, $table_id, $columns, $screen, $te
     // join, the order; Clear at the left of the foot, Close and Apply at the
     // right. A refused query is told under the bar, not here.
     return '<form method="get" action="' . h($self_url) . '#ws-wt-rows" class="ws-wt-query" id="ws-wt-query" role="search" aria-label="' . h(lang('Filter and sort rows')) . '">
-        <input type="hidden" name="id" value="' . (int) $table_id . '">' . ($totals_all ? '<input type="hidden" name="totals" value="all">' : '') . '
+        <input type="hidden" name="id" value="' . (int) $table_id . '">' . $kept_fields . ($totals_all ? '<input type="hidden" name="totals" value="all">' : '') . '
         <div class="ws-bar-box-body">
             <span class="pg-field-label mb-0">' . h(lang('Which rows')) . '</span>
             ' . $out . '

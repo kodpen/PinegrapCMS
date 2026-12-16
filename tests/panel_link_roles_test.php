@@ -6,8 +6,7 @@
  * reads: report Edit and Add Filter are buttons that keep focus visible,
  * Unlock Sign-in submits its form, Create an User is a real link, the
  * Optimize, Shipment Tracking and order view Print buttons carry their
- * action's name, the edit-file previews add no unnamed tab stop, and Download
- * keeps the file's own name.
+ * action's name.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -86,16 +85,3 @@ function test_order_view_print_buttons_are_named()
 	pg_assert_true(strpos($source, 'aria-label="\' . h(lang(\'Print Order\')) . \'"') !== false, 'print order button named');
 }
 
-// The preview link repeats Open in New Tab, so it stays out of keyboard and
-// screen-reader reach; Download saves under the file's own name.
-function test_edit_file_previews_and_download_names()
-{
-	foreach (array('edit_file.php', 'edit_design_file.php') as $file) {
-		$source = panel_link_roles_source($file);
-
-		pg_assert_false(strpos($source, 'download="image"') !== false, $file . ': every file downloaded as image');
-		pg_assert_true(strpos($source, 'download="\' . h($file_name) . \'"') !== false, $file . ': download keeps the file name');
-		pg_assert_true(strpos($source, '" target="_blank" tabindex="-1" aria-hidden="true"') !== false, $file . ': preview link out of reach');
-		pg_assert_false((bool) preg_match('/<img(?![^>]*\balt=)[^>]*\blazy\b/', $source), $file . ': preview image without alt');
-	}
-}

@@ -20,12 +20,13 @@ priority: 6
 - Search first, each name under `pinegrap/` and `tests/`: `ask_assistant`, `pg_ask_drawer`, `pg_ask_talk`, `pgAskTalk`, `pg_dashboard_v2_ai_chat`, `pg_panel_ask_`, `pg_ask_notice_`, `pg-ask-`.
 - The drawer `dialog#ask_assistant` (`pg_panel_ask_drawer()`), `assets/js/pg_ask_drawer.js`, `assets/js/pg_ask_talk.js`, the action `ask_assistant_open`, the notice "Got it" and its browser key, the chat's browser key (`pg_dashboard_v2_ai_chat_store()`), the section "Ask the assistant" of `backend.src.css`, the bundle's entry in `pg_js_bundles()`.
 - What the docked panel still uses stays and moves into `includes/fn/assistant_panel.php` under names without "ask": the button, when it is shown, the record's and the screen's names for the about line.
-- A deleted file joins the Cleanup tool's retired files (`platform/clean-up-tool-file-list.md`), so an upgraded site loses it too.
+- A table, column or row only 2026.11.0 added for what goes leaves the step that adds it (`release/released-vs-open-version.md`); the architect sees the list.
+- A deleted file joins the Cleanup tool's retired files (`platform/clean-up-tool-file-list.md`), so an upgraded site loses it.
 - A test that read a deleted file moves to what took its job, or goes with the behaviour.
 
 ## AT13: which memory is rewritten?
 - `ui/panel-ask-drawer.md`, `ui/panel-ask-top-bar.md`, `ui/panel-ask-record.md`, `ui/panel-ask-view.md`: what still holds moves into `ui/assistant-panel.md` (AT4) and its neighbours; the four are deleted. `ui/panel-top-bar-phone.md` and `api/agent-guide-panel.md` are corrected.
-- "What leaves the screen?" of `plans/panel-ask-assistant-rules.md` moves into `ui/assistant-panel.md` word for word: it is a rule the talk keeps.
+- "What leaves the screen?" of `plans/panel-ask-assistant-rules.md` moves into `ui/assistant-panel.md` word for word.
 - Plan `panel-ask-assistant`'s files are deleted (`panel-ask-assistant.md`, `-pa1`, `-pa2`, `-pa3`, `-pa4-pa5`, `-rules`): this step is that plan's close-out. `workflow/decisions-made-product-201.md` and `-230.md` keep their words; the lines naming that plan's file name `ui/assistant-panel.md`.
 
 ## AT13: what must not be skipped?

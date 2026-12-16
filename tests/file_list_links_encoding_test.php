@@ -2,10 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the Edit File and Image Editor links of Design Files,
- * Edit File and Edit Design File: send_to and file_name are URL-encoded, so a
- * list address with '&' (a view change gives ?filter=default&filter=my_photos)
- * or a legacy file name with '&', '+' or '#' reaches the target whole.
+ * Tests for the name and Image Editor links of All Design Files: the file
+ * name is escaped and no send_to or file_name is left unencoded, so a
+ * legacy file name with '&', '+' or '#' reaches the target whole.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,7 +26,7 @@ function test_file_lists_encode_send_to_and_file_name()
 	$cases = array(
 		'includes/fn/design_file_list_edit.php' => array(
 			"data-pg-image-edit=\"' . h(\$file['name']) . '\"",
-			"edit_design_file.php?id=' . \$id . '&amp;send_to=' . h(urlencode(\$send_to)) . '\"",
+			"view_folders.php?file=' . \$id . '&amp;window=1\"",
 		),
 	);
 
@@ -40,15 +39,5 @@ function test_file_lists_encode_send_to_and_file_name()
 
 		pg_assert_true(strpos($source, "send_to=' . h(escape_javascript(REQUEST_URL))") === false, $file . ' has no unencoded send_to');
 		pg_assert_true(strpos($source, "file_name=' . h(\$file['name'])") === false, $file . ' has no unencoded file_name');
-	}
-}
-
-function test_edit_screens_encode_the_image_editor_link()
-{
-	foreach (array('edit_file.php', 'edit_design_file.php') as $file) {
-		$source = file_list_links_encoding_source($file);
-
-		pg_assert_true(strpos($source, "data-pg-image-edit=\"' . h(\$file_name) . '\"") !== false, $file . ' escapes the image editor button');
-		pg_assert_true(strpos($source, "send_to=' . h(escape_javascript(REQUEST_URL))") === false, $file . ' has no unencoded send_to');
 	}
 }

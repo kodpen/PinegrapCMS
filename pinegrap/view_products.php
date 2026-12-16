@@ -234,8 +234,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
     }
 
     // The list named to the assistant: its heading and the products shown.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-    pg_panel_ask_view($view['heading'], array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    pg_assistant_panel_view($view['heading'], array(
         lang('Products shown') => ($filter !== 'all_products') ? (pg_product_list_filters()[$filter]['label'] ?? '') : '',
     ));
 

@@ -19,6 +19,8 @@
  *   same over a page tree's words (TEXT_PROPS of every node). The inside of
  *   a placed shared component is never read: a stored page keeps it empty,
  *   and the component is its own row.
+ * - contentLevelMay(node, prop, inArea): the `may` of a content-level
+ *   operator, the words the save keeps (no custom HTML or PHP block).
  * - plan(pages, re, holderOf): one row a page, { key, name, count, skip,
  *   who }, skip 'rights' (no content rights for its folder) or 'held'
  *   (holderOf(page) names who has it open); the pages with matches first,
@@ -241,6 +243,17 @@
         if (Array.isArray(kids)) for (var i = 0; i < kids.length; i++) walk(kids[i], fn, here);
     }
 
+    // Whether a content-level operator's change of prop `prop` of `node`
+    // is kept by the save (pg_designer_merge_restricted_tree()): every
+    // word inside a marked area, the `text` of an element outside one. A
+    // custom HTML or custom PHP block is code the save always takes from
+    // the stored page, inside a marked area too, so none of its words is.
+    function contentLevelMay(node, prop, inArea) {
+        var p = (node && node.props) || {};
+        if (node && node.type === 'content' && (p.contentType === 'custom_html' || p.contentType === 'custom_php')) return false;
+        return !!inArea || prop === 'text';
+    }
+
     // `may(node, prop, inArea)`, optional: whether that word may change;
     // a word it refuses is neither counted nor replaced.
     function treeCount(tree, re, may) {
@@ -308,6 +321,7 @@
         replace: replace,
         treeCount: treeCount,
         treeReplace: treeReplace,
+        contentLevelMay: contentLevelMay,
         plan: plan,
         totals: totals
     };

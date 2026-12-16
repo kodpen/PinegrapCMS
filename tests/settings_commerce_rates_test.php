@@ -42,6 +42,13 @@ function test_settings_commerce_rates_commission_keeps_a_decimal_comma()
 	pg_assert_same('999.99', pg_parse_commission_rate('5000'), 'held to decimal(5,2)');
 }
 
+function test_settings_commerce_rates_commission_reads_a_leading_separator()
+{
+	pg_assert_same('0.50', pg_parse_commission_rate(',5'), 'a leading decimal comma');
+	pg_assert_same('0.50', pg_parse_commission_rate('.5'), 'a leading decimal point');
+	pg_assert_same('0.75', pg_parse_commission_rate(',75 %'));
+}
+
 function test_settings_commerce_rates_reward_goal_reads_the_thousands_separator()
 {
 	$s = pg_number_separators();

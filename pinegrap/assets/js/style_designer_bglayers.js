@@ -5,7 +5,10 @@
  * background. A line a layer (the first in front), its rows opened under
  * it, a gradient's strip with a handle a stop, the order by drag or keys.
  * The model is PGBgLayers (pg_bg_layers.js); the values are the
- * background properties of the element's style attribute.
+ * background properties of the element's style attribute, or under a
+ * state chosen in the State row the state's rule on the element's custom
+ * style class (PGOptionStates.bgRead(), bgWrite(), one undo step through
+ * the core's _sdStateWrite()).
  *
  * Memory: docs/memory/designer/designer-options-bg-layers.md
  *
@@ -86,6 +89,25 @@ StyleDesigner.definePart('bglayers', function (K) {
             ', ' + _sdT('{var} stops', l.stops.length);
     }
 
+    // The state the list reads and writes: the State row's for one
+    // element, '' for Normal (the style attribute).
+    function stateOf() {
+        return K.optState && window.PGOptionStates && K._sdStateNode() ? K.optState : '';
+    }
+
+    // A state chosen where the list cannot follow it (several elements).
+    function locked() {
+        return !!K.optState && !stateOf();
+    }
+
+    // What the list reads: the style attribute, or the state's rule.
+    function sourceOf(node) {
+        var st = stateOf();
+        if (!st) return styleOf(node);
+        var cls = window.PgCustomStyle ? window.PgCustomStyle.classOf(node.props.cssClass) : '';
+        return cls ? window.PGOptionStates.bgRead(K._userStylesGet(), cls, st) : {};
+    }
+
     function styleOf(node) {
         var st = {};
         ((node.props && node.props._attrs) || []).forEach(function (a) {
@@ -161,7 +183,7 @@ StyleDesigner.definePart('bglayers', function (K) {
                     (custom ? '<div class="sd-bgl-wh"><input type="text" class="form-control form-control-sm" data-bgl="sw" value="' + esc(wh[0] || 'auto') + '" aria-label="' + esc(_sdT('Width')) + '">' +
                         '<input type="text" class="form-control form-control-sm" data-bgl="sh" value="' + esc(wh[1] || 'auto') + '" aria-label="' + esc(_sdT('Height')) + '"></div>' : ''));
             // One picture alone that its box cuts takes the Focus control.
-            h += layers.length === 1 && K._sdFocusTakes(node, 'background') ? K._sdFocusPlace('background') : row(_sdT('Position'), places('position', L.shownPlace(l.position), _sdT('Position')));
+            h += layers.length === 1 && !stateOf() && K._sdFocusTakes(node, 'background') ? K._sdFocusPlace('background') : row(_sdT('Position'), places('position', L.shownPlace(l.position), _sdT('Position')));
             return h + moreRows(l);
         }
         var s = l.stops[Math.min(ui.stop, l.stops.length - 1)], n = l.stops.length;
@@ -191,7 +213,7 @@ StyleDesigner.definePart('bglayers', function (K) {
 
     function listHtml(node, layers, off) {
         var n = layers.length, h = '';
-        if (!n) h += '<p class="sd-bgl-none">' + esc(_sdT('No layer. The background colour above shows.')) + '</p>';
+        if (!n) h += '<p class="sd-bgl-none">' + esc(stateOf() ? _sdT('No layer in this state; the Normal layers show.') : _sdT('No layer. The background colour above shows.')) + '</p>';
         else {
             h += '<div class="sd-bgl-list" role="listbox" tabindex="' + (off ? -1 : 0) + '" aria-label="' + esc(_sdT('Background layers, {var}', n)) + '" aria-activedescendant="sd-bgl-l' + ui.cur + '">';
             layers.forEach(function (l, i) {
@@ -223,7 +245,7 @@ StyleDesigner.definePart('bglayers', function (K) {
         if (!host || !host.isConnected || !node) return;
         if (ui.id !== node._id) ui = { id: node._id, open: -1, cur: 0, stop: 0, more: false, menu: false, pal: '', gone: ui.gone, tried: ui.tried, said: '' };
         if (add) ui.menu = true;
-        var r = L.read(styleOf(node)), off = !!K.optState;
+        var r = L.read(sourceOf(node)), off = locked();
         host._bgl = { node: node, layers: r ? r.layers : null };
         if (!r) {
             host.innerHTML = '<div class="sd-bgl-note"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' + esc(_sdT('This background is written by hand and is kept as it is.')) + '</span></div>' +
@@ -253,6 +275,14 @@ StyleDesigner.definePart('bglayers', function (K) {
     function commit(host, layers, say) {
         var node = host._bgl.node;
         if (K.selectedNode !== node) return;
+        var st = stateOf();
+        if (st) {
+            var next = L.write(layers);
+            if (say) ui.said = say;
+            // Draws the panel again, the list with it (_sdBglBind()).
+            K._sdStateWrite(function (text, cls) { return window.PGOptionStates.bgWrite(text, cls, st, next); });
+            return;
+        }
         K.saveState();
         var vals = L.write(layers);
         // A focus per screen the new position no longer reads goes with
@@ -279,7 +309,8 @@ StyleDesigner.definePart('bglayers', function (K) {
     // once; it is written when let go.
     function preview(host, layers) {
         var el = K._sdCanvasInnerOf(host._bgl.node);
-        if (el && el.style) el.style.setProperty('background-image', L.write(layers)['background-image']);
+        // Under a state over the state's view (!important, #sd-state-view).
+        if (el && el.style) el.style.setProperty('background-image', L.write(layers)['background-image'], stateOf() ? 'important' : '');
         var strip = host.querySelector('[data-bgl-strip] > i');
         var l = layers[ui.open];
         if (strip && l && l.kind === 'gradient') strip.style.background = shown(L.gradient({ type: 'linear', angle: 90, stops: l.stops }));
@@ -308,7 +339,11 @@ StyleDesigner.definePart('bglayers', function (K) {
         if (key === 'ca') l.c.a = isNaN(num) ? 100 : Math.max(0, Math.min(100, num));
         else if (key === 'sa') chosen(l).c.a = isNaN(num) ? 100 : Math.max(0, Math.min(100, num));
         else if (key === 'sp') { var s = chosen(l); s.pos = isNaN(num) ? s.pos : Math.max(0, Math.min(100, num)); tidy(l, s); }
-        else if (key === 'angle' || key === 'from') l[key] = isNaN(num) ? 0 : ((num % 360) + 360) % 360;
+        else if (key === 'angle' || key === 'from') {
+            l[key] = isNaN(num) ? 0 : ((num % 360) + 360) % 360;
+            // A typed angle is written in degrees, even the corner's own.
+            if (key === 'angle') delete l.to;
+        }
         else if (key === 'size') l.size = v === 'custom' ? 'auto auto' : v;
         else if (key === 'sw' || key === 'sh') {
             var wh = String(l.size || 'auto auto').split(/\s+/);
@@ -327,7 +362,7 @@ StyleDesigner.definePart('bglayers', function (K) {
 
         host.addEventListener('click', function (e) {
             var t = e.target.closest('button, [data-bgl-line], [data-bgl-strip]');
-            if (!t || t.disabled || !host._bgl || K.optState) return;
+            if (!t || t.disabled || !host._bgl || locked()) return;
             var layers = copy(), l = cur(layers), a = function (n) { return t.getAttribute(n); };
             if (t.hasAttribute('data-bgl-start')) {
                 var go = function (ok) { if (ok) commit(host, [], ''); };
@@ -376,7 +411,7 @@ StyleDesigner.definePart('bglayers', function (K) {
         host.addEventListener('change', function (e) {
             var t = e.target, key = t.getAttribute('data-bgl') || t.getAttribute('data-bgl-range');
             var custom = t.getAttribute('data-bgl-custom');
-            if (!host._bgl || K.optState || (!key && !custom)) return;
+            if (!host._bgl || locked() || (!key && !custom)) return;
             var layers = copy(), l = cur(layers);
             if (!l) return;
             // A number field emptied or given no number keeps its value.
@@ -409,7 +444,7 @@ StyleDesigner.definePart('bglayers', function (K) {
         // through the list. Each is one undo step, written when let go.
         host.addEventListener('pointerdown', function (e) {
             var h = e.target.closest('[data-bgl-stop], [data-bgl-grip]');
-            if (!h || !host._bgl || K.optState || e.button !== 0) return;
+            if (!h || !host._bgl || locked() || e.button !== 0) return;
             e.preventDefault();
             var layers = copy(), grip = h.hasAttribute('data-bgl-grip');
             var from = +(grip ? h.getAttribute('data-bgl-grip') : h.getAttribute('data-bgl-stop'));
@@ -449,7 +484,7 @@ StyleDesigner.definePart('bglayers', function (K) {
         });
 
         host.addEventListener('keydown', function (e) {
-            if (!host._bgl || K.optState) return;
+            if (!host._bgl || locked()) return;
             var layers = copy(), list = e.target.classList.contains('sd-bgl-list'), strip = e.target.classList.contains('sd-bgl-strip');
             var k = e.key, n = layers.length;
             if (list && (k === 'ArrowUp' || k === 'ArrowDown')) {

@@ -1338,6 +1338,108 @@ function test_proto_hotspots_picture_refill_after_the_view_moves()
 	pg_assert_same(array(), $out['empty'], 'nothing near');
 }
 
+// How many pictures live follows the zoom: as many frames as can stand
+// within the observer's margin of the view, at most the cap; fewer when each
+// is large, none below 15 %, where every frame shows its sketch.
+function test_proto_hotspots_pictures_alive_follow_the_zoom()
+{
+	$out = proto_hotspots_test_node('var v = { w: 1440, h: 900 };'
+		. ' out = { one: H.picAlive(1, v, 48, 200), two: H.picAlive(2, v, 48, 200), four: H.picAlive(4, v, 48, 200), half: H.picAlive(0.5, v, 48, 200),'
+		. ' edge: H.picAlive(0.15, v, 48, 200), below: H.picAlive(0.149, v, 48, 200), zero: H.picAlive(0, v, 48, 200), bad: H.picAlive("x", v, 48, 200),'
+		. ' small: H.picAlive(1, { w: 300, h: 200 }, 48, 0), noView: H.picAlive(1, null, 48, 200), noCap: H.picAlive(1, v, 0, 200), far: H.PIC_FAR };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(28, $out['one'], 'at 100 %: seven columns of four rows near a 1440 x 900 view');
+	pg_assert_same(12, $out['two'], 'larger frames: fewer alive');
+	pg_assert_same(6, $out['four'], 'larger still: fewer still');
+	pg_assert_same(48, $out['half'], 'small frames: the cap');
+	pg_assert_same(48, $out['edge'], 'at 15 %: still the cap');
+	pg_assert_same(0, $out['below'], 'below 15 %: none, every frame shows its sketch');
+	pg_assert_same(0, $out['zero'], 'no zoom: none');
+	pg_assert_same(0, $out['bad'], 'a zoom that is no number: none');
+	pg_assert_same(4, $out['small'], 'a small view without a margin: two columns of two rows');
+	pg_assert_same(6, $out['noView'], 'no view: the margin alone, three columns of two rows');
+	pg_assert_same(0, $out['noCap'], 'a cap of none');
+	pg_assert_same(0.15, $out['far'], 'the zoom below which no picture lives');
+}
+
+// The view applies that cap: a picture past it goes back to its sketch as
+// soon as the move ends, the refill asks for no more than it, and far away
+// no picture starts loading.
+function test_proto_hotspots_view_pictures_alive_by_zoom()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+
+	$bodies = array();
+
+	foreach (array('_sdProtoPicMax', '_sdProtoPicSoon', '_sdProtoPicPump', '_sdProtoPicCap') as $name) {
+		$start = strpos($source, '    function ' . $name . '() {');
+		$bodies[$name] = ($start !== false) ? substr($source, $start, strpos($source, "\n    }\n", $start) - $start) : '';
+	}
+
+	pg_assert_contains('window.PGProtoHotspots.picAlive(', $bodies['_sdProtoPicMax'], 'the cap is read from the zoom');
+	pg_assert_contains('if (ids.length <= max || !_sdProto.ui) return;', $bodies['_sdProtoPicCap'], 'the cap drops past the zoom\'s count');
+	pg_assert_contains('order.slice(max)', $bodies['_sdProtoPicCap'], 'the farthest past it go back to their sketch');
+	pg_assert_contains("if (_sdProtoMoving()) return;\n        _sdProtoPicCap();", $bodies['_sdProtoPicSoon'], 'when the move ends the cap applies at once');
+	pg_assert_contains('P.live, _sdProtoPicMax());', $bodies['_sdProtoPicSoon'], 'the refill asks for no more than the cap');
+	pg_assert_contains('if (_sdProtoMoving() || !_sdProtoPicMax()) return;', $bodies['_sdProtoPicPump'], 'far away no picture starts');
+}
+
+// Opening (PVS4): the pictures' widgets asked for in batches of at most
+// PIC_BATCH, each picture's answer read back by its place; the documents
+// built in idle time nearest the view first, the ones built skipped.
+function test_proto_hotspots_picture_widgets_batched_and_built_in_idle_time()
+{
+	$out = proto_hotspots_test_node('var b = [{ id: "far", x: 2000, y: 0, w: 100, h: 100 }, { id: "mid", x: 400, y: 0, w: 100, h: 100 }, { id: "in", x: 0, y: 0, w: 100, h: 100 }]; var v = { x: 0, y: 0, w: 100, h: 100 };'
+		. ' var ok = { status: "success", batch: [{ "4": "<nav>a</nav>" }, [], "x"] };'
+		. ' out = { max: H.PIC_BATCH, split: H.picBatches([1, 2, 3, 4, 5], 2), one: H.picBatches([1, 2], 12), whole: H.picBatches([1, 2, 3], 0).length, none: H.picBatches(null, 2),'
+		. ' first: H.picBatchHtml(ok, 0), empty: H.picBatchHtml(ok, 1), bad: H.picBatchHtml(ok, 2), past: H.picBatchHtml(ok, 3), failed: H.picBatchHtml({ status: "error", batch: [{ "4": "a" }] }, 0), nothing: H.picBatchHtml(null, 0),'
+		. ' order: H.picPrepOrder(b, v, {}), left: H.picPrepOrder(b, v, { "in": true, far: true }), all: H.picPrepOrder(b, v, { "in": 1, mid: 1, far: 1 }) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(12, $out['max'], 'at most twelve pictures a request');
+	pg_assert_same(array(array(1, 2), array(3, 4), array(5)), $out['split'], 'cut into batches in the order asked');
+	pg_assert_same(array(array(1, 2)), $out['one'], 'fewer than the most: one request');
+	pg_assert_same(1, $out['whole'], 'no size given: batches of PIC_BATCH');
+	pg_assert_same(array(), $out['none'], 'nothing asked: no request');
+	pg_assert_same(array('4' => '<nav>a</nav>'), $out['first'], 'a picture\'s widgets by its place in the batch');
+	pg_assert_same(array(), $out['empty'], 'a page whose widgets draw nothing');
+	pg_assert_same(null, $out['bad'], 'an answer that is no widget map: the page is drawn without them');
+	pg_assert_same(null, $out['past'], 'past the answer');
+	pg_assert_same(null, $out['failed'], 'a failed request');
+	pg_assert_same(null, $out['nothing'], 'no answer');
+	pg_assert_same(array('in', 'mid', 'far'), $out['order'], 'built nearest the view first');
+	pg_assert_same(array('mid'), $out['left'], 'a document built is not built again');
+	pg_assert_same(array(), $out['all'], 'all built');
+}
+
+// While the view moves the pictures stand still: no picture starts loading,
+// the refill, the marks' reach and sd-proto-farthest wait for the end (the
+// core reads the view once more then), and a picture's box is contained.
+function test_proto_hotspots_view_pictures_wait_while_moving()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+
+	pg_assert_contains("    function _sdProtoMoving() {\n        return !!(_sdProto.canvas && _sdProto.canvas.view.moving());\n    }", $source, 'the view asks the core whether it moves');
+
+	foreach (array('_sdProtoPicSoon', '_sdProtoPicPump', '_sdProtoZoomSoon') as $name) {
+		$start = strpos($source, '    function ' . $name . '() {');
+		$body = ($start !== false) ? substr($source, $start, strpos($source, "\n    }\n", $start) - $start) : '';
+
+		pg_assert_contains('if (_sdProtoMoving()', $body, $name . '() waits while the view moves');
+	}
+
+	pg_assert_contains("if (ui.viewport && _sdProto.view && !_sdProtoMoving()) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);", $source, 'the farthest names change when the move ends');
+	pg_assert_contains('.sd-proto-pic { position: relative; contain: layout paint style; }', $css, 'a picture\'s box is contained');
+}
+
 // A link without words of its own is named by what its children show (a
 // logo link: the icon has none, the name's text and a picture's alt do),
 // not by its address; its own text, aria-label or alt still come first.

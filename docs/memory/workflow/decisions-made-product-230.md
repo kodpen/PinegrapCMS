@@ -10,7 +10,7 @@ description: Decisions made, product part 230 (2026-12-13): "Ask the assistant" 
 - Now, before the launch. His words: "iş kalma sen şöyle yapalım lansman sonrasına bırakılan asistan özelliklerini getirelim onları da aradan çıkaralım".
 - How it came up: he asked where the work stood. No pull request was open, no `bug` issue was open, and the one plan step a worker could take was the maintenance scan's next one; the other free steps were held for after the launch.
 - Before: on 2026-12-10 he had put the question box on every panel screen after the launch and asked for its plan to be written (`decisions-made-product-201.md`).
-- What changes: the plan `plans/panel-ask-assistant.md` is given out like any plan; its entry is gone from `after-launch-roadmap.md`. The plan was written out in a file for each step before the first one was given out.
+- What changes: the plan `ui/assistant-panel.md` is given out like any plan; its entry is gone from `after-launch-roadmap.md`. The plan was written out in a file for each step before the first one was given out.
 - Why: the workers had room, and the plan needs no schema and waits for nothing: the reading tools it leans on had landed.
 
 ## What did his word not open?

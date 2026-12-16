@@ -130,9 +130,9 @@ function test_save_bar_order_screens_that_pass_their_buttons()
 		'edit_referral_source.php' => 'GF', 'edit_ship_date_adjustment.php' => 'GF',
 		'edit_short_link.php' => 'GF', 'edit_state.php' => 'GF', 'edit_tax_zone.php' => 'GF',
 		'edit_verified_shipping_address.php' => 'GF', 'edit_zone.php' => 'GF',
-		'edit_currency.php' => 'GF', 'edit_design_file.php' => 'GF', 'edit_theme_file.php' => 'GQF',
+		'edit_currency.php' => 'GF', 'edit_theme_file.php' => 'GQF',
 		'edit_theme_css.php' => 'QFF', 'edit_javascript.php' => 'QFF', 'editor_edit_file.php' => 'QFF',
-		'edit_file.php' => 'GQFF', 'import_design.php' => 'QF',
+		'import_design.php' => 'QF',
 	);
 
 	foreach ($screens as $screen => $expected) {

@@ -67,6 +67,7 @@ function test_ws_api_wtables_routes()
 		'workspace.tables.delete_post'        => array('POST', '/workspace/tables/{id}/delete', 'workspace:write'),
 		'workspace.tables.deleted'            => array('GET', '/workspace/deleted-tables', 'workspace:read'),
 		'workspace.tables.restore'            => array('POST', '/workspace/deleted-tables/{id}/restore', 'workspace:write'),
+		'workspace.tables.export'             => array('GET', '/workspace/tables/{id}/export', 'workspace:read'),
 		'workspace.table_columns.create'      => array('POST', '/workspace/tables/{id}/columns', 'workspace:write'),
 		'workspace.table_columns.update'      => array('POST', '/workspace/tables/{id}/columns/{column_id}', 'workspace:write'),
 		'workspace.table_columns.retype'      => array('POST', '/workspace/tables/{id}/columns/{column_id}/type', 'workspace:write'),
@@ -126,10 +127,32 @@ function test_ws_api_wtables_rows_list_takes_a_query()
 	pg_assert_true(function_exists('ws_api_wtable_rows_query'));
 }
 
+// The export answers the file's bytes, Excel or CSV, and takes the rows
+// listing's query; a file is no tool's answer.
+function test_ws_api_wtables_export_route()
+{
+	$routes = ws_api_wtables_test_routes();
+	$route = $routes['workspace.tables.export'] ?? array();
+	$params = array();
+
+	foreach ((array) ($route['params'] ?? array()) as $param) {
+		$params[$param['name']] = $param;
+	}
+
+	pg_assert_true(!empty($route['binary']), 'the file itself');
+	pg_assert_false($route['mcp'] ?? true, 'no MCP tool');
+	pg_assert_same(array('id', 'format', 'where', 'join', 'sort', 'dir'), array_keys($params));
+	pg_assert_same(array('xlsx', 'csv'), $params['format']['values'] ?? null);
+	pg_assert_same('xlsx', $params['format']['default'] ?? null);
+	pg_assert_contains('ws_wtable_export_write(', ws_api_wtables_test_source('ws_api_wtables_export'), 'the screen\'s writer');
+	pg_assert_contains('ws_api_wtable_query_refused(', ws_api_wtables_test_source('ws_api_wtables_export'), 'an unfit query refused as the listing refuses it');
+}
+
 // Reading and writing tables, columns and rows are tools, as notes are, and
 // so is restoring a deleted row; deleting a table or a column takes it from
 // everybody, the bin of tables is its owner's, and sharing a table or moving
-// it into a channel or out of it is the person's own: those are no tools.
+// it into a channel or out of it is the person's own: those are no tools; nor is the export,
+// whose answer is a file.
 function test_ws_api_wtables_mcp_tools()
 {
 	$routes = ws_api_wtables_test_routes();
@@ -137,7 +160,7 @@ function test_ws_api_wtables_mcp_tools()
 		'workspace.tables.home', 'workspace.tables.delete', 'workspace.tables.delete_post', 'workspace.tables.deleted', 'workspace.tables.restore',
 		'workspace.table_columns.delete', 'workspace.table_columns.delete_post',
 		'workspace.table_shares.set', 'workspace.table_shares.delete', 'workspace.table_shares.delete_post',
-		'workspace.table_rows.purge',
+		'workspace.table_rows.purge', 'workspace.tables.export',
 	);
 
 	foreach ($routes as $id => $route) {

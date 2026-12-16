@@ -2,10 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for two panel Duplicate buttons: Edit File's copy keeps the
- * picture's optimisation flag and cached size the way the File Manager's
- * copy does, and Edit Custom Page Style tells the user when they are on the
- * copy and when Save worked.
+ * Tests for a panel Duplicate button: Edit Custom Page Style tells the user
+ * when they are on the copy and when Save worked.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,36 +19,6 @@ if (!defined('PG_TEST_RUNNER')) {
 function file_style_duplicate_source($file)
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-}
-
-// The DUPLICATE branch of edit_file.php, from its copy() to its redirect.
-function file_style_duplicate_edit_file_branch()
-{
-	$source = file_style_duplicate_source('edit_file.php');
-	$start = strpos($source, "copy(FILE_DIRECTORY_PATH . '/' . \$original_name, \$new_file_path)");
-	$end = strpos($source, "A new copy of the file has been created.", (int) $start);
-
-	pg_assert_true(($start !== false) && ($end !== false), 'the Duplicate branch of Edit File is found');
-
-	return (string) substr($source, (int) $start, (int) $end - (int) $start);
-}
-
-function test_edit_file_duplicate_reads_the_optimisation_columns()
-{
-	$branch = file_style_duplicate_edit_file_branch();
-
-	pg_assert_contains('SELECT folder, description, design, optimized, image_width, image_height, optimization_percent FROM files', $branch, 'the source row is read with its optimisation columns');
-}
-
-function test_edit_file_duplicate_writes_the_optimisation_columns()
-{
-	$branch = file_style_duplicate_edit_file_branch();
-
-	pg_assert_same(1, preg_match('~INSERT INTO files \(\s*name, folder, description, type, size, design, optimized, image_width, image_height, optimization_percent, user, timestamp\s*\)~', $branch), 'the copy carries optimized, image_width, image_height and optimization_percent');
-
-	pg_assert_contains("\$sql_optimization = \"'\" . (int) \$row['optimized'] . \"', \";", $branch, 'the optimized flag is copied');
-	pg_assert_contains("foreach (array('image_width', 'image_height', 'optimization_percent') as \$column) {", $branch, 'the cached size and saving are copied');
-	pg_assert_contains("((\$row[\$column] !== null && \$row[\$column] !== '') ? \"'\" . escape(\$row[\$column]) . \"'\" : 'NULL')", $branch, 'an empty size or saving is written as NULL');
 }
 
 function test_duplicate_style_queues_the_duplicate_notice_for_the_custom_style_screen()

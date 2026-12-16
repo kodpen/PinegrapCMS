@@ -5892,182 +5892,12 @@ body.toolbar {
   z-index: 99;
 }
 
-/* ══ Ask the assistant ════════════════════════════════════════════════════ */
-/* The top bar's drawer (pg_panel_ask_drawer(), includes/fn/panel_ask.php),
-   drawn by pgAskTalk.mount() (pg_ask_talk.js) with the panel look's parts:
-   30rem wide like the bell's, the whole width on a phone. The head holds the
-   title, "New chat" and Close; in the body only the talk scrolls; the field
-   and the note stand in the foot, always in reach. The dashboard card's own
-   rules (pg_dash.src.css) are scoped to the card, so they do not reach the
-   drawer on the screens that load that sheet. */
-#ask_assistant.pg-ask-drawer {
-  --pg-drawer-width: min(30rem, 100vw);
-}
-#ask_assistant .pg-ask-head {
-  gap: 8px;
-}
-#ask_assistant .pg-ask-head .drawer-title {
-  margin: 0;
-}
-#ask_assistant .pg-ask-tools {
-  display: flex;
-  align-items: center;
-  margin-inline-start: auto;
-}
-#ask_assistant .pg-ask-tools [hidden],
-#ask_assistant .pg-ask-foot[hidden],
-#ask_assistant .pg-dash-ai-log[hidden] {
-  display: none;
-}
-#ask_assistant .pg-ask-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-#ask_assistant .pg-ask-loading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-#ask_assistant .pg-dash-card-note,
-#ask_assistant .pg-ask-failed {
-  margin: 0;
-  color: var(--pg-fg-2);
-}
-#ask_assistant .pg-dash-ai-talk {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
-#ask_assistant .pg-dash-ai-pick {
-  display: flex;
-  flex-direction: column;
-}
-/* The talk: the newest line at the foot, the person's lines at the right. */
-#ask_assistant .pg-dash-ai-log {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-#ask_assistant .pg-dash-ai-line {
-  align-self: flex-start;
-  max-width: 90%;
-  padding: 6px 10px;
-  border-radius: var(--pg-radius-bubble);
-  background: var(--pg-surface-2);
-  color: var(--pg-fg-body);
-  font-size: var(--pg-text-2);
-  overflow-wrap: anywhere;
-}
-#ask_assistant .pg-dash-ai-line[data-mine="1"] {
-  align-self: flex-end;
-  background: var(--pg-tint-soft);
-}
-#ask_assistant .pg-dash-ai-line-who {
-  display: block;
-  font-size: var(--pg-text-meta);
-  font-weight: var(--pg-weight-strong);
-  color: var(--pg-fg-2);
-}
-#ask_assistant .pg-dash-ai-line-open {
-  margin-inline-start: 8px;
-  font-size: var(--pg-text-meta);
-  white-space: nowrap;
-}
-/* No wrap: Bootstrap's footer wraps, and a wrapping column takes the width
-   of its longest line, so a long chip would widen the drawer. */
-#ask_assistant .pg-ask-foot {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  gap: 6px;
-}
-#ask_assistant .pg-dash-ai-chat-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-#ask_assistant .pg-dash-ai-input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-#ask_assistant .pg-dash-ai-status {
-  margin: 0;
-  font-size: var(--pg-text-meta);
-  color: var(--pg-fg-2);
-}
-#ask_assistant .pg-dash-ai-status[data-tone="bad"] {
-  color: var(--pg-danger-ink);
-}
-/* The record the screen named (pg_panel_ask_about()): the look's neutral
-   pill above the field, the kind's icon in place of its state dot, the text
-   cut at the drawer's width, and Remove beside it; the quiet line under the
-   note says what the assistant reads. */
-#ask_assistant .pg-ask-about[hidden],
-#ask_assistant .pg-ask-about-note[hidden] {
-  display: none;
-}
-#ask_assistant .pg-ask-about {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-#ask_assistant .pg-ask-about-pill {
-  min-width: 0;
-  overflow: hidden;
-}
-#ask_assistant .pg-ask-about-pill::before {
-  content: none;
-}
-#ask_assistant .pg-ask-about-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#ask_assistant .pg-ask-about-note {
-  margin: 0;
-}
-/* A list or report screen (pg_panel_ask_view()): the same chip, and under it
-   the whole line that goes in brackets after the person's words, wrapped. */
-#ask_assistant .pg-ask-view-line[hidden] {
-  display: none;
-}
-#ask_assistant .pg-ask-view-line {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-/* The sentence before the first question: the look's result line made
-   neutral (grey tile and frame; its teal says a test passed), its words
-   taking the room and the quiet "Got it" at its end, set apart from the chip
-   and the field under it. */
-#ask_assistant .pg-ask-notice {
-  margin-bottom: 4px;
-  background: color-mix(in srgb, var(--pg-tone-gray) 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-gray) 22%, transparent);
-}
-#ask_assistant .pg-ask-notice-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-#ask_assistant .pg-ask-notice-ok {
-  flex: 0 0 auto;
-}
+/* ══ Ask the assistant button ════════════════════════════════════════════ */
 /* Below sm the bar is full (ui/panel-top-bar-phone.md): the button gives
-   way, as the quick note does, and the account menu's item opens the drawer. */
+   way, as the quick note does, and the account menu's item opens the
+   Assistant column. */
 @media (max-width: 575.98px) {
-  #header .pg-ask-nav {
+  #header .pg-assistant-nav {
     display: none;
   }
 }
@@ -6127,8 +5957,29 @@ body.toolbar {
   padding: 0 8px 0 16px;
   box-shadow: inset 0 -1px 0 var(--pg-border-color);
 }
-.pg-assistant-title {
-  margin: 0 auto 0 0;
+/* The title takes the room, so Open in Workspace, More and Close stand at
+   the column's right edge; .pg-title-status's own margin: 0 comes later in
+   this sheet, hence the head's selector. The icon buttons share one size
+   and the head's centre line, More's menu wrapper included. */
+.pg-assistant-head .pg-assistant-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-assistant-head > .pg-icon-button,
+.pg-assistant-more,
+.pg-assistant-more .pg-menu-wrap,
+.pg-assistant-more .pg-icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.pg-assistant-more:empty {
+  display: none;
 }
 .pg-assistant .pg-assistant-back {
   display: none;
@@ -6422,9 +6273,170 @@ body.toolbar {
   margin: 6px 4px 0;
   color: var(--pg-fg-3);
 }
-#header #ask_toggle[aria-pressed="true"] {
+#header #assistant_toggle[aria-pressed="true"] {
   color: var(--pg-accent);
   background: var(--pg-hover);
+}
+/* Under an answer (pg_assistant_cards.js): the work list, a proposal's
+   card, the link buttons; and the writing box's assistant picker. */
+.pg-assistant-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  list-style: none;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.pg-assistant-steps .bi-check2 {
+  color: var(--pg-success-fg-emphasis);
+}
+.pg-assistant-steps .is-refused {
+  color: var(--pg-fg-3);
+}
+.pg-assistant-work {
+  margin-top: 8px;
+}
+.pg-assistant-work .pg-assistant-steps {
+  margin-top: 6px;
+}
+.pg-assistant-work-fold,
+.pg-assistant-card-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: var(--pg-fg-2);
+  background: none;
+}
+.pg-assistant-card-undo {
+  color: var(--pg-accent);
+}
+.pg-assistant-work-fold:focus-visible,
+.pg-assistant-card-undo:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-card {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 12px;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-assistant-card-row {
+  overflow-wrap: anywhere;
+}
+.pg-assistant-card-label {
+  color: var(--pg-fg-2);
+}
+.pg-assistant-card p {
+  margin: 4px 0 0;
+}
+/* Filled first, quiet second, the ghost at the right; it wraps in a
+   narrow column. */
+.pg-assistant-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pg-assistant-card-dismiss {
+  margin-left: auto;
+}
+.pg-assistant-card-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pg-assistant-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pg-assistant-compare td,
+.pg-assistant-compare th {
+  overflow-wrap: anywhere;
+}
+.pg-assistant-who {
+  position: relative;
+}
+.pg-assistant-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-radius: var(--pg-radius);
+  color: inherit;
+  background: none;
+  font-weight: inherit;
+}
+.pg-assistant-pick:hover,
+.pg-assistant-pick[aria-expanded="true"] {
+  background: var(--pg-hover);
+}
+.pg-assistant-pick:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+/* The picker's list opens upward, on the floating surface. */
+.pg-assistant-pick-list {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  min-width: 15rem;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-lg);
+  background: var(--pg-surface-float);
+  box-shadow: var(--pg-shadow-float);
+}
+.pg-assistant-pick-list:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-assistant-pick-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--pg-radius);
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-2);
+  cursor: pointer;
+}
+.pg-assistant-pick-option:hover,
+.pg-assistant-pick-option.is-active {
+  background: var(--pg-hover);
+}
+.pg-assistant-pick-text {
+  display: grid;
+  flex: 1;
+}
+.pg-assistant-pick-option .bi-check2 {
+  color: var(--pg-accent);
 }
 
 /* ══ Selected-row action bar ═══════════════════════════════════════════════
@@ -14353,6 +14365,13 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-thread-panel {
   display: none;
 }
+/* The panel's width (workspace.js) is read by .ws-app alone. Not inherited,
+   a new width while the edge is dragged leaves the style of every message
+   under it as it was: only the two columns are laid out again. */
+@property --ws-thread-w {
+  syntax: '*';
+  inherits: false;
+}
 .ws-app.ws-thread-open {
   grid-template-columns: minmax(0, 1fr) var(--ws-thread-w, minmax(20rem, 26rem));
 }
@@ -14398,6 +14417,15 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-app.ws-thread-resizing iframe {
   pointer-events: none;
+}
+/* While the edge is dragged only the messages in sight are laid out at each
+   new width; the others keep the height they last had (auto), so neither
+   list moves and the newest line stays at the bottom. */
+.ws-pane-messages > .ws-msg {
+  contain-intrinsic-size: auto 3rem;
+}
+.ws-app.ws-thread-resizing .ws-pane-messages > .ws-msg {
+  content-visibility: auto;
 }
 .ws-send-group .pg-button {
   white-space: nowrap;
@@ -48374,6 +48402,151 @@ main#content.pg-install {
   .pg-fn-table td { display: block; }
   .pg-fn-table td:first-child { flex: 0 0 100%; padding-bottom: 0; border-bottom-width: 0; }
   .pg-fn-table td:last-child { flex: 1 1 auto; }
+}
+
+}
+
+/* ==========================================================================
+   Site Settings > Assistants and agents > Use by person
+   (includes/workspace/assistant_use.php): the period and the search over
+   Look A's embedded table, the total row first and strong, a person's
+   picture beside the name, the share as a 64 px bar of 4 px with its
+   percent, figures in tabular numerals at the end; a person switched off or
+   gone in the third text colour. Under 768 px the share, the last question
+   and the switch fold under the name.
+   ========================================================================== */
+@layer custom {
+
+.ws-use-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ws-use-search {
+  width: 240px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.ws-use-table .ws-use-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ws-use-table .ws-use-name {
+  width: 100%;
+}
+.ws-use-table .ws-use-total > td {
+  font-weight: var(--pg-weight-title);
+  background-color: var(--pg-surface-inset);
+}
+.ws-use-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.ws-use-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ws-use-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ws-use-person-name {
+  font-weight: var(--pg-weight-strong);
+}
+.ws-use-person-sub,
+.ws-use-when {
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+  white-space: nowrap;
+}
+.ws-use-cached {
+  display: block;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-regular);
+  color: var(--pg-fg-3);
+}
+.ws-use-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.ws-use-bar {
+  display: block;
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--pg-border-color-translucent);
+  overflow: hidden;
+}
+.ws-use-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--bs-primary);
+}
+.ws-use-figure {
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.ws-use-off .ws-use-person-name,
+.ws-use-off .ws-use-num {
+  color: var(--pg-fg-3);
+}
+.ws-use-more {
+  padding-top: 10px;
+}
+.ws-use-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+}
+.ws-use-note + .ws-use-note {
+  margin-top: 4px;
+}
+.ws-use-cap {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-use-narrow {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .ws-use-table .ws-use-wide {
+    display: none;
+  }
+  .ws-use-narrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .ws-use-search {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  /* Person, Requests and Tokens fit 375 px: the figures as narrow as
+     they are, the name 8rem at least, a shorter bar. */
+  .ws-use-table > tbody > tr > td.ws-use-name {
+    min-width: 8rem;
+  }
+  .ws-use-bar {
+    width: 40px;
+  }
 }
 
 }

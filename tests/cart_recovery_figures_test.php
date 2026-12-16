@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_figures.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 
 // The presenter's money helper lives in includes/api/response.php, which loads
 // only behind the API's own entry. A stand-in of the same shape.
@@ -236,6 +237,11 @@ function cart_recovery_figures_test_joined(array $touch, $order)
 			'order_refunded_amount' => (string) (isset($order['refunded_amount']) ? $order['refunded_amount'] : 0),
 			'order_date'            => (string) (isset($order['order_date']) ? $order['order_date'] : 0),
 		);
+
+		if (isset($order['charged_currency'])) {
+			$joined['order_charged_currency'] = (string) $order['charged_currency'];
+			$joined['order_charged_rate'] = (string) (isset($order['charged_rate']) ? $order['charged_rate'] : 0);
+		}
 	}
 
 	return $touch + $joined;
@@ -364,4 +370,36 @@ function test_cart_recovery_figures_groups_a_profiles_campaigns()
 	pg_assert_same(array('campaign', 101), pg_cart_recovery_message_source(array('source_type' => 'campaign', 'source_id' => 101)), 'without the profile column, the campaign');
 	pg_assert_same(array('template', 4), pg_cart_recovery_message_source(array('source_type' => 'template', 'source_id' => 4, 'campaign_profile_id' => 7)), 'only a campaign has a profile');
 	pg_assert_same('Campaign Profile #7', pg_cart_recovery_source_label('profile', 7), 'a profile with no name keeps its number');
+}
+
+function test_cart_recovery_touch_read_counts_a_market_order_in_base()
+{
+	$now = 1800000000;
+	$recovered = array('recovered' => 1, 'completed_total' => 5000);
+
+	$rows = array(
+		// A EUR market order of 50,00, one euro worth 35 of the base.
+		cart_recovery_figures_test_joined(cart_recovery_figures_test_touch(1, 'email', 10, $now - 9000, $recovered),
+			array('status' => 'complete', 'total' => 5000, 'charged_currency' => 'EUR', 'charged_rate' => '35.00000000')),
+		// The same, 10,00 refunded: 40,00 left, in base.
+		cart_recovery_figures_test_joined(cart_recovery_figures_test_touch(2, 'email', 10, $now - 9000, $recovered),
+			array('status' => 'complete', 'total' => 5000, 'refunded_amount' => 1000, 'charged_currency' => 'EUR', 'charged_rate' => '35.00000000')),
+		// No known rate: not a base amount, so no revenue; still recovered.
+		cart_recovery_figures_test_joined(cart_recovery_figures_test_touch(3, 'email', 10, $now - 9000, $recovered),
+			array('status' => 'complete', 'total' => 5000, 'charged_currency' => 'EUR', 'charged_rate' => '0')),
+		// An order in the base currency: as written.
+		cart_recovery_figures_test_joined(cart_recovery_figures_test_touch(4, 'email', 10, $now - 9000, $recovered),
+			array('status' => 'complete', 'total' => 5000, 'charged_currency' => '', 'charged_rate' => '0')),
+	);
+
+	$read = pg_cart_recovery_touches_read($rows, $now);
+
+	pg_assert_same(array(1, 175000), array((int) $read[0]['recovered'], (int) $read[0]['completed_total']), 'a EUR order counts its total in base');
+	pg_assert_same(array(1, 140000), array((int) $read[1]['recovered'], (int) $read[1]['completed_total']), 'the refund comes off in the order currency, then base');
+	pg_assert_same(array(1, 0), array((int) $read[2]['recovered'], (int) $read[2]['completed_total']), 'no rate: recovered, no revenue');
+	pg_assert_same(array(1, 5000), array((int) $read[3]['recovered'], (int) $read[3]['completed_total']), 'a base order as written');
+
+	$f = pg_cart_recovery_figures($read, $now - 86400, $now, 0);
+
+	pg_assert_same(175000 + 140000 + 5000, $f['revenue'], 'the revenue adds base amounts only');
 }

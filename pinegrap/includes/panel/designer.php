@@ -224,7 +224,7 @@ function pg_panel_designer($request, $action)
     if (!pg_designer_is_full($user)) {
         $content_ok = array('presence', 'leave', 'lock_release', 'note_save', 'notes_fetch',
                             'page_load', 'seo_check', 'import_fragment', 'activity_list',
-                            'form_fields', 'preview_widgets', 'preview_records', 'widget_ghosts', 'legacy_region_preview',
+                            'form_fields', 'preview_widgets', 'preview_widgets_batch', 'preview_records', 'widget_ghosts', 'legacy_region_preview',
                             'revisions_list', 'revision_get', 'prototype_map');
         // The "Clicks" layer's figures: the sub action asks the Visitors
         // right itself.
@@ -1018,6 +1018,28 @@ function pg_panel_designer($request, $action)
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
             $pr = pg_page_region_blocks($pr_page, isset($request['count']) ? (int)$request['count'] : 0);
             respond(array('status' => 'success', 'blocks' => $pr['blocks'], 'warnings' => $pr['warnings']));
+            break;
+
+        // The Prototype view's pictures: several pages' widgets in one
+        // request (`batch`, pg_designer_preview_batch()), each drawn as
+        // preview_widgets draws a page, without "Preview as" or node
+        // marks; one widget map an entry, in the order asked.
+        case 'preview_widgets_batch':
+            $pvb_full = pg_designer_is_full($user);
+            $pvb_out  = array();
+            foreach (pg_designer_preview_batch(isset($request['batch']) ? $request['batch'] : null) as $pvb_one) {
+                $pvb = pg_designer_preview_input(
+                    $pvb_one['page_id'],
+                    $pvb_one['comment_settings'],
+                    ($pvb_one['page_id'] > 0) ? pg_designer_page_access($pvb_one['page_id'], $user) : 'edit'
+                );
+                $pvb_widgets = array();
+                foreach ($pvb_one['widgets'] as $pvb_w) {
+                    $pvb_widgets[] = pg_designer_preview_request_widget($pvb_w, $pvb_full);
+                }
+                $pvb_out[] = (object)pg_designer_preview_widgets($pvb['page_id'], $pvb_widgets, $pvb['comment_settings'], null, $user);
+            }
+            respond(array('status' => 'success', 'batch' => $pvb_out));
             break;
 
         // A page the user may not know is drawn as an unsaved one: a

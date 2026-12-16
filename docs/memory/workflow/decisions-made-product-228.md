@@ -8,7 +8,7 @@ description: Decisions made, product part 228 (2026-12-13): a Site Settings sect
 
 ## Is there one maintenance scan? (owner, 2026-12-13, in the architect's window)
 - His words, with a picture of the System Status card's tools: "görsel 2 deki araçları ve güvenlik taramasını tek seferde yapan bir bakım taraması isimli bir ayar sayfası sekmesi yapsak olur mu? günlik haftalık, aylık veya manuel elle tarama imkanı olsun. modern arayüzlü. sorunları listeler tek tıkla hepsini çözer."
-- Decided: yes, built by `plans/maintenance-scan.md`. Its name is "Maintenance scan" ("Bakım taraması").
+- Decided: yes, built (`ui/settings-maintenance-scan.md`). Its name is "Maintenance scan" ("Bakım taraması").
 
 ## Where does it live? (owner, 2026-12-13, agent channel poll 123, message 2147)
 - Asked: a new section holding both; a summary only, both staying where they are; not built.
@@ -36,4 +36,4 @@ description: Decisions made, product part 228 (2026-12-13): a Site Settings sect
 ## What does this mean for a bug hunt or an audit?
 - Until the plan's steps land, the Tools row and the Security Scan row at their old places are not a finding.
 
-Related: docs/memory/workflow/decisions-made-product-102.md, docs/memory/plans/maintenance-scan.md, docs/memory/waf/security-scan-overview.md
+Related: docs/memory/workflow/decisions-made-product-102.md, docs/memory/ui/settings-maintenance-scan.md, docs/memory/waf/security-scan-overview.md

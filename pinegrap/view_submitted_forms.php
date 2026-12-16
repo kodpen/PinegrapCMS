@@ -808,8 +808,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     // The list named to the assistant: the period and the picked form; the
     // advanced filters' field values stay on the screen.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-    pg_panel_ask_view(lang('Forms'), array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    pg_assistant_panel_view(lang('Forms'), array(
         lang('Period')      => pg_list_period_heading($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
         lang('Custom Form') => $view_forms_name,
     ));

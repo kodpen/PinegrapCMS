@@ -24,7 +24,7 @@ description: Asking in a person's talk with an assistant: the talk's own assista
 
 ## What place does a line carry?
 - `ws_messages.asked_place`, a tag the server builds (`ws_talk_place_for()` from `ws_send`'s `place`, `place_screen`, `place_kind`, `place_id`): `panel[:<screen file>][ <#kind:id>]`, `studio[:<page id>]`, `canvas[:<file id>]`, `workspace`, `dashboard`. At most 100 characters.
-- A screen is kept only when the server knows it (`ws_talk_place_screens()`: the panel search's screens, `pg_panel_ask_kinds()`, `pg_panel_ask_view_screens()`); a record only of a kind a panel screen names, and only when the asker may open it. A tag sent whole is no place; `ws_message_send()` keeps only a tag `ws_talk_place_parse()` reads.
+- A screen is kept only when the server knows it (`ws_talk_place_screens()`: the panel search's screens, `pg_assistant_panel_kinds()`, `_view_screens()`); a record only of a kind a panel screen names, and only when the asker may open it. A tag sent whole is no place; `ws_message_send()` keeps only a tag `ws_talk_place_parse()` reads.
 - A list screen's filter line stays in the line's words, as the drawer sends it: it is the browser's text and does not fit the column.
 
 ## What words does a place show?

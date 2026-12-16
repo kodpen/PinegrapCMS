@@ -309,3 +309,26 @@ function test_designer_clip_shape_empty_number_field_kept()
 
 	pg_assert_same(array(array(40, true), array(40, true), array(40, true), 30), $r, 'the size kept and the row drawn again until a number is given');
 }
+
+// A hand-written circle, ellipse or inset whose numbers no row can hold
+// (a fraction, or past the row's range) reads Custom and is kept as
+// written, as a polygon no row draws does; one a row holds still reads
+// as its shape.
+function test_designer_clip_shape_out_of_row_numbers_read_custom()
+{
+	$r = designer_clip_shape_run(
+		'var vals = ["circle(33.5% at 50% 50%)", "circle(150% at 50% 50%)", "ellipse(50% 0% at 50% 50%)", "inset(60%)", "inset(5% round 12.5px)",'
+		. ' "circle(40% at 50% 0%)", "inset(5% round 0px)", "inset(10%)"];'
+		. 'var text = ".pgs-abc123 { clip-path: circle(33.5% at 50% 50%); }\n";'
+		. 'console.log(JSON.stringify({ kinds: vals.map(function (v) { return C.clipParse(v).kind; }), own: C.clipParse(vals[0]).css,'
+		. ' read: C.read(text, "pgs-abc123", "").clip.kind }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('own', 'own', 'own', 'own', 'own', 'circle', 'inset', 'inset'), $r['kinds'], 'only numbers a row holds read as its shape');
+	pg_assert_same('circle(33.5% at 50% 50%)', $r['own'], 'the hand-written value is kept as written');
+	pg_assert_same('own', $r['read'], 'the element\'s rule reads Custom');
+}

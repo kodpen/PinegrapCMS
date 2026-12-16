@@ -98,7 +98,7 @@ function test_design_canvas_icon_on_the_buttons_that_open_the_canvas()
 	$mono = 'pg_design_canvas_icon_one_colour(';
 
 	// The panel's "Edit in Artifact Canvas" buttons.
-	foreach (array('edit_design_file.php', 'edit_file.php', 'includes/fn/design_file_list_edit.php', 'includes/dashboard/widgets/widget_18.php') as $file) {
+	foreach (array('includes/fn/design_file_list_edit.php', 'includes/dashboard/widgets/widget_18.php') as $file) {
 		$code = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		$at = strpos($code, 'data-pg-image-edit=');
 
