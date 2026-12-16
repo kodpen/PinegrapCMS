@@ -1412,6 +1412,23 @@ function ws_command_parse_task($text, $today = null)
             $from = ws_parse_date_word($match[1], $today);
             $to = ws_parse_date_word($match[2], $today);
 
+            // A first day without a year that already went by is moved to
+            // next year on its own; when that puts it past the last day,
+            // the range has begun: its first day is the latest one on or
+            // before the last ("15.12-18.12" typed on the 16th).
+            if (($from !== '') && ($to !== '') && ($from > $to) && (substr_count(strtr($match[1], '/', '.'), '.') === 1)) {
+                $separator = (strpos($match[1], '/') !== false) ? '/' : '.';
+
+                foreach (array((int) substr($to, 0, 4), (int) substr($to, 0, 4) - 1) as $year) {
+                    $earlier = ws_parse_date_word($match[1] . $separator . $year, $today);
+
+                    if (($earlier !== '') && ($earlier <= $to)) {
+                        $from = $earlier;
+                        break;
+                    }
+                }
+            }
+
             if (($from !== '') && ($to !== '')) {
                 $dates[] = $from;
                 $dates[] = $to;
