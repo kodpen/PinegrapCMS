@@ -449,3 +449,24 @@ function test_workspace_notes_io_front_matter_extra_names_the_sharer()
 	pg_assert_same(array('source' => '', 'shared_by' => 'Ayşe'), ws_note_export_extra(3, array('user_id' => 7), '', 'Ayşe'), 'a note shared with the reader: its owner');
 	pg_assert_same(array('source' => ''), ws_note_export_extra(3, array('user_id' => 7, 'owner_channel_id' => 4), '', 'Ayşe'), 'a channel\'s note is shared by nobody');
 }
+
+function test_workspace_notes_io_import_rule_after_a_code_block()
+{
+	$out = explode("\n", ws_note_import_convert(implode("\n", array(
+		'```js',
+		'run();',
+		'```',
+		'---',
+		'After',
+		'~~~',
+		'x',
+		'~~~',
+		'===',
+	))));
+
+	pg_assert_same('```', $out[2], 'the code block still closes');
+	pg_assert_same('---', $out[3], 'a --- under a closing fence is a rule, not a heading');
+	pg_assert_same('After', $out[4], 'the text after it is not code');
+	pg_assert_same('```', $out[7], 'a closing ~~~ fence stays a fence');
+	pg_assert_same('===', $out[8], 'and === under it underlines nothing');
+}
