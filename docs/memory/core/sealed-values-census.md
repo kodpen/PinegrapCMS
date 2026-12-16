@@ -7,7 +7,7 @@ description: Values sealed at rest with the site's encryption key: each sealed f
 - The authenticated form (`pgenc2:`, AES-256-GCM) and its pair: `sealed-authenticated-form.md`.
 - `iv`: `encrypt_string_with_iv()` (`includes/fn/auth.php`) writes the authenticated form (how its two parts are stored: `sealed-authenticated-form.md`). Older values: AES-256-CBC, key SHA-256 of the key, 16-byte IV, no MAC, `<base64 cipher>:<base64 iv>`. Opened by `decode_ssl_keys()` ('' on failure) or `pg_ssl_keys_open()` (null).
 - `connect`: `pg_connect_seal()` (`includes/fn/connect.php`): JSON through the `iv` form; opened by `pg_connect_unseal()`, which gives an empty array on failure.
-- `card`: `encrypt_credit_card_number()` (`includes/fn/ecommerce.php`): `pgc1:` + base64 of IV and cipher, AES-256-CBC, key SHA-256 of a key of at most 32 characters, no MAC. A value without the prefix is read by the legacy mcrypt Rijndael-256 CBC reader, only where the mcrypt extension is loaded.
+- `card`: `encrypt_credit_card_number()` (`includes/fn/ecommerce.php`) writes the authenticated form through the pair (key of at most 32 characters). `decrypt_credit_card_number()` ('' on failure) still reads `pgc1:` (base64 of IV and cipher, AES-256-CBC, key SHA-256 of the key, no MAC) and, only where the mcrypt extension is loaded, a value with neither prefix (legacy Rijndael-256 CBC). Every order screen opens through it, so each reads all three.
 - `ical`: `ws_personal_ical_seal_with()` (`includes/workspace/personal_ical.php`): JSON through the pair; `ws_personal_ical_unseal_with()` still reads its older CBC value.
 - `gateway`: `pg_gateway_secret_seal()` / `_open()` call the pair; `pg_gateway_secret_open()` still reads `pgenc1:` (AES-256-CBC, no MAC), and a save seals it again (`commerce/payment-gateway-secrets.md`).
 
@@ -17,7 +17,7 @@ description: Values sealed at rest with the site's encryption key: each sealed f
 
 ## How does a reader tell a value sealed with another key?
 - A `pgenc2:` value fails its tag. Only the older CBC values below still open to bytes about once in 256 tries with a wrong key.
-- Checked by shape after opening: `connect` and the `iv` entries marked `json` (JSON must decode), `card` (`is_numeric()`), the event tickets key (64 hex characters), `ical` (JSON).
+- Checked by shape after opening (an older value's only check): `connect` and the `iv` entries marked `json` (JSON must decode), `card` (`is_numeric()`; the screens tell a sealed number by a length over 16, which the new form keeps), the event tickets key (64 hex characters), `ical` (JSON).
 - Not checked: the plain `iv` strings: the MFA secrets, the Google client secret, the translation key, the calls relay secret, the voice keys, the flow web secrets, a model agent's key and door secret, `ws_claude_token`, the calendar feed and prototype link tokens, the subscriptions' `card_ref`.
 
 ## Which sealed copies does the reset run not reach?
@@ -27,6 +27,6 @@ description: Values sealed at rest with the site's encryption key: each sealed f
 - The sign-up form's card number in the PHP session (`liveform.class.php`, `card`) and the Connections screen's `cloudflare_checked` field (`connect`, posted back with a time): never stored in the database.
 
 ## What is still to move?
-- `card` (CS7) and the values nobody saves again (CS8, the daily run), plan `cryptography-strengthening-sealed`. Reset Encryption Key already seals every `iv` and `connect` entry in the new form.
+- The values nobody saves again (CS8, the daily run), plan `cryptography-strengthening-sealed`. Reset Encryption Key already seals every `iv`, `connect` and `card` entry in the new form; a new order's card number is written in it.
 
 Related: docs/memory/core/sealed-authenticated-form.md, docs/memory/core/sealed-values-places.md, docs/memory/core/security-helpers-and-secret-storage.md, docs/memory/plans/cryptography-strengthening-census.md

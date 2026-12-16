@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the authenticated sealed form ("pgenc2:", AES-256-GCM) the
- * forms iv, connect and ical write: a new value opens, a value in the older
+ * forms iv, connect, ical and card write: a new value opens, a value in the older
  * AES-256-CBC shape still opens, a wrong key and a changed byte give each
  * opener's failure value, and every column that keeps a sealed value holds
  * the new form's longest value.
@@ -143,6 +143,39 @@ function test_sealed_form_reseal_writes_the_new_form()
 	pg_assert_same('done', $result['status']);
 	pg_assert_same(0, strpos($result['value'], 'pgenc2:'));
 	pg_assert_same('token-old', pg_sealed_value_open($result['value'], 'new-key'));
+}
+
+// The card form: a new number is written in the authenticated form; a number
+// sealed in the older "pgc1:" form still opens; a wrong key and a changed
+// byte give '', which the order screens' is_numeric() check reports.
+function test_sealed_form_card()
+{
+	$stored = encrypt_credit_card_number('4111111111111111', 'key-a');
+
+	pg_assert_same(0, strpos($stored, 'pgenc2:'), 'the authenticated form');
+	pg_assert_same('4111111111111111', decrypt_credit_card_number($stored, 'key-a'));
+	pg_assert_same('', decrypt_credit_card_number($stored, 'key-b'), 'a wrong key');
+	pg_assert_same('', decrypt_credit_card_number(sealed_form_test_changed($stored), 'key-a'), 'a changed byte');
+	pg_assert_same('************1111', pg_card_number_cleared($stored, 'key-a'), 'the cleared number reads the new form');
+	pg_assert_same('', pg_card_number_cleared($stored, 'key-b'));
+	pg_assert_true(mb_strlen($stored) > 16, 'the screens tell a sealed number by a length over 16');
+
+	$iv = random_bytes(16);
+	$old = 'pgc1:' . base64_encode($iv . openssl_encrypt('5555555555554444', 'aes-256-cbc', hash('sha256', 'key-a', true), OPENSSL_RAW_DATA, $iv));
+
+	pg_assert_same('5555555555554444', decrypt_credit_card_number($old, 'key-a'), 'an older value opens');
+	pg_assert_same('', decrypt_credit_card_number('pgenc2:not base64!', 'key-a'), 'not base64');
+}
+
+function test_sealed_form_reseal_writes_the_new_card_form()
+{
+	$iv = random_bytes(16);
+	$old = 'pgc1:' . base64_encode($iv . openssl_encrypt('4111111111111111', 'aes-256-cbc', hash('sha256', 'old-key', true), OPENSSL_RAW_DATA, $iv));
+	$result = pg_reseal_value(array('area' => 'cards', 'kind' => 'card'), $old, '', 'old-key', 'new-key');
+
+	pg_assert_same('done', $result['status']);
+	pg_assert_same(0, strpos($result['value'], 'pgenc2:'));
+	pg_assert_same('4111111111111111', decrypt_credit_card_number($result['value'], 'new-key'));
 }
 
 function test_sealed_form_subscription_card_ref()
