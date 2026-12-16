@@ -6,7 +6,7 @@ priority: 6
 
 ## What is a job, and when is leave asked?
 - Sheet 1, board D, and `studio.html` S2 (`assistant-talk-drawing.md`). Owner (2026-12-14, poll message 2290, `workflow/decisions-made-product-234.md`): leave for one job, and what cannot be undone asks every time.
-- A job is one request of the talk and the requests that go on from it ("Go on", an answer to its question). A new question of the person is a new job.
+- A job is one request of the talk and the requests started by a button of its own answer: "Go on", which ends an answer that says more steps follow, or an option of its question. Every line the person writes is a new job (architect 2026-12-16: the talk's requests have no other bond, and a leave is kept narrow).
 - When a job's answer proposes more than one change, or says more steps follow, a leave card stands above its first proposal: the question "May the assistant apply this job's steps without asking?", the sentence "Steps that cannot be undone are still asked one by one.", and the buttons "For this job" (filled), "This time" (quiet), "No" (ghost).
 - It is the Console's permission card with other words (`designer/designer-console-assistant.md`): the same markup, the same waiting on the request.
 
@@ -23,8 +23,9 @@ priority: 6
 - The Studio's design proposals and its Console keep their own cards and permission; a leave given in a talk does not reach them.
 
 ## Where is the leave kept?
-- On the job's first request, in the state it already keeps (`ai_state` for Pinegrap AI, the request's own row for Claude): who gave it, when, and whether it was taken back. No table or column.
-- A change applied under it is told apart on its `ws_ai_changes` row. If that needs a new value of `applied_by_kind`, ask first (the plan's open question).
+- In the first request's file `data/assistant_talk/request-<id>.json` (architect 2026-12-16; `ai_state` is emptied by `ws_ai_deliver()`): who gave it, when, whether it was taken back, and the requests that go on from it. No table or column.
+- Written only by the button's action. A file missing, unreadable or of another person's request is no leave.
+- A change applied under it has `applied_by_kind = 'assist'`, the value a flow job's change has, with no job beside it; its Undo is `ws_agent_change_undo()`'s. The step first reads every place that reads that value and names in its PR any that needs a job.
 
 ## What must not be skipped?
 - Search first: `ws_change_apply()`, `ws_change_tier()`, `ws_assist_apply_at_once()`, `ws_agent_change_undo()` and `ws_agent_undo_kinds()`; the talk's applying calls them and adds no road of its own.
