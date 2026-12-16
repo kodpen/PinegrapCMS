@@ -55,7 +55,8 @@ function pg_test_refund_currency_slice($code, $from, $to)
 }
 
 // The lane counts and sums every waiting refund as one base-currency figure
-// and prints it with the store's symbol, as the 'To ship' lane does.
+// and prints it with the store's symbol, as the 'To ship' lane does; a row
+// names its order's amount in the currency the order was charged in.
 function test_refund_amounts_dashboard_lane_in_base_currency()
 {
 	$code = pg_test_refund_currency_code('includes/dashboard/widgets/widget_9.php');
@@ -64,7 +65,8 @@ function test_refund_amounts_dashboard_lane_in_base_currency()
 	pg_assert_true(strpos($lane, 'GROUP BY currency_code') === false, 'the waiting refunds are not split by the visitor\'s currency');
 	pg_assert_true(strpos($lane, 'currency_code') === false, 'the visitor\'s currency code is not read or printed');
 	pg_assert_true(strpos($lane, 'In several currencies') === false, 'no "In several currencies" sub-line');
-	pg_assert_same(2, substr_count($lane, 'BASE_CURRENCY_SYMBOL)'), 'the row and the lane sum print the store\'s symbol');
+	pg_assert_same(1, substr_count($lane, 'BASE_CURRENCY_SYMBOL)'), 'the lane sum prints the store\'s symbol');
+	pg_assert_contains('pg_order_money($row, ', $lane, 'a row names the order\'s own charged currency');
 }
 
 // The Refund Pending banner, its dialog, the gift card sentence, the cancel

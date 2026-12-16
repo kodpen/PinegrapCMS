@@ -98,7 +98,8 @@ function pg_dashboard_v2_ops_ship_rows($shipments, $now)
 /**
  * The refunds lane's rows: "#1039 · Selin K.", the money owed and since when.
  *
- * @param array $refunds id, order_number, name, owed (minor units), cancelled_at
+ * @param array $refunds id, order_number, name, owed (minor units), cancelled_at,
+ *                       optional owed_text (owed in the order's own currency)
  * @param int   $now
  * @return array text, note, tone, url
  */
@@ -112,7 +113,7 @@ function pg_dashboard_v2_ops_refund_rows($refunds, $now)
 
         $rows[] = array(
             'text' => '#' . $number . ' · ' . (($name !== '') ? $name : lang('Unknown')),
-            'note' => pg_dashboard_v2_money($refund['owed']) . ' · ' . pg_dashboard_v2_ops_when((int) $refund['cancelled_at']),
+            'note' => (isset($refund['owed_text']) ? (string) $refund['owed_text'] : pg_dashboard_v2_money($refund['owed'])) . ' · ' . pg_dashboard_v2_ops_when((int) $refund['cancelled_at']),
             'tone' => (($now - (int) $refund['cancelled_at']) >= 172800) ? 'bad' : 'warn',
             'url'  => 'view_order.php?id=' . (int) $refund['id'],
         );
@@ -202,11 +203,15 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
         $list = array();
 
         foreach (pg_dashboard_ops_refund_list($limit) as $order) {
+            $owed = pg_order_cancel_refund_owed($order)['total'];
             $list[] = array(
                 'id'           => $order['id'],
                 'order_number' => $order['order_number'],
                 'name'         => trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']),
-                'owed'         => pg_order_cancel_refund_owed($order)['total'],
+                'owed'         => $owed,
+                // In the currency the order was charged in: a market's
+                // order owes it back in that currency.
+                'owed_text'    => pg_order_money($order, $owed),
                 'cancelled_at' => $order['cancelled_at'],
             );
         }
