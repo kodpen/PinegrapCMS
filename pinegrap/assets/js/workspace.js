@@ -14235,6 +14235,7 @@
                 var item = el('li');
                 var tile = el('a', 'pg-dash-tile ws-today-table-tile');
                 tile.href = CFG.urls.wtables + '?id=' + encodeURIComponent(table.id);
+                tile.title = table.name;
 
                 var name = el('span', 'ws-today-table-name');
                 name.appendChild(icon('bi-table'));
