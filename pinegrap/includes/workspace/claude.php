@@ -2136,10 +2136,17 @@ Work through the queue:
           list), needs name (the product code; no two products share one) and is
           not on sale unless enabled is true. A deleted one goes to the Recycle Bin.
         stock (update): quantity (the new count)
-        order (update): status (incomplete|complete|exported|cancelled), notes,
+        order (update, ship): status (incomplete|complete|exported|cancelled), notes,
           cancellation_reason (with cancelled only), po_number, custom_field_1,
           custom_field_2, tracking_numbers (the whole list, for an order that
-          ships to one address; the customer is not e-mailed)
+          ships to one address; the customer is not e-mailed). ship marks one
+          shipping address as shipped, every line in full, as the order
+          screen's Mark as shipped does: address_id (the order's only one when
+          left out), parcels (a list of {number, carrier}; carrier a key such
+          as aras or ups, a name, or left out), ship_date (YYYY-MM-DD, not
+          after today; today when left out). Only an order not cancelled or
+          incomplete with no tracking number yet; the customer gets the
+          shipping e-mail where the shop sends one.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,

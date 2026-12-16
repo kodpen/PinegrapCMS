@@ -3545,6 +3545,7 @@
     "A shift counts in the week it starts; hours count once approved. A late cancel came after the programme's cut-off.": "Bir vardiya başladığı haftada sayılır; saatler onaylandıktan sonra sayılır. Geç iptal, programın son iptal süresinden sonra gelen iptaldir.",
     "A shift is short of volunteers": "Bir vardiyada gönüllü eksik",
     "A shift of {programme} still needs volunteers. Sign up if you can come.": "{programme} programının bir vardiyası hâlâ gönüllü bekliyor. Gelebilirseniz kaydolun.",
+    "A shipment cannot be marked shipped on a day after today.": "Bir gönderi bugünden sonraki bir günde kargolandı olarak işaretlenemez.",
     "A shipment for order ({var:1}) was recorded through the API by the application {var:2} (key {var:3}).": "({var:1}) numaralı siparişe API üzerinden {var:2} uygulaması (anahtar {var:3}) tarafından kargo kaydı yapıldı.",
     "A shipment is opened and its label bought at the carrier label service for every address of the selected orders that has no label yet, 20 at a time. Continue?": "Seçili siparişlerin henüz etiketi olmayan her adresi için kargo etiketi servisinde bir gönderi açılır ve etiketi satın alınır, her seferinde 20 adres. Devam edilsin mi?",
     "A shipment is opened at the carrier label service for this address and its label is bought. Continue?": "Bu adres için kargo etiketi servisinde bir gönderi açılır ve etiketi satın alınır. Devam edilsin mi?",

@@ -528,7 +528,7 @@ function ws_assist_gate_answer($facts)
  */
 function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
 {
-    if (in_array((string) $action, array('delete', 'invoice'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
+    if (in_array((string) $action, array('delete', 'invoice', 'ship'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
