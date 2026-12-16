@@ -86,6 +86,7 @@ function ws_flow_setting_values()
         'whatsapp.recipient' => ws_step_whatsapp_recipients(),
         'webhook.format'     => array('generic', 'text', 'discord'),
         'web_check.mode'     => array('status', 'ssl'),
+        'set_variable.op'    => array_keys(ws_flow_set_variable_ops()),
         'task_digest.mode'   => array('mine', 'channel'),
         'task_digest.only'   => array('open', 'week', 'overdue', 'stale'),
         'change.action'      => array('update', 'delete'),

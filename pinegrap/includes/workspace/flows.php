@@ -143,6 +143,12 @@ function ws_flow_kinds()
             'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Run'))));
     }
 
+    // A variable of the flow set, or added to (flow_set_variable.php).
+    if (function_exists('ws_flow_set_variable_normalize')) {
+        $kinds['set_variable'] = array('label' => lang('Set a variable'), 'trigger' => false, 'outcomes' => array('done', 'failed'), 'step' => false,
+            'outputs' => array(array('key' => 'value', 'type' => 'text', 'label' => lang('Value after'))), 'texts' => array('value'));
+    }
+
     // A loop: a For each box repeats the boxes its each arrow leads into
     // for every item of a list, up to its End for each box, from which the
     // flow goes on once (flow_loops.php). No arrow leaves a For each box on
@@ -660,6 +666,9 @@ function ws_flow_config_normalize($kind, $config)
         case 'delay':
             return function_exists('ws_flow_delay_normalize') ? ws_flow_delay_normalize($config) : array();
 
+        case 'set_variable':
+            return function_exists('ws_flow_set_variable_normalize') ? ws_flow_set_variable_normalize($config) : array();
+
         case 'start_flow':
             return function_exists('ws_flow_chain_normalize') ? ws_flow_chain_normalize($config) : array();
 
@@ -1144,6 +1153,11 @@ function ws_flow_node_texts($node)
         return array_values(array_filter(array($node['config']['a'] ?? null, $node['config']['b'] ?? null, $node['config']['c'] ?? null), 'is_string'));
     }
 
+    // A Set a variable box reads its value.
+    if ($kind === 'set_variable') {
+        return is_string($node['config']['value'] ?? null) ? array($node['config']['value']) : array();
+    }
+
     // A delay box waiting until a date reads that date.
     if ($kind === 'delay') {
         return ((($node['config']['mode'] ?? '') === 'until') && is_string($node['config']['at'] ?? null)) ? array($node['config']['at']) : array();
@@ -1530,6 +1544,12 @@ function ws_flow_graph_check($graph)
 
         if ($node['kind'] === 'value') {
             foreach (ws_flow_derived_problems($node['config'], $name) as $text) {
+                $problems[] = ws_flow_problem('bad_config', $id, null, $text);
+            }
+        }
+
+        if ($node['kind'] === 'set_variable') {
+            foreach (ws_flow_set_variable_problems($node['config'], $name, $graph['variables']) as $text) {
                 $problems[] = ws_flow_problem('bad_config', $id, null, $text);
             }
         }
