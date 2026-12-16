@@ -82,7 +82,7 @@ function pg_maintenance_scan_fix_map()
     $check = array();
 
     foreach (array(
-        'Directory File Integrity', 'SSL Status', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
+        'Directory File Integrity', 'SSL Status', 'Certificate Chain', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
         'Strong Password', 'Web Application Firewall', 'Unknown Bot Filtering', 'Unlisted Proxy', 'IndexNow',
         'PHP Version', 'PHP Security Fixes', 'Storage Engine', 'Visitor Summary',
         'PHP Extensions', 'PHP Directives', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
