@@ -411,7 +411,7 @@ description: Generated from the module field of the memory files: each includes/
 - `office_sheets`: [[office-sheets]]
 - `office_shift`: [[office-sheet-rows-columns]]
 - `office_size`: [[office-sheet-freeze-locked-windows]], [[office-sheet-sizes]]
-- `ops_alerts`: [[maintenance-scan-hunt]], [[ops-alerts-bell]], [[ops-alerts-status-chip]]
+- `ops_alerts`: [[certificate-chain-key-check]], [[maintenance-scan-hunt]], [[ops-alerts-bell]], [[ops-alerts-status-chip]]
 - `order_completion`: [[affiliate-commission-base-currency]], [[affiliate-own-order]], [[event-reservations-hunt]], [[gift-card-line-quantity-limit]], [[gift-card-order-expiry]], [[gift-card-short-awaiting-payment]], [[order-cancel-folder-access]], [[order-completion]], [[order-completion-account]], [[order-completion-after-lines]], [[order-completion-before-lock]], [[order-completion-context]], [[order-completion-from-payment]], [[order-completion-line-comments]], [[order-completion-lines]], [[order-completion-shipping-less]], [[order-legal-documents-writers]], [[order-receipt-email-drawing]], [[redeem-partly-spent-card]]
 - `order_currency`: [[market-currency-whole-units]], [[market-gift-card-credit]], [[markets-overview]], [[order-charged-currency]], [[order-currency-screens]]
 - `order_list`: [[erp-parasut-legacy-export-discount]], [[order-list-product-filter]], [[orders-list-amount-column]], [[orders-list-bulk-actions]], [[orders-list-columns]], [[orders-list-exact-country]], [[orders-list-figure-strip]], [[orders-list-hidden-by-filters]], [[orders-list-quick-filters]], [[orders-list-state-filter]]

@@ -410,7 +410,7 @@
 - workflow-tables-grid-order.md: A Data table's column menu (workspace_wtables.php?id=N, DM4): sorts, Filter, Rename, Change type, Move left/right, Delete, the "+" head; rows moved by a handle or Move up/down; ws_wtable_column_move()
 - workflow-tables-grid.md: A Data table's cells changed in the grid (workspace_wtables.php?id=N, DM3): double click, Enter or F2, the row_cell action, refusals under the cell, changed_meanwhile, workspace_wtable_grid.js
 - workflow-tables-import.md: The import route workspace.tables.import (TX2, #8427): a site file or a note's table into a workflow table over the API and MCP, the pairing, the dry run through ws_wtable_import_check(), refusals [decision: decisions-made-workspace-10.md]
-- workflow-tables-later.md: What workflow tables leave for later (T1-T6 done): a "my tables" strip, table versions, the CRM pipeline [decision: decisions-made-product-11.md]
+- workflow-tables-later.md: What workflow tables leave for later (T1-T6 done): saved views, table versions, the CRM pipeline [decision: decisions-made-product-11.md]
 - workflow-tables-lists.md: The list column of workflow tables (type list, PR #8486): texts or numbers one a line, contains, a count in formulas, a JSON list in flows, screen, import, privacy
 - workflow-tables-lookup.md: Lookup columns of workflow tables (type lookup, wtable_lookup.php, PR #8574): a column of the linked row, worked out on read for whoever reads, never stored [decision: here]
 - workflow-tables-numbers.md: How workflow tables read and show amounts and numbers (#3391, PR #3507, import PR #3524): ws_calc_number() for typed figures, site separators in file import and on display, machine form stored
@@ -1036,6 +1036,7 @@
 - workspace-today-digest-decisions.md: Today's "What happened in the channels" and "Latest decisions" cards in the new dashboard's parts: rows, badge, the Activity line, why a decision row is no button
 - workspace-today-join-about.md: Today's "Channels you could join" and "What is the Workspace?" cards in the dashboard design: markup, where their styles live, what the Join button does
 - workspace-today-page.md: The Workspace's first page, Today (?view=home, was Overview): the greeting and its count line, the cards in the drawn order, what can be done from them, where each card's data comes from [decision: decisions-made-workspace-5.md]
+- workspace-today-tables.md: Today's "My tables" card (TBM5): the Data tables a person opened last, kept per browser by the table's page, named by ws_home only when still reached, drawn as dashboard tiles
 - workspace-tracking-command.md: The /tracking (/kargo) channel command: an order's tracking numbers set through the old-and-new card and Save, no mail to the customer, the order right, the stale check on Save
 - workspace-typed-mention.md: A mention typed by hand (@handle, @username) becomes the tag a pick from the @ list writes, when the message is written or changed: the rule, where it runs, what it leaves as typed
 - workspace-ui-notes.md: Where the Workspace screens are drawn and styled, its tokens, colour picker vs plan board legend class names, what a closed section of the channel list shows, cosmetic leftovers
