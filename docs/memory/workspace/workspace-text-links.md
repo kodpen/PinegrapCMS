@@ -1,6 +1,6 @@
 ---
 name: workspace-text-links
-description: Where a web address in a Workspace text ends: escaped quotes, angle brackets and apostrophes stay outside the link, &amp; stays inside, punctuation after it stays text
+description: Where a web address in a Workspace text ends: escaped quotes, angle brackets and apostrophes stay outside the link, &amp; and a bracket the address opened stay inside, punctuation after it stays text
 ---
 
 ## Where does an address end?
@@ -9,7 +9,8 @@ description: Where a web address in a Workspace text ends: escaped quotes, angle
 - Pinned in `tests/workspace_render_test.php`: double and single quotes, `<…>`, a JSON value, `'de` / `'da` / `'a` / `'e` suffixes, `&amp;` in a query, the plain and trailing-dot cases.
 
 ## What stays outside the link after it?
-- `ws_text_address_split()`: trailing `. , ; : ! ? )` and a trailing `&amp;` whole (it used to leave `&amp` in the link and `;` outside).
+- `ws_text_address_split()`: trailing `. , ; : ! ? )` and a trailing `&amp;` whole (it used to leave `&amp` in the link and `;` outside), peeled one at a time from the end.
+- A trailing `)` stays in the address while the address holds as many `(` as `)`: `https://en.wikipedia.org/wiki/Mercury_(planet)` links whole, `(https://a.test/e)` still leaves the sentence's bracket outside. Before, every trailing `)` was cut and such a page opened as `…Mercury_(planet` (a missing page). Pinned in `test_workspace_render_address_keeps_its_own_brackets`.
 
 ## What did it fix?
 - #3366 (PR #3468): the old class `[^\s<>"]` ran over the entities, then `rtrim()` cut the `;`: `"https://a.test"` linked to `…%22` with a stray `;`, `<…>` to `…&gt`, a JSON value took `"}}`, and `https://kodpen.com'da` linked to a broken host. The most common case in Turkish is the apostrophe suffix.
