@@ -1184,7 +1184,8 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount)
  * Text folded for comparing a bank line's words with an account's name:
  * Turkish İ, I, ı and i are one letter (pg_list_search_fold()), and ş, ç, ğ,
  * ö and ü become their ASCII letter, because banks write names in capitals
- * and often without Turkish letters ("MUSTERI"). Runs of space are one space.
+ * and often without Turkish letters ("MUSTERI"); the circumflex of â, î and
+ * û is dropped the same way. Runs of space are one space.
  * Never used for a line's stored key (erp_bank_line_key()).
  *
  * @param string $text
@@ -1194,7 +1195,9 @@ function erp_bank_name_fold($text)
 {
     $text = pg_list_search_fold(preg_replace('/\s+/u', ' ', trim((string) $text)));
 
-    return strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u'));
+    // The circumflex of â, î and û goes too: banks never write it, so a
+    // name such as "Kâğıt" was never found in "KAGIT".
+    return strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
 }
 
 /**
