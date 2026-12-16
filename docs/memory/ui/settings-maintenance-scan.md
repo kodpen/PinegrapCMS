@@ -6,7 +6,7 @@ module: maintenance_scan
 
 ## What is it?
 - `includes/fn/maintenance_scan.php`: one list of what maintenance finds wrong (plan maintenance-scan, MS1). The pane that draws it: `settings-maintenance-scan-pane.md` (#15403). Test: `tests/maintenance_scan_test.php`.
-- Binding rule: `plans/maintenance-scan-problem-rule.md`; decisions `workflow/decisions-made-product-228.md`, `-229.md`.
+- Binding rule: `settings-maintenance-scan-problem-rule.md`; decisions `workflow/decisions-made-product-228.md`, `-229.md`.
 
 ## What is a problem line?
 - Only a check in `fail` or `warn` (`pg_maintenance_scan_from_checks()`), Clean Up while a retired release place of `pg_clean_up_file_list()` is on the disk (`data/temp` and a PHP `error_log` are left out), and an open `security_finding` row. A healthy or n/a check, a tool with nothing wrong, a quarantined, ignored or gone finding give no line.

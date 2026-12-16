@@ -1,6 +1,6 @@
 ---
-name: maintenance-scan-problem-rule
-description: Plan maintenance-scan, the rule every step keeps: what counts as a problem line (only what a check found wrong, never a tool with nothing wrong), its fields, its fix kind, what is one line
+name: settings-maintenance-scan-problem-rule
+description: Maintenance scan, the rule its list keeps: what counts as a problem line (only what a check found wrong, never a tool with nothing wrong), its fields, its fix kind, what is one line
 priority: 6
 ---
 
