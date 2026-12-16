@@ -604,7 +604,7 @@ StyleDesigner.definePart('variables', function (K) {
     function kindsText(k) {
         var words = {
             color: _sdT('colour'), size: _sdT('size'), font: _sdT('font'), number: _sdT('number'), weight: _sdT('font weight'),
-            gradient: _sdT('gradient'), duration: _sdT('duration'), shadow: _sdT('shadow'), cubicbezier: _sdT('easing'),
+            gradient: _sdT('gradient'), duration: _sdT('duration'), shadow: _sdT('shadow'), curve: _sdT('easing'),
             typography: _sdT('type style'), border: _sdT('border'), transition: _sdT('transition'), strokestyle: _sdT('line style'),
             reference: _sdT('reference that leads nowhere'), limit: _sdT('over the limit of 24 of your own')
         };
@@ -623,6 +623,7 @@ StyleDesigner.definePart('variables', function (K) {
         var own = [];
         if (r.own_kinds.color) own.push(r.own_kinds.color === 1 ? _sdT('1 colour') : _sdT('{var} colours', r.own_kinds.color));
         if (r.own_kinds.size) own.push(r.own_kinds.size === 1 ? _sdT('1 size') : _sdT('{var} sizes', r.own_kinds.size));
+        if (r.own_kinds.curve) own.push(r.own_kinds.curve === 1 ? _sdT('1 easing curve') : _sdT('{var} easing curves', r.own_kinds.curve));
         var h = '<div class="sd-vars-ask" role="dialog" aria-label="' + attr(_sdT('Import variables from {var}?', file)) + '">' +
             '<div class="sd-vars-ask-head"><b>' + esc(_sdT('Import variables from {var}?', file)) + '</b>' +
             '<span>' + esc(r.tokens === 1 ? _sdT('The file holds 1 token.') : _sdT('The file holds {var} tokens.', r.tokens)) + '</span></div><ul class="sd-vars-eff">' +
