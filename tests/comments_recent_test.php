@@ -919,7 +919,7 @@ function test_comments_recent_mode_off_tables()
 	}
 	pg_assert_false(in_array('comment_share', $recent['actions'], true), 'recent: sharing a comment stays');
 	pg_assert_same(array('comment_message', 'comment_name', 'comment_name_type', 'comment_file', 'comment_watcher'), $recent['values'], 'recent: no form control');
-	pg_assert_same(array('comment_captcha', 'comment_rating_input', 'comment_publish', 'comment_watchers', 'comment_pagination'), $recent['sections'], 'recent: no section');
+	pg_assert_same(array('comment_captcha', 'comment_rating_input', 'comment_publish', 'comment_watchers', 'comment_pagination', 'comment_reply_place'), $recent['sections'], 'recent: no section');
 	foreach (array('__comment_quote', '__comment_reply_url', '__comment_parent_name', '__comment_file_url', '__comment_seller_reply_html', '__comments_title', '__login_url', '__reply_to_name', '__watcher_count_text') as $token) {
 		pg_assert_true(in_array($token, $recent['tokens'], true), 'recent: ' . $token . ' off');
 	}

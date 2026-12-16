@@ -155,7 +155,7 @@ function test_wedding_shop_product_reviews()
 
 	$w = $d['shop']['widgets']['product_reviews'];
 	pg_assert_same('product', $w['page']);
-	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10),
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'),
 		pg_comments_widget_options($w['config']), 'newest first, one answer deep');
 	$json = json_encode($w['tree'], JSON_UNESCAPED_UNICODE);
 	foreach (array('Customer reviews', 'Review this product', 'Submit review', 'Stop new reviews') as $words) {

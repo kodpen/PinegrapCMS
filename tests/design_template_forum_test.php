@@ -406,7 +406,7 @@ function _test_forum_threads()
 		'topic_replies' => array(
 			'page' => 'topic',
 			'view' => 'topic_view',
-			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20),
+			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'),
 			'rating' => false,
 			'featured' => lang('Best answer'),
 			'empty' => lang('No replies yet. Be the first to answer.'),
@@ -422,7 +422,7 @@ function _test_forum_threads()
 		'doc_feedback' => array(
 			'page' => 'doc',
 			'view' => 'doc_view',
-			'options' => array('order' => 'newest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10),
+			'options' => array('order' => 'newest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'),
 			'rating' => true,
 			'featured' => lang('Featured'),
 			'empty' => lang('No feedback yet. Tell the next reader whether this guide helped you.'),
@@ -440,7 +440,7 @@ function _test_forum_threads()
 		'post_comments' => array(
 			'page' => 'blog_post',
 			'view' => 'blog_post',
-			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20),
+			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'),
 			'rating' => false,
 			'featured' => lang('Featured'),
 			'empty' => lang('No comments yet. Be the first to share your thoughts.'),
@@ -2500,7 +2500,7 @@ function test_forum_reply_widgets_draw()
 function test_forum_two_sided_threads()
 {
 	$tpl = _test_forum_tpl();
-	$options = array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0);
+	$options = array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages');
 	foreach (_test_forum_two_sided_threads() as $key => $thread) {
 		pg_assert_true(isset($tpl['widgets'][$key]) && is_array($tpl['widgets'][$key]['tree']), $key . ' ships its tree');
 		if (!isset($tpl['widgets'][$key]) || !is_array($tpl['widgets'][$key]['tree'])) {
@@ -2708,7 +2708,7 @@ function test_forum_email_comment()
 	pg_assert_same('email_reply', $w['page'], 'its page');
 	pg_assert_same(lang('comments'), $w['slug'], 'its slug');
 	pg_assert_same('comments', pg_sw_widget_kind($w['config']), 'a thread widget, drawn for one comment');
-	pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0), pg_comments_widget_options($w['config']), 'its options');
+	pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'), pg_comments_widget_options($w['config']), 'its options');
 	pg_assert_true(is_array($w['tree']), 'it ships its tree');
 	if (!is_array($w['tree'])) {
 		return;

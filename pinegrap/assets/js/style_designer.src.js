@@ -16001,7 +16001,7 @@ const StyleDesigner = (function () {
         // Reply and share answer one comment; the thread's controls, small
         // forms and sections have no place in one; a button sends only the
         // form it is in.
-        var rowOnly = ['comment_reply', 'comment_share'].indexOf(b.action) !== -1;
+        var rowOnly = ['comment_reply', 'comment_share', 'comment_open_replies'].indexOf(b.action) !== -1 || b.section === 'comment_reply_place';
         var threadOnly = ['comment_reply_cancel', 'comment_watch', 'comment_unwatch', 'comment_close', 'comment_reopen',
             'comment_watch_form', 'comment_allow_new_form'].indexOf(b.action) !== -1 ||
             b.section === 'comment_watchers' || b.section === 'comment_pagination';
@@ -16023,8 +16023,17 @@ const StyleDesigner = (function () {
         if (b.action === 'comment_submit' && !isButton) {
             return _sdT('Off — only a button sends the comment');
         }
-        if (['comment_reply', 'comment_reply_cancel', 'comment_share'].indexOf(b.action) !== -1 && !isButton && !isLink) {
+        if (['comment_reply', 'comment_reply_cancel', 'comment_share', 'comment_open_replies'].indexOf(b.action) !== -1 && !isButton && !isLink) {
             return _sdT('Off — only a link or a button');
+        }
+        // Closed replies and the reply box under the comment follow the
+        // widget's Display options (pg_comments_widget_options()).
+        if (b.action === 'comment_open_replies' || b.eo_visible_if === 'comment_has_closed_replies') {
+            if (cfg.layout !== 'threaded' && cfg.shows !== 'questions') return _sdT('Off — replies are not drawn under their comment');
+            if (['2', '3', '5'].indexOf(String(parseInt(cfg.replies_shown, 10))) === -1) return _sdT('Off — the widget shows every reply');
+        }
+        if (b.section === 'comment_reply_place' && cfg.reply_box !== 'under') {
+            return _sdT('Off — the reply box stays where the form is');
         }
         if (b.section === 'comment_pagination' && !(parseInt(cfg.per_page, 10) > 0)) {
             return _sdT('Off — the widget shows every comment on one page');
@@ -16123,19 +16132,21 @@ const StyleDesigner = (function () {
         if (mode === 'recent') {
             return {
                 actions: ['comment_form', 'comment_submit', 'comment_reply', 'comment_reply_cancel', 'comment_watch_form', 'comment_watch',
-                    'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen'],
+                    'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen', 'comment_open_replies'],
                 values: ['comment_message', 'comment_name', 'comment_name_type', 'comment_file', 'comment_watcher'],
-                sections: ['comment_captcha', 'comment_rating_input', 'comment_publish', 'comment_watchers', 'comment_pagination'],
+                sections: ['comment_captcha', 'comment_rating_input', 'comment_publish', 'comment_watchers', 'comment_pagination', 'comment_reply_place'],
                 tokens: ['__comments_title', '__comments_label', '__comments_label_plural', '__comments_intro', '__comments_closed_message',
                     '__comments_show_all_url', '__comments_show_featured_url', '__login_url', '__comment_author_name', '__reply_to_name',
                     '__watcher_count_text', '__comment_anchor', '__comment_file_name', '__comment_file_url', '__comment_file_size',
                     '__comment_seller_reply_html', '__comment_seller_reply_date', '__comment_reply_url', '__comment_parent_id',
                     '__comment_parent_name', '__comment_parent_url', '__comment_quote', '__comment_depth', '__comment_reply_count',
-                    '__comments_item_name', '__comments_likes_count', '__comments_boosts_count', '__comments_reactions_text'],
+                    '__comments_item_name', '__comments_likes_count', '__comments_boosts_count', '__comments_reactions_text',
+                    '__comment_closed_replies', '__comment_replies_url'],
                 flags: ['comments_open', 'comments_closed', 'can_comment', 'must_sign_in', 'featured_view', 'has_featured', 'name_is_typed',
                     'name_is_chosen', 'name_is_fixed', 'rating_on', 'files_on', 'watching_on', 'is_replying', 'is_watching', 'not_watching',
                     'can_manage_watchers', 'is_email', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_file',
-                    'comment_has_image', 'comment_is_verified', 'comment_has_seller_reply', 'is_item_thread', 'is_review_thread']
+                    'comment_has_image', 'comment_is_verified', 'comment_has_seller_reply', 'is_item_thread', 'is_review_thread',
+                    'comment_has_closed_replies']
             };
         }
         return {
@@ -16630,7 +16641,7 @@ const StyleDesigner = (function () {
     // While one is drawn, its flags and values are here.
     var _sdCommentSample = null;
 
-    // The samples, as { key, flags (the 15 row flags), values (tokens; a
+    // The samples, as { key, flags (the 16 row flags), values (tokens; a
     // function is called) }. `thread` is the state's thread flags.
     function _sdCommentSamples(cfg, thread) {
         cfg = cfg || {};
@@ -16646,7 +16657,7 @@ const StyleDesigner = (function () {
                 comment_is_pending: false, comment_is_own_pending: false, comment_is_scheduled: false,
                 comment_has_quote: false, comment_has_replies: false, comment_has_rating: false,
                 comment_has_file: false, comment_has_image: false, comment_has_badge: false, comment_has_seller_reply: false,
-                comment_is_verified: verified, comment_can_edit: staff
+                comment_is_verified: verified, comment_can_edit: staff, comment_has_closed_replies: false
             };
             Object.keys(over).forEach(function (k) { f[k] = over[k]; });
             return f;
@@ -16710,7 +16721,8 @@ const StyleDesigner = (function () {
                 comment_is_pending: false, comment_is_own_pending: false, comment_is_scheduled: false,
                 comment_has_quote: false, comment_has_replies: false, comment_has_rating: false,
                 comment_has_file: false, comment_has_image: false, comment_has_badge: false, comment_has_seller_reply: false,
-                comment_is_verified: false, comment_can_edit: staff, comment_on_record: false, comment_on_page: false
+                comment_is_verified: false, comment_can_edit: staff, comment_on_record: false, comment_on_page: false,
+                comment_has_closed_replies: false
             };
             Object.keys(over).forEach(function (k) { f[k] = over[k]; });
             if (waiting) f.comment_is_pending = true;
@@ -18014,6 +18026,7 @@ const StyleDesigner = (function () {
                     // Comments widget.
                     comment_pagination:   _sdT('Pagination (filled by the backend — hidden on a single page)'),
                     comment_watchers:     _sdT('Watcher list (filled by the backend — only for who may manage the watchers)'),
+                    comment_reply_place:  _sdT('Reply box place (the form opens here when the widget\'s Reply box is Under the comment)'),
                     calendar_picker:      _sdT('Calendar and view picker (filled by the backend)'),
                     month_grid:           _sdT('Month grid (filled by the backend — the events of each day)'),
                     reserve_form:         _sdT('Reserve button (filled by the backend — hidden when reservations are closed)'),
@@ -20113,7 +20126,7 @@ const StyleDesigner = (function () {
                 __comment_id: '42', __comment_anchor: 'c-42', __comment_datetime: day,
                 __comment_rating: '5', __comment_rating_label: _sdT('Rated {var:1} out of 5', ['5']),
                 __comment_stars_text: '★★★★★', __comment_parent_id: '41', __comment_depth: '0',
-                __comment_reply_count: '1',
+                __comment_reply_count: '1', __comment_closed_replies: '3',
                 __watcher_count_text: _sdT('{var:1} {var:2} will be notified when a {var:3} is added.',
                     ['3', _sdT('people'), String(_sdT('Comment')).toLowerCase()])
             };
@@ -43178,6 +43191,8 @@ const StyleDesigner = (function () {
         depth = isNaN(depth) ? 1 : Math.min(3, Math.max(1, depth));
         var perPage = String(parseInt(cfg.per_page, 10));
         if (['0', '10', '20', '50'].indexOf(perPage) === -1) perPage = '0';
+        var shown = String(parseInt(cfg.replies_shown, 10));
+        if (['0', '2', '3', '5'].indexOf(shown) === -1) shown = '0';
         var choice = function (key, opts, current) {
             return '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" data-sw-cfg-kind="choice" data-sw-cfg-choices="' +
                 opts.map(function (o) { return o[0]; }).join(',') + '">' +
@@ -43211,9 +43226,23 @@ const StyleDesigner = (function () {
             (layout === 'threaded' && shows !== 'questions'
                 ? row(_sdT('Reply depth'), choice('max_depth', [['1', '1'], ['2', '2'], ['3', '3']], String(depth)))
                 : '') +
+            (shows === 'questions' ? '' :
+            row(_sdT('Reply box'), choice('reply_box',
+                [['foot', _sdT('At the foot of the thread')], ['under', _sdT('Under the comment')]], word('reply_box', ['foot', 'under'], 'foot')) +
+                hint(_sdT('Under the comment: Reply moves the form into the comment\'s Reply box place, or right after the comment.')))) +
+            (layout === 'threaded' || shows === 'questions'
+                ? row(_sdT('Replies shown at first'), choice('replies_shown',
+                    [['0', _sdT('All')], ['2', '2'], ['3', '3'], ['5', '5']], shown) +
+                    hint(_sdT('The others wait behind the comment\'s "View more replies" control.')))
+                : '') +
             row(_sdT('Comments per page'), choice('per_page',
                 [['0', _sdT('All on one page')], ['10', '10'], ['20', '20'], ['50', '50']], perPage) +
-                hint(_sdT('Counted by top-level comments; each keeps its replies.')))
+                hint(_sdT('Counted by top-level comments; each keeps its replies.'))) +
+            (perPage !== '0'
+                ? row(_sdT('A long thread'), choice('long_thread',
+                    [['pages', _sdT('Page numbers')], ['more', _sdT('Show more comments')]], word('long_thread', ['pages', 'more'], 'pages')) +
+                    hint(_sdT('Show more comments: one link that adds the next page under the list.')))
+                : '')
         );
     }
 
@@ -50830,14 +50859,16 @@ const StyleDesigner = (function () {
             ['__comment_parent_name',       _sdT('Name on the comment it answers')],
             ['__comment_quote',             _sdT('Quote of the comment it answers (start of its text)')],
             ['__comment_depth',             _sdT('Depth in the thread (0 for a top-level comment)')],
-            ['__comment_reply_count',       _sdT('Number of replies')]
+            ['__comment_reply_count',       _sdT('Number of replies')],
+            ['__comment_closed_replies',    _sdT('Number of closed replies ("View 3 more replies"; empty at none)')]
         ]},
         { label: _sdT('Comment links (href)'), tokens: [
             ['__comment_file_url',          _sdT('Attachment address')],
             ['__comment_edit_url',          _sdT('Edit the comment (staff only)')],
             ['__comment_url',               _sdT('Link to the comment (opens the page that holds it)')],
             ['__comment_reply_url',         _sdT('Answer the comment (fills the form; empty when the visitor may not answer)')],
-            ['__comment_parent_url',        _sdT('Link to the comment it answers')]
+            ['__comment_parent_url',        _sdT('Link to the comment it answers')],
+            ['__comment_replies_url',       _sdT('Open the closed replies (the thread with them open)')]
         ]}
     ];
 
@@ -52041,6 +52072,7 @@ const StyleDesigner = (function () {
             out.push(['comment_publish',      _sdT('Publish options (staff only)')]);
             out.push(['comment_watchers',     _sdT('Watcher list (who may manage the watchers only)')]);
             out.push(['comment_pagination',   _sdT('Pagination (hidden on a single page)')]);
+            out.push(['comment_reply_place',  _sdT('Reply box place (inside a comment: where Reply opens the form)')]);
         }
         return out;
     }
@@ -56054,7 +56086,8 @@ const StyleDesigner = (function () {
             ['comment_is_root',          _sdT('Row: a top-level comment')],
             ['comment_is_reply',         _sdT('Row: a reply drawn under the comment it answers')],
             ['comment_has_quote',        _sdT('Row: quotes the comment it answers')],
-            ['comment_has_replies',      _sdT('Row: has replies')]
+            ['comment_has_replies',      _sdT('Row: has replies')],
+            ['comment_has_closed_replies', _sdT('Row: some replies wait behind "View more replies"')]
         ],
         // A list of recent comments: the flags of pg_comments_recent_flags()
         // and the row flags it fills; every other one of the thread is off
@@ -56170,6 +56203,7 @@ const StyleDesigner = (function () {
                 aOpts.push(['comment_reply',        _sdT('Answer the comment (loop_area)')]);
                 aOpts.push(['comment_reply_cancel', _sdT('Stop answering a comment')]);
                 aOpts.push(['comment_share',        _sdT('Share the comment (loop_area)')]);
+                aOpts.push(['comment_open_replies', _sdT('View the closed replies (loop_area)')]);
             }
             // A list of recent comments shares a comment; it has no form.
             if (region === 'comments_recent') {
@@ -73417,7 +73451,8 @@ const StyleDesigner = (function () {
         'highlight', 'preview_auto_dialog', 'pg_lang', 'id', 'date', 'view', 'cat',
         'pid', 'pmin', 'pmax', 'sort', 'stock', 'q', 'search', 'calendar_id',
         'recurrence_number', 'folder_id', 'comments', 'comment', 'comments_page', 'reply_to',
-        'order_id', 'oid', 'cancelled', 'token', 'password', 'add_watcher', 'connect_to_contact'
+        'order_id', 'oid', 'cancelled', 'token', 'password', 'add_watcher', 'connect_to_contact',
+        'comment_replies'
     ];
     // Twin of pg_sw_list_offset(): records a list skips, 0 to 100000. Reads
     // the value as PHP's (int) does: true is 1, a list or an object is 0,

@@ -1869,6 +1869,43 @@ var software = {
             return form;
         };
 
+        // A widget that opens the reply box under the comment answered
+        // (data-pg-comment-reply-box="under") moves its one form there: into
+        // the comment's reply place, else right after the comment. A hidden
+        // marker keeps the form's own place, where Cancel ('0') puts it back.
+        var move_form = function(form, id) {
+            if (form.attr('data-pg-comment-reply-box') !== 'under') {
+                return;
+            }
+
+            var home = form.data('pg-comment-home');
+
+            if (!home) {
+                home = software_$('<span hidden data-pg-comment-form-home></span>');
+                form.before(home);
+                form.data('pg-comment-home', home);
+            }
+
+            if (id === '0') {
+                home.after(form);
+                return;
+            }
+
+            var row = software_$(document.getElementById('c-' + id));
+
+            if (!row.length) {
+                return;
+            }
+
+            var place = row.find('[data-pg-comment-reply-place="' + id + '"]').first();
+
+            if (place.length) {
+                place.append(form);
+            } else {
+                row.after(form);
+            }
+        };
+
         software_$(document).on('click', '[data-pg-comment-reply]', function(event) {
             var control = software_$(this);
             var id = String(parseInt(control.attr('data-pg-comment-reply'), 10) || 0);
@@ -1876,15 +1913,105 @@ var software = {
 
             if (form) {
                 event.preventDefault();
+                move_form(form, id);
                 form[0].scrollIntoView({block: 'center'});
                 form.find('[name="message"]').focus();
             }
         });
 
         software_$(document).on('click', '[data-pg-comment-reply-cancel]', function(event) {
-            if (answer(software_$(this), '0', '')) {
+            var form = answer(software_$(this), '0', '');
+
+            if (form) {
                 event.preventDefault();
+                move_form(form, '0');
             }
+        });
+
+        // A form that answers a comment as the page opens (a refused reply,
+        // ?reply_to=) opens under it too.
+        var under = document.querySelectorAll ? document.querySelectorAll('form[data-pg-comment-reply-box="under"]') : [];
+
+        for (var u = 0; u < under.length; u++) {
+            var under_form = software_$(under[u]);
+            var under_id = String(parseInt(under_form.find('input[name="parent_id"]').val(), 10) || 0);
+
+            if (under_id !== '0') {
+                move_form(under_form, under_id);
+            }
+        }
+
+        // "View N more replies": the comment's closed replies are in the
+        // page; the link draws the thread with them open where there is no
+        // script.
+        software_$(document).on('click', '[data-pg-comment-open-replies]', function(event) {
+            var control = software_$(this);
+            var id = String(parseInt(control.attr('data-pg-comment-open-replies'), 10) || 0);
+            var rows = software_$('[data-pg-comment-closed="' + id + '"]');
+
+            if ((id === '0') || !rows.length) {
+                return;
+            }
+
+            event.preventDefault();
+            rows.prop('hidden', false).removeClass('d-none').removeAttr('data-pg-comment-closed');
+            control.prop('hidden', true).addClass('d-none');
+        });
+
+        // "Show more comments": the next page's comments go under the list,
+        // found by the rows that name it (data-pg-comment-list); the link
+        // then leads to the page after, or goes on the last. A comment
+        // already drawn (the thread grew meanwhile) is not drawn twice. When
+        // the page cannot be read, the link is followed.
+        software_$(document).on('click', '[data-pg-comments-more]', function(event) {
+            var control = software_$(this);
+            var list = control.attr('data-pg-comments-more') || '';
+            var url = control.attr('href') || '';
+            var selector = '[data-pg-comment-list="' + list + '"]';
+
+            if (!/^[A-Za-z0-9_-]+$/.test(list) || !url || !window.fetch || !window.DOMParser || !software_$(selector).length) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (control.attr('aria-busy') === 'true') {
+                return;
+            }
+
+            control.attr('aria-busy', 'true');
+
+            window.fetch(url, {credentials: 'same-origin'}).then(function(response) {
+                if (!response.ok) {
+                    throw new Error(String(response.status));
+                }
+
+                return response.text();
+            }).then(function(text) {
+                var page = new DOMParser().parseFromString(text, 'text/html');
+                var next = page.querySelector('[data-pg-comments-more="' + list + '"]');
+                var last = software_$(selector).last();
+
+                software_$(page.querySelectorAll(selector)).each(function() {
+                    if (this.id && document.getElementById(this.id)) {
+                        return;
+                    }
+
+                    var row = document.importNode(this, true);
+
+                    last.after(row);
+                    last = software_$(row);
+                });
+
+                if (next) {
+                    control.attr('href', next.getAttribute('href') || '').removeAttr('aria-busy');
+                } else {
+                    control.closest('.pg-comments-more').remove();
+                    control.remove();
+                }
+            })['catch'](function() {
+                window.location.href = url;
+            });
         });
 
         software_$(document).on('click', '[data-pg-comment-share]', function(event) {
