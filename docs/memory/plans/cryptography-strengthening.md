@@ -16,7 +16,7 @@ priority: 6
 - No date is printed that the step did not read on the browser maker's own page; unread, the sentence names the key and no date.
 - CS2 shows nothing for a stored ES256 passkey: it keeps working, and many authenticators offer nothing else.
 - System Status, the certificate's check: it warns "A certificate authority in this site's chain uses a P-256 key" with what to ask the certificate's provider for; the site's own key on P-256 is a quiet line of the check's detail, no warning.
-- Sealed values are not asked by the advisories. CS3 is their census alone; the steps that move a stored form are written after it.
+- Sealed values are not asked by the advisories. CS3 was their census; CS6 to CS8 move the stored forms.
 
 ## Steps (claim as `[plan:cryptography-strengthening] CS<n> — <topic>`)
 The plan's holder marks lines `free`; a line without the word waits.
@@ -29,7 +29,9 @@ The plan's holder marks lines `free`; a line without the word waits.
 
 - CS5: `cryptography-strengthening-own-side.md`, with what is the software's own to do and what is not.
 
-- CS4 (S) Close-out, by the architect: lasting decisions to `platform/` and `core/`; the part below becomes a topic file.
+- CS6 to CS8: `cryptography-strengthening-sealed.md`, sealed values moved to the authenticated form.
+
+- CS4 (S) Close-out, by the architect, after CS8: lasting decisions to `platform/` and `core/`; the part below becomes a topic file.
 
 ## What only waits (no step)?
 - Web Push and Sign in with Apple: P-256 is fixed by RFC 8291 and 8292 and by Apple; a notification carries nothing secret meanwhile.
