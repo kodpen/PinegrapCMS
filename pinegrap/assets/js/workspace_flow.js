@@ -179,6 +179,8 @@
         // ws_flow_split_arrow_outcomes()).
         split: { name: 'fl_kind_split', group: 'logic', into: true, out: ['arm_1', 'arm_2'] },
         delay: { name: 'fl_kind_delay', group: 'logic', into: true, out: ['done'] },
+        // A variable of the flow set, or added to (flow_set_variable.php).
+        set_variable: { name: 'fl_kind_set_variable', group: 'logic', into: true, out: ['done', 'failed'] },
         end: { name: 'fl_kind_end', group: 'logic', into: true, out: [] },
         // A loop: the boxes the each arrow of a For each box leads into run
         // once per item, up to its End for each box (`loop` as the server's).
@@ -233,6 +235,7 @@
         ['condition', 'fl_kind_condition'],
         ['split', 'fl_kind_split'],
         ['delay', 'fl_kind_delay'],
+        ['set_variable', 'fl_kind_set_variable'],
         ['for_each', 'fl_kind_for_each'],
         ['for_each_end', 'fl_kind_for_each_end'],
         ['post', 'fl_add_post'],
@@ -633,6 +636,14 @@
             graph.leave.push({ event: String((rule && rule.event) || '') });
         });
 
+        // The flow's variables (ws_flow_variables_normalize()), kept only
+        // when there are some.
+        if (source && Array.isArray(source.variables) && source.variables.length) {
+            graph.variables = source.variables.map(function (item) {
+                return { name: String((item && item.name) || ''), kind: (item && (item.kind === 'text')) ? 'text' : 'number', start: String((item && (item.start !== undefined)) ? item.start : '') };
+            });
+        }
+
         // Top to bottom is a key of the graph (ws_flow_graph_normalize());
         // left to right is no key.
         if (source && (source.layout === 'down')) {
@@ -924,6 +935,10 @@
 
         if (node.kind === 'split') {
             return splitMeta(node);
+        }
+
+        if (node.kind === 'set_variable') {
+            return setVariableMeta(node);
         }
 
         if (node.kind === 'agent') {
@@ -4448,7 +4463,8 @@
         value: [['a', 'fl_derived_a', 500], ['b', 'fl_derived_b', 500], ['c', 'fl_derived_with', 500]],
         for_each: [['list', 'fl_loop_list', 200], ['count', 'fl_loop_count', 200]],
         for_each_end: [['collect', 'fl_loop_collect', 200]],
-        delay: [['at', 'fl_delay_at', 200]]
+        delay: [['at', 'fl_delay_at', 200]],
+        set_variable: [['value', 'fl_var_value', 1000]]
     };
 
     // How many tones a type's threads take turns in (.wsf-tone-<type>-<n>).
@@ -6460,6 +6476,10 @@
     // its "\", "{", "}" and "|" escaped with "\").
     var VALUE_TOKEN = /\{\{(?:node\.([a-z][a-z0-9_]{0,31})\.([a-z_][a-z0-9_]{0,31})|trigger\.([a-z_][a-z0-9_]{0,31}))(?:\|((?:[^\\{}\r\n]|\\[\\{}|]){0,400}))?\}\}/g;
 
+    // A variable of the flow a text reads (WS_FLOW_VARIABLE_PATTERN): its
+    // name, then "|" and what to write when it is empty, escaped as above.
+    var VAR_TOKEN = /\{\{var\.[a-z][a-z0-9_]{0,31}(?:\|(?:[^\\{}\r\n]|\\[\\{}|]){0,400})?\}\}/g;
+
     // The longest fallback, in characters (WS_STEP_FALLBACK_LENGTH).
     var FALLBACK_LENGTH = 100;
 
@@ -6931,10 +6951,15 @@
         return sources;
     }
 
-    // token => what its chip reads and whether the box may be skipped.
+    // token => what its chip reads and whether the box may be skipped; a
+    // variable of the flow by its name under "Variables".
     function valueNames(node) {
         var names = {};
         var sources = valueSources(node);
+
+        flowVariables().forEach(function (item) {
+            names['{{var.' + item.name + '}}'] = { label: t('fl_values_variables') + ' › ' + item.name, skipped: false };
+        });
 
         Object.keys(sources).forEach(function (token) {
             names[token] = { label: nameOf(sources[token].node) + ' › ' + sources[token].value.label, skipped: sources[token].skipped };
@@ -7143,7 +7168,7 @@
     // ({ token }): a value (VALUE_TOKEN) and, in an e-mail's texts, one of
     // the words it fills per recipient as ^^word^^. Pure.
     function valueParts(text, words) {
-        var source = VALUE_TOKEN.source + (words.length ? '|\\^\\^(?:' + words.join('|') + ')\\^\\^' : '');
+        var source = VALUE_TOKEN.source + '|' + VAR_TOKEN.source + (words.length ? '|\\^\\^(?:' + words.join('|') + ')\\^\\^' : '');
         var pattern = new RegExp(source, 'g');
         var parts = [];
         var at = 0;
@@ -7611,6 +7636,12 @@
                 }), put);
             });
 
+            if (!takes && flowVariables().length) {
+                valuesListGroup(list, t('fl_values_variables'), '', flowVariables().map(function (item) {
+                    return { label: item.name, word: t(VAR_KINDS[item.kind] || 'fl_var_number'), token: '{{var.' + item.name + '}}' };
+                }), put);
+            }
+
             if (!takes && always.length) {
                 valuesListGroup(list, t('fl_values_always'), '', always.map(function (word) {
                     return { label: t(word[1]), word: word[0], token: word[0], plain: true };
@@ -7893,6 +7924,7 @@
 
         homeField(box);
         leaveField(box);
+        variablesField(box);
 
         var keys = el('details', 'pg-text-meta wsf-keys');
         var list = el('ul', 'mb-0 ps-5 fg-secondary');
@@ -9513,6 +9545,10 @@
 
         if (node.kind === 'split') {
             splitFields(box, node);
+        }
+
+        if (node.kind === 'set_variable') {
+            setVariableFields(box, node);
         }
 
         if (node.kind === 'delay') {
@@ -13003,6 +13039,233 @@
         box.appendChild(el('p', 'small fg-secondary', t('fl_split_help')));
     }
 
+    // ── The flow's variables (flow_variables.php, flow_set_variable.php) ──
+
+    // A variable's kind in words.
+    var VAR_KINDS = { number: 'fl_var_number', text: 'fl_var_text' };
+
+    // The variables the draft declares, as the graph keeps them.
+    function flowVariables() {
+        return (state.graph && Array.isArray(state.graph.variables)) ? state.graph.variables : [];
+    }
+
+    // The stored value of a variable of the live version now, with who
+    // changed it last (ws_flow_variables_shown()); null for one the live
+    // version does not hold.
+    function variableStored(name) {
+        return ((state.flow && state.flow.variables) || []).filter(function (item) { return item.name === name; })[0] || null;
+    }
+
+    // What a Set a variable box does, on the box: "count + 1", "city = …".
+    function setVariableMeta(node) {
+        var config = node.config || {};
+        var sign = { add: ' + ', subtract: ' − ' }[config.op] || ' = ';
+
+        if (!config.name) {
+            return t('fl_var_pick');
+        }
+
+        return config.name + sign + (String(config.value || '').replace(VALUE_TOKEN, '…').replace(VAR_TOKEN, '…').trim() || '…');
+    }
+
+    // A Set a variable box: the variable, then Set to, Add or Subtract and
+    // the value, which takes the run's values and the variables.
+    function setVariableFields(box, node) {
+        var config = node.config;
+        var declared = flowVariables();
+        var options = [['', t('fl_var_pick')]].concat(declared.map(function (item) { return [item.name, item.name + ' (' + t(VAR_KINDS[item.kind] || 'fl_var_number') + ')']; }));
+
+        if (config.name && !declared.some(function (item) { return item.name === config.name; })) {
+            options.push([config.name, config.name]);
+        }
+
+        var pick = K.select(options, config.name || '');
+        var kind = (declared.filter(function (item) { return item.name === config.name; })[0] || {}).kind || 'number';
+
+        pick.setAttribute('data-refocus', 'var-pick-' + node.id);
+        pick.addEventListener('change', function () {
+            config.name = pick.value;
+
+            // A text takes no sum.
+            if (((declared.filter(function (item) { return item.name === config.name; })[0] || {}).kind === 'text') && (config.op !== 'set')) {
+                config.op = 'set';
+            }
+
+            state.refocus = 'var-pick-' + node.id;
+            refreshNode(node);
+            drawSettings();
+        });
+        box.appendChild(field(t('fl_var_variable'), pick, declared.length ? '' : t('fl_var_none')));
+
+        var group = el('div', 'pg-seg mb-5');
+
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', t('fl_var_op'));
+        [['set', 'fl_var_set'], ['add', 'fl_var_add_op'], ['subtract', 'fl_var_subtract']].forEach(function (item) {
+            var choice = K.lookButton('pg-seg-item', t(item[1]), '');
+
+            choice.setAttribute('aria-pressed', ((config.op || 'set') === item[0]) ? 'true' : 'false');
+            choice.setAttribute('data-refocus', 'var-op-' + node.id + '-' + item[0]);
+            choice.disabled = !state.edit || ((item[0] !== 'set') && (kind === 'text'));
+            choice.addEventListener('click', function () {
+                config.op = item[0];
+                state.refocus = 'var-op-' + node.id + '-' + item[0];
+                refreshNode(node);
+                drawSettings();
+            });
+            group.appendChild(choice);
+        });
+        box.appendChild(group);
+
+        box.appendChild(valueField(node, ((config.op || 'set') === 'set') ? t('fl_var_value') : t('fl_var_amount'), config.value || '', 1000, function (value) {
+            config.value = value;
+            refreshNode(node);
+        }, false, t('fl_var_box_help')));
+    }
+
+    // "Variables" in the name's window: one row a variable (its name, kind
+    // and value now, when and by whom it last changed), "Add a variable"
+    // and, for one the live version holds, a pencil that corrects its value
+    // (a Site Log line). Declared on the graph, so a version keeps its own;
+    // publishing writes a new one at its start value.
+    function variablesField(box) {
+        var limit = (FL.limits && FL.limits.variables) || 20;
+        var part = el('div', 'wsf-variables mb-5');
+
+        if (!state.edit && !flowVariables().length) {
+            return;
+        }
+
+        function correct(item, stored) {
+            var body = el('div');
+            var input = el('input', 'pg-input');
+
+            input.type = 'text';
+            input.maxLength = 255;
+            input.value = stored.value;
+            body.appendChild(field(t('fl_var_value'), input, t('fl_var_correct_help')));
+
+            K.ask(t('fl_var_correct', item.name), t('fl_var_correct_set'), false, body).then(function (yes) {
+                if (!yes) {
+                    return;
+                }
+
+                K.api('ws_flow_variable_set', { flow_id: state.flow.id, name: item.name, value: input.value }).then(function (data) {
+                    state.flow.variables = data.variables || [];
+                    announce(t('fl_var_corrected', item.name));
+                    draw();
+                }).catch(function () {});
+            });
+        }
+
+        function draw() {
+            var declared = flowVariables();
+
+            K.clear(part);
+            part.appendChild(el('h3', 'wsf-side-sub', t('fl_values_variables')));
+            part.appendChild(el('p', 'pg-text-meta fg-secondary mb-2', t('fl_var_help')));
+
+            declared.forEach(function (item, index) {
+                var row = el('div', 'wsf-link-row');
+                var words = el('div', 'flex-grow-1 min-w-0');
+                var stored = variableStored(item.name);
+                var same = stored && (stored.kind === item.kind);
+                var by = stored ? (stored.changed_by_name || (stored.changed_run ? t('fl_var_by_run', String(stored.changed_run)) : '')) : '';
+
+                row.appendChild(K.icon((item.kind === 'text') ? 'bi-fonts' : 'bi-123'));
+                words.appendChild(el('div', 'text-truncate', item.name + ' · ' + t(VAR_KINDS[item.kind] || 'fl_var_number')));
+                words.appendChild(el('div', 'pg-text-meta fg-secondary text-truncate', same
+                    ? t('fl_var_now', stored.value === '' ? '—' : stored.value) + (stored.changed_at ? ' · ' + when(stored.changed_at * 1000) + (by ? ' · ' + by : '') : '')
+                    : t('fl_var_start_shown', (item.start === '') ? '—' : item.start)));
+                words.title = words.textContent;
+                row.appendChild(words);
+
+                if (state.edit && same) {
+                    var pencil = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-pencil', t('fl_var_correct', item.name));
+
+                    pencil.addEventListener('click', function () { correct(item, stored); });
+                    row.appendChild(pencil);
+                }
+
+                if (state.edit) {
+                    var remove = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('fl_var_remove', item.name));
+
+                    remove.addEventListener('click', function () {
+                        state.graph.variables.splice(index, 1);
+
+                        if (!state.graph.variables.length) {
+                            delete state.graph.variables;
+                        }
+
+                        changed(true);
+                        draw();
+                        (part.querySelector('input') || part).focus();
+                    });
+                    row.appendChild(remove);
+                }
+
+                part.appendChild(row);
+            });
+
+            if (state.edit && (declared.length < limit)) {
+                var group = el('div', 'wsf-link-add flex-wrap');
+                var name = el('input', 'pg-input pg-input-sm wsf-connect');
+                var kind = K.select([['number', t('fl_var_number')], ['text', t('fl_var_text')]], 'number');
+                var start = el('input', 'pg-input pg-input-sm wsf-connect');
+                var add = K.button('pg-button pg-button-ghost pg-button-sm', t('fl_var_add'), 'bi-plus-lg');
+                var note = el('p', 'pg-field-help w-100 mb-0', t('fl_var_name_help'));
+
+                name.type = 'text';
+                name.maxLength = 32;
+                name.placeholder = t('fl_var_name');
+                name.setAttribute('aria-label', t('fl_var_name'));
+                kind.className = 'pg-input pg-input-sm';
+                kind.setAttribute('aria-label', t('fl_var_kind'));
+                start.type = 'text';
+                start.maxLength = 255;
+                start.placeholder = t('fl_var_start');
+                start.setAttribute('aria-label', t('fl_var_start'));
+                note.id = 'wsf-var-name-help';
+                name.setAttribute('aria-describedby', note.id);
+                add.addEventListener('click', function () {
+                    var typed = name.value.trim();
+                    var number = (kind.value === 'number');
+                    var value = start.value.trim();
+
+                    if (!/^[a-z][a-z0-9_]{0,31}$/.test(typed) || declared.some(function (item) { return item.name === typed; })) {
+                        note.textContent = declared.some(function (item) { return item.name === typed; }) ? t('fl_var_name_taken') : t('fl_var_name_help');
+                        note.classList.add('fg-danger');
+                        name.focus();
+                        return;
+                    }
+
+                    if (number && (value !== '') && !/^-?\d+(\.\d{1,6})?$/.test(value)) {
+                        note.textContent = t('fl_var_start_number');
+                        note.classList.add('fg-danger');
+                        start.focus();
+                        return;
+                    }
+
+                    state.graph.variables = declared.concat([{ name: typed, kind: kind.value, start: number ? (value || '0') : value }]);
+                    changed(true);
+                    announce(t('fl_var_added', typed));
+                    draw();
+                    part.querySelector('input').focus();
+                });
+                group.appendChild(name);
+                group.appendChild(kind);
+                group.appendChild(start);
+                group.appendChild(add);
+                group.appendChild(note);
+                part.appendChild(group);
+            }
+        }
+
+        part.tabIndex = -1;
+        draw();
+        box.appendChild(part);
+    }
+
     // The agent an agent box asks, from the list the server sent.
     function agentOf(config) {
         return stepLists().agents.filter(function (item) { return item.id === config.agent_id; })[0] || null;
@@ -14234,6 +14497,14 @@
             });
         });
 
+        // The flow's variables, read when the box runs.
+        flowVariables().forEach(function (item) {
+            var token = '{{var.' + item.name + '}}';
+
+            values[token] = { token: token, key: item.name, type: item.kind, label: item.name };
+            options.push([token, t('fl_values_variables') + ' › ' + item.name]);
+        });
+
         if (rule.ref && !values[rule.ref]) {
             options.push([rule.ref, rule.ref.slice(2, -2)]);
         }
@@ -15380,6 +15651,11 @@
             config = { group_id: (groups.length === 1) ? groups[0].id : 0, way: 'add', contact: '' };
         } else if (kind === 'ai') {
             config = { mode: 'write', prompt: '', text: '', classes: [], closes_in: 24 };
+        } else if (kind === 'set_variable') {
+            // The flow's only variable, if it has one, set.
+            var declared = flowVariables();
+
+            config = { name: (declared.length === 1) ? declared[0].name : '', op: 'set', value: '' };
         } else if (kind === 'split') {
             // Two arms, half the runs each.
             config = { arms: [{ name: 'A', share: 50 }, { name: 'B', share: 50 }] };

@@ -1393,10 +1393,10 @@ function ws_step_node_values($rows)
 }
 
 /**
- * Fills the {{node.<id>.<field>}} and {{trigger.<field>}} of a text; one the
- * run has no value for becomes empty. The other double braces are left for
- * ws_scheduled_fill(). Each value is made safe for where the text lands
- * (ws_step_fill_value()). Pure.
+ * Fills the {{node.<id>.<field>}}, {{trigger.<field>}} and {{var.<name>}} of
+ * a text; one the run has no value for becomes empty. The other double
+ * braces are left for ws_scheduled_fill(). Each value is made safe for where
+ * the text lands (ws_step_fill_value()). Pure.
  *
  * @param string $text
  * @param array  $values ws_step_node_values(), the trigger's under WS_STEP_TRIGGER
@@ -1406,6 +1406,11 @@ function ws_step_node_values($rows)
 function ws_step_fill_nodes($text, $values, $target = 'text')
 {
     $text = (string) $text;
+
+    // The flow's variables first: a value placed is never read again.
+    if (function_exists('ws_flow_variables_fill')) {
+        $text = ws_flow_variables_fill($text, $values, $target);
+    }
 
     if ((strpos($text, '{{node.') === false) && (strpos($text, '{{trigger.') === false)) {
         return $text;
@@ -2138,6 +2143,11 @@ function ws_step_run_values($run, $graph, $owner, $context, $step = null)
 
     $values[WS_STEP_TRIGGER] = ws_step_trigger_values_for($owner, $context);
 
+    // The flow's variables as they are now (flow_set_variable.php).
+    if (function_exists('ws_flow_variables_for')) {
+        $values[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $run['flow_id'], $graph);
+    }
+
     return ws_flow_pure_values($graph, $values) + $values;
 }
 
@@ -2546,6 +2556,11 @@ function ws_flow_box_try($viewer, $flow, $data)
         $fill = array('viewer' => $owner, 'row' => ws_step_action_row($run, $context, ws_step_run_anchor($context))) + ws_step_trigger_context($context);
     }
 
+    // The flow's variables as they are now, unless a trial carried them.
+    if (function_exists('ws_flow_variables_for') && !isset($values[WS_FLOW_VARIABLES_KEY])) {
+        $values[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $flow['id'], $graph);
+    }
+
     $values = ws_flow_pure_values($graph, $values) + $values;
     // The run's values are known: a run was chosen, or a trial carried them.
     $known = ($run_id > 0) || ($trial !== null);
@@ -2753,6 +2768,13 @@ function ws_flow_box_try($viewer, $flow, $data)
                 ? lang(array('string' => 'The condition held: {var:1}.', 'vars' => ws_scheduled_rule_text($owner, $check['rule'])))
                 : (string) $held['reason'],
         ) + $answer;
+    }
+
+    // A Set a variable box says what it would set, and sets nothing.
+    if ($kind === 'set_variable') {
+        $tried = ws_flow_set_variable_try($node, $graph, $values);
+
+        return array('outcome' => $tried['outcome'], 'refusal' => $tried['refusal'], 'said' => $tried['said'], 'data' => $tried['data']) + $answer;
     }
 
     // A split takes one arm by its shares; a try takes the first.

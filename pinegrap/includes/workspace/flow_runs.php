@@ -3050,6 +3050,19 @@ function ws_flow_step_run($step)
             ws_flow_chain_start($run, $step, $node, $owner);
             return;
 
+        // A variable of the flow, set with the run's values read with the
+        // owner's rights now.
+        case 'set_variable':
+            $owner = ws_change_viewer_for_id($run['actor_id']);
+
+            if (!is_array($owner) || !ws_flow_builder($owner)) {
+                ws_flow_step_settle($step, 'running', 'failed', '', lang('The owner of the flow is no longer on the staff, so the box did not run.'));
+                return;
+            }
+
+            ws_flow_set_variable_run($run, $step, $node, $owner);
+            return;
+
         // A split reads nothing: it takes one arm by the shares.
         case 'split':
             ws_flow_split_run($step, $node);

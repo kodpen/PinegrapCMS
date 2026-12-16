@@ -35818,6 +35818,12 @@ html.ws-flow-layer-on body {
 /* Its Outputs tab: a value's or an arrow's line wraps beside its name. */
 .wsf-assist-outputs .wsf-link-row { flex-wrap: nowrap; }
 .wsf-assist-outputs .wsf-link-row > .pg-text-meta { flex: 1 1 0; min-width: 0; }
+/* The flow's variables in the name's window: the name and value take the
+   row, the pencil and × stay beside them; the add row puts the kind and the
+   start value under the name. */
+.wsf-variables .wsf-link-row { flex-wrap: nowrap; }
+.wsf-variables .wsf-link-row > .flex-grow-1 { flex: 1 1 0; min-width: 0; }
+.wsf-variables .wsf-link-add > select { flex: 0 0 auto; width: auto; }
 .pgc-node[class*="wsf-group-"] { --pgc-node-accent: var(--wsf-kind); }
 /* A flow box as a card (wsf-card, cardFace() in workspace_flow.js): the
    card surface, the hairline and the card shadow; the group's colour only on
