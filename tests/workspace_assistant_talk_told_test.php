@@ -261,3 +261,27 @@ function test_workspace_assistant_talk_told_the_schema_step()
 	pg_assert_contains('upgrade_2026_11_0_ws_talk_compact_after();   // 11.0.326', $source);
 	pg_assert_contains("install_add_column('ws_channels', 'assistant_compact_after', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $source);
 }
+
+function test_workspace_assistant_talk_told_a_reply_tells_the_answered_line_whole()
+{
+	$long = str_repeat('word ', 900);
+	$told = ws_talk_reply_told(array('id' => 31, 'at' => 1700000000, 'who' => 'assistant', 'text' => $long, 'deleted' => false));
+
+	pg_assert_contains('Line 31 · ' . date('Y-m-d H:i', 1700000000) . ' · Assistant:', $told, 'its id, time and who wrote it');
+	pg_assert_contains(ws_talk_cut($long, WS_TALK_TOLD_WHOLE), $told, 'the words whole, up to the whole turn\'s length');
+	pg_assert_contains('Person:', ws_talk_reply_told(array('id' => 30, 'at' => 1700000000, 'who' => 'person', 'text' => 'Mine', 'deleted' => false)));
+	pg_assert_contains('deleted', ws_talk_reply_told(array('id' => 32, 'at' => 1700000000, 'who' => 'person', 'text' => '', 'deleted' => true)), 'a deleted line is said to be gone');
+	pg_assert_same('', ws_talk_reply_told(null), 'no reply, nothing told');
+}
+
+function test_workspace_assistant_talk_told_a_reply_reads_its_line_however_old()
+{
+	$line = pg_test_function_source('ws_talk_reply_line');
+	pg_assert_contains("channel_id = '\" . (int) \$channel['id'] . \"'", $line, 'only a line of the same talk');
+	pg_assert_false(strpos($line, 'ws_channel_floor') !== false, 'a line before a New conversation is told too');
+	pg_assert_contains('ws_ai_text(', $line);
+
+	$parts = pg_test_function_source('ws_talk_told_parts');
+	pg_assert_contains('ws_talk_reply_line($asker, $channel, $message)', $parts);
+	pg_assert_contains("pg_ai_data_block('replying_to'", $parts, 'the answered line is its own data block');
+}

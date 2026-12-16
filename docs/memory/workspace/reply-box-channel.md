@@ -20,4 +20,4 @@ description: A channel reply's answered message drawn as a small box hooked to t
 
 ## Why?
 - Owner (2026-12-16, agent channel message 2799): a reply shows the message it answers as a small bordered box above it, hooked to the reply; it replaced the 2 px quotation line. Plan `plans/reply-box.md` step RB1.
-- The talk with an assistant gets the same box in RB2.
+- The talk with an assistant draws the same box over the person's bubble: `assistant-talk-line-bar.md`.

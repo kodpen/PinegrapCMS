@@ -341,6 +341,18 @@ function pg_assistant_panel_words()
         // The picker: {t} is the time of the talk's newest line.
         'pick'          => lang('Choose the assistant'),
         'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),
+        // A line's bar and menu, a reply's row and box, a reaction ({e} the
+        // emoji, {who} the names, {name} and {text} the answered line).
+        'actions'       => lang('Actions'),
+        'reply'         => lang('Reply'),
+        'copy'          => lang('Copy'),
+        'copied'        => lang('Copied.'),
+        'add_reaction'  => lang('Add a reaction'),
+        'react_with'    => lang(array('string' => 'React with {var:1}', 'vars' => '{e}')),
+        'reacted_by'    => lang(array('string' => '{var:1} reacted with {var:2}', 'vars' => array('{who}', '{e}'))),
+        'replying_to'   => lang(array('string' => 'Replying to {var:1}: {var:2}', 'vars' => array('{name}', '{text}'))),
+        'earlier_message' => lang('An earlier message'),
+        'reply_go_to'   => lang('Show the message this answers'),
     );
 }
 
@@ -471,6 +483,10 @@ function pg_assistant_talk_open($user, $request)
     $data['upload_max'] = pg_assistant_panel_upload_max();
     // "+" offers the file manager too, where the screen printed the picker.
     $data['library'] = pg_assistant_panel_library($user);
+    // The person's name, for the reply row over the field on their own line.
+    $data['me'] = ws_person_name((int) $viewer['id']);
+    // The emojis a line's bar and menu offer, as a channel's.
+    $data['reactions'] = function_exists('ws_reaction_quick') ? array_slice(array_values((array) ws_reaction_quick()), 0, 6) : array();
 
     // The column is open: an answer now is read here, not rung in the bell.
     pg_assistant_panel_mark((int) $viewer['id'], true);
@@ -552,6 +568,8 @@ function pg_assistant_talk_send($user, $request)
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
         // Posted as written: the talk's / commands come with its Context row.
         'as_text'      => 1,
+        // A reply: the line of the talk it answers (ws_message_parent_check()).
+        'parent_id'    => max(0, (int) ($request['parent_id'] ?? 0)),
         'place'        => pg_assistant_panel_place($request['place'] ?? ''),
         'place_screen' => is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '',
         'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
@@ -660,6 +678,9 @@ function pg_assistant_talk_attach($user, $request)
         'file_id'      => $way['file_id'],
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
         'name'         => is_string($request['name'] ?? null) ? $request['name'] : '',
+        // A reply with a file of this device (ws_attach); a copy from the
+        // file manager is posted on its own.
+        'parent_id'    => max(0, (int) ($request['parent_id'] ?? 0)),
         'place'        => $place,
         'place_screen' => is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '',
         'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
