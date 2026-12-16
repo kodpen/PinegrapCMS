@@ -57,9 +57,10 @@ function ws_task_time_ready()
 
 /**
  * Minutes written by hand: "90" (minutes), "1:30", "1s 30d", "1sa 30dk",
- * "1h 30m", "2s", "45dk", "1,5s", with or without a leading ~. The unit words
- * are the estimate's (ws_parse_estimate()), except that here "d" is minutes:
- * time spent is not written in days.
+ * "1h 30m", "2s", "45dk", "1,5s", "2 hours", "45 mins", with or without a
+ * leading ~. The unit words are the estimate's (ws_parse_estimate() and
+ * ws_parse_estimate_words()), except that here "d" is minutes: time spent
+ * is not written in days.
  *
  * @param string $text
  * @return int 0 when it cannot be read
@@ -82,8 +83,8 @@ function ws_task_time_parse($text)
     }
 
     $units = array(
-        'dk' => 1, 'dakika' => 1, 'd' => 1, 'm' => 1, 'min' => 1,
-        'sa' => 60, 'saat' => 60, 's' => 60, 'h' => 60, 'hr' => 60,
+        'dk' => 1, 'dakika' => 1, 'd' => 1, 'm' => 1, 'min' => 1, 'mins' => 1, 'minute' => 1, 'minutes' => 1,
+        'sa' => 60, 'saat' => 60, 's' => 60, 'h' => 60, 'hr' => 60, 'hrs' => 60, 'hour' => 60, 'hours' => 60,
     );
 
     if (!preg_match_all('/([0-9]+(?:[.,][0-9]+)?)\s*([a-zçğıöşü]+)/u', $text, $parts, PREG_SET_ORDER)) {
