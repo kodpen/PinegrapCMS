@@ -11330,6 +11330,31 @@ function pg_designer_preview_request_widget($widget, $full)
 }
 
 /**
+ * The pages of a preview_widgets_batch request (the Prototype view's
+ * pictures: assets/js/pg_proto_hotspots.js picBatches()): each entry's page
+ * id, widget rows and comment settings, at most 12 entries, the most a
+ * request draws. Every entry keeps its place, a malformed one as a page
+ * with no widgets, so each picture reads its answer by its place. Pure.
+ *
+ * @param mixed $batch the request's `batch`
+ * @return array [{page_id, widgets, comment_settings}]
+ */
+function pg_designer_preview_batch($batch)
+{
+    $out = array();
+    if (!is_array($batch)) return $out;
+    foreach (array_slice(array_values($batch), 0, 12) as $one) {
+        $one = is_array($one) ? $one : array();
+        $out[] = array(
+            'page_id'          => isset($one['page_id']) ? (int)$one['page_id'] : 0,
+            'widgets'          => (isset($one['widgets']) && is_array($one['widgets'])) ? array_values($one['widgets']) : array(),
+            'comment_settings' => (isset($one['comment_settings']) && is_array($one['comment_settings'])) ? $one['comment_settings'] : null,
+        );
+    }
+    return $out;
+}
+
+/**
  * The editor's Preview: the system widgets on a page, rendered by the server,
  * which the blob page the editor opens cannot do.
  *
