@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the rename on Edit Design File (edit_design_file.php): the file
+ * Tests for the design file rename (the design files list's quick edit): the file
  * is renamed on the disk before the record takes the new name, and a failed
  * rename stops the save, so the record never names a file that is not there.
  *

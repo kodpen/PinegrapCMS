@@ -627,7 +627,7 @@ function pg_dashboard_activity_update_row($item)
             break;
         case 'design_file':
             $type_name = lang('Design File');
-            $href = 'edit_design_file.php?id=' . $id;
+            $href = 'view_folders.php?file=' . $id . '&window=1';
             $icon = 'bi-file-code';
             break;
     }

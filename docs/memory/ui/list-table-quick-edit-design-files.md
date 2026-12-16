@@ -1,11 +1,12 @@
 ---
 name: list-table-quick-edit-design-files
-description: All Design Files list quick edit (includes/fn/design_file_list_edit.php): the fields, the design file screen's shared name check and save, the answer that redraws a renamed row
+description: All Design Files list quick edit (includes/fn/design_file_list_edit.php): the fields, the shared design file name check and save, the answer that redraws a renamed row; a name opens the file window
 module: design_file_list_edit
 ---
 
 ## Which cells change?
-- Every value `edit_design_file.php` changes that the list shows (`pg_design_file_quick_edit_columns()`): Name, Folder (the screen's `select_folder()` choices, coloured by access type) and Description (`textarea`, may be empty, as on the screen). Text: Thumbnail, Type, Size, Optimized (they follow the file), Last Modified, the actions. `tests/design_file_list_edit_test.php` fails for a new column that is neither.
+- Every value Edit Design File changed that the list shows (`pg_design_file_quick_edit_columns()`): Name, Folder (`select_folder()` choices, coloured by access type) and Description (`textarea`, may be empty). Text: Thumbnail, Type, Size, Optimized (they follow the file), Last Modified, the actions. `tests/design_file_list_edit_test.php` fails for a new column that is neither.
+- The name's link opens the File Manager's file window (`view_folders.php?file=N&window=1`, FS4, `edit-design-file-retired.md`).
 - The design and Theme switches are not list columns: the design switch stays on (off would take the file off this list), the Theme switch is written back as stored.
 - A file whose folder the picker does not offer keeps its Folder cell as text.
 

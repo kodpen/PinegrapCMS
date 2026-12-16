@@ -23,7 +23,7 @@ module: image_editor
 
 ## How many are kept and where are they counted?
 - The original plus the last 10 saves (#4203), and the base rows those saves are drawn on (`pg_file_versions_pruned()`, pure; pruning a base burned the newest document's layers in).
-- Deleting a file for good deletes its rows and pictures (`pg_file_versions_delete_file()`: File Manager, Recycle Bin, edit_files.php, edit_design_file.php); the general job's daily `pg_file_versions_sweep()` takes the versions of files deleted elsewhere (designer, theme files, attachments). `pg_files_disk_usage()` adds their bytes to Disk Usage.
+- Deleting a file for good deletes its rows and pictures (`pg_file_versions_delete_file()`: File Manager, Recycle Bin, edit_files.php); the general job's daily `pg_file_versions_sweep()` takes the versions of files deleted elsewhere (designer, theme files, attachments). `pg_files_disk_usage()` adds their bytes to Disk Usage.
 - A redacted save writes `redacted = 1`, `source = 'redact'` (`ui/image-editor-redact.md`).
 
 ## What does the drawer show?

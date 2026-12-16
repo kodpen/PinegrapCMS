@@ -5700,7 +5700,6 @@ function output_menu($properties = false)
         case 'edit_theme_css.php':
         case 'view_design_files.php':
         case 'add_design_file.php':
-        case 'edit_design_file.php':
         case 'edit_javascript.php':
         case 'import_design.php':
         case 'import_zip.php':
