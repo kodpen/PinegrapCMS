@@ -24,7 +24,7 @@ module: stock_location_screens
 
 ## What do import and export carry?
 - Export: one `stock:<location name>` column per location (all, enabled or not), after every other column; empty for an untracked product or a bundle (`pg_stock_export_headings()`, `pg_stock_export_cells()`, rows read once by `pg_stock_rows_by_product()`).
-- Import: `pg_stock_import_columns()` matches `stock:<name>` without case or spaces; a name that is no location (or a second column for one) stays in the unknown headings list. Cells read like `inventory_quantity` and refuse the row the same way.
+- Import: `pg_stock_import_columns()` matches `stock:<name>` without case or spaces (`pg_list_search_fold()`); a name that is no location (or a second column for one) stays in the unknown headings list. Cells read like `inventory_quantity` and refuse the row the same way.
 - With locations the row never writes `inventory_quantity`; after it `pg_stock_import_write()`: tracked products get `pg_stock_set()` per target (reason `import`), where stock columns win and the old column alone fills the default location (`pg_stock_import_targets()`); an untracked product gets the old column written directly (it has no rows); a bundle is left alone. Nothing is announced, as before.
 
 ## What guards it?
