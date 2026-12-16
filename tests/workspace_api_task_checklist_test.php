@@ -106,6 +106,8 @@ function test_ws_api_task_checklist_items()
 	pg_assert_same(null, $out[3]['at']);
 	pg_assert_same(null, $out[0]['task_id']);
 	pg_assert_same('Fit them', $out[3]['text']);
+	pg_assert_same(array(false, false, true, false), array_column($out, 'follows'), 'only the item of an open or done sub-task follows it');
+	pg_assert_same(array(null, null, 'done', null), array_column($out, 'subtask_status'));
 
 	// A cancelled sub-task unties its item: its own tick, still its task_id.
 	$out = ws_api_task_checklist_items($items, $ticks, array(0 => array('id' => 56, 'status' => 'cancelled'), 1 => array('id' => 57, 'status' => 'cancelled')));
@@ -113,6 +115,14 @@ function test_ws_api_task_checklist_items()
 	pg_assert_same(array(true, false), array($out[0]['checked'], $out[1]['checked']), 'the hand tick counts');
 	pg_assert_same(array('id' => 7, 'name' => 'Ayşe'), $out[0]['by']);
 	pg_assert_same(56, $out[0]['task_id'], 'the link stays');
+	pg_assert_same(false, $out[0]['follows'], 'a cancelled sub-task\'s item is untied');
+	pg_assert_same('cancelled', $out[0]['subtask_status']);
+
+	$out = ws_api_task_checklist_items($items, array(), array(3 => array('id' => 58, 'status' => 'todo')));
+
+	pg_assert_same(true, $out[3]['follows'], 'an open sub-task holds its item');
+	pg_assert_same(false, $out[3]['checked']);
+	pg_assert_same('todo', $out[3]['subtask_status']);
 
 	$keys = array_keys(ws_api_task_checklist_item_schema());
 	pg_assert_same($keys, array_keys($out[0]), 'every key declared, no other');
