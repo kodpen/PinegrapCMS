@@ -995,7 +995,10 @@
             // The server's refusal is already in the Workspace's words; a
             // request lost on the network is fetch's TypeError.
             if (mine.stream) {
-                h().toast((error && (error.name !== 'TypeError') && error.message) ? error.message : t(error && (error.name === 'TypeError') ? 'call_lost' : 'call_ended'), 'danger');
+                var lost = !!error && (error.name === 'TypeError');
+                var said = (!lost && error && error.message) ? error.message : t(lost ? 'call_lost' : 'call_ended');
+
+                h().toast(said, 'danger');
                 return;
             }
 
