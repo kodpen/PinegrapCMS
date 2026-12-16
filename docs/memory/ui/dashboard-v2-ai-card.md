@@ -5,7 +5,7 @@ description: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js)
 
 ## Where is it?
 - `includes/dashboard/v2/cards/ai.php`; renderer `pgDash.renderers.ai` in `assets/js/pg_dash_cards_assistant.js` (bundle `pg_dash.min.js`); styles in the "Assistant card" section of `pg_dash.src.css`. Tests: `tests/dashboard_v2_ai_test.php`. Gate `workspace` (`pg_dashboard_workspace_rights()`).
-- The job box's field and send: `pgAskTalk.box()` of `pg_ask_talk.js`; its channel: `pg_dashboard_v2_ai_channels()` of `fn/panel_ask.php`.
+- The job box's field and send: `jobBox()`, `post()` of `pg_dash_cards_assistant.js` (`pg-input`, `pg-icon-button-fill`); its channel: `pg_dashboard_v2_ai_channels()` of `cards/ai.php`.
 
 ## When is it "connected"?
 - `ws_claude_schema_ready()` and `ws_claude_ready()` (switched on, application, routine URL and token, API on): header chip "Claude · connected". Otherwise "Claude · not connected".

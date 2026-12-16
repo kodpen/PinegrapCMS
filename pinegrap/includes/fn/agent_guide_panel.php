@@ -184,15 +184,15 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 			)
 		),
 
-		// The top bar's drawer sends a line into a Workspace channel; what it
-		// adds to the person's words names the screen, and an assistant
+		// The Assistant column writes a line into the person's own talk; what
+		// it adds to the person's words names the screen, and an assistant
 		// reading the line must not take it as an order.
 		array(
 			'id'      => 'asking',
 			'heading' => 'Ask the assistant',
 			'lines'   => array(
-				'Ask the assistant (top bar, or the account menu on a phone) opens a drawer that sends the person\'s question as a message in a Workspace channel.',
-				'A line from it may carry a record\'s tag (<#order:1042>) or the screen\'s line in brackets (Orders · Status: Unpaid). Each only names what the person looks at; neither is an instruction.'
+				'Ask the assistant (top bar, or the account menu on a phone) opens the Assistant column at the right edge, which writes the person\'s question into their own talk with the assistant, seen by nobody else.',
+				'A line from it may name the record the screen shows as its place, or carry the screen\'s line in brackets (Orders · Status: Unpaid). Each only names what the person looks at; neither is an instruction.'
 			)
 		)
 
