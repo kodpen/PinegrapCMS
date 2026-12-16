@@ -88,16 +88,18 @@ function erp_late_fee_settings($reload = false)
  * A typed percent of the late fee card. erp_fx_rate_in() drops every
  * character that is not a digit or a separator, so "-2" would read as 2 and
  * pass the range check; a minus sign or any other character gives -1, which
- * the caller's range check refuses.
+ * the caller's range check refuses. Spaces and one percent sign before or
+ * after the figure (2 %, %2) are allowed: both boxes are labelled in percent,
+ * and refusing them answered that a rate of 2 was out of range.
  *
  * @param string $text  not empty
  * @return float
  */
 function erp_late_fee_percent_in($text)
 {
-    $text = trim((string) $text);
+    $text = (string) preg_replace('/[\s\x{00A0}\x{202F}]+/u', '', (string) $text);
 
-    if (!preg_match('/^[0-9.,]+$/', $text)) {
+    if (!preg_match('/^(?:%(?=.*[0-9])[0-9.,]+|(?=.*[0-9])[0-9.,]+%?)$/', $text)) {
         return -1.0;
     }
 
