@@ -184,6 +184,35 @@ JS
 	), $r);
 }
 
+// As many as fit takes no zero smallest width in any unit: a zero track
+// makes the browser fit hundreds of columns, so the items never wrap.
+function test_designer_grid_tracks_fit_zero_width()
+{
+	$r = designer_grid_tracks_run(<<<'JS'
+var fit = G.parse('repeat(auto-fit, minmax(min(200px, 100%), 1fr))', 'columns');
+out = [
+	G.edit(fit, 'min', '0', 'columns'),
+	G.edit(fit, 'min', '0px', 'columns'),
+	G.edit(fit, 'min', '0.0rem', 'columns'),
+	G.edit(fit, 'min', '.0%', 'columns'),
+	G.edit(fit, 'min', '0.5px', 'columns')
+];
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		null,
+		null,
+		null,
+		null,
+		'repeat(auto-fit, minmax(min(0.5px, 100%), 1fr))',
+	), $r);
+}
+
 // Choosing a mode starts from what the element shows: its count kept, a
 // sensible value where it has none, so no further choice is needed.
 function test_designer_grid_tracks_pick()
