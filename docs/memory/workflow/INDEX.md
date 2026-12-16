@@ -459,6 +459,7 @@
 - decisions-made-workspace-70.md: Decisions made, workspace part 70 (2026-12-12): a task's cover row offers Add (this device) and Select (the task's pictures or the file manager)
 - decisions-made-workspace-71.md: Decisions made, workspace part 71 (2026-12-13): on a phone Send stands alone in the channel's writing box and Send later is a line of the "+" sheet
 - decisions-made-workspace-72.md: Decisions made, workspace part 72 (2026-12-16): what changes a channel or who is in it writes a system line; two events also notify; a deleted person leaves their channels
+- decisions-made-workspace-73.md: Decisions made, workspace part 73 (2026-12-16): a channel gets Mark as unread, a hand-over of its ownership, a typing line and a grouped message menu
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
