@@ -1369,6 +1369,27 @@ function test_proto_hotspots_picture_widgets_batched_and_built_in_idle_time()
 	pg_assert_same(array(), $out['all'], 'all built');
 }
 
+// While the view moves the pictures stand still: no picture starts loading,
+// the refill, the marks' reach and sd-proto-farthest wait for the end (the
+// core reads the view once more then), and a picture's box is contained.
+function test_proto_hotspots_view_pictures_wait_while_moving()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+
+	pg_assert_contains("    function _sdProtoMoving() {\n        return !!(_sdProto.canvas && _sdProto.canvas.view.moving());\n    }", $source, 'the view asks the core whether it moves');
+
+	foreach (array('_sdProtoPicSoon', '_sdProtoPicPump', '_sdProtoZoomSoon') as $name) {
+		$start = strpos($source, '    function ' . $name . '() {');
+		$body = ($start !== false) ? substr($source, $start, strpos($source, "\n    }\n", $start) - $start) : '';
+
+		pg_assert_contains('if (_sdProtoMoving()) return;', $body, $name . '() waits while the view moves');
+	}
+
+	pg_assert_contains("if (ui.viewport && _sdProto.view && !_sdProtoMoving()) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);", $source, 'the farthest names change when the move ends');
+	pg_assert_contains('.sd-proto-pic { position: relative; contain: layout paint style; }', $css, 'a picture\'s box is contained');
+}
+
 // A link without words of its own is named by what its children show (a
 // logo link: the icon has none, the name's text and a picture's alt do),
 // not by its address; its own text, aria-label or alt still come first.
