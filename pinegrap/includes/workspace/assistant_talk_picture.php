@@ -326,21 +326,6 @@ function ws_talk_picture_cards($request_ids)
 }
 
 /**
- * The folders of the talks with an assistant, which only their person
- * opens: a file in one is a talk's picture, private until a change copies it.
- *
- * @return int[]
- */
-function ws_talk_picture_folders()
-{
-    if (!function_exists('ws_folders_ready') || !ws_folders_ready()) {
-        return array();
-    }
-
-    return array_values(array_filter(array_map('intval', (array) db_values("SELECT folder_id FROM ws_channels WHERE kind = 'assistant' AND folder_id > 0"))));
-}
-
-/**
  * The talk's pictures among a record's picture names: name => the file's
  * row, for the names whose file is in a talk's folder of $person (their
  * own talk only). Every other name is left to the field's own check.
@@ -516,8 +501,9 @@ function ws_talk_picture_copy($file, $folder, $user)
         }
     }
 
-    $source = FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']);
-    $bytes = is_file($source) ? @file_get_contents($source) : false;
+    // Through the local copy: a file kept in object storage is fetched.
+    $source = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $file['id']) : '';
+    $bytes = (($source !== '') && is_file($source)) ? @file_get_contents($source) : false;
 
     if (($bytes === false) || !function_exists('pg_image_editor_canvas_file_add')) {
         return '';
