@@ -271,3 +271,17 @@ function test_workspace_calc_numbers_no_thousands_after_nought()
 		pg_assert_same(1251.0, ws_calc_numbers_test_formula('1,250+1'));
 	});
 }
+
+// ws_calc_format() writes a yen amount as ¥1,500 (a block with unit=¥), so a
+// table cell typed that way is a figure too, as a dollar or a lira is.
+function test_workspace_calc_numbers_yen_amounts_in_a_sum()
+{
+	ws_calc_numbers_test_in(false, function () {
+		pg_assert_same(1500.0, ws_calc_number('¥1,500'), 'a yen mark before the figure');
+		pg_assert_same(1500.0, ws_calc_number('1,500 JPY'), 'the yen code after the figure');
+		pg_assert_same(-12.5, ws_calc_number(ws_calc_format(-12.5, null, '¥')), 'what the formatter writes reads back');
+
+		$grid = ws_calc_grid(array(array('Amount'), array('¥1,500'), array('¥250'), array('=SUM(A2:A3)')));
+		pg_assert_same('1,750', $grid[3][0]['display']);
+	});
+}

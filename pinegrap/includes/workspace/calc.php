@@ -194,7 +194,7 @@ function ws_calc_figure_at($formula, $at, $top)
 
 /**
  * A cell as a number, or null when it holds text. Takes the forms people
- * type: 1350, 1.350, 1.350,75, 450 ₺, $12.50, -3, 18%.
+ * type: 1350, 1.350, 1.350,75, 450 ₺, $12.50, ¥1,500, -3, 18%.
  *
  * @param string $text
  * @return float|null
@@ -233,8 +233,8 @@ function ws_calc_number($text)
         $text = substr($text, 1);
     }
 
-    $text = preg_replace('/^(₺|TL|TRY|\$|USD|€|EUR|£|GBP)/iu', '', $text);
-    $text = preg_replace('/(₺|TL|TRY|\$|USD|€|EUR|£|GBP)$/iu', '', $text);
+    $text = preg_replace('/^(₺|TL|TRY|\$|USD|€|EUR|£|GBP|¥|JPY)/iu', '', $text);
+    $text = preg_replace('/(₺|TL|TRY|\$|USD|€|EUR|£|GBP|¥|JPY)$/iu', '', $text);
     $text = $sign . $text;
 
     if (!preg_match('/^[+-]?[0-9][0-9.,]*$/', $text)) {
