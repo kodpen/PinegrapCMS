@@ -18,6 +18,7 @@
 - agent-channel-steps-7.md: Step A22 of plans/agent-channel.md (owner 2026-11-12, #8880): a channel's agents among its members in the head's faces and in Channel info, last seen for people and agents
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
+- agent-door-guide.md: Plan (owner 2026-12-16): the Site API tells an agent how a push door is set up (GET /workspace/agent-door), a copy box for the person, the Push choice's line; step ADG1
 - assistant-capabilities-canvas.md: Plan assistant-capabilities, steps AC4 and AC5 in detail: the Artifact Canvas's Assistant tab, the scope Selection or Canvas, what a request is told, steps applied as undo steps
 - assistant-capabilities-job.md: Plan assistant-capabilities, step AC1 in detail: the leave for one job in a talk, the card that asks, what each choice does, which changes always ask, the leave taken back
 - assistant-capabilities-make.md: Plan assistant-capabilities, steps AC6 to AC8 in detail: a piece drawn in the background by the server or an open panel tab; the video's and the document's cards; the close-out
