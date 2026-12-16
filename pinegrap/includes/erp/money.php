@@ -176,7 +176,10 @@ function erp_csv_delimiter()
  * erp_quantity_in() and erp_fx_rate_in() drop every character that is not a
  * digit or a separator, so -3 read as 3 and 2O (a letter O) as 2. A box
  * that must hold a plain amount asks this first and refuses anything else.
- * Spaces and a trailing percent sign are allowed; an empty box is too.
+ * Spaces and one percent sign before or after the figure are allowed (18%,
+ * and %18 the way Turkish writes it and erp_percent_text() prints it); an
+ * empty box is too. The invoice editor checks the same (typedOk(),
+ * assets/js/erp_invoice_editor.js).
  *
  * @param mixed $value
  * @return bool
@@ -197,7 +200,7 @@ function erp_typed_number_ok($value)
         return true;
     }
 
-    return (bool) preg_match('/^(?=.*[0-9])[0-9.,]+%?$/', $raw);
+    return (bool) preg_match('/^%?(?=.*[0-9])[0-9.,]+$|^(?=.*[0-9])[0-9.,]+%$/', $raw);
 }
 
 /**

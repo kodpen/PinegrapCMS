@@ -136,12 +136,13 @@
         return negative ? -kurus : kurus;
     }
 
-    // erp_typed_number_ok(): digits and separators only, spaces and a
-    // trailing percent sign allowed. A minus sign or a letter makes the box
-    // one the server refuses, so its line is not priced.
+    // erp_typed_number_ok(): digits and separators only, spaces and one
+    // percent sign before or after the figure allowed (18%, %18). A minus
+    // sign or a letter makes the box one the server refuses, so its line is
+    // not priced.
     function typedOk(raw) {
         var text = String(raw === undefined || raw === null ? '' : raw).replace(/[\s\u00A0\u202F]+/g, '');
-        return text === '' || /^(?=.*[0-9])[0-9.,]+%?$/.test(text);
+        return text === '' || /^%?(?=.*[0-9])[0-9.,]+$|^(?=.*[0-9])[0-9.,]+%$/.test(text);
     }
 
     // erp_fx_rate_in(): the last separator is the decimal one, the others group.

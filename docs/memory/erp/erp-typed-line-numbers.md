@@ -9,8 +9,14 @@ description: How the document editors refuse a signed or lettered quantity or ra
   draft saved 3 pieces, 10% discount, 2% VAT without a word (#5423).
 - `erp_invoice_form_read()` asks `erp_typed_number_ok()` (money.php) first
   for quantity, campaign, discount, VAT, second tax and withholding share.
-  Spaces and a trailing `%` pass; anything else reads as `-1.0`, which the
-  range checks of `erp_manual_lines_build()` refuse on that box.
+  Spaces and one `%` before or after the figure pass (`18%`, and `%18`, the
+  Turkish way and how `erp_percent_text()` prints a rate); anything else
+  reads as `-1.0`, which the range checks of `erp_manual_lines_build()`
+  refuse on that box.
+- Symptom before the leading `%` passed: `%18` typed in a line's VAT box
+  was refused with "Line 1: the VAT rate must be between 0 and 100." and
+  the preview left the line unpriced, while `18%` was read
+  (tests/erp_typed_percent_test.php runs both twins).
 - The editor's preview (`typedOk()` in `assets/js/erp_invoice_editor.js`)
   leaves such a line unpriced. The unit price keeps `erp_kurus()`, which
   keeps the sign and is refused as negative.
