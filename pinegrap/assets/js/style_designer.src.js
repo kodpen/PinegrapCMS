@@ -72730,6 +72730,57 @@ const StyleDesigner = (function () {
         };
     }
 
+    // An element's inline style with one property read from a variable, as
+    // the Assistant's move_to_variables hands the place over: the style
+    // written again, or null when the property no longer holds the value it
+    // was handed with. Pure.
+    /* @pg-site-output */
+    function _sdVarsMoveStyle(style, prop, was, token) {
+        var s = String(style || ''), parts = [], depth = 0, from = 0, hit = false;
+        for (var i = 0; i <= s.length; i++) {
+            var ch = s.charAt(i);
+            if (ch === '(') depth++;
+            else if (ch === ')') depth = Math.max(0, depth - 1);
+            else if (i === s.length || (ch === ';' && !depth)) { parts.push(s.slice(from, i)); from = i + 1; }
+        }
+        parts = parts.map(function (p) {
+            var at = p.indexOf(':');
+            if (at === -1) return p.trim();
+            var k = p.slice(0, at).trim(), v = p.slice(at + 1).trim();
+            if (!hit && k.toLowerCase() === prop && v === was) { hit = true; return k + ': var(' + token + ')'; }
+            return k + ': ' + v;
+        }).filter(function (p) { return p !== ''; });
+        return hit ? parts.join('; ') : null;
+    }
+
+    // The values an applied proposal moves to the design's variables
+    // (places of kind 'variables', pg_design_ai_vars_op()), but for those
+    // whose checkbox on the card was cleared (`skip`: their order => true):
+    // the variables are written in one change of the model (part
+    // 'variables', adopt), then each place that still holds its value reads
+    // the variable. Answers (a promise) how many values could not move.
+    function _sdVarsMoveAll(places, skip) {
+        var rows = [];
+        places.forEach(function (it) { (it.values || []).forEach(function (v) { rows.push(v); }); });
+        rows = rows.filter(function (v, i) { return !(skip && skip[i]); });
+        if (!rows.length) return Promise.resolve(0);
+        if (!_sdThemes() || !_sdUsesBootstrap()) return Promise.resolve(rows.length);
+        return _sdPartCall('variables', 'adopt', [_sdVarsHost(null), rows]).then(function (tokens) {
+            var missed = 0;
+            rows.forEach(function (v, i) {
+                var token = tokens && tokens[i];
+                if (!token) { missed++; return; }
+                (v.places || []).forEach(function (p) {
+                    var n = tree ? findNodeById(p.node, tree) : null;
+                    var attr = (n && n.props && Array.isArray(n.props._attrs)) ? n.props._attrs.filter(function (a) { return a && a.name === 'style'; })[0] : null;
+                    var next = attr ? _sdVarsMoveStyle(attr.value, p.prop, p.was, '--pg-var-' + token) : null;
+                    if (next !== null) attr.value = next;
+                });
+            });
+            return missed;
+        }).catch(function () { return rows.length; });
+    }
+
     // The config of a list of a record's rows: the child form's records that
     // the shown record's rows field `fieldName` holds, in its order (the
     // dynamic value 'shown record rows' on the reference code).
@@ -107386,10 +107437,14 @@ const StyleDesigner = (function () {
             // builds it and put before its sibling, else last in its
             // parent, else last on the page, inside the Apply's undo step.
             // Answers how many could not be built.
-            place: function (list) {
+            // Values moved to variables are written here too, but for those
+            // whose checkbox `skip` names.
+            place: function (list, skip) {
                 // A list bound to a collection becomes a list widget.
                 var bound = _swBindAll(list || []);
-                var jobs = bound.rest.map(function (it) {
+                var isVars = function (it) { return it && it.kind === 'variables'; };
+                var moved = _sdVarsMoveAll(bound.rest.filter(isVars), skip);
+                var jobs = bound.rest.filter(function (it) { return !isVars(it); }).map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
                         : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
@@ -107411,9 +107466,9 @@ const StyleDesigner = (function () {
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
                     });
-                    return bound.done.then(function (notBound) {
+                    return Promise.all([bound.done, moved]).then(function (not) {
                         render();
-                        return missed + notBound;
+                        return missed + not[0] + not[1];
                     });
                 });
             },

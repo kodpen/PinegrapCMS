@@ -115,13 +115,16 @@ function test_designer_ai_vars_refusals()
 function test_designer_ai_vars_runs_as_an_operation_and_only_in_the_studio()
 {
 	$ops = array(array('op' => 'move_to_variables', 'values' => array(array('value' => '#1a73e8', 'variable' => 'brand'))));
+	// A page as the operations read it: the shared component is read from
+	// the database, so it is left out here.
 	$tree = _designer_ai_vars_tree();
+	array_pop($tree['children']);
 	$result = pg_design_ai_apply_ops($tree, $ops);
 
 	pg_assert_true($result['ok'], $result['error']);
 	pg_assert_same(1, count($result['place']), 'the Studio applies it');
 	pg_assert_same('variables', $result['place'][0]['kind']);
-	pg_assert_same('#1a73e8', $result['moved'][0]['value']);
+	pg_assert_same('#1a73e8', $result['moved'][0][0]['value'], 'one list per operation');
 	pg_assert_true(pg_design_ai_place_in_studio($ops), 'applied in the Studio only');
 	pg_assert_true(pg_design_ai_moves_any($ops));
 	pg_assert_false(pg_design_ai_moves_any(array(array('op' => 'remove', 'node' => 'sd_3'))));
