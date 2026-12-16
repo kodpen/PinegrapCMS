@@ -999,6 +999,7 @@
 - workspace-screen-frame.md: Every Workspace screen but the channel one is padded by .ws-shell-main (no screen list); its one-line bar (#11104-#11238); the panel's foot (#11075); sticky columns; the MCP servers card on a phone
 - workspace-screen-messages.md: Server-drawn Workspace screens show liveform errors, warnings and notices as corner toasts through ws_screen_messages(), never the panel's Notice/Warning/Error boxes (#6799)
 - workspace-search-hunt.md: Bug hunt of the Workspace search box (Ctrl+K, palette.php, PR #13658): direct message named "#", task search and the Turkish i, people order; what read clean and was left
+- workspace-setting-change.md: Site settings as a Workspace proposal kind (setting, plan step AR3): the named list of 17 fields, the shared check the cards' saves use, who proposes and applies, what never reaches one, the card [decision: here]
 - workspace-settings-card-saves.md: Workspace settings card saves: list fields, a refused save, rank rule for team rows, hours and holiday checks, mailbox fields
 - workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what [decision: decisions-made-workspace-13.md, decisions-made-workspace-15.md]
 - workspace-settings-place-names.md: How a message, an assistant's prompt line or an API description names the place of a Workspace setting: the Site Settings path, never the old Workspace Settings screen; what keeps the old words

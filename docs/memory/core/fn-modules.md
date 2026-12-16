@@ -531,6 +531,7 @@ description: Generated from the module field of the memory files: each includes/
 - `seo_record`: [[record-pages-measured-hunt]], [[seo-record-audit-rows]], [[seo-record-screen-forms]], [[seo-record-screens]]
 - `seo_settings_fold`: [[settings-seo]]
 - `seo_settings_open`: [[settings-seo-open-rows]]
+- `settings_fields`: [[workspace-setting-change]]
 - `share_card`: [[share-card]], [[share-card-order]]
 - `sheet_import`: [[sheet-import-door-safety]], [[sheet-import-upload]]
 - `sheet_read`: [[ods-cell-ceiling]], [[sheet-read-dates-numbers]], [[sheet-reader]], [[sheet-reader-differences]], [[sheet-reader-leading-zeros]], [[xlsx-workbook-part]]
