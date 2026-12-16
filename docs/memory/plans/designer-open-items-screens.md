@@ -25,6 +25,6 @@ description: Plan designer-open-items, its screens in words: State row for sever
 - On a page, a selected use of the component shows those options in Content as a switch or a segmented control (a dropdown above four choices). The choice is kept on the use; the component's tree does not change.
 - A use with no choice takes the option's first value. Deleting an option drops its choices from every use at the next save of that use.
 
-## What do the Assistant's two tools propose? (DSO8)
+## What do the Assistant's two tools propose? (DSO8a, DSO8b)
 - "Bind this list to …": the Assistant answers with a proposal card naming the collection, the fields it would bind to which element, and the filter and order read from the sentence; Apply binds, as the data binding panel would.
 - "Move values to variables": a card listing each repeated colour, size or font with how many times it occurs and the variable it would become; each line has a checkbox; Apply writes the variables and replaces the values in one undo step.
