@@ -465,6 +465,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-242.md: Are a flow's e-mails counted as opened and clicked? (owner, 2026-12-16, agent channel poll 2684)
 - decisions-made-product-243.md: Is the software made ready for post-quantum cryptography? (owner, 2026-12-16, agent channel message 2707)
 - decisions-made-product-244.md: May a site without OpenSSL update? (owner, 2026-12-16, agent channel poll 2720)
+- decisions-made-product-245.md: How does a page's comment thread look and work? (owner, 2026-12-16, agent channel message 2963; polls of messages 2965 and 2966)
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
@@ -902,6 +903,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-71.md: Do a data table's saved views get a table? (owner, 2026-12-15, agent channel poll message 2460)
 - decisions-made-schema-72.md: Where is a talk's Compress mark kept? (owner, 2026-12-15, agent channel poll message 2510)
 - decisions-made-schema-73.md: Where is the site's largest context for a talk kept? (owner, 2026-12-15, agent channel poll message 2642)
+- decisions-made-schema-74.md: May a comment's likes get a table and a column? (owner, 2026-12-16, poll of agent channel message 2965)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?

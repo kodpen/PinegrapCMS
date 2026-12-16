@@ -230,6 +230,7 @@
 - decisions-made-product-242.md: Decisions made, product part 242 (2026-12-16): a flow's e-mails are not tracked for opens and clicks now; FX2 and FX3 left plan flows-more; tracking gets its own plan after the launch
 - decisions-made-product-243.md: Decisions made, product part 243 (2026-12-16): the software is made ready for post-quantum; a release is verified with P-384 and SLH-DSA together; beta sites move by hand
 - decisions-made-product-244.md: Decisions made, product part 244 (2026-12-16): a site whose PHP has no OpenSSL updates on the post-quantum release signature alone, with a System Status warning
+- decisions-made-product-245.md: Decisions made, product part 245 (2026-12-16): the comments widget gets the thread look people know from social sites: replies under a comment, likes by members, an action row, own edit
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
@@ -383,6 +384,7 @@
 - decisions-made-schema-71.md: Decisions list, schema part 71 (2026-12-15): a table for the values of a flow's variables; no table for saved views of a data table
 - decisions-made-schema-72.md: Decisions list, schema part 72 (2026-12-15): one integer column on ws_channels for the line a talk with an assistant is compressed up to
 - decisions-made-schema-73.md: Decisions list, schema part 73 (2026-12-15): a column on config was allowed for the talk's largest context and not added; a new site setting is a config_text key and needs no schema question
+- decisions-made-schema-74.md: Decisions list, schema part 74 (2026-12-16): the comment_likes table and comments.like_count for a member's like of a comment, as the owner allowed them
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
