@@ -362,7 +362,7 @@ function ws_agent_app_setup_write($viewer, $ok)
     }
 
     foreach ($diff['remove'] as $channel_id) {
-        if (ws_channel_agent_remove($channel_id, $agent_id)) {
+        if (ws_channel_agent_remove($viewer, $channel_id, $agent_id)) {
             $out['removed'][] = $channel_id;
         }
     }

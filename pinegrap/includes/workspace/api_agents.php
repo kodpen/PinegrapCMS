@@ -474,7 +474,7 @@ function ws_api_channel_agents_remove($params)
 
     api_dry_run_stop('removed', 'workspace_channel_agent', array('channel_id' => $channel_id, 'agent_id' => $agent_id, 'member' => (bool) ws_channel_agent_row($channel_id, $agent_id)));
 
-    api_ok(array('channel_id' => $channel_id, 'agent_id' => $agent_id, 'removed' => ws_channel_agent_remove($channel_id, $agent_id)));
+    api_ok(array('channel_id' => $channel_id, 'agent_id' => $agent_id, 'removed' => ws_channel_agent_remove($viewer, $channel_id, $agent_id)));
 }
 
 /**
