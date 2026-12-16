@@ -1,12 +1,12 @@
 ---
 name: assistant-capabilities
-description: Plan (owner 2026-12-14), not before plan assistant-talk's AT7 has landed: what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
+description: Plan (owner 2026-12-14): what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
 priority: 6
 ---
 
 ## What is it for?
 - Owner (2026-12-14, `workflow/decisions-made-product-234.md`): "tasarım stüdyosu ve artifact canvas ta tam denetim istiyorum", work done with the asker's own rights and leave, and what it makes offered in the talk as something to open, save or send.
-- It builds on plan `assistant-talk`: the talk, its cards and its places exist when a step here starts. The architect takes "not before" out of this file's description when AT7 has landed; no step is claimed until then.
+- It builds on plan `assistant-talk`: the talk, its cards and its places exist when a step here starts. Every step of that plan up to AT13 has landed (2026-12-16): AC1 may be claimed.
 - Rules of every step: `assistant-talk-rules.md`. Boards: `assistant-talk-drawing.md`.
 
 ## What exists already, and what is missing?
