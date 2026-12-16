@@ -919,6 +919,10 @@ function pg_comment_delete_record_thread($form_id)
         _pg_comment_db_failed();
     }
 
+    if (!pg_comment_likes_forget_comments($thread, $id)) {
+        _pg_comment_db_failed();
+    }
+
     $statements = array(
         "DELETE FROM notifications WHERE comment_id IN (SELECT id FROM (SELECT id FROM comments WHERE " . $thread . ") AS thread_comments)",
         "DELETE FROM comments WHERE " . $thread,

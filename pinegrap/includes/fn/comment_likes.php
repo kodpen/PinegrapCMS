@@ -388,7 +388,7 @@ function pg_comment_like_throttled($user_id)
         return false;
     }
 
-    $exceeded = waf_rate_exceeded('user:' . (int) $user_id, 'comment_like', PG_COMMENT_LIKE_LIMIT, PG_COMMENT_LIKE_WINDOW);
+    $exceeded = waf_rate_exceeded('comment_like|' . (int) $user_id, 'comment_like', PG_COMMENT_LIKE_LIMIT, PG_COMMENT_LIKE_WINDOW);
 
     // The firewall's sweep runs only while the firewall is on; this counter
     // works without it, so it brings its own, as the form limits do.

@@ -615,8 +615,10 @@ function pg_user_delete($user_id)
         pg_connect_forget_user($user_id);
     }
 
-    // So do its favourites and back-in-stock requests.
+    // So do its favourites and back-in-stock requests, and its likes of
+    // comments, each liked comment counting one fewer.
     pg_wishlist_forget_user($user_id);
+    pg_comment_likes_forget_user($user_id);
     pg_stock_notify_forget_user($user_id);
 
     // Open store credit is voided with its note and audit line while the

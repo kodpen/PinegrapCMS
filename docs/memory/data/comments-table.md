@@ -4,9 +4,10 @@ description: The comments table: thread key, 2026.11.0 columns (reviews 11.0.14,
 ---
 
 ## What identifies a comment's thread?
-- `page_id` + `item_type` + `item_id`. A page comment has `item_type = ''` and `item_id = 0`; a record's comments carry its type (`submitted_form`, `product`, `product_group`, `calendar_event`) and id. Edited at `edit_comment.php?id={id}` (`content-tables.md`).
+- `page_id` + `item_type` + `item_id`. A page comment has `item_type = ''` and `item_id = 0`; a record's comments carry its type (`submitted_form`, `product`, `product_group`, `calendar_event`) and id.
 - `page_id` 0 on a submission: a panel reply, out of every comment list (`data/form-reply-rules.md`).
 - Review columns (11.0.14): `verified_order_id`, `seller_reply`, `seller_reply_at` (`commerce/product-reviews-verified.md`).
+- `like_count` (11.0.330): [[comment-likes]].
 
 ## What is `parent_id`?
 - `INT UNSIGNED NOT NULL DEFAULT 0`, added by `upgrade_2026_11_0_comment_replies()` (2026.11.0, step 11.0.31): the comment this one answers, `0` for a top-level comment.
