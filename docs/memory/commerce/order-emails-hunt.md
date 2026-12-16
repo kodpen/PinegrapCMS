@@ -25,7 +25,7 @@ description: The bug hunt of the e-mails an order sends its customer (2026-12-02
 - No order keeps the language it was placed in, so a cancellation from the panel is mailed in the panel's language (bug hunt #11423).
 
 ## Which BCC fault was found later?
-- `pg_order_receipt_bcc_list()` compared addresses case-sensitively, so a product's receipt BCC typed as `orders@shop.com` beside the store's `Orders@shop.com` (or two products in different capitals) mailed that inbox one receipt copy per spelling. It now keeps one copy per lowercase address, the first spelling kept (bug hunt #PR).
+- `pg_order_receipt_bcc_list()` compared addresses case-sensitively, so a product's receipt BCC typed as `orders@shop.com` beside the store's `Orders@shop.com` (or two products in different capitals) mailed that inbox one receipt copy per spelling. It now keeps one copy per lowercase address, the first spelling kept (bug hunt #15783).
 
 ## What read clean?
 - The receipt's split copies and the set password link (customer only, `secret`), the plain-text header/footer in the order's language.
