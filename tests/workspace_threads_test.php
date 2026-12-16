@@ -73,7 +73,8 @@ function test_ws_threads_leave_line_names_the_discussion()
 
 	$source = ws_threads_test_source('ws_channel_leave');
 
-	pg_assert_true(strpos($source, "'{var:1} left the discussion'") !== false, 'a person leaving a discussion is told as leaving the discussion');
+	pg_assert_same('<@user:4> left the discussion', ws_channel_leave_line(array('kind' => 'thread', 'archived_at' => 0), false, 4, 4), 'a person leaving a discussion is told as leaving the discussion');
+	pg_assert_same('', ws_channel_leave_line(array('kind' => 'thread', 'archived_at' => 0), true, 4, 4), 'a concluded discussion takes no line');
 	pg_assert_true(strpos($source, "['closed_at']") !== false, 'a concluded discussion takes no line');
 }
 

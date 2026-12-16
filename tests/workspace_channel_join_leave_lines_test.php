@@ -1,0 +1,140 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the lines a Workspace channel writes when people come and go:
+ * joining a public channel, leaving or being removed from any channel, the
+ * people a saved department brings in, and the notification a person removed
+ * by somebody else gets. A line rings nobody, is not counted as unread and
+ * wakes no agent.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+
+// The body of one function of a Workspace file.
+function workspace_join_leave_lines_test_body($file, $name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$start = strpos($source, 'function ' . $name . '(');
+
+	pg_assert_true($start !== false, $name . '() is in ' . $file);
+
+	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+}
+
+// People are named by their mentions, one line for them all.
+function test_workspace_channel_people_mentions()
+{
+	pg_assert_same('<@user:3>, <@user:7>', ws_channel_people_mentions(array(3, '7', 0)));
+	pg_assert_same('', ws_channel_people_mentions(array()));
+}
+
+// Joining a public channel on one's own writes a line.
+function test_workspace_channel_join_line()
+{
+	pg_assert_same('<@user:5> joined the channel', ws_channel_join_line(5));
+
+	$join = workspace_join_leave_lines_test_body('channels.php', 'ws_channel_join');
+
+	pg_assert_contains('ws_message_system($channel[\'id\'], ws_channel_join_line((int) $viewer[\'id\']));', $join);
+	pg_assert_true(strpos($join, 'if (!ws_channel_membership(') < strpos($join, 'ws_channel_join_line('), 'only a real join writes it');
+	pg_assert_true(strpos($join, 'ws_notify(') === false, 'joining rings nobody');
+}
+
+// Leaving writes a line in every kind of channel, a public one too; a
+// concluded discussion and an archived channel get none.
+function test_workspace_channel_leave_line()
+{
+	pg_assert_same('<@user:4> left the channel', ws_channel_leave_line(array('kind' => 'public', 'archived_at' => 0), false, 4, 4));
+	pg_assert_same('<@user:4> left the channel', ws_channel_leave_line(array('kind' => 'private', 'archived_at' => 0), false, 4, 4));
+	pg_assert_same('<@user:4> left the discussion', ws_channel_leave_line(array('kind' => 'thread', 'archived_at' => 0), false, 4, 4));
+	pg_assert_same('<@user:9> was removed by <@user:4>', ws_channel_leave_line(array('kind' => 'public', 'archived_at' => 0), false, 4, 9));
+	pg_assert_same('<@user:9> was removed by <@user:4>', ws_channel_leave_line(array('kind' => 'private', 'archived_at' => 0), false, 4, 9));
+	pg_assert_same('', ws_channel_leave_line(array('kind' => 'thread', 'archived_at' => 0), true, 4, 4), 'a concluded discussion is kept as it was');
+	pg_assert_same('', ws_channel_leave_line(array('kind' => 'public', 'archived_at' => 1700000000), false, 4, 4), 'an archived channel says only that');
+
+	$leave = workspace_join_leave_lines_test_body('channels.php', 'ws_channel_leave');
+
+	pg_assert_true(strpos($leave, "!== 'public') && !\$concluded") === false, 'no public channel is left out of the line');
+	pg_assert_contains('ws_message_system($channel[\'id\'], $line);', $leave);
+}
+
+// Somebody removed by another gets the removed notification, in every kind
+// of channel; the one who leaves on their own and the actor get none.
+function test_workspace_channel_removed_notification()
+{
+	$leave = workspace_join_leave_lines_test_body('channels.php', 'ws_channel_leave');
+	$notify = strpos($leave, "ws_notify(\$user_id, 'removed'");
+
+	pg_assert_true($notify !== false, 'the removed person is told');
+	pg_assert_true(strpos($leave, "if (\$user_id !== (int) \$viewer['id']) {") < $notify, 'never the actor');
+	pg_assert_true(strpos($leave, 'ws_inbox_reach_lost(') < $notify, 'written after their lines about the channel went out of reach');
+}
+
+// The removed line is drawn as invited is, opening the Workspace once the
+// channel is out of reach, and it stays while the channel is there.
+function test_workspace_channel_removed_line_is_drawn()
+{
+	pg_assert_true(ws_inbox_kind_outlives_reach('removed'));
+	pg_assert_false(ws_inbox_kind_outlives_reach('invited'));
+	pg_assert_same(array('title' => 'Ada removed you from a channel', 'place' => '#sales'), ws_bell_title('removed', 'Ada', array('thread' => false, 'name' => '#sales')));
+	pg_assert_same('', ws_notice_tool_kinds()['removed'] ?? null, 'the bell alone, as invited');
+
+	$describe = workspace_join_leave_lines_test_body('notify.php', 'ws_inbox_describe');
+
+	pg_assert_contains("case 'removed':", $describe);
+	pg_assert_contains("'workspace.php' . ((\$channel && ws_can_read_channel(\$viewer, \$channel))", $describe);
+
+	$visible = workspace_join_leave_lines_test_body('notify.php', 'ws_inbox_row_visible');
+
+	pg_assert_contains('ws_inbox_kind_outlives_reach((string) $row[\'kind\']) ? !$channel', $visible);
+
+	$lost = workspace_join_leave_lines_test_body('notify.php', 'ws_inbox_reach_lost');
+
+	pg_assert_contains("AND kind <> 'removed'", $lost, 'going out of reach does not read it away');
+}
+
+// A saved department names the people it brought into its channel in one
+// line; nobody brought, no line.
+function test_workspace_channel_department_line()
+{
+	pg_assert_same('The department “Sales” brought <@user:2>, <@user:6> into this channel.', ws_channel_department_line('Sales', array(2, 6)));
+	pg_assert_same('', ws_channel_department_line('Sales', array()));
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
+	$start = strpos($save, 'function ws_settings_department_save(');
+	$save = substr($save, $start, strpos($save, "\n}\n", $start) - $start);
+
+	pg_assert_contains('$added = ws_channel_add_members($viewer, $channel, $members, false);', $save);
+	pg_assert_contains('ws_channel_department_line($name, $added)', $save, 'only the people really brought in');
+	pg_assert_contains('ws_message_system($channel[\'id\'], $line);', $save);
+}
+
+// A system line rings nobody and wakes no agent: ws_message_system() writes
+// the row and moves the channel, nothing more; and the unread count leaves
+// system lines out.
+function test_workspace_channel_lines_ring_nobody_count_nothing_wake_no_agent()
+{
+	$system = workspace_join_leave_lines_test_body('messages.php', 'ws_message_system');
+
+	foreach (array('ws_notify(', 'pg_push_', 'ws_agent', 'ws_event(', 'ws_webhook') as $call) {
+		pg_assert_true(strpos($system, $call) === false, 'ws_message_system() calls no ' . $call);
+	}
+
+	pg_assert_contains("'system', 0, 'system'", $system);
+
+	$channels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+
+	pg_assert_contains("msg.deleted_at = 0 AND msg.sender_kind <> 'system'", $channels, 'the unread count leaves system lines out');
+}
