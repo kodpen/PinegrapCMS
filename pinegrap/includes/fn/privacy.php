@@ -1051,6 +1051,9 @@ function pg_privacy_erase_tables()
         'forms'                        => array('find' => array('id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         'watchers'                     => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'wishlist_items'               => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The comments the person liked count one like fewer
+        // (_pg_privacy_erase_apply_comment_likes()).
+        'comment_likes'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'stock_notify'                 => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The person's order rhythm, by the Customers Report's key of their
         // addresses or by their contact; the next nightly pass works it out
@@ -1302,6 +1305,7 @@ function pg_privacy_erase_labels()
         'forms'                        => lang('Form submissions'),
         'watchers'                     => lang('Watched items'),
         'wishlist_items'               => lang('Favourites'),
+        'comment_likes'                => lang('Comment likes'),
         'stock_notify'                 => lang('Back-in-stock requests'),
         'customer_rhythm'              => lang('Order rhythm'),
         'bookings'                     => lang('Appointment bookings'),
@@ -2523,6 +2527,19 @@ function _pg_privacy_erase_apply_remote_comments($where, array $fields, array $s
     foreach ((array) $scope['actors'] as $actor) {
         pg_ap_forget_actor((string) $actor);
     }
+}
+
+/**
+ * A member's likes go with each liked comment's count lowered, as when the
+ * account is deleted (pg_comment_likes_forget_user()).
+ */
+function _pg_privacy_erase_apply_comment_likes($where, array $fields, array $scope, $name)
+{
+    foreach ((array) $scope['user_ids'] as $user_id) {
+        pg_comment_likes_forget_user($user_id);
+    }
+
+    _pg_privacy_erase_write('comment_likes', $where, array(), $name);
 }
 
 /**

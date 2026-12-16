@@ -8696,6 +8696,7 @@ function get_tables() {
 		'cart_recovery_touch',
 		'catalog_detail_pages',
 		'catalog_pages',
+		'comment_likes',
 		'comments',
 		'commissions',
 		'config',

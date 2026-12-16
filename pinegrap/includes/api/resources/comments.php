@@ -34,6 +34,10 @@
 // (comments.verified_order_id, includes/fn/reviews.php); store_reply is the
 // store's answer under it, written on the moderation screen. Both columns
 // arrive with 11.0.14 and read as none before it.
+//
+// like_count is how many signed-in members like the comment
+// (includes/fn/comment_likes.php): read only, never written here, 0 before
+// 11.0.330.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
@@ -56,6 +60,7 @@ function api_comment_select() {
 			comments.created_timestamp, comments.last_modified_timestamp,
 			" . ($replies ? 'COALESCE(parent_comment.id, 0) AS parent_id,' : '0 AS parent_id,') . "
 			" . (pg_product_questions_ready() ? 'comments.kind, comments.answer_of,' : "'comment' AS kind, 0 AS answer_of,") . "
+			" . (pg_comment_likes_ready() ? 'comments.like_count,' : '0 AS like_count,') . "
 			page.page_name, page.page_type, page.comments_submitter_email_page_id,
 			page.comments_watcher_email_page_id,
 			files.name AS file_name
@@ -180,6 +185,7 @@ function api_comment_present($row) {
 		'publish_at'      => ($status === 'scheduled') ? api_time($scheduled) : null,
 		'cancel_if_newer' => ($status === 'scheduled') && ((int)$row['publish_cancel'] === 1),
 		'featured'        => ((int)$row['featured'] === 1),
+		'like_count'      => max(0, (int)($row['like_count'] ?? 0)),
 		'file_url'        => ((string)$row['file_name'] !== '') ? $base . encode_url_path($row['file_name']) : null,
 		'user_id'         => ((int)$row['created_user_id'] > 0) ? (int)$row['created_user_id'] : null,
 		'created_at'      => api_time($row['created_timestamp']),
@@ -211,6 +217,7 @@ function api_comment_schema() {
 		'publish_at'      => 'datetime?',
 		'cancel_if_newer' => 'boolean',
 		'featured'        => 'boolean',
+		'like_count'      => 'integer',
 		'file_url'        => 'string?',
 		'user_id'         => 'integer?',
 		'created_at'      => 'datetime?',
@@ -647,6 +654,8 @@ function api_comments_delete($params) {
 	}
 
 	api_exec("DELETE FROM comments WHERE id = '" . $id . "'");
+
+	pg_comment_likes_forget_ids(array($id));
 
 	api_exec("DELETE FROM notifications WHERE comment_id = '" . $id . "'");
 

@@ -591,7 +591,8 @@ if (!$_POST) {
             }
         }
         
-        // delete comment
+        // delete the comment's likes, then the comment
+        pg_comment_likes_forget_ids(array($liveform->get_field_value('id'))) or output_error('Query failed.');
         $query = "DELETE FROM comments WHERE id = ?";
         $result = db_q($query, array((string) ($liveform->get_field_value('id')))) or output_error('Query failed.');
         

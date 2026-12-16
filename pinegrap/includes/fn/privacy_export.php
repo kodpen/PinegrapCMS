@@ -60,6 +60,7 @@ function pg_privacy_export_sections()
         'signatures'         => lang('Signatures'),
         'applications'       => lang('Applications'),
         'comments'           => lang('Comments and reviews'),
+        'comment_likes'      => lang('Comment likes'),
         'fediverse'          => lang('Fediverse follow, likes and boosts'),
         'prototype_reviews'  => lang('Prototype approvals'),
         'watchers'           => lang('Watched items'),
@@ -1119,6 +1120,19 @@ function pg_privacy_export_collect(array $found)
     }
 
     $sections['fediverse'] = pg_privacy_export_join($fediverse_parts);
+
+    // The comments the person liked, with the page each sits on and when.
+    if (pg_comment_likes_ready()) {
+        $sections['comment_likes'] = _pg_privacy_export_select(
+            "SELECT comment_likes.comment_id, comment_likes.user_id, comments.page_id, page.page_name, comment_likes.created_timestamp
+            FROM comment_likes
+            LEFT JOIN comments ON comments.id = comment_likes.comment_id
+            LEFT JOIN page ON page.page_id = comments.page_id
+            WHERE " . _pg_privacy_export_in('comment_likes.user_id', $user_ids) . "
+            ORDER BY comment_likes.created_timestamp, comment_likes.comment_id",
+            $user_ids
+        );
+    }
 
     // The prototype links naming the person as their approver, one row per
     // verdict given on them (or one for a link without any), with the

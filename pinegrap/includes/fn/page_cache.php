@@ -1696,7 +1696,8 @@ function pg_page_cache_referer($raw)
  * user or an API client. Left out: the beacon, api.php (decided per action,
  * pg_page_cache_panel_dirties()), the chat and the update check, which poll,
  * the favourites, whose hearts a page's script fills in for each visitor,
- * a back-in-stock request, which no page shows, and the workspace, whose
+ * a back-in-stock request, which no page shows, a like of a comment, whose
+ * count a stored page shows again after the TTL, and the workspace, whose
  * page and product changes are announced (pg_page_cache_announce_dirties()).
  * An API client's POST /batch only reads (pg_page_cache_api_path_reads()),
  * and its rehearsal writes nothing (pg_page_cache_api_rehearsal()).
@@ -1719,7 +1720,7 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
 
     $script = strtolower(basename(str_replace('\\', '/', (string) $script)));
 
-    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'course_action.php', 'privacy_request.php'), true)
+    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'course_action.php', 'privacy_request.php', 'comment_like.php'), true)
         || (strpos($script, 'workspace') === 0)) {
         return false;
     }

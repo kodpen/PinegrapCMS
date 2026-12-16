@@ -316,6 +316,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_ai_tokens_cached();     // 11.0.327
 	upgrade_2026_11_0_ws_flow_variables();       // 11.0.328
 	upgrade_2026_11_0_volunteer_doc_seen_drop(); // 11.0.329
+	upgrade_2026_11_0_comment_likes();           // 11.0.330
 
 }
 
@@ -11054,5 +11055,48 @@ function upgrade_2026_11_0_volunteer_doc_seen_drop() {
 
 	install_drop_column('volunteer_documents', 'seen_by');
 	install_drop_column('volunteer_documents', 'seen_at');
+
+}
+
+// 11.0.330 - A signed-in member's like of a comment (includes/fn/
+// comment_likes.php, comment_like.php). comment_likes holds one row a member
+// and comment; idx_user finds an account's likes for its data export and its
+// deletion. comments.like_count is the number a thread shows, kept with the
+// rows so a draw counts nothing. Comments written before this step read 0 and
+// no data is moved. The column goes in place where the server can; on a
+// comments table left on MyISAM it copies the table, so it waits for the next
+// pass once this pass has run a statement and spent its budget, as 11.0.31
+// does for the same table.
+function upgrade_2026_11_0_comment_likes() {
+
+	install_create_table('comment_likes', "CREATE TABLE comment_likes (
+		comment_id        INT UNSIGNED NOT NULL,
+		user_id           INT UNSIGNED NOT NULL,
+		created_timestamp INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (comment_id, user_id),
+		KEY idx_user (user_id, created_timestamp)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	$columns = array(
+		'like_count' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('comments', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('comments', $column)) {
+
+				install_pause(lang(array('string' => 'comments: likes are being added; {var:1} follows in the next pass', 'vars' => $column)));
+
+			}
+
+			install_add_column('comments', $column, $definition);
+
+		}
+
+	}
+
+	install_note('Comments: signed-in members can like comments where a comments widget turns likes on. Existing comments start with no likes.');
 
 }

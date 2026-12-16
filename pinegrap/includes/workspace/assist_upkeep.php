@@ -480,6 +480,7 @@ function ws_assist_up_reply_write($record, $text, $author)
     if ($step === 'remove') {
         $newest = (int) db_value("SELECT id FROM comments WHERE parent_id = '" . (int) $record['id'] . "' ORDER BY id DESC LIMIT 1");
         db("DELETE FROM comments WHERE id = '" . $newest . "'");
+        pg_comment_likes_forget_ids(array($newest));
     } elseif ($step === 'insert') {
         $done = db_q("INSERT INTO comments (page_id, item_id, item_type, name, message, published, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp, parent_id)
             VALUES (?, ?, ?, ?, ?, '1', ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP(), ?)",
