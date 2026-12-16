@@ -2333,11 +2333,13 @@ function pg_ops_certificate_chain_read(array $chain, $ca_file)
  *
  * @param string $host
  * @return array array('ok' => bool, 'ends' => int, 'error' => string,
- *               'chain' => the chain's verdict, array() when not read)
+ *               'chain' => the chain's verdict, array() when not read,
+ *               'pq' => the post-quantum key exchange reading,
+ *               pg_ops_pq_key_exchange_read(), array() when not taken)
  */
 function pg_ops_certificate_end($host)
 {
-    $result = array('ok' => false, 'ends' => 0, 'error' => '', 'chain' => array());
+    $result = array('ok' => false, 'ends' => 0, 'error' => '', 'chain' => array(), 'pq' => array());
 
     if (!function_exists('stream_socket_client') || !function_exists('openssl_x509_parse')) {
         $result['error'] = 'openssl';
@@ -2349,6 +2351,10 @@ function pg_ops_certificate_end($host)
     }
 
     $check = api_http_check_url('https://' . $host . '/');
+
+    // Taken before the certificate is read, so a site whose certificate
+    // cannot be read still says whether its key exchange was tested.
+    $result['pq'] = pg_ops_pq_key_exchange_read($host, $check['ok'] ? (string) $check['ip'] : '');
 
     if (!$check['ok']) {
         $result['error'] = (string) $check['error'];
@@ -2399,6 +2405,130 @@ function pg_ops_certificate_end($host)
 }
 
 /**
+ * What the post-quantum key exchange probe found, from curl's answer. Pure.
+ *
+ * - 'offered'  the handshake completed with the hybrid group alone offered
+ * - 'refused'  the server answered and the handshake failed: it agrees on
+ *              no group the client offered
+ * - 'untested' this server's curl or OpenSSL cannot offer the group alone
+ *              (no CURLOPT_SSL_EC_CURVES before PHP 8.2, CURLE_SSL_CIPHER
+ *              for a group name OpenSSL before 3.5 does not know), or the
+ *              site could not be reached
+ *
+ * @param bool $can_offer whether curl and CURLOPT_SSL_EC_CURVES are there
+ * @param int  $errno     curl_errno() of the probe
+ * @return string
+ */
+function pg_ops_pq_key_exchange_outcome($can_offer, $errno)
+{
+    if (!$can_offer) {
+        return 'untested';
+    }
+
+    $errno = (int) $errno;
+
+    if ($errno === 0) {
+        return 'offered';
+    }
+
+    // CURLE_SSL_CONNECT_ERROR: the TLS handshake itself failed.
+    return ($errno === 35) ? 'refused' : 'untested';
+}
+
+/**
+ * Whether the site's own HTTPS takes the hybrid post-quantum key exchange.
+ *
+ * The site connects to its own address offering X25519MLKEM768 and nothing
+ * else, and stops once the handshake is done: no request is sent. The
+ * certificate is not judged here (pg_ops_certificate_end() reads it), and
+ * no proxy is used, so the answer is the site's and not a proxy's.
+ *
+ * @param string $host the site's host name
+ * @param string $ip   the address api_http_check_url() checked, '' when the
+ *                     host did not pass it
+ * @return array array('outcome' => pg_ops_pq_key_exchange_outcome(),
+ *               'tls' => the TLS library curl uses, as curl names it)
+ */
+function pg_ops_pq_key_exchange_read($host, $ip)
+{
+    $version = function_exists('curl_version') ? curl_version() : array();
+    $tls = (is_array($version) && !empty($version['ssl_version']))
+        ? (string) $version['ssl_version']
+        : (defined('OPENSSL_VERSION_TEXT') ? (string) OPENSSL_VERSION_TEXT : '');
+
+    $can_offer = function_exists('curl_init') && defined('CURLOPT_SSL_EC_CURVES');
+
+    if (!$can_offer || ((string) $ip === '')) {
+        return array('outcome' => 'untested', 'tls' => $tls);
+    }
+
+    $address = (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) ? '[' . $ip . ']' : $ip;
+
+    $handle = curl_init('https://' . $host . '/');
+
+    curl_setopt_array($handle, array(
+        // The address that was checked is the address that is called.
+        CURLOPT_RESOLVE        => array($host . ':443:' . $address),
+        CURLOPT_NOPROXY        => '*',
+        CURLOPT_CONNECT_ONLY   => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0,
+        // phpcs:ignore PHPCompatibility.Constants.NewConstants.curlopt_ssl_ec_curvesFound -- guarded by defined() above
+        CURLOPT_SSL_EC_CURVES  => 'X25519MLKEM768',
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT        => 10,
+    ));
+
+    @curl_exec($handle);
+    $errno = curl_errno($handle);
+    curl_close($handle);
+
+    return array('outcome' => pg_ops_pq_key_exchange_outcome(true, $errno), 'tls' => $tls);
+}
+
+/**
+ * The System Status line for a post-quantum key exchange reading. Pure.
+ *
+ * Offered is a pass; refused is a quiet note, never a warning: the web
+ * server or the service in front of it chooses the key exchange, not the
+ * operator of this software. Untested names the TLS library, the usual
+ * reason.
+ *
+ * @param array $reading pg_ops_pq_key_exchange_read()
+ * @return array array('color' => string, 'content' => the untranslated
+ *               message for lang(), 'value' => the untranslated chip text,
+ *               '' for the colour's own word)
+ */
+function pg_ops_pq_key_exchange_line(array $reading)
+{
+    $outcome = isset($reading['outcome']) ? (string) $reading['outcome'] : '';
+
+    if ($outcome === 'offered') {
+        return array(
+            'color'   => 'fg-success',
+            'content' => 'This site\'s HTTPS offers post-quantum key exchange.',
+            'value'   => '',
+        );
+    }
+
+    if ($outcome === 'refused') {
+        return array(
+            'color'   => 'fg-secondary',
+            'content' => 'This site\'s HTTPS does not offer post-quantum key exchange yet. It is set on the web server or the service in front of it: ask your host.',
+            'value'   => 'Not offered',
+        );
+    }
+
+    $tls = (isset($reading['tls']) && ((string) $reading['tls'] !== '')) ? (string) $reading['tls'] : '?';
+
+    return array(
+        'color'   => 'fg-secondary',
+        'content' => array('string' => 'Cannot be tested from this server ({var:1}).', 'vars' => array($tls)),
+        'value'   => 'Not tested',
+    );
+}
+
+/**
  * Certificate: the site is served over https and its certificate runs out
  * within the days the setting gives, or already has.
  *
@@ -2432,9 +2562,9 @@ function pg_ops_alerts_check_certificate($now)
     $state = pg_ops_alert_state();
     $known = (is_array($state) && isset($state['cert']) && is_array($state['cert'])) ? $state['cert'] : array();
 
-    // A reading kept before the chain was read has no 'chain' and is read
-    // again.
-    $fresh = isset($known['host'], $known['checked_at'], $known['ends'], $known['chain'])
+    // A reading kept before the chain or the key exchange was read has no
+    // 'chain' or 'pq' and is read again.
+    $fresh = isset($known['host'], $known['checked_at'], $known['ends'], $known['chain'], $known['pq'])
         && ((string) $known['host'] === $host)
         && !pg_ops_alert_due((int) $known['checked_at'], $now);
 
@@ -2447,6 +2577,7 @@ function pg_ops_alerts_check_certificate($now)
             'checked_at' => (int) $now,
             'ends'       => $read['ok'] ? $read['ends'] : 0,
             'chain'      => $read['ok'] ? $read['chain'] : array(),
+            'pq'         => is_array($read['pq']) ? $read['pq'] : array(),
         );
 
         pg_ops_alert_state(function ($state) use ($known) {
