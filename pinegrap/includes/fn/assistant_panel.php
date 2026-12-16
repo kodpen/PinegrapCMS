@@ -304,6 +304,8 @@ function pg_assistant_panel_words()
         'fold_one'   => lang('1 line'),
         'fold'       => lang(array('string' => '{var:1} lines', 'vars' => '{n}')),
         'add_file'   => lang('Add a file'),
+        'from_device'  => lang('From this device'),
+        'from_manager' => lang('From the file manager'),
         'too_large'  => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(pg_assistant_panel_upload_max() / 1048576))),
         // Under an answer (pg_assistant_cards.js): its work list folded into
         // "3 steps", a proposal's card and Compare's dialog; {n} is a count.
@@ -452,6 +454,8 @@ function pg_assistant_talk_open($user, $request)
     }
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
     $data['upload_max'] = pg_assistant_panel_upload_max();
+    // "+" offers the file manager too, where the screen printed the picker.
+    $data['library'] = pg_assistant_panel_library($user);
 
     // The column is open: an answer now is read here, not rung in the bell.
     pg_assistant_panel_mark((int) $viewer['id'], true);
@@ -538,13 +542,57 @@ function pg_assistant_talk_send($user, $request)
 }
 
 /**
+ * Which way "+"'s file reaches the talk: a file of the file manager by the
+ * id the picker gave (file_id), posted as a copy as the Workspace's
+ * paperclip posts one (ws_library_attach), or else the upload's form part
+ * (ws_attach). An id that is no positive whole number is refused before
+ * anything is opened. Pure.
+ *
+ * @param array $request assistant_talk_attach's request
+ * @return array action (ws_attach | ws_library_attach | ''), file_id, error
+ */
+function pg_assistant_talk_attach_way($request)
+{
+    $asked = $request['file_id'] ?? null;
+
+    if (($asked === null) || ($asked === '') || ($asked === 0) || ($asked === '0')) {
+        return array('action' => 'ws_attach', 'file_id' => 0, 'error' => '');
+    }
+
+    if ((!is_int($asked) && !is_string($asked)) || !preg_match('/^[1-9][0-9]{0,9}$/', (string) $asked) || ((int) $asked > 2147483647)) {
+        return array('action' => '', 'file_id' => 0, 'error' => lang('Sorry, we could not find the file.'));
+    }
+
+    return array('action' => 'ws_library_attach', 'file_id' => (int) $asked, 'error' => '');
+}
+
+/**
+ * Whether "+" offers "From the file manager" to this person: the picker's
+ * channel kind is open to them (a member of the Workspace while it is on,
+ * pg_picker_kind_open()) and the copy's path is loaded.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function pg_assistant_panel_library($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
+    return function_exists('ws_library_send') && is_array($user) && pg_picker_kind_open('channel_file', $user);
+}
+
+/**
  * assistant_talk_attach: "+" in the writing box, a file with the words
- * written beside it, sent into the person's talk as the Workspace sends a
- * file (ws_attach: its limits, its refusals, its form part), made on its
- * first line; the place is built on the server as for a line.
+ * written beside it, sent into the person's talk, made on its first line:
+ * a file of this device as the Workspace sends one (ws_attach: its limits,
+ * its refusals, its form part), or a file of the file manager as a copy,
+ * as the paperclip's "From the file manager" posts it (ws_library_attach:
+ * who may pick which file, the same refusals and ceiling). The place is
+ * built on the server as for a line.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, body, place_screen, place_kind, place_id; the file as the form part "file"
+ * @param array $request assistant, body, place (workspace, else the panel), place_screen,
+ *                       place_kind, place_id; file_id, or the file as the form part "file"
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_attach($user, $request)
@@ -553,8 +601,19 @@ function pg_assistant_talk_attach($user, $request)
         return array('status' => 'error', 'message' => lang('No such command.'));
     }
 
+    $way = pg_assistant_talk_attach_way($request);
+
+    if ($way['error'] !== '') {
+        return array('status' => 'error', 'message' => $way['error']);
+    }
+
     $viewer = ws_viewer($user);
-    pg_assistant_panel_mark((int) $viewer['id'], true);
+    $place = pg_assistant_panel_place($request['place'] ?? '');
+
+    if ($place === 'panel') {
+        pg_assistant_panel_mark((int) $viewer['id'], true);
+    }
+
     $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
     $opened = ws_talk_open($viewer, ($key !== '') ? $key : '-');
 
@@ -562,11 +621,12 @@ function pg_assistant_talk_attach($user, $request)
         return array('status' => 'error', 'message' => $opened['error']);
     }
 
-    $sent = ws_handle_action('ws_attach', array(
+    $sent = ws_handle_action($way['action'], array(
         'channel_id'   => $opened['channel_id'],
+        'file_id'      => $way['file_id'],
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
         'name'         => is_string($request['name'] ?? null) ? $request['name'] : '',
-        'place'        => 'panel',
+        'place'        => $place,
         'place_screen' => is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '',
         'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
         'place_id'     => is_scalar($request['place_id'] ?? null) ? (string) $request['place_id'] : '',
@@ -578,7 +638,7 @@ function pg_assistant_talk_attach($user, $request)
 
     $made = $sent['data'] ?? array();
 
-    // ws_attach starts Claude's run itself.
+    // Both actions start Claude's run themselves.
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
         'ai'         => !empty($made['ai']),

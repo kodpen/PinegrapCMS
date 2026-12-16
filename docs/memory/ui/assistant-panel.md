@@ -23,7 +23,7 @@ module: assistant_panel
 - About line: tag "Asking about", the record's label or the list's line, and a close button that leaves it off the lines sent after. What the screen names: `ui/assistant-panel-screen.md`. The record goes as the line's place (`place_kind`, `place_id`); a list's line is added to the words in brackets.
 - Talk: day line ("Today", "Yesterday", a day), a place line when the place changes, the person's bubble at the right, the answer as text, a refusal as a quiet line; newest 30 (`WS_TALK_LINES`), "Show earlier" above.
 - Lines asked in another place than the panel (each line's `origin`: studio, canvas, workspace, dashboard) are one folded row a run, "Studio · Home page · 6 lines" with a chevron, opened in place (`pgAssistantTalk.rows()`, `opts.here`).
-- Box: field "Ask the assistant" (Enter sends, Shift+Enter a new line), "+" ("Add a file": one file shown above the field until sent, with the line, through `assistant_talk_attach`), the assistant's picture and name, the context ring, round Send that is Stop while a request runs; under it "Only you see this · type / for commands". The commands: `ui/assistant-panel-context.md`.
+- Box: field "Ask the assistant" (Enter sends, Shift+Enter a new line), "+" ("Add a file": `assistant-writing-box.md`), the assistant's picture and name, the context ring, round Send that is Stop while a request runs; under it "Only you see this · type / for commands". The commands: `ui/assistant-panel-context.md`.
 
 ## What leaves the screen?
 - What the person typed, the assistant's tag, and at most one of: the tag of the screen's record (PA3), or the screen's name with its named filters in words (PA4).

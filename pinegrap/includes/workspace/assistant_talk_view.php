@@ -71,14 +71,15 @@ function ws_talk_day_label($timestamp, $now)
  * it is, its markup, its day, the words of its place and where it was
  * asked (panel, studio, canvas, workspace, dashboard: a screen folds the
  * lines asked in another place than its own). A system line (a refusal
- * under the person's words) is drawn as a quiet line. Pure but for
- * ws_talk_day_label().
+ * under the person's words) is drawn as a quiet line; a file the line
+ * carries is named with its address, so a file sent with "+" shows in the
+ * talk. Pure but for ws_talk_day_label().
  *
  * @param array  $payload ws_message_payloads() row
  * @param string $place   ws_talk_place_label() of its asked place, '' for none
  * @param int    $now
  * @param string $origin  ws_talk_place_parse()'s origin, '' for none
- * @return array id, mine, quiet, html, time, day, day_label, place, origin
+ * @return array id, mine, quiet, html, time, day, day_label, place, origin, file (name, url | null)
  */
 function ws_talk_line($payload, $place, $now, $origin = '')
 {
@@ -94,12 +95,13 @@ function ws_talk_line($payload, $place, $now, $origin = '')
         'day_label' => ws_talk_day_label($timestamp, $now),
         'place'     => (string) $place,
         'origin'    => (string) $origin,
+        'file'      => !empty($payload['file']['name']) ? array('name' => (string) $payload['file']['name'], 'url' => (string) ($payload['file']['url'] ?? '')) : null,
     );
 }
 
 /**
  * The lines of a talk for its person, oldest first: deleted ones and lines
- * with no words left out. A place's words are read once for each place;
+ * with neither words nor a file left out. A place's words are read once for each place;
  * an answer also carries steps, cards and links (ws_talk_extras()).
  *
  * @param array   $viewer ws_viewer()
@@ -121,7 +123,7 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
     }
 
     foreach (ws_message_payloads($viewer, $rows) as $payload) {
-        if (!empty($payload['deleted']) || (trim((string) ($payload['html'] ?? '')) === '')) {
+        if (!empty($payload['deleted']) || ((trim((string) ($payload['html'] ?? '')) === '') && empty($payload['file']['name']))) {
             continue;
         }
 

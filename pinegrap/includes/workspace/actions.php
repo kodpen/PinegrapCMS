@@ -4297,6 +4297,8 @@ function ws_handle_action($action, $request)
             ws_file_group_sending($follow > 0);
             $result = ws_library_send($viewer, $channel, (int) ($request['file_id'] ?? 0), (string) ($request['body'] ?? ''), array(
                 'file_group' => $asked_group,
+                // A talk's file: where it was sent from, as for a line (ws_send).
+                'asked_place' => ws_channel_is_assistant_talk($channel) ? ws_talk_place_for($viewer, $request) : '',
             ));
             ws_file_group_sending(false);
 
