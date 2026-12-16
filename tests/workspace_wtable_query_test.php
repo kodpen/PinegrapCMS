@@ -292,3 +292,26 @@ function test_workspace_wtable_query_bar_leaves_joined_columns_out()
 	pg_assert_false(strpos($sort[1] ?? '', 'Order total') !== false, 'no rollup to sort by');
 	pg_assert_contains(lang('The rows cannot be sorted by a lookup or rollup column.'), ws_wtable_query_refusal($columns, ws_wtable_query(array(), 'all', 8)), 'the store refuses one');
 }
+
+// The screen's typed conditions become the engine's query, as the rows card
+// and the download that keeps the filter read them alike.
+function test_workspace_wtable_query_from_screen()
+{
+	$columns = array(
+		'3' => array('name' => 'Price', 'type' => 'money', 'options' => array('decimals' => 2)),
+		'5' => array('name' => 'State', 'type' => 'status', 'options' => array('choices' => array(array('key' => 'k1', 'label' => 'Done')))),
+	);
+	$screen = ws_wtable_query_from_get(array('q' => array(array('c' => '3', 'o' => 'gte', 'v' => '12.50'), array('c' => '5', 'o' => 'eq', 'v' => 'done'), array('c' => '9', 'o' => 'eq', 'v' => 'x')), 'join' => 'any', 'sort' => '3', 'dir' => 'desc'));
+
+	pg_assert_same(array(
+		'where' => array(
+			array('column' => 3, 'op' => 'gte', 'value' => '1250'),
+			array('column' => 5, 'op' => 'eq', 'value' => 'k1'),
+			array('column' => 9, 'op' => 'eq', 'value' => 'x'),
+		),
+		'join' => 'any',
+		'sort' => 3,
+		'dir'  => 'desc',
+	), ws_wtable_query_from_screen($columns, $screen, array(), 'day_month'));
+	pg_assert_false(ws_wtable_query_active(ws_wtable_query_from_screen($columns, ws_wtable_query_from_get(array()), array(), '')), 'no query from an empty address');
+}

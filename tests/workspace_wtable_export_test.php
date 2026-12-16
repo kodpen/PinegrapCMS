@@ -74,6 +74,48 @@ function test_wtable_export_file_name_is_ascii()
 {
 	pg_assert_same('Musteri_listesi_2026.xlsx', ws_wtable_export_file_name('Müşteri listesi / 2026', 4));
 	pg_assert_same('table-4.xlsx', ws_wtable_export_file_name('ДДД', 4));
+	pg_assert_same('Orders.csv', ws_wtable_export_file_name('Orders', 4, 'csv'), 'a CSV file');
+	pg_assert_same('Orders.xlsx', ws_wtable_export_file_name('Orders', 4, 'pdf'), 'an unknown format falls back to Excel');
+}
+
+// The CSV: a byte order mark for Excel, the heading line, every cell quoted;
+// numbers as figures with a dot, a date as ISO, text behind the formula guard
+// (numbers and dates never), a line break kept inside its cell.
+function test_wtable_export_csv_lines()
+{
+	$sheet = array(
+		'headings' => array('Item', 'Price (EUR)', '=Due'),
+		'rows' => array(
+			array('Pen', 1.5, array('date' => '2026-11-09')),
+			array("=1+1\nsay \"hi\"", -2, array('date' => '2026-11-09 14:30')),
+			array('', 0, ''),
+		),
+	);
+
+	pg_assert_same("\xEF\xBB\xBF" . '"Item","Price (EUR)","\'=Due"' . "\n"
+		. '"Pen","1.5","2026-11-09"' . "\n"
+		. '"\'=1+1' . "\n" . 'say ""hi""","-2","2026-11-09 14:30"' . "\n"
+		. '"","0",""' . "\n", ws_wtable_export_csv($sheet));
+}
+
+// The Download entries of the table's "⋯": Excel and CSV, and both again with
+// the screen's query while a filter is on.
+function test_wtable_export_menu()
+{
+	$plain = ws_wtable_export_menu('workspace_wtables.php?id=4', '');
+
+	pg_assert_same(lang('Download'), $plain[0]['header'] ?? null, 'the entries stand under Download');
+	pg_assert_same(array('workspace_wtables.php?id=4&download=xlsx', 'workspace_wtables.php?id=4&download=csv'), array_column(array_slice($plain, 1), 'href'));
+	pg_assert_same(array(lang('Excel'), lang('CSV')), array_column(array_slice($plain, 1), 'label'));
+	pg_assert_true(!empty($plain[1]['download']) && !empty($plain[2]['download']), 'each a download');
+
+	$filtered = ws_wtable_export_menu('workspace_wtables.php?id=4', '&q%5B0%5D%5Bc%5D=3&sort=3');
+
+	pg_assert_same(5, count($filtered));
+	pg_assert_same('workspace_wtables.php?id=4&download=xlsx&q%5B0%5D%5Bc%5D=3&sort=3', $filtered[3]['href']);
+	pg_assert_same('workspace_wtables.php?id=4&download=csv&q%5B0%5D%5Bc%5D=3&sort=3', $filtered[4]['href']);
+	pg_assert_same(lang('Excel, only what the filter shows'), $filtered[3]['label']);
+	pg_assert_same(lang('CSV, only what the filter shows'), $filtered[4]['label']);
 }
 
 function test_xlsx_date_serials()
