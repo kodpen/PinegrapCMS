@@ -6,7 +6,7 @@ module: files
 
 ## Who posts to it?
 - `product_builder.js` `sendBatch()`: the product and variant set screens' Pictures card and the variant sheet's Upload. A multipart POST of `file[]`, `action`, `token`, `folder`, `description`, `design` and `image_profile` (only while the "Compress and scale down" switch is on) to `api.php?action=upload_files`.
-- Before FS5 of `plans/file-screens-removal.md` (#15702) they posted to `add_file.php?jsonreturn=true`; Upload File still stores its own form and the cloud picker the same way, until FS6 deletes it.
+- Before FS5 of `plans/file-screens-removal.md` (#15704) they posted to `add_file.php?jsonreturn=true`; Upload File still stores its own form and the cloud picker the same way, until FS6 deletes it.
 
 ## What does it check, in which order?
 - `pg_panel_upload_files()` in `includes/panel/content.php`, an exempt row of `includes/panel/actions.php`: the session (`panel_login_refusal()`), a basic user with no edit right (403 "Access denied."), a body PHP discarded for being over post_max_size (413, Upload File's "Nothing was uploaded. The request was … " sentence), the token (`validate_token()`, a 200 with code `token`), no file (400 "Please select a file."), the folder's edit right (403 "Access denied.").
