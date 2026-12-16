@@ -25,5 +25,5 @@ module: person_status
 - The composer: one quiet line per person named with @ whose status is not Available, at most two, then "and N more"; it never stops the send.
 
 ## What is not drawn?
-- Workspace channels have no direct messages (they are the panel chat, `chat_backend.src.js`, open to people outside the team), so the side list's direct-message row and the composer's always-shown line in one are not drawn.
+- A direct message's row in the list draws no status mark, only "In a call" (`person-in-call.md`); its head draws the status's mark under the name.
 - The line under an open agent question: `person-status-agents.md`.

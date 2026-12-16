@@ -212,7 +212,7 @@ function ws_side_js_keys()
 {
     return array(
         'pal_open', 'pal_shortcut', 'new_channel', 'pin', 'unpin', 'channels',
-        'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door', 'as_title',
+        'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door', 'side_in_call', 'as_title',
         'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'grp_empty', 'grp_new',
         'more', 'loading', 'error_generic', 'join',
         'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notices', 'side_row_new',
@@ -235,6 +235,8 @@ function ws_side_js_strings()
             'dm_new'      => lang('New direct message'),
             'dm_visitors' => lang('Site visitors'),
             'dm_door'     => lang('Direct messages are off. Turn on Chat'),
+            // A direct message's row while its person is live in a call.
+            'side_in_call' => lang('In a call'),
             // The group of the person's talks with the assistants.
             'as_title'    => lang('Assistants'),
             'side_find'   => lang('Search or go to'),

@@ -120,8 +120,11 @@ function test_person_status_screens_wiring()
 	pg_assert_contains("'pg-start pg-start-choice ws-person-status-kinds'", $dialog, 'the kinds are the choice cards');
 	pg_assert_contains("radio.type = 'radio'", $dialog, 'a radio group, walked by the arrow keys');
 	pg_assert_contains("pgDateField(el('input', 'pg-input'), 'datetime-local')", $dialog, 'the chosen time on the panel\'s calendar');
-	pg_assert_contains("el('span', 'visually-hidden'", $mark, 'the icon is never the only teller');
-	pg_assert_contains('mark.title = words', $mark, 'its words on hover');
+	$node = person_status_screens_test_function('personMarkNode');
+
+	pg_assert_contains('personMarkNode(look.icon, look.tone, personStatusWords(status, false))', $mark, 'each mark is drawn by personMarkNode()');
+	pg_assert_contains("el('span', 'visually-hidden'", $node, 'the icon is never the only teller');
+	pg_assert_contains('mark.title = words', $node, 'its words on hover');
 	pg_assert_true(substr_count($source, 'personStatusMark(') >= 5, 'a message, Channel info, a discussion, the @ list');
 	pg_assert_contains('personStatusCardLine(data)', person_status_screens_test_function('personCardBody'), 'the card\'s line');
 	pg_assert_contains('self.drawStatusLines();', $source, 'the composer\'s lines follow the words');

@@ -116,6 +116,8 @@ function ws_api_person_card_present($card, $can_manage)
         'avatar'      => (string) ($card['avatar'] ?? ''),
         'presence'    => (string) ($card['presence'] ?? 'offline'),
         'status'      => ws_api_person_status_value($card['status'] ?? null),
+        // Live in a call now; never whom with.
+        'in_call'     => !empty($card['in_call']),
         'departments' => $departments,
         'workday'     => array(
             'minutes' => (int) ($workday['minutes'] ?? 0),
@@ -145,6 +147,7 @@ function ws_api_person_card_schema()
         'avatar'      => 'string',
         'presence'    => 'string',
         'status'      => 'WorkspacePersonStatusValue?',
+        'in_call'     => 'boolean',
         'departments' => 'WorkspacePersonCardDepartment[]',
         'workday'     => 'WorkspacePersonCardWorkday',
         'away'        => 'WorkspacePersonCardAway[]',

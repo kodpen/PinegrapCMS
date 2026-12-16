@@ -4781,6 +4781,18 @@
         return person.last_seen ? t('dm_last_seen') + ': ' + person.last_seen : t('presence_' + (person.presence || 'offline'));
     }
 
+    // The words under a direct message's name: "In a call" first while the
+    // other person is live in one, then "Online" or their last seen. Pure.
+    function directSeenWords(person, meId, inCallWords, seenWords) {
+        var words = personInCallShown(person, meId) ? [inCallWords] : [];
+
+        if (seenWords) {
+            words.push(seenWords);
+        }
+
+        return words.join(' · ');
+    }
+
     // A person: write to them, give them work, plan their day.
     // A person's account in the panel (edit_user.php), for staff who may
     // change it: an administrator anyone, a designer or manager somebody of
@@ -6359,25 +6371,50 @@
         return kinds.filter(function (item) { return item.kind === kind; })[0] || { icon: 'bi-circle', tone: 'gray', label: kind };
     }
 
-    // The 14 px mark beside a name: the kind's icon in its tone, the words
-    // as its tooltip and as hidden text, so the icon is never the only
-    // teller. null when nothing is drawn.
-    function personStatusMark(person) {
-        var status = person ? personStatusOf(person) : null;
+    // Whether "In a call" is told of this person to this reader: a colleague
+    // live in a call (the brief's in_call, read from the call's members),
+    // never the reader of themselves. Pure.
+    function personInCallShown(person, meId) {
+        return !!(person && person.in_call && (person.id !== meId));
+    }
 
-        if (!CFG.person_status || !personStatusShown(status, Date.now())) {
-            return null;
-        }
-
-        var look = personStatusLook(status.kind);
-        var words = personStatusWords(status, false);
-        var mark = el('span', 'ws-person-status-mark pg-tone-' + look.tone);
+    // One 14 px mark: an icon in its tone, its words as the tooltip and as
+    // hidden text, so the icon is never the only teller.
+    function personMarkNode(iconName, tone, words) {
+        var mark = el('span', 'ws-person-status-mark pg-tone-' + tone);
 
         mark.title = words;
-        mark.appendChild(icon(look.icon, 'ws-person-status-ink'));
+        mark.appendChild(icon(iconName, 'ws-person-status-ink'));
         mark.appendChild(el('span', 'visually-hidden', ' (' + words + ')'));
 
         return mark;
+    }
+
+    // The marks beside a name: "In a call" first, then the person's own
+    // status (the kind's icon in its tone). null when nothing is drawn;
+    // else a fragment, appended where one mark was.
+    function personStatusMark(person) {
+        var status = person ? personStatusOf(person) : null;
+        var inCall = personInCallShown(person, (BOOT && BOOT.me) ? BOOT.me.id : 0);
+        var shown = !!CFG.person_status && personStatusShown(status, Date.now());
+
+        if (!inCall && !shown) {
+            return null;
+        }
+
+        var marks = document.createDocumentFragment();
+
+        if (inCall) {
+            marks.appendChild(personMarkNode('bi-telephone-fill', 'teal', t('ps_in_call')));
+        }
+
+        if (shown) {
+            var look = personStatusLook(status.kind);
+
+            marks.appendChild(personMarkNode(look.icon, look.tone, personStatusWords(status, false)));
+        }
+
+        return marks;
     }
 
     // A person's status as this screen last heard it: the reader's own from
@@ -6394,15 +6431,25 @@
     // quotes; on the reader's own card "Change", or "Set a status" with
     // none. null when there is nothing to say.
     function personStatusCardLine(person) {
-        var own = !!(BOOT && BOOT.me && person && (person.id === BOOT.me.id));
+        var own = !!(BOOT && BOOT.me && person && (person.id === BOOT.me.id)) && !!CFG.person_status;
         var status = personStatusOf(person);
-        var active = personStatusActive(status, Date.now());
+        var active = !!CFG.person_status && personStatusActive(status, Date.now());
+        var inCall = personInCallShown(person, (BOOT && BOOT.me) ? BOOT.me.id : 0);
 
-        if (!CFG.person_status || (!active && !own)) {
+        if (!active && !own && !inCall) {
             return null;
         }
 
         var line = el('div', 'ws-person-status-line');
+
+        // "In a call" comes before the status the person set.
+        if (inCall) {
+            var callMark = el('span', 'ws-person-status-mark pg-tone-teal');
+
+            callMark.appendChild(icon('bi-telephone-fill', 'ws-person-status-ink'));
+            line.appendChild(callMark);
+            line.appendChild(el('span', active ? '' : 'ws-grow', t('ps_in_call')));
+        }
 
         if (active) {
             var look = personStatusLook(status.kind);
@@ -15256,7 +15303,17 @@
             head.appendChild(channelsToggle());
             who.appendChild(avatar(person, '2rem', true));
             names.appendChild(el('span', 'ws-head-name', person.name));
-            names.appendChild(el('span', 'ws-direct-seen', channel.direct.gone ? '' : directSeen(person)));
+
+            // Under the name: "In a call" before "Online" or the last seen,
+            // then the person's own status; the name is cut, never these.
+            var seen = el('span', 'ws-direct-seen', channel.direct.gone ? '' : directSeenWords(person, (BOOT && BOOT.me) ? BOOT.me.id : 0, t('ps_in_call'), directSeen(person)));
+            var headStatus = channel.direct.gone ? null : personStatusMark(Object.assign({}, person, { in_call: false }));
+
+            if (headStatus) {
+                seen.appendChild(headStatus);
+            }
+
+            names.appendChild(seen);
             who.appendChild(names);
             who.title = person.last_seen_exact ? t('dm_last_seen') + ': ' + person.last_seen_exact : person.name;
             heading.appendChild(channel.direct.gone ? who : personCardHook(who, channel, person, true));
@@ -29340,8 +29397,10 @@
 
                     // The channel list is drawn again only when it changed: every
                     // few seconds from scratch it dropped a half-typed search, the
-                    // list's scroll and the pointer's hover.
-                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.notices, BOOT.tool_notices || null, BOOT.tasks_due, self.channel ? self.channel.id : 0, self.openThreadId()]);
+                    // list's scroll and the pointer's hover. The direct
+                    // messages count too: a person's "In a call" comes and
+                    // goes with no other change.
+                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.notices, BOOT.tool_notices || null, BOOT.tasks_due, BOOT.directs || null, self.channel ? self.channel.id : 0, self.openThreadId()]);
 
                     if (!self.dragging && (sideKey !== self.sideKey)) {
                         self.sideKey = sideKey;

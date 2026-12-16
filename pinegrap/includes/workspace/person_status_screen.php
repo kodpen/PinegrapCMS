@@ -108,5 +108,7 @@ function ws_person_status_js_strings()
         'ps_saved'       => lang('Your status is saved.'),
         'ps_cleared'     => lang('Your status is cleared.'),
         'ps_more'        => ws_js_template('and {var:1} more', 1),
+        // Told of a colleague live in a call, before their own status.
+        'ps_in_call'     => lang('In a call'),
     );
 }

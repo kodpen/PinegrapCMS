@@ -108,8 +108,9 @@ function ws_brief_people_duration($seconds)
  * with its end and note, local time, quiet hours left, away today and
  * presence. An ended status reads as none. Pure.
  *
- * @param array[] $people each id, name, username, asker (bool), status
- *                        (pg_person_status_present() or null), zone,
+ * @param array[] $people each id, name, username, asker (bool), in_call
+ *                        (bool), status (pg_person_status_present() or
+ *                        null), zone,
  *                        quiet_left (seconds), away (string[] of today's
  *                        leaves), presence
  * @param int     $now
@@ -134,6 +135,11 @@ function ws_brief_people_lines($people, $now)
         $head .= ((string) ($person['username'] ?? '') !== '') ? ' (@' . (string) $person['username'] . ')' : '';
         $head .= !empty($person['asker']) ? ', who asked' : '';
         $parts = array();
+
+        // Live in a call comes before the status the person set.
+        if (!empty($person['in_call'])) {
+            $parts[] = 'in a call now';
+        }
 
         if ($status) {
             $kind = (string) ($status['kind'] ?? '');
@@ -267,6 +273,7 @@ function ws_brief_people_rows($ids, $asker_id, $now)
             'quiet_left' => ws_quiet_hours_delay($id, $now),
             'away'       => $away ? $away : array(),
             'presence'   => (string) ($person['presence'] ?? 'offline'),
+            'in_call'    => !empty($person['in_call']),
         );
     }
 

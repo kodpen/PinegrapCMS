@@ -418,3 +418,27 @@ function pg_person_status_present($status, $now, $zone)
         'at'          => (int) ($status['at'] ?? 0),
     );
 }
+
+/**
+ * The people live in a call now, from rows of the calls' members: a person
+ * (never a guest) whose call is live and who has not left it. Read from the
+ * call's members, never stored, and only whether: not whom with nor where.
+ * Pure.
+ *
+ * @param array[] $rows each user_id, left_at and the call's state
+ * @return array user id => true
+ */
+function pg_person_in_call_ids($rows)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        $user_id = (int) ($row['user_id'] ?? 0);
+
+        if (($user_id > 0) && ((int) ($row['left_at'] ?? 0) === 0) && ((string) ($row['state'] ?? '') === 'live')) {
+            $ids[$user_id] = true;
+        }
+    }
+
+    return $ids;
+}
