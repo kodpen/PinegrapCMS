@@ -20,10 +20,11 @@
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
 - agent-door-guide.md: Plan (owner 2026-12-16): the Site API tells an agent how a push door is set up (GET /workspace/agent-door), a copy box for the person, the Push choice's line; step ADG1
 - assistant-capabilities-canvas.md: Plan assistant-capabilities, steps AC4 and AC5 in detail: the Artifact Canvas's Assistant tab, the scope Selection or Canvas, what a request is told, steps applied as undo steps
+- assistant-capabilities-download.md: Plan assistant-capabilities, step AC9 (owner 2026-12-16): a design the assistant makes in the talk on an Artifact Canvas, its card, and Download of a design, a video and a document
 - assistant-capabilities-job.md: Plan assistant-capabilities, step AC1 in detail: the leave for one job in a talk, the card that asks, what each choice does, which changes always ask, the leave taken back
 - assistant-capabilities-make.md: Plan assistant-capabilities, steps AC6 to AC8 in detail: a piece drawn in the background by the server or an open panel tab; the video's and the document's cards; the close-out
 - assistant-capabilities-screen.md: Plan assistant-capabilities, steps AC2 and AC3 in detail: what the assistant is told about the screen it is asked on, a page's figures; draw_picture for Claude, the picture's card
-- assistant-capabilities.md: Plan (owner 2026-12-14): what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video; steps AC1-AC8
+- assistant-capabilities.md: Plan (owner 2026-12-14): what the assistant does in the talk: a job's leave, the screen, pictures, the Artifact Canvas, video, designs to download; steps AC1-AC9
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
 - assistant-prompt-cache.md: Plan (owner 2026-12-15): assistant requests use the providers' prompt caching: cached tokens counted, a stable start of every request, Anthropic's cache marks, the use screens; the steps
 - assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
@@ -100,6 +101,7 @@
 - prototype-speed.md: Plan (owner 2026-12-15): the Page Design Studio's Prototype view made fast on a design of many pages; measured first, then the cuts the figures point at; the steps
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
+- reply-box.md: Plan (owner 2026-12-16): a reply's answered message drawn as a small box hooked to the reply, in a channel and in a talk with an assistant; the talk's line gets a bar and a menu; steps RB1-RB3
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy

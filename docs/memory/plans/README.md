@@ -16,6 +16,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 ## Clusters
 
 - `addon-hook-*`: 12 files.
+- `assistant-capabilities-*`: 6 files; start at `assistant-capabilities.md`.
 - `assistant-talk-*`: 18 files; start at `assistant-talk.md`.
 - `automation-platforms-*`: 6 files; start at `automation-platforms.md`.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
