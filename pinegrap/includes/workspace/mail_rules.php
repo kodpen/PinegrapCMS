@@ -293,6 +293,34 @@ function ws_mail_rules_write($box_id, $rules)
 }
 
 /**
+ * Whether a box already has a rule with the same condition. Words are
+ * compared as ws_mail_rule_match() compares them (ws_fold()), so "IŞIK"
+ * and "ışık" are one condition: the later rule would never fit a mail the
+ * earlier one had not taken. Pure.
+ *
+ * @param array[] $rules ws_mail_rules()
+ * @param array   $rule  field, value
+ * @return bool
+ */
+function ws_mail_rule_taken($rules, $rule)
+{
+    $field = (string) ($rule['field'] ?? '');
+    $value = (string) ($rule['value'] ?? '');
+    $value = ($field === 'subject') ? ws_fold($value) : $value;
+
+    foreach ((array) $rules as $kept) {
+        $kept_value = (string) ($kept['value'] ?? '');
+
+        if (((string) ($kept['field'] ?? '') === $field)
+            && ((($field === 'subject') ? ws_fold($kept_value) : $kept_value) === $value)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Adds a rule from the card's form.
  *
  * @param array  $viewer
@@ -326,10 +354,8 @@ function ws_mail_rule_add($viewer, $input, $username)
 
     $rule = $checked['rule'];
 
-    foreach ($rules as $kept) {
-        if (($kept['field'] === $rule['field']) && ($kept['value'] === $rule['value'])) {
-            return array('ok' => false, 'error' => lang('This mailbox already has a rule for that.'), 'field' => 'value');
-        }
+    if (ws_mail_rule_taken($rules, $rule)) {
+        return array('ok' => false, 'error' => lang('This mailbox already has a rule for that.'), 'field' => 'value');
     }
 
     $rule = array('id' => bin2hex(random_bytes(4))) + $rule;

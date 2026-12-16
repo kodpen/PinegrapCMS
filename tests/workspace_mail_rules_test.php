@@ -82,6 +82,21 @@ function test_workspace_mail_rules_input()
 	pg_assert_false(ws_mail_rule_input('x', array())['ok'], 'not an array');
 }
 
+function test_workspace_mail_rules_taken_compares_words_as_the_match_does()
+{
+	$rules = array(
+		array('id' => '00000001', 'field' => 'subject', 'value' => ws_mail_rule_value('subject', 'ışık'), 'action' => 'close', 'user_id' => 0),
+		array('id' => '00000002', 'field' => 'domain', 'value' => 'shop.test', 'action' => 'close', 'user_id' => 0),
+	);
+
+	pg_assert_true(ws_mail_rule_taken($rules, array('field' => 'subject', 'value' => ws_mail_rule_value('subject', 'IŞIK'))), 'the same words in Turkish capitals');
+	pg_assert_true(ws_mail_rule_taken($rules, array('field' => 'subject', 'value' => ws_mail_rule_value('subject', 'Işık'))), 'the same words, a capital first');
+	pg_assert_true(ws_mail_rule_taken($rules, array('field' => 'domain', 'value' => 'shop.test')), 'the same domain');
+	pg_assert_false(ws_mail_rule_taken($rules, array('field' => 'subject', 'value' => 'shop.test')), 'the same text on another field');
+	pg_assert_false(ws_mail_rule_taken($rules, array('field' => 'subject', 'value' => ws_mail_rule_value('subject', 'ışıklar söndü'))), 'other words');
+	pg_assert_false(ws_mail_rule_taken(array(), array('field' => 'domain', 'value' => 'shop.test')), 'no rules');
+}
+
 function test_workspace_mail_rules_match_the_first_that_fits()
 {
 	$rules = array(
