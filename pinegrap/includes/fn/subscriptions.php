@@ -696,6 +696,25 @@ function pg_subscription_set_status($id, $to, $detail = '', $from = '')
 }
 
 /**
+ * The currency a subscription of the order is charged in: the currency the
+ * order's lines are kept in, so a market's order renews in its own currency
+ * (its line amounts are in that currency), every other order in the base
+ * one. Pure.
+ *
+ * @param array       $order the orders row (charged_currency when the site has it)
+ * @param string|null $base  BASE_CURRENCY_CODE when omitted
+ * @return string
+ */
+function pg_subscription_order_currency($order, $base = null)
+{
+    if ($base === null) {
+        $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+    }
+
+    return pg_order_amount_currency(is_array($order) ? $order : array(), $base);
+}
+
+/**
  * Makes the subscriptions of a completed checkout: one per
  * recurring line pg_subscription_checkout_lines() picks, with the card the
  * payment stored. Run again for the same order it makes nothing new.
@@ -719,7 +738,7 @@ function pg_subscription_checkout_create($order_id, $driver, $answer, $lines)
         return array();
     }
 
-    $order = db_item("SELECT id, user_id FROM orders WHERE id = '" . e((int) $order_id) . "'");
+    $order = db_item("SELECT id, user_id" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . e((int) $order_id) . "'");
 
     if (!$order) {
         return array();
@@ -738,7 +757,7 @@ function pg_subscription_checkout_create($order_id, $driver, $answer, $lines)
     try {
         foreach ($planned as $line) {
             $made[$line['item']['id']] = pg_subscription_create_from_order_line($order, $line['item'], $driver, $line['period'],
-                defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $card_ref, (string) ($answer['card_last4'] ?? ''));
+                pg_subscription_order_currency($order), $card_ref, (string) ($answer['card_last4'] ?? ''));
         }
     } finally {
         db_value("SELECT RELEASE_LOCK('pg_subscription_checkout_" . (int) $order_id . "')");

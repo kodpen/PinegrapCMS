@@ -565,9 +565,11 @@ function pg_subscription_renewal_io()
 function pg_subscription_renewal_first_order($row)
 {
     $page_column = pg_schema_has('orders', 'checkout_page_id');
+    $currency_columns = (pg_order_charged_ready() ? ', charged_currency, charged_rate' : '')
+        . (pg_schema_has('orders', 'market_id') ? ', market_id' : '');
 
     $order = db_item("SELECT
-            id, user_id, contact_id, payment_method, currency_code,
+            id, user_id, contact_id, payment_method, currency_code" . $currency_columns . ",
             billing_salutation, billing_first_name, billing_last_name, billing_company,
             billing_address_1, billing_address_2, billing_city, billing_state,
             billing_zip_code, billing_country, billing_phone_number, billing_fax_number,
@@ -644,6 +646,29 @@ function pg_subscription_renewal_line_rate($item, $figures)
 }
 
 /**
+ * The first order's currency columns a renewal order keeps: its market,
+ * charged currency and the rate sealed at its checkout. The renewal is
+ * charged the subscription's amount, which is in the first order's
+ * currency, so its order is kept in that currency too; a column the first
+ * order was not read with is left out. Pure.
+ *
+ * @param array $order the first order (pg_subscription_renewal_first_order())
+ * @return array column => value
+ */
+function pg_subscription_renewal_currency_columns($order)
+{
+    $columns = array();
+
+    foreach (array('market_id', 'charged_currency', 'charged_rate') as $column) {
+        if (is_array($order) && array_key_exists($column, $order) && ($order[$column] !== null)) {
+            $columns[$column] = ($column === 'market_id') ? (int) $order[$column] : (string) $order[$column];
+        }
+    }
+
+    return $columns;
+}
+
+/**
  * Writes and completes the renewal order: the first order's customer and
  * billing columns, its line's product at the stored price, and the
  * recipient's address when the line had one. Completed through
@@ -672,7 +697,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'user_id'        => (int) $order['user_id'],
         'contact_id'     => (int) $order['contact_id'],
         'currency_code'  => (string) $order['currency_code'],
-    );
+    ) + pg_subscription_renewal_currency_columns($order);
 
     foreach (array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
         'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state',
