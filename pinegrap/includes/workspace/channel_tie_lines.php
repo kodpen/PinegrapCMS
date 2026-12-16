@@ -111,8 +111,9 @@ function ws_channel_tie_sentence($kind, $way, $actor_id, $name)
 }
 
 /**
- * A thing's name as a line carries it: one line, no mention tag, a typed @
- * kept from pinging anybody, at most 120 characters. Pure.
+ * A thing's name as a line carries it: one line, no mention tag, an @ that
+ * starts a word kept from pinging anybody (an address keeps its own), at
+ * most 120 characters. Pure.
  *
  * @param string $name
  * @return string
@@ -121,7 +122,7 @@ function ws_channel_tie_name($name)
 {
     $name = (string) preg_replace('~[\x00-\x1F\x7F]+~u', ' ', (string) $name);
     $name = (string) preg_replace('~<@[a-z]+:\d+>~i', '', $name);
-    $name = str_replace('@', '＠', $name);
+    $name = (string) preg_replace('~(^|\s)@~u', '$1＠', $name);
     $name = trim((string) preg_replace('~\s+~u', ' ', $name));
 
     return (mb_strlen($name) > 120) ? mb_substr($name, 0, 119) . '…' : $name;
