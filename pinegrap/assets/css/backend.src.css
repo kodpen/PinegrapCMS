@@ -6371,11 +6371,24 @@ body.toolbar {
 .pg-assistant-card-dismiss {
   margin-left: auto;
 }
+/* "Apply all (9)" and "Dismiss all" under an answer's last card, and the
+   sentence after them. */
+.pg-assistant-bulk[hidden] {
+  display: none;
+}
+.pg-assistant-cards > p {
+  margin: 8px 0 0;
+}
 .pg-assistant-card-done {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+/* A failure's sentence wraps beside its icon, not under it. */
+.pg-assistant-card-done.is-trouble {
+  flex-wrap: nowrap;
+  align-items: baseline;
 }
 .pg-assistant-links {
   display: flex;

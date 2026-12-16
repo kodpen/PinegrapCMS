@@ -315,6 +315,11 @@ function pg_assistant_panel_words()
         'compare'       => lang('Compare'),
         'dismiss'       => lang('Dismiss'),
         'undo'          => lang('Undo'),
+        // "Apply all (9)" under an answer's cards and its question.
+        'apply_all'     => lang(array('string' => 'Apply all ({var:1})', 'vars' => '{n}')),
+        'apply_ask'     => lang(array('string' => 'Apply {var:1} changes?', 'vars' => '{n}')),
+        'dismiss_all'   => lang('Dismiss all'),
+        'cancel'        => lang('Cancel'),
         'more_one'      => lang('1 more'),
         'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
         'compare_title' => lang('Before and after'),
@@ -779,11 +784,15 @@ function pg_assistant_panel_lasts($viewer, $assistants)
  * assistant_talk_decide: Apply, Dismiss or Undo on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
  * Workspace card's own actions (ws_talk_decide()); Take back on a design
- * proposal's card too (pg_design_ai_talk_decide()).
+ * proposal's card too (pg_design_ai_talk_decide()). With message_id and
+ * all, "Apply all" or "Dismiss all" of that answer's waiting changes in the
+ * one request (ws_talk_decide_all()); a design proposal is decided on its
+ * own card.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, change_id, decision (apply, dismiss, undo)
- * @return array a respond() answer: card
+ * @param array $request assistant, change_id, decision (apply, dismiss,
+ *                       undo); or message_id, all, decision (apply, dismiss)
+ * @return array a respond() answer: card and bulk, or cards, bulk and sentence
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -796,6 +805,15 @@ function pg_assistant_talk_decide($user, $request)
     }
 
     $decision = is_string($request['decision'] ?? null) ? $request['decision'] : '';
+
+    if (!empty($request['all'])) {
+        $done = ws_talk_decide_all($viewer, $talk, (int) ($request['message_id'] ?? 0), $decision);
+
+        return $done['ok']
+            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']))
+            : array('status' => 'error', 'message' => $done['error']);
+    }
+
     // A design proposal's card (designer_ai_reach.php) names its proposal.
     $proposal = (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_proposal_of($request['change_id'] ?? '') : 0;
     $done = ($proposal > 0)
@@ -803,7 +821,9 @@ function pg_assistant_talk_decide($user, $request)
         : ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), $decision);
 
     return $done['ok']
-        ? array('status' => 'success', 'data' => array('card' => $done['card']))
+        // A design proposal's decision answers no row: the row the
+        // answer's changes keep stays as it is.
+        ? array('status' => 'success', 'data' => array_key_exists('bulk', $done) ? array('card' => $done['card'], 'bulk' => $done['bulk']) : array('card' => $done['card']))
         : array('status' => 'error', 'message' => $done['error']);
 }
 

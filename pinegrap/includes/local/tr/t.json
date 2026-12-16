@@ -7615,6 +7615,7 @@
     "The record": "Kayıt",
     "The record changed after Claude proposed this, so it was not applied. Ask Claude again.": "Claude bunu önerdikten sonra kayıt değişti, bu yüzden uygulanmadı. Claude'a yeniden sorun.",
     "The record changed after Pinegrap AI proposed this, so it was not applied. Ask Pinegrap AI again.": "Pinegrap AI bunu önerdikten sonra kayıt değişti, bu yüzden uygulanmadı. Pinegrap AI'a yeniden sorun.",
+    "The record changed after the proposal, so it was not applied.": "Kayıt öneriden sonra değişti, bu yüzden uygulanmadı.",
     "The record changed after this change, so it cannot be undone.": "Kayıt bu değişiklikten sonra değişti, bu yüzden geri alınamaz.",
     "The record changed after {var:1} proposed this, so it was not applied. Ask {var:1} again.": "{var:1} bunu önerdikten sonra kayıt değişti, bu yüzden uygulanmadı. Öneriyi {var:1} ile yeniden isteyin.",
     "The record changed meanwhile, so nothing was written.": "Kayıt bu arada değişti, hiçbir şey yazılmadı.",
