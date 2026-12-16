@@ -27,6 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// ws_label_names_same(): a name compared with case not counted.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
+
 /** The most fields one channel defines for its tasks. */
 if (!defined('WS_TASK_FIELDS_MAX')) {
     define('WS_TASK_FIELDS_MAX', 10);
@@ -137,10 +140,9 @@ function ws_task_field_rules($fields, $data, $field = null)
             return $fail($name['error'], 'name');
         }
 
-        $lower = function_exists('mb_strtolower') ? mb_strtolower($name['value'], 'UTF-8') : strtolower($name['value']);
-
+        // Case not counted by the general rule or the Turkish one (İade is iade).
         foreach ($others as $row) {
-            if ((function_exists('mb_strtolower') ? mb_strtolower((string) $row['name'], 'UTF-8') : strtolower((string) $row['name'])) === $lower) {
+            if (ws_label_names_same((string) $row['name'], $name['value'])) {
                 return $fail('name_taken', 'name');
             }
         }
