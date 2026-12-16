@@ -1,6 +1,6 @@
 ---
 name: assistant-reach
-description: Plan (owner 2026-12-16): what an assistant may change from a talk beyond a record's fields: a page's content and design, site settings, the census of the rest; steps AR1-AR4
+description: Plan (owner 2026-12-16): what an assistant may change from a talk beyond a record's fields: a page's content and design, site settings, more of a product, a page and an order; steps AR1-AR7
 priority: 6
 ---
 
@@ -9,13 +9,13 @@ priority: 6
 - Rules of every step: `assistant-talk-rules.md`. Nothing is written without a person; a person applies with their own rights, through the screen's own save.
 
 ## What can a proposal change today, and what not?
-- In the panel's and the Workspace's talk: the fields of the kinds in `ws_change_types()` (`workspace/workspace-change-proposals.md`). A product has some forty (texts, price, tax, shipping, stock, groups), a page only its details (title, description, search, sitemap, noindex, comments), a file its name, folder, content and canvas.
+- In the panel's and the Workspace's talk: the fields of the kinds in `ws_change_types()` (`workspace/workspace-change-proposals.md`). A product has some forty (texts, price, tax, shipping, stock, groups), a page only its details (title, description, search, sitemap, noindex, comments), a file its description, folder, content and canvas (never its name, which is its address).
 - A page's content and a design: only asked in the Studio's Assistant tab, or by an application over the API (`designer/designer-assistant-overview.md`). In another place its proposal is a card with "Open in the Studio" alone.
 - The Artifact Canvas: plan `assistant-capabilities`, AC4 and AC5, open to claim since 2026-12-16. Pictures on a proposed record: its AC3.
 - Site settings: nothing. `api/api-settings-no-endpoint.md` keeps them off the external API; a proposal a person applies is not a write route, so that rule stays.
 
 ## Where is each step written?
-- AR1: `assistant-reach-design.md`. AR3: `assistant-reach-settings.md`.
+- AR1: `assistant-reach-design.md`. AR3: `assistant-reach-settings.md`. AR5 to AR7: `assistant-reach-records.md`.
 
 ## Steps (claim as `[plan:assistant-reach] AR<n> — <topic>`)
 The plan's holder marks lines `free`; a line without the word waits.
@@ -26,6 +26,12 @@ The plan's holder marks lines `free`; a line without the word waits.
 
 - AR3 (M) `free` Site settings as a proposal kind: a named list of fields, a person with the right applies. First act: the list of fields goes to the architect before anything is built.
 
-- AR4 (S) Close-out, by the architect: the lasting rules to `workspace/` and `designer/`, the `[NEW]` line, this plan's files deleted.
+- AR5 (M) `free` after AR2: a product's pictures, options, compare-at and market prices, address.
+
+- AR6 (M) `free` after AR2: a page's address, folder, search engine fields and style.
+
+- AR7 (S) `free` after AR2: an order marked as shipped, as an action of its kind.
+
+- AR4 (S) Close-out, by the architect, after AR7: the lasting rules to `workspace/` and `designer/`, the `[NEW]` line, this plan's files deleted.
 
 Related: docs/memory/plans/assistant-capabilities.md, docs/memory/plans/assistant-talk-apply-all.md
