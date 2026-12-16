@@ -205,6 +205,7 @@ function assistant_panel_screen_test_reports_left_out()
 		'traffic'       => 'a section of the Visitors overview, which names the visitors report under the same right',
 		'top_content'   => 'a section of the Visitors overview (Content)',
 		'page_clicks'   => 'a section of the Visitors overview (Clicks and scrolling)',
+		'page'          => 'one page\'s figures, read for the page a record screen or the Studio names (assistant_talk_screen.php)',
 		'lead_sources'  => 'a section of the Visitors overview (Sources)',
 		'cart_recovery' => 'a section of the Visitors overview (Recovered carts)',
 		'vitals'        => 'a section of the Visitors overview (Page Speed)',

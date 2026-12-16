@@ -562,28 +562,64 @@ function api_reports_pages($params) {
 
 	$sort = (isset($params['sort']) && in_array($params['sort'], array('clicks', 'visits', 'score'), true)) ? $params['sort'] : 'clicks';
 
+	$page_id = isset($params['page_id']) ? (int)$params['page_id'] : 0;
+
+	// One page: its row alone, with its views by day and its busiest day.
+	if (($page_id > 0) && !db_value("SELECT page_id FROM page WHERE page_id = '" . $page_id . "'")) {
+
+		api_fail_not_found(lang('Page'));
+
+	}
+
 	$linked = pg_gsc_schema_ready() && pg_gsc_linked();
 
 	$answer = pg_visitor_pages($window['first'], $window['last'], $linked);
 
+	$all = ($page_id > 0) ? api_reports_pages_of($answer['rows'], $page_id) : $answer['rows'];
+
 	$rows = array();
 
-	foreach (array_slice(pg_visitor_pages_sort($answer['rows'], $sort), 0, $limit) as $row) {
+	foreach (array_slice(pg_visitor_pages_sort($all, $sort), 0, $limit) as $row) {
 
 		$rows[] = api_page_figures($row);
 
 	}
+
+	$days = ($page_id > 0) ? pg_visitor_page_days($page_id, $window['first'], $window['last']) : array();
 
 	api_ok(array(
 		'linked'       => $linked,
 		'from'         => $window['first'],
 		'to'           => $window['last'],
 		'sort'         => $sort,
-		'total'        => count($answer['rows']),
+		'page_id'      => ($page_id > 0) ? $page_id : null,
+		'total'        => count($all),
 		'rows'         => $rows,
+		'days'         => $days,
+		'busiest_day'  => pg_visitor_page_busiest($days),
 		'summary_to'   => $answer['summary_to'],
 		'summary_days' => $answer['summary_days']
 	));
+
+}
+
+// The rows of GET /reports/pages a page_id names: the page's own address,
+// its record addresses not included. Pure.
+function api_reports_pages_of($rows, $page_id) {
+
+	$out = array();
+
+	foreach ((array)$rows as $key => $row) {
+
+		if (((int)($row['page_id'] ?? 0) === (int)$page_id) && empty($row['record_id'])) {
+
+			$out[$key] = $row;
+
+		}
+
+	}
+
+	return $out;
 
 }
 
@@ -634,6 +670,16 @@ function api_page_figures_schema() {
 
 }
 
+// A day of one page's views in GET /reports/pages with page_id.
+function api_page_day_schema() {
+
+	return array(
+		'date'       => 'date',
+		'page_views' => 'integer'
+	);
+
+}
+
 function api_pages_report_schema() {
 
 	return array(
@@ -641,8 +687,11 @@ function api_pages_report_schema() {
 		'from'         => 'string',
 		'to'           => 'string',
 		'sort'         => 'string',
+		'page_id'      => 'integer?',
 		'total'        => 'integer',
 		'rows'         => array(api_page_figures_schema()),
+		'days'         => 'PageDay[]',
+		'busiest_day'  => 'PageDay?',
 		'summary_to'   => 'date?',
 		'summary_days' => 'integer'
 	);

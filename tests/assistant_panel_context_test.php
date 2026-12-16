@@ -115,8 +115,10 @@ function test_assistant_panel_context_fresh_reads_zero()
 	pg_assert_same($view, pg_assistant_panel_context_view($view, false), 'with a line it is the server\'s figure');
 
 	pg_assert_same(0, pg_assistant_panel_screen_tokens(null, ''));
-	pg_assert_same(3, pg_assistant_panel_screen_tokens(array('label' => 'Order 1042'), ''));
-	pg_assert_same(2, pg_assistant_panel_screen_tokens(array('view' => true), 'products'));
+	// The screen block the brief tells (ws_talk_screen_text()).
+	pg_assert_same(ws_talk_tokens("Screen: order\nRecord: <#order:1042> (order) \"Order 1042\""), pg_assistant_panel_screen_tokens(array('kind' => 'order', 'id' => 1042, 'label' => 'Order 1042'), ''));
+	pg_assert_same(ws_talk_tokens("Screen: product\nShows: product records"), pg_assistant_panel_screen_tokens(array('view' => true), 'product'));
+	pg_assert_true(pg_assistant_panel_screen_tokens(array('view' => true), 'product') > 0, 'a list counts');
 }
 
 function test_assistant_panel_context_action_and_words()

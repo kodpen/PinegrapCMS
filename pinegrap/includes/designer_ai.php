@@ -6386,8 +6386,9 @@ function pg_design_ai_brief($view, $node, $request, $language, $asked = '')
         // Element names come from the page: a mark written into one is
         // neutralised the way a block's text is.
         $chain = str_replace('<<<', "\u{2039}\u{2039}\u{2039}", implode(' > ', pg_design_ai_parents($view['outline'], $node)));
+        $label = str_replace('<<<', "\u{2039}\u{2039}\u{2039}", pg_design_ai_node_label($view['outline'], $node));
 
-        $parts[] = 'The selected element (' . $node . ') and what is inside it:';
+        $parts[] = 'The selected element (' . $node . (($label !== '') ? ', "' . $label . '"' : '') . ') and what is inside it:';
         $parts[] = pg_ai_data_block('page', $view['html']);
         $parts[] = '';
         $parts[] = 'Where it stands: its parents are ' . $chain . '.';
@@ -6468,6 +6469,24 @@ function pg_design_ai_asked_line($row, $name, $page)
     return ((string) $row['node_id'] !== '')
         ? $name . ' asks you to change the selected element ' . $row['node_id'] . ' of the page ' . $where . '.'
         : $name . ' asks you to change the page ' . $where . '.';
+}
+
+/**
+ * The label of a node as the Studio's layers show it, '' for none. Pure.
+ *
+ * @param array  $outline pg_design_ai_view()'s outline
+ * @param string $id
+ * @return string
+ */
+function pg_design_ai_node_label($outline, $id)
+{
+    foreach ((array) $outline as $item) {
+        if ((string) ($item['id'] ?? '') === (string) $id) {
+            return trim((string) ($item['name'] ?? ''));
+        }
+    }
+
+    return '';
 }
 
 /**

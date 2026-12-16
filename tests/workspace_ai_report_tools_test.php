@@ -70,7 +70,7 @@ function test_workspace_ai_report_tools_named_offered_handled()
 
 	pg_assert_same(1, count($made));
 	pg_assert_same('read_report', $made[0]['name']);
-	pg_assert_same(array('report', 'period', 'by'), array_keys($made[0]['properties']), 'its arguments');
+	pg_assert_same(array('report', 'period', 'by', 'page_id'), array_keys($made[0]['properties']), 'its arguments');
 	pg_assert_same(array('sales', 'vat'), $made[0]['properties']['report']['enum'], 'the enum is the reports offered');
 	pg_assert_same(array('report'), $made[0]['required']);
 	pg_assert_contains('Figures only', $made[0]['description']);
@@ -93,7 +93,7 @@ function test_workspace_ai_report_tools_routes_and_scopes()
 
 	$catalogue = ws_report_ai_catalogue();
 
-	pg_assert_same(array('sales', 'visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'lead_sources', 'cart_recovery', 'customer_value', 'delivery', 'vitals', 'seo_issues', 'not_found', 'aging', 'vat', 'profit', 'cash_flow'), array_keys($catalogue));
+	pg_assert_same(array('sales', 'visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'lead_sources', 'cart_recovery', 'customer_value', 'delivery', 'vitals', 'seo_issues', 'not_found', 'aging', 'vat', 'profit', 'cash_flow'), array_keys($catalogue));
 
 	foreach ($catalogue as $key => $report) {
 		pg_assert_true(isset($routes[$report['route']]), $key . ': ' . $report['route'] . ' is declared');
@@ -113,6 +113,7 @@ function test_workspace_ai_report_tools_offered()
 	pg_assert_same(array('cash_flow'), ws_report_ai_keys_for(array('erp_cash:read'), true));
 	pg_assert_same(array(), ws_report_ai_keys_for(array('erp:read', 'erp_cash:read'), false), 'the ERP switched off');
 	pg_assert_same(array('sales', 'cart_recovery', 'customer_value', 'delivery'), ws_report_ai_keys_for(array('orders:read'), false));
+	pg_assert_true(in_array('page', ws_report_ai_keys_for(array('visitors:read'), false), true), 'one page\'s figures under the visitor right');
 
 	$asker = array('id' => 1, 'member' => true);
 
@@ -158,6 +159,7 @@ function test_workspace_ai_report_tools_query()
 	pg_assert_same(array('since' => '2026-03-01', 'sort' => 'hits', 'limit' => '30'), ws_report_ai_query('not_found', $month, ''));
 	pg_assert_same(array('direction' => 'sales', 'as_of' => '2026-03-10'), ws_report_ai_query('aging', $month, ''));
 	pg_assert_same('purchase', ws_report_ai_query('aging', $month, 'purchase')['direction']);
+	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10', 'page_id' => '12', 'limit' => '1'), ws_report_ai_query('page', $month, '', 12), 'one page');
 	pg_assert_same(array(), ws_report_ai_query('customer_value', $month, ''), 'its own periods');
 	pg_assert_same(array('limit' => '20'), ws_report_ai_query('seo_issues', $month, ''), 'no period; 20 findings, not the route\'s 50, which pass the tool answer\'s 12,000 characters');
 	pg_assert_same($month, ws_report_ai_query('cash_flow', $month, ''));

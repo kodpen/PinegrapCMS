@@ -42,6 +42,7 @@ function ws_report_ai_catalogue()
         'search'         => array('route' => 'reports.search', 'scope' => 'visitors:read', 'about' => 'search engine clicks, impressions, queries and pages'),
         'top_content'    => array('route' => 'reports.top_content', 'scope' => 'visitors:read', 'about' => 'the most viewed pages and items'),
         'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks and scroll depth per page'),
+        'page'           => array('route' => 'reports.pages', 'scope' => 'visitors:read', 'about' => 'one page (page_id): the visits that began on it, its page views by day and busiest day, Google Search clicks'),
         'lead_sources'   => array('route' => 'reports.lead_sources', 'scope' => 'visitors:read', 'about' => 'where leads and customers came from (by)'),
         'cart_recovery'  => array('route' => 'reports.cart_recovery', 'scope' => 'orders:read', 'about' => 'carts left, reached, returned and recovered'),
         'customer_value' => array('route' => 'reports.customer_value', 'scope' => 'orders:read', 'about' => 'repeat purchase, value per customer, cohorts and groups (its own periods)'),
@@ -92,8 +93,8 @@ function ws_report_ai_erp_on()
 
 /**
  * The reports offered to this request: none to an MCP server's alias or a
- * flow's "Complete with an assistant" job (their own tools), else the ones
- * Pinegrap AI's key reads.
+ * flow's "Complete with an assistant" job (their own tools), the page
+ * report alone to a Studio request, else the ones Pinegrap AI's key reads.
  *
  * @param array      $row   ws_ai_requests row
  * @param array|null $asker
@@ -106,8 +107,14 @@ function ws_report_ai_offered($row, $asker)
     }
 
     $app = ws_ai_app();
+    $keys = $app ? ws_report_ai_keys_for((array) ($app['scopes'] ?? array()), ws_report_ai_erp_on()) : array();
 
-    return $app ? ws_report_ai_keys_for((array) ($app['scopes'] ?? array()), ws_report_ai_erp_on()) : array();
+    // A request of the Studio reads its page's figures alone.
+    if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row)) {
+        $keys = array_values(array_intersect($keys, array('page')));
+    }
+
+    return $keys;
 }
 
 /**
@@ -135,6 +142,7 @@ function ws_report_ai_tools($tool, $keys)
             'report' => array('type' => 'string', 'enum' => array_values($keys)),
             'period' => array('type' => 'string', 'description' => 'last_7_days, last_30_days, this_month, last_month, this_year, last_year, or a month as YYYY-MM. last_30_days when left out.'),
             'by'     => array('type' => 'string', 'description' => 'Optional. visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
+            'page_id' => array('type' => 'integer', 'description' => 'The page\'s id, for the page report only.'),
         ), array('report')),
     );
 }
@@ -202,12 +210,13 @@ function ws_report_ai_period($period, $today)
  * The route's query for a report and period, as a client would send it.
  * Pure.
  *
- * @param string $key    a key of ws_report_ai_catalogue()
- * @param array  $period ws_report_ai_period()
- * @param string $by     the tool's by, '' for the report's own default
+ * @param string $key     a key of ws_report_ai_catalogue()
+ * @param array  $period  ws_report_ai_period()
+ * @param string $by      the tool's by, '' for the report's own default
+ * @param int    $page_id the page report's page
  * @return array
  */
-function ws_report_ai_query($key, $period, $by)
+function ws_report_ai_query($key, $period, $by, $page_id = 0)
 {
     $from = (string) $period['from'];
     $to = (string) $period['to'];
@@ -229,6 +238,9 @@ function ws_report_ai_query($key, $period, $by)
 
         case 'page_clicks':
             return $window + array('limit' => '20');
+
+        case 'page':
+            return $window + array('page_id' => (string) (int) $page_id, 'limit' => '1');
 
         case 'traffic':
         case 'top_content':
@@ -557,7 +569,7 @@ function ws_report_ai_refusal($status, $body, $key)
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer()
  * @param array $state by reference
- * @param array $args  report, period, by
+ * @param array $args  report, period, by, page_id
  * @return array
  */
 function ws_report_ai_read($row, $asker, &$state, $args)
@@ -579,7 +591,13 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     }
 
     $by = is_scalar($args['by'] ?? null) ? strtolower(trim((string) $args['by'])) : '';
-    $query = ws_report_ai_query($key, $period, $by);
+    $page_id = (is_scalar($args['page_id'] ?? null) && preg_match('/^[1-9][0-9]{0,9}$/', trim((string) $args['page_id']))) ? (int) $args['page_id'] : 0;
+
+    if (($key === 'page') && ($page_id <= 0)) {
+        return array('error' => 'The page report needs page_id, the page\'s id.');
+    }
+
+    $query = ws_report_ai_query($key, $period, $by, $page_id);
 
     ws_report_ai_api_load();
 
@@ -616,6 +634,10 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     if ($key === 'seo_issues') {
         ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
     }
+
+    // A question answered with figures: a Studio request that read them is
+    // not sent back for proposing no change (ws_ai_finish_answer()).
+    $state['report_read'] = 1;
 
     return array(
         'report'  => $key,
