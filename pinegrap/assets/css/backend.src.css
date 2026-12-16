@@ -19765,8 +19765,8 @@ button.pg-pill:disabled {
   content: "";
   position: absolute;
   left: .75rem;
-  bottom: 0;
-  height: .4rem;
+  bottom: -.5rem;
+  height: .9rem;
   border-left: 1px solid var(--pg-border-color);
 }
 .ws-msg-quote {

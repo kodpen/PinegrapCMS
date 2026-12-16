@@ -16,7 +16,7 @@ description: A channel reply's answered message drawn as a small box hooked to t
 ## Where else is the same box drawn?
 - Decisions tab: the same node; `.ws-pane-decisions > .ws-msg .ws-msg-replyto` only sets its bottom margin.
 - Discussion panel (320 px, `message-parts-narrow-column.md`): the same node; the box follows the column by `max-width: 100%` and `overflow-wrap: anywhere`.
-- Guest page (`workspace_guest.js` `drawMessage()`, `workspace_guest.css`): `.pg-guest-quote-wrap` with its own `::after` hook holds `.pg-guest-quote` inside the bubble, the box on the page's surface colour. The server sends no box for a deleted or hidden answered message (`ws_guest_quote_reached()`), so the guest sees none.
+- Guest page (`workspace_guest.js` `drawMessage()`, `workspace_guest.css`): `.pg-guest-quote-wrap` with its own `::after` hook holds `.pg-guest-quote` inside the bubble, the box on the page's surface colour. The server sends no box for a deleted or hidden answered message (`ws_guest_quote_reached()`), so the guest sees none. The guest's message carries only `parent` (120 characters, cut without "…"), not the further `quotes`, so an answer to several shows one box there.
 
 ## Why?
 - Owner (2026-12-16, agent channel message 2799): a reply shows the message it answers as a small bordered box above it, hooked to the reply; it replaced the 2 px quotation line. Plan `plans/reply-box.md` step RB1.
