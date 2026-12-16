@@ -13,7 +13,6 @@ description: Bug hunt of the custom style's Split (2026-12-15): the Hover, Focus
 - `pg_canvas_guides.js` distances, inner, nearestStep, columns, layout; `pg_compare_look.js` liveTree, withBase, side values.
 
 ## What was left?
-- `contentLayout()` in `pg_canvas_guides.js` reads `justify-content: left` / `right` as start / end, so on a right-to-left page a grid set to `left` or `right` draws its layout lines on the other side. Rare (a design without Bootstrap, RTL, a physical keyword); not changed.
 - `_sdDialogTargets()` lists an offcanvas only by the `offcanvas` class; a responsive one carrying `offcanvas-lg` alone is not offered.
 
 Related: docs/memory/designer/custom-style.md, docs/memory/designer/designer-options-states.md
