@@ -28,7 +28,7 @@ description: Asking in a person's talk with an assistant: the talk's own assista
 - A list screen's filter line stays in the line's words, as the drawer sends it: it is the browser's text and does not fit the column.
 
 ## What words does a place show?
-- `ws_talk_place_label($tag, $viewer)`: "Orders" for a panel screen, "Order · <label>" for a record the viewer may open, its kind alone when they may not, "Studio · <page>", "Canvas · <file>", "Workspace", "Dashboard"; "Panel" for a screen with no name.
+- `ws_talk_place_label($tag, $viewer)`: "Orders" for a panel screen, "Order · <label>" for a record the viewer may open, its kind alone when they may not, "Studio · <page>", "Artifact Canvas · <file>", "Workspace", "Dashboard"; "Panel" for a screen with no name.
 - No screen draws it yet.
 
 ## Where is it tested?

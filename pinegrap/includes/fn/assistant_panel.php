@@ -181,16 +181,17 @@ function pg_assistant_panel_screen($script)
 }
 
 /**
- * The place a line is sent from: the dashboard's Assistant card and the
- * Workspace's talk (which names no screen or record) say so; every other
- * sender is the column on a panel screen. Pure.
+ * The place a line is sent from: the dashboard's Assistant card, the
+ * Workspace's talk (which names no screen or record) and the Artifact
+ * Canvas's Assistant tab (which names its file by place_id) say so; every
+ * other sender is the column on a panel screen. Pure.
  *
  * @param mixed $asked the request's place
- * @return string dashboard | workspace | panel
+ * @return string dashboard | workspace | canvas | panel
  */
 function pg_assistant_panel_place($asked)
 {
-    return in_array($asked, array('dashboard', 'workspace'), true) ? $asked : 'panel';
+    return in_array($asked, array('dashboard', 'workspace', 'canvas'), true) ? $asked : 'panel';
 }
 
 /**
@@ -528,9 +529,9 @@ function pg_assistant_talk_open($user, $request)
  * a text the browser sends.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, body, place (dashboard or workspace, else the panel),
- *                       place_screen, place_kind, place_id, continues (the answered
- *                       request "Go on" takes up)
+ * @param array $request assistant, body, place (dashboard, workspace or canvas, else the
+ *                       panel), place_screen, place_kind, place_id, continues (the
+ *                       answered request "Go on" takes up), canvas (the canvas's outline)
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_send($user, $request)
@@ -538,6 +539,13 @@ function pg_assistant_talk_send($user, $request)
     // A command is run by assistant_talk_command, never kept as a line.
     if (pg_assistant_panel_command($request['body'] ?? '') !== null) {
         return array('status' => 'error', 'message' => lang('No such command.'));
+    }
+
+    // The canvas's outline, checked before anything is sent.
+    $canvas = pg_assistant_talk_canvas($request);
+
+    if (!$canvas['ok']) {
+        return array('status' => 'error', 'message' => $canvas['error']);
     }
 
     $viewer = ws_viewer($user);
@@ -592,11 +600,31 @@ function pg_assistant_talk_send($user, $request)
         ws_talk_job_continue($talk, $continues, $first, (int) $made['message_id']);
     }
 
+    ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
+
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
         'ai'         => !empty($made['ai']),
         'claude'     => !empty($made['claude']),
     ));
+}
+
+/**
+ * The Artifact Canvas's outline a line from its Assistant tab carries
+ * (canvas, a JSON text; assistant_talk_canvas.php), checked for its size
+ * and shape; only a line whose place is the canvas carries one. Pure but
+ * for lang().
+ *
+ * @param array $request assistant_talk_send's or _attach's request
+ * @return array ok, outline (null for none), error
+ */
+function pg_assistant_talk_canvas($request)
+{
+    if (pg_assistant_panel_place($request['place'] ?? '') !== 'canvas') {
+        return array('ok' => true, 'outline' => null, 'error' => '');
+    }
+
+    return ws_talk_canvas_check($request['canvas'] ?? null);
 }
 
 /**
@@ -649,8 +677,9 @@ function pg_assistant_panel_library($user)
  * built on the server as for a line.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, body, place (workspace, else the panel), place_screen,
- *                       place_kind, place_id; file_id, or the file as the form part "file"
+ * @param array $request assistant, body, place (workspace or canvas, else the panel),
+ *                       place_screen, place_kind, place_id, canvas (the canvas's outline);
+ *                       file_id, or the file as the form part "file"
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_attach($user, $request)
@@ -663,6 +692,12 @@ function pg_assistant_talk_attach($user, $request)
 
     if ($way['error'] !== '') {
         return array('status' => 'error', 'message' => $way['error']);
+    }
+
+    $canvas = pg_assistant_talk_canvas($request);
+
+    if (!$canvas['ok']) {
+        return array('status' => 'error', 'message' => $canvas['error']);
     }
 
     $viewer = ws_viewer($user);
@@ -698,6 +733,7 @@ function pg_assistant_talk_attach($user, $request)
     }
 
     $made = $sent['data'] ?? array();
+    ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
 
     // Both actions start Claude's run themselves.
     return array('status' => 'success', 'data' => array(

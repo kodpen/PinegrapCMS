@@ -576,7 +576,7 @@ function ws_talk_place_words($place, $screen_name, $kind_name, $label)
             return lang('Studio') . (($record !== '') ? ' · ' . $record : '');
 
         case 'canvas':
-            return lang('Canvas') . (($record !== '') ? ' · ' . $record : '');
+            return lang('Artifact Canvas') . (($record !== '') ? ' · ' . $record : '');
     }
 
     if ((string) ($place['kind'] ?? '') !== '') {
