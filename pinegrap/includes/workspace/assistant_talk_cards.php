@@ -63,15 +63,72 @@ function ws_talk_work_path($request_id)
  */
 function ws_talk_work_read($request_id)
 {
+    $data = ws_talk_work_file($request_id);
+
+    return (isset($data['lines']) && is_array($data['lines'])) ? array_values($data['lines']) : array();
+}
+
+/**
+ * A request's work file whole: its work list (lines) and what the job's
+ * leave keeps beside it (assistant_talk_leave.php). An empty list when
+ * there is none or it cannot be read.
+ *
+ * @param int $request_id
+ * @return array
+ */
+function ws_talk_work_file($request_id)
+{
     $path = ws_talk_work_path($request_id);
 
     if (($path === '') || !is_file($path)) {
-        return array();
+        return array('lines' => array());
     }
 
     $data = json_decode((string) @file_get_contents($path), true);
 
-    return (is_array($data) && isset($data['lines']) && is_array($data['lines'])) ? array_values($data['lines']) : array();
+    return is_array($data) ? $data : array('lines' => array());
+}
+
+/**
+ * Changes a request's work file through $change (file in, file out), every
+ * other key kept, under one lock so two writers do not lose each other's
+ * part.
+ *
+ * @param int      $request_id
+ * @param callable $change
+ * @return bool written
+ */
+function ws_talk_work_file_change($request_id, $change)
+{
+    $path = ws_talk_work_path($request_id);
+    $dir = ($path !== '') ? dirname($path) : '';
+
+    if (($path === '') || (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir))) {
+        return false;
+    }
+
+    $handle = @fopen($path, 'c+');
+
+    if (!$handle) {
+        return false;
+    }
+
+    flock($handle, LOCK_EX);
+    $data = json_decode((string) stream_get_contents($handle), true);
+    $data = $change(is_array($data) ? $data : array('lines' => array()));
+    $written = false;
+
+    if (is_array($data)) {
+        ftruncate($handle, 0);
+        rewind($handle);
+        $written = (fwrite($handle, (string) json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) !== false);
+        fflush($handle);
+    }
+
+    flock($handle, LOCK_UN);
+    fclose($handle);
+
+    return $written;
 }
 
 /**
@@ -139,15 +196,11 @@ function ws_talk_work_tool($row, $name, $args, $result)
         return;
     }
 
-    $path = ws_talk_work_path((int) $row['id']);
-    $dir = dirname($path);
+    ws_talk_work_file_change((int) $row['id'], function ($file) use ($line) {
+        $file['lines'] = ws_talk_work_append((array) ($file['lines'] ?? array()), $line);
 
-    if (($path === '') || (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir))) {
-        return;
-    }
-
-    $lines = ws_talk_work_append(ws_talk_work_read((int) $row['id']), $line);
-    @file_put_contents($path, (string) json_encode(array('lines' => $lines), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+        return $file;
+    });
 }
 
 /**
@@ -415,10 +468,12 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     }
 
     $requests = array();
+    $rows_of = array();
     $designs = array();
 
-    foreach ((array) db_items("SELECT id, reply_message_id, page_id, note_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
+    foreach ((array) db_items("SELECT id, reply_message_id, channel_id, requested_by, status, page_id, note_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
         $requests[(int) $request['reply_message_id']] = (int) $request['id'];
+        $rows_of[(int) $request['reply_message_id']] = $request;
 
         // A page's request (the Studio's, or one a talk started): its
         // proposals are cards under its answer (designer_ai_reach.php).
@@ -428,6 +483,16 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     }
 
     $design_cards = ($designs && function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_cards($designs) : array();
+
+    // The job's leave card, "Go on" and the changes still asked under a
+    // leave (assistant_talk_leave.php).
+    $counts = array();
+
+    foreach ($answers as $id) {
+        $counts[$id] = count((array) ($changes[$id] ?? array()));
+    }
+
+    $leaves = function_exists('ws_talk_leave_lines') ? ws_talk_leave_lines($viewer, $rows_of, $counts) : array();
 
     $tokens = array();
     $work = array();
@@ -458,9 +523,12 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         }
 
         $cards = array();
+        $asks = (array) ($leaves[$id]['asks'] ?? array());
 
         foreach ((array) ($changes[$id] ?? array()) as $change) {
-            $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
+            $card = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
+            $card['asks'] = in_array((int) $card['id'], $asks, true) && ($card['status'] === 'pending') ? lang('This cannot be undone, so it is asked.') : '';
+            $cards[] = $card;
         }
 
         $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
@@ -468,6 +536,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['steps'] = ws_talk_work_rows($work[$id]);
         $lines[$index]['cards'] = $cards;
         $lines[$index]['bulk'] = ws_talk_bulk($cards);
+        $lines[$index]['leave'] = $leaves[$id]['leave'] ?? null;
+        $lines[$index]['go_on'] = (int) ($leaves[$id]['go_on'] ?? 0);
         $lines[$index]['links'] = ws_talk_link_buttons($reports, $tokens[$id], $refs, $screens, $base);
     }
 

@@ -6385,6 +6385,18 @@ body.toolbar {
   align-items: center;
   gap: 6px;
 }
+/* A job's leave: its card asks above the first proposal; once given, one
+   quiet line with Take it back. */
+.pg-assistant-leave .pg-assistant-card-title .bi {
+  color: var(--pg-accent);
+}
+.pg-assistant-leave-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+}
 /* A failure's sentence wraps beside its icon, not under it. */
 .pg-assistant-card-done.is-trouble {
   flex-wrap: nowrap;

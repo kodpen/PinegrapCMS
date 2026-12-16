@@ -4373,10 +4373,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
-    } elseif ($by_kind === 'assist') {
+    } elseif (($by_kind === 'assist') && ((int) ($change['assist_job_id'] ?? 0) > 0)) {
         $body .= ' ' . ($undoable
             ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
             : lang('Applied at once as the job\'s permissions allow.'));
+    } elseif ($by_kind === 'assist') {
+        // A talk's change applied under the leave its person gave for the
+        // job (assistant_talk_leave.php): no flow job, undone on its card.
+        $body .= ' ' . ($undoable
+            ? lang('Applied at once under the leave given for this job; it may be undone on its card for 7 days.')
+            : lang('Applied at once under the leave given for this job.'));
     }
 
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));

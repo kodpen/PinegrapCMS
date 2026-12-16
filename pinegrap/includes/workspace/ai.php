@@ -1813,6 +1813,13 @@ function ws_ai_step($row)
 
             $done = ws_ai_finish_answer($row, $state, $said, $steps, '', $call['id']);
 
+            // Asked in the person's talk: whether more steps follow is kept
+            // for "Go on", and a leave given for the job applies the
+            // answer's changes as they come (assistant_talk_leave.php).
+            if (($done === 'done') && function_exists('ws_talk_job_answered')) {
+                ws_talk_job_answered($row, !empty($call['args']['more']));
+            }
+
             if (($done === 'done') && ($emoji !== '')) {
                 ws_ai_react((int) $row['message_id'], $emoji, true);
             }
@@ -4686,6 +4693,7 @@ function ws_ai_tools($row)
 
     if ($talk) {
         $tools[] = ws_talk_read_tool($tool);
+        $tools[0]['function']['parameters']['properties']->more = array('type' => 'boolean', 'description' => 'True when the work asked for is not finished with this answer and more steps follow: the answer then ends with a "Go on" button, and the person\'s press of it asks you to carry on. Say in the text what the next steps are.');
 
         // A page's content or design: the Studio's own request is started
         // for the page (designer_ai_reach.php).

@@ -328,6 +328,16 @@ function pg_assistant_panel_words()
         'after'         => lang('After'),
         'nothing'       => lang('Empty'),
         'close'         => lang('Close'),
+        // The leave card of a job (assistant_talk_leave.php) and "Go on".
+        'leave_ask'     => lang('May the assistant apply this job\'s steps without asking?'),
+        'leave_line'    => lang('Steps that cannot be undone are still asked one by one.'),
+        'leave_job'     => lang('For this job'),
+        'leave_once'    => lang('This time'),
+        'leave_no'      => lang('No'),
+        'leave_given'   => lang('Leave given for this job'),
+        'leave_back'    => lang('Take it back'),
+        'leave_taken'   => lang('Leave taken back for this job'),
+        'go_on'         => lang('Go on'),
         // The picker: {t} is the time of the talk's newest line.
         'pick'          => lang('Choose the assistant'),
         'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),
@@ -497,7 +507,8 @@ function pg_assistant_talk_open($user, $request)
  *
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (dashboard or workspace, else the panel),
- *                       place_screen, place_kind, place_id
+ *                       place_screen, place_kind, place_id, continues (the answered
+ *                       request "Go on" takes up)
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_send($user, $request)
@@ -522,6 +533,20 @@ function pg_assistant_talk_send($user, $request)
         return array('status' => 'error', 'message' => $opened['error']);
     }
 
+    // "Go on" under an answer takes up its request: checked before the
+    // line is sent, tied to the job once it asked (assistant_talk_leave.php).
+    $continues = (int) ($request['continues'] ?? 0);
+    $first = 0;
+
+    if ($continues > 0) {
+        $talk = ws_channel((int) $opened['channel_id']);
+        $first = is_array($talk) ? ws_talk_job_go_on_check($viewer, $talk, $continues) : 0;
+
+        if ($first <= 0) {
+            return array('status' => 'error', 'message' => lang('This answer cannot be taken up again.'));
+        }
+    }
+
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
@@ -538,6 +563,10 @@ function pg_assistant_talk_send($user, $request)
     }
 
     $made = $sent['data'] ?? array();
+
+    if (($first > 0) && ((int) ($made['message_id'] ?? 0) > 0)) {
+        ws_talk_job_continue($talk, $continues, $first, (int) $made['message_id']);
+    }
 
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
@@ -825,6 +854,39 @@ function pg_assistant_talk_decide($user, $request)
         // answer's changes keep stays as it is.
         ? array('status' => 'success', 'data' => array_key_exists('bulk', $done) ? array('card' => $done['card'], 'bulk' => $done['bulk']) : array('card' => $done['card']))
         : array('status' => 'error', 'message' => $done['error']);
+}
+
+/**
+ * assistant_talk_leave: a button of a job's leave card in the column ("For
+ * this job", "This time", "No", "Take it back"), for a job of the person's
+ * own talk (ws_talk_leave_decide()). Answers the job's answer lines as
+ * they stand after, so their cards and the leave card are drawn again.
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant, request_id, choice (job, once, no, back)
+ * @return array a respond() answer: applied, lines
+ */
+function pg_assistant_talk_leave($user, $request)
+{
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $talk = ($key !== '') ? ws_talk_find($viewer, $key) : null;
+
+    if (!$talk) {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    $done = ws_talk_leave_decide($viewer, $talk, (int) ($request['request_id'] ?? 0), is_string($request['choice'] ?? null) ? $request['choice'] : '');
+
+    if (!$done['ok']) {
+        return array('status' => 'error', 'message' => $done['error']);
+    }
+
+    $rows = $done['messages']
+        ? (array) db_items("SELECT * FROM ws_messages WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', array_map('intval', $done['messages'])) . ") ORDER BY id")
+        : array();
+
+    return array('status' => 'success', 'data' => array('applied' => (int) $done['applied'], 'lines' => ws_talk_view_lines($viewer, $rows)));
 }
 
 /**

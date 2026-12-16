@@ -6122,6 +6122,7 @@
     "Steps in the order you take them, as a numbered list": "Uyguladığınız sırayla, numaralı liste hâlinde adımlar",
     "Steps may be held at most {var:1} deep.": "Adımlar en fazla {var:1} kat iç içe olabilir.",
     "Steps of the order": "Siparişin adımları",
+    "Steps that cannot be undone are still asked one by one.": "Geri alınamayan adımlar yine tek tek sorulur.",
     "Steps: Numbered": "Adımlar: Numaralı",
     "Sticker": "Etiket",
     "Sticker color": "Etiket rengi",

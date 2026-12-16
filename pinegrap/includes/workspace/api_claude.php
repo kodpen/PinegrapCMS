@@ -141,6 +141,7 @@ function ws_claude_api_routes()
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
                 array('name' => 'no_answer', 'in' => 'body', 'type' => 'bool', 'description' => 'Close the request without writing anything: it needs no answer.'),
+                array('name' => 'more', 'in' => 'body', 'type' => 'bool', 'description' => 'Only for a request asked in the person\'s talk with the assistant: true when the work asked for is not finished with this answer and more steps follow. The answer then ends with a "Go on" button, whose press asks a new request that carries on; say in the text what the next steps are.'),
                 array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent)}.'),
                 ws_api_changes_param('the person who asked'),
             ),
@@ -1603,6 +1604,13 @@ function ws_api_claude_answer($params)
     }
 
     db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
+
+    // Asked in the person's talk: whether more steps follow is kept for
+    // "Go on", and a leave given for the job applies the answer's changes
+    // as they come (assistant_talk_leave.php).
+    if ($talk && function_exists('ws_talk_job_answered')) {
+        ws_talk_job_answered($row, !empty($params['more']));
+    }
 
     ws_claude_react((int) $row['message_id'], '👀', false);
     ws_claude_react((int) $row['message_id'], '✅', true);
