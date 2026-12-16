@@ -1177,6 +1177,23 @@ function ws_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.channels.unread',
+            'method'      => 'POST',
+            'path'        => '/workspace/channels/{id}/unread',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_channels_unread',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceChannel',
+            'summary'     => 'Mark a channel unread from a message',
+            'description' => 'Marks a channel unread from a message on, as Mark as unread in a message\'s menu on the panel does: the person\'s read mark goes back to the message before it, so that message and every one after it count as unread again (the channel\'s unread is counted anew, the person\'s own messages left out as always). Nobody else\'s mark, no notification and no read receipt changes. A system line, a message of an earlier version of the conversation and a talk with an assistant are refused with 422. Only a device session may (a team devices session from POST /auth/login, or an OAuth connection): an application key is refused with 403 forbidden. Anybody not in the channel gets 409 not_member. id may also be a discussion\'s or a direct message\'s the person is in. POST /workspace/channels/{id}/read moves the mark forward again.',
+            'details'     => 'An application key is refused since an integration marking a channel unread is not its owner doing it. Only the people in the channel keep a mark there.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'A message of this channel: it and every message after it count as unread.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.channels.notify',
             'method'      => 'POST',
             'path'        => '/workspace/channels/{id}/notify',

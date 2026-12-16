@@ -739,6 +739,7 @@ function ws_js_strings()
         'home_tasks_hot'         => ws_js_template('{var:1} pressing', 1),
         'reply_go_to'            => lang('Show the message this answers'),
         'seen_by'                => lang('Who has seen it'),
+        'mark_unread'            => lang('Mark as unread'),
         'delete_which'           => lang('Delete this message?'),
         'delete_for_me'          => lang('Delete for me'),
         'delete_for_me_help'     => lang('It goes from your view only; the others still see it.'),

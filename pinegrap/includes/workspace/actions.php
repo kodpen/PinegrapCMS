@@ -2534,6 +2534,26 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(ws_side_payload($viewer, ''));
 
+        // "Mark as unread" on a message: the person's own read mark goes to
+        // the message before it (ws_channel_unread_check()); the screen holds
+        // it until the channel is left or written in.
+        case 'ws_channel_unread':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $checked = ws_channel_unread_check($viewer, $channel, (int) ($request['message_id'] ?? 0));
+
+            if (!$checked['ok']) {
+                return ws_action_error($checked['error']);
+            }
+
+            ws_channel_mark_unread($channel['id'], $viewer['id'], $checked['mark']);
+
+            return ws_action_ok(array('read_mark' => $checked['mark']));
+
         // "Mark all as read" of the list's Unread filter (ws_read_all()):
         // the list is asked again after it.
         case 'ws_read_all':
@@ -2650,11 +2670,15 @@ function ws_handle_action($action, $request)
             $briefing = ws_channel_briefing($viewer, $channel, $membership_before);
 
             // A reader who is no member keeps no read mark, but the
-            // notifications of the place are done once it is opened.
-            if ($membership_before) {
-                ws_channel_mark_read($channel['id'], $viewer['id'], $last_id);
-            } else {
-                ws_channel_notices_read($channel['id'], $viewer['id'], $last_id);
+            // notifications of the place are done once it is opened. A
+            // screen holding the mark "Mark as unread" left (a jump to a
+            // message of the same channel) reads nothing.
+            if (empty($request['keep_unread'])) {
+                if ($membership_before) {
+                    ws_channel_mark_read($channel['id'], $viewer['id'], $last_id);
+                } else {
+                    ws_channel_notices_read($channel['id'], $viewer['id'], $last_id);
+                }
             }
 
             // A mailbox's card or mails shown here are read (mail_reads.php).
