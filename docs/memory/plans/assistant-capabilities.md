@@ -37,4 +37,4 @@ priority: 6
 - AC8 (S) Close-out, by the architect: the overview file, the `[NEW]` line, the drawings out of the repository, both plans' files deleted.
 
 ## Open questions (asked when the step is claimed)
-- AC1: if marking a change applied under a leave needs a new value of `ws_ai_changes.applied_by_kind`, that is a schema question; ask before writing it.
+- AC1: answered 2026-12-16, no schema change (`assistant-capabilities-job.md`, "Where is the leave kept?").
