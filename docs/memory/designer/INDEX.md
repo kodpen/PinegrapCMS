@@ -18,6 +18,8 @@
 - affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
+- assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (DSO8a): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
+- assistant-bind-list.md: "Bind this list to …" in the Studio's Assistant (DSO8a): the bind_list operation, find_collections, the card's lines, the start row, how the Studio turns the list into a form list widget at Apply
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
 - assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation [decision: decisions-made-product-215.md, decisions-made-product-233.md]
