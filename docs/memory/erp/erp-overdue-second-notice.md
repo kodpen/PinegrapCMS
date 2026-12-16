@@ -10,7 +10,7 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 - Code on a site that has not run 4.56 falls back to single-notice behaviour (`erp_overdue_notify_followups_ready()`). Column existence is checked with `erp_overdue_column_exists()` (`WHERE Field =`, not LIKE).
 
 ## How does snooze work?
-- `overdue_snoozed_until` (midnight INT). `erp_overdue_snooze()` accepts only an open sales invoice, a date after today, at most 365 days.
+- `overdue_snoozed_until` (midnight INT). `erp_overdue_snooze()` accepts only a sales invoice open today (`erp_overdue_is_claim()`), a date after today, at most 365 days.
 - A snoozed document does not appear in the summary at all.
 - The invoice screen card reads the stage from `erp_overdue_invoice_state()`.
 
@@ -23,7 +23,7 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 - Sender/reply `ECOMMERCE_EMAIL_ADDRESS → EMAIL_ADDRESS`.
 - A sent mail stamps `customer_notified_at`; a failed mail does not stamp and is never retried.
 - A run stopped after the mails but before the announcement stamps does not mail again: `erp_overdue_customer_mail_owed()` skips a document never announced that has the mail stamp, or one mailed after its announcement (the first notice writes both stamps with one time). Before PR #13182 the dashboard re-mailed hourly (tests/erp_overdue_customer_mail_test.php). The text message keeps only its per-day reference.
-- The invoice screen's card is off for an invoice returned in full: it stays issued but owes nothing (`erp_invoice_open_amount()` in `erp_overdue_invoice_state()`); before, it said "announced in the next digest".
+- The invoice screen's card and the snooze take the invoices the digest lists: open today by settlements and returns dated by today (`erp_overdue_open_today()`, `erp_overdue_is_claim()`), whatever the stored status. An invoice returned in full stays issued but owes nothing: card off. An invoice paid only by a cheque dated after today reads paid yet is listed: before PR #<n> its card said nothing and Put off was refused (tests/erp_overdue_claim_test.php).
 - The same run can also text each account (SMS event `erp_overdue`, its own switch): `platform/sms-erp-overdue.md`.
 
 Related: docs/memory/erp/erp-overdue-reminders.md
