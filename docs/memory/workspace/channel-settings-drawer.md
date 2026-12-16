@@ -11,6 +11,7 @@ description: The Channel settings drawer (channelForm(), #9616): four tabs, icon
 
 ## Which tabs?
 - The sheet's segmented control (`.pg-seg .pg-seg-icons`, `role="tablist"`) at the top; `channelSettingsTabs()` gives those that have parts, General always: General (name, icon, colour, topic, customer, department), People and agents (members, Add people, "Agents in this channel", `channel-agents-panel.md`), Conversation (versions, memory), Record events (the linked records' events switch).
+- Only the chosen tab shows its name, at every width; the others show their icon, the name kept for screen readers and as the tab's `title` tooltip, and a chosen name too long for the room ends in an ellipsis. Why: the four names did not fit the 480 px drawer ("People and agents" was cut by the next tab's icon, longer in Turkish; issue #15812). Before, this held only under 576 px. Rules: `.ws-settings-tabs` in `backend.src.css`.
 - A pane is only hidden, so Save reads every tab and changing tab loses nothing typed. People and agents and Conversation act at once: there Save is hidden and Cancel reads Close. A new channel is the General pane alone.
 
 ## How are icon, colour and switches drawn?

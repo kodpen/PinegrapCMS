@@ -16824,7 +16824,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
   flex-shrink: 0;
 }
 /* Channel settings: the segmented control at the top places its tabs
-   across the drawer. */
+   across the drawer. Four tab names do not fit its 480 px (nor a phone),
+   so at every width the chosen tab shows its name and the others their
+   icon, the name kept for screen readers and as the tab's tooltip; a name
+   too long for the room left ends in an ellipsis. */
 .ws-settings-tabs {
   display: flex;
   width: 100%;
@@ -16834,18 +16837,22 @@ html[data-bs-theme="dark"] .ws-group-icon {
   flex: 1 1 0;
   min-width: 0;
 }
-/* On a phone the chosen tab takes the room its name needs, the others
-   keep their icon; a name too long for even that ends in an ellipsis. */
-@media (max-width: 575.98px) {
-  .ws-settings-tabs .pg-seg-item.is-active {
-    flex: 0 1 auto;
-  }
-  .ws-settings-tabs .pg-seg-item.is-active .pg-seg-label {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+.ws-settings-tabs .pg-seg-item:not(.is-active) .pg-seg-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ws-settings-tabs .pg-seg-item.is-active {
+  flex: 0 1 auto;
+}
+.ws-settings-tabs .pg-seg-item.is-active .pg-seg-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* The channel's name with its icon button at the left and its colour
    button at the right; each opens its list in a floating box. */

@@ -11467,6 +11467,9 @@
                 tab.type = 'button';
                 tab.id = nextId('ws-cs-tab-');
                 tab.setAttribute('role', 'tab');
+                // Only the chosen tab shows its name in the drawer
+                // (.ws-settings-tabs); the others tell it on hover.
+                tab.title = t(tabNames[key]);
                 label.appendChild(document.createTextNode(t(tabNames[key])));
                 tab.appendChild(icon(tabIcons[key]));
                 tab.appendChild(label);
