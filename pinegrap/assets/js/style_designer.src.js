@@ -29648,6 +29648,53 @@ const StyleDesigner = (function () {
     // Once per panel: Letter spacing's slider shows its number and the
     // canvas while dragged (inline, dropped when let go) and writes when
     // let go; a field or a list writes on change; "More" and "Less".
+    // ── Options: Balance lines (Style › Text) ──
+    // A switch under Line Height for a heading and a text element: on
+    // writes `text-wrap: balance` on the element's custom style class at
+    // the chosen screen size (_sdSpSize), as Font Size by size does
+    // (PGSizeStyle.balanceWrite(), part 'spacing'), one undo step. Nothing
+    // is read or loaded while the User Styles hold no text-wrap for the
+    // element.
+    var _sdBalLoading = false;
+
+    function _sdBalOn(node) {
+        var cls = PgCustomStyle.classOf(node.props.cssClass);
+        var text = cls ? _userStylesGet() : '';
+        if (!cls || text.indexOf('text-wrap') === -1 || text.indexOf('.' + cls) === -1) return false;
+        if (_sdPartLoaded('spacing') && window.PGSizeStyle) return window.PGSizeStyle.balanceOn(text, cls, _sdSpSize);
+        if (!_sdBalLoading) {
+            _sdBalLoading = true;
+            _sdPartLoad('spacing').then(function () {
+                _sdBalLoading = false;
+                if (selectedNode === node) renderProperties();
+            }, function () { _sdBalLoading = false; _sdPartFailed(); });
+        }
+        return false;
+    }
+
+    function _sdBalRowHtml(node) {
+        var at = _sdSpSize === 'xs' ? '' : _sdT('From {var} up', _sdSpSize.toUpperCase());
+        return row(_sdT('Balance lines'), swAttr('data-sd-balance="1" aria-describedby="sd-bal-hint"' + (at ? ' title="' + esc(at) + '"' : ''), _sdBalOn(node))) +
+            '<div class="sd-mc-note" id="sd-bal-hint"><span class="bi bi-info-circle" aria-hidden="true"></span><span>' +
+            esc(_sdT('Browsers that do not know it keep the usual wrap.')) + '</span></div>';
+    }
+
+    // Once per panel: the switch writes at the chosen size.
+    function _sdBalBind(panel) {
+        if (!panel || panel._sdBal) return;
+        panel._sdBal = true;
+        panel.addEventListener('change', function (e) {
+            var t = e.target;
+            if (!t || !t.hasAttribute || !t.hasAttribute('data-sd-balance')) return;
+            var node = _sdStateNode(), on = t.checked, size = _sdSpSize;
+            if (!node) return;
+            _sdPartLoad('spacing').then(function () {
+                if (_sdStateNode() !== node || !window.PGSizeStyle) return;
+                _sdStateWrite(function (text, cls) { return window.PGSizeStyle.balanceWrite(text, cls, size, on); });
+            }, _sdPartFailed);
+        });
+    }
+
     function _sdTxBind(panel) {
         if (!panel || panel._sdTx || !panel.querySelector('[data-sd-tx-box]')) return;
         panel._sdTx = true;
@@ -42577,6 +42624,7 @@ const StyleDesigner = (function () {
         _sdTfBind(panel);
         _sdEffBind(panel);
         _sdTxBind(panel);
+        _sdBalBind(panel);
         _sdPtBind(panel);
         _sdShapeBind(panel);
         var _counts = {};
@@ -58116,6 +58164,8 @@ const StyleDesigner = (function () {
             row(_sdT('Font Weight'),  selStyleGroup(n.props, ['fw-lighter','fw-light','fw-normal','fw-medium','fw-semibold','fw-bold','fw-bolder'], 'Default')) +
             row(_sdT('Font Style'),   selStyleGroup(n.props, ['fst-italic','fst-normal'], 'Default')) +
             row(_sdT('Line Height'),  selStyleGroup(n.props, ['lh-1','lh-sm','lh-base','lh-lg'], 'Default')) +
+            // A heading's or a text's lines evened out (_sdBalRowHtml()).
+            (n === selectedNode && _sdStateNode() && _sdOptIsText(n.type, n.props.tag, n.props.contentType) ? _sdBalRowHtml(n) : '') +
             row(_sdT('Decoration'),   selStyleGroup(n.props, ['text-decoration-none','text-decoration-underline','text-decoration-line-through','text-decoration-overline'], 'Default')) +
             row(_sdT('Reset Color'),  swAttr('data-util-toggle="text-reset"', hasCls('text-reset'))) +
             row(_sdT('Monospace'),    swAttr('data-util-toggle="font-monospace"', hasCls('font-monospace'))) +
