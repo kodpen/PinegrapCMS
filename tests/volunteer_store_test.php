@@ -120,8 +120,6 @@ function test_volunteer_store_tables_are_pinned()
 		"number VARCHAR(100) NOT NULL DEFAULT ''",
 		'valid_until DATE NULL DEFAULT NULL',
 		'file_id INT UNSIGNED NOT NULL DEFAULT 0',
-		'seen_by INT UNSIGNED NOT NULL DEFAULT 0',
-		'seen_at INT UNSIGNED NOT NULL DEFAULT 0',
 		'notice_sent TINYINT UNSIGNED NOT NULL DEFAULT 0',
 		'added_by INT UNSIGNED NOT NULL DEFAULT 0',
 		'created_at INT UNSIGNED NOT NULL DEFAULT 0',
@@ -248,7 +246,7 @@ function test_volunteer_store_export()
 
 	pg_assert_true($block !== '', 'the volunteering block');
 
-	foreach (array('link_hash', 'file_id', 'seen_by', 'coordinators') as $column) {
+	foreach (array('link_hash', 'file_id', 'coordinators') as $column) {
 		pg_assert_true(strpos($block, $column) === false, $column . ' left out');
 	}
 }

@@ -150,3 +150,21 @@ function test_volunteer_doc_files_stay_out_of_the_search_and_the_pickers()
 	// document file always is.
 	pg_assert_contains('(attachment = 0)', pg_picker_files_where(array('design' => true), '', array(), null), 'the shared picker');
 }
+
+function test_volunteer_doc_seen_columns_are_not_added_and_are_dropped()
+{
+	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$start = strpos($migration, "install_create_table('volunteer_documents'");
+	$table = (string) substr($migration, (int) $start, (int) strpos($migration, 'ENGINE=', (int) $start) - (int) $start);
+
+	pg_assert_true($start !== false, 'the table step is there');
+	pg_assert_true(strpos($table, 'seen_by') === false, 'seen_by is not created');
+	pg_assert_true(strpos($table, 'seen_at') === false, 'seen_at is not created');
+	pg_assert_contains("upgrade_2026_11_0_volunteer_doc_seen_drop(); // 11.0.329", $migration, 'the clean-up step is called');
+	pg_assert_contains("install_drop_column('volunteer_documents', 'seen_by');", $migration, 'seen_by is dropped where an earlier run made it');
+	pg_assert_contains("install_drop_column('volunteer_documents', 'seen_at');", $migration, 'seen_at is dropped where an earlier run made it');
+
+	$programmes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_programmes.php');
+
+	pg_assert_true(strpos($programmes, 'volunteer_documents.seen_at') === false, 'the profile drawer no longer reads seen_at');
+}

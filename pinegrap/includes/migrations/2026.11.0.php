@@ -314,6 +314,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_gift_card_short();   // 11.0.325
 	upgrade_2026_11_0_ws_talk_compact_after();   // 11.0.326
 	upgrade_2026_11_0_ws_ai_tokens_cached();     // 11.0.327
+	upgrade_2026_11_0_volunteer_doc_seen_drop(); // 11.0.329
 
 }
 
@@ -9315,7 +9316,7 @@ function upgrade_2026_11_0_stock_taken() {
 // hours (the bookings' hours shape) as JSON, the "Shift calls" switch and
 // channel, and only the sha256 of the signed link's token (NULL when none,
 // so the unique key never collides). volunteer_documents: a dated document
-// of a volunteer (kind, number, valid until, who saw it and when); file_id is
+// of a volunteer (kind, number, valid until); file_id is
 // 0 or a files row with attachment = 1 that get_file.php opens only after
 // the document's own check. volunteer_shifts: a shift's place, its start and
 // end as the site's wall-clock DATETIME (the rules compare them as written),
@@ -9380,8 +9381,6 @@ function upgrade_2026_11_0_volunteer_shifts() {
 		number        VARCHAR(100) NOT NULL DEFAULT '',
 		valid_until   DATE NULL DEFAULT NULL,
 		file_id       INT UNSIGNED NOT NULL DEFAULT 0,
-		seen_by       INT UNSIGNED NOT NULL DEFAULT 0,
-		seen_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		notice_sent   TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		added_by      INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -11014,5 +11013,16 @@ function upgrade_2026_11_0_ws_ai_tokens_cached() {
 		install_note('Workspace: the tokens an assistant read from the provider\'s cache are counted beside the tokens in and out of each request and job.');
 
 	}
+
+}
+
+// volunteer_documents.seen_by and seen_at were created by an earlier form of
+// 11.0.270 and never written: an upload leaves them 0 and nothing marks a
+// document as seen. 11.0.270 no longer creates them; this step drops them from
+// databases that ran the earlier form and does nothing where they are absent.
+function upgrade_2026_11_0_volunteer_doc_seen_drop() {
+
+	install_drop_column('volunteer_documents', 'seen_by');
+	install_drop_column('volunteer_documents', 'seen_at');
 
 }
