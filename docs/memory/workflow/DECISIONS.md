@@ -2120,6 +2120,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first
 - workspace/calls-choices.md: Workspace calls remember the chosen microphone, camera and speaker and the mute and camera state in the browser (CN1, #11384): the key, the fallback, the Speaker or headphones select
 - workspace/calls-leave-page.md: Leaving the Workspace during a call (CN3, #11386): links that leave the page open in a new tab, a reload or a close asks first
+- workspace/calls-notification.md: A Workspace call's notification (CRE1): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline
 - workspace/calls-overview.md: Start here for Workspace voice and video calls (CL1-CL8, then CN1-CN7 closed 2026-11-24): what is built, the rules every change keeps, what is left out, which file answers what
 - workspace/calls-share.md: Screen sharing in a Workspace call (CL4 #10908, CN4 #11392): several shares at once, one a member, by share/unshare marks, a share ends when its sharer leaves, the screen line, the share button
 - workspace/canvas-card.md: The joined card of a canvas with a drawing and a page (CO7c, #9274): file.joined, part chips, the Drawing / Page switch, one Versions drawer with Show and Put back, which file each panel action reads

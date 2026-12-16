@@ -150,6 +150,7 @@
 - calls-hand.md: Raise hand / Lower hand in a Workspace call, the tile's Hand raised and Weak connection marks (getStats), "You are muted" while speaking muted (CN6, #11385)
 - calls-leave-page.md: Leaving the Workspace during a call (CN3, #11386): links that leave the page open in a new tab, a reload or a close asks first [decision: here]
 - calls-lines.md: A Workspace call's channel lines (CL7, #11125): started, ended with length and who took part, missed or declined in a conversation of two; system lines, never to an agent
+- calls-notification.md: A Workspace call's notification (CRE1): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline [decision: here]
 - calls-overview.md: Start here for Workspace voice and video calls (CL1-CL8, then CN1-CN7 closed 2026-11-24): what is built, the rules every change keeps, what is left out, which file answers what [decision: decisions-made-workspace-40.md, decisions-made-workspace-50.md]
 - calls-popout.md: The Workspace call's Pop out (CN5, #11455): the call window moved into a Document Picture-in-Picture window above other windows and tabs, what it keeps, how it comes back
 - calls-screen.md: Workspace calls of two people on the channel screen (CL2, #10522): head buttons, the ring and Decline, the call window kept across channels, ws_call_sync each second, STUN default
