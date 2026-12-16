@@ -112,6 +112,12 @@
 - assist-notes-answers-hunt.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
+- assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
+- assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, Mark as shipped, ship dates, carriers, delete, ERP and Paraşüt documents) and their functions
+- assistant-reach-census-page.md: Census AR2, page: Edit Page parts no kind writes (address, folder and access, page type, style and layout, home page, canonical, comment texts) and their code
+- assistant-reach-census-product.md: Census AR2, product: Edit Product parts no kind writes (pictures, options, groups, market prices, bundle, stock by location, zones, form) and their helpers
+- assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves [decision: here]
+- assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words
 - assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads [decision: here]
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: here]
@@ -957,6 +963,7 @@
 - workspace-plan-drawer-phone.md: My calendar's plan drawer on a phone (#9858): why it scrolled sideways (hidden date inputs at full width), the step's calendar in a row of its own, "Day of the step", Who can see wrapping
 - workspace-plan-drawers-look.md: "Add to the plan" (eventForm) and "New plan" (planDrawer) look the same, built from the kit's form parts (#9887, #9909): the rule, one order and wording, own fields, stores apart [decision: decisions-made-workspace-36.md]
 - workspace-polls-api.md: A poll over the Workspace API: GET /workspace/polls/{id} (result, names unless anonymous), closed_at, can_vote past closes_at (ws_poll_vote_state()), the field a refusal names
+- workspace-product-reach-change.md: A product change's pictures, options, compare-at price, prices by market and catalog name (product_reach.php): values, checks, tiers, writers, what is left out
 - workspace-push-delay.md: When a Workspace push wakes a person's devices: at once, a minute later while they look at the screen, or at the end of their quiet hours (quiet-hours.md)
 - workspace-quick-create.md: A product or group made by a person in the Workspace (ws_quick_create_*): drawer new mode, palette line, /create, off sale unless ticked, applied ws_ai_changes row, decision
 - workspace-quick-edit-drawer.md: The "Fields" section of the record drawer (openRecord, quickEditSection in workspace.js): glance line, short list, inputs from saValueInput(), what a save sends, stale line, decision tick

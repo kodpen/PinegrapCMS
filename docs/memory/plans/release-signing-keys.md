@@ -21,20 +21,20 @@ priority: 7
 - The signature file is capped at 4 KB in both places (`pg_vendor_update_download()`, `da_fetch_small()`).
 
 ## Steps (claim as `[plan:release-signing-keys] RK<n> — <topic>`)
-The plan's holder marks lines `free`; a line without the word waits. RK1 and RK4 share two files: the second to land merges.
+The plan's holder marks lines `free`; a line without the word waits.
 
-- RK1 (S) `free` The digest follows the key: both verifiers read the key's curve, use SHA-384 for P-384 and SHA-256 for P-256 and refuse any other key; a site whose OpenSSL lacks the curve answers `signature_unverifiable`. Tests with throwaway pairs of both curves, red first.
+- RK1 and RK4 landed (#15721, #15727): the digest follows the key's curve; `pg_slh_dsa_verify()` and its twin in `download_assistant.php`.
 
-- RK4 (M) `free` The second verifier: a pure `pg_slh_dsa_verify($message, $signature, $public_key)` for SLH-DSA-SHA2-192s in a new `includes/fn/` module and its twin in `download_assistant.php`, `hash()` only. Its test: NIST's published vectors, and a changed byte of message, signature or key refused. No caller yet.
+- RK2 (S) `free` The P-384 ids and PEMs of `platform/vendor-api-release-keys-pq.md` in both lists, their fingerprints in `tests/vendor_update_steps_test.php` and `platform/vendor-api-release-keys.md`; the P-256 keys go.
 
-- RK2 (S, the owner's public keys) after RK1: the P-384 ids and PEMs in both lists, their fingerprints in `tests/vendor_update_steps_test.php` and `platform/vendor-api-release-keys.md`; the P-256 keys go.
-
-- RK5 (S, the owner's public keys) after RK2 and RK4: a key id names a pair; the signature file carries two lines and both must verify; its cap rises to 32 KB; a failed second signature refuses like the first. Without `openssl_verify()`: `release-signing-keys-second-signature.md`.
+- RK5 (S) `free` after RK2: a key id names a pair, the SLH-DSA PEMs from the same file; the signature file carries two lines and both must verify; its cap rises to 32 KB; a failed second signature refuses like the first. Without `openssl_verify()`: `release-signing-keys-second-signature.md`.
 
 - RK3 (S) Close-out, by the architect: decision 7's line in `platform/vendor-api-decisions.md`, `platform/download-assistant-signature.md`, `release/release-packages.md` (`RELEASE_KEY_ID`); this plan's files deleted.
 
-## What does the owner's side give?
-- Two key ids, each a P-384 pair and an SLH-DSA-SHA2-192s pair; their public halves to the architect, who then frees RK2 and RK5. The release answer's `sig_key_id` names the pair; one signature file, a line a signature. Settled outside this repository.
+## What did the owner's side give?
+- 2026-12-16: `kp-2027a` (signs) and `kp-2027b` (the spare), each a P-384 and an SLH-DSA-SHA2-192s pair; the release answer's `sig_key_id` names the pair.
+- A trial signature file under `kp-2027a` (agent channel messages 2763, 2764) was verified by the architect the same day: line 1 by OpenSSL 4.0.3 (`openssl_verify()`, SHA-384), line 2 by `pg_slh_dsa_verify()`; neither verifies under `kp-2027b` or with one space of the manifest changed.
+- No release is cut between RK2 and RK5: RK2 alone refuses the two-line file, and the vendor signs no other.
 
 ## Open questions (asked when the step is claimed)
 - None.

@@ -12,7 +12,10 @@
  * - card(): a change the answer proposes (the answer's line.cards, built by
  *   ws_talk_change_card()): its title with the record kind's icon, at most six rows
  *   and "2 more", then a foot of "Apply" (filled), "Compare" (quiet) and
- *   "Dismiss" (ghost, at the right). The buttons call the api.php action
+ *   "Dismiss" (ghost, at the right). A design proposal's card (built by
+ *   pg_design_ai_talk_card(), its rows plain lines) has "Open in the
+ *   Studio" (quiet) in place of "Compare", and "Take back" for "Undo".
+ *   The buttons call the api.php action
  *   assistant_talk_decide, which decides it through the Workspace card's own
  *   actions; a decided card shows one quiet line, "Applied · 15:24" with
  *   "Undo" where the change can be undone, or "Dismissed", and its buttons
@@ -199,7 +202,9 @@
 
         data.rows.forEach(function (row) {
             var line = el("div", "pg-assistant-card-row");
-            line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
+            if (row.label) {
+                line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
+            }
             if (row.from && row.to) {
                 line.appendChild(el("s", "pg-text-meta", row.from));
                 line.appendChild(document.createTextNode(" → "));
@@ -259,12 +264,18 @@
             var foot = el("div", "pg-assistant-card-foot");
             var apply = data.can_apply ? button("pg-button-fill", words.apply) : null;
             var look = (data.compare && data.compare.length) ? button("pg-button-quiet", words.compare) : null;
+            var studio = null;
+            if (data.open_url) {
+                // The Studio on the proposal: the server's address only.
+                studio = el("a", "pg-button pg-button-sm pg-button-quiet", data.open);
+                studio.href = data.open_url;
+            }
             var dismiss = data.can_dismiss ? button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss) : null;
             var deciding = [apply, dismiss].filter(Boolean);
 
             // One order: the filled one first, the quiet one, the ghost at
             // the right.
-            [apply, look, dismiss].forEach(function (one) {
+            [apply, look, studio, dismiss].forEach(function (one) {
                 if (one) {
                     foot.appendChild(one);
                 }
@@ -298,7 +309,7 @@
             done.appendChild(icon((data.status === "applied") ? "bi-check2" : (troubleLine ? "bi-exclamation-triangle" : "bi-dash-circle")));
             done.appendChild(el("span", "", data.line));
             if (data.can_undo) {
-                var undo = el("button", "pg-assistant-card-undo", words.undo);
+                var undo = el("button", "pg-assistant-card-undo", data.undo || words.undo);
                 undo.type = "button";
                 undo.addEventListener("click", function () {
                     act("undo", [undo]);

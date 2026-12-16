@@ -5,7 +5,7 @@ module: assistant_panel
 ---
 
 ## When is the row drawn?
-- Under the last card of an answer while two or more of its cards wait with a button: `ws_talk_bulk()` (`includes/workspace/assistant_talk_cards.php`, pure) gives the line's `bulk` (`apply`, `dismiss` counts) or null. A card decided, or one that says "Decide it in the Workspace.", is not counted.
+- Under the last card of an answer while two or more of its cards wait with a button: `ws_talk_bulk()` (`includes/workspace/assistant_talk_cards.php`, pure) gives the line's `bulk` (`apply`, `dismiss` counts) or null. A card decided, one that says "Decide it in the Workspace.", or a design proposal's card (string id, `pg_design_ai_talk_card_id()`, decided on its own card) is not counted. A design proposal's decision answers no `bulk`, so the row stays as it was.
 - "Apply all (9)" (fill, left; the figure counts the cards Apply may apply, so a card the person may not change is not in it) and "Dismiss all" (ghost, right). Drawn by `cardList()` in `assets/js/pg_assistant_cards.js`, wherever `pgAssistantCards.under()` draws.
 - A single card's Apply, Dismiss or Undo answers `bulk` too, so the row leaves once fewer than two wait. There is no "Undo all".
 

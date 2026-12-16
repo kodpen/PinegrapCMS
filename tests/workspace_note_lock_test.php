@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_lock.php');
 
@@ -180,6 +181,25 @@ function test_workspace_note_lock_list_filter()
 	pg_assert_same(array(1, 2, 3), $ids(ws_note_lock_list_filter($notes, true, '')), 'with the list open they are');
 	pg_assert_same(array(1, 3), $ids(ws_note_lock_list_filter($notes, false, 'bank')), 'a closed note found by its title');
 	pg_assert_same(array(3), $ids(ws_note_lock_list_filter($notes, false, 'IBAN')), 'not by its text');
+}
+
+function test_workspace_note_lock_list_filter_turkish_capitals()
+{
+	// The query found these titles with İ, I, ı and i as one letter
+	// (ws_search_like_sql()); the filter keeps them under the same fold.
+	$notes = array(
+		array('id' => 1, 'title' => 'İzin planı', 'lock_group' => false, 'lock_closed' => true),
+		array('id' => 2, 'title' => 'IŞIK FATURASI', 'lock_group' => false, 'lock_closed' => true),
+		array('id' => 3, 'title' => 'Bank', 'lock_group' => false, 'lock_closed' => true),
+	);
+
+	$ids = function ($rows) { return array_map(function ($row) { return $row['id']; }, $rows); };
+
+	pg_assert_same(array(1), $ids(ws_note_lock_list_filter($notes, false, 'izin')), 'İzin found by izin');
+	pg_assert_same(array(1), $ids(ws_note_lock_list_filter($notes, false, 'PLANI')), 'planı found by PLANI');
+	pg_assert_same(array(2), $ids(ws_note_lock_list_filter($notes, false, 'ışık')), 'IŞIK found by ışık');
+	pg_assert_same(array(2), $ids(ws_note_lock_list_filter($notes, false, 'Işık faturası')), 'and by the words in any case');
+	pg_assert_same(array(), $ids(ws_note_lock_list_filter($notes, false, 'kira')), 'a title without the words is still left out');
 }
 
 function test_workspace_note_lock_groups_redact()

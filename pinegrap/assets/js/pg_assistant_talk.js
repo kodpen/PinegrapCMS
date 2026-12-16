@@ -304,7 +304,10 @@
                         (item.cards || []).forEach(function (one, index) {
                             if (one.id === id) {
                                 item.cards[index] = after;
-                                item.bulk = answer.data.bulk || null;
+                                // A design proposal's answer carries no row.
+                                if ("bulk" in answer.data) {
+                                    item.bulk = answer.data.bulk || null;
+                                }
                             }
                         });
                     });

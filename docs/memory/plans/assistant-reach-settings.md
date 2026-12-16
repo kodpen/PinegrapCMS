@@ -11,12 +11,14 @@ description: Plan assistant-reach, step AR3: site settings as a proposal kind (s
 - Only fields named one by one in the catalogue, each with its label as the Site Settings screen shows it, its card and its limit. A field not on the list does not exist for an assistant: it is neither read nor proposed.
 - May be: what a site's owner would let an editor change. The site's name and contact lines, the defaults of titles and descriptions, sitemap and search switches, the texts shown to visitors, date and number formats, the switches of modules' visitor-facing parts.
 - Never: a key, password, token or any sealed value; the mail server; the firewall, rate limits, IP lists and security headers; sign-in, two-step and password rules; roles and permissions; Application Access; updates, backups and file integrity; payment and marketplace accounts; currency, tax and price rules; the site's address, language list and anything whose change needs files moved or a migration.
-- First act of the step: the worker sends the architect the list (field, label, card, why it is safe) and builds after the answer. A doubt leaves the field out.
+- The list (architect 2026-12-16, seventeen fields). Organization: Organization Name, Address 1, Address 2, City, State, Zip Code, Country. Date and time: Date Format, Time Format. Search engines: Web Browser Title, Web Browser Description, Allow large image previews; the Structured data and Share card switches, Publish llms.txt. Chat on the site: Bubble label, Welcome message.
+- Left out beside the "never" list: the support e-mail, logo and icons, the time zone, robots and sitemap texts, Merchant fields, the chat bubble's switch, cookie and privacy texts.
 
 ## Who is offered one, and who applies?
 - Proposed only in the talk of a person who may open Site Settings; applied only by such a person. The value before is read for the card under that person's rights.
 - Risk tier 3 (`workspace/agent-risk-tiers.md`): it always asks. Never applied under a job's leave, by a flow, a scheduled action or a bulk change.
-- Applied through the save function of the card the field belongs to, so the screen's checks hold; where a card has none that can be called for one field, the field stays off the list.
+- No card has a save for one field: each writes all its columns in one UPDATE. So one module holds the catalogue and a check a field; the card's save passes these fields through it into its own UPDATE, and applying passes the value through it and writes that column alone.
+- What the card's save does after writing (caches cleared, the llms.txt file, the Site Log's line) runs on applying too; a field whose effect cannot be called by itself leaves the list.
 - The Site Log's and the audit trail's line names the field and says it was changed on the assistant's proposal.
 
 ## How is the card put together?

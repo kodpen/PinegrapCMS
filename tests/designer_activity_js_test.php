@@ -174,6 +174,26 @@ function test_designer_activity_js_pages()
 	pg_assert_true($res[2], 'the open page is marked');
 }
 
+// The Page chooser's search finds a page whose name starts with a Turkish
+// capital İ: JavaScript lowers it to i and a combining dot, so "ile" did
+// not find "İletişim". The dotless ı reads as i, as Options search reads it.
+function test_designer_activity_js_pages_search_turkish_i()
+{
+	$res = designer_activity_js_test_node('var list = [{ page_id: 3, page_name: "İletişim" }, { page_id: 4, page_name: "Hakkımızda" }, { page_id: 5, page_name: "Ana Sayfa" }];'
+		. ' var names = function (q) { return A.pages(list, 0, q).map(function (p) { return p.name; }); };'
+		. ' out = [names("ile"), names("İLETİŞİM"), names("ILETIŞIM"), names("hakkimizda"), names("ana")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('İletişim'), $res[0], 'a lower-case search finds the name under its capital İ');
+	pg_assert_same(array('İletişim'), $res[1], 'the name typed in Turkish capitals');
+	pg_assert_same(array('İletişim'), $res[2], 'the name typed with a plain capital I');
+	pg_assert_same(array('Hakkımızda'), $res[3], 'a dotless ı found by i');
+	pg_assert_same(array('Ana Sayfa'), $res[4], 'other names as before');
+}
+
 // The choosers as the panel action takes them; junk widens.
 function test_designer_activity_js_params()
 {

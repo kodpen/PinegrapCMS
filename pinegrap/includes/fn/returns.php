@@ -2338,8 +2338,9 @@ function pg_return_send_request_mail($return_id)
  *
  * @param int $return_id
  * @return array|null return, to, customer, order_number, user_id (the
- *                    order's account, 0 for a guest), lines (name,
- *                    quantity), from_name; null when the return is gone, the
+ *                    order's account, 0 for a guest), currency (the
+ *                    order's charged_currency, for pg_return_money_text()),
+ *                    lines (name, quantity), from_name; null when the return is gone, the
  *                    order has no address or the site has no sender
  */
 function pg_return_mail_context($return_id)
@@ -2351,7 +2352,8 @@ function pg_return_mail_context($return_id)
     }
 
     $order = db_item(
-        "SELECT id, order_number, user_id, billing_first_name, billing_last_name, billing_email_address
+        "SELECT id, order_number, user_id, billing_first_name, billing_last_name, billing_email_address"
+        . (pg_order_charged_ready() ? ', charged_currency' : '') . "
         FROM orders
         WHERE id = '" . (int) $return['order_id'] . "'");
 
@@ -2373,6 +2375,7 @@ function pg_return_mail_context($return_id)
         'customer'     => trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name'])),
         'order_number' => ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) (int) $order['id'],
         'user_id'      => (int) $order['user_id'],
+        'currency'     => array('charged_currency' => isset($order['charged_currency']) ? (string) $order['charged_currency'] : ''),
         'lines'        => $lines,
         'from_name'    => (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
             ? ORGANIZATION_NAME
@@ -3867,13 +3870,21 @@ function pg_return_erp_line_map($items, $source)
 }
 
 /**
- * Money as plain text in the site's currency: for logs and mails.
+ * Money as plain text, for logs and mails: in the currency the order was
+ * charged in when its row is given (a market's order is refunded in that
+ * currency, pg_order_money()), else in the site's currency. Store credit is
+ * kept in base and is named without the order.
  *
- * @param int $cents
+ * @param int        $cents
+ * @param array|null $order charged_currency
  * @return string
  */
-function pg_return_money_text($cents)
+function pg_return_money_text($cents, $order = null)
 {
+    if (is_array($order)) {
+        return pg_order_money($order, (int) $cents);
+    }
+
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '';
 
     return html_entity_decode(strip_tags(pg_format_money((int) $cents / 100, $symbol)), ENT_QUOTES, 'UTF-8');
@@ -4104,7 +4115,8 @@ function pg_return_refund_split($method, $amount, $remaining, $gift_card_owed)
  *               amount_exceeds, changed, refused, unclear, no_customer
  *               (no account for store credit), credit (no card written);
  *               '' when ok),
- *               amount, method, mailed, erp (pg_return_refund_plan()'s),
+ *               amount, amount_text (the amount in the order's currency,
+ *               when ok), method, mailed, erp (pg_return_refund_plan()'s),
  *               unclear (the driver's answer did not say; ok is false),
  *               credit (what the store credit card holds, minor units)
  */
@@ -4210,7 +4222,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // A payment service cannot give back what gift cards or store credit
         // paid: say so when the amount would fit as store credit.
         if (($method === 'driver') && ($amount <= (int) $plan['credit_remaining'])) {
-            return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_format_money((int) $plan['remaining'] / 100, BASE_CURRENCY_SYMBOL)))), 'amount_exceeds');
+            return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int) $plan['remaining'], $plan['order'])))), 'amount_exceeds');
         }
 
         return $fail(lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
@@ -4434,7 +4446,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         );
     }
 
-    $vars = array((int) $return['id'], $plan['order']['order_number'], pg_return_money_text($amount));
+    $vars = array((int) $return['id'], $plan['order']['order_number'], pg_return_money_text($amount, $plan['order']));
 
     if ($method === 'credit') {
         log_activity(lang(array('string' => 'Return request {var:1} of order {var:2} was refunded as store credit: {var:3}, the card holds {var:4}.', 'vars' => array_merge($vars, array(pg_return_money_text($credit))))), $log_user);
@@ -4458,6 +4470,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         'error'  => '',
         'code'   => '',
         'amount' => $amount,
+        'amount_text' => pg_return_money_text($amount, $plan['order']),
         'method' => $method,
         'mailed' => $mailed,
         'mail_error' => $mail_error,
@@ -4725,7 +4738,8 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0)
             'customer'     => $context['customer'],
             'order_number' => $context['order_number'],
             'lines'        => $context['lines'],
-            'amount'       => pg_return_money_text($amount),
+            // In the order's currency; the store credit stays in base.
+            'amount'       => pg_return_money_text($amount, $context['currency']),
             'by_payment'   => ($method === 'driver'),
             'credit'       => ($method === 'credit') ? pg_return_money_text($credit) : '',
             'from_name'    => $context['from_name'],

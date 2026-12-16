@@ -32,6 +32,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
 
 // The shape of a product on the wire. One place, so the list and the single
 // reads cannot drift apart.
@@ -1571,14 +1572,7 @@ function api_products_update($params) {
 	// them: a list sent here is the whole answer, and an empty one clears it.
 	if ($images !== null) {
 
-		api_exec("DELETE FROM products_images_xref WHERE product = '" . $id . "'");
-
-		foreach (array_slice($images, 1) as $image) {
-
-			api_exec("INSERT INTO products_images_xref (product, file_name)
-				VALUES ('" . $id . "', '" . escape($image) . "')");
-
-		}
+		pg_product_images_write($id, $images, 'api_exec');
 
 	}
 
@@ -1604,18 +1598,7 @@ function api_products_update($params) {
 
 	if ($attributes !== null) {
 
-		api_exec("DELETE FROM products_attributes_xref WHERE product_id = '" . $id . "'");
-
-		$sort_order = 0;
-
-		foreach ($attributes as $attribute) {
-
-			$sort_order++;
-
-			api_exec("INSERT INTO products_attributes_xref (product_id, attribute_id, option_id, sort_order)
-				VALUES ('" . $id . "', '" . (int)$attribute['attribute_id'] . "', '" . (int)$attribute['option_id'] . "', '" . $sort_order . "')");
-
-		}
+		pg_product_options_write($id, $attributes, 'api_exec');
 
 	}
 

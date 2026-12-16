@@ -152,6 +152,9 @@ function test_assistant_cards_bulk_row()
 	pg_assert_same(null, ws_talk_bulk(array($waiting, $applied, $applied)), 'a decided card is not counted');
 	pg_assert_same(array('apply' => 2, 'dismiss' => 3), ws_talk_bulk(array($waiting, $waiting, $no_right, $elsewhere, $applied)), 'Apply all counts only what may be applied');
 
+	$design = array_merge($waiting, array('id' => 'design-7'));
+	pg_assert_same(null, ws_talk_bulk(array($waiting, $design, $design)), 'a design proposal\'s card is decided on its own');
+
 	pg_assert_same('9 applied.', ws_talk_bulk_sentence('apply', 9, 0));
 	pg_assert_same('7 applied, 2 could not be applied.', ws_talk_bulk_sentence('apply', 7, 2));
 	pg_assert_same('3 dismissed.', ws_talk_bulk_sentence('dismiss', 3, 0));
@@ -175,6 +178,8 @@ function test_assistant_cards_decided_together()
 	$panel = pg_test_function_source('pg_assistant_talk_decide');
 	pg_assert_contains('ws_talk_decide_all($viewer, $talk, (int) ($request[\'message_id\'] ?? 0), $decision)', $panel, 'one request for the answer');
 	pg_assert_contains("'bulk' => \$done['bulk']", $panel, 'a single decision keeps the row up');
+	pg_assert_contains("array_key_exists('bulk', \$done)", $panel, 'a design proposal\'s decision leaves the row as it is');
+	pg_assert_contains('pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)', $panel, 'the design proposal\'s road stays');
 	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');

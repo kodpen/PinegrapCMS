@@ -143,14 +143,21 @@
         });
     }
 
+    // A page name or a typed search as the Page chooser compares them: the
+    // capital İ lowered alone (JavaScript lowers it to i and a combining
+    // dot) and the dotless ı read as i, as Options search reads them.
+    function fold(s) {
+        return String(s == null ? '' : s).replace(/[\u0130I\u0131]/g, 'i').toLowerCase();
+    }
+
     function pages(list, openId, query) {
-        var q = String(query || '').trim().toLowerCase();
+        var q = fold(String(query || '').trim());
         var out = [];
         (Array.isArray(list) ? list : []).forEach(function (p) {
             var id = Number(p && p.page_id) || 0;
             if (id <= 0) return;
             var name = String(p.page_name || '');
-            if (q && name.toLowerCase().indexOf(q) === -1) return;
+            if (q && fold(name).indexOf(q) === -1) return;
             out.push({ id: id, name: name, open: id === Number(openId) });
         });
         out.sort(function (a, b) {

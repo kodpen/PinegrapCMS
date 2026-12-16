@@ -48,6 +48,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A product's pictures, options, prices and catalog name (fields of the
+// product kind below).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -175,6 +179,15 @@ function ws_change_types()
                 'custom_field_3'          => array('text', 255, lang('Custom field 3'), 'custom_field_3'),
                 'custom_field_4'          => array('text', 255, lang('Custom field 4'), 'custom_field_4'),
                 'notes'                   => array('long', 2000, lang('Notes'), 'notes'),
+                // Written by product_reach.php, on an update only: the whole
+                // list of pictures (file names, the main one first), one
+                // option per attribute, prices by market laid over the
+                // stored ones, the catalog name as the screen cleans it.
+                'images'                  => array('images', array(30, 100), lang('Pictures'), '__images'),
+                'options'                 => array('options', 20, lang('Options'), '__options'),
+                'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
+                'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
+                'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
             ),
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
@@ -408,7 +421,10 @@ function ws_change_types()
         ),
         // A page's details, as the page screen and the external API write
         // them; what the page shows is designed on the page itself. Whoever
-        // may edit the page's folder may change them.
+        // may edit the page's folder may change them. The address, the
+        // folder, the search engine fields past noindex and the styles are
+        // read, checked and written by change_page.php; the address and the
+        // folder are tier 3 (visitors' links, who may open the page).
         'page' => array(
             'label'   => lang('Page'),
             'right'   => '',
@@ -429,7 +445,16 @@ function ws_change_types()
                 'comments_open'    => array('bool', 0, lang('Allow New Comments'), 'comments_allow_new_comments'),
                 'comments_publish' => array('bool', 0, lang('Automatically Publish Comments'), 'comments_automatic_publish'),
                 'comments_login'   => array('bool', 0, lang('Require Login to Comment'), 'comments_require_login_to_comment'),
+                'address'          => array('page_address', 100, lang('Address'), 'page_name'),
+                'folder_id'        => array('int', array(1, 2147483647), lang('Folder'), '__page_folder'),
+                'nofollow'         => array('bool', 0, lang('Do Not Follow Links on This Page (nofollow)'), 'nofollow'),
+                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url'),
+                'noarchive'        => array('bool', 0, lang('Do Not Keep a Cached Copy (noarchive)'), 'noarchive'),
+                'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
+                'style'            => array('int', array(0, 2147483647), lang('Page Style'), 'page_style'),
+                'mobile_style'     => array('int', array(0, 2147483647), lang('Mobile Page Style'), 'mobile_style_id'),
             ),
+            'tier3'   => array('address', 'folder_id'),
         ),
         // A file in the file manager: its description, its folder and, for a
         // text file, its words. Its name is its address, so it is not changed
@@ -594,7 +619,13 @@ function ws_change_types()
     // A page is closed to search engines only where the upgrade that added
     // the switch was taken.
     if (!function_exists('pg_page_noindex_ready') || !pg_page_noindex_ready()) {
-        unset($types['page']['fields']['noindex']);
+        unset($types['page']['fields']['noindex'], $types['page']['fields']['nofollow']);
+    }
+
+    // The canonical address, noarchive and the snippet length came with a
+    // later upgrade.
+    if (!function_exists('pg_page_seo_extras_ready') || !pg_page_seo_extras_ready()) {
+        unset($types['page']['fields']['canonical_url'], $types['page']['fields']['noarchive'], $types['page']['fields']['max_snippet']);
     }
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
@@ -632,6 +663,19 @@ function ws_change_types()
             if (!waf_table_has_column('products', $name)) {
                 unset($types['product']['fields'][$name]);
             }
+        }
+    }
+
+    // A compare-at price and prices by market where their upgrades were taken.
+    if (isset($types['product'])) {
+        ws_pr_load();
+
+        if (!pg_compare_at_price_ready()) {
+            unset($types['product']['fields']['compare_at_price']);
+        }
+
+        if (!pg_market_prices_ready()) {
+            unset($types['product']['fields']['market_prices']);
         }
     }
 
@@ -969,6 +1013,17 @@ function ws_change_value($field, $value)
         // A new form's fields (assist_form_new.php).
         case 'form_fields':
             return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
+
+        // A product's pictures, options, prices by market, catalog name.
+        case 'images':
+        case 'options':
+        case 'market_prices':
+        case 'address':
+            return ws_pr_value($field, $value);
+        // A page's address, cleaned as the page screen cleans a name
+        // (change_page.php).
+        case 'page_address':
+            return function_exists('ws_page_reach_address_value') ? ws_page_reach_address_value($value) : null;
     }
 
     return null;
@@ -1736,6 +1791,12 @@ function ws_change_current_value($field, $row)
         case 'form_fields':
             return is_array($raw) ? $raw : array();
 
+        // A product's pictures, options and prices by market (ws_pr_record()).
+        case 'images':
+        case 'options':
+        case 'market_prices':
+            return is_array($raw) ? $raw : array();
+
         default:
             return trim((string) $raw);
     }
@@ -1841,6 +1902,15 @@ function ws_change_record($type, $id)
 
     if ($type === 'order') {
         $row['__tracking_numbers'] = ws_change_order_tracking($row['id']);
+    }
+
+    if ($type === 'product') {
+        $row = ws_pr_record($row);
+    }
+
+    // A page's folder, a draft's being where Publish puts it.
+    if (($type === 'page') && function_exists('ws_page_reach_record')) {
+        $row = ws_page_reach_record($row);
     }
 
     // A form's text answers by field name, and the kind of each field.
@@ -2302,7 +2372,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 }
             }
 
-            return '';
+            return ($type === 'product') ? ws_pr_check($viewer, $action, $record, (array) $values) : '';
 
         case 'user':
             if ((int) $viewer['role'] !== 0) {
@@ -2420,6 +2490,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 }
 
                 return '';
+            }
+
+            // The address, the folder, the search engine fields past noindex
+            // and the styles (change_page.php).
+            $reach = function_exists('ws_page_reach_check') ? ws_page_reach_check($viewer, $record, $values) : '';
+
+            if ($reach !== '') {
+                return $reach;
             }
 
             // The three search switches as they would be after the change.
@@ -2947,6 +3025,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = array_merge($from, $to);
                 }
 
+                // Prices by market: only the markets named change.
+                if ($field[0] === 'market_prices') {
+                    $to = ws_pr_prices_merge($from, $to);
+                }
+
                 // Translations by string id: only texts the record has,
                 // laid over the ones it holds.
                 if ($field[0] === 'texts') {
@@ -3210,6 +3293,13 @@ function ws_change_show($type, $name, $value, $limit = 300)
     $types = ws_change_types();
     $field = isset($types[$type]) ? (ws_change_field($types[$type], $name) ?? array('text')) : array('text');
 
+    // A page's folder with who may open it there, a style by its name.
+    $page = function_exists('ws_page_reach_show') ? ws_page_reach_show($type, $name, $value) : null;
+
+    if ($page !== null) {
+        return $page;
+    }
+
     switch ($field[0]) {
         case 'money':
             return ws_money_out((int) $value);
@@ -3300,6 +3390,12 @@ function ws_change_show($type, $name, $value, $limit = 300)
         // A new form's fields: how many and their labels.
         case 'form_fields':
             return function_exists('ws_assist_fn_show') ? ws_assist_fn_show($value, $limit) : '';
+
+        // A product's pictures, options and prices by market.
+        case 'images':
+        case 'options':
+        case 'market_prices':
+            return ws_pr_show($field, $value, $limit);
     }
 
     // Descriptions may carry markup: the card shows the words.
@@ -4805,8 +4901,9 @@ function ws_change_write_product($viewer, $action, $record, $values)
     }
 
     $set = array();
+    $reach = array_intersect_key($values, array_flip(ws_pr_field_names()));
 
-    foreach ($values as $name => $value) {
+    foreach (array_diff_key($values, $reach) as $name => $value) {
         $column = $fields[$name][3];
 
         switch ($fields[$name][0]) {
@@ -4835,6 +4932,10 @@ function ws_change_write_product($viewer, $action, $record, $values)
     $set[] = "timestamp = UNIX_TIMESTAMP()";
 
     db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+
+    if (!empty($reach)) {
+        ws_pr_write($record, $reach);
+    }
 
     // Approved in the Workspace, so it is a change made in the panel.
     if (array_key_exists('price', $values)) {
@@ -5899,8 +6000,12 @@ function ws_change_write_page($viewer, $action, $record, $values)
     $fields = ws_change_types()['page']['fields'];
     $set = array();
 
+    // The address, the folder and the snippet length as the page screen
+    // writes them (change_page.php).
+    $reach = function_exists('ws_page_reach_sql') ? ws_page_reach_sql($record, $values) : array('names' => array(), 'parts' => array());
+
     foreach ($values as $name => $value) {
-        if (isset($fields[$name])) {
+        if (isset($fields[$name]) && !in_array($name, $reach['names'], true)) {
             $set[$fields[$name][3]] = is_bool($value) ? ($value ? 1 : 0) : $value;
         }
     }
@@ -5915,7 +6020,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
         }
     }
 
-    $parts = array();
+    $parts = $reach['parts'];
 
     foreach ($set as $column => $value) {
         $parts[] = $column . " = '" . e((string) $value) . "'";
@@ -5927,6 +6032,11 @@ function ws_change_write_page($viewer, $action, $record, $values)
 
     db("UPDATE page SET " . implode(', ', $parts) . ", page_timestamp = UNIX_TIMESTAMP(), page_user = '" . (int) $viewer['id'] . "'
         WHERE page_id = '" . $id . "' LIMIT 1");
+
+    // A draft's new folder, the old address kept as a redirect.
+    if (function_exists('ws_page_reach_after')) {
+        ws_page_reach_after($viewer, $record, $values);
+    }
 
     // Site search keeps its own index of the promoted keywords.
     if (function_exists('update_tag_cloud_keywords_for_page') && (array_key_exists('page_search', $set) || array_key_exists('page_search_keywords', $set))) {
@@ -5949,7 +6059,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'Page ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['page_name'])));
 
-    pg_announce('page.updated', array('id' => $id, 'name' => (string) $record['page_name']));
+    pg_announce('page.updated', array('id' => $id, 'name' => (string) ($values['address'] ?? $record['page_name'])));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
 }

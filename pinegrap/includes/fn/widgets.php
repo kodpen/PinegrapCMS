@@ -9029,12 +9029,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         trim((string)$order['billing_last_name']),
     ));
     $billing_name = implode(' ', $billing_name_parts);
-    // A province named like its city (Izmir / Izmir) is written once, as
+    // A province named like its city (İzmir / IZMIR) is written once, as
     // the address book widget does.
     $billing_city_line_parts = array_filter(array(
         trim((string)$order['billing_zip_code']),
         trim((string)$order['billing_city']),
-        (mb_strtolower(trim((string)$order['billing_state'])) === mb_strtolower(trim((string)$order['billing_city'])))
+        pg_order_view_same_place($order['billing_state'], $order['billing_city'])
             ? '' : trim((string)$order['billing_state']),
     ));
     $billing_city_line = implode(' ', $billing_city_line_parts);

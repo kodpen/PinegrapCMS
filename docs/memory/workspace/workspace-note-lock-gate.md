@@ -10,6 +10,7 @@ description: Notes lock gate: ws_note_behind_lock(), code note_locked on the scr
 ## What do the list and a presented note show?
 - `ws_notes_present()` adds `locked` (the owner's mark), `lock_group`, `lock_closed`; closed, `ws_note_lock_present_closed()` keeps the title (else "Locked note") and empties excerpt, body, html, labels, claude, scheduled. Every presenter caller, API included, gets this.
 - `ws_notes_list()`: notes in a locked group are left out while the lock is closed for the list; a search finds a closed note by title only (`ws_note_lock_list_filter()`). `ws_note_groups()` gives a closed locked group `count` null and `lock_closed` (`ws_note_lock_groups_redact()`).
+- The title filter folds the title and the words with `ws_fold()`, as the query folds them (`ws_search_like_sql()`): "izin" keeps "İzin planı", "ışık" keeps "IŞIK FATURASI". With `mb_stripos()` the query found them and the filter dropped them.
 
 ## How are notes and groups locked?
 - Actions `ws_note_lock_note` (note_id, locked, confirm, pin) and `ws_note_group_lock` (group_id, …), owner only, after a PIN is set. Locking a shared one answers code `confirm` with `shares` until asked with confirm, then takes back direct shares (`ws_note_unshare()` each) and lets G5's sync drop group rows (`ws_note_group_shares_note_changed()`, `ws_note_group_shares_forget()` for a group, which also sends others' notes out). Unlocking needs the lock open (for the note; for a group the list) or `pin`.

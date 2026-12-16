@@ -104,6 +104,31 @@ function erp_reconciliation_reference($account_id, $as_of)
 }
 
 /**
+ * The day a reply is asked for by. The letter says "within N days, by
+ * <date>", and the counterparty reads the days from the day the letter is
+ * written, so the term runs from today, or from the balance date should that
+ * be later. Counting from an earlier balance date gave fewer days than the
+ * letter names. Pure.
+ *
+ * @param string $as_of       Y-m-d, the balance date
+ * @param int    $reply_days  0 for no deadline
+ * @param string $today       Y-m-d
+ * @return string  Y-m-d, or '' when no deadline is asked
+ */
+function erp_reconciliation_reply_by($as_of, $reply_days, $today)
+{
+    $reply_days = (int) $reply_days;
+
+    if ($reply_days <= 0) {
+        return '';
+    }
+
+    $start = max((string) $as_of, (string) $today);
+
+    return date_create($start)->modify('+' . $reply_days . ' days')->format('Y-m-d');
+}
+
+/**
  * An account's position as of a date, straight from the ledger.
  *
  * Positive is a debit balance (the counterparty owes the store), negative a
@@ -318,16 +343,7 @@ function erp_reconciliation_data($account_id, $options)
     $reply_sentence = '';
 
     if ($options['reply_days'] > 0) {
-        $reply_by_date = date('Y-m-d', strtotime($options['as_of'] . ' +' . $options['reply_days'] . ' days'));
-
-        // The clock runs from today when the letter is written after the
-        // balance date; a deadline already in the past asks for nothing.
-        $today = date('Y-m-d');
-        if ($reply_by_date < $today) {
-            $reply_by_date = date('Y-m-d', strtotime($today . ' +' . $options['reply_days'] . ' days'));
-        }
-
-        $reply_by = erp_document_date($reply_by_date);
+        $reply_by = erp_document_date(erp_reconciliation_reply_by($options['as_of'], $options['reply_days'], date('Y-m-d')));
         $reply_sentence = lang(array('string' => 'Please reply within {var:1} days, by {var:2}. If we receive no reply by that date, we will take the balance as agreed.', 'vars' => array($options['reply_days'], $reply_by)));
     }
 

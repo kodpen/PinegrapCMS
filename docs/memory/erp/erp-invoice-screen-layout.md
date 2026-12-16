@@ -15,3 +15,6 @@ description: Invoice create and draft, new quote and new purchase order screens:
 - The new quote (`add_erp_quote.php`) does (#6850): its Quote templates card is the `lead` option, the top of the form column above the Sales quote card, because it fills and keeps the lines; the status column holds only the totals.
 - The new purchase order (`add_erp_purchase_order.php`) does too: no lead, the status column holds only the totals.
 - The quote edit screen and the purchase order edit screen call the same function without `columns` and keep their layout. `tests/erp_invoice_screen_layout_test.php` pins both.
+
+## How does the totals card write Discount and VAT withholding?
+- The figure itself carries `data-erp-total-subtracted`; the page prints no minus. `subtractedText()` in `assets/js/erp_invoice_editor.js` puts the minus (U+2212) in front only when the amount is not zero, so a document with no discount reads "0,00", not "−0,00" (#15745, ERP bug hunt, 2026-12-16; `tests/erp_totals_minus_test.php`).

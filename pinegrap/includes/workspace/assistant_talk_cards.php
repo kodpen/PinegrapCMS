@@ -166,6 +166,10 @@ function ws_talk_work_label($tool)
         return lang('Read a report');
     }
 
+    if ($tool === 'ask_page_design') {
+        return lang('Asked for a page change');
+    }
+
     if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting'), true)) {
         return lang('Searched');
     }
@@ -407,10 +411,19 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     }
 
     $requests = array();
+    $designs = array();
 
-    foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
+    foreach ((array) db_items("SELECT id, reply_message_id, page_id, note_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
         $requests[(int) $request['reply_message_id']] = (int) $request['id'];
+
+        // A page's request (the Studio's, or one a talk started): its
+        // proposals are cards under its answer (designer_ai_reach.php).
+        if (((int) $request['page_id'] > 0) && ((int) $request['note_id'] === 0)) {
+            $designs[] = (int) $request['id'];
+        }
     }
+
+    $design_cards = ($designs && function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_cards($designs) : array();
 
     $tokens = array();
     $work = array();
@@ -445,6 +458,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         foreach ((array) ($changes[$id] ?? array()) as $change) {
             $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
         }
+
+        $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
 
         $lines[$index]['steps'] = ws_talk_work_rows($work[$id]);
         $lines[$index]['cards'] = $cards;
@@ -532,7 +547,8 @@ function ws_talk_answer_cards($viewer, $message_id)
  * The foot row under an answer's last card, "Apply all (9)" and "Dismiss
  * all": drawn while two or more of its cards still wait with a button. A
  * card decided in the Workspace has none, so it is neither counted nor
- * touched. Pure.
+ * touched; nor is a design proposal's card (its id a string,
+ * pg_design_ai_talk_card_id()), which is decided on its own. Pure.
  *
  * @param array[] $cards ws_talk_change_card() of one answer
  * @return array|null apply (cards Apply all applies), dismiss (cards Dismiss
@@ -545,7 +561,7 @@ function ws_talk_bulk($cards)
     $dismiss = 0;
 
     foreach ((array) $cards as $card) {
-        if (((string) ($card['status'] ?? '') !== 'pending') || (empty($card['can_apply']) && empty($card['can_dismiss']))) {
+        if (!is_int($card['id'] ?? null) || ((string) ($card['status'] ?? '') !== 'pending') || (empty($card['can_apply']) && empty($card['can_dismiss']))) {
             continue;
         }
 
