@@ -330,15 +330,15 @@ function _pg_dtc_tokenize_props($props, $ctx, $depth = 0)
  * The props of a placing shared_ref node that belong to the place, not to
  * the row it places: a widget's narrowed content (props.placement,
  * includes/fn/widgets_placement.php), a component's per-place values
- * (props._place) and its variant (props._variant,
- * includes/fn/component_overrides.php). A template keeps them beside its
+ * (props._place), its variant (props._variant) and its option choices
+ * (props._choices; includes/fn/component_overrides.php). A template keeps them beside its
  * reference and _pg_tpl_link_widgets() beside the row it points at.
  *
  * @return string[]
  */
 function pg_dtc_place_prop_keys()
 {
-    return array('placement', '_place', '_variant');
+    return array('placement', '_place', '_variant', '_choices');
 }
 
 /**
