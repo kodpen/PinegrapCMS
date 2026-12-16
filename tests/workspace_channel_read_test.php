@@ -21,20 +21,20 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The reader's unread lines of the channel, the message bound as a bare
-// integer, and no kind named.
+// integer, every kind but a call's.
 function test_workspace_channel_notices_condition_binds_reader_channel_and_message()
 {
 	$where = ws_channel_notices_condition(7, 12, 157);
 
-	pg_assert_same("user_id = 12 AND channel_id = 7 AND read_at = 0 AND (message_id = 0 OR message_id <= 157)", $where);
-	pg_assert_false(strpos($where, 'kind') !== false, 'every kind of line is read');
-	pg_assert_false(strpos($where, "'") !== false, 'ids are bare integers: MySQL 8 compares a quoted id as text');
+	pg_assert_same("user_id = 12 AND channel_id = 7 AND read_at = 0 AND kind <> 'call' AND (message_id = 0 OR message_id <= 157)", $where);
+	pg_assert_same(1, substr_count($where, 'kind'), 'every kind of line is read but a call\'s');
+	pg_assert_false(strpos(str_replace("'call'", '', $where), "'") !== false, 'ids are bare integers: MySQL 8 compares a quoted id as text');
 }
 
 function test_workspace_channel_notices_condition_casts_to_integers()
 {
-	pg_assert_same("user_id = 3 AND channel_id = 9 AND read_at = 0 AND (message_id = 0 OR message_id <= 1)", ws_channel_notices_condition('9x', '3', "1' OR 1=1"));
-	pg_assert_same("user_id = 3 AND channel_id = 9 AND read_at = 0 AND (message_id = 0 OR message_id <= 0)", ws_channel_notices_condition(9, 3, -5), 'a negative bound reads only the lines with no message');
+	pg_assert_same("user_id = 3 AND channel_id = 9 AND read_at = 0 AND kind <> 'call' AND (message_id = 0 OR message_id <= 1)", ws_channel_notices_condition('9x', '3', "1' OR 1=1"));
+	pg_assert_same("user_id = 3 AND channel_id = 9 AND read_at = 0 AND kind <> 'call' AND (message_id = 0 OR message_id <= 0)", ws_channel_notices_condition(9, 3, -5), 'a negative bound reads only the lines with no message');
 }
 
 // No channel or no reader writes nothing.

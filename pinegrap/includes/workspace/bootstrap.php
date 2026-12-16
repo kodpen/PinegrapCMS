@@ -248,6 +248,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/acks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/call_lines.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/call_notice.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calls_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calls_background.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');

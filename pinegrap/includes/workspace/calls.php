@@ -840,7 +840,10 @@ function ws_call_start($party, $channel, $kind)
     }
 
     ws_calls_stamp_set();
-    ws_call_line_post_started(array('channel_id' => (int) $channel['id'], 'kind' => (string) $kind, 'started_by' => (int) $party['id']));
+    $line_id = ws_call_line_post_started(array('channel_id' => (int) $channel['id'], 'kind' => (string) $kind, 'started_by' => (int) $party['id']));
+
+    // The person it rings is told on every device (call_notice.php).
+    ws_call_notice_send(ws_call($call_id), $channel, $line_id);
 
     return array('ok' => true, 'error' => '', 'call_id' => $call_id, 'member_id' => $member_id);
 }
@@ -908,6 +911,11 @@ function ws_call_join($party, $channel, $call_id, $again = false)
 
     if ($error !== '') {
         return array('ok' => false, 'error' => $error);
+    }
+
+    // Accepted: the call's line is read on every device.
+    if ($member_id && ((string) $party['kind'] === 'user')) {
+        ws_call_notice_read((int) $party['id'], $call);
     }
 
     return $member_id ? array('ok' => true, 'error' => '', 'call_id' => (int) $call_id, 'member_id' => $member_id)
@@ -1420,6 +1428,7 @@ function ws_call_decline($party, $call)
         return array('ok' => false, 'error' => lang('This call is not open to you.'));
     }
 
+    ws_call_notice_read((int) $party['id'], $call);
     ws_call_end_row($call, (int) $party['id']);
 
     return array('ok' => true, 'error' => '');

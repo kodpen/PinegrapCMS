@@ -4,7 +4,7 @@ description: What reads a Workspace notification so its count on a channel or di
 ---
 
 ## What reads a channel's or a discussion's line?
-- Opening it, member or not: `ws_channel_notices_read()` (`channels.php`, called by `ws_channel_mark_read()` and, with no membership row, by the channel's page and the sync with `read`) reads every kind with `message_id` 0 or up to the message shown, reminders too (#12562). The condition is the pure `ws_channel_notices_condition()` (`tests/workspace_channel_read_test.php`).
+- Opening it, member or not: `ws_channel_notices_read()` (`channels.php`, called by `ws_channel_mark_read()` and, with no membership row, by the channel's page and the sync with `read`) reads every kind but `call` (`calls-notification.md`) with `message_id` 0 or up to the message shown, reminders too (#12562). The condition is the pure `ws_channel_notices_condition()` (`tests/workspace_channel_read_test.php`).
 - Architect (2026-11-29): a notification is done once the reader has opened its place; the thing asked for (an acknowledgement, an approval) stays open on its message. So a writer gives a line a message of the same channel.
 - "Mark all as read" (`ws_read_all()`) takes every channel holding an unread line of the reader too, joined or not (`workspace-menu-unread.md`).
 

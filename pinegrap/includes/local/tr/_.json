@@ -1026,6 +1026,7 @@
     "{var:1} calendar addresses read": "{var:1} takvim adresi okundu",
     "{var:1} calendars": "{var:1} takvim",
     "{var:1} call(s) to the object storage failed in the last hour. The last one: {var:2}": "Son bir saatte nesne depolamaya yapılan {var:1} çağrı başarısız oldu. Sonuncusu: {var:2}",
+    "{var:1} called you": "{var:1} sizi aradı",
     "{var:1} came back as {var:2} because its name was taken.": "{var:1}, adı alınmış olduğu için {var:2} adıyla geri geldi.",
     "{var:1} came back with the {var:2} component(s) its template made.": "{var:1}, şablonunun yaptığı {var:2} bileşenle birlikte geri geldi.",
     "{var:1} came back without WebP through the site's address. Check that this server writes WebP and that the address reaches this site.": "{var:1} sitenin adresi üzerinden WebP olmadan geldi. Bu sunucunun WebP yazdığını ve adresin bu siteye ulaştığını denetleyin.",
