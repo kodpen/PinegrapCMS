@@ -1,6 +1,6 @@
 ---
 name: text-area-fits-its-text
-description: A submitted form's text area (Edit Submitted Form, Add Submitted Form) opens as tall as its text up to a third of the window; .pg-fit-text, pgFitTextArea(), no resize grip on touch (#15827)
+description: A submitted form's text area (Edit Submitted Form, Add Submitted Form) opens as tall as its text up to a third of the window; .pg-fit-text, pgFitTextArea(), no resize grip on touch (#15827, PR #15843)
 ---
 
 ## What does a fitted text area do?
@@ -18,5 +18,5 @@ description: A submitted form's text area (Edit Submitted Form, Add Submitted Fo
 - A fitted field resizes up and down only (`resize: vertical`). On a touch screen (`@media (pointer: coarse)`) it draws no grip (`resize: none`): mobile browsers give no usable grip, and the field already shows its text and grows while typing.
 
 ## Why?
-- Bug #15827: on a phone (Android, Chrome) Edit Submitted Form opened a "Details" text area two lines tall over a long text, and its resize corner had no visible grip, so the rest could not be read.
+- Bug #15827 (fixed by PR #15843): on a phone (Android, Chrome) Edit Submitted Form opened a "Details" text area two lines tall over a long text, and its resize corner had no visible grip, so the rest could not be read.
 - Pinned by `tests/submitted_form_text_area_fit_test.php`.
