@@ -273,6 +273,16 @@ function test_order_completion_receipt_bcc_list()
 	pg_assert_same(array(), pg_order_receipt_bcc_list('', array()), 'nobody');
 }
 
+function test_order_completion_receipt_bcc_list_one_copy_per_mailbox()
+{
+	// An address typed in other capitals is the same mailbox: it gets one copy.
+	pg_assert_same(
+		array('Shop@Example.com', 'maker@example.com'),
+		pg_order_receipt_bcc_list('Shop@Example.com', array('shop@example.com', 'maker@example.com', 'MAKER@example.com')),
+		'one copy per address whatever its capitals'
+	);
+}
+
 function test_order_completion_transit_date_backwards_from_arrival()
 {
 	// Arrival Thursday 2026-12-24, 2 transit days, no weekend transit: the
