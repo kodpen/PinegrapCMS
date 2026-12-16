@@ -45,9 +45,9 @@ if ($sections === '') {
 $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
 
 // The report named to the assistant: the overview and its period.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('Visitors'), array(
-    lang('Period') => $period['label'] . ' (' . pg_panel_ask_view_dates($period['from'], $period['to']) . ')',
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('Visitors'), array(
+    lang('Period') => $period['label'] . ' (' . pg_assistant_panel_view_dates($period['from'], $period['to']) . ')',
 ));
 
 echo pg_page_shell(array(

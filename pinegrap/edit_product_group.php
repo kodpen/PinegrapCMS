@@ -478,8 +478,8 @@ if (!$_POST) {
     }
 
     // The record this screen shows, named to the top bar's "Ask the assistant".
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-    pg_panel_ask_subject('product_group', $id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    pg_assistant_panel_subject('product_group', $id);
 
     echo
     pg_page_shell([

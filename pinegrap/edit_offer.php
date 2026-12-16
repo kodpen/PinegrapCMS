@@ -197,8 +197,8 @@ if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
 }
 
 // The record this screen shows, named to the top bar's "Ask the assistant".
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_subject('offer', $offer_id);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_subject('offer', $offer_id);
 
 echo pg_page_shell(array(
     'title'               => $heading,

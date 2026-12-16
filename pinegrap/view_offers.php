@@ -103,8 +103,8 @@ $orphans = _pg_offer_orphans();
 $orphan_count = count($orphans['rules']) + count($orphans['actions']);
 
 // The list named to the assistant.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('All Offers'));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('All Offers'));
 
 echo pg_page_shell(array(
     'title'               => lang('All Offers'),

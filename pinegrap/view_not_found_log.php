@@ -69,8 +69,8 @@ if (isset($_POST['submit_delete']) || isset($_POST['submit_clear'])) {
 }
 
 // The list named to the assistant; it has no filter.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('404 Log'));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('404 Log'));
 
 $shell = array(
     'title'               => lang('404 Log'),

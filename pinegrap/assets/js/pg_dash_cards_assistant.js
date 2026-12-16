@@ -277,8 +277,85 @@
         }
     }
 
-    // The job box takes its field, send button and Workspace call from
-    // assets/js/pg_ask_talk.js (bundle pg_ask.min.js, loaded first).
+    // Giving a job posts through the Workspace's own send action; asking
+    // Claude to start is a call of its own. Every call checks the person
+    // again.
+    function post(request) {
+        request.token = (typeof software_token !== "undefined") ? software_token : "";
+
+        return $.ajax({
+            contentType: "application/json",
+            url: "api.php",
+            data: JSON.stringify(request),
+            type: "POST",
+            dataType: "json"
+        });
+    }
+
+    function messageUrl(channelId, messageId) {
+        return "workspace.php?channel=" + channelId + "&message=" + messageId;
+    }
+
+    // The job box: a labelled field and the gradient send button, with a
+    // status line read out when it changes. Enter submits; an empty field
+    // or a send under way does nothing.
+    function jobBox(part, inputId) {
+        var form = pgDash.el("form", "pg-dash-ai-job");
+        var label = pgDash.el("label", "visually-hidden", part.label);
+        label.htmlFor = inputId;
+
+        var input = pgDash.el("input", "form-control pg-dash-ai-input");
+        input.type = "text";
+        input.id = inputId;
+        input.maxLength = part.max;
+        input.placeholder = part.placeholder;
+        input.autocomplete = "off";
+
+        var button = pgDash.el("button", "btn btn-solid theme-primary pg-dash-ai-send");
+        button.type = "submit";
+        button.setAttribute("aria-label", part.send);
+        var arrow = pgDash.el("i", "bi bi-arrow-right");
+        arrow.setAttribute("aria-hidden", "true");
+        button.appendChild(arrow);
+
+        form.appendChild(label);
+        form.appendChild(input);
+        form.appendChild(button);
+
+        var status = pgDash.el("p", "pg-dash-card-note pg-dash-ai-status", part.note);
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+
+        function say(text, tone, url) {
+            status.textContent = text;
+            status.setAttribute("data-tone", tone || "");
+            if (url) {
+                status.appendChild(document.createTextNode(" "));
+                var open = pgDash.el("a", "", part.open);
+                open.href = url;
+                status.appendChild(open);
+            }
+        }
+
+        function onSend(handler) {
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                var text = input.value.trim();
+
+                if (!text || button.disabled) {
+                    return;
+                }
+
+                button.disabled = true;
+                handler(text, function () {
+                    button.disabled = false;
+                });
+            });
+        }
+
+        return {form: form, input: input, status: status, say: say, onSend: onSend};
+    }
+
     function job(body, data) {
         var part = data.job;
 
@@ -287,20 +364,20 @@
             return;
         }
 
-        var ui = window.pgAskTalk.box(part, "pg_dash_ai_job");
+        var ui = jobBox(part, "pg_dash_ai_job");
         body.appendChild(ui.form);
         body.appendChild(ui.status);
 
         ui.onSend(function (text, done) {
-            window.pgAskTalk.send({action: "ws_send", channel_id: part.channel_id, body: part.tag + " " + text}).done(function (answer) {
+            post({action: "ws_send", channel_id: part.channel_id, body: part.tag + " " + text}).done(function (answer) {
                 done();
                 if (!answer || answer.status !== "success") {
                     ui.say((answer && answer.message) || part.failed, "bad");
                     return;
                 }
                 ui.input.value = "";
-                ui.say(part.sent, "good", (answer.data && answer.data.message_id) ? window.pgAskTalk.messageUrl(part.channel_id, answer.data.message_id) : "");
-                window.pgAskTalk.send({action: "ws_claude_kick"});
+                ui.say(part.sent, "good", (answer.data && answer.data.message_id) ? messageUrl(part.channel_id, answer.data.message_id) : "");
+                post({action: "ws_claude_kick"});
             }).fail(function () {
                 done();
                 ui.say(part.failed, "bad");

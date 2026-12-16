@@ -338,8 +338,8 @@ $report_view = array(
 );
 
 // The report named to the assistant, with its period.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view($title, array(lang('Period') => pg_panel_ask_view_dates($period['from'], $period['to'])));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view($title, array(lang('Period') => pg_assistant_panel_view_dates($period['from'], $period['to'])));
 
 echo
 pg_page_shell([
