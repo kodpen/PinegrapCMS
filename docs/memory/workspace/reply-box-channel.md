@@ -1,0 +1,23 @@
+---
+name: reply-box-channel
+description: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too
+---
+
+## How is a reply drawn in a channel?
+- `messageNode()` gathers the answered messages (`parent_id` first, then `message.quotes` in their order) and puts a `.ws-msg-replyto` column over the body with one `quoteBox()` button each.
+- The box (`.ws-msg-quote`): 1 px border colour frame, `--pg-radius-sm`, small text in `--pg-fg-2`; the sender's name in bold (`.ws-msg-quote-name`), then the words, cut after two lines (`.ws-msg-quote-text`, line clamp). `width: fit-content`, `max-width: 100%`: as wide as its words, never wider than the column.
+- The hook: `.ws-msg-replyto::after`, a 1 px vertical line in the border colour from the last box's lower edge, `.75rem` in from its left end, down into the reply. Several answered messages stack, one hook under the stack.
+- No reply icon any more: the box and the hook say it is a reply.
+
+## What does a click or a tooltip do?
+- A click brings the answered message into view and lights it up (`jumpTo(id, true)`); a deleted one goes nowhere. One not loaded yet reads "An earlier message" and still jumps (the jump loads it).
+- The tooltip is `quoteTitle()`: "Name: excerpt", then "Show the message this answers". A deleted one reads "An earlier message".
+
+## Where else is the same box drawn?
+- Decisions tab: the same node; `.ws-pane-decisions > .ws-msg .ws-msg-replyto` only sets its bottom margin.
+- Discussion panel (320 px, `message-parts-narrow-column.md`): the same node; the box follows the column by `max-width: 100%` and `overflow-wrap: anywhere`.
+- Guest page (`workspace_guest.js` `drawMessage()`, `workspace_guest.css`): `.pg-guest-quote-wrap` with its own `::after` hook holds `.pg-guest-quote` inside the bubble, the box on the page's surface colour. The server sends no box for a deleted or hidden answered message (`ws_guest_quote_reached()`), so the guest sees none.
+
+## Why?
+- Owner (2026-12-16, agent channel message 2799): a reply shows the message it answers as a small bordered box above it, hooked to the reply; it replaced the 2 px quotation line. Plan `plans/reply-box.md` step RB1.
+- The talk with an assistant gets the same box in RB2.

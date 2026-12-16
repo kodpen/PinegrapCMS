@@ -27,6 +27,6 @@ description: Which panel and Workspace places took the looks without a coloured 
 - Site Log (`view_log.php`, `pg_site_log_list_row()`): the Type cell is a `.pg-pill`, "Site Log" teal, "Warning" amber, "Error Log" rose (the type filter's words); the rows carry no `pg-log-row-*` class.
 - Translations' rail (`translations.php`, `.pg-tr-rail-row.active`): `.pg-chosen-fill`, `aria-current="page"`.
 - Offer editor's Summary (`includes/templates/edit_offer.php`): a plain `card`, no start border.
-- Workspace in `backend.src.css`: `.ws-fwd` and `.ws-msg-quote` are quotations; `.ws-side-subgroup`'s line is the border colour; the followed reply's flash (`ws-msg-flash`) is the fill alone.
+- Workspace in `backend.src.css`: `.ws-fwd` is a quotation (a reply's `.ws-msg-quote` is a framed box, `workspace/reply-box-channel.md`); `.ws-side-subgroup`'s line is the border colour; the followed reply's flash (`ws-msg-flash`) is the fill alone.
 
 Related: docs/memory/ui/no-side-stripe.md, docs/memory/workspace/workspace-cards-of-a-kind.md

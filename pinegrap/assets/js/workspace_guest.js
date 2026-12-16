@@ -440,10 +440,21 @@
         bubble.appendChild(drawMeta(message));
 
         if (message.parent) {
+            // The answered message as a small box hooked to the reply
+            // (.pg-guest-quote-wrap); the tooltip holds the whole excerpt.
+            var quoteWrap = el('div', 'pg-guest-quote-wrap');
             var quote = el('button', 'pg-guest-quote');
+            var quoteWords = el('span', '');
             quote.type = 'button';
-            quote.appendChild(el('b', '', message.parent.name));
-            quote.appendChild(el('span', '', message.parent.text));
+            quote.title = (message.parent.name ? message.parent.name + ': ' : '') + message.parent.text;
+
+            if (message.parent.name) {
+                quoteWords.appendChild(el('b', '', message.parent.name));
+                quoteWords.appendChild(document.createTextNode(' '));
+            }
+
+            quoteWords.appendChild(document.createTextNode(message.parent.text));
+            quote.appendChild(quoteWords);
             quote.addEventListener('click', function () {
                 var target = log.querySelector('[data-id="' + message.parent.id + '"]');
 
@@ -453,7 +464,8 @@
                     setTimeout(function () { target.classList.remove('pg-guest-flash'); }, 1600);
                 }
             });
-            bubble.appendChild(quote);
+            quoteWrap.appendChild(quote);
+            bubble.appendChild(quoteWrap);
         }
 
         // Written by the server from the kept words, by the same engine the
