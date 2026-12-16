@@ -84453,9 +84453,10 @@ const StyleDesigner = (function () {
         pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, prep: {}, ahead: {}, ask: [] } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
-    // widget requests among them, and at most this many alive; past it the
-    // one farthest from view goes back to its sketch. Made within this many
-    // pixels of the view.
+    // widget requests among them, and at most this many alive at any zoom
+    // (fewer when the frames are large, none below 15 %: _sdProtoPicMax());
+    // past it the one farthest from view goes back to its sketch. Made
+    // within this many pixels of the view.
     var SD_PROTO_PIC = { loading: 6, alive: 48, margin: 200 };
 
     var SD_PROTO_MARKS = {
@@ -90324,14 +90325,16 @@ const StyleDesigner = (function () {
         Object.keys(P.boxes).forEach(function (id) { P.io.observe(P.boxes[id]); });
     }
 
-    // After the view has moved: the boxes near it nearest its centre, up to
-    // the cap of those alive, that are back at their sketch (dropped by the
-    // cap while farther away) join the queue. The observer does not call
+    // After the view has moved: the pictures past the zoom's cap go back to
+    // their sketch at once; then the boxes near it nearest its centre, up
+    // to that cap, that are back at their sketch (dropped by the cap while
+    // farther away or smaller) join the queue. The observer does not call
     // again for a box that stayed near the view.
     function _sdProtoPicSoon() {
         var P = _sdProto.pics;
         clearTimeout(P.refill);
         if (_sdProtoMoving()) return;
+        _sdProtoPicCap();
         P.refill = setTimeout(function () {
             var ui = _sdProto.ui;
             if (!ui || !_sdProto.open) return;
@@ -90340,7 +90343,7 @@ const StyleDesigner = (function () {
             var fresh = window.PGProtoHotspots.picRefill(ids.map(function (id) {
                 var r = P.boxes[id].getBoundingClientRect();
                 return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
-            }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, P.live, SD_PROTO_PIC.alive);
+            }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, P.live, _sdProtoPicMax());
             P.wait = fresh.concat(P.wait.filter(function (id) { return fresh.indexOf(id) < 0; }));
             _sdProtoPicPump();
         }, 300);
@@ -90353,11 +90356,20 @@ const StyleDesigner = (function () {
         return !!(_sdProto.canvas && _sdProto.canvas.view.moving());
     }
 
+    // How many pictures may live at the view's zoom: fewer when each is
+    // large, none below 15 % (PGProtoHotspots.picAlive()), at most
+    // SD_PROTO_PIC.alive.
+    function _sdProtoPicMax() {
+        var ui = _sdProto.ui;
+        var view = ui && ui.viewport ? { w: ui.viewport.clientWidth, h: ui.viewport.clientHeight } : null;
+        return window.PGProtoHotspots.picAlive(_sdProto.view ? _sdProto.view.k : 1, view, SD_PROTO_PIC.alive, SD_PROTO_PIC.margin);
+    }
+
     // Starts the waiting pictures still near the view, up to the cap of
-    // those loading at once; none while the view moves.
+    // those loading at once; none while the view moves, none far away.
     function _sdProtoPicPump() {
         var P = _sdProto.pics;
-        if (_sdProtoMoving()) return;
+        if (_sdProtoMoving() || !_sdProtoPicMax()) return;
         while (P.loading < SD_PROTO_PIC.loading && P.wait.length) {
             var id = P.wait.shift();
             var box = P.boxes[id];
@@ -90715,18 +90727,20 @@ const StyleDesigner = (function () {
         }, 150);
     }
 
-    // Past the cap of pictures alive, the ones farthest from the view's
-    // centre go back to their sketch.
+    // Past the cap of pictures alive at the view's zoom (_sdProtoPicMax()),
+    // the ones farthest from the view's centre go back to their sketch; the
+    // page opened whole stays.
     function _sdProtoPicCap() {
         var P = _sdProto.pics;
         var ids = Object.keys(P.live).filter(function (id) { return P.live[id].frame && P.live[id].job.done; });
-        if (ids.length <= SD_PROTO_PIC.alive || !_sdProto.ui) return;
+        var max = _sdProtoPicMax();
+        if (ids.length <= max || !_sdProto.ui) return;
         var vr = _sdProto.ui.viewport.getBoundingClientRect();
         var order = window.PGProtoHotspots.picOrder(ids.map(function (id) {
             var r = P.live[id].box.getBoundingClientRect();
             return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
         }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height });
-        order.slice(SD_PROTO_PIC.alive).forEach(function (id) {
+        order.slice(max).forEach(function (id) {
             if (id === P.full) return;
             var pic = P.live[id];
             if (pic.frame && pic.frame.parentNode) pic.frame.parentNode.removeChild(pic.frame);
@@ -90739,7 +90753,7 @@ const StyleDesigner = (function () {
             delete P.rects[id];
         });
         // Their arrows leave from the middle again.
-        _sdProto.canvas.reroute(order.slice(SD_PROTO_PIC.alive));
+        _sdProto.canvas.reroute(order.slice(max));
     }
 
     // The tab a frame's links are edited on: a page's own, a shared

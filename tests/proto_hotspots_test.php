@@ -1338,6 +1338,56 @@ function test_proto_hotspots_picture_refill_after_the_view_moves()
 	pg_assert_same(array(), $out['empty'], 'nothing near');
 }
 
+// How many pictures live follows the zoom: as many frames as can stand
+// within the observer's margin of the view, at most the cap; fewer when each
+// is large, none below 15 %, where every frame shows its sketch.
+function test_proto_hotspots_pictures_alive_follow_the_zoom()
+{
+	$out = proto_hotspots_test_node('var v = { w: 1440, h: 900 };'
+		. ' out = { one: H.picAlive(1, v, 48, 200), two: H.picAlive(2, v, 48, 200), four: H.picAlive(4, v, 48, 200), half: H.picAlive(0.5, v, 48, 200),'
+		. ' edge: H.picAlive(0.15, v, 48, 200), below: H.picAlive(0.149, v, 48, 200), zero: H.picAlive(0, v, 48, 200), bad: H.picAlive("x", v, 48, 200),'
+		. ' small: H.picAlive(1, { w: 300, h: 200 }, 48, 0), noView: H.picAlive(1, null, 48, 200), noCap: H.picAlive(1, v, 0, 200), far: H.PIC_FAR };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(28, $out['one'], 'at 100 %: seven columns of four rows near a 1440 x 900 view');
+	pg_assert_same(12, $out['two'], 'larger frames: fewer alive');
+	pg_assert_same(6, $out['four'], 'larger still: fewer still');
+	pg_assert_same(48, $out['half'], 'small frames: the cap');
+	pg_assert_same(48, $out['edge'], 'at 15 %: still the cap');
+	pg_assert_same(0, $out['below'], 'below 15 %: none, every frame shows its sketch');
+	pg_assert_same(0, $out['zero'], 'no zoom: none');
+	pg_assert_same(0, $out['bad'], 'a zoom that is no number: none');
+	pg_assert_same(4, $out['small'], 'a small view without a margin: two columns of two rows');
+	pg_assert_same(6, $out['noView'], 'no view: the margin alone, three columns of two rows');
+	pg_assert_same(0, $out['noCap'], 'a cap of none');
+	pg_assert_same(0.15, $out['far'], 'the zoom below which no picture lives');
+}
+
+// The view applies that cap: a picture past it goes back to its sketch as
+// soon as the move ends, the refill asks for no more than it, and far away
+// no picture starts loading.
+function test_proto_hotspots_view_pictures_alive_by_zoom()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+
+	$bodies = array();
+
+	foreach (array('_sdProtoPicMax', '_sdProtoPicSoon', '_sdProtoPicPump', '_sdProtoPicCap') as $name) {
+		$start = strpos($source, '    function ' . $name . '() {');
+		$bodies[$name] = ($start !== false) ? substr($source, $start, strpos($source, "\n    }\n", $start) - $start) : '';
+	}
+
+	pg_assert_contains('window.PGProtoHotspots.picAlive(', $bodies['_sdProtoPicMax'], 'the cap is read from the zoom');
+	pg_assert_contains('if (ids.length <= max || !_sdProto.ui) return;', $bodies['_sdProtoPicCap'], 'the cap drops past the zoom\'s count');
+	pg_assert_contains('order.slice(max)', $bodies['_sdProtoPicCap'], 'the farthest past it go back to their sketch');
+	pg_assert_contains("if (_sdProtoMoving()) return;\n        _sdProtoPicCap();", $bodies['_sdProtoPicSoon'], 'when the move ends the cap applies at once');
+	pg_assert_contains('P.live, _sdProtoPicMax());', $bodies['_sdProtoPicSoon'], 'the refill asks for no more than the cap');
+	pg_assert_contains('if (_sdProtoMoving() || !_sdProtoPicMax()) return;', $bodies['_sdProtoPicPump'], 'far away no picture starts');
+}
+
 // Opening (PVS4): the pictures' widgets asked for in batches of at most
 // PIC_BATCH, each picture's answer read back by its place; the documents
 // built in idle time nearest the view first, the ones built skipped.
@@ -1383,7 +1433,7 @@ function test_proto_hotspots_view_pictures_wait_while_moving()
 		$start = strpos($source, '    function ' . $name . '() {');
 		$body = ($start !== false) ? substr($source, $start, strpos($source, "\n    }\n", $start) - $start) : '';
 
-		pg_assert_contains('if (_sdProtoMoving()) return;', $body, $name . '() waits while the view moves');
+		pg_assert_contains('if (_sdProtoMoving()', $body, $name . '() waits while the view moves');
 	}
 
 	pg_assert_contains("if (ui.viewport && _sdProto.view && !_sdProtoMoving()) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);", $source, 'the farthest names change when the move ends');
