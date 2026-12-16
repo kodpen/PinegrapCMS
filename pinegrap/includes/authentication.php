@@ -1117,12 +1117,96 @@ function pg_email_address_matches($given, $stored)
 }
 
 /**
+ * The AES-256-GCM key a value is sealed with, derived from the site's key so
+ * it is never the same bytes as any other use of ENCRYPTION_KEY. The label
+ * is the one the payment gateway secrets were first sealed under, so every
+ * "pgenc2:" value written since opens with it.
+ *
+ * @param string $key
+ * @return string 32 raw bytes
+ */
+function pg_sealed_value_key($key)
+{
+    return hash_hmac('sha256', 'pinegrap-gateway-secret-v2', (string) $key, true);
+}
+
+/**
+ * $plain sealed with $key in the authenticated form: "pgenc2:" + base64 of a
+ * 12-byte IV, the 16-byte GCM tag and the ciphertext. The tag makes a wrong
+ * key or a changed byte fail on opening instead of giving other bytes. Here
+ * rather than in includes/fn/ because get_file.php opens values too and never
+ * loads functions.php.
+ *
+ * @param string $plain
+ * @param string $key
+ * @return string '' without a key, without OpenSSL or when sealing fails
+ */
+function pg_sealed_value_seal($plain, $key)
+{
+    if (((string) $key === '') || !function_exists('openssl_encrypt') || !function_exists('random_bytes')) {
+        return '';
+    }
+
+    $iv = random_bytes(12);
+    $tag = '';
+    $cipher = openssl_encrypt((string) $plain, 'aes-256-gcm', pg_sealed_value_key($key), OPENSSL_RAW_DATA, $iv, $tag, '', 16);
+
+    if (($cipher === false) || (strlen($tag) !== 16)) {
+        return '';
+    }
+
+    return 'pgenc2:' . base64_encode($iv . $tag . $cipher);
+}
+
+/**
+ * Whether a stored value is in the authenticated form pg_sealed_value_seal()
+ * writes.
+ *
+ * @param string $stored
+ * @return bool
+ */
+function pg_sealed_value_is_sealed($stored)
+{
+    return strpos((string) $stored, 'pgenc2:') === 0;
+}
+
+/**
+ * What pg_sealed_value_seal() sealed, opened with $key and its tag checked.
+ *
+ * @param string $stored
+ * @param string $key
+ * @return string|null null when the value is not in that form, the key is
+ *                     wrong or a byte was changed
+ */
+function pg_sealed_value_open($stored, $key)
+{
+    $stored = (string) $stored;
+
+    if (!pg_sealed_value_is_sealed($stored) || ((string) $key === '') || !function_exists('openssl_decrypt')) {
+        return null;
+    }
+
+    $raw = base64_decode(substr($stored, 7), true);
+
+    if (($raw === false) || (strlen($raw) < 28)) {
+        return null;
+    }
+
+    $plain = openssl_decrypt((string) substr($raw, 28), 'aes-256-gcm', pg_sealed_value_key($key), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+
+    return ($plain === false) ? null : $plain;
+}
+
+/**
  * Decrypt API/Secret keys stored in DB. Here rather than in
  * includes/fn/auth.php because get_file.php unseals the object store's secret
  * to sign a file's address, and it never loads functions.php.
  *
- * @param string      $key_base64 the ciphertext encrypt_string_with_iv() gave
- * @param string      $iv_base64  its IV
+ * @param string      $key_base64 the first part encrypt_string_with_iv() gave:
+ *                                'pgenc2', a whole "pgenc2:" value, or an
+ *                                older value's ciphertext
+ * @param string      $iv_base64  the second part: the rest of the value,
+ *                                '' beside a whole value, or the older IV
  * @param string|null $key        the key to open with; null is ENCRYPTION_KEY
  * @return string '' when it does not open
  */
@@ -1134,9 +1218,11 @@ function decode_ssl_keys($key_base64, $iv_base64, $key = null)
 
 /**
  * What decode_ssl_keys() opens, with null instead of '' when the value does
- * not open, so a caller can tell a failure from an empty plaintext. CBC has
- * no MAC: a wrong key passes the padding check about once in 256 tries and
- * gives garbage instead of null.
+ * not open, so a caller can tell a failure from an empty plaintext. A value
+ * in the authenticated form ("pgenc2:") fails on a wrong key or a changed
+ * byte. An older value (AES-256-CBC, "<ciphertext>:<iv>") has no MAC: a
+ * wrong key passes its padding check about once in 256 tries and gives
+ * garbage instead of null.
  *
  * @param string      $key_base64
  * @param string      $iv_base64
@@ -1148,6 +1234,14 @@ function pg_ssl_keys_open($key_base64, $iv_base64, $key = null)
     if ($key === null) {
         $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
     }
+    // The authenticated form: stored whole as "pgenc2:<base64>", which a
+    // caller splitting at the first colon hands over as 'pgenc2' and the
+    // rest; a value kept beside an IV column of its own comes whole with an
+    // empty IV.
+    if ((string) $key_base64 === 'pgenc2')
+        return pg_sealed_value_open('pgenc2:' . $iv_base64, $key);
+    if (pg_sealed_value_is_sealed($key_base64))
+        return ((string) $iv_base64 === '') ? pg_sealed_value_open($key_base64, $key) : null;
     if (((string) $key === '') || !function_exists('openssl_decrypt'))
         return null;
     $crypto_method = 'aes-256-cbc';
