@@ -14,7 +14,7 @@ module: image
 - Quality of the shrunk file: `image_resize_quality`. Not flagged `optimized`: only the size went down.
 
 ## Which doors apply it?
-- `pg_file_store_upload()` (Upload File screen, picker dropzone, cloud picker) when the product profile is not in force; the product profile keeps its own ceiling (`image_product_max_dimension`).
+- `pg_file_store_upload()` (the panel's `upload_files`, picker dropzone, cloud picker) when the product profile is not in force; the product profile keeps its own ceiling (`image_product_max_dimension`).
 - API `files.php` upload without `image_profile=product`; the File Manager upload (`includes/explorer/handle_upload.php`) when Optimize is off (Optimize uses the product ceiling), before a WebP conversion; `editor_add_file.php`.
 - Not applied: design files (`add_design_file.php`), Workspace, form and ERP attachments.
 

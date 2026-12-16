@@ -1889,7 +1889,7 @@ function pg_panel_designer_file($request, $action)
 
         // LIST_FOLDERS — return both flat data AND the rendered <option>
         // HTML produced by select_folder() so the assets panel modal can
-        // either dump the HTML (matching add_file.php's exact look:
+        // either dump the HTML (matching the panel's folder lists:
         // hierarchical indent + access-control colour + [ARCHIVED] tag)
         // or render its own UI from the data.
         case 'list_folders':

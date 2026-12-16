@@ -235,6 +235,16 @@ if ($explorer_area != 'catalog') {
     }
 }
 
+// The Upload window's cloud buttons (includes/fn/cloud_file_picker.php):
+// a file picked in the person's Google Drive, OneDrive or Dropbox, and
+// Connect for each that can be connected. Nothing set up, nothing drawn.
+$explorer_cloud = array('buttons' => '', 'status' => '', 'after' => '');
+
+if ($explorer_area != 'catalog') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+    $explorer_cloud = pg_cloud_picker_upload_parts((int) $user['id']);
+}
+
 // A page's own panel, on the front end, sends the operator here to give that
 // page a short address or to change the one it has: the window opens with the
 // destination already chosen, or on the link itself.
@@ -2154,11 +2164,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     <span class="bi bi-cloud-arrow-up d-block" style="font-size:2rem;"></span>
                     <div class="fw-semibold mt-1" id="upload_dropzone_title"><?php echo lang('Drag files or folders here'); ?></div>
                     <div class="mt-3 d-flex flex-wrap justify-content-center gap-1">
-                        <button type="button" class="btn btn-sm btn-outline theme-primary rounded-pill px-5" id="upload_pick_files"><span class="bi bi-file-earmark me-1"></span><?php echo lang('Choose files'); ?></button>
-                        <button type="button" class="btn btn-sm btn-outline theme-primary rounded-pill px-5" id="upload_pick_images"><span class="bi bi-images me-1"></span><?php echo lang('Choose pictures'); ?></button>
-                        <button type="button" class="btn btn-sm btn-outline theme-primary rounded-pill px-5 d-none" id="upload_pick_zip"><span class="bi bi-file-earmark-zip me-1"></span><?php echo lang('Choose zip'); ?></button>
-                        <button type="button" class="btn btn-sm btn-outline theme-primary rounded-pill px-5" id="upload_pick_folder"><span class="bi bi-folder me-1"></span><?php echo lang('Choose folder'); ?></button>
+                        <button type="button" class="pg-button pg-button-sm" id="upload_pick_files"><span class="bi bi-file-earmark" aria-hidden="true"></span><?php echo lang('Choose files'); ?></button>
+                        <button type="button" class="pg-button pg-button-sm" id="upload_pick_images"><span class="bi bi-images" aria-hidden="true"></span><?php echo lang('Choose pictures'); ?></button>
+                        <button type="button" class="pg-button pg-button-sm d-none" id="upload_pick_zip"><span class="bi bi-file-earmark-zip" aria-hidden="true"></span><?php echo lang('Choose zip'); ?></button>
+                        <button type="button" class="pg-button pg-button-sm" id="upload_pick_folder"><span class="bi bi-folder" aria-hidden="true"></span><?php echo lang('Choose folder'); ?></button>
+                        <?php echo $explorer_cloud['buttons']; ?>
                     </div>
+                    <?php echo $explorer_cloud['status']; ?>
                     <div class="form-text mt-3" id="upload_limit_note"></div>
                 </div>
 
@@ -2211,10 +2223,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <div class="alert theme-danger mt-5 mb-0 d-none" id="upload_error"></div>
             </div>
             <div class="dialog-footer">
-                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
-                <button type="button" class="btn btn-solid theme-primary" id="upload_start_button" disabled><span class="bi bi-cloud-arrow-up me-1"></span><?php echo lang('Upload'); ?></button>
+                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
+                <button type="button" class="pg-button pg-button-fill" id="upload_start_button" disabled><span class="bi bi-cloud-arrow-up" aria-hidden="true"></span><?php echo lang('Upload'); ?></button>
             </div>
 </dialog>
+<?php echo $explorer_cloud['after']; ?>
 
 <!-- The short link wizard, which also changes an existing link. Nothing is
      written until Create or Save is pressed, so closing this at any point
@@ -13681,6 +13694,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('upload_pick_images').classList.toggle('d-none', backupArea);
         document.getElementById('upload_pick_zip').classList.toggle('d-none', !backupArea);
 
+        // A cloud file lands in one of the site's folders, never in the
+        // backup folder.
+        document.querySelectorAll('#upload_dropzone [data-pg-cloud-pick], #upload_dropzone [form^="pg_cloud_connect_"], #pg_cloud_status').forEach(function (node) {
+            node.classList.toggle('d-none', backupArea);
+        });
+
         document.getElementById('upload_dropzone_title').textContent = listingImages
             ? L.drop_pictures_here
             : ((flatView && !backupArea) ? L.drop_files_here : L.drop_files_or_folders_here);
@@ -13719,7 +13738,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         } else {
 
             // Where you are standing, and in a view across folders the top one --
-            // the rule add_file.php has always used, kept because an upload from a
+            // the rule the old upload screen used, kept because an upload from a
             // view that spans everything has no folder of its own to land in.
             loadUploadFolders(createFileFolderId());
         }
@@ -14537,6 +14556,25 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
 
         document.getElementById('upload_start_button').addEventListener('click', startUpload);
+
+        // A file picked in the person's cloud storage is already stored
+        // (assets/js/cloud_file_picker.js): the window closes and the screen
+        // shows the file where it landed, as after an upload.
+        document.addEventListener('pg-cloud-file-added', function (event) {
+            var detail = event.detail || {};
+            var files = (detail.answer && detail.answer.files) || [];
+
+            hideModal(uploadModal, 'upload_modal');
+            toast(fmt(L.upload_done, [files.length]));
+
+            if (state.recycle.available) {
+                var undoItems = files.filter(function (file) { return file && file.id; }).map(function (file) { return { kind: 'file', id: file.id }; });
+
+                if (undoItems.length > 0) { pushUndo({ undo: { type: 'bin', items: undoItems }, redo: null }); }
+            }
+
+            if (detail.folder && (detail.folder !== state.folderId)) { exitAllFiles(detail.folder); } else { reload(); }
+        });
         document.getElementById('upload_file_button').addEventListener('click', openUploadModal);
     })();
 

@@ -2,8 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the cloud file picker of the Upload File screen
- * (includes/fn/cloud_file_picker.php, add_file.php): which address a chosen
+ * Tests for the cloud file picker of the File Manager's Upload window
+ * (includes/fn/cloud_file_picker.php, the panel's cloud_pick action,
+ * view_folders.php): which address a chosen
  * file is read from, the refusals before and during the download, and the
  * hand-off to pg_file_store_upload(), the function every browser upload
  * goes through, with the same refusals.
@@ -153,23 +154,29 @@ function test_cloud_picker_hand_off_has_the_upload_refusals()
 	pg_assert_contains('buyuk.jpg', $stored['message'], 'names the file');
 }
 
-// add_file.php stores the browser's files and the cloud file through the
-// one function, writes no row itself, and checks the folder right and the
-// token before a cloud download.
-function test_cloud_picker_add_file_uses_the_one_store_function()
+// The panel's cloud_pick action stores the picked file through the one
+// function, writes no row itself, and checks the session, the token and the
+// folder right before a cloud download.
+function test_cloud_picker_store_uses_the_one_store_function()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_file.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+	$store = substr($source, strpos($source, 'function pg_cloud_picker_store('));
 
-	// The browser's files through the batch, the picked file directly.
-	pg_assert_same(1, preg_match_all('/pg_file_store_upload\(\s*\$/', $source), 'the cloud path');
-	pg_assert_contains('pg_file_store_upload_batch(', $source, 'the browser path');
+	pg_assert_same(1, preg_match_all('/pg_file_store_upload\(\s*\$/', $store), 'the picked file');
 	pg_assert_same(false, stripos($source, 'INSERT INTO files'), 'no second INSERT');
+	pg_assert_true(strpos($store, "isset(\$choices['pick'][\$provider])") < strpos($store, 'check_edit_access('), 'only a provider on offer');
+	pg_assert_true(strpos($store, 'check_edit_access(') < strpos($store, 'pg_cloud_picker_fetch('), 'the folder right before the download');
+	pg_assert_contains("\$upload_limits['file_max']", substr($store, strpos($store, 'pg_cloud_picker_fetch('), 300), 'downloaded within the upload limit');
+	pg_assert_contains("'design'         => (\$user['role'] <= 1) ?", $store, 'Design File only for a designer or administrator');
 
-	$cloud = substr($source, strpos($source, "if (\$cloud_provider !== '') {"));
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
+	$handler = substr($panel, strpos($panel, 'function pg_panel_cloud_pick('));
+	$handler = substr($handler, 0, strpos($handler, "\n}\n"));
 
-	pg_assert_true(strpos($cloud, 'pg_cloud_picker_token_valid()') < strpos($cloud, 'check_edit_access('), 'the token first');
-	pg_assert_true(strpos($cloud, 'check_edit_access(') < strpos($cloud, 'pg_cloud_picker_fetch('), 'the folder right before the download');
-	pg_assert_contains("\$upload_limits['file_max']", substr($cloud, strpos($cloud, 'pg_cloud_picker_fetch('), 300), 'downloaded within the upload limit');
+	pg_assert_true(strpos($handler, 'panel_login_refusal()') < strpos($handler, 'validate_token();'), 'the session first');
+	pg_assert_true(strpos($handler, 'no_acl_check(') < strpos($handler, 'validate_token();'), 'a basic user without an edit right is refused');
+	pg_assert_true(strpos($handler, 'validate_token();') < strpos($handler, 'pg_cloud_picker_token_answer('), 'the token before the picker token');
+	pg_assert_true(strpos($handler, 'validate_token();') < strpos($handler, 'pg_cloud_picker_store('), 'the token before the download');
 }
 
 // The purpose asks Google only for drive.file, and each person connects
@@ -372,18 +379,28 @@ function test_cloud_picker_onedrive_messages_only_from_the_picker_origin()
 	pg_assert_false(strpos($js, 'Math.random') !== false, 'no Math.random channel id');
 }
 
-// After a cloud file is stored the browser goes where the server says:
-// send_to checked by pg_send_to_url() (a path on this site), never the raw
-// field, whose javascript: or https://other.example value would run or
-// leave the site.
-function test_cloud_picker_done_address_is_checked_on_the_server()
+// The script posts to the panel's cloud_pick action with the Upload
+// window's folder, description and Design File switch, and announces a
+// stored file to the File Manager, which closes the window and shows it.
+function test_cloud_picker_upload_window_wiring()
 {
 	$js = pg_cloud_picker_test_js();
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_file.php');
 
-	pg_assert_false(strpos($js, "getElementById('send_to')") !== false, 'the script does not read the raw send_to field');
-	pg_assert_contains('window.location = config.done', $js, 'the script goes to the checked address');
-	pg_assert_true(preg_match("/'done'\s*=>\s*pg_send_to_url\('view_folders\.php\?view=files'\)/", $page) === 1, 'the screen hands the checked address over');
+	pg_assert_contains("fetch('api.php?action=cloud_pick',", $js, 'the panel action');
+	pg_assert_contains("data.set('folder', folder);", $js, 'the window folder');
+	pg_assert_contains("fieldValue('upload_description')", $js, 'the window description');
+	pg_assert_contains("document.getElementById('upload_design')", $js, 'the Design File switch');
+	pg_assert_contains("new CustomEvent('pg-cloud-file-added'", $js, 'a stored file is announced');
+	pg_assert_false(strpos($js, 'window.location =') !== false, 'the screen is not left');
+
+	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_contains("\$explorer_cloud = pg_cloud_picker_upload_parts((int) \$user['id']);", $explorer, 'the window asks for its cloud parts');
+	pg_assert_contains("<?php echo \$explorer_cloud['buttons']; ?>", $explorer, 'the buttons in the Choose files row');
+	pg_assert_contains("document.addEventListener('pg-cloud-file-added', function (event) {", $explorer, 'the File Manager shows the stored file');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+	pg_assert_contains("'file_picker', 'view_folders.php?view=files&upload=1&picker_connect=1', 'person')", $source, 'Connect comes back to the open Upload window');
 }
 
 // A OneDrive window the person closed before its token came back is a

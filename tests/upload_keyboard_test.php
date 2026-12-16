@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Source pins for keyboard use of the upload screens (add_file.php,
- * add_design_file.php): a real Choose files button beside the Dropzone drop
+ * Source pins for keyboard use of the upload screen
+ * (add_design_file.php): a real Choose files button beside the Dropzone drop
  * area, and a queued file's remove link that shows while it has focus.
  *
  * @author      Erdal Güral (Kodpen)
@@ -23,7 +23,7 @@ function upload_keyboard_source($path)
 
 function test_upload_keyboard_choose_files_button()
 {
-	foreach (array('add_file.php', 'add_design_file.php') as $file) {
+	foreach (array('add_design_file.php') as $file) {
 		$src = upload_keyboard_source($file);
 
 		pg_assert_true(

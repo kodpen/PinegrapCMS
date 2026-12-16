@@ -6,11 +6,11 @@ description: Why an empty $_POST is an error (post_max_size), pg_post_body_disca
 ## Why is an empty $_POST an error?
 - When `post_max_size` is exceeded PHP discards the body before the script runs: `$_POST` and `$_FILES` are empty; the only trace is a warning in the error log.
 - A script that treats this as "no POST yet" redraws the form and returns 200, which the browser reads as success. Symptom: "I choose the file, it says uploaded, nothing uploads".
-- `pg_post_body_discarded()` (`includes/fn/files.php`) catches it via `Content-Length`; in `add_file.php` it is the first step after `init.php`. Every new script that receives a form POST must have this check right after `init.php`.
+- `pg_post_body_discarded()` (`includes/fn/files.php`) catches it via `Content-Length`; in `pg_panel_upload_files()` it comes before the token check. Every new script that receives a form POST must have this check right after `init.php`.
 - Never in an endpoint whose body is JSON (`api.php` and the like): PHP does not fill `$_POST` from JSON, so the check fires on every request and even a small PNG got 413. Read `php://input` there instead.
 
 ## What two rules follow?
-1. A flag that requests JSON cannot live in the body: `jsonreturn` did, and the request that loses its body is the one that most needs a JSON answer. Put it in the query string (`add_file.php?jsonreturn=true`); `X-Requested-With` is the fallback; the response is **413**.
+1. A flag that requests JSON cannot live in the body: `jsonreturn` did, and the request that loses its body is the one that most needs a JSON answer. Put it in the query string (`api.php?action=upload_files`); `X-Requested-With` is the fallback; the response is **413**.
 2. `ini_get()` returns strings: comparing a size with `"8M"` compares with `8`. Always use `pg_ini_bytes()` (`includes/image_engine.php`, so `get_file.php` has it too).
 
 ## What are the three ceilings in pg_upload_limits()?

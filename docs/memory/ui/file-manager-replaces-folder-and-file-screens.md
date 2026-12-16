@@ -20,7 +20,7 @@ description: The folder screens (add_folder, edit_folder, their form) and the cl
 - Not there: the Optimize button's estimated saving percentage, a Description column (the preview panel shows it and the search reads it), sorting by several columns at once.
 
 ## Which links and notices moved?
-- Dashboard widget 7 opens a recent folder as `view_folders.php?folder=N`. The files figure, widget 18, the panel search's Files action, `add_file.php`, `create_file.php`, `optimize.php` and the cloud picker land on the Files view; their notices go to `liveform('view_folders')`, which the File Manager prints.
+- Dashboard widget 7 opens a recent folder as `view_folders.php?folder=N`. The files figure, widget 18, the panel search's Files action, `create_file.php` and `optimize.php` land on the Files view (Upload File is retired, `upload-file-retired.md`); their notices go to `liveform('view_folders')`, which the File Manager prints.
 - The panel search has no Add Folder action; `get_help_url.php` has no rows for the three screens.
 - `create_file.php` has no link left (the old list's toolbar was its only one); `edit_files.php` is posted only by `view_design_files.php`.
 

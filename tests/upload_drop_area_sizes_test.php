@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Source pins for the file sizes in the drop area of Upload File
- * (add_file.php) and Upload Design Files (add_design_file.php): the size
+ * Source pins for the file sizes in the drop area of
+ * Upload Design Files (add_design_file.php): the size
  * under each file and the too-big refusal use the panel's units (1024-based,
  * B and KB whole, MB and up with one decimal) and its decimal mark, the same
  * way as the limit line above the drop area, and Dropzone's own
@@ -26,7 +26,7 @@ function upload_drop_area_sizes_source($file)
 
 function test_upload_drop_area_sizes_in_panel_units()
 {
-	foreach (array('add_file.php', 'add_design_file.php') as $file) {
+	foreach (array('add_design_file.php') as $file) {
 		$src = upload_drop_area_sizes_source($file);
 
 		pg_assert_contains('filesizeBase: 1024,', $src, $file . ': Dropzone sizes still base 1000');
@@ -44,7 +44,7 @@ function test_upload_drop_area_sizes_in_panel_units()
 
 function test_upload_drop_area_too_big_names_the_server_limit()
 {
-	foreach (array('add_file.php', 'add_design_file.php') as $file) {
+	foreach (array('add_design_file.php') as $file) {
 		$src = upload_drop_area_sizes_source($file);
 
 		pg_assert_false(strpos($src, '{{filesize}}') !== false, $file . ': Dropzone {{filesize}} still shown');

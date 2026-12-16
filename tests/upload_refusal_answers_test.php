@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Source pins for the refusal answers of Upload Design Files
- * (add_design_file.php) and Upload File (add_file.php): Dropzone counts any
+ * (add_design_file.php): Dropzone counts any
  * 2xx answer as success, so every refusal on its XHR path is JSON with a 4xx
  * status, a body PHP discarded for being over post_max_size is refused before
  * the form branch, and the screen shows the reason in a visible alert line.
@@ -56,7 +56,7 @@ function test_upload_refusal_xhr_refusals_are_json_4xx()
 
 function test_upload_refusal_screen_shows_the_reason()
 {
-	foreach (array('add_design_file.php', 'add_file.php') as $file) {
+	foreach (array('add_design_file.php') as $file) {
 		upload_refusal_answers_assert_screen($file);
 	}
 }
@@ -79,35 +79,13 @@ function upload_refusal_answers_assert_screen($file)
 	pg_assert_true($start !== false, $file . ': no sendingmultiple handler');
 	pg_assert_contains('$("#pg_upload_error").prop("hidden", true)', substr($src, (int) $start, 300), $file . ': old failure line not hidden on a new send');
 
-	// The real ceilings, as on Upload File: per file, the queue as a whole,
+	// The real ceilings: per file, the queue as a whole,
 	// and a line saying both.
 	pg_assert_false(strpos($src, 'maxFilesize: 9999') !== false, $file . ': maxFilesize is no limit');
 	pg_assert_contains("maxFilesize: ' . \$dropzone_file_max_mb . ',", $src, $file . ': maxFilesize not the server limit');
 	pg_assert_contains('dictFileTooBig: ', $src, $file . ': no dictFileTooBig');
 	pg_assert_contains('accept: function (file, done)', $src, $file . ': queue total not checked');
 	pg_assert_contains("'string' => 'At most {var:1} per file, and {var:2} in one upload.'", $src, $file . ': no limits line');
-}
-
-function test_upload_refusal_add_file_xhr_refusals_are_json_4xx()
-{
-	$src = upload_refusal_answers_source('add_file.php');
-
-	// The discarded-body answer carries the key Dropzone writes into each bubble.
-	pg_assert_contains("'error'   => \$message", $src, 'refusal answer has no error key');
-	pg_assert_contains('upload_refusal_answer(413, $upload_message)', $src, 'discarded body not answered through the refusal helper');
-
-	pg_assert_contains("upload_refusal_answer(403, lang('Your session expired. Reload the page and try again.'))", $src, 'token refusal not JSON 403');
-	pg_assert_contains("upload_refusal_answer(400, lang('Please select a file.'))", $src, 'empty batch not JSON 400');
-	pg_assert_contains("upload_refusal_answer(403, lang('Access denied.'))", $src, 'folder refusal not JSON 403');
-
-	// The token check runs before validate_token_field(), whose HTML page
-	// answers 200.
-	$json_token = strpos($src, "upload_refusal_answer(403, lang('Your session expired.");
-	$html_token = strpos($src, 'validate_token_field();');
-	pg_assert_true($json_token !== false && $html_token !== false && $json_token < $html_token, 'JSON token check after validate_token_field()');
-
-	// A Dropzone batch where every file failed is refused, not redirected.
-	pg_assert_contains('upload_refusal_answer(400, $upload_failed_message)', $src, 'all-failed batch not refused');
 }
 
 function test_upload_refusal_design_files_checked_before_copy()

@@ -29,7 +29,7 @@ description: The notes import's upload: picked list, checks, unreadable files, X
 - A `beforeunload` guard stands only while sending, reading or writing (a standing one blocks the back-forward cache).
 
 ## What does the server say about a file it did not get whole?
-- `ws_note_import_upload_error($name, $error, $file_max)`: add_file.php's sentences naming the file. No Site Log line; PARTIAL (a cancel) or a size code is not logged; codes 6-8 and a non-upload temp file go to `ws_note_import_log_failure()`. UPLOAD_ERR_NO_FILE reads as an empty upload, unlogged.
+- `ws_note_import_upload_error($name, $error, $file_max)`: the library upload's sentences naming the file. No Site Log line; PARTIAL (a cancel) or a size code is not logged; codes 6-8 and a non-upload temp file go to `ws_note_import_log_failure()`. UPLOAD_ERR_NO_FILE reads as an empty upload, unlogged.
 
 ## Why is the session closed before staging?
 - Staging .enex or a zip can pass 30 s; the session lock held the person's other requests. The endpoint makes the token, keeps it in the session, `session_write_close()`, raises the time limit (guarded), then stages with it. A failed stage: later steps say "The upload has expired. Start again."

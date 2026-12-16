@@ -792,6 +792,11 @@ function pg_clean_up_file_list()
         // renamed, moved, described, switched to a theme and opened in its
         // code editor in the same file window.
         'edit_design_file.php',
+        // Upload File, retired with 2026.11.0: files and folders are uploaded
+        // in the File Manager's Upload window (view_folders.php?upload=1),
+        // which has the cloud picker too; other screens upload through the
+        // panel's upload_files action.
+        'add_file.php',
         // The legacy page designer, retired with 2026.11.0: a classic style
         // opens in the visual designer and a page's custom layout in
         // edit_page_layout.php.
@@ -1769,7 +1774,7 @@ function pg_upload_limit_hint($app_max = 0)
 }
 
 /**
- * The rules a library upload (Upload File, the panel's upload_files) is
+ * The rules a library upload (the panel's upload_files) is
  * held to: 'product' (compressed, scaled down to the shop's product
  * ceiling, checked against its minimum) only when the caller asked for it and the shop's product pipeline
  * (image_product_optimize) is on; '' otherwise, and the file is stored as
@@ -1792,10 +1797,10 @@ function pg_upload_image_profile($posted, $settings)
 
 
 /**
- * Stores one file that arrived for the file library: the rules every file
- * of the Upload File screen goes through (add_file.php), whether the browser
- * sent it or the server downloaded it from the person's cloud storage
- * (includes/fn/cloud_file_picker.php).
+ * Stores one file that arrived for the file library: the rules every
+ * library upload goes through (the panel's upload_files action), whether the
+ * browser sent it or the server downloaded it from the person's cloud
+ * storage (includes/fn/cloud_file_picker.php).
  *
  * In order: a name the web server would run is refused, a file over the
  * biggest single upload this server accepts is refused, the name is
@@ -1999,9 +2004,8 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 /**
  * Stores every file of a multipart upload's file[] field through
  * pg_file_store_upload(), one by one: a file that fails does not stop the
- * rest. Each refusal is written to the Site Log. Used by Upload File
- * (add_file.php) and the panel's upload_files action
- * (includes/panel/content.php).
+ * rest. Each refusal is written to the Site Log. Used by the panel's
+ * upload_files action (includes/panel/content.php).
  *
  * @param array $files   $_FILES['file'] (name, tmp_name, size, error lists)
  * @param array $options pg_file_store_upload()'s options

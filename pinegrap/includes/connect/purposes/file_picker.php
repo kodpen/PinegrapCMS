@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Picking a file from the person's own cloud storage on the Upload File
- * screen (add_file.php; includes/fn/cloud_file_picker.php). The browser only
+ * Picking a file from the person's own cloud storage in the File Manager's
+ * Upload window (includes/fn/cloud_file_picker.php). The browser only
  * hands back the chosen file's id; the server downloads it with this
  * connection's token and stores it through the same rules as an upload.
  *

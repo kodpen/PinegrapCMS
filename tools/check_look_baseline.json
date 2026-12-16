@@ -75,10 +75,6 @@
         "button": 2,
         "tabs": 0
     },
-    "add_file.php": {
-        "button": 4,
-        "tabs": 0
-    },
     "add_order.php": {
         "button": 11,
         "tabs": 0
@@ -1011,7 +1007,7 @@
         "tabs": 0
     },
     "view_folders.php": {
-        "button": 77,
+        "button": 55,
         "tabs": 0
     },
     "view_gift_cards.php": {

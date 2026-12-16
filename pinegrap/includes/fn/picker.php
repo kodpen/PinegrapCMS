@@ -1739,7 +1739,7 @@ function pg_picker_folder_upload_verdict($kind, $folder, $user)
 
 /**
  * The answer to an upload: one file stored into the folder by
- * pg_file_store_upload(), under the rules of Upload File, and handed back as
+ * pg_file_store_upload(), under the library's upload rules, and handed back as
  * the dialog's item. The caller has checked the method, the body and the
  * token.
  *

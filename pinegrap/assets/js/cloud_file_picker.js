@@ -1,15 +1,21 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The cloud file picker of the Upload File screen (add_file.php): opens the
- * Google Picker, the OneDrive file picker v8 or the Dropbox Chooser and
- * sends only the chosen file's id or link to add_file.php, which downloads the file on the server and stores
- * it through the same rules as an upload (includes/fn/cloud_file_picker.php).
+ * The cloud file picker of the File Manager's Upload window
+ * (view_folders.php): opens the Google Picker, the OneDrive file picker v8 or
+ * the Dropbox Chooser and sends only the chosen file's id or link to the
+ * panel's cloud_pick action (api.php), which downloads the file on the server
+ * and stores it through the same rules as an upload
+ * (includes/fn/cloud_file_picker.php). The file lands in the window's Folder
+ * with its Description and Design File switch.
  *
  * The settings come from the screen as JSON (#pg_cloud_picker_config): per
  * provider what its picker needs (Google: API key and project number;
  * Dropbox: app key; OneDrive: nothing, its address and tokens come from the
- * server when it opens) and the screen's translated sentences.
+ * server when it opens) and the screen's translated sentences. A stored file
+ * is announced with a pg-cloud-file-added event on the document, carrying
+ * the server's answer and the folder; the File Manager closes the window and
+ * shows the file.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -79,12 +85,21 @@
         });
     }
 
-    function uploadForm() {
-        return document.getElementById('dropzone');
+    function token() {
+        return (typeof window.software_token !== 'undefined') ? String(window.software_token) : '';
+    }
+
+    function fieldValue(id) {
+        var field = document.getElementById(id);
+
+        return field ? field.value : '';
     }
 
     function post(data) {
-        return fetch('add_file.php?jsonreturn=true', {
+        data.set('action', 'cloud_pick');
+        data.set('token', token());
+
+        return fetch('api.php?action=cloud_pick', {
             method: 'POST',
             body: data,
             credentials: 'same-origin',
@@ -96,15 +111,18 @@
         });
     }
 
-    // The chosen file goes to the server with the folder, description and
-    // design settings of the upload form, never its file input.
+    // The chosen file goes to the server with the Upload window's folder,
+    // description and Design File switch.
     function send(provider, choice, button) {
-        var data = new FormData(uploadForm());
+        var data = new FormData();
+        var design = document.getElementById('upload_design');
+        var folder = fieldValue('upload_folder');
 
-        data.delete('file[]');
         data.set('cloud_provider', provider);
         data.set('cloud_choice', JSON.stringify(choice));
-        data.set('jsonreturn', 'true');
+        data.set('folder', folder);
+        data.set('description', fieldValue('upload_description'));
+        data.set('design', (design && design.checked) ? '1' : '');
 
         button.disabled = true;
         say(config.texts.downloading);
@@ -113,8 +131,8 @@
             button.disabled = false;
 
             if ((answer.status === 'success') && answer.files && answer.files.length) {
-                // Checked on the server (pg_send_to_url()): only a path on this site.
-                window.location = config.done;
+                say('');
+                document.dispatchEvent(new CustomEvent('pg-cloud-file-added', {detail: {answer: answer, folder: parseInt(folder, 10) || 0}}));
 
                 return;
             }
@@ -132,7 +150,6 @@
     function pickerToken(extra) {
         var data = new FormData();
 
-        data.set('token', uploadForm().querySelector('input[name="token"]').value);
         data.set('cloud_action', 'token');
 
         Object.keys(extra || {}).forEach(function (name) {

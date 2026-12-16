@@ -4,8 +4,8 @@
  *
  * Tests for the panel's upload door (api.php action upload_files,
  * pg_panel_upload_files()): the product and variant set screens and the
- * Pictures card store their files through it with the rules and answers of
- * Upload File. The answer is a pure function in includes/fn/files.php; the order of the handler's refusals is pinned in
+ * Pictures card store their files through it with the library's upload
+ * rules and answers. The answer is a pure function in includes/fn/files.php; the order of the handler's refusals is pinned in
  * its source.
  *
  * @author      Erdal Güral (Kodpen)
@@ -104,14 +104,4 @@ function test_upload_files_callers_post_to_the_door()
 
 	pg_assert_contains("url:         'api.php?action=upload_files',", $js, 'product screens do not post to the door');
 	pg_assert_contains("form.append('action', 'upload_files');", $js);
-	pg_assert_false(strpos($js, 'add_file.php') !== false, 'product_builder.js still names add_file.php');
-	pg_assert_false(strpos(upload_files_action_source('assets/js/pg_pics_menu.js'), 'add_file.php') !== false, 'pg_pics_menu.js still names add_file.php');
-}
-
-function test_upload_files_add_file_shares_the_batch()
-{
-	$src = upload_files_action_source('add_file.php');
-
-	pg_assert_contains('pg_file_store_upload_batch(', $src, 'Upload File stores its own way');
-	pg_assert_contains('pg_file_upload_answer(', $src, 'Upload File answers its own way');
 }

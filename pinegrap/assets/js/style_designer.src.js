@@ -67715,7 +67715,7 @@ const StyleDesigner = (function () {
         // ── Folder list (lazy-loaded from designer_file/list_folders) ────────
         // First open of the create-options modal triggers the fetch; subsequent
         // opens reuse the cached HTML. The server returns the exact <option>
-        // markup that select_folder() emits in add_file.php — preserves
+        // markup that select_folder() emits on the panel's folder lists — preserves
         // hierarchical indent (&nbsp;) AND the access-control colour class
         // (.public / .private / .guest / .registration / .membership) so the
         // user sees the same colour cues they get in the rest of the admin.
@@ -67831,7 +67831,7 @@ const StyleDesigner = (function () {
                 // Server-rendered <option> markup from select_folder() —
                 // hierarchical &nbsp; indent + class="public|private|guest|
                 // registration|membership" for the access-control colour
-                // (matches add_file.php exactly). The backend.css that paints
+                // (matches the panel's folder lists). The backend.css that paints
                 // those classes is already loaded by output_header() on the
                 // designer page, so dropping the HTML in is enough.
                 folderSel.innerHTML = optsHtml;

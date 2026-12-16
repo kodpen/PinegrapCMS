@@ -694,7 +694,7 @@ function pg_dashboard_v2_shortcuts()
 
     return array(
         'new_page'        => $s(lang('New page'), 'bi-file-earmark-plus', 'add_page.php', 'files'),
-        'upload_file'     => $s(lang('Upload file'), 'bi-upload', 'add_file.php', 'files'),
+        'upload_file'     => $s(lang('Upload file'), 'bi-upload', 'view_folders.php?view=files&upload=1', 'files'),
         'add_user'        => $s(lang('Add user'), 'bi-person-plus', 'add_user.php', 'manager_area'),
         'start_flow'      => $s(lang('Start flow'), 'bi-diagram-3', 'workspace_flows.php', 'flows'),
         'get_report'      => $s(lang('Get report'), 'bi-file-earmark-bar-graph', 'view_visitor_reports.php', 'visitors'),

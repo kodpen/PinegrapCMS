@@ -1,13 +1,13 @@
 ---
 name: file-screen-destinations
-description: Where Upload File and Upload Design Files go after the back arrow and a finished upload; the encoded send_to of the design file links; the blank-name refusal of the file renames
+description: Where Upload Design Files goes after the back arrow and a finished upload; the encoded send_to of the design file links; the blank-name refusal of the file renames
 ---
 
 ## Which links encode send_to and the file name?
 - The Artifact Canvas button of All Design Files escapes the file name; its name link opens the file window (`view_folders.php?file=N&window=1`) with no `send_to`. A view change gives `?filter=default&filter=my_photos`; unencoded, PHP read `send_to` up to the first `&` and Back landed on the old view, and a legacy name with `&`, `+` or `#` opened the wrong file. Pinned by `tests/file_list_links_encoding_test.php`.
 
 ## Where do the arrow and the breadcrumb go?
-- Upload File / Upload Design Files: the arrow is `pg_send_to_url(<list>)`, the crumb `pg_send_to_list_url(<list>)` (it was the bare list, so Cancel dropped the filter).
+- Upload Design Files: the arrow is `pg_send_to_url(<list>)`, the crumb `pg_send_to_list_url(<list>)` (it was the bare list, so Cancel dropped the filter). Upload File had the same until it was retired (`upload-file-retired.md`).
 
 ## Where does a finished upload go?
 - To a server-resolved `json_encode(pg_send_to_url(<list>), JSON_HEX_…)`, not `$('#send_to').val()`: an absolute or `javascript:` `send_to` was followed.

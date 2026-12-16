@@ -404,7 +404,7 @@ function ws_note_import_load($viewer, $token)
 
 /**
  * What to tell the person about a file PHP did not take in whole: the
- * sentences add_file.php says for the same codes, naming the file.
+ * sentences the library upload says for the same codes, naming the file.
  *
  * @param string $name     the file's name as it was sent
  * @param int    $error    PHP's upload error code

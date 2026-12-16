@@ -4,7 +4,8 @@
  *
  * Tests that the folder screens (add_folder.php, edit_folder.php and their
  * shared form), the classic files list (view_files.php), Edit File
- * (edit_file.php) and Edit Design File (edit_design_file.php) are gone and that
+ * (edit_file.php), Edit Design File (edit_design_file.php) and Upload File
+ * (add_file.php) are gone and that
  * the File Manager does their work: nothing links to them, Cleanup deletes
  * them on an updated site, the File Manager's menu panel holds only its
  * tree, the root folder is renamed and given the site's default page styles
@@ -26,7 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_folders.php');
 
 function folder_and_file_screens_retired_files()
 {
-	return array('add_folder.php', 'edit_folder.php', 'includes/forms/folder_form.php', 'view_files.php', 'edit_file.php', 'edit_design_file.php');
+	return array('add_folder.php', 'edit_folder.php', 'includes/forms/folder_form.php', 'view_files.php', 'edit_file.php', 'edit_design_file.php', 'add_file.php');
 }
 
 function folder_and_file_screens_retired_source($path)
@@ -47,7 +48,7 @@ function test_folder_and_file_screens_retired_are_gone_and_cleaned_up()
 function test_folder_and_file_screens_retired_nothing_links_to_them()
 {
 	$root = PG_FUNCTIONS_DIR;
-	$names = array('add_folder.php', 'edit_folder.php', 'folder_form.php', 'view_files.php', 'edit_file.php', 'edit_design_file.php');
+	$names = array('add_folder.php', 'edit_folder.php', 'folder_form.php', 'view_files.php', 'edit_file.php', 'edit_design_file.php', 'add_file.php');
 	$found = array();
 
 	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
@@ -104,12 +105,14 @@ function test_folder_and_file_screens_retired_ways_in_open_the_file_manager()
 	$search = folder_and_file_screens_retired_source('includes/fn/panel_screens.php');
 	pg_assert_contains("'Files', 'bi-folder2-open', 'view_folders.php?view=files'", $search, 'Files in the panel search opens the Files view');
 	pg_assert_false(strpos($search, "'Add Folder'") !== false, 'no Add Folder action');
+	pg_assert_contains("'Add File', 'bi-file-earmark-arrow-up', 'view_folders.php?view=files&upload=1'", $search, 'Add File in the panel search opens the Upload window');
+	pg_assert_contains("\$s(lang('Upload file'), 'bi-upload', 'view_folders.php?view=files&upload=1', 'files')", folder_and_file_screens_retired_source('includes/dashboard/v2/figures.php'), 'the dashboard Upload file opens the Upload window');
+	pg_assert_same('https://pinegrap.com/introduction', get_help_url(array('screen' => 'add_file')), 'no help row for Upload File');
 
 	pg_assert_contains("go(PATH . SOFTWARE_DIRECTORY . '/view_folders.php?view=files');", folder_and_file_screens_retired_source('optimize.php'), 'optimize goes back to the Files view');
 	pg_assert_contains("header('Location: view_folders.php?view=files');", folder_and_file_screens_retired_source('create_file.php'), 'a created file lands in the Files view');
-	pg_assert_contains("'done'  => pg_send_to_url('view_folders.php?view=files')", folder_and_file_screens_retired_source('add_file.php'), 'the cloud picker lands in the Files view');
 
-	foreach (array('add_file.php', 'create_file.php', 'optimize.php') as $path) {
+	foreach (array('create_file.php', 'optimize.php') as $path) {
 		pg_assert_contains("new liveform('view_folders');", folder_and_file_screens_retired_source($path), $path . ' leaves its notice for the File Manager');
 	}
 }

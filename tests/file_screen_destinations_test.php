@@ -2,10 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for where Upload File and Upload Design Files go after the back
- * arrow and a finished upload: the send_to they were opened with (a File Manager view,
- * a filtered list, the dashboard), never a raw request value; without one, the
- * File Manager's Files view.
+ * Tests for where Upload Design Files goes after the back arrow and a
+ * finished upload: the send_to it was opened with (a filtered list, the
+ * dashboard), never a raw request value; without one, All Design Files.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,7 +26,6 @@ function test_upload_screens_back_arrow_and_success_follow_send_to()
 {
 	// The screen, where it goes without send_to, its list crumb (label, list).
 	$cases = array(
-		'add_file.php' => array('view_folders.php?view=files', 'File Manager', 'view_folders.php'),
 		'add_design_file.php' => array('view_design_files.php', 'All Design Files', 'view_design_files.php'),
 	);
 

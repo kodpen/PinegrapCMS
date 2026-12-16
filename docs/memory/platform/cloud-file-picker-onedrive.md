@@ -1,6 +1,6 @@
 ---
 name: cloud-file-picker-onedrive
-description: OneDrive in Upload File's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
+description: OneDrive in the Upload window's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
 module: cloud_file_picker
 ---
 
