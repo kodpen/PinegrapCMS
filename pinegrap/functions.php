@@ -276,6 +276,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_new.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_site_link.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/reviews.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_likes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_questions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/wishlist.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_notify.php');
