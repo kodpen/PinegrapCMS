@@ -1199,26 +1199,31 @@ function ws_claude_summary_instruction()
 }
 
 /**
- * The place part of the summary's brief: no message asked, so the channel's
- * words, the people and the channel's memory, then the summary's
- * instruction as the request. Pure.
+ * The place part of the summary's brief: no message asked, so the people
+ * and the channel's memory, the channel's words, the moment, then the
+ * summary's instruction as the request, in the order of
+ * ws_ai_briefing_order(): what stands from one day's summary to the next
+ * comes first, what changes after it. Pure.
  *
  * @param string   $context      ws_ai_channel_context() of the channel
  * @param string   $people       ws_ai_team_text()
  * @param string[] $memory_parts ws_ai_memory_parts() of the channel
+ * @param string   $moment       ws_ai_moment_line(), '' when the head says it
  * @return string[]
  */
-function ws_claude_summary_brief_parts($context, $people, $memory_parts)
+function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment = '')
 {
-    $parts = array(pg_ai_data_block('channel', (string) $context), '');
-    $parts[] = 'People in the workspace:';
-    $parts[] = pg_ai_data_block('people', (string) $people);
-    $parts[] = '';
-    $parts = array_merge($parts, (array) $memory_parts);
-    $parts[] = 'Nobody asked in a message: the site asks for its daily summary, posted in this channel. The request:';
-    $parts[] = pg_ai_data_block('request', ws_claude_summary_instruction());
+    $standing = array_merge(array('People in the workspace:', pg_ai_data_block('people', (string) $people), ''), (array) $memory_parts);
 
-    return $parts;
+    return ws_ai_briefing_order(array(
+        'standing' => $standing,
+        'told'     => array(pg_ai_data_block('channel', (string) $context), ''),
+        'changing' => ((string) $moment !== '') ? array((string) $moment, '') : array(),
+        'request'  => array(
+            'Nobody asked in a message: the site asks for its daily summary, posted in this channel. The request:',
+            pg_ai_data_block('request', ws_claude_summary_instruction()),
+        ),
+    ));
 }
 
 /**

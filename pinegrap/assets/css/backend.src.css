@@ -48467,6 +48467,12 @@ main#content.pg-install {
   color: var(--pg-fg-3);
   white-space: nowrap;
 }
+.ws-use-cached {
+  display: block;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-regular);
+  color: var(--pg-fg-3);
+}
 .ws-use-share {
   display: inline-flex;
   align-items: center;

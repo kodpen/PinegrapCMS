@@ -4267,7 +4267,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             return $fail(lang('Claude may not be asked in this channel.'));
         }
 
-        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel));
+        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel), ws_ai_moment_line());
+        $moment_told = true;
         // The instruction is English; the summary is in the site's language.
         $request_text = '';
     } else {

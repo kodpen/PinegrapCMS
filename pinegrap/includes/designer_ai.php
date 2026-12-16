@@ -6101,12 +6101,10 @@ function pg_design_ai_framework_line($page)
  */
 function pg_design_ai_system_prompt($row, $asker, $page)
 {
-    $name = function_exists('ws_person_name') ? ws_person_name($asker['id']) : '';
-
     if (pg_design_ai_is_site_request($row)) {
-        $lines = pg_design_ai_site_prompt_lines($name, $page);
+        $lines = pg_design_ai_site_prompt_lines($page);
     } else {
-        $lines = pg_design_ai_page_prompt_lines($row, $name, $page);
+        $lines = pg_design_ai_page_prompt_lines($row, $page);
     }
 
     $lines[] = '';
@@ -6127,20 +6125,20 @@ function pg_design_ai_system_prompt($row, $asker, $page)
  * The instructions of a request about a page or its selected element, up to
  * the rules.
  *
- * @param array  $row
- * @param string $name who asked
- * @param array  $page
+ * @param array $row
+ * @param array $page
  * @return string[]
  */
-function pg_design_ai_page_prompt_lines($row, $name, $page)
+function pg_design_ai_page_prompt_lines($row, $page)
 {
-    $scope = ((string) $row['node_id'] !== '')
-        ? 'the selected element ' . $row['node_id'] . ' of the page'
-        : 'the page';
-
+    // Who asked and which page or element stand in the first message
+    // (pg_design_ai_asked_line()): the system text stays the same from one
+    // request to the next, so the provider can read it from its cache.
     $lines = array(
         'You are Pinegrap AI, working in the Visual Page Editor of the Pinegrap site ' . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . '.',
-        $name . ' asks you to change ' . $scope . ' "' . $page['page_name'] . '" (page ' . (int) $page['page_id'] . ').',
+        ((string) $row['node_id'] !== '')
+            ? 'A person asks you to change the selected element of a page; the first message names them, the page and the element.'
+            : 'A person asks you to change a page; the first message names them and the page.',
         pg_design_ai_framework_line($page),
         '',
         'How the page is shown to you:',
@@ -6174,15 +6172,14 @@ function pg_design_ai_page_prompt_lines($row, $name, $page)
  * The instructions of a request for the whole site, up to the rules: find
  * first, read only the pages that matter, and the limits.
  *
- * @param string $name who asked
- * @param array  $page the page the person stands on
+ * @param array $page the page the person stands on
  * @return string[]
  */
-function pg_design_ai_site_prompt_lines($name, $page)
+function pg_design_ai_site_prompt_lines($page)
 {
     $lines = array(
         'You are Pinegrap AI, working in the Visual Page Editor of the Pinegrap site ' . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . '.',
-        $name . ' asks you about the whole site, standing on the page "' . $page['page_name'] . '" (page ' . (int) $page['page_id'] . ').',
+        'A person asks you about the whole site, standing on a page; the first message names them and the page.',
         'The site is made of pages of visual designs and of shared components, each written once and shown on every page that places it.',
         '',
         'How to find the places:',
@@ -6242,6 +6239,8 @@ function pg_design_ai_start($row, $asker)
         return array('ok' => false, 'error' => lang('The page could not be read.'), 'state' => null);
     }
 
+    $asked_by = function_exists('ws_person_name') ? ws_person_name($asker['id']) : '';
+
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
     if (pg_design_ai_is_site_request($row)) {
@@ -6250,7 +6249,7 @@ function pg_design_ai_start($row, $asker)
         return array('ok' => true, 'error' => '', 'state' => array(
             'messages'   => array(
                 array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-                array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language))))),
+                array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page)))))),
             ),
             'proposals'  => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
             'seen'       => array(),
@@ -6271,7 +6270,7 @@ function pg_design_ai_start($row, $asker)
     return array('ok' => true, 'error' => '', 'state' => array(
         'messages'  => array(
             array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-            array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language))))),
+            array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page)))))),
         ),
         'proposals' => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
         'seen'      => array(),
@@ -6293,9 +6292,11 @@ function pg_design_ai_start($row, $asker)
  * @param string $node     the selected node, '' for the whole page
  * @param string $request  what the person asked
  * @param string $language the language of the answer
+ * @param string $asked    pg_design_ai_asked_line(), '' when the reader is
+ *                         told who asked elsewhere (Claude's brief head)
  * @return string
  */
-function pg_design_ai_brief($view, $node, $request, $language)
+function pg_design_ai_brief($view, $node, $request, $language, $asked = '')
 {
     $node = (string) $node;
     $parts = array();
@@ -6329,6 +6330,11 @@ function pg_design_ai_brief($view, $node, $request, $language)
     }
 
     $parts[] = '';
+
+    if ((string) $asked !== '') {
+        $parts[] = (string) $asked;
+    }
+
     $parts[] = 'The request:';
     $parts[] = pg_ai_data_block('request', $request);
     $parts[] = '';
@@ -6344,11 +6350,12 @@ function pg_design_ai_brief($view, $node, $request, $language)
  * @param array  $page     the page the person stands on
  * @param string $request  what the person asked
  * @param string $language the language of the answer
+ * @param string $asked    pg_design_ai_asked_line(), '' for none
  * @return string
  */
-function pg_design_ai_site_brief($page, $request, $language)
+function pg_design_ai_site_brief($page, $request, $language, $asked = '')
 {
-    return implode("\n", array(
+    return implode("\n", array_merge(((string) $asked !== '') ? array((string) $asked, '') : array(), array(
         'The page the person stands on:',
         pg_ai_data_block('page', 'page_id ' . (int) $page['page_id'] . ': ' . $page['page_name']),
         '',
@@ -6356,7 +6363,30 @@ function pg_design_ai_site_brief($page, $request, $language)
         pg_ai_data_block('request', $request),
         '',
         'Answer in ' . $language . '.',
-    ));
+    )));
+}
+
+/**
+ * Who asked and what about, the line of a Studio request's first message:
+ * it changes from one request to the next (another element, another page),
+ * so it stands there and not in the system text the provider caches.
+ *
+ * @param array  $row
+ * @param string $name who asked
+ * @param array  $page
+ * @return string
+ */
+function pg_design_ai_asked_line($row, $name, $page)
+{
+    $where = '"' . $page['page_name'] . '" (page ' . (int) $page['page_id'] . ')';
+
+    if (pg_design_ai_is_site_request($row)) {
+        return $name . ' asks you about the whole site, standing on the page ' . $where . '.';
+    }
+
+    return ((string) $row['node_id'] !== '')
+        ? $name . ' asks you to change the selected element ' . $row['node_id'] . ' of the page ' . $where . '.'
+        : $name . ' asks you to change the page ' . $where . '.';
 }
 
 /**

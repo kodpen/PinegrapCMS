@@ -247,6 +247,15 @@
                 list.appendChild(el("dt", "", one[1]));
                 list.appendChild(el("dd", "", tokens(k[one[0]])));
             });
+            // What the provider read from its cache, once an answer counted it.
+            if (context && context.cache) {
+                var cacheName = el("dt", "", words.cache);
+                cacheName.title = words.cache_hint || "";
+                list.appendChild(cacheName);
+                list.appendChild(el("dd", "", String(words.cache_figure || "{n}")
+                    .replace("{n}", Number(context.cache.tokens || 0).toLocaleString())
+                    .replace("{p}", String(pct(context.cache.percent)))));
+            }
             box.appendChild(list);
             if (context && context.shortened) {
                 box.appendChild(el("p", "pg-text-meta pg-assistant-shortened", words.shortened));
