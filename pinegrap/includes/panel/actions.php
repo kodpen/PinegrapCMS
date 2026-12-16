@@ -133,6 +133,10 @@ function pg_panel_actions()
         // backend role; the handler checks the session, the token and the
         // role's lock.
         'dashboard_personal_save' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_personal_save', 'exempt' => true, 'token' => true, 'write' => true),
+        // One of the caller's own goals over its last six spans, read when
+        // its drawer opens, every backend role; the handler checks the
+        // session and finds the goal in the caller's own layout.
+        'dashboard_goal_history' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_goal_history', 'exempt' => true, 'token' => false, 'write' => false),
         'launch_journey_save' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_launch_journey_save', 'exempt' => false, 'token' => true, 'write' => true),
         // The agency summary's lines and link: administrators, as the set-up
         // card; the handler checks the role.

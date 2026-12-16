@@ -118,16 +118,20 @@ function pg_dashboard_v2_goal_average($amount, $count)
 }
 
 /**
- * What a goal's metric counted from a time on. The caller checks the gate.
+ * What a goal's metric counted from a time on, before it is turned into the
+ * figure drawn: revenue in base minor units, the average order value as its
+ * amount and order count, the rest a count. Each part only grows with a
+ * later start's records added, so a closed span is the count from its start
+ * less the count from the next one's (pg_dashboard_v2_goal_less()). The
+ * caller checks the gate.
  *
  * @param string $metric a key of pg_dashboard_v2_goal_metrics()
  * @param array  $user
  * @param int    $since  unix time
  * @param int    $only   the record the goal narrows to, 0 for none
- * @return int revenue and average order value in whole units of the base
- *             currency, else a count
+ * @return int|float|array
  */
-function pg_dashboard_v2_goal_value($metric, $user, $since, $only = 0)
+function pg_dashboard_v2_goal_raw($metric, $user, $since, $only = 0)
 {
     $base = function ($expr) {
         return pg_order_base_sql($expr);
@@ -135,16 +139,13 @@ function pg_dashboard_v2_goal_value($metric, $user, $since, $only = 0)
 
     if ($metric === 'aov') {
         $row = db_item(pg_dashboard_v2_goal_sql($metric, $since, $only, $base));
-        return is_array($row) ? pg_dashboard_v2_goal_average($row['amount'] ?? 0, $row['orders'] ?? 0) : 0;
+        return array('amount' => is_array($row) ? (float) ($row['amount'] ?? 0) : 0.0, 'orders' => is_array($row) ? (int) ($row['orders'] ?? 0) : 0);
     }
 
     $sql = pg_dashboard_v2_goal_sql($metric, $since, $only, $base);
 
     if ($metric === 'revenue') {
-        // Totals are stored in minor units of the currency each order was
-        // charged in, read here in base; the goal's target is typed in
-        // whole units.
-        return (int) round(((float) db_value($sql)) / 100);
+        return (float) db_value($sql);
     }
 
     if ($metric === 'comments') {
@@ -161,6 +162,192 @@ function pg_dashboard_v2_goal_value($metric, $user, $since, $only = 0)
     }
 
     return (int) pg_dashboard_v2_chip_count($metric, $user, $since);
+}
+
+/**
+ * What was counted from one start up to a later start: the count from the
+ * first less the count from the second, never below 0. Pure.
+ *
+ * @param string          $metric
+ * @param int|float|array $raw   pg_dashboard_v2_goal_raw() from the first start
+ * @param int|float|array $later pg_dashboard_v2_goal_raw() from the later one
+ * @return int|float|array
+ */
+function pg_dashboard_v2_goal_less($metric, $raw, $later)
+{
+    if ($metric === 'aov') {
+        return array(
+            'amount' => max(0, (float) ($raw['amount'] ?? 0) - (float) ($later['amount'] ?? 0)),
+            'orders' => max(0, (int) ($raw['orders'] ?? 0) - (int) ($later['orders'] ?? 0)),
+        );
+    }
+
+    return max(0, $raw - $later);
+}
+
+/**
+ * The figure a goal is measured by, from what its metric counted: revenue
+ * and the average order value in whole units of the base currency (the
+ * goal's target is typed in whole units), else the count. Pure.
+ *
+ * @param string          $metric
+ * @param int|float|array $raw pg_dashboard_v2_goal_raw()
+ * @return int
+ */
+function pg_dashboard_v2_goal_finish($metric, $raw)
+{
+    if ($metric === 'aov') {
+        return pg_dashboard_v2_goal_average($raw['amount'] ?? 0, $raw['orders'] ?? 0);
+    }
+
+    if ($metric === 'revenue') {
+        return (int) round(((float) $raw) / 100);
+    }
+
+    return (int) $raw;
+}
+
+/**
+ * What a goal's metric counted from a time on. The caller checks the gate.
+ *
+ * @param string $metric a key of pg_dashboard_v2_goal_metrics()
+ * @param array  $user
+ * @param int    $since  unix time
+ * @param int    $only   the record the goal narrows to, 0 for none
+ * @return int revenue and average order value in whole units of the base
+ *             currency, else a count
+ */
+function pg_dashboard_v2_goal_value($metric, $user, $since, $only = 0)
+{
+    return pg_dashboard_v2_goal_finish($metric, pg_dashboard_v2_goal_raw($metric, $user, $since, $only));
+}
+
+/**
+ * A goal's figure over each of its last spans, the running one last,
+ * counted on reading with the queries the card uses: one count from each
+ * span's start, a closed span being its count less the next one's. Nothing
+ * is stored. The caller checks the gate.
+ *
+ * @param array $goal  a cleaned goal
+ * @param array $user
+ * @param int   $now   unix time
+ * @param int   $count how many spans
+ * @return array[] start, end, value
+ */
+function pg_dashboard_v2_goal_history($goal, $user, $now, $count = 6)
+{
+    $spans = pg_dashboard_v2_goal_spans_back($goal['span'], $now, $count);
+    $only = (int) ($goal['only'] ?? 0);
+    $raws = array();
+
+    foreach ($spans as $i => $span) {
+        $raws[$i] = pg_dashboard_v2_goal_raw($goal['metric'], $user, $span['start'], $only);
+    }
+
+    $last = count($spans) - 1;
+
+    foreach ($spans as $i => $span) {
+        $raw = ($i === $last) ? $raws[$i] : pg_dashboard_v2_goal_less($goal['metric'], $raws[$i], $raws[$i + 1]);
+        $spans[$i]['value'] = pg_dashboard_v2_goal_finish($goal['metric'], $raw);
+    }
+
+    return $spans;
+}
+
+/**
+ * A span's short name under its bar: the first day for a day or a week
+ * ("14 Dec"), the month and year, the quarter ("Q4 2026") or the year.
+ * Pure.
+ *
+ * @param string $span  a key of pg_dashboard_v2_goal_spans()
+ * @param int    $start the span's start
+ * @param array  $words day (a date() pattern of day and month), months
+ *                      (pg_short_month_names()), quarter ("Q{var:1} {var:2}"
+ *                      in the panel language)
+ * @return string
+ */
+function pg_dashboard_v2_goal_span_name($span, $start, $words)
+{
+    $months = (array) ($words['months'] ?? array());
+
+    switch ($span) {
+        case 'day':
+        case 'week':
+            return strtr(date((string) $words['day'], $start), $months);
+        case 'quarter':
+            $quarter = (int) floor(((int) date('n', $start) - 1) / 3) + 1;
+            return str_replace(array('{var:1}', '{var:2}'), array((string) $quarter, date('Y', $start)), (string) $words['quarter']);
+        case 'year':
+            return date('Y', $start);
+    }
+
+    return strtr(date('M Y', $start), $months);
+}
+
+/**
+ * Tell the person on the bell that a goal was reached: one line addressed
+ * to them, keeping the goal's name, the figure, the target and the span.
+ * The card marks the span told in the goal (pg_dashboard_v2_goals_told());
+ * two cards read at once are held to one line by the rate guard. The bell
+ * words it in the reader's language (pg_notification_display()).
+ *
+ * @param array  $user
+ * @param array  $goal   a cleaned goal
+ * @param int    $start  the span's start
+ * @param string $value  the figure reached, as text
+ * @param string $target the target, as text
+ * @return bool whether a line was written
+ */
+function pg_dashboard_v2_goal_bell($user, $goal, $start, $value, $target)
+{
+    include_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    if (!pg_notification_targets_available()) {
+        return false;
+    }
+
+    $key = (int) $user['id'] . ':' . md5(json_encode(array($goal['name'], $goal['metric'], $goal['span'], (int) ($goal['only'] ?? 0), (int) $start)));
+
+    if (function_exists('waf_rate_exceeded') && waf_rate_exceeded($key, 'goal-bell', 1, 3600)) {
+        return false;
+    }
+
+    return (bool) db_q("INSERT INTO notifications (action, type, title, product_id, form_id, order_total, target_user_id, reference_id, user, readed, timestamp)
+        VALUES ('goal_reached', 'info', ?, ?, ?, ?, ?, 0, '', '0', UNIX_TIMESTAMP())",
+        array(mb_substr((string) $goal['name'], 0, 250, 'UTF-8'), mb_substr($target, 0, 100, 'UTF-8'), (string) $goal['span'], mb_substr($value, 0, 100, 'UTF-8'), (int) $user['id']));
+}
+
+/**
+ * Mark on the person's stored goals the spans the bell has told, read again
+ * just before the write so a save made meanwhile is kept.
+ *
+ * @param array $user
+ * @param array $marks index => array(goal, start)
+ * @return bool
+ */
+function pg_dashboard_v2_goals_told_write($user, $marks)
+{
+    if (!$marks) {
+        return true;
+    }
+
+    $row = pg_dashboard_v2_row($user['id']);
+    $layout = json_decode((string) ($row['layout'] ?? ''), true);
+
+    if (!is_array($layout)) {
+        return false;
+    }
+
+    $goals = pg_dashboard_v2_goals_told(pg_dashboard_v2_goals_clean($layout['goals'] ?? array(), array_keys(pg_dashboard_v2_goal_metrics())), $marks);
+
+    if ($goals === null) {
+        return false;
+    }
+
+    $layout['goals'] = $goals;
+    $json = json_encode($layout, JSON_UNESCAPED_UNICODE);
+
+    return ($json !== false) && (strlen($json) <= PG_DASHBOARD_V2_MAX_LAYOUT) && pg_dashboard_v2_layout_write($user['id'], $json);
 }
 
 /**
@@ -260,6 +447,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
     $goals = array();
     $stored = pg_dashboard_v2_goals_clean(pg_dashboard_v2_personal($user, 'goals'), array_keys($metrics));
     $names = pg_dashboard_v2_goal_only_names($stored);
+    $told = array();
 
     // A goal on a metric the person can no longer count stays stored and is
     // only left out here.
@@ -298,11 +486,28 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             $only_text = ($only_name === '') ? lang('Only for a record that was deleted') : lang(array('string' => 'Only for {var:1}', 'vars' => $only_name));
         }
 
+        $value_text = pg_dashboard_v2_goal_text($goal['metric'], $value);
+
+        // Once a span: the bell tells the person and the span is marked
+        // on the goal when the card is read past the target.
+        if (pg_dashboard_v2_goal_told_due($goal, $progress['state'], $span['start'])
+            && pg_dashboard_v2_goal_bell($user, $goal, $span['start'], $value_text, $target)) {
+            $told[$i] = array($goal, $span['start']);
+        }
+
         $goals[] = array(
             'index'  => $i,
             'name'   => $goal['name'],
             'only'   => $only_text,
-            'value'  => pg_dashboard_v2_goal_text($goal['metric'], $value),
+            'only_id' => $only,
+            'only_name' => ($only > 0) ? ($names[$narrowing[$goal['metric']] . ':' . $only] ?? '') : '',
+            'metric' => $goal['metric'],
+            'span'   => $goal['span'],
+            'target' => $target,
+            'left'   => pg_dashboard_v2_goal_text($goal['metric'], max(0, $goal['target'] - $value)),
+            // Days left, a part of a day counted as one.
+            'days'   => pg_format_number((int) ceil(max(1, $span['end'] - $now) / 86400), 0),
+            'value'  => $value_text,
             'of'     => lang(array('string' => 'of {var:1}', 'vars' => $target)),
             'pct'    => lang(array('string' => '{var:1}%', 'vars' => pg_format_number($progress['pct'], 0))),
             'ring'   => $progress['ring'],
@@ -311,6 +516,8 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             'label'  => lang(array('string' => '{var:1}: {var:2} of {var:3}', 'vars' => array($goal['name'], pg_format_number($progress['pct'], 0) . '%', $target))) . (($only_text === '') ? '' : ' · ' . $only_text),
         );
     }
+
+    pg_dashboard_v2_goals_told_write($user, $told);
 
     $choices = array();
     $narrow = array();
@@ -353,6 +560,17 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             'only'   => lang('Only for'),
             'every'  => lang('Count everything'),
             'nothing' => lang('Nothing found.'),
+            'open'    => lang('Open goal {var:1}'),
+            'reached' => lang('Reached'),
+            'aim'     => lang('Target'),
+            'togo'    => lang('Still to go'),
+            'days'    => lang('Days left'),
+            'history' => lang('Last six periods'),
+            'line'    => lang('Target {var:1}'),
+            'edit'    => lang('Edit'),
+            'delete'  => lang('Delete'),
+            'loading' => lang('Loading…'),
+            'goal'    => lang('Edit goal'),
             'find'   => array(
                 'form'          => lang('Search forms'),
                 'product_group' => lang('Search product groups'),
@@ -360,4 +578,47 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             ),
         ),
     ));
+}
+
+/**
+ * One goal's last six spans for its drawer, read on opening: the bars, their
+ * names and figures, and the target as text. The goal is the caller's own,
+ * by its place in their stored goals; one on a metric they can no longer
+ * count is refused as the card leaves it out.
+ *
+ * @param array $user
+ * @param mixed $index the goal's place in the stored goals
+ * @return array status, bars (name, value, text), target
+ */
+function pg_dashboard_v2_goal_history_answer($user, $index)
+{
+    $stored = pg_dashboard_v2_goals_clean(pg_dashboard_v2_personal($user, 'goals'), array_keys(pg_dashboard_v2_goal_metrics()));
+    $index = (is_int($index) || (is_string($index) && ctype_digit($index))) ? (int) $index : -1;
+    $goal = $stored[$index] ?? null;
+
+    if (!is_array($goal) || !in_array($goal['metric'], pg_dashboard_v2_goal_metrics_allowed($user), true)) {
+        return array('status' => 'error', 'message' => lang('This goal is no longer there.'));
+    }
+
+    $words = array(
+        'day'     => pg_date_pattern('plain', null, false),
+        'months'  => pg_short_month_names(),
+        'quarter' => lang('Q{var:1} {var:2}'),
+    );
+    $bars = array();
+
+    foreach (pg_dashboard_v2_goal_history($goal, $user, time()) as $span) {
+        $bars[] = array(
+            'name'  => pg_dashboard_v2_goal_span_name($goal['span'], $span['start'], $words),
+            'value' => $span['value'],
+            'text'  => pg_dashboard_v2_goal_text($goal['metric'], $span['value']),
+        );
+    }
+
+    return array(
+        'status' => 'success',
+        'bars'   => $bars,
+        'target' => $goal['target'],
+        'line'   => lang(array('string' => 'Target {var:1}', 'vars' => array(pg_dashboard_v2_goal_text($goal['metric'], $goal['target'])))),
+    );
 }

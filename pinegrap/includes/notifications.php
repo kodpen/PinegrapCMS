@@ -272,6 +272,12 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// A goal of the person's own reached on their dashboard
+	// (includes/dashboard/v2/cards/goals.php): addressed to them.
+	if ($action == 'goal_reached') {
+		return ($target > 0);
+	}
+
 	if ($action == 'software_update') {
 		return ($rights['role'] < 3);
 	}
@@ -923,6 +929,29 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['short']  = h($launch_words['short']);
 		$display['brief']  = h($launch_words['brief']);
 		$display['url']    = $launch_words['url'];
+		$display['icon']   = 'assets/images/notification-general.png';
+		$display['badge']  = 'assets/images/notification-general-badge.png';
+		$display['action'] = $action;
+
+	} elseif ($action == 'goal_reached') {
+
+		// title keeps the goal's name, order_total the figure reached,
+		// product_id the target and form_id the span's key
+		// (pg_dashboard_v2_goal_bell()).
+		$spans = array(
+			'day'     => lang('Today'),
+			'week'    => lang('This week'),
+			'month'   => lang('This month'),
+			'quarter' => lang('This quarter'),
+			'year'    => lang('This year'),
+		);
+		$span = (string) ($notification['form_id'] ?? '');
+		$brief = lang(array('string' => '{var:1} of {var:2}', 'vars' => array((string) ($notification['order_total'] ?? ''), (string) ($notification['product_id'] ?? ''))));
+		$goal_name = (string) ($notification['title'] ?? '');
+		$display['title']  = h(lang(array('string' => 'You reached your goal "{var:1}".', 'vars' => array($goal_name))));
+		$display['short']  = h(lang(array('string' => 'Goal reached: {var:1}', 'vars' => array($goal_name))));
+		$display['brief']  = h($brief . (isset($spans[$span]) ? ' · ' . $spans[$span] : ''));
+		$display['url']    = 'welcome.php';
 		$display['icon']   = 'assets/images/notification-general.png';
 		$display['badge']  = 'assets/images/notification-general-badge.png';
 		$display['action'] = $action;

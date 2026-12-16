@@ -273,6 +273,7 @@
     "Last seen {var:1} h ago": "{var:1} sa önce görüldü",
     "Last seen {var:1} min ago": "{var:1} dk önce görüldü",
     "Last sent": "Son gönderim",
+    "Last six periods": "Son altı dönem",
     "Last snowfall": "Son kar yağışı",
     "Last snowfall: last night, light and dry. Powder on the upper slopes, packed snow below.": "Son kar yağışı: dün gece, hafif ve kuru. Üst pistlerde toz kar, aşağıda sıkışmış kar.",
     "Last stock moves": "Son stok hareketleri",

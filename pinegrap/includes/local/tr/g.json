@@ -594,6 +594,7 @@
     "Goal name": "Hedef adı",
     "Goal name or page id": "Hedef adı veya sayfa kimliği",
     "Goal page id": "Hedef sayfa kimliği",
+    "Goal reached: {var:1}": "Hedefe ulaşıldı: {var:1}",
     "Goal: {var:1}": "Hedef: {var:1}",
     "Goalkeeper": "Kaleci",
     "Goalkeepers": "Kaleciler",

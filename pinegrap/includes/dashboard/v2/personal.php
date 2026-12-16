@@ -211,6 +211,14 @@ function pg_dashboard_v2_goals_clean($goals, $metrics, $known = null)
             $clean['only'] = $only;
         }
 
+        // The start of the span whose reaching the bell already told
+        // (pg_dashboard_v2_goal_told_due()); the card sends it back as kept.
+        $told = $goal['told'] ?? 0;
+
+        if ((is_int($told) || (is_string($told) && ctype_digit($told))) && ((int) $told > 0)) {
+            $clean['told'] = (int) $told;
+        }
+
         $out[] = $clean;
 
         if (count($out) >= PG_DASHBOARD_V2_MAX_GOALS) {
@@ -500,6 +508,79 @@ function pg_dashboard_v2_goal_span($span, $now)
     }
 
     return array('start' => mktime(0, 0, 0, $month, 1, $year), 'end' => mktime(0, 0, 0, $month + 1, 1, $year));
+}
+
+/**
+ * The spans a goal ran over up to now, oldest first, the running one last:
+ * each starts where the one before it ended. Pure.
+ *
+ * @param string $span  a key of pg_dashboard_v2_goal_spans()
+ * @param int    $now   unix time
+ * @param int    $count how many spans
+ * @return array[] start, end (unix times)
+ */
+function pg_dashboard_v2_goal_spans_back($span, $now, $count)
+{
+    $spans = array();
+    $at = (int) $now;
+
+    for ($i = 0; $i < max(1, (int) $count); $i++) {
+        $one = pg_dashboard_v2_goal_span($span, $at);
+        array_unshift($spans, $one);
+        $at = $one['start'] - 1;
+    }
+
+    return $spans;
+}
+
+/**
+ * Whether the bell should tell the person their goal was reached: the goal
+ * is reached and the bell has not told it in this span yet. Pure.
+ *
+ * @param array  $goal  a cleaned goal; told is the span start last told
+ * @param string $state pg_dashboard_v2_goal_progress()'s state
+ * @param int    $start the running span's start
+ * @return bool
+ */
+function pg_dashboard_v2_goal_told_due($goal, $state, $start)
+{
+    return ($state === 'done') && ((int) ($goal['told'] ?? 0) !== (int) $start);
+}
+
+/**
+ * The goals with the spans the bell has now told marked on them. A mark is
+ * kept only where the goal at its place is still the one told about, so a
+ * list changed in between is never marked on the wrong goal. Pure.
+ *
+ * @param array $goals cleaned goals, as stored
+ * @param array $marks index => array(goal, start)
+ * @return array|null the goals marked; null when none changed
+ */
+function pg_dashboard_v2_goals_told($goals, $marks)
+{
+    $changed = false;
+
+    foreach ($marks as $index => $mark) {
+        $goal = $goals[$index] ?? null;
+
+        if (!is_array($goal)) {
+            continue;
+        }
+
+        $was = $goal;
+        unset($was['told']);
+        $told = $mark[0];
+        unset($told['told']);
+
+        if ($was !== $told) {
+            continue;
+        }
+
+        $goals[$index]['told'] = (int) $mark[1];
+        $changed = true;
+    }
+
+    return $changed ? $goals : null;
 }
 
 /**
