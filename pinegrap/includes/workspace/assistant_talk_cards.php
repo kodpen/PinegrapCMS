@@ -166,6 +166,10 @@ function ws_talk_work_label($tool)
         return lang('Read a report');
     }
 
+    if ($tool === 'ask_page_design') {
+        return lang('Asked for a page change');
+    }
+
     if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting'), true)) {
         return lang('Searched');
     }
