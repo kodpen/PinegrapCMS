@@ -13,6 +13,10 @@
  *   links    Links: broken and empty links, the links' audit rules
  *   seo      Search engines: the SEO score's failed checks and findings
  *   publish  Before publishing: the Publish check's Weight and Content
+ *   classes  Classes: a class an element carries that no stylesheet of the
+ *            design defines (classFindings(), this window's own check)
+ *   inline   Inline styles: an element's written `style` that can move
+ *            into its own custom style class (inlineFindings())
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,11 +26,18 @@
 var PgDesignIssues = (function () {
     'use strict';
 
-    var GROUPS = ['html', 'links', 'seo', 'publish'];
+    var GROUPS = ['html', 'links', 'seo', 'publish', 'classes', 'inline'];
 
     // The Publish check's group => the window's group; any other goes to
-    // "Before publishing".
-    var FROM = { a11y: 'html', links: 'links', seo: 'seo', weight: 'publish', content: 'publish' };
+    // "Before publishing". Classes and Inline styles are this window's own.
+    var FROM = { a11y: 'html', links: 'links', seo: 'seo', weight: 'publish', content: 'publish', classes: 'classes', inline: 'inline' };
+
+    // Classes the browser or the site's scripts set at run time, and the
+    // families the site, the icon sheet and the editor own: never listed as
+    // defined nowhere (the clean-up finder's list, design_cleanup.php).
+    var STATES = { active: 1, show: 1, showing: 1, hiding: 1, fade: 1, collapse: 1, collapsing: 1, collapsed: 1,
+        disabled: 1, bi: 1, 'was-validated': 1, 'is-valid': 1, 'is-invalid': 1 };   /* @pg-site-output */
+    var FAMILIES = /^(pg-|bi-|software_|sd-)/;
 
     // Within a group: blocking first.
     var LEVEL = { block: 0, look: 1 };
@@ -106,5 +117,103 @@ var PgDesignIssues = (function () {
         return ((sum && sum.rows) || []).filter(function (r) { return r.group === g; });
     }
 
-    return { groups: groups, groupOf: groupOf, gather: gather, pick: pick, inGroup: inGroup };
+    // ── The window's own checks ──────────────────────────────────────────
+
+    function walk(n, fn) {
+        if (!n || typeof n !== 'object') return;
+        fn(n);
+        // A shared component's placement draws a tree that is not the page's.
+        if (n.type === 'shared_ref') return;
+        (n.children || []).forEach(function (c) { walk(c, fn); });
+    }
+
+    function unescapeCss(s) {
+        return s.replace(/\\([0-9a-fA-F]{1,6})\s?|\\([\s\S])/g, function (m, hex, ch) {
+            return hex ? String.fromCharCode(parseInt(hex, 16)) : ch;
+        });
+    }
+
+    // The classes the selectors name: { class: true }. A dot inside an
+    // attribute's string counts too, so a class is read as defined rather
+    // than listed wrongly.
+    function definedClasses(selectors) {
+        var out = {};
+        var re = /\.(-?(?:[_a-zA-Z\u00a0-\uffff]|\\[\s\S])(?:[\w\u00a0-\uffff-]|\\[0-9a-fA-F]{1,6}\s?|\\[\s\S])*)/g;
+        (selectors || []).forEach(function (sel) {
+            if (typeof sel !== 'string' || sel.charAt(0) === '@') return;
+            var m;
+            re.lastIndex = 0;
+            while ((m = re.exec(sel)) !== null) out[unescapeCss(m[1])] = true;
+        });
+        return out;
+    }
+
+    function skipped(cls) {
+        return !cls || Object.prototype.hasOwnProperty.call(STATES, cls) || FAMILIES.test(cls) || /[{}<>$%]/.test(cls);
+    }
+
+    function bound(props, key) {
+        return !!(props._bindings && typeof props._bindings === 'object' && props._bindings[key]);
+    }
+
+    // Each class an element of the tree carries that `defined` lacks: one
+    // finding per element and class, in the tree's order.
+    function classFindings(tree, defined) {
+        var out = [];
+        defined = defined || {};
+        walk(tree, function (n) {
+            var p = n.props;
+            if (!p || n.type === 'shared_ref' || typeof p.cssClass !== 'string' || bound(p, 'cssClass') || bound(p, 'class')) return;
+            var seen = {};
+            p.cssClass.split(/\s+/).forEach(function (cls) {
+                if (skipped(cls) || seen[cls] || Object.prototype.hasOwnProperty.call(defined, cls)) return;
+                seen[cls] = true;
+                out.push({ id: 'class:' + n._id + ':' + cls, group: 'classes', level: 'look', code: 'class_undefined', node: String(n._id), cls: cls });
+            });
+        });
+        return out;
+    }
+
+    // The style an element's own attributes write ('' for none).
+    function styleOf(n) {
+        var attrs = n && n.props && n.props._attrs;
+        if (!Array.isArray(attrs)) return '';
+        for (var i = 0; i < attrs.length; i++) {
+            if (attrs[i] && String(attrs[i].name || '').toLowerCase() === 'style') return String(attrs[i].value || '');
+        }
+        return '';
+    }
+
+    // Each element whose written style can move into its own class: never
+    // one built from a token or code, a bound style or a placement.
+    function inlineFindings(tree) {
+        var out = [];
+        walk(tree, function (n) {
+            if (!n.props || n.type === 'shared_ref' || bound(n.props, 'style')) return;
+            var style = styleOf(n).trim();
+            if (!style || /[{}<>]/.test(style)) return;
+            out.push({ id: 'inline:' + n._id, group: 'inline', level: 'look', code: 'inline_style', node: String(n._id), style: style });
+        });
+        return out;
+    }
+
+    // The class's declarations with the inline ones after them, one a line,
+    // so they keep winning as they did inline.
+    function movedBody(body, decls) {
+        var lines = String(body || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+        var added = (decls || []).filter(function (d) { return d && String(d.name || '').trim(); }).map(function (d) {
+            return String(d.name).trim() + ': ' + String(d.value || '').trim() + ';';
+        });
+        if (!added.length) return String(body || '');
+        if (lines.length && !/[;{}]$/.test(lines[lines.length - 1]) && !/\*\/$/.test(lines[lines.length - 1])) lines[lines.length - 1] += ';';
+        return lines.concat(added).join('\n');
+    }
+
+    function withoutClass(cssClass, cls) {
+        return String(cssClass || '').split(/\s+/).filter(function (c) { return c && c !== cls; }).join(' ');
+    }
+
+    return { groups: groups, groupOf: groupOf, gather: gather, pick: pick, inGroup: inGroup,
+        definedClasses: definedClasses, classFindings: classFindings, styleOf: styleOf, inlineFindings: inlineFindings,
+        movedBody: movedBody, withoutClass: withoutClass };
 })();
