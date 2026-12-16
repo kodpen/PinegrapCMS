@@ -12,6 +12,7 @@
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
+ *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *
  * Every role with a seat in the Workspace may use them: they are exempt
  * from the general gate and check the session, the token and the
@@ -132,6 +133,13 @@ function pg_panel_assistant_talk_decide($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_decide(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_leave($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_leave(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_command($request, $action)

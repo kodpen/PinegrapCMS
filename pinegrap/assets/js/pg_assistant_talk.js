@@ -282,7 +282,7 @@
             // Under an answer: its work list, its proposals' cards, its
             // link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide));
+                node.appendChild(cards.under(item, words, decide, {leave: leave, goOn: goOn}));
             }
 
             return node;
@@ -312,6 +312,36 @@
                     reject("");
                 });
             });
+        }
+
+        // A button of a job's leave card: the job's answers come back as
+        // they stand after and are drawn again.
+        function leave(request, choice) {
+            return new Promise(function (resolve, reject) {
+                send({action: "assistant_talk_leave", assistant: assistant.key, request_id: request, choice: choice}).done(function (answer) {
+                    var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                    if (!got) {
+                        reject((answer && answer.message) || "");
+                        return;
+                    }
+
+                    lines = merge(got.lines || [], lines);
+                    draw(false);
+                    resolve();
+                }).fail(function () {
+                    reject("");
+                });
+            });
+        }
+
+        // "Go on" under an answer: a line that carries on its job.
+        function goOn(request) {
+            if (running) {
+                return;
+            }
+            failed = false;
+            ask(words.go_on, request);
         }
 
         // A folded run: "place · n lines" and a chevron; a click opens
@@ -833,9 +863,14 @@
             });
         }
 
-        function ask(text) {
-            var file = staged;
+        // continues: the answered request "Go on" takes up.
+        function ask(text, continues) {
+            var file = continues ? null : staged;
             var request = {action: file ? "assistant_talk_attach" : "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
+
+            if (continues) {
+                request.continues = continues;
+            }
 
             // A file of the file manager goes by its id; the server posts
             // the copy.
@@ -876,7 +911,10 @@
                     return;
                 }
 
-                field.value = "";
+                // "Go on" leaves what the field holds.
+                if (!continues) {
+                    field.value = "";
+                }
                 if (file && (staged === file)) {
                     staged = null;
                     drawFile("");
