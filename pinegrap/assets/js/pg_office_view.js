@@ -6520,6 +6520,28 @@
         return entries;
     }
 
+    // The sheets of a document drawn one a section, [] when it is drawn as
+    // one sheet.
+    function docSheets(paper) {
+        return Array.prototype.filter.call(paper.children, function (child) {
+            return child.classList.contains('office-section');
+        });
+    }
+
+    // The top-level parts of a document's paper: its children, or those of
+    // each of its sheets.
+    function docParts(paper) {
+        var sheets = docSheets(paper);
+
+        if (!sheets.length) {
+            return Array.prototype.slice.call(paper.children);
+        }
+
+        return sheets.reduce(function (parts, sheet) {
+            return parts.concat(Array.prototype.slice.call(sheet.children));
+        }, []);
+    }
+
     function renderDocument(container, office, strings, options) {
         var doc = el('div', 'office-doc office-doc-paged');
 
@@ -6599,6 +6621,24 @@
 
         if (!office.html) {
             paper.appendChild(el('div', 'office-note', strings.empty || ''));
+        }
+
+        // A document whose sections differ in size or direction comes as
+        // one sheet a section (data-page: width and margins in CSS pixels);
+        // the paper is then the stack that holds them, still the one box
+        // typed in.
+        var sheets = docSheets(paper);
+
+        if (sheets.length) {
+            paper.classList.add('office-paper-stack');
+            sheets.forEach(function (sheet) {
+                var page = (sheet.getAttribute('data-page') || '').split(' ').map(Number);
+
+                if (page.length === 5 && page.every(function (value) { return isFinite(value) && value >= 0; })) {
+                    sheet.style.setProperty('--office-page-width', page[0] + 'px');
+                    sheet.style.setProperty('--office-page-margin', page[1] + 'px ' + page[2] + 'px ' + page[3] + 'px ' + page[4] + 'px');
+                }
+            });
         }
 
         container.appendChild(doc);
@@ -8459,7 +8499,7 @@
 
             var next = table.nextElementSibling;
 
-            if (!next || next.tagName === 'TABLE' || !(next.hasAttribute('data-p') || next.querySelector('[data-p]'))) {
+            if (!next || next.tagName === 'TABLE' || next.classList.contains('office-table-box') || !(next.hasAttribute('data-p') || next.querySelector('[data-p]'))) {
                 addAfter(spot.after, '', [], 'normal', table);
             }
 
@@ -9603,7 +9643,7 @@
             paper.setAttribute('aria-label', strings.doc || '');
             doc.classList.add('office-doc-edit');
 
-            Array.prototype.forEach.call(paper.children, function (child) {
+            docParts(paper).forEach(function (child) {
                 if (!child.hasAttribute('data-p') && !child.querySelector('[data-p]')) {
                     child.contentEditable = 'false';
                 }
@@ -9654,14 +9694,17 @@
         });
 
         // A click on the sheet below the last paragraph puts the caret at
-        // the end of the last one that may change, as on a page.
+        // the end of the last one that may change, as on a page; on one of
+        // several sheets, the last of that sheet.
         doc.addEventListener('mousedown', function (event) {
-            if (event.target !== paper || event.button !== 0) {
+            var sheet = (event.target !== paper && event.target.parentNode === paper && event.target.classList.contains('office-section')) ? event.target : null;
+
+            if ((event.target !== paper && !sheet) || event.button !== 0) {
                 return;
             }
 
             var typable = nodes.filter(function (node) {
-                return !node.hidden && node.classList.contains('office-typing');
+                return !node.hidden && node.classList.contains('office-typing') && (!sheet || sheet.contains(node));
             });
             var last = typable[typable.length - 1];
 

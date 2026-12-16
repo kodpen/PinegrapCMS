@@ -380,7 +380,7 @@ function test_office_docx_table_save_new()
 	$texts = json_decode(json_encode($back['edit']['paragraphs']), true);
 
 	pg_assert_true($back['ok'], 'read back');
-	pg_assert_same(4, substr_count($back['html'], '<table class="office-table">'), 'four tables drawn');
+	pg_assert_same(4, substr_count($back['html'], '<table class="office-table'), 'four tables drawn');
 	pg_assert_same(array('Giriş', 'Ad', 'Soyad', 'Yaş', 'Ali', '', 'bir', 'iki', 'Tablodan sonra'), array_slice(array_values($texts), 0, 9), 'the new cells read back in order');
 
 	office_docx_table_test_done($path);
