@@ -37,6 +37,7 @@ function pg_design_ai_recipes()
         'forms'           => lang('Forms people finish'),
         'type-and-colour' => lang('Type and colour'),
         'pictures'        => lang('Pictures that fit'),
+        'bind-list'       => lang('A list bound to a collection'),
     );
     $out = array();
 

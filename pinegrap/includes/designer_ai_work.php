@@ -180,6 +180,13 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
 
             break;
 
+        case 'find_collections':
+            $line['kind'] = 'collections';
+            $line['where'] = '';
+            $line['q'] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($args['words'] ?? ''))), 0, 60);
+            $line['n'] = (isset($result['collections']) && is_array($result['collections'])) ? count($result['collections']) : 0;
+            break;
+
         case 'read_recipe':
             $line['kind'] = 'recipe';
             $line['where'] = '';
@@ -546,6 +553,7 @@ function pg_design_ai_work_present($lines)
         'design_details' => lang('Wrote the design\'s details'),
         'replace_text_many' => lang('Replaced words'),
         'place_component'   => lang('Placed a component'),
+        'bind_list'         => lang('Bound a list to a collection'),
     );
     $out = array();
 
@@ -576,6 +584,11 @@ function pg_design_ai_work_present($lines)
 
             case 'parts':
                 $what = ((string) ($line['q'] ?? '') === '') ? lang('Looked for ready parts') : lang(array('string' => 'Looked for ready parts: “{var:1}”', 'vars' => (string) $line['q']));
+                $result = lang(array('string' => '{var:1} found', 'vars' => $n));
+                break;
+
+            case 'collections':
+                $what = ((string) ($line['q'] ?? '') === '') ? lang('Looked for collections') : lang(array('string' => 'Looked for collections: “{var:1}”', 'vars' => (string) $line['q']));
                 $result = lang(array('string' => '{var:1} found', 'vars' => $n));
                 break;
 

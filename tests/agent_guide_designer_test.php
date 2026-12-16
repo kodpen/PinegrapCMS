@@ -91,8 +91,17 @@ function test_agent_guide_designer_every_operation_and_field_is_in_the_text()
 
 	pg_assert_same(array_merge(pg_design_ai_op_names(), array('html')), array_keys($guide), 'one line per operation');
 
+	// An operation with a sub-topic of its own is written there.
+	$own = pg_agent_guide_designer_tool_subtopics();
+
 	foreach (pg_design_ai_op_names() as $op) {
-		pg_assert_contains('{"op":"' . $op . '"', $text, $op);
+		$where = isset($own[$op]) ? pg_agent_guide_topic_text(pg_agent_guide_registry(), 'designer/' . $own[$op], array('store', 'workspace', 'erp')) : $text;
+
+		pg_assert_contains('{"op":"' . $op . '"', $where, $op);
+	}
+
+	foreach ($own as $op => $name) {
+		pg_assert_same(false, strpos($text, '{"op":"' . $op . '"'), $op . ': only in designer/' . $name);
 	}
 
 	foreach (array('node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'attrs', 'html', 'css', 'name', 'props', 'find', 'replace', 'match_case', 'whole_word') as $field) {

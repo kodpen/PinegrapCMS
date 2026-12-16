@@ -72595,18 +72595,21 @@ const StyleDesigner = (function () {
     }
 
     // Create the row on the server. `cb(newId, name)` on success; errors are
-    // toasted here so callers only handle the happy path.
-    function _swCreateRow(name, cfg, starterTree, cb) {
+    // toasted here so callers only handle the happy path. `failed()`, when
+    // given, is called after such an error.
+    function _swCreateRow(name, cfg, starterTree, cb, failed) {
+        var fail = function () { if (typeof failed === 'function') failed(); };
         var xhr = new XMLHttpRequest();
         xhr.open('POST', _swApiBase(), true);
         xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) return;
-            if (xhr.status !== 200) { sdToast(esc(_sdT('Server error (HTTP {var})', xhr.status)), 'error'); return; }
+            if (xhr.status !== 200) { sdToast(esc(_sdT('Server error (HTTP {var})', xhr.status)), 'error'); fail(); return; }
             var resp = null;
             try { resp = JSON.parse(xhr.responseText); } catch (e) {}
             if (!resp || resp.status !== 'success' || !resp.id) {
                 sdToast((resp && resp.message) ? resp.message : _sdT('The operation failed.'), 'error');
+                fail();
                 return;
             }
             var newId = parseInt(resp.id, 10);
@@ -72618,7 +72621,7 @@ const StyleDesigner = (function () {
             };
             cb(newId, resp.name || name);
         };
-        xhr.onerror = function () { sdToast(_sdT('Network error — the API cannot be reached.'), 'error'); };
+        xhr.onerror = function () { sdToast(_sdT('Network error — the API cannot be reached.'), 'error'); fail(); };
         xhr.send(JSON.stringify({
             action: 'shared_component',
             sub_action: 'create',
@@ -72653,6 +72656,78 @@ const StyleDesigner = (function () {
             if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
             sdToast(_sdT('"{var}" added.', esc(newName)) + (type ? '' : ' ' + _sdT('Choose the content type in the right-hand panel.')), 'success');
         });
+    }
+
+    // A list of the page bound to a collection by the Assistant (bind_list,
+    // pg_design_ai_bind_list_op()): the layout of the form list widget it
+    // becomes. The list itself with one loop area holding a copy of the item,
+    // the copy's elements bound to the fields as the Bind Data panel binds
+    // them (props._bindings), every node a new id. Pure: null when the item is
+    // not one of the list's children.
+    /* @pg-site-output */
+    function _swBoundListTree(list, itemId, bindings) {
+        var item = (list && Array.isArray(list.children)) ? list.children.filter(function (c) { return c && c._id === itemId; })[0] : null;
+        if (!item) return null;
+        var copy = cloneTree(item);
+        (function bind(nd) {
+            var b = bindings && Object.prototype.hasOwnProperty.call(bindings, nd._id) ? bindings[nd._id] : null;
+            if (b) {
+                nd.props = nd.props || {};
+                nd.props._bindings = Object.assign({}, nd.props._bindings || {}, b);
+            }
+            if (Array.isArray(nd.children)) nd.children.forEach(bind);
+        })(copy);
+        var shell = cloneTree(list);
+        shell.children = [createNode('loop_area', {}, [copy])];
+        var root = createNode('root', {}, [shell]);
+        (function reId(nd) { nd._id = gid(); if (Array.isArray(nd.children)) nd.children.forEach(reId); })(shell);
+        return root;
+    }
+    // The widget's settings: the collection, and the filters, order and cap
+    // the proposal read from the request.
+    function _swBoundListConfig(pageId, extra) {
+        var cfg = _swTypeDefaults({}, 'form_list_view');
+        cfg.custom_form_page_id = pageId;
+        ['filters', 'order_by_field', 'order_by_direction', 'max_results'].forEach(function (k) {
+            if (extra && extra[k] !== undefined) cfg[k] = extra[k];
+        });
+        return cfg;
+    }
+    // Makes the widget and puts it in the list's place; answers (a promise)
+    // whether it was made.
+    /* @pg-site-output */
+    function _swBindList(it) {
+        return new Promise(function (resolve) {
+            var list = (it && it.node && tree) ? findNodeById(it.node, tree) : null;
+            var at = list ? _sdAnyParent(list) : null;
+            var layout = list ? _swBoundListTree(list, it.item, it.bindings || {}) : null;
+            var pageId = parseInt(it && it.collection, 10) || 0;
+            if (!layout || !at || !at.parent || !(pageId > 0)) { resolve(false); return; }
+            var cfg = _swBoundListConfig(pageId, it.cfg || {});
+            _swCreateRow(_swAutoName('form_list_view', null, { target: at.parent }), cfg, layout, function (newId, newName) {
+                // The list may have gone while the row was made.
+                var now = findNodeById(it.node, tree);
+                var where = now ? _sdAnyParent(now) : null;
+                if (!now || !where || !where.parent) { resolve(false); return; }
+                _swInsertRef(newId, newName, where.parent, { sibling: now });
+                var idx = where.parent.children.indexOf(now);
+                if (idx !== -1) where.parent.children.splice(idx, 1);
+                if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
+                resolve(true);
+            }, function () { resolve(false); });
+        });
+    }
+
+    // The lists of an applied proposal's places (kind 'list') bound, the rest
+    // handed back: done answers how many lists could not be made.
+    function _swBindAll(places) {
+        var lists = places.filter(function (it) { return it && it.kind === 'list'; });
+        return {
+            rest: places.filter(function (it) { return !it || it.kind !== 'list'; }),
+            done: Promise.all(lists.map(_swBindList)).then(function (made) {
+                return made.filter(function (ok) { return !ok; }).length;
+            })
+        };
     }
 
     // The config of a list of a record's rows: the child form's records that
@@ -107312,7 +107387,9 @@ const StyleDesigner = (function () {
             // parent, else last on the page, inside the Apply's undo step.
             // Answers how many could not be built.
             place: function (list) {
-                var jobs = (list || []).map(function (it) {
+                // A list bound to a collection becomes a list widget.
+                var bound = _swBindAll(list || []);
+                var jobs = bound.rest.map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
                         : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
@@ -107334,8 +107411,10 @@ const StyleDesigner = (function () {
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
                     });
-                    render();
-                    return missed;
+                    return bound.done.then(function (notBound) {
+                        render();
+                        return missed + notBound;
+                    });
                 });
             },
             // The open page's details and the design's, as its settings hold
