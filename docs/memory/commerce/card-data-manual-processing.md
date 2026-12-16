@@ -7,7 +7,7 @@ module: ecommerce
 ## What does the checkout store for a card order?
 - `submit_order.php` writes `orders.card_verification_number = ''` always: the security code is never stored, masked or not (owner decision 2026-10-28, `workflow/decisions-made-product-39.md`).
 - A gateway took the payment (`$transaction_id` set): the number masked (`protect_credit_card_number()`, last four digits).
-- No gateway (`ECOMMERCE_PAYMENT_GATEWAY == ''`, staff run the card by hand): the number AES-CBC encrypted (`encrypt_credit_card_number()`); without encryption it is stored as `''`, never in clear.
+- No gateway (`ECOMMERCE_PAYMENT_GATEWAY == ''`, staff run the card by hand): the number sealed in the authenticated form (`encrypt_credit_card_number()`, AES-256-GCM; older `pgc1:` CBC values still open); without encryption it is stored as `''`, never in clear.
 
 ## What happens without openssl or ENCRYPTION_KEY?
 - The checkout refuses the card at validation (`credit_card_encryption_is_available()` false and no gateway): an error on `card_number`, "Card payments cannot be accepted right now. Please choose another payment method." Before, the number was stored in clear.

@@ -4,7 +4,7 @@ description: The one authenticated form every value sealed with the site's key i
 ---
 
 ## What is the authenticated form?
-- `pg_sealed_value_seal()` / `pg_sealed_value_open()` (`includes/authentication.php`, as `get_file.php` opens values too): `pgenc2:` + base64 of a 12-byte IV, the 16-byte GCM tag and the cipher (AES-256-GCM), key `pg_sealed_value_key()` (HMAC-SHA-256 of the site's key, label `pinegrap-gateway-secret-v2`). A wrong key or a changed byte gives null, never bytes. Since plan step CS6 `iv`, `connect`, `ical` and `gateway` write it.
+- `pg_sealed_value_seal()` / `pg_sealed_value_open()` (`includes/authentication.php`, as `get_file.php` opens values too): `pgenc2:` + base64 of a 12-byte IV, the 16-byte GCM tag and the cipher (AES-256-GCM), key `pg_sealed_value_key()` (HMAC-SHA-256 of the site's key, label `pinegrap-gateway-secret-v2`). A wrong key or a changed byte gives null, never bytes. Since plan step CS6 `iv`, `connect`, `ical` and `gateway` write it; since CS7 `card` too.
 - A new secret is sealed with `encrypt_string_with_iv()`, `pg_connect_seal()` or `pg_sealed_value_seal()`, never an `openssl_encrypt()` of its own.
 
 ## How do the iv callers store it?

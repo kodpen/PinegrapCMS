@@ -1312,9 +1312,11 @@ function pg_order_page_known($page_id, $page_type)
 }
 
 
-// Marks a card number that was encrypted with the OpenSSL implementation below.
-// Values without this prefix are legacy mcrypt (Rijndael-256) blobs, which can
-// only be decrypted while the mcrypt extension is still present (PHP < 7.2).
+// Marks a card number sealed by the older OpenSSL implementation (AES-256-CBC,
+// no MAC), still read by decrypt_credit_card_number(); new values are written
+// in the authenticated "pgenc2:" form. Values with neither prefix are legacy
+// mcrypt (Rijndael-256) blobs, which can only be decrypted while the mcrypt
+// extension is still present (PHP < 7.2).
 if (!defined('PG_CARD_NUMBER_CIPHER_PREFIX')) {
     define('PG_CARD_NUMBER_CIPHER_PREFIX', 'pgc1:');
 }
@@ -1339,18 +1341,10 @@ function encrypt_credit_card_number($credit_card_number, $key)
     if (mb_strlen($key) > 32) {
         output_error(lang('Encryption key is too large.'));
     }
-    $method = 'aes-256-cbc';
-    // derive a fixed-length binary key so the configured key length does not matter to the cipher
-    $binary_key = hash('sha256', $key, true);
-    $iv_size = openssl_cipher_iv_length($method);
-    $iv = function_exists('random_bytes') ? random_bytes($iv_size) : openssl_random_pseudo_bytes($iv_size);
-    $encrypted = openssl_encrypt($credit_card_number, $method, $binary_key, OPENSSL_RAW_DATA, $iv);
-    // if encryption failed, then return empty string so that the caller never stores the plain-text number by mistake
-    if ($encrypted === FALSE) {
-        return '';
-    }
-    // prepend iv, then base64 encode so that the value does not contain binary characters and can be stored easily
-    return PG_CARD_NUMBER_CIPHER_PREFIX . base64_encode($iv . $encrypted);
+    // the authenticated form (AES-256-GCM): a wrong key or a changed byte is
+    // refused by its tag; '' when it cannot be sealed, so that the caller never
+    // stores the plain-text number by mistake
+    return pg_sealed_value_seal((string) $credit_card_number, (string) $key);
 }
 function decrypt_credit_card_number($credit_card_number, $key)
 {
@@ -1358,8 +1352,14 @@ function decrypt_credit_card_number($credit_card_number, $key)
     if (mb_strlen($key) > 32) {
         output_error(lang('Encryption key is too large.'));
     }
+    // the authenticated form is opened with its tag; a wrong key or a changed
+    // byte gives '', which the callers' is_numeric() test reports
+    if (pg_sealed_value_is_sealed($credit_card_number)) {
+        $opened = pg_sealed_value_open($credit_card_number, (string) $key);
+        return ($opened === null) ? '' : $opened;
+    }
     $prefix_length = strlen(PG_CARD_NUMBER_CIPHER_PREFIX);
-    // if the value does not carry the OpenSSL prefix, then it is a legacy mcrypt value
+    // if the value does not carry the older OpenSSL prefix, then it is a legacy mcrypt value
     if (substr($credit_card_number, 0, $prefix_length) !== PG_CARD_NUMBER_CIPHER_PREFIX) {
         return _pg_decrypt_legacy_credit_card_number($credit_card_number, $key);
     }

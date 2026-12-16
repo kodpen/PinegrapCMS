@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the authenticated sealed form ("pgenc2:", AES-256-GCM) the
- * forms iv, connect and ical write: a new value opens, a value in the older
+ * forms iv, connect, ical and card write: a new value opens, a value in the older
  * AES-256-CBC shape still opens, a wrong key and a changed byte give each
  * opener's failure value, and every column that keeps a sealed value holds
  * the new form's longest value.
@@ -133,6 +133,42 @@ function test_sealed_form_ical()
 	list($cipher, $iv) = sealed_form_test_old(json_encode(array('url' => 'https://old.example.com/b.ics')), 'key-a');
 
 	pg_assert_same(array('url' => 'https://old.example.com/b.ics'), ws_personal_ical_unseal_with($cipher . ':' . $iv, 'key-a'), 'an older value opens');
+}
+
+/**
+ * A card number in the older "pgc1:" shape: AES-256-CBC with the SHA-256 of
+ * the key, IV prepended, no MAC.
+ *
+ * @param string $number
+ * @param string $key
+ * @return string
+ */
+function sealed_form_test_old_card($number, $key)
+{
+	$iv = random_bytes(16);
+
+	return 'pgc1:' . base64_encode($iv . openssl_encrypt($number, 'aes-256-cbc', hash('sha256', $key, true), OPENSSL_RAW_DATA, $iv));
+}
+
+function test_sealed_form_card()
+{
+	$stored = encrypt_credit_card_number('4111111111111111', 'key-a');
+
+	pg_assert_same(0, strpos($stored, 'pgenc2:'), 'the authenticated form');
+	pg_assert_same('4111111111111111', decrypt_credit_card_number($stored, 'key-a'));
+	pg_assert_same('4111111111111111', pg_sealed_value_open($stored, 'key-a'), 'opened by the pair');
+	pg_assert_same('', decrypt_credit_card_number($stored, 'key-b'), 'a wrong key');
+	pg_assert_same('', decrypt_credit_card_number(sealed_form_test_changed($stored), 'key-a'), 'a changed byte');
+	pg_assert_same('', decrypt_credit_card_number('pgenc2:not base64!', 'key-a'), 'not base64');
+	pg_assert_true(mb_strlen($stored) > 16, 'longer than a plain number, as the order screens tell it');
+	pg_assert_same('4111111111111111', decrypt_credit_card_number(sealed_form_test_old_card('4111111111111111', 'key-a'), 'key-a'), 'an older value opens');
+	pg_assert_same('************1111', pg_card_number_cleared($stored, 'key-a'), 'masked when cleared');
+
+	$result = pg_reseal_value(array('area' => 't', 'kind' => 'card'), sealed_form_test_old_card('4111111111111111', 'old-key'), '', 'old-key', 'new-key');
+
+	pg_assert_same('done', $result['status']);
+	pg_assert_same(0, strpos($result['value'], 'pgenc2:'), 'the reset run writes the new form');
+	pg_assert_same('4111111111111111', decrypt_credit_card_number($result['value'], 'new-key'));
 }
 
 function test_sealed_form_reseal_writes_the_new_form()
