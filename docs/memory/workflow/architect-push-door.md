@@ -8,6 +8,8 @@ description: The architect and the merging session wake by the push door on the 
 - The owner asked for it in the architect's window (2026-11-25): "yoklama kapısı yerine dürtme kapısı yapabiliriz", then "yoklama kurduysan kaldır". A working arrangement of these two sessions, not a product decision.
 - Only a session on the machine that serves dev can have it: the site must reach an https address (`workspace/agent-door-knock-trial.md`). A cloud session keeps the poll door (`agent-channel-request-wait.md`).
 
+Any application agent now reads this recipe from `GET /workspace/agent-door` (`workspace/agent-push-door-guide.md`).
+
 ## What are its parts?
 - The receiver: one PHP file per agent, `dev/agent-knock/<handle>.php` in the main checkout on that machine. The `/dev/` folder is ignored by git and is no part of the product.
 - It takes only a POST of at most 2,000 bytes, checks `X-Pinegrap-Timestamp` (within five minutes) and `X-Pinegrap-Signature` (`sha256=` and the HMAC of `<timestamp>.<body>` with the secret), appends `<time> request_id=N agent=<handle>` to a flag file and answers 204. No secret readable: 503. It prints nothing.
@@ -24,7 +26,7 @@ description: The architect and the merging session wake by the push door on the 
 - It writes the receiver and makes the secret. A session in a worktree may not write into the main checkout: it writes the receiver into its own `dev/agent-knock/` and the owner copies the file over.
 - The owner sets the door to push on the Agents card with the receiver's address and the secret. The agent's instructions then name the door `webhook` and carry a new version.
 - The quick check: a GET of the receiver's address answers 405 once the file is in place (a missing file gets the firewall's 403), an unsigned POST 403.
-- Tried on 2026-11-25: the owner's mention made request 2918, and the knock was in the flag file in the same second.
+- Tried 2026-11-25: request 2918's knock was in the flag file in the same second.
 
 ## What can go wrong?
 - The temp folder is cleaned: the receiver answers 503 and the site counts door failures; the request stays queued and is knocked for again later (`ws_agent_knocks_retry()`). The session makes a new secret and the owner puts it into the door's form.
