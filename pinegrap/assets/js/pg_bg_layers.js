@@ -118,6 +118,9 @@
             head = (Number(g.from) ? 'from ' + num(g.from) + 'deg' : '') + (g.at && g.at !== 'center center' ? (Number(g.from) ? ' ' : '') + 'at ' + g.at : '');
             return 'conic-gradient(' + (head ? head + ', ' : '') + stopsCss(g.stops) + ')';
         }
+        // A corner read from the style (`to top right`) follows the box's
+        // shape, so it is written back as long as its angle is untouched.
+        if (g.to && SIDES[g.to] === g.angle) return 'linear-gradient(to ' + g.to + ', ' + stopsCss(g.stops) + ')';
         return 'linear-gradient(' + num(g.angle == null ? 180 : g.angle) + 'deg, ' + stopsCss(g.stops) + ')';
     }
 
@@ -185,6 +188,8 @@
                 var side = d[1].replace(/\s+/g, ' ').split(' ').sort(function (x, y) { return /top|bottom/.test(x) ? -1 : /top|bottom/.test(y) ? 1 : 0; }).join(' ');
                 if (SIDES[side] == null) return null;
                 g.angle = SIDES[side]; items.shift();
+                // A corner is no fixed angle: its line depends on the box.
+                if (side.indexOf(' ') !== -1) g.to = side;
             }
         } else if (/^(closest|farthest)|^-?[\d.]+(px|%|em|rem)/.test(head)) {
             return null;
