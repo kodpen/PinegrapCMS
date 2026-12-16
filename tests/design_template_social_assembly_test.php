@@ -179,9 +179,9 @@ function test_social_assembly_comment_threads()
 		'conversation_replies' => 'comments', 'email_comment_card' => 'comments', 'news_comments' => 'comments',
 		'post_comments' => 'comments', 'report_notes' => 'comments',
 	));
-	$open = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20);
+	$open = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages');
 	$flat = array('reply' => false, 'watch' => false,
-		'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0));
+		'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'));
 	$threads = array(
 		'post_comments' => array('page' => 'post', 'view' => 'post_view', 'reply' => true, 'watch' => true, 'options' => $open),
 		'news_comments' => array('page' => 'blog_post', 'view' => 'blog_post', 'reply' => true, 'watch' => true, 'options' => $open),

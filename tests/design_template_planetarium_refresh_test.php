@@ -91,7 +91,7 @@ function test_planetarium_refresh_product_reviews()
 	$w = $tpl['widgets']['product_reviews'];
 	pg_assert_same('comments', pg_sw_widget_kind($w['config']));
 	pg_assert_same('ecommerce', $w['requires'], 'only with the shop');
-	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10),
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'),
 		pg_comments_widget_options($w['config']), 'newest first, an answer under its review');
 	pg_assert_true(is_array($w['tree']), 'ships its layout');
 	$stars = false;

@@ -168,14 +168,22 @@ function comments_widget_test_column($entries, $key)
 
 function test_comments_widget_options_defaults_and_clamps()
 {
-	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0);
+	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0,
+		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages');
 	pg_assert_same($defaults, pg_comments_widget_options(array()), 'defaults');
 	pg_assert_same($defaults, pg_comments_widget_options('x'), 'not an array');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 1, 'featured' => true, 'layout' => array('threaded'))), 'enums that are not strings');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 'random', 'featured' => 'pinned', 'layout' => 'tree')), 'unknown words');
 
-	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20));
-	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20), $kept, 'every option kept');
+	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
+		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more'));
+	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
+		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more'), $kept, 'every option kept');
+	pg_assert_same($defaults, pg_comments_widget_options(array('reply_box' => 'inline', 'long_thread' => true)), 'reply box and long thread: unknown words');
+
+	foreach (array(array(2, 2), array('5', 5), array(3, 3), array(4, 0), array('1', 0), array(-2, 0), array('x', 0), array(true, 0), array(0, 0)) as $case) {
+		pg_assert_same($case[1], pg_comments_widget_options(array('replies_shown' => $case[0]))['replies_shown'], 'replies_shown ' . var_export($case[0], true));
+	}
 	pg_assert_same('none', pg_comments_widget_options(array('featured' => 'none'))['featured'], 'featured none');
 
 	foreach (array(array(0, 1), array(9, 3), array('2', 2), array('x', 1), array(-1, 1), array('-1', 1), array(true, 1), array(2.5, 1), array(3, 3)) as $case) {
@@ -185,6 +193,69 @@ function test_comments_widget_options_defaults_and_clamps()
 	foreach (array(array(20, 20), array(15, 0), array('50', 50), array('10', 10), array('x', 0), array(-10, 0), array(0, 0), array(true, 0)) as $case) {
 		pg_assert_same($case[1], pg_comments_widget_options(array('per_page' => $case[0]))['per_page'], 'per_page ' . var_export($case[0], true));
 	}
+}
+
+// Replies closed behind "View N more replies": the first ones of each
+// top-level comment open, the rest closed and counted on that comment; one
+// opened by ?comment_replies= keeps all open; the reply ?comment= names and
+// those it sits under stay open.
+function test_comments_widget_close_replies()
+{
+	$e = function ($id, $parent, $depth) {
+		return array('id' => $id, 'parent_id' => $parent, 'depth' => $depth);
+	};
+	// 1 has replies 2, 3 (with 4 under it), 5, 6; 7 has one reply, 8.
+	$entries = array($e(1, 0, 0), $e(2, 1, 1), $e(3, 1, 1), $e(4, 3, 2), $e(5, 1, 1), $e(6, 1, 1), $e(7, 0, 0), $e(8, 7, 1));
+	$closed = function ($out) {
+		$map = array();
+		foreach ($out as $entry) {
+			$map[$entry['id']] = array($entry['closed'], $entry['closed_replies']);
+		}
+		return $map;
+	};
+
+	$all = pg_comments_widget_close_replies($entries, 0, 0, 0);
+	pg_assert_same(array(1, 2, 3, 4, 5, 6, 7, 8), comments_widget_test_ids($all), 'the order is kept');
+	foreach ($all as $entry) {
+		pg_assert_same(array(0, 0), array($entry['closed'], $entry['closed_replies']), 'shown 0: nothing closed, ' . $entry['id']);
+	}
+
+	$two = $closed(pg_comments_widget_close_replies($entries, 2, 0, 0));
+	pg_assert_same(array(0, 3), $two[1], 'three of five replies closed, counted on the top-level comment');
+	pg_assert_same(array(0, 0), $two[2], 'the first reply open');
+	pg_assert_same(array(0, 0), $two[3], 'the second open');
+	pg_assert_same(array(1, 0), $two[4], 'the third, a reply to a reply, closed');
+	pg_assert_same(array(1, 0), $two[5], 'the fourth closed');
+	pg_assert_same(array(1, 0), $two[6], 'the fifth closed');
+	pg_assert_same(array(0, 0), $two[7], 'a comment with fewer replies closes none');
+	pg_assert_same(array(0, 0), $two[8], 'its reply open');
+
+	$exact = $closed(pg_comments_widget_close_replies($entries, 5, 0, 0));
+	pg_assert_same(array(0, 0), $exact[1], 'five replies with five shown: none closed');
+
+	$opened = $closed(pg_comments_widget_close_replies($entries, 2, 1, 0));
+	pg_assert_same(array(0, 0), $opened[1], 'the comment opened by the address');
+	pg_assert_same(array(0, 0), $opened[6], 'all its replies open');
+	pg_assert_same(array(0, 3), $closed(pg_comments_widget_close_replies($entries, 2, '1', 0))[1], 'a digit string opens nothing (the caller reads the address)');
+
+	$kept = $closed(pg_comments_widget_close_replies($entries, 2, 0, 6));
+	pg_assert_same(array(0, 2), $kept[1], 'the named reply is not counted');
+	pg_assert_same(array(0, 0), $kept[6], 'the reply ?comment= names stays open');
+	pg_assert_same(array(1, 0), $kept[5], 'the one before it closed');
+
+	$deep = $closed(pg_comments_widget_close_replies($entries, 1, 0, 4));
+	pg_assert_same(array(0, 0), $deep[4], 'a named reply to a reply open');
+	pg_assert_same(array(0, 0), $deep[3], 'and the reply it answers');
+	pg_assert_same(array(0, 2), $deep[1], 'two left closed');
+
+	$flat = array($e(1, 0, 0), $e(2, 1, 0), $e(3, 1, 0), $e(4, 1, 0));
+	foreach (pg_comments_widget_close_replies($flat, 2, 0, 0) as $entry) {
+		pg_assert_same(0, $entry['closed'], 'flat: every comment its own unit, ' . $entry['id']);
+	}
+
+	pg_assert_same(array(), pg_comments_widget_close_replies('x', 2, 0, 0), 'not a list');
+	pg_assert_same(array(1), comments_widget_test_ids(pg_comments_widget_close_replies(array('x', $e(1, 0, 0)), 2, 0, 0)), 'a stray entry skipped');
+	pg_assert_same(0, pg_comments_widget_close_replies($entries, '2', 0, 0)[5]['closed'], 'a digit string shows all');
 }
 
 function test_comments_widget_order_featured_modes()
@@ -490,11 +561,11 @@ function test_comments_widget_row_flags_table()
 	$zero = '0000-00-00 00:00:00';
 	$keys = array('comment_is_featured', 'comment_is_pending', 'comment_is_own_pending', 'comment_is_scheduled', 'comment_has_rating',
 		'comment_has_file', 'comment_has_image', 'comment_has_badge', 'comment_is_verified', 'comment_has_seller_reply', 'comment_can_edit',
-		'comment_is_root', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies');
+		'comment_is_root', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_closed_replies');
 	$root_only = array('comment_is_root' => true) + array_fill_keys($keys, false);
 
 	$plain = pg_comments_widget_row_flags(array('id' => '5', 'published' => '1', 'publish_date_and_time' => $zero), false, comments_widget_test_state());
-	pg_assert_same($keys, array_keys($plain), 'exactly the 15 row flags');
+	pg_assert_same($keys, array_keys($plain), 'exactly the 16 row flags');
 	pg_assert_same(array_merge(array_fill_keys($keys, false), array('comment_is_root' => true)), $plain, 'a plain published comment, top-level');
 
 	// Its place in the thread.
@@ -1842,6 +1913,93 @@ function test_comments_widget_draw_replies()
 	});
 }
 
+// Replies in place: a closed reply is in the page, hidden, and its comment
+// carries "View N more replies"; the reply box place names its comment
+// while Reply opens the form there; a list that grows by "Show more
+// comments" names itself on every row.
+function test_comments_widget_draw_closed_replies_and_reply_place()
+{
+	comments_widget_test_with_session(function () {
+		$n = 'comments_widget_test_node';
+		$tree = $n('root', array(), array($n('container', array(), array(
+			$n('loop_area', array(), array($n('semantic', array('tag' => 'div', 'cssClass' => 'd-flex'), array(
+				$n('semantic', array('tag' => 'span', '_bindings' => array('text' => '__comment_name'))),
+				comments_widget_test_link('View more', 'comment_open_replies', array('text' => 'View ^^__comment_closed_replies^^ more')),
+				$n('semantic', array('tag' => 'div', 'cssClass' => 'pg-place', '_bindings' => array('section' => 'comment_reply_place'))),
+			)))),
+			comments_widget_test_link('View outside', 'comment_open_replies'),
+			$n('semantic', array('tag' => 'div', 'cssClass' => 'place-outside', '_bindings' => array('section' => 'comment_reply_place'))),
+		))));
+		$closed_flags = pg_comments_widget_row_flags(array('id' => '7', 'published' => '1'), false, comments_widget_test_state(),
+			array('depth' => 0, 'replies' => 3, 'closed_replies' => 2));
+		pg_assert_true($closed_flags['comment_has_closed_replies'], 'the row flag');
+
+		$data = comments_widget_test_draw_data(array('facts' => array('count' => 4)));
+		$data['controls'] = comments_widget_test_controls(array('can_reply' => true, 'reply_box' => 'under'));
+		$data['rows'] = array(
+			comments_widget_test_row(7, 0, false, true, array('__comment_closed_replies' => '2', '__comment_replies_url' => '/p?comment_replies=7#c-7')),
+			comments_widget_test_row(8, 1, false, true),
+			comments_widget_test_row(9, 1, false, true),
+			comments_widget_test_row(10, 1, false, true),
+		);
+		$data['rows'][0]['flags'] = $closed_flags;
+		$data['rows'][2]['closed'] = 7;
+		$data['rows'][3]['closed'] = 7;
+
+		$html = pg_comments_widget_draw($tree, $data);
+		pg_assert_contains('<div id="c-7" data-pg-comment-depth="0" class="d-flex">', $html, 'an open comment as it was');
+		pg_assert_contains('<div id="c-8" data-pg-comment-depth="1" class="d-flex">', $html, 'the first reply open');
+		pg_assert_contains('<div id="c-9" data-pg-comment-depth="1" class="d-flex d-none" hidden data-pg-comment-closed="7">', $html, 'a closed reply: hidden past d-flex');
+		pg_assert_contains('<div id="c-10" data-pg-comment-depth="1" class="d-flex d-none" hidden data-pg-comment-closed="7">', $html, 'and the next');
+		pg_assert_contains('href="/p?comment_replies=7#c-7"', $html, 'the control works without script');
+		pg_assert_contains('data-pg-comment-open-replies="7">View 2 more</a>', $html, 'and names its comment for the browser');
+		pg_assert_same(1, substr_count($html, 'data-pg-comment-open-replies'), 'only on the comment with closed replies');
+		pg_assert_false(strpos($html, 'View outside'), 'outside a comment it has none');
+		pg_assert_contains('<div class="pg-place" data-pg-comment-reply-place="7"></div>', $html, 'the reply box place names its comment');
+		pg_assert_contains('data-pg-comment-reply-place="10"', $html, 'on every row');
+		pg_assert_false(strpos($html, 'place-outside'), 'a place outside a comment goes');
+		pg_assert_false(strpos($html, 'data-pg-comment-list'), 'a paged list names nothing');
+		pg_assert_false(strpos($html, '^^'), 'no token left');
+
+		$data['controls']['reply_box'] = 'foot';
+		$foot = pg_comments_widget_draw($tree, $data);
+		pg_assert_false(strpos($foot, 'data-pg-comment-reply-place'), 'the form stays at the foot: the place is a plain box');
+		pg_assert_contains('<div class="pg-place"></div>', $foot, 'as the design drew it');
+
+		$data['list_rows'] = 'software_comments';
+		$grows = pg_comments_widget_draw($tree, $data);
+		pg_assert_same(4, substr_count($grows, 'data-pg-comment-list="software_comments"'), 'a list that grows names itself on every row');
+		pg_assert_contains('class="d-flex d-none" data-pg-comment-list="software_comments" hidden data-pg-comment-closed="7"', $grows, 'closed rows too');
+
+		// The form says where Reply opens it.
+		$form = comments_widget_test_draw_data();
+		pg_assert_false(strpos(pg_comments_widget_draw(comments_widget_test_stamped_tree(), $form), 'data-pg-comment-reply-box'), 'at the foot: the form as before');
+		$form['form']['reply_box'] = 'under';
+		pg_assert_contains('data-pg-comment-reply-box="under"', pg_comments_widget_draw(comments_widget_test_stamped_tree(), $form), 'under the comment');
+	});
+}
+
+// The pieces of markup: the attributes of a row's first element and the
+// "Show more comments" link.
+function test_comments_widget_row_attrs_and_more_link()
+{
+	pg_assert_same('<li class="a b d-none" data-x="1"><p class="c">x</p></li>',
+		pg_comments_row_attrs('<li class="a b"><p class="c">x</p></li>', array('data-x' => 1), 'd-none'), 'a class joined, an attribute added');
+	pg_assert_same(' <!-- c --><div id="c-3" data-x="&quot;" hidden class="d-none">',
+		pg_comments_row_attrs(' <!-- c --><div id="c-3" data-x="old">', array('data-x' => '"', 'hidden' => ''), 'd-none'), 'replaced, escaped, a bare name, a class added');
+	pg_assert_same('<div class="d-none">', pg_comments_row_attrs('<div class="d-none">', array(), 'd-none'), 'a class not written twice');
+	pg_assert_same('<div title="class=x">', pg_comments_row_attrs('<div title="class=x">', array('Bad Name' => 1, 'on' => array()), ''), 'odd names and values skipped');
+	pg_assert_same('text', pg_comments_row_attrs('text', array('hidden' => ''), 'd-none'), 'no element');
+	pg_assert_same(null, pg_comments_row_attrs(null, array(), ''), 'not markup');
+
+	pg_assert_same('', pg_comments_widget_more_html('', 'software_comments'), 'the last page: no link');
+	pg_assert_same('', pg_comments_widget_more_html(true, 'software_comments'), 'not an address');
+	$more = pg_comments_widget_more_html('/p?a=1&comments_page=2#software_comments', 'software_questions');
+	pg_assert_contains('href="/p?a=1&amp;comments_page=2#software_comments"', $more, 'the next page, escaped');
+	pg_assert_contains('rel="nofollow" data-pg-comments-more="software_questions">Show more comments</a>', $more, 'names its list');
+	pg_assert_contains('<div class="pg-comments-more ', $more, 'in a box the browser removes on the last page');
+}
+
 // The watch box and the staff controls of the default layout.
 function test_comments_widget_draw_watch_staff()
 {
@@ -2008,8 +2166,13 @@ var tree = n('root', {}, [n('container', {}, [
         keep(link('comment_reply_cancel', 'cancel inside')), keep(btn('comment_close', 'close inside')),
         keep(sem('form', { action: 'comment_watch_form' }, [], 'watch form inside')),
         keep(sem('div', { section: 'comment_watchers' }, [], 'watchers inside')),
-        keep(sem('div', { section: 'comment_pagination' }, [], 'pages inside'))
+        keep(sem('div', { section: 'comment_pagination' }, [], 'pages inside')),
+        keep(link('comment_open_replies', 'open replies inside')),
+        keep(sem('div', { section: 'comment_reply_place' }, [], 'reply place inside')),
+        keep(sem('div', { action: 'comment_open_replies' }, [], 'open replies on a div'))
     ])]),
+    keep(link('comment_open_replies', 'open replies outside')),
+    keep(sem('div', { section: 'comment_reply_place' }, [], 'reply place outside')),
     keep(link('comment_reply_cancel', 'cancel outside')),
     keep(sem('div', { section: 'comment_watchers' }, [], 'watchers outside')),
     sem('form', { action: 'comment_watch_form' }, [sem('div', {}, [keep(btn('comment_watch', 'watch in its form'))]), keep(btn('comment_close', 'close in the watch form'))]),
@@ -2029,6 +2192,8 @@ _sysWidgetRenderTreeRoot = tree;
 var cfg = { regionType: 'comments', per_page: 10 };
 var res = {};
 Object.keys(named).forEach(function (k) { res[k] = _sdCommentsBindingOff(named[k], cfg); });
+var inPlace = { regionType: 'comments', per_page: 10, layout: 'threaded', replies_shown: '3', reply_box: 'under' };
+['open replies inside', 'reply place inside', 'open replies on a div'].forEach(function (k) { res['in place: ' + k] = _sdCommentsBindingOff(named[k], inPlace); });
 process.stdout.write(JSON.stringify(res));
 JS;
 
@@ -2044,9 +2209,14 @@ JS;
 		return;
 	}
 
-	foreach (array('reply outside', 'share outside') as $name) {
+	foreach (array('reply outside', 'share outside', 'open replies outside', 'reply place outside') as $name) {
 		pg_assert_same('Off — works only inside a comment', $res[$name], $name);
 	}
+	pg_assert_same('Off — replies are not drawn under their comment', $res['open replies inside'], 'closed replies need threaded replies');
+	pg_assert_same('Off — the reply box stays where the form is', $res['reply place inside'], 'the place waits for Under the comment');
+	pg_assert_same('', $res['in place: open replies inside'], 'closed replies drawn');
+	pg_assert_same('', $res['in place: reply place inside'], 'the place drawn');
+	pg_assert_same('Off — only a link or a button', $res['in place: open replies on a div'], 'the control is a link or a button');
 	foreach (array('cancel inside', 'close inside', 'watch form inside', 'watchers inside', 'pages inside') as $name) {
 		pg_assert_same('Off — has no place inside a comment', $res[$name], $name);
 	}
@@ -2172,7 +2342,9 @@ function test_comments_widget_module_wiring()
 		$js = comments_widget_test_source($file);
 		foreach (array('init_comment_forms', 'data-pg-comment-form', 'data-pg-comment-submit', 'data-pg-comment-publish-select', 'data-pg-comment-publish-schedule', 'data-pg-comment-label',
 			'init_comment_actions', 'data-pg-comment-reply', 'data-pg-comment-reply-cancel', 'data-pg-comment-replying', 'data-pg-comment-reply-to-name',
-			'data-pg-comment-share', 'data-pg-comment-url', 'input[name="parent_id"]', 'data-pg-comment-copied', 'data-pg-comment-copy-prompt') as $needle) {
+			'data-pg-comment-share', 'data-pg-comment-url', 'input[name="parent_id"]', 'data-pg-comment-copied', 'data-pg-comment-copy-prompt',
+			'data-pg-comment-reply-box', 'data-pg-comment-reply-place', 'data-pg-comment-form-home', 'data-pg-comment-open-replies',
+			'data-pg-comment-closed', 'data-pg-comments-more', 'data-pg-comment-list', '.pg-comments-more') as $needle) {
 			pg_assert_contains($needle, $js, $file . ': ' . $needle);
 		}
 		pg_assert_true((bool) preg_match('/init_comment_forms\(\)[;,]\s*software\.init_comment_actions\(\)/', $js), $file . ': both run on ready');

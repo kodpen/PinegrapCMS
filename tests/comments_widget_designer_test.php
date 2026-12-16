@@ -175,7 +175,8 @@ function sect(icon, title, body) { return '<section data-icon="' + icon + '" dat
 function row(label, ctrl) { return '<div class="row" data-label="' + label + '">' + ctrl + '</div>'; }
 var out = {
     defaults: _sdCommentsDisplaySect(5, { regionType: 'comments' }),
-    stored: _sdCommentsDisplaySect(5, { regionType: 'comments', order: 'newest', featured: 'filter', layout: 'threaded', max_depth: 7, per_page: '20' }),
+    stored: _sdCommentsDisplaySect(5, { regionType: 'comments', order: 'newest', featured: 'filter', layout: 'threaded', max_depth: 7, per_page: '20',
+        reply_box: 'under', replies_shown: '3', long_thread: 'more' }),
     odd: _sdCommentsDisplaySect(5, { regionType: 'comments', order: 'x', featured: 3, layout: 'threaded', max_depth: '2', per_page: 15 })
 };
 process.stdout.write(JSON.stringify(out));
@@ -208,6 +209,20 @@ JS;
 		$selected($res['stored'], 'layout'), $selected($res['stored'], 'max_depth'), $selected($res['stored'], 'per_page')), 'stored values; the depth clamped');
 	pg_assert_same(array('oldest', 'first', '2', '0'), array($selected($res['odd'], 'order'), $selected($res['odd'], 'featured'),
 		$selected($res['odd'], 'max_depth'), $selected($res['odd'], 'per_page')), 'what the server reads as the default');
+
+	// Replies in place: the reply box always, the replies shown at first
+	// with threaded replies, a long thread only with pages.
+	pg_assert_same(array('foot', null, null), array($selected($res['defaults'], 'reply_box'), $selected($res['defaults'], 'replies_shown'),
+		$selected($res['defaults'], 'long_thread')), 'the defaults: at the foot; flat replies and one page ask nothing more');
+	pg_assert_same(array('under', '3', 'more'), array($selected($res['stored'], 'reply_box'), $selected($res['stored'], 'replies_shown'),
+		$selected($res['stored'], 'long_thread')), 'stored values');
+	pg_assert_same(array('foot', '0'), array($selected($res['odd'], 'reply_box'), $selected($res['odd'], 'replies_shown')), 'unknown values read as the defaults');
+	foreach (array('reply_box' => 'foot,under', 'replies_shown' => '0,2,3,5', 'long_thread' => 'pages,more') as $key => $choices) {
+		pg_assert_contains('data-sw-cfg="' . $key . '" data-sw-cfg-kind="choice" data-sw-cfg-choices="' . $choices . '"', $res['stored'], $key . ' is a choice');
+	}
+	pg_assert_true(strpos($res['stored'], 'data-label="Reply depth"') < strpos($res['stored'], 'data-label="Reply box"')
+		&& strpos($res['stored'], 'data-label="Reply box"') < strpos($res['stored'], 'data-label="Replies shown at first"')
+		&& strpos($res['stored'], 'data-label="Comments per page"') < strpos($res['stored'], 'data-label="A long thread"'), 'in the plan\'s order, under the replies');
 }
 
 // -- the page settings the editor reads and writes ------------------------------

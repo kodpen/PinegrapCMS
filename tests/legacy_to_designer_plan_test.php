@@ -95,7 +95,7 @@ function test_ltdp_widget_config_and_label_of_plain_regions()
 	pg_assert_same(array('regionType' => 'comments', 'order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0),
 		pg_ltd_widget_config($t['widgets'][2]));
 	$opts = pg_comments_widget_options(pg_ltd_widget_config($t['widgets'][2]));
-	foreach ($opts as $k => $v) pg_assert_same($v, pg_ltd_widget_config($t['widgets'][2])[$k], 'the widget\'s own default ' . $k);
+	foreach (pg_ltd_widget_config($t['widgets'][2]) as $k => $v) if ($k !== 'regionType') pg_assert_same($opts[$k], $v, 'the widget\'s own default ' . $k);
 	pg_assert_same('Ignored', pg_ltd_widget_target_label($t['widgets'][1]));
 	pg_assert_same(lang('Login Region'), pg_ltd_widget_target_label($t['widgets'][0]));
 	pg_assert_same(1, preg_match('/^shop-[a-z0-9-]+-widget$/', pg_ltd_widget_name('Shop', 'comments')));

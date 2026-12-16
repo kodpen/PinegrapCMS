@@ -259,6 +259,15 @@ function pg_comments_page_override($row, $override)
  *   drawn (pg_comments_widget_order()).
  * - per_page: 0 (all, default), 10, 20 or 50 top-level comments a page,
  *   each with its replies (pg_comments_widget_paginate()).
+ * - reply_box: 'foot' (default: Reply leads to the form where the design
+ *   placed it) or 'under' (the browser moves the form under the comment it
+ *   answers, into the row's comment_reply_place node or after the row).
+ * - replies_shown: 0 (all, default), 2, 3 or 5 replies of a top-level
+ *   comment drawn at first; the others stay in the page, closed behind the
+ *   comment_open_replies control (pg_comments_widget_close_replies()).
+ * - long_thread: 'pages' (default: page links) or 'more' (one "Show more
+ *   comments" link to the next page, which the browser draws under the
+ *   list); only with per_page set.
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -288,6 +297,7 @@ function pg_comments_widget_options($cfg)
 
     $depth = $number('max_depth');
     $per_page = $number('per_page');
+    $shown = $number('replies_shown');
 
     return array(
         'order' => $word('order', array('oldest', 'newest'), 'oldest'),
@@ -295,6 +305,9 @@ function pg_comments_widget_options($cfg)
         'layout' => $word('layout', array('flat', 'threaded'), 'flat'),
         'max_depth' => ($depth === null) ? 1 : min(3, max(1, $depth)),
         'per_page' => in_array($per_page, array(0, 10, 20, 50), true) ? $per_page : 0,
+        'reply_box' => $word('reply_box', array('foot', 'under'), 'foot'),
+        'replies_shown' => in_array($shown, array(0, 2, 3, 5), true) ? $shown : 0,
+        'long_thread' => $word('long_thread', array('pages', 'more'), 'pages'),
     );
 }
 
@@ -496,6 +509,116 @@ function pg_comments_widget_paginate($entries, $per_page, $requested, $comment_i
 }
 
 /**
+ * The "Show more comments" control that takes the page links' place when a
+ * long thread grows by one link (long_thread 'more'): a link to the next
+ * page, ending at the list's anchor, which the browser draws under the list
+ * (software.init_comment_actions()); without script it opens that page. ''
+ * when $url is '' (the last page). Pure.
+ *
+ * @param mixed $url    the next page's address, raw
+ * @param mixed $anchor the list's anchor (pg_product_question_list_names())
+ * @return string
+ */
+function pg_comments_widget_more_html($url, $anchor)
+{
+    $url = (is_scalar($url) && !is_bool($url)) ? (string) $url : '';
+
+    if ($url === '') {
+        return '';
+    }
+
+    $anchor = (is_string($anchor) && ($anchor !== '')) ? $anchor : 'software_comments';
+
+    return '<div class="pg-comments-more text-center my-3">'
+        . '<a class="btn btn-outline-secondary btn-sm" href="' . h($url) . '" rel="nofollow" data-pg-comments-more="' . h($anchor) . '">'
+        . h(lang('Show more comments')) . '</a></div>';
+}
+
+/**
+ * Which replies of a page's entries are drawn closed. Pure.
+ *
+ * A unit is an entry at depth 0 with the replies drawn under it
+ * (pg_comments_widget_order()). With $shown above 0, the first $shown
+ * replies of a unit, in the order drawn, are open and the others closed:
+ * they stay in the page, hidden, until the visitor opens them
+ * (comment_open_replies). Nothing of a unit is closed when its top-level
+ * comment is $open_id (?comment_replies=, the control's own link). The
+ * reply $keep_id names (?comment=: a permalink, or the comment just
+ * written) is never closed, nor are the replies it sits under. $shown 0 (or
+ * anything that is not a whole number above 0) closes nothing; in the flat
+ * layout every entry is a unit of its own, so nothing is closed there.
+ *
+ * Each entry comes back with 'closed' (the id of its unit's top-level
+ * comment when the entry is closed, else 0) and 'closed_replies' (on a
+ * top-level entry, how many of its replies are closed; 0 on the others).
+ * Entries that are not arrays are skipped.
+ *
+ * @param mixed $entries pg_comments_widget_paginate()'s 'entries'
+ * @param mixed $shown   pg_comments_widget_options()'s replies_shown
+ * @param mixed $open_id the top-level comment whose replies are all open
+ * @param mixed $keep_id the comment the address names
+ * @return array
+ */
+function pg_comments_widget_close_replies($entries, $shown, $open_id, $keep_id)
+{
+    $shown = (is_int($shown) && ($shown > 0)) ? $shown : 0;
+    $open_id = is_int($open_id) ? $open_id : 0;
+    $keep_id = is_int($keep_id) ? $keep_id : 0;
+    $units = array();
+
+    foreach ((is_array($entries) ? $entries : array()) as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+
+        $entry['closed'] = 0;
+        $entry['closed_replies'] = 0;
+
+        if (((isset($entry['depth']) ? (int) $entry['depth'] : 0) === 0) || !$units) {
+            $units[] = array($entry);
+        } else {
+            $units[count($units) - 1][] = $entry;
+        }
+    }
+
+    $out = array();
+
+    foreach ($units as $unit) {
+        $root_id = isset($unit[0]['id']) ? (int) $unit[0]['id'] : 0;
+
+        if ($shown && (count($unit) - 1 > $shown) && ($root_id > 0) && ($root_id !== $open_id)) {
+            // The reply the address names and every reply it sits under.
+            $parent_of = array();
+
+            foreach ($unit as $entry) {
+                $parent_of[isset($entry['id']) ? (int) $entry['id'] : 0] = isset($entry['parent_id']) ? (int) $entry['parent_id'] : 0;
+            }
+
+            $kept = array();
+
+            for ($id = $keep_id; ($id > 0) && isset($parent_of[$id]) && !isset($kept[$id]); $id = $parent_of[$id]) {
+                $kept[$id] = true;
+            }
+
+            for ($i = $shown + 1, $n = count($unit); $i < $n; $i++) {
+                $id = isset($unit[$i]['id']) ? (int) $unit[$i]['id'] : 0;
+
+                if (!isset($kept[$id])) {
+                    $unit[$i]['closed'] = $root_id;
+                    $unit[0]['closed_replies']++;
+                }
+            }
+        }
+
+        foreach ($unit as $entry) {
+            $out[] = $entry;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * An address on the current page: $path, the current query parameters
  * ($params, _pg_sw_query_params()) except those named in $drop and any that
  * is not a scalar, then the pairs of $add, each name and value urlencode()d
@@ -688,6 +811,8 @@ function _pg_comments_row_text($row, $key)
  * - comment_has_image: the attached file is a photo (pg_comment_file_is_image()).
  * - comment_has_quote: it quotes the comment it answers ($place 'quoted').
  * - comment_has_replies: replies answer it ($place 'replies' above 0).
+ * - comment_has_closed_replies: some of its replies are drawn closed
+ *   ($place 'closed_replies' above 0, pg_comments_widget_close_replies()).
  *
  * The internal per-row flag the reply control waits for
  * (pg_comment_reply_ok, pg_comments_widget_draw()) is not one of these: the
@@ -696,8 +821,9 @@ function _pg_comments_row_text($row, $key)
  * @param mixed $row      the comment row
  * @param mixed $featured pg_comments_widget_order()'s 'featured'
  * @param mixed $state
- * @param mixed $place    'depth', 'quoted', 'replies' (the order's entry)
- * @return array the 15 row flags
+ * @param mixed $place    'depth', 'quoted', 'replies', 'closed_replies' (the
+ *                        order's entry)
+ * @return array the 16 row flags
  */
 function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
 {
@@ -706,6 +832,7 @@ function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
     $place = is_array($place) ? $place : array();
     $depth = (isset($place['depth']) && is_scalar($place['depth']) && !is_bool($place['depth'])) ? max(0, (int) $place['depth']) : 0;
     $replies = (isset($place['replies']) && is_scalar($place['replies']) && !is_bool($place['replies'])) ? max(0, (int) $place['replies']) : 0;
+    $closed = (isset($place['closed_replies']) && is_scalar($place['closed_replies']) && !is_bool($place['closed_replies'])) ? max(0, (int) $place['closed_replies']) : 0;
 
     $pending = (_pg_comments_row_text($row, 'published') === '0');
     $when = _pg_comments_row_text($row, 'publish_date_and_time');
@@ -743,6 +870,7 @@ function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
         'comment_is_reply' => ($depth > 0),
         'comment_has_quote' => !empty($place['quoted']),
         'comment_has_replies' => ($replies > 0),
+        'comment_has_closed_replies' => ($closed > 0),
     );
 
     return $comments_row_flags;
@@ -872,7 +1000,7 @@ function pg_comments_widget_link_values($entry, $parent, $parent_on_page, $path,
     $parent_id = is_array($parent) ? _pg_comments_row_int($parent, 'id') : 0;
     $parent_name = ($parent_id > 0) ? _pg_comments_row_text($parent, 'name') : '';
     $permalink = function ($comment_id) use ($path, $params) {
-        return pg_comments_widget_page_url($path, $params, array('comment', 'comments_page', 'questions_page', 'comments', 'reply_to'), array('comment' => $comment_id), 'c-' . $comment_id);
+        return pg_comments_widget_page_url($path, $params, array('comment', 'comments_page', 'questions_page', 'comments', 'reply_to', 'comment_replies'), array('comment' => $comment_id), 'c-' . $comment_id);
     };
 
     $comment_links = array(
@@ -1013,6 +1141,74 @@ function pg_comments_row_anchor_links($html, $widget_id, $row_id)
     $suffix = '_pgw' . (int) $widget_id . 'r' . (int) $row_id;
 
     return preg_replace('/href="#(c-[0-9]+)' . preg_quote($suffix, '/') . '"/', 'href="#$1"', $html);
+}
+
+/**
+ * Add attributes and a class to the first element of one comment's markup
+ * (after leading whitespace and comments), as pg_comments_row_root_id()
+ * finds it: each of $attrs (name => value; '' writes the bare name) in
+ * place of one the design wrote, and $class joined to its class attribute,
+ * or as one. A closed reply gets hidden, data-pg-comment-closed and d-none
+ * this way (a display class such as d-flex beats Bootstrap's [hidden]).
+ * Names that are not plain attribute names are skipped; values are
+ * escaped. Markup without an element comes back as it was. Pure.
+ *
+ * @param mixed  $html
+ * @param array  $attrs
+ * @param string $class
+ * @return mixed
+ */
+function pg_comments_row_attrs($html, $attrs, $class = '')
+{
+    if (!is_string($html) || !preg_match('/^(\s*(?:<!--.*?-->\s*)*)<([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/s', $html, $m)) {
+        return $html;
+    }
+
+    $own = array();
+
+    foreach ((is_array($attrs) ? $attrs : array()) as $name => $value) {
+        if (is_string($name) && preg_match('/^[a-z][a-z0-9-]*$/', $name) && is_scalar($value)) {
+            $own[$name] = (string) $value;
+        }
+    }
+
+    $class = is_string($class) ? trim($class) : '';
+    $had_class = false;
+    $rest = preg_replace_callback('/(\s+)([^\s=\/>"\']+)(\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+)))?/', function ($a) use ($own, $class, &$had_class) {
+        $name = strtolower($a[2]);
+
+        if (isset($own[$name])) {
+            return '';
+        }
+
+        if (($name === 'class') && ($class !== '') && !$had_class) {
+            $had_class = true;
+            $value = '';
+
+            foreach (array(4, 5, 6) as $i) {
+                if (isset($a[$i]) && ($a[$i] !== '')) {
+                    $value = $a[$i];
+                }
+            }
+
+            $words = preg_split('/\s+/', trim($value . ' ' . $class), -1, PREG_SPLIT_NO_EMPTY);
+
+            return ' class="' . h(implode(' ', array_unique($words))) . '"';
+        }
+
+        return $a[0];
+    }, $m[3]);
+    $add = '';
+
+    foreach ($own as $name => $value) {
+        $add .= ' ' . $name . (($value === '') ? '' : '="' . h($value) . '"');
+    }
+
+    if (($class !== '') && !$had_class) {
+        $add .= ' class="' . h($class) . '"';
+    }
+
+    return $m[1] . '<' . $m[2] . $rest . $add . '>' . substr($html, strlen($m[0]));
 }
 
 /**
@@ -1948,7 +2144,15 @@ function _pg_comments_form_walk(&$node, $ctx, $in_form, &$wired, &$found, $shown
             $label_slot = (isset($ctx['label_slot']) && is_string($ctx['label_slot']) && preg_match('/^[a-z0-9_]+$/', $ctx['label_slot'])) ? $ctx['label_slot'] : 'pg_comment_form_label';
             $add['data-pg-comment-form'] = '';
             $add['data-pg-comment-label'] = '^^' . $label_slot . '^^';
-            _pg_comments_set_attrs($child, array('action' => 1, 'method' => 1, 'enctype' => 1, 'id' => 1, 'novalidate' => 1, 'data-pg-comment-form' => 1, 'data-pg-comment-label' => 1), $add);
+
+            // Reply moves the form under the comment it answers
+            // (software.init_comment_actions()).
+            if (isset($ctx['reply_box']) && ($ctx['reply_box'] === 'under')) {
+                $add['data-pg-comment-reply-box'] = 'under';
+            }
+
+            _pg_comments_set_attrs($child, array('action' => 1, 'method' => 1, 'enctype' => 1, 'id' => 1, 'novalidate' => 1, 'data-pg-comment-form' => 1, 'data-pg-comment-label' => 1,
+                'data-pg-comment-reply-box' => 1), $add);
 
             if (!isset($child['children']) || !is_array($child['children'])) {
                 $child['children'] = array();
@@ -2506,9 +2710,14 @@ function _pg_comments_control_walk(&$node, $ctx, $form, &$wired)
             continue;
         }
 
-        // Reply and share belong to one comment: outside the loop_area they
-        // have none.
-        if (($action === 'comment_reply') || ($action === 'comment_share')) {
+        // Reply, share and the closed replies' control belong to one
+        // comment: outside the loop_area they have none; nor has the place
+        // the form moves to.
+        if (isset($bindings['section']) && ($bindings['section'] === 'comment_reply_place')) {
+            continue;
+        }
+
+        if (in_array($action, array('comment_reply', 'comment_share', 'comment_open_replies'), true)) {
             if (_pg_comments_is_button($child)) {
                 $child['props']['_pg_comment_drop'] = true;
                 $kept[] = $child;
@@ -2544,8 +2753,9 @@ function _pg_comments_control_walk(&$node, $ctx, $form, &$wired)
  *   answer comments (can_reply): the link goes to cancel_url (the page
  *   without ?reply_to=) and the browser empties the form's parent_id
  *   instead; hidden while the visitor is not replying.
- * - comment_reply and comment_share outside the loop_area answer no comment
- *   and are dropped.
+ * - comment_reply, comment_share and comment_open_replies outside the
+ *   loop_area answer no comment and are dropped, and so is a node bound to
+ *   the comment_reply_place section, with what it holds.
  *
  * $ctx: pg_comments_widget_draw()'s 'controls'.
  *
@@ -2620,6 +2830,29 @@ function _pg_comments_row_walk(&$node, $ctx)
             continue;
         }
 
+        // The closed replies' control: a link to the thread with this
+        // comment's replies open, which the browser opens in place; drawn
+        // only on a comment with closed replies.
+        if ($action === 'comment_open_replies') {
+            if (_pg_comments_wire_link_or_button($child, '^^__comment_replies_url^^', true, array('data-pg-comment-open-replies' => '^^__comment_id^^'))) {
+                $kept[] = array('type' => 'root', 'props' => array('_bindings' => array('eo_visible_if' => 'comment_has_closed_replies')), 'children' => array($child));
+            } else {
+                $drop($child);
+            }
+            continue;
+        }
+
+        // The place the form moves to, while Reply opens it under the
+        // comment answered; otherwise a box as the design drew it.
+        if ($section === 'comment_reply_place') {
+            if (!empty($ctx['can_reply']) && isset($ctx['reply_box']) && ($ctx['reply_box'] === 'under')) {
+                _pg_comments_set_attrs($child, array('data-pg-comment-reply-place' => 1), array('data-pg-comment-reply-place' => '^^__comment_id^^'));
+            }
+
+            $kept[] = $child;
+            continue;
+        }
+
         if ($action === 'comment_share') {
             $copied = (isset($ctx['share_copied']) && is_scalar($ctx['share_copied'])) ? (string) $ctx['share_copied'] : '';
             $prompt = (isset($ctx['share_prompt']) && is_scalar($ctx['share_prompt'])) ? (string) $ctx['share_prompt'] : '';
@@ -2655,6 +2888,13 @@ function _pg_comments_row_walk(&$node, $ctx)
  * - comment_share, on a link or a button: the link goes to the comment's
  *   permalink (^^__comment_url^^), rel nofollow; both carry it with the words
  *   the browser shows once it copied it, or asks with.
+ * - comment_open_replies, on a link or a button, drawn only on a comment
+ *   with closed replies (comment_has_closed_replies): the link goes to
+ *   ^^__comment_replies_url^^ (the thread with them open), rel nofollow;
+ *   both carry the comment's id for the browser, which opens them in place.
+ * - A node bound to the comment_reply_place section gets
+ *   data-pg-comment-reply-place with the comment's id while the form moves
+ *   under the comment answered ($ctx reply_box 'under', can_reply).
  * - The controls of the thread (cancel, watch, unwatch, close, reopen), the
  *   watch and open-or-close forms and the comment_watchers and
  *   comment_pagination sections have no place in a comment and are dropped.
@@ -3296,6 +3536,7 @@ function pg_comments_widget_draw($tree, $data)
 
     $widget_id = isset($data['widget_id']) ? (int) $data['widget_id'] : 0;
     $recent = !empty($data['recent']);
+    $list_rows = (isset($data['list_rows']) && is_string($data['list_rows'])) ? $data['list_rows'] : '';
     $thread_values = $list('thread_values');
     $sections = $list('sections') + array('comment_captcha' => '', 'comment_rating_input' => '', 'comment_publish' => '',
         'comment_watchers' => '', 'comment_pagination' => '');
@@ -3396,6 +3637,21 @@ function pg_comments_widget_draw($tree, $data)
         if (!$recent) {
             $html = pg_comments_row_root_id($html, $id, isset($row['depth']) ? (int) $row['depth'] : 0);
             $html = pg_comments_row_anchor_links($html, $widget_id, $id);
+
+            // A closed reply is in the page, hidden till its comment's
+            // control opens it; a list that grows by "Show more comments"
+            // names itself on every row, so the browser finds where the
+            // next page's rows go.
+            $closed_root = isset($row['closed']) ? (int) $row['closed'] : 0;
+            $row_attrs = ($list_rows !== '') ? array('data-pg-comment-list' => $list_rows) : array();
+
+            if ($closed_root > 0) {
+                $row_attrs += array('hidden' => '', 'data-pg-comment-closed' => (string) $closed_root);
+            }
+
+            if ($row_attrs) {
+                $html = pg_comments_row_attrs($html, $row_attrs, ($closed_root > 0) ? 'd-none' : '');
+            }
         }
 
         $edit_url = (isset($values['__comment_edit_url']) && is_scalar($values['__comment_edit_url'])) ? (string) $values['__comment_edit_url'] : '';
@@ -4826,7 +5082,17 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     }
 
     $entries = pg_comments_widget_order($read['rows'], $options);
-    $paged = pg_comments_widget_paginate($entries, $search ? 0 : $options['per_page'], $wanted, $target);
+    // The comment whose replies the visitor opened without script
+    // (?comment_replies=, the closed replies' link): its page is drawn, with
+    // all of them open.
+    $open_id = max(0, pg_comment_parent_posted_id(isset($_GET['comment_replies']) ? $_GET['comment_replies'] : null));
+    $paged = pg_comments_widget_paginate($entries, $search ? 0 : $options['per_page'], $wanted, ($target > 0) ? $target : $open_id);
+    // A long thread grows by "Show more comments" in place of page links.
+    $more = ($options['long_thread'] === 'more') && ($options['per_page'] > 0) && !$search;
+    // Replies closed behind their comment's control: threaded only, and
+    // never in the search index.
+    $drawn = pg_comments_widget_close_replies($paged['entries'],
+        ($options['layout'] === 'threaded') && !$search ? $options['replies_shown'] : 0, $open_id, $target);
     $by_id = array();
 
     foreach ($read['rows'] as $read_row) {
@@ -5024,9 +5290,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // A question takes one answer: an answered one offers no reply.
     $answered_ids = $questions ? pg_product_question_answered_ids($read['rows']) : array();
 
-    foreach ($paged['entries'] as $entry) {
+    foreach ($drawn as $entry) {
         $row_flags = pg_comments_widget_row_flags($entry['row'], $entry['featured'], $row_state,
-            array('depth' => $entry['depth'], 'quoted' => $entry['quoted'], 'replies' => $entry['replies']));
+            array('depth' => $entry['depth'], 'quoted' => $entry['quoted'], 'replies' => $entry['replies'], 'closed_replies' => $entry['closed_replies']));
         $created = (int) _pg_comments_row_text($entry['row'], 'created_timestamp');
         $reply_ok = false;
 
@@ -5049,10 +5315,18 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             'id' => $entry['id'],
             'flags' => $row_flags,
             'values' => pg_comments_widget_row_values($entry['row'], $row_flags, $env)
-                + pg_comments_widget_link_values($entry, $parent_row, isset($paged['ids'][$entry['parent_id']]), $path, $params, $reply_ok, $form_names['anchor']),
+                + pg_comments_widget_link_values($entry, $parent_row, isset($paged['ids'][$entry['parent_id']]), $path, $params, $reply_ok, $form_names['anchor'])
+                + array(
+                    '__comment_closed_replies' => ($entry['closed_replies'] > 0) ? pg_format_number($entry['closed_replies'], 0) : '',
+                    '__comment_replies_url' => ($entry['closed_replies'] > 0)
+                        ? pg_comments_widget_page_url($path, $params, array('comment', 'comment_replies', 'reply_to', $list_names['page']),
+                            array('comment_replies' => $entry['id']), 'c-' . $entry['id'])
+                        : '',
+                ),
             'datetime' => ($settings['show_date'] && ($created > 0)) ? date('Y-m-d H:i:s', $created) : '',
             'depth' => $entry['depth'],
             'reply_ok' => $reply_ok,
+            'closed' => $entry['closed'],
         );
     }
 
@@ -5113,7 +5387,11 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         'comment_rating_input' => ($settings['rating'] && $can_comment) ? pg_comments_rating_input_html($field('rating')) : '',
         'comment_publish' => '',
         'comment_watchers' => '',
-        'comment_pagination' => pg_sw_pagination_html($list_names['page'], $paged['page'], $paged['pages'], $list_names['anchor']),
+        'comment_pagination' => $more
+            ? pg_comments_widget_more_html(($paged['page'] < $paged['pages'])
+                ? pg_comments_widget_page_url($path, $params, array($list_names['page'], 'reply_to'), array($list_names['page'] => $paged['page'] + 1), $list_names['anchor'])
+                : '', $list_names['anchor'])
+            : pg_sw_pagination_html($list_names['page'], $paged['page'], $paged['pages'], $list_names['anchor']),
     );
     $paging = pg_comments_widget_paging($paged['page'], $paged['pages'], $list_names['page'], $list_names['anchor']);
 
@@ -5199,6 +5477,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         // A staff comment from a form without the publish options follows
         // the page's setting, as the classic form's default does.
         'publish_default' => $can_publish ? ($settings['auto_publish'] ? 'now' : 'manual') : '',
+        'reply_box' => $options['reply_box'],
         'state' => array(
             'files_on' => $settings['attachments'],
             'watcher_box' => $watcher_box,
@@ -5214,6 +5493,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $can_watch = $thread_flags['is_watching'] || $thread_flags['not_watching'];
     $controls = array(
         'can_reply' => $can_reply,
+        'reply_box' => $options['reply_box'],
         'replying' => $thread_flags['is_replying'],
         'cancel_url' => pg_comments_widget_page_url($path, $params, array('reply_to'), array(), $form_names['anchor']),
         'share_copied' => lang('Link copied.'),
@@ -5250,6 +5530,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         'sections' => $sections,
         'paging' => $paging,
         'list_anchor' => $list_names['anchor'],
+        'list_rows' => $more ? $list_names['anchor'] : '',
         'slots' => $slots,
         'edit_chips' => $is_staff && pg_sw_edit_chips_on(),
     ));
