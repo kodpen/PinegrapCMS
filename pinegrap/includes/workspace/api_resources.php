@@ -934,6 +934,8 @@ function ws_api_channel_member_present($row, $people)
         'joined_at' => api_time($row['joined_at']),
         // The person's own status (person_status.php), null with none.
         'status'    => ws_api_person_status_value($person['status'] ?? null),
+        // Live in a call now; never whom with.
+        'in_call'   => !empty($person['in_call']),
     );
 }
 
@@ -947,6 +949,7 @@ function ws_api_channel_member_schema()
         'role'      => 'string',
         'joined_at' => 'datetime?',
         'status'    => 'WorkspacePersonStatusValue?',
+        'in_call'   => 'boolean',
     );
 }
 

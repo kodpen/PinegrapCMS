@@ -1693,6 +1693,16 @@
                 item.appendChild(personFace(person));
                 item.appendChild(el('span', 'ws-channel-name', person.name || ''));
 
+                // The other person live in a call now, after the name.
+                if (person.in_call) {
+                    var inCall = el('span', 'ws-person-status-mark pg-tone-teal');
+
+                    inCall.title = t('side_in_call');
+                    inCall.appendChild(icon('bi-telephone-fill', 'ws-person-status-ink'));
+                    inCall.appendChild(el('span', 'visually-hidden', ' (' + t('side_in_call') + ')'));
+                    item.appendChild(inCall);
+                }
+
                 if (hasDraft(row.id, 0)) {
                     item.appendChild(icon('bi-pencil', 'ws-side-draft'));
                     item.appendChild(el('span', 'visually-hidden', t('side_draft')));

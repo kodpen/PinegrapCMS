@@ -191,7 +191,39 @@ function ws_person_brief($row)
         'avatar_kind' => ws_avatar_kind($row),
         'presence' => ws_presence($row['online_timestamp'] ?? 0),
         'status'   => ws_person_status_brief($row),
+        // Live in a call now (ws_people_in_call()): told to colleagues
+        // beside the status, never whom with.
+        'in_call'  => isset(ws_people_in_call()[(int) $row['id']]),
     ) + ws_avatar_letters($row);
+}
+
+/**
+ * The people live in a call anywhere on the site now, read once a request.
+ * Nothing is asked while no call is live (the stamp of calls.php): a site
+ * where nobody is in a call pays one file check.
+ *
+ * @return array user id => true
+ */
+function ws_people_in_call()
+{
+    static $ids = null;
+
+    if ($ids !== null) {
+        return $ids;
+    }
+
+    $ids = array();
+
+    if (!function_exists('ws_calls_live_somewhere') || !ws_calls_live_somewhere() || !ws_calls_ready()) {
+        return $ids;
+    }
+
+    $ids = pg_person_in_call_ids((array) db_items("SELECT m.user_id, m.left_at, c.state
+        FROM ws_calls c
+        INNER JOIN ws_call_members m ON m.call_id = c.id AND m.left_at = 0
+        WHERE c.state = 'live' AND m.user_id > 0"));
+
+    return $ids;
 }
 
 /**
