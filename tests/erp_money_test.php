@@ -413,3 +413,20 @@ function test_erp_decimal_text_formats_a_document_price()
 	pg_assert_same('0', erp_decimal_text('-0.00'));
 	pg_assert_same('abc', erp_decimal_text('abc'));
 }
+
+// A thousands mark of more than one byte (the no-break space of French,
+// Russian or Polish, the narrow one, the Swiss apostrophe) is written whole:
+// grouping by reversing the string turned its bytes around, and the unit
+// price cell of an incoming e-invoice came out empty.
+function test_erp_decimal_text_keeps_a_multibyte_thousands_mark()
+{
+	foreach (array("\u{00A0}", "\u{202F}", "\u{2019}") as $mark) {
+		$separators = array('decimal' => ',', 'thousands' => $mark);
+		pg_assert_same('1' . $mark . '250,5', erp_decimal_text('1250.50', $separators));
+		pg_assert_same('12' . $mark . '345' . $mark . '678', erp_decimal_text('12345678', $separators));
+		pg_assert_same('-999,25', erp_decimal_text('-999.250', $separators));
+		pg_assert_true(mb_check_encoding(erp_decimal_text('1000000.5', $separators), 'UTF-8'));
+	}
+
+	pg_assert_same('1250,5', erp_decimal_text('1250.50', array('decimal' => ',', 'thousands' => '')));
+}
