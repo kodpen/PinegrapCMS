@@ -5,9 +5,10 @@ module: order_currency, market_cart
 ---
 
 ## Which currencies have no decimals?
-- `pg_currency_decimals()` (`includes/fn/order_currency.php`, ISO 4217): 0 for BIF, CLP, DJF, GNF, JPY, KMF, KRW, PYG, RWF, UGX, VND, VUV, XAF, XOF, XPF; 2 for every other code. The payment drivers keep their own lists for how they write an amount to their API.
+- `pg_currency_decimals()` (`includes/fn/order_currency.php`, ISO 4217): 0 for BIF, CLP, DJF, GNF, ISK, JPY, KMF, KRW, PYG, RWF, UGX, VND, VUV, XAF, XOF, XPF; 2 for every other code. The payment drivers keep their own lists for how they write an amount to their API.
 - `pg_currency_minor_step()` gives the unit in stored hundredths (100 or 1); `pg_round_to_step()` rounds half away from zero on the remainder.
 - Amounts are stored in hundredths for every currency; no schema change.
+- ISK joined the list in the 2026-12-16 hunt: an Icelandic króna market (the ECB feed offers ISK) priced its cart in aurar, which Stripe rounds away when it charges (`stripe-driver-hunt.md`), so the charge and `orders.total` disagreed.
 
 ## Which cart is rounded?
 - Only a market cart whose currency is not the base one: `pg_market_cart_state_for()` sets `step`, read by `pg_market_cart_step()` / `pg_order_money_step($order_id)`. A market in the base currency, a cart in no market and a site without such a market keep step 1 and the figures they had.

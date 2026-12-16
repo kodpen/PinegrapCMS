@@ -60,7 +60,7 @@ function pg_order_currency_code($code)
  */
 function pg_currency_decimals($code)
 {
-    static $whole = array('BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF');
+    static $whole = array('BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF');
 
     return in_array(pg_order_currency_code($code), $whole, true) ? 0 : 2;
 }

@@ -27,6 +27,11 @@ function test_currency_step_decimals()
 		pg_assert_same(100, pg_currency_minor_step($code), $code);
 	}
 
+	// The Icelandic króna has had no minor unit since 2007, and the rate
+	// feed (pg_currency_rates_frankfurter_codes()) offers it for a market.
+	pg_assert_same(0, pg_currency_decimals('ISK'), 'ISK');
+	pg_assert_same(100, pg_currency_minor_step('isk'), 'ISK in lower case');
+
 	foreach (array('TRY', 'EUR', 'USD', 'HUF', 'TWD', '', 'x') as $code) {
 		pg_assert_same(2, pg_currency_decimals($code), $code);
 		pg_assert_same(1, pg_currency_minor_step($code), $code);
@@ -58,6 +63,7 @@ function test_currency_step_market_conversions()
 	pg_assert_same(1, $eur['step']);
 	pg_assert_same(1, $base['step'], 'a market in the base currency keeps its prices as typed');
 	pg_assert_same(100, pg_market_cart_step_for($jpy));
+	pg_assert_same(100, pg_market_cart_state_for(5, 'ISK', '3.40', 'none', 'TRY')['step'], 'a króna market counts whole krónur');
 	pg_assert_same(1, pg_market_cart_step_for(null));
 
 	pg_assert_same(10800, pg_market_cart_amount_for($jpy, 2500), 'shipping 25.00 TRY = 107.50 JPY -> 108');
