@@ -40,6 +40,17 @@ define('WS_MODEL_ANTHROPIC_VERSION', '2026-10-21');
 define('WS_MODEL_ANTHROPIC_MAX_TOKENS', 4096);
 
 /**
+ * The fewest tokens Anthropic caches, the least any of its models takes
+ * (models before the newest want 1,024 to 4,096): a cache mark ends a start
+ * at least this long. A start too short for its model is answered uncached,
+ * with no error and no charge for writing.
+ */
+define('WS_MODEL_ANTHROPIC_CACHE_MIN', 512);
+
+/** Characters counted as one token when a start's length is guessed. */
+define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
+
+/**
  * The chat APIs a model assistant can use. Each: name, base (the address
  * before /chat/completions; '' when the person gives it), api (absent for an
  * OpenAI-shaped chat API; anthropic for Anthropic's Messages API, whose
@@ -277,7 +288,8 @@ function ws_model_payload($provider, $model, $payload)
  *
  * A body with no tools whose history holds tool calls (ws_ai_final()) gets
  * those calls and their answers as plain text, so the request never
- * depends on tool definitions it does not send. Pure.
+ * depends on tool definitions it does not send. The request carries
+ * Anthropic's cache marks (ws_model_anthropic_cache_marks()). Pure.
  *
  * @param array $payload a chat completions body, model set
  * @return array
@@ -398,7 +410,91 @@ function ws_model_anthropic_request($payload)
         $out['tool_choice'] = array('type' => ($choice === 'none') ? 'none' : 'auto');
     }
 
-    return $out;
+    return ws_model_anthropic_cache_marks($out);
+}
+
+/**
+ * Anthropic's prompt cache marks on a Messages request: the last tool, the
+ * end of the system text, and the last block of the message before the
+ * newest, three of the four the API takes. Anthropic caches only up to a
+ * mark, in the order tools, system, messages; the newest message is left
+ * out as it is the one that changes from one request to the next (the
+ * request itself, or the tool answers just read), while what stands
+ * before it is sent again by the next request of the talk or the loop.
+ *
+ * A mark goes only where the request's start up to it is long enough to be
+ * cached (WS_MODEL_ANTHROPIC_CACHE_MIN, guessed from its characters), so a
+ * short request, like the card's Try, goes out unmarked. The system text
+ * becomes one text block when it is marked, as a mark sits on a block.
+ * Pure.
+ *
+ * @param array $request a Messages request as ws_model_anthropic_request() writes it
+ * @return array
+ */
+function ws_model_anthropic_cache_marks($request)
+{
+    $mark = array('type' => 'ephemeral');
+    $chars = 0;
+
+    if (isset($request['tools']) && is_array($request['tools']) && ($request['tools'] !== array())) {
+        $chars += ws_model_anthropic_cache_chars($request['tools']);
+
+        if (ws_model_anthropic_cache_long($chars)) {
+            $last = count($request['tools']) - 1;
+            $request['tools'][$last]['cache_control'] = $mark;
+        }
+    }
+
+    if (isset($request['system']) && is_string($request['system']) && ($request['system'] !== '')) {
+        $chars += mb_strlen($request['system'], 'UTF-8');
+
+        if (ws_model_anthropic_cache_long($chars)) {
+            $request['system'] = array(array('type' => 'text', 'text' => $request['system'], 'cache_control' => $mark));
+        }
+    }
+
+    $messages = (isset($request['messages']) && is_array($request['messages'])) ? $request['messages'] : array();
+    $before = count($messages) - 2;
+
+    if ($before >= 0) {
+        for ($i = 0; $i <= $before; $i++) {
+            $chars += ws_model_anthropic_cache_chars($messages[$i]['content']);
+        }
+
+        $blocks = $messages[$before]['content'];
+
+        if (ws_model_anthropic_cache_long($chars) && is_array($blocks) && ($blocks !== array())) {
+            $request['messages'][$before]['content'][count($blocks) - 1]['cache_control'] = $mark;
+        }
+    }
+
+    return $request;
+}
+
+/**
+ * The characters of a part of a request as it is sent (JSON, Unicode kept),
+ * the measure ws_model_anthropic_cache_marks() guesses tokens from. Pure.
+ *
+ * @param mixed $part
+ * @return int
+ */
+function ws_model_anthropic_cache_chars($part)
+{
+    $json = json_encode($part, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    return is_string($json) ? mb_strlen($json, 'UTF-8') : 0;
+}
+
+/**
+ * Whether a request's start of so many characters is long enough for
+ * Anthropic to cache. Pure.
+ *
+ * @param int $chars
+ * @return bool
+ */
+function ws_model_anthropic_cache_long($chars)
+{
+    return intdiv((int) $chars, WS_MODEL_ANTHROPIC_CACHE_CHARS) >= WS_MODEL_ANTHROPIC_CACHE_MIN;
 }
 
 /**

@@ -20,5 +20,5 @@ description: How an assistant answer's usage is read for each provider (OpenAI, 
 - A job's columns are the sums of its requests: `ws_assist_job_tokens_set()` builds the SET list (used by `assist_record.php` and `assist_second.php`), and the job's end in `assist_jobs.php` sums `tokens_cached` too.
 
 ## What is not done yet?
-- Nothing marks a request to be cached and no screen shows the figure: Anthropic's marks and the use screens are the later steps of `plans/assistant-prompt-cache.md`; the stable start: `ai-request-stable-start.md`.
+- No screen shows the figure: the use screens are a later step of `plans/assistant-prompt-cache.md`. Anthropic's marks: `anthropic-cache-marks.md`; the stable start: `ai-request-stable-start.md`.
 - Not tried on a database: the step, the update and the sums.
