@@ -17477,47 +17477,43 @@
 
             main.appendChild(meta);
 
+            // A reply: the message it answers as a small box over it, hooked
+            // to the reply by a thin line from the box's lower edge. An
+            // answer to several stacks a box for each, in their order.
+            var answered = [];
+
             if (message.parent_id) {
                 var parent = self.findMessage(message.parent_id);
-                var quote = el('button', 'ws-msg-quote');
-                var quoted = (parent && !parent.deleted) ? ((parent.sender ? parent.sender.name + ': ' : '') + self.quoteText(parent)) : t('earlier_message');
-                quote.type = 'button';
-                quote.title = quoteTitle(quoted, t('reply_go_to'));
-                quote.appendChild(icon('bi-reply', 'me-1'));
-                quote.appendChild(document.createTextNode(quoted));
+                var parentGone = !parent || parent.deleted;
 
-                // The message answered: brought into view and lit up for a
-                // moment, so which one it was is plain. One deleted since is
-                // nowhere to go.
-                quote.addEventListener('click', function (event) {
-                    var answered = self.findMessage(message.parent_id);
-
-                    event.stopPropagation();
-
-                    if (!answered || !answered.deleted) {
-                        self.jumpTo(message.parent_id, true);
-                    }
+                answered.push({
+                    id: message.parent_id,
+                    name: parentGone ? '' : (parent.sender ? parent.sender.name : ''),
+                    text: parentGone ? '' : self.quoteText(parent),
+                    // Not loaded yet is still somewhere to go; deleted is not.
+                    gone: !!(parent && parent.deleted),
+                    more: false
                 });
-                main.appendChild(quote);
             }
 
-            // An answer to several: the others it answers, in their order.
             (message.quotes || []).forEach(function (other) {
-                var more = el('button', 'ws-msg-quote ws-msg-quote-more');
-                var otherQuoted = other.deleted ? t('earlier_message') : ((other.sender ? other.sender + ': ' : '') + other.text);
-                more.type = 'button';
-                more.title = quoteTitle(otherQuoted, t('reply_go_to'));
-                more.appendChild(icon('bi-reply', 'me-1'));
-                more.appendChild(document.createTextNode(otherQuoted));
-                more.addEventListener('click', function (event) {
-                    event.stopPropagation();
-
-                    if (!other.deleted) {
-                        self.jumpTo(other.id, true);
-                    }
+                answered.push({
+                    id: other.id,
+                    name: other.deleted ? '' : (other.sender || ''),
+                    text: other.deleted ? '' : (other.text || ''),
+                    gone: !!other.deleted,
+                    more: true
                 });
-                main.appendChild(more);
             });
+
+            if (answered.length) {
+                var replyTo = el('div', 'ws-msg-replyto');
+
+                answered.forEach(function (item) {
+                    replyTo.appendChild(self.quoteBox(item));
+                });
+                main.appendChild(replyTo);
+            }
 
             var body = el('div', 'ws-msg-body');
 
@@ -17774,6 +17770,49 @@
 
         // What a quote of a message says: its words, or for a file alone its
         // name - "Voice message" for a recording (workspace_voice.js).
+        // One answered message's box (messageNode()): the sender's name,
+        // then the words, cut after two lines; its tooltip holds the whole
+        // excerpt and what a click does. A deleted or unreachable one reads
+        // "An earlier message" and goes nowhere.
+        quoteBox: function (item) {
+            var self = this;
+            var box = el('button', 'ws-msg-quote' + (item.more ? ' ws-msg-quote-more' : ''));
+            var words = el('span', 'ws-msg-quote-text');
+            var empty = !item.name && !item.text;
+
+            box.type = 'button';
+
+            if (empty) {
+                words.appendChild(document.createTextNode(t('earlier_message')));
+                box.title = quoteTitle(t('earlier_message'), t('reply_go_to'));
+            } else {
+                if (item.name) {
+                    words.appendChild(el('b', 'ws-msg-quote-name', item.name));
+                    words.appendChild(document.createTextNode(' '));
+                }
+
+                words.appendChild(document.createTextNode(item.text));
+                box.title = quoteTitle((item.name ? item.name + ': ' : '') + item.text, t('reply_go_to'));
+            }
+
+            box.appendChild(words);
+
+            // The message answered: brought into view and lit up for a
+            // moment, so which one it was is plain. One deleted since is
+            // nowhere to go.
+            box.addEventListener('click', function (event) {
+                var target = self.findMessage(item.id);
+
+                event.stopPropagation();
+
+                if (!item.gone && (!target || !target.deleted)) {
+                    self.jumpTo(item.id, true);
+                }
+            });
+
+            return box;
+        },
+
         quoteText: function (message) {
             var text = this.plain(message.html);
             var file = message.file;

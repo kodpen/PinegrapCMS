@@ -16361,9 +16361,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-pane-selecting .ws-msg-tools {
   display: none !important;
 }
-.ws-msg-quote-more {
-  margin-top: -.15rem;
-}
 /* A forward: the copies it carries. */
 .ws-fwd-list {
   display: flex;
@@ -18513,8 +18510,8 @@ button.pg-pill:disabled {
 .ws-pane-decisions > .ws-msg .ws-msg-meta > .pg-button {
   margin-inline-start: auto;
 }
-.ws-pane-decisions > .ws-msg .ws-msg-quote {
-  margin-bottom: .45rem;
+.ws-pane-decisions > .ws-msg .ws-msg-replyto {
+  margin-bottom: .3rem;
 }
 .ws-pane-decisions > .ws-msg .ws-msg-body {
   line-height: 1.55;
@@ -19747,25 +19744,61 @@ button.pg-pill:disabled {
     max-width: 10rem;
   }
 }
+/* A reply's answered message (messageNode(), quoteBox() in workspace.js):
+   a small box in the border colour and the small radius over the reply,
+   as wide as its words and never wider than the column; the sender's name,
+   then the words, cut after two lines. A thin hook in the border colour runs
+   from the box's lower edge, under its left end, down into the reply. An
+   answer to several stacks a box for each. */
+.ws-msg-replyto {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .2rem;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: .1rem;
+  padding-bottom: .4rem;
+}
+.ws-msg-replyto::after {
+  content: "";
+  position: absolute;
+  left: .75rem;
+  bottom: -.5rem;
+  height: .9rem;
+  border-left: 1px solid var(--pg-border-color);
+}
 .ws-msg-quote {
   display: block;
+  width: fit-content;
   max-width: 100%;
-  font-size: .8rem;
-  color: var(--pg-fg-2);
-  border: 0;
-  border-left: 2px solid var(--pg-border-color);
-  border-radius: 0;
+  min-width: 0;
+  margin: 0;
+  padding: .2rem .5rem;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-sm);
   background: transparent;
-  padding: 0 0 0 .5rem;
-  margin-bottom: .2rem;
-  overflow: hidden;
+  color: var(--pg-fg-2);
+  font-size: .8rem;
+  line-height: 1.35;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
+}
+.ws-msg-quote-text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.ws-msg-quote-name {
+  font-weight: 600;
 }
 .ws-msg-quote:hover {
   color: var(--pg-fg-body);
+  background: var(--pg-bg-2);
 }
 /* A task's priority (high or urgent) in the Today card and every task
    list (homeDue(), taskRows() in workspace.js): the kit's .pg-pill with

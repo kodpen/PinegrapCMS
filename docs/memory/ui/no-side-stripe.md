@@ -15,7 +15,7 @@ description: No coloured bar on a left edge: the looks that replace it (Chosen i
 - A state said by the bar alone gets a word a screen reader reads: the badge's word or `aria-current`.
 
 ## What stays on a left edge?
-- A quotation: a quoted or forwarded message (`.ws-msg-quote`, `.ws-fwd`), a block quote, a mail signature, the quote in a sent mail (`mail_compose.php`, `#d0d7de` as mail takes no tokens): a 2 px line in the border colour, square ends, no radius, no frame. Never the accent or a state colour, hover included.
+- A quotation: a forwarded message (`.ws-fwd`), the guest page's reply line over the writing box (`.pg-guest-reply`), a block quote, a mail signature, the quote in a sent mail (`mail_compose.php`, `#d0d7de` as mail takes no tokens): a 2 px line in the border colour, square ends, no radius, no frame. Never the accent or a state colour, hover included. A reply's answered message is a small framed box instead (`workspace/reply-box-channel.md`).
 - A guide line of a nested list in the border colour (`.ws-side-subgroup`; the group's colour is on its icon tile), a drag's drop line, a transparent edge kept for a hover, a gap in the surface colour between segments (`pg_visitors.src.css`, `pg_image_editor.src.css`).
 - The list tables' shown-row accent edge until the owner answers (`list-table-modern-look.md`, `decisions-made-product-197.md`).
 - Out of the rule: site output (design templates, site widgets, the Messages node's "accent" look in `designer_messages.php`, `generate_system_theme_css.php`), exported documents, `excel_reader2.php`.
