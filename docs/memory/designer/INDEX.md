@@ -1170,6 +1170,7 @@
 - prototype-picture-check-numbers.md: The prototype canvas page picture check's measurements (PV7): both ways on a 41-page design, how and where each number was taken
 - prototype-picture-check.md: The prototype canvas page picture (PV7, architect 2026-11-16): the Preview document in a script-free readable frame, its sandbox and CSP, the link marker, the cap on live pictures [decision: here]
 - prototype-picture-opening.md: The Prototype view opening a large design (PVS4): the pictures' markup built in idle slices, their widgets asked for in batches of twelve, what is kept while the design is open
+- prototype-pictures-alive.md: How many page pictures the Prototype view keeps alive: a cap that follows the zoom (fewer when each is large, none below 15 %, at most 48), applied when a move ends; PVS3's figures
 - prototype-places.md: Where the Prototype view keeps a moved frame or chip: frames shared on the design in the tab layout's proto (#6232), the rest per browser; the twin normalisers; what Tidy up clears
 - prototype-problems-what-counts.md: What the Prototype view no longer counts as a problem (PM3): addresses the server fills, a system widget's own buttons, e-mail and Page not found pages; the widgets' next-page settings read as links
 - prototype-problems.md: The Prototype view's problems (PV11a, PM3): links without a target, pages no link leads to, the bar's "Problems · N" and its one list of three groups, the amber count and badge [decision: decisions-made-product-124.md, decisions-made-product-57.md]
