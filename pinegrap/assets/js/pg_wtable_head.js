@@ -124,6 +124,37 @@
         }
     }
 
+    /**
+     * Notes the table as the latest opened in this browser, for the person
+     * the page is for: Today's "My tables" reads the list (workspace.js,
+     * homeTablesKept(), the same key). Six ids, latest first; a private
+     * window keeps none.
+     */
+    function remember(options) {
+        var id = parseInt(options.table, 10);
+
+        if (!(id > 0)) {
+            return;
+        }
+
+        var key = 'ws-wt-recent:' + String(window.location.pathname || '').replace(/[^/]*$/, '') + ':' + (parseInt(options.me, 10) || 0);
+
+        try {
+            var kept = JSON.parse(window.localStorage.getItem(key) || '[]');
+            var list = [id];
+
+            (Array.isArray(kept) ? kept : []).forEach(function (other) {
+                if ((typeof other === 'number') && (other > 0) && (other !== id)) {
+                    list.push(other);
+                }
+            });
+
+            window.localStorage.setItem(key, JSON.stringify(list.slice(0, 6)));
+        } catch (e) {
+            // No storage: the table opens the same.
+        }
+    }
+
     function start() {
         var host = doc.querySelector('[data-ws-wt-head]');
         var options;
@@ -139,6 +170,7 @@
         }
 
         host.setAttribute('data-ws-wt-head-built', '1');
+        remember(options);
 
         var slot = host.querySelector('.ws-wt-head-slot');
         var rows = readRows(host.querySelector('.ws-wt-head-rows'));

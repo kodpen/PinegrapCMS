@@ -2448,9 +2448,10 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('items' => ws_message_ref_search($viewer, (string) ($request['q'] ?? ''), (int) ($request['channel_id'] ?? 0))));
 
         // The overview: what is coming, what was written to the person, the
-        // latest decisions and the channels they could join.
+        // latest decisions, the channels they could join and the tables
+        // they opened last (ids kept by their browser).
         case 'ws_home':
-            return ws_action_ok(ws_home($viewer));
+            return ws_action_ok(ws_home($viewer, $request['tables'] ?? array()));
 
         case 'ws_bootstrap':
             $me = ws_people(array($viewer['id']));

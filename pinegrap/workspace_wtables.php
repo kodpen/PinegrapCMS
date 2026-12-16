@@ -2321,7 +2321,10 @@ if (!$table) {
         'count'   => ws_wtable_screen_query_count($screen_query),
         'menu'    => ws_wtable_screen_menu($menu),
         'tags'    => $filter_on ? ws_wtable_screen_tags_html($filter_tags, $table_url . ($totals_all ? '&totals=all' : '') . '#ws-wt-rows') : '',
-        'head'    => ws_wtable_screen_head_options((string) $table['name'], (int) $table['row_count'], ws_screen_message_toasts($liveform)),
+        // The table and the person, so the page notes it among the tables
+        // they opened last (Today's "My tables").
+        'head'    => ws_wtable_screen_head_options((string) $table['name'], (int) $table['row_count'], ws_screen_message_toasts($liveform))
+            + array('table' => $id, 'me' => (int) $viewer['id']),
     ))
         // A query that does not fit the table is told under the bar; the
         // rows show unfiltered.
