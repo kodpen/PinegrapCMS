@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/board_import_trello.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/board_import.php');
 
@@ -94,6 +95,31 @@ function test_workspace_board_import_trello_label_tones_and_names()
 	pg_assert_same('amber', ws_board_import_trello_tone('yellow'), 'yellow');
 	pg_assert_same('violet', ws_board_import_trello_tone('purple_light'), 'a shade takes its colour\'s tone');
 	pg_assert_same('gray', ws_board_import_trello_tone(array('x')), 'not a colour');
+}
+
+function test_workspace_board_import_trello_label_names_in_turkish_capitals()
+{
+	// The channel's labels take İADE for iade and IŞIK for ışık
+	// (ws_label_names_same()): the reader makes them one label too, so the
+	// second is not refused as a name already taken and its cards keep it.
+	$text = json_encode(array(
+		'name'   => 'Returns',
+		'lists'  => array(array('id' => 'li1', 'name' => 'Inbox', 'pos' => 1)),
+		'labels' => array(
+			array('id' => 'l1', 'name' => 'İADE', 'color' => 'red'),
+			array('id' => 'l2', 'name' => 'iade', 'color' => 'blue'),
+			array('id' => 'l3', 'name' => 'IŞIK', 'color' => 'green'),
+			array('id' => 'l4', 'name' => 'ışık', 'color' => 'sky'),
+			array('id' => 'l5', 'name' => 'kır', 'color' => 'orange'),
+			array('id' => 'l6', 'name' => 'KIR', 'color' => 'purple'),
+			array('id' => 'l7', 'name' => 'kir', 'color' => 'pink'),
+		),
+		'cards'  => array(array('id' => 'c1', 'name' => 'A parcel back', 'idList' => 'li1', 'pos' => 1, 'idLabels' => array('l2', 'l4', 'l7'))),
+	));
+	$board = ws_board_import_trello_read($text, array(), 'UTC')['board'];
+
+	pg_assert_same(array('l1', 'l3', 'l5', 'l7'), array_column($board['labels'], 'key'), 'İADE and iade one label, IŞIK and ışık one, kır and kir two');
+	pg_assert_same(array('l1', 'l3', 'l7'), $board['cards'][0]['labels'], 'the card keeps the labels by the one each became');
 }
 
 function test_workspace_board_import_trello_cards()
