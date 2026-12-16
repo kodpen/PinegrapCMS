@@ -1739,6 +1739,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/ai-write-decisions.md: Why "Write with AI" is built the way it is (decided 2026-10-19/20): one endpoint, the models, daily cap, brand voice, the panel, labelling and the marks, translation, alt text on the browser's model
 - ui/ai-writing-hunt.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean
 - ui/area-tab-strip-centred.md: An area's tab strip sits centred in the window on every tab (owner 2026-11-19, poll 153): the shared class .pg-area-tabs, the screens that have it, the strips that are not area strips
+- ui/assistant-panel-cards-all.md: Under an answer in the Assistant, "Apply all (9)" and "Dismiss all" decide its waiting cards in one request; the line a card decision writes is not drawn in the talk
 - ui/assistant-panel.md: The panel's Assistant column #assistant_panel: when it is drawn, docked/over/covering widths, the kept open state, its parts
 - ui/back-arrow-no-copies.md: The way back to a parent or list screen is only the back arrow and the breadcrumb; which back-to-list copies were removed and where the screens now go back
 - ui/bell-actions.md: A bell row's in-place action (BP4): Approve, Try again, Mark as done, offered only when the reader may run it (ws_bell_act()); after success the row is read and the list redrawn
@@ -2316,6 +2317,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-rounder-overview.md: The Workspace's rounder look (owner 2026-12-04, RL1-RL13, done): pill buttons, round icon buttons, corner tokens, 375 px phone rows; which file holds each screen
 - workspace/workspace-sales-quote-change.md: A sales quote added from a change card (kind erp_quote, PR #1705): fields, the erp_lines value kind, what is filled in and checked, the writer erp_quote_save(), how the card and the assistants show it
 - workspace/workspace-scheduled-actions-api.md: The /workspace/scheduled-actions routes were removed before 2026.11.0 shipped (PR #2107): why, what took their place, what stays (scheduled messages, the draft card)
+- workspace/workspace-setting-change.md: Site settings as a Workspace proposal kind (setting, plan step AR3): the named list of 17 fields, the shared check the cards' saves use, who proposes and applies, what never reaches one, the card
 - workspace/workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what
 - workspace/workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children
 - workspace/workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast

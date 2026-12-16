@@ -282,7 +282,7 @@
             // Under an answer: its work list, its proposals' cards, its
             // link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, {leave: leave, goOn: goOn}));
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn}));
             }
 
             return node;
@@ -304,6 +304,10 @@
                         (item.cards || []).forEach(function (one, index) {
                             if (one.id === id) {
                                 item.cards[index] = after;
+                                // A design proposal's answer carries no row.
+                                if ("bulk" in answer.data) {
+                                    item.bulk = answer.data.bulk || null;
+                                }
                             }
                         });
                     });
@@ -329,6 +333,32 @@
                     lines = merge(got.lines || [], lines);
                     draw(false);
                     resolve();
+                }).fail(function () {
+                    reject("");
+                });
+            });
+        }
+
+        // "Apply all" or "Dismiss all" under one answer: one request; its
+        // cards as they stand after, the foot row and the sentence are
+        // kept on its line.
+        function decideAll(messageId, decision) {
+            return new Promise(function (resolve, reject) {
+                send({action: "assistant_talk_decide", assistant: assistant.key, message_id: messageId, all: 1, decision: decision}).done(function (answer) {
+                    var data = (answer && answer.status === "success" && answer.data && answer.data.cards) ? answer.data : null;
+
+                    if (!data) {
+                        reject((answer && answer.message) || "");
+                        return;
+                    }
+
+                    lines.forEach(function (item) {
+                        if (item.id === messageId) {
+                            item.cards = data.cards;
+                            item.bulk = data.bulk || null;
+                        }
+                    });
+                    resolve(data);
                 }).fail(function () {
                     reject("");
                 });

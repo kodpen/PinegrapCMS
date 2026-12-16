@@ -6,7 +6,7 @@ module: payments
 
 ## Which secrets, and how are they stored?
 - `pg_gateway_secret_fields()` (`includes/fn/payments.php`): `ecommerce_authorizenet_transaction_key`, `ecommerce_paypal_payflow_pro_password`, `ecommerce_paypal_payments_pro_api_password`, `ecommerce_paypal_express_checkout_api_password` (VARCHAR 100) and `ecommerce_iyzipay_secret_key` (VARCHAR 255).
-- Each column holds `pgenc2:<base64 of iv(12) + tag(16) + ciphertext>` (AES-256-GCM, key = HMAC-SHA256 of `pinegrap-gateway-secret-v2` with `ENCRYPTION_KEY`, `pg_gateway_secret_key()`; `pg_gateway_secret_seal()` / `pg_gateway_secret_open()`). A wrong key or a changed byte fails the tag and opens to `null`. The prefix tells it from a plain value, which may contain `:`.
+- Each column holds `pgenc2:<base64 of iv(12) + tag(16) + ciphertext>` (AES-256-GCM, key = HMAC-SHA256 of `pinegrap-gateway-secret-v2` with `ENCRYPTION_KEY`, `pg_sealed_value_key()`; `pg_gateway_secret_seal()` / `pg_gateway_secret_open()` call the pair every sealed form uses, `core/sealed-values-census.md`). A wrong key or a changed byte fails the tag and opens to `null`. The prefix tells it from a plain value, which may contain `:`.
 
 ## Why not the first form any more?
 - The first form (#2791, 2026-10-28) was `pgenc1:<base64 ciphertext>:<base64 iv>`, AES-256-CBC with key = sha256 of `ENCRYPTION_KEY` and no MAC. A wrong key passed the PKCS#7 padding check about once in 256 tries and returned garbage instead of `null`: a test failed at random on CI (#3025, #3039) and after a key reset a gateway could get garbage instead of `''`. Replaced in #3058.

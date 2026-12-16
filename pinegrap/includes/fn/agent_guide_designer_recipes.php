@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_designer_bind.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_designer_vars.php');
 
 /**
  * The recipes, in the order they are listed: name => title, when (one
@@ -70,6 +71,12 @@ function pg_agent_guide_designer_subtopics() {
 			'title'   => 'A list bound to a collection',
 			'when'    => 'Before showing a collection\'s records in a list drawn on a page.',
 			'builder' => 'pg_agent_guide_recipe_bind_list'
+		),
+		// An operation's own sub-topic (agent_guide_designer_vars.php).
+		'move-to-variables' => array(
+			'title'   => 'Values moved to variables',
+			'when'    => 'Before moving the colours, sizes or fonts a page repeats to the design\'s variables.',
+			'builder' => 'pg_agent_guide_recipe_move_to_variables'
 		)
 	);
 

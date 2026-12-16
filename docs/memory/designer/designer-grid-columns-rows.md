@@ -11,8 +11,8 @@ description: Advanced › Layout's Columns and Rows on a grid box (DO4): modes (
 ## What does each mode write?
 - Default writes nothing at that size (clears the size's value, so a larger size takes the smaller one's).
 - Equal: a Count, 1 to 12: `repeat(n, minmax(0, 1fr))` (minmax keeps a long word from widening one track). Picked with no value: 3 columns, 2 rows.
-- Fixed sizes: sizes typed with spaces (commas read as spaces), each px, %, rem, em, vw, vh, ch, fr, auto, min-content, max-content, minmax(), fit-content(); a bare number is px. Picked from Equal n: n times 1fr (rows: auto).
-- As many as fit (columns only): a Smallest width: `repeat(auto-fit, minmax(min(<w>, 100%), 1fr))`, 200px when picked. `auto-fill` reads back as this mode. A zero width in any unit (`0`, `0px`, `0rem`) is refused: the browser counts a zero track as 1px, fits hundreds of columns and the items never wrap.
+- Fixed sizes: sizes typed with spaces (commas read as spaces), each a length in any CSS unit (px, %, rem, em, ch, ex, vw, vh, vmin, vmax, svh/lvh/dvh and their widths, cq units, cm, mm, in, pt, pc), fr, auto, min-content, max-content, minmax(), fit-content(); a bare number is px. Until the bug hunt that widened the units, `100dvh` or `30vmin` turned the field red and a stored `auto 100dvh` read as Custom. Picked from Equal n: n times 1fr (rows: auto).
+- As many as fit (columns only): a Smallest width: `repeat(auto-fit, minmax(min(<w>, 100%), 1fr))`, 200px when picked. `auto-fill` reads back as this mode. The Smallest width takes the same length units. A zero width in any unit (`0`, `0px`, `0rem`) is refused: the browser counts a zero track as 1px, fits hundreds of columns and the items never wrap.
 - Any other value (named lines, repeat with several tracks, more than 12) reads as Custom and stays as typed; its field edits it as text.
 - Pure code in `assets/js/pg_grid_tracks.js` (window.PGGridTracks: parse, build, pick, edit); refused input marks the field red and writes nothing.
 

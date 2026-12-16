@@ -2015,7 +2015,7 @@ function pg_page_cache_ws_change_dirties($type, $done)
     }
 
     return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
-        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation'), true);
+        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting'), true);
 }
 
 /**

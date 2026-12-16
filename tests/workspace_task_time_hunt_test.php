@@ -97,3 +97,19 @@ function test_task_time_forms_share_a_phone_line_by_two()
 	pg_assert_true(strpos($body, "cell('col-4'") === false, 'no bare third on a phone');
 	pg_assert_same(4, substr_count($body, "cell('col-6 md:col-4'"), 'duration and day, in both forms');
 }
+
+// The hour and minute words a task's estimate takes ("2 hours", "45 mins")
+// are read when time is written too, not refused as unreadable.
+function test_task_time_parse_reads_the_estimate_words()
+{
+	pg_assert_same(120, ws_task_time_parse('2 hours'));
+	pg_assert_same(60, ws_task_time_parse('1 hour'));
+	pg_assert_same(90, ws_task_time_parse('1.5 hrs'));
+	pg_assert_same(30, ws_task_time_parse('30 mins'));
+	pg_assert_same(45, ws_task_time_parse('45 minutes'));
+	pg_assert_same(1, ws_task_time_parse('1 minute'));
+	pg_assert_same(90, ws_task_time_parse('1 hour 30 minutes'));
+	pg_assert_same(90, ws_task_time_parse('1 Hour 30 Mins'), 'upper case');
+	pg_assert_same(0, ws_task_time_parse('2 days'), 'still no day unit');
+	pg_assert_same(0, ws_task_time_parse('2 hoursx'));
+}

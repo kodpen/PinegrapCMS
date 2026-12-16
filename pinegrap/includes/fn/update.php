@@ -2468,21 +2468,23 @@ function pg_vendor_release_check($mode)
 /**
  * The public keys a release manifest may be signed with: key id => PEM. They
  * ship in the code and change only with a release; never read from config.
- * kp-2026a signs releases; kp-2026b is the spare kept offline, so a release
- * signed with it can retire kp-2026a.
+ * ECDSA P-384 keys: kp-2027a signs releases; kp-2027b is the spare kept
+ * offline, so a release signed with it can retire kp-2027a.
  *
  * @return array
  */
 function pg_vendor_release_keys()
 {
     return array(
-        'kp-2026a' => "-----BEGIN PUBLIC KEY-----\n"
-            . "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGDRL8nkBsNmnT3mFkXfFLQt4kJR+\n"
-            . "kenzrCt4yGHu+/31T/a5l6jtBv3E0cKDNCCEmC8lyfBhaJb9485wcqSx1A==\n"
+        'kp-2027a' => "-----BEGIN PUBLIC KEY-----\n"
+            . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEyAol1H1MYvJoT9F0vVmPQgig+h1DWsoa\n"
+            . "lUD09SHvyDq71E/Kt7TRZ4DzhdUCcOUBp7pYyc167qTZbC3LuAtFwOd2ae5MgEvZ\n"
+            . "VMzxs5RgvFgRZjX0jXaE9bp/8xJMxMAB\n"
             . "-----END PUBLIC KEY-----\n",
-        'kp-2026b' => "-----BEGIN PUBLIC KEY-----\n"
-            . "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEPVi8zM6zWQvs/rnvN6jDgYhclMGo\n"
-            . "Li6u6nIITG9XAz0M/H0YjeUdYQ3efBI5jhtlEeTthMVmmg5VUpbdBA66Cg==\n"
+        'kp-2027b' => "-----BEGIN PUBLIC KEY-----\n"
+            . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEOCLnKlb+ZKS+9dd+XK38tbK1dGvRK25M\n"
+            . "Xj5zp6vHrYUJTaWpfydozEog3W+kab+QwzZ17JL+0h2jcpKLIz0JWHo/9XnkSU1A\n"
+            . "9cFOngMbIaf1nEUB69xkJV5ZR3K46icq\n"
             . "-----END PUBLIC KEY-----\n",
     );
 }

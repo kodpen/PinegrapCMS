@@ -15,7 +15,7 @@ description: Root download_assistant.php checks manifest.json and its .sig befor
 - After the download, before the ZIP is opened: size, then SHA-256 against the entry (`da_package_verdict()`); a mismatch deletes the package. Every reason has its own message (`da_signature_message()`).
 
 ## What does the file carry of the software?
-- `da_release_keys()`: `kp-2026a` and `kp-2026b`, a byte copy of `pg_vendor_release_keys()` (`vendor-api-release-keys.md`); a key change is made in both places in one PR, or the test fails.
+- `da_release_keys()`: `kp-2027a` and `kp-2027b` (P-384), a byte copy of `pg_vendor_release_keys()` (`vendor-api-release-keys.md`); a key change is made in both places in one PR, or the test fails.
 - `da_manifest_read()` and `da_signature_verify()` copy the software's readers; the api2 check and its fixed key are untouched (`workflow/decisions-made-product-5.md`).
 - Publishing `manifest.json` and `.sig` beside the two ZIPs at kodpen.com is the vendor's work; until then every site sees the unsigned case.
 

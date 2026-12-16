@@ -424,7 +424,7 @@ function ws_flow_actions_without_workspace()
         'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check', 'ws_flow_ai_sketch',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
-        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
+        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address', 'ws_flow_variable_set',
         'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
         'ws_flow_assist_trial',
     );
@@ -1493,6 +1493,23 @@ function ws_handle_action($action, $request)
         // The web address of a flow started by one (flow_web_start.php):
         // shown to and renewed by those who may edit the flow; a renewed
         // address ends the old one.
+        // A variable of the live version corrected by whoever may change
+        // the flow (flow_variables.php), with a Site Log line.
+        case 'ws_flow_variable_set':
+            $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'edit');
+
+            if (!$flow) {
+                return ws_action_error(lang('Only the owner of a flow can change it.'));
+            }
+
+            $result = ws_flow_variable_correct($viewer, $flow, (string) ($request['name'] ?? ''), (string) ($request['value'] ?? ''));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error'], (string) $result['field']);
+            }
+
+            return ws_action_ok(array('variables' => ws_flow_variables_shown($flow['id'])));
+
         case 'ws_flow_web_address':
             $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'edit');
 

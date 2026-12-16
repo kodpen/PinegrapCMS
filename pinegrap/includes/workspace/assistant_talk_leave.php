@@ -77,6 +77,7 @@ function ws_talk_leave_kinds()
         'product_new'    => 'may',
         'page_new'       => 'may',
         'page_publish'   => 'asks',
+        'setting'        => 'asks',
     );
 }
 

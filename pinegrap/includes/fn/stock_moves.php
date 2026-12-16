@@ -409,7 +409,7 @@ function pg_stock_locations_save_plan(array $posted, array $locations)
     // name could not be told apart, and a file brought back would write one
     // location's figure into the other's.
     $name_key = function ($name) {
-        return mb_strtolower(trim((string) $name), 'UTF-8');
+        return pg_list_search_fold(trim((string) $name));
     };
     $keys_after = array();
 

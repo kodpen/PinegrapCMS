@@ -2371,19 +2371,8 @@ function pg_gateway_secret_shown($stored)
 }
 
 /**
- * The AES-256-GCM key a secret is sealed with, derived from the site's key so
- * it is never the same bytes as any other use of ENCRYPTION_KEY.
- *
- * @param string $key the site's ENCRYPTION_KEY
- * @return string 32 raw bytes
- */
-function pg_gateway_secret_key($key)
-{
-    return hash_hmac('sha256', 'pinegrap-gateway-secret-v2', (string) $key, true);
-}
-
-/**
- * The secret sealed with $key as "pgenc2:" + base64 of the 12-byte IV, the
+ * The secret sealed with $key in the authenticated form every sealed value
+ * uses (pg_sealed_value_seal()): "pgenc2:" + base64 of the 12-byte IV, the
  * 16-byte GCM tag and the ciphertext. The tag makes a wrong key or a changed
  * byte fail instead of opening to garbage. Without a key (or OpenSSL) nothing
  * can be sealed and the value is returned as it is, as it was stored before.
@@ -2396,19 +2385,13 @@ function pg_gateway_secret_seal($plain, $key)
 {
     $plain = (string) $plain;
 
-    if (($plain === '') || ((string) $key === '') || !function_exists('openssl_encrypt')) {
+    if ($plain === '') {
         return $plain;
     }
 
-    $iv = random_bytes(12);
-    $tag = '';
-    $cipher = openssl_encrypt($plain, 'aes-256-gcm', pg_gateway_secret_key($key), OPENSSL_RAW_DATA, $iv, $tag, '', 16);
+    $sealed = pg_sealed_value_seal($plain, $key);
 
-    if (($cipher === false) || (strlen($tag) !== 16)) {
-        return $plain;
-    }
-
-    return 'pgenc2:' . base64_encode($iv . $tag . $cipher);
+    return ($sealed === '') ? $plain : $sealed;
 }
 
 /**
@@ -2425,16 +2408,8 @@ function pg_gateway_secret_open($stored, $key)
 {
     $stored = (string) $stored;
 
-    if (strpos($stored, 'pgenc2:') === 0) {
-        $raw = base64_decode(substr($stored, 7), true);
-
-        if (($raw === false) || (strlen($raw) <= 28) || ((string) $key === '') || !function_exists('openssl_decrypt')) {
-            return null;
-        }
-
-        $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', pg_gateway_secret_key($key), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
-
-        return ($plain === false) ? null : $plain;
+    if (pg_sealed_value_is_sealed($stored)) {
+        return pg_sealed_value_open($stored, $key);
     }
 
     if (strpos($stored, 'pgenc1:') !== 0) {

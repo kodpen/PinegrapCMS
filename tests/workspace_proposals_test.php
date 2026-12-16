@@ -237,8 +237,11 @@ function test_ws_proposal_closed_change()
 	), $catalogue), 'the index of the first closed change');
 	pg_assert_same(1, ws_proposal_closed_change(array('user', array('type' => 'user')), $catalogue), 'a change that is no object is left to ws_changes_input()');
 
+	// Nor the site's settings: no key or connection holds a door to them.
+	pg_assert_same(0, ws_proposal_closed_change(array(array('type' => 'setting', 'fields' => array('title' => 'x'))), $catalogue));
+
 	foreach (array_keys($catalogue) as $kind) {
-		if ($kind !== 'user') {
+		if (($kind !== 'user') && ($kind !== 'setting')) {
 			pg_assert_same(-1, ws_proposal_closed_change(array(array('type' => $kind)), $catalogue), $kind . ' is proposed');
 		}
 	}

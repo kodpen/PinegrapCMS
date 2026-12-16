@@ -143,6 +143,12 @@ function ws_flow_kinds()
             'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Run'))));
     }
 
+    // A variable of the flow set, or added to (flow_set_variable.php).
+    if (function_exists('ws_flow_set_variable_normalize')) {
+        $kinds['set_variable'] = array('label' => lang('Set a variable'), 'trigger' => false, 'outcomes' => array('done', 'failed'), 'step' => false,
+            'outputs' => array(array('key' => 'value', 'type' => 'text', 'label' => lang('Value after'))), 'texts' => array('value'));
+    }
+
     // A loop: a For each box repeats the boxes its each arrow leads into
     // for every item of a list, up to its End for each box, from which the
     // flow goes on once (flow_loops.php). No arrow leaves a For each box on
@@ -660,6 +666,9 @@ function ws_flow_config_normalize($kind, $config)
         case 'delay':
             return function_exists('ws_flow_delay_normalize') ? ws_flow_delay_normalize($config) : array();
 
+        case 'set_variable':
+            return function_exists('ws_flow_set_variable_normalize') ? ws_flow_set_variable_normalize($config) : array();
+
         case 'start_flow':
             return function_exists('ws_flow_chain_normalize') ? ws_flow_chain_normalize($config) : array();
 
@@ -1144,6 +1153,11 @@ function ws_flow_node_texts($node)
         return array_values(array_filter(array($node['config']['a'] ?? null, $node['config']['b'] ?? null, $node['config']['c'] ?? null), 'is_string'));
     }
 
+    // A Set a variable box reads its value.
+    if ($kind === 'set_variable') {
+        return is_string($node['config']['value'] ?? null) ? array($node['config']['value']) : array();
+    }
+
     // A delay box waiting until a date reads that date.
     if ($kind === 'delay') {
         return ((($node['config']['mode'] ?? '') === 'until') && is_string($node['config']['at'] ?? null)) ? array($node['config']['at']) : array();
@@ -1530,6 +1544,12 @@ function ws_flow_graph_check($graph)
 
         if ($node['kind'] === 'value') {
             foreach (ws_flow_derived_problems($node['config'], $name) as $text) {
+                $problems[] = ws_flow_problem('bad_config', $id, null, $text);
+            }
+        }
+
+        if ($node['kind'] === 'set_variable') {
+            foreach (ws_flow_set_variable_problems($node['config'], $name, $graph['variables']) as $text) {
                 $problems[] = ws_flow_problem('bad_config', $id, null, $text);
             }
         }
@@ -3460,6 +3480,9 @@ function ws_flow_detail($viewer, $flow)
         // The runs that left the flow in the last 30 days, for whoever may
         // change it (the name's window).
         'left_30'  => $edit ? ws_flow_left_count($flow['id'], 30) : null,
+        // The values of the live version's variables now, with who changed
+        // each last (the name's window, flow_set_variable.php).
+        'variables' => function_exists('ws_flow_variables_shown') ? ws_flow_variables_shown($flow['id']) : array(),
     );
 }
 
@@ -3786,6 +3809,37 @@ function ws_flow_js_strings()
         'fl_lead_people'      => lang('People put in a channel it opens'),
         'fl_kind_condition'   => lang('Condition'),
         'fl_kind_split'       => lang('Split'),
+        'fl_kind_set_variable' => lang('Set a variable'),
+        'fl_values_variables' => lang('Variables'),
+        'fl_var_help'         => lang('Values kept on the flow between its runs. Every box can read one; a Set a variable box changes it.'),
+        'fl_var_number'       => lang('Number'),
+        'fl_var_text'         => lang('Text'),
+        'fl_var_name'         => lang('Name'),
+        'fl_var_kind'         => lang('Kind'),
+        'fl_var_start'        => lang('Start value'),
+        'fl_var_add'          => lang('Add a variable'),
+        'fl_var_added'        => ws_js_template('The variable {var:1} was added.', 1),
+        'fl_var_remove'       => ws_js_template('Remove the variable {var:1}', 1),
+        'fl_var_name_help'    => lang('Small letters, digits and _, starting with a letter, at most 32 characters.'),
+        'fl_var_name_taken'   => lang('The flow already has a variable by that name.'),
+        'fl_var_start_number' => lang('The start value of a number needs to be a number, such as 0 or 12.5.'),
+        'fl_var_now'          => ws_js_template('Now {var:1}', 1),
+        'fl_var_start_shown'  => ws_js_template('Starts at {var:1} when the flow is published', 1),
+        'fl_var_by_run'       => ws_js_template('run #{var:1}', 1),
+        'fl_var_correct'      => ws_js_template('Correct the value of {var:1}', 1),
+        'fl_var_correct_set'  => lang('Save the value'),
+        'fl_var_correct_help' => lang('The live flow reads the new value from its next box on. The change is a line of the Site Log.'),
+        'fl_var_corrected'    => ws_js_template('The value of {var:1} was changed.', 1),
+        'fl_var_variable'     => lang('Variable'),
+        'fl_var_pick'         => lang('Choose a variable'),
+        'fl_var_none'         => lang('The flow has no variable yet: add one under the chevron beside the flow\'s name.'),
+        'fl_var_op'           => lang('What the box does'),
+        'fl_var_set'          => lang('Set to'),
+        'fl_var_add_op'       => lang('Add'),
+        'fl_var_subtract'     => lang('Subtract'),
+        'fl_var_value'        => lang('Value'),
+        'fl_var_amount'       => lang('Number'),
+        'fl_var_box_help'     => lang('Add and Subtract change the stored number in one step, so two runs at once both count. Try reads the value and writes nothing.'),
         'fl_split_arms'       => lang('Arms'),
         'fl_split_arm_add'    => lang('Add an arm'),
         'fl_split_arm_n'      => ws_js_template('Arm {var:1}', 1),

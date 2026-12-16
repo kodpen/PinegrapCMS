@@ -128,6 +128,7 @@ function workspace_record_kinds_registry_test_lists()
 				'task'      => 'a Workspace task, not a site record',
 				'task_note' => 'a note on a Workspace task, not a site record',
 				'note'      => 'a Workspace note, not a site record (it has no tag)',
+				'setting'   => 'the site\'s settings: one row, no record kind (it has no tag)',
 			),
 		),
 		'audit_target' => array(

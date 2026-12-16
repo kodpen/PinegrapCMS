@@ -139,8 +139,9 @@ function ws_flow_condition_normalize($config)
 }
 
 /**
- * One value of the run as a rule keeps it: a whole {{node.<id>.<field>}} or
- * {{trigger.<field>}}, else ''. Pure.
+ * One value of the run as a rule keeps it: a whole {{node.<id>.<field>}},
+ * {{trigger.<field>}} or {{var.<name>}} (a variable of the flow), else ''.
+ * Pure.
  *
  * @param mixed $ref
  * @return string
@@ -149,7 +150,7 @@ function ws_flow_condition_ref($ref)
 {
     $ref = is_string($ref) ? trim($ref) : '';
 
-    return (preg_match('/^\{\{(?:node\.[a-z][a-z0-9_]{0,31}|trigger)\.[a-z_][a-z0-9_]{0,31}\}\}$/', $ref) === 1) ? $ref : '';
+    return (preg_match('/^\{\{(?:(?:node\.[a-z][a-z0-9_]{0,31}|trigger)\.[a-z_][a-z0-9_]{0,31}|var\.[a-z][a-z0-9_]{0,31})\}\}$/', $ref) === 1) ? $ref : '';
 }
 
 /**
@@ -485,7 +486,8 @@ function ws_flow_condition_run($run, $step, $node, $owner)
  */
 function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field = false)
 {
-    $current = '';
+    $current = function_exists('ws_flow_variable_ref_value') ? ws_flow_variable_ref_value((string) $rule['ref'], $values) : null;
+    $current = ($current === null) ? '' : $current;
 
     if (preg_match(WS_STEP_VALUE_PATTERN, (string) $rule['ref'], $match) === 1) {
         $current = (string) ($values[ws_step_value_box($match)][$match[2]] ?? '');
@@ -536,6 +538,11 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
 function ws_flow_condition_value_name($ref, $graph)
 {
     $fallback = trim(substr((string) $ref, 2, -2));
+
+    // A variable of the flow, as the value picker's chip names it.
+    if (preg_match('/^\{\{var\.([a-z][a-z0-9_]{0,31})\}\}$/', (string) $ref, $match) === 1) {
+        return lang('Variables') . ' › ' . $match[1];
+    }
 
     if (preg_match(WS_STEP_VALUE_PATTERN, (string) $ref, $match) !== 1) {
         return $fallback;

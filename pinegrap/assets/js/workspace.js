@@ -281,6 +281,8 @@
         approval: ['M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7c-3-1-5.5-3.5-5.5-7v-4z', 'M5.5 8l1.75 1.75l3.5-3.5'],
         condition: ['M8 14.5V9L3.5 4.5M8 9l4.5-4.5', 'M3 7.5V4h3.5M13 7.5V4H9.5'],
         split: ['M1.5 8h5', 'M6.5 8l7-5.5M6.5 8l7 0M6.5 8l7 5.5', 'M11.5 2.5h2v2M11.5 13.5h2v-2'],
+        // x = a value: a variable set.
+        set_variable: ['M1.5 4.5l4 7M5.5 4.5l-4 7', 'M8.5 6.5h6M8.5 9.5h6'],
         delay: ['M4 1.75h8M4 14.25h8', 'M5 1.75c0 3 6 3.5 6 6.25s-6 3.25-6 6.25M11 1.75c0 3-6 3.5-6 6.25s6 3.25 6 6.25'],
         end: ['M3.5 14.5V2', 'M3.5 2.5h9l-2 3l2 3h-9'],
         for_each: ['M13.25 8a5.25 5.25 0 1 1 -1.55 -3.7', 'M12.25 1.5v2.75H9.5', 'M6.5 6.25l2.25 1.75l-2.25 1.75'],
@@ -20690,7 +20692,7 @@
                 var head = el('div', 'ws-draft-head');
                 var icons = { create: 'bi-plus-square', 'delete': 'bi-trash3', add: 'bi-box-arrow-in-right', remove: 'bi-box-arrow-right', bulk: 'bi-collection', run: 'bi-play-circle', draft: 'bi-alarm' };
 
-                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : ((change.type === 'flow') ? 'bi-diagram-3' : (icons[change.action] || 'bi-pencil-square'))));
+                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : ((change.type === 'flow') ? 'bi-diagram-3' : (change.icon || icons[change.action] || 'bi-pencil-square'))));
 
                 // A record that is not made yet, or is gone, is named by the
                 // proposal itself.
@@ -20803,6 +20805,12 @@
                     });
 
                     card.appendChild(list);
+                }
+
+                // A quiet line under the rows: a settings change says the
+                // whole site changes.
+                if (change.note) {
+                    card.appendChild(el('div', 'ws-draft-meta', change.note));
                 }
 
                 if (change.reason) {

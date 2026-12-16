@@ -6938,23 +6938,25 @@ function initialize_developer_security()
 }
 
 /**
- * Encrypt a string with AES-256-CBC and return [encrypted_base64, iv_base64].
+ * Seal a string in the authenticated form (pg_sealed_value_seal()) and return
+ * it in two parts: 'pgenc2' and the rest, so that the callers' stored shape
+ * "<first>:<second>" is the whole "pgenc2:<base64>" value and their reader
+ * hands both parts to decode_ssl_keys(). A value whose IV has a column of
+ * its own stores the two parts joined and leaves that column empty.
  *
  * @param string      $plaintext
  * @param string|null $key the key to seal with; null is ENCRYPTION_KEY (a
  *                         key reset seals with the new key while the constant
  *                         still holds the old one)
- * @return array
+ * @return array ['pgenc2', base64], or ['', ''] when it cannot be sealed
  */
 function encrypt_string_with_iv($plaintext, $key = null)
 {
     if ($key === null) {
-        $key = ENCRYPTION_KEY;
+        $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
     }
-    $crypto_method = 'aes-256-cbc';
-    $crypto_key = substr(hash('sha256', (string) $key, true), 0, 32);
-    $ivlen = openssl_cipher_iv_length($crypto_method);
-    $iv = function_exists('random_bytes') ? random_bytes($ivlen) : openssl_random_pseudo_bytes($ivlen);
-    $encrypted_raw = openssl_encrypt($plaintext, $crypto_method, $crypto_key, OPENSSL_RAW_DATA, $iv);
-    return array(base64_encode($encrypted_raw), base64_encode($iv));
+
+    $sealed = pg_sealed_value_seal((string) $plaintext, (string) $key);
+
+    return ($sealed === '') ? array('', '') : explode(':', $sealed, 2);
 }

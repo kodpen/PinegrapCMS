@@ -554,6 +554,7 @@ function pg_design_ai_work_present($lines)
         'replace_text_many' => lang('Replaced words'),
         'place_component'   => lang('Placed a component'),
         'bind_list'         => lang('Bound a list to a collection'),
+        'move_to_variables' => lang('Moved values to variables'),
     );
     $out = array();
 

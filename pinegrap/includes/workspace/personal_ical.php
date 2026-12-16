@@ -110,8 +110,8 @@ function ws_personal_ical_address($url)
 }
 
 /**
- * Seals data with a key, as encrypt_string_with_iv() does with the site's
- * key: "<ciphertext>:<iv>", both base64.
+ * Seals data as JSON with a key in the authenticated form
+ * (pg_sealed_value_seal()).
  *
  * @param array  $data
  * @param string $secret
@@ -121,24 +121,26 @@ function ws_personal_ical_seal_with($data, $secret)
 {
     $json = json_encode($data);
 
-    if (((string) $secret === '') || ($json === false) || !function_exists('openssl_encrypt')) {
-        return '';
-    }
-
-    $key = substr(hash('sha256', (string) $secret, true), 0, 32);
-    $iv = random_bytes(16);
-    $cipher = openssl_encrypt($json, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
-
-    return ($cipher === false) ? '' : base64_encode($cipher) . ':' . base64_encode($iv);
+    return ($json === false) ? '' : pg_sealed_value_seal($json, (string) $secret);
 }
 
 /**
+ * The data ws_personal_ical_seal_with() sealed. A value written before the
+ * authenticated form ("<ciphertext>:<iv>", AES-256-CBC) is still read.
+ *
  * @param string $sealed
  * @param string $secret
  * @return array the data, or an empty array when it cannot be read
  */
 function ws_personal_ical_unseal_with($sealed, $secret)
 {
+    if (pg_sealed_value_is_sealed($sealed)) {
+        $json = pg_sealed_value_open($sealed, (string) $secret);
+        $data = ($json !== null) ? json_decode($json, true) : null;
+
+        return is_array($data) ? $data : array();
+    }
+
     $parts = explode(':', (string) $sealed, 2);
 
     if (((string) $secret === '') || (count($parts) !== 2) || !function_exists('openssl_decrypt')) {

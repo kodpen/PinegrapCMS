@@ -8,7 +8,7 @@ description: CSRF helpers; secret config fields (one encrypted blob, never a con
 - Output: `h($val)` for every value in HTML; the rest of the escaping rules: `output-escaping.md`.
 
 ## How are secret-bearing config fields stored?
-- A secret config field is NEVER opened into a constant. Paraşüt's secret key and password live in `config.parasut_credentials_enc` as ONE encrypted JSON blob (`"<ciphertext>:<iv>"`, the pair returned by `encrypt_string_with_iv()`); `init.php` only takes the blob into a constant.
+- A secret config field is NEVER opened into a constant. Paraşüt's secret key and password live in `config.parasut_credentials_enc` as ONE encrypted JSON blob (`encrypt_string_with_iv()`'s two parts joined by `:`, `sealed-authenticated-form.md`); `init.php` only takes the blob into a constant.
 - Decryption happens in the request that actually calls Paraşüt, via `_parasut_credentials()`.
 - The same pattern is used in `mp_credentials_encode()` / `mp_credentials_decode()` (`includes/api/outbound/connectors/base.php`): a single column, so a new provider field needs no schema change.
 - The external API's key secrets (made on `api_settings.php`) are not encrypted but hashed: `api_secret_hash()` (`includes/api/keys.php`, `hash_hmac`), right for a secret that is only compared. Never copy that pattern for a credential that must be read back: a hash cannot be recovered.

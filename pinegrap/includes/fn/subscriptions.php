@@ -271,9 +271,9 @@ function pg_subscription_transition_fields($row, $to, $now)
 }
 
 /**
- * Whether a stored card_ref has the sealed shape encrypt_string_with_iv()
- * gives ("<ciphertext>:<iv>", both base64, a 16-byte IV) and fits the
- * column. A plain service token never has it.
+ * Whether a stored card_ref has a sealed shape encrypt_string_with_iv()
+ * gives ("pgenc2:<base64>", or the older "<ciphertext>:<iv>", both base64,
+ * a 16-byte IV) and fits the column. A plain service token never has it.
  *
  * @param mixed $value
  * @return bool
@@ -282,7 +282,8 @@ function pg_subscription_card_ref_is_sealed($value)
 {
     return is_string($value)
         && (strlen($value) <= 255)
-        && (preg_match('#^[A-Za-z0-9+/]+={0,2}:[A-Za-z0-9+/]{22}==$#', $value) === 1);
+        && ((preg_match('#^pgenc2:[A-Za-z0-9+/]+={0,2}$#', $value) === 1)
+            || (preg_match('#^[A-Za-z0-9+/]+={0,2}:[A-Za-z0-9+/]{22}==$#', $value) === 1));
 }
 
 /**

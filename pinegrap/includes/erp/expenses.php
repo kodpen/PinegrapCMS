@@ -321,7 +321,7 @@ function erp_expense_category_name_clean($name)
 /**
  * The row whose name another category already carries after the save, or 0
  * when every name is its own. Names are compared without case and spacing,
- * as the table's collation compares them. A row the save leaves as it was
+ * with the Turkish İ, I, ı and i read as one letter. A row the save leaves as it was
  * never clashes, so two stored rows of one name do not block every later
  * save; a row renamed onto a used name does, and so does a new category
  * (-1). Rows of ids the list does not know are skipped, as the save skips
@@ -335,7 +335,9 @@ function erp_expense_category_name_clean($name)
 function erp_expense_categories_name_clash($stored, $rows, $new_name)
 {
     $key = function ($name) {
-        return mb_strtolower(erp_expense_category_name_clean($name), 'UTF-8');
+        // İ, I, ı and i are one letter: mb_strtolower() turns İ into i and a
+        // combining dot, so "KİRA" and "Kira" were two names.
+        return mb_strtolower(str_replace(array('İ', 'I', 'ı'), 'i', erp_expense_category_name_clean($name)), 'UTF-8');
     };
 
     $taken = array();
