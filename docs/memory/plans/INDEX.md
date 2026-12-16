@@ -54,6 +54,7 @@
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
 - cryptography-strengthening-census.md: Plan cryptography-strengthening, census of 2026-12-15: the curve, key size, cipher and hash each part of the code uses (release keys, certificates, passkeys, Web Push, DKIM, sealed values)
+- cryptography-strengthening-own-side.md: Plan cryptography-strengthening (owner 2026-12-16): what of post-quantum is the software's own to do and what is the server's or a standard's; step CS5, the key exchange line of System Status
 - cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
 - dashboard-goals.md: Plan (owner 2026-12-15): the new dashboard's My goals card past three goals and two spans: more goals, a ring that follows the card's size, more to count, a goal's history; the steps
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
