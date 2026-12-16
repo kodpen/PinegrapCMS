@@ -108,17 +108,23 @@ function ws_order_ship_parcels_text($parcels)
 }
 
 /**
- * An address of the order as the card and a refusal name it: its id, the
- * name and the city. Pure.
+ * An address of the order as a refusal names it, its id first so a model
+ * can name it in address_id, or as the card shows it to a person: the name
+ * and the city. Pure.
  *
  * @param array $address ship_tos row: id, first_name, last_name, company, city
+ * @param bool  $with_id
  * @return string
  */
-function ws_order_ship_address_label($address)
+function ws_order_ship_address_label($address, $with_id = true)
 {
     $name = trim(trim((string) ($address['first_name'] ?? '')) . ' ' . trim((string) ($address['last_name'] ?? '')));
     $name = ($name !== '') ? $name : trim((string) ($address['company'] ?? ''));
     $where = trim(implode(', ', array_filter(array($name, trim((string) ($address['city'] ?? ''))), 'strlen')));
+
+    if (!$with_id) {
+        return ($where !== '') ? $where : '#' . (int) ($address['id'] ?? 0);
+    }
 
     return (int) ($address['id'] ?? 0) . (($where !== '') ? ' (' . $where . ')' : '');
 }
@@ -370,7 +376,7 @@ function ws_order_ship_show($type, $name, $value)
     if (($name === 'address_id') && ((int) $value > 0)) {
         $address = db_item("SELECT id, first_name, last_name, company, city FROM ship_tos WHERE id = '" . (int) $value . "'");
 
-        return is_array($address) ? ws_order_ship_address_label($address) : (string) (int) $value;
+        return is_array($address) ? ws_order_ship_address_label($address, false) : (string) (int) $value;
     }
 
     return null;

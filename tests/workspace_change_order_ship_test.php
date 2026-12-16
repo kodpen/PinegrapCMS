@@ -107,6 +107,8 @@ function test_workspace_change_order_ship_refusal()
 	pg_assert_contains('8 (Kodpen)', $which);
 
 	pg_assert_contains('7 (Ayşe Yılmaz, İzmir)', ws_order_ship_refusal('complete', $one, array('address_id' => 9), $today), 'another order\'s address');
+	pg_assert_same('Ayşe Yılmaz, İzmir', ws_order_ship_address_label($one[0], false), 'the card names it without its id');
+	pg_assert_same('#5', ws_order_ship_address_label(array('id' => 5), false));
 	pg_assert_same(lang('A tracking number cannot contain a comma.'), ws_order_ship_refusal('complete', $one, array('parcels' => array(array('number' => 'A,1', 'carrier' => ''))), $today));
 	pg_assert_same(lang('A shipment cannot be marked shipped on a day after today.'), ws_order_ship_refusal('complete', $one, array('ship_date' => '2026-12-17'), $today));
 }
