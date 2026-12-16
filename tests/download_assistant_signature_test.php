@@ -42,7 +42,7 @@ function download_assistant_signature_test_manifest(array $change = array())
 		'version'   => '2026.12.0',
 		'channel'   => 'stable',
 		'git_ref'   => 'v2026.12.0',
-		'key_id'    => 'kp-2026a',
+		'key_id'    => 'kp-2027a',
 		'artifacts' => array(
 			array('kind' => 'update', 'file' => 'pinegrap_software_update.zip', 'size' => 1200, 'sha256' => str_repeat('a', 64)),
 			array('kind' => 'full', 'file' => 'pinegrap_software.zip', 'size' => 3400, 'sha256' => str_repeat('B', 64)),

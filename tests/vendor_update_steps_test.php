@@ -426,14 +426,14 @@ function test_vendor_update_package_path()
 }
 
 // Two release keys ship: lower-case ids the release answer's sig_key_id may
-// name, P-256 public keys, pinned by the SHA-256 of their PEM text so an edit
+// name, P-384 public keys, pinned by the SHA-256 of their PEM text so an edit
 // shows here.
 function test_vendor_update_release_keys()
 {
 	$keys = pg_vendor_release_keys();
 	$fingerprints = array(
-		'kp-2026a' => '9bf2cc54b9f9082e31b53473ad7a83c70828b12d22990b48a8170ff07973f260',
-		'kp-2026b' => '045efb2b879b7d7937e03cabbaee9677299b6f2924d8bf20a1e88da40c0f46ea',
+		'kp-2027a' => 'dffc44a967727096e1fbf69acf32dd46097fe5fb5f01c1c51878ee2bda3010ba',
+		'kp-2027b' => '0bea36326a4b2e6ae6e7824b93dd5067876506fdebdb5ac2cd61b449c7851613',
 	);
 
 	pg_assert_same(array_keys($fingerprints), array_keys($keys), 'the two ids');
@@ -449,7 +449,7 @@ function test_vendor_update_release_keys()
 		$details = openssl_pkey_get_details(openssl_pkey_get_public($pem));
 
 		pg_assert_same(OPENSSL_KEYTYPE_EC, $details['type'], $id . ': an EC key');
-		pg_assert_same('prime256v1', $details['ec']['curve_name'], $id . ': P-256');
+		pg_assert_same('secp384r1', $details['ec']['curve_name'], $id . ': P-384');
 		pg_assert_same($pem, $details['key'], $id . ': the PEM OpenSSL writes');
 	}
 }
