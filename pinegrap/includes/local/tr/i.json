@@ -1072,6 +1072,7 @@
     "Inline Flex": "Satır İçi Flex",
     "Inline SVG drawings were saved as files. Colours that relied on currentColor now need to be set in the file itself.": "Satır içi SVG çizimleri dosya olarak kaydedildi. currentColor'a dayanan renklerin artık dosyanın içinde belirlenmesi gerekir.",
     "Inline script": "Satır içi betik",
+    "Inline style: {var}": "Satır içi stil: {var}",
     "Inline styles": "Satır içi stiller",
     "Inner Tube, 700 x 28-32": "İç Lastik, 700 x 28-32",
     "Inner ratio": "İç oran",

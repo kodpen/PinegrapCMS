@@ -1,6 +1,6 @@
 ---
 name: designer-check-for-issues
-description: The Studio's "Check for issues" window (DSO4): every page's Publish check findings in one window, its four groups, a row's Show, Check again, where it opens and who gets it
+description: The Studio's "Check for issues" window (DSO4): every page's Publish check findings in one window, its six groups, a row's Show, Check again, where it opens and who gets it
 ---
 
 ## Where does it open, and for whom?
@@ -12,12 +12,14 @@ description: The Studio's "Check for issues" window (DSO4): every page's Publish
 - A row's words come from the part's `words(key, finding)`: the sheet's sentence, the element's path ("Main › Hero › Button") and its how-to line.
 
 ## Which groups?
-- `PgDesignIssues.groups()`: Accessibility and HTML (`a11y`), Links (`links`), Search engines (`seo`), Before publishing (`weight` and `content`). Classes and Inline styles come with DSO5.
+- `PgDesignIssues.groups()`: Accessibility and HTML (`a11y`), Links (`links`), Search engines (`seo`), Before publishing (`weight` and `content`), Classes, Inline styles (the window's own, read from each page's tree; added to a page's findings only when its Publish check ran).
 - `gather(pages)`: rows by group, blocking first, then the pages' order; counts per group; a check that failed named per group as "This check could not run on: …", not counted; a page whose check could not run listed as "Could not be checked: …".
 - `pick(sum, want)`: the group kept across "Check again" when it still has something, else the first with findings.
 
 ## What does a row do?
 - Red mark "Blocks publishing" or amber "To look at", the sentence, page › element path, how-to line, "Show": the window closes, then `publishcheck.go()` opens the page and selects the element (`_sdSelectFound`), or opens Page settings for a finding of the page; a toast when the element is gone. No walk card.
 - "Check again" (`publishcheck.forget(keys)`) drops the kept answers and checks every page again. Empty: "Nothing was found".
+
+The window's own Classes and Inline styles checks and their buttons: `designer-check-for-issues-own.md`.
 
 Test: `tests/designer_issues_test.php`.

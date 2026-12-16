@@ -106375,6 +106375,7 @@ const StyleDesigner = (function () {
             _sdLivePreviewSchedule: _sdLivePreviewSchedule,
             _sdLocale: _sdLocale,
             _sdLookDrawingOf: _sdLookDrawingOf,
+            _sdNewCustomStyleClass: _sdNewCustomStyleClass,
             _sdNodeSetBinding: _sdNodeSetBinding,
             _sdPageBodyAttrs: _sdPageBodyAttrs,
             _sdPageEdit: _sdPageEdit,
