@@ -356,7 +356,7 @@ function test_menu_other_screens_mark_row_21_and_stand_open()
 	$screens = array(
 		'view_styles.php', 'add_style.php', 'view_system_style_source.php', 'add_custom_style.php', 'edit_custom_style.php',
 		'view_themes.php', 'add_theme_file.php', 'edit_theme_file.php', 'theme_designer.php', 'edit_theme_css.php',
-		'view_design_files.php', 'add_design_file.php', 'edit_design_file.php', 'edit_javascript.php',
+		'view_design_files.php', 'add_design_file.php', 'edit_javascript.php',
 		'import_design.php', 'import_zip.php', 'legacy_to_designer.php', 'migration.php', 'find_and_replace.php', 'mass_edit.php',
 		'view_menus.php', 'add_menu.php', 'edit_menu.php', 'view_menu_items.php', 'add_menu_item.php', 'edit_menu_item.php',
 		'view_regions.php', 'add_common_region.php', 'edit_common_region.php', 'edit_designer_region.php', 'add_designer_region.php',

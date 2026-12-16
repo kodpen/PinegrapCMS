@@ -380,3 +380,19 @@ function test_style_guide_a_brace_in_a_string_does_not_end_the_rule()
 	$styles = pg_style_guide_text_styles("body {\n  font-family: 'Open Sans;\n}\nh4 { font-size: 2rem; }", $d);
 	pg_assert_same('2rem', style_guide_test_row($styles, 'key', 'h4')['size'], 'a quote left open ends at its line');
 }
+
+function test_style_guide_contrast_verdict_is_taken_before_rounding()
+{
+	// #018580 on white measures 4.4987:1: it fails 4.5:1, though two places
+	// round it up to 4.50.
+	$d = pg_design_variables_defaults('', '');
+	$d['values']['brand'] = array('light' => '#018580', 'dark' => '#018580');
+	$hit = null;
+	foreach (pg_style_guide_contrast_pairs($d) as $p) {
+		if ($p['text'] === 'brand' && $p['surface'] === 'surface' && $p['mode'] === 'light') $hit = $p;
+	}
+	pg_assert_true($hit !== null, 'the brand colour is measured on the surface');
+	pg_assert_false($hit['ok'], 'a ratio just under 4.5:1 fails body text');
+	pg_assert_true($hit['large_ok'], 'it still passes 3:1');
+	pg_assert_same(4.49, $hit['ratio'], 'the ratio shown never reads as a pass it is not');
+}

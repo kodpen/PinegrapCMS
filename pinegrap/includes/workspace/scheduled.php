@@ -485,13 +485,14 @@ function ws_scheduled_webhook_formats()
 /**
  * The kinds of change a scheduled action does not make: a channel's summary,
  * the workspace's own tasks and notes, which an assistant proposes, and a
- * sales quote or a variant set, which is only ever added.
+ * sales quote or a variant set, which is only ever added, and the site's
+ * settings, which a person applies from their assistant's card.
  *
  * @return string[]
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'note', 'erp_quote', 'variant_set');
+    return array('channel', 'task', 'task_note', 'note', 'erp_quote', 'variant_set', 'setting');
 }
 
 /**
@@ -509,13 +510,14 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note, a note, a sales quote or a variant set is only ever
         // added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'note', 'erp_quote', 'variant_set'), true)) {
+        if (in_array($type, array('channel', 'task_note', 'note', 'erp_quote', 'variant_set', 'setting'), true)) {
             continue;
         }
 
-        // A form's answers are a set, not one value to wait on.
+        // A form's answers, a product's pictures, options and prices by
+        // market are sets, not one value to wait on.
         $fields = array_filter($info['fields'], function ($field) {
-            return $field[0] !== 'answers';
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);

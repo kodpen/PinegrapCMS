@@ -77,6 +77,8 @@ function test_assistant_use_query()
 	pg_assert_contains('SUM(tokens_in + tokens_out)', $sql, 'tokens in and out');
 	pg_assert_contains('MAX(created_at)', $sql, 'the last question');
 	pg_assert_same(false, strpos(ws_assistant_use_sql(1000, 2000, false), 'assist_job_id'), 'before the jobs\' column');
+	pg_assert_contains('0 AS cached', $sql, 'before the cached column, none read from the cache');
+	pg_assert_contains('SUM(tokens_cached) AS cached', ws_assistant_use_sql(1000, 2000, true, true), 'what the provider read from its cache');
 
 	// Never a line, a question's words or a place.
 	foreach (array('note_text', 'note_reply', 'ai_state', 'message_id', 'channel_id', 'page_id', 'node_id', 'design_base', 'error') as $column) {
@@ -111,8 +113,8 @@ function test_assistant_use_table()
 {
 	$now = 1000000;
 	$rows = array(
-		array('requested_by' => '8', 'requests' => '96', 'tokens' => '148300', 'last_at' => (string) ($now - 3 * 3600)),
-		array('requested_by' => '7', 'requests' => '212', 'tokens' => '412000', 'last_at' => (string) ($now - 120)),
+		array('requested_by' => '8', 'requests' => '96', 'tokens' => '148300', 'cached' => '60000', 'last_at' => (string) ($now - 3 * 3600)),
+		array('requested_by' => '7', 'requests' => '212', 'tokens' => '412000', 'cached' => '200000', 'last_at' => (string) ($now - 120)),
 		array('requested_by' => '9', 'requests' => '31', 'tokens' => '51700', 'last_at' => (string) ($now - 86400 * 2)),
 		// Claude counts requests only.
 		array('requested_by' => '11', 'requests' => '4', 'tokens' => '0', 'last_at' => (string) ($now - 600)),
@@ -132,7 +134,7 @@ function test_assistant_use_table()
 
 	$table = ws_assistant_use_table($rows, $team, $people, $switches, $now);
 
-	pg_assert_same(array('people' => 6, 'requests' => 345, 'tokens' => 613000), $table['total'], 'the total counts people\'s requests');
+	pg_assert_same(array('people' => 6, 'requests' => 345, 'tokens' => 613000, 'cached' => 260000), $table['total'], 'the total counts people\'s requests');
 	pg_assert_same(array(7, 8, 9, 20, 11, 12), array_column($table['people'], 'id'), 'by tokens, then by requests; a person who never asked last');
 	pg_assert_same(100, array_sum(array_column($table['people'], 'share')), 'the shares add up to 100');
 
@@ -161,7 +163,7 @@ function test_assistant_use_table()
 
 	// A person who left with no request in the period is not listed.
 	$quiet = ws_assistant_use_table(array(), array(7), array(7 => assistant_use_test_person(7, 'Erdal')), array(7 => true), $now);
-	pg_assert_same(array('people' => 1, 'requests' => 0, 'tokens' => 0), $quiet['total'], 'an empty period');
+	pg_assert_same(array('people' => 1, 'requests' => 0, 'tokens' => 0, 'cached' => 0), $quiet['total'], 'an empty period');
 	pg_assert_same(array(7), array_column($quiet['people'], 'id'));
 }
 
@@ -174,8 +176,8 @@ function test_assistant_use_answer_is_figures_only()
 	$answer = ws_assistant_use_answer(ws_assistant_use_bounds('7d', $now), $table);
 
 	pg_assert_same(array('status', 'period', 'from', 'to', 'total', 'people'), array_keys($answer), 'the answer\'s keys');
-	pg_assert_same(array('people', 'requests', 'tokens'), array_keys($answer['total']), 'the total\'s keys');
-	pg_assert_same(array('id', 'name', 'avatar', 'requests', 'tokens', 'share', 'last_at', 'last', 'left', 'on'), array_keys($answer['people'][0]), 'a person\'s keys');
+	pg_assert_same(array('people', 'requests', 'tokens', 'cached'), array_keys($answer['total']), 'the total\'s keys');
+	pg_assert_same(array('id', 'name', 'avatar', 'requests', 'tokens', 'cached', 'share', 'last_at', 'last', 'left', 'on'), array_keys($answer['people'][0]), 'a person\'s keys');
 
 	$json = json_encode($answer);
 	pg_assert_same(false, strpos($json, 'secret words'), 'no question\'s words');

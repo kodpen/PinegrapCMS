@@ -31,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');
 // so the record must also be a design file stored under a plain name in the
 // files folder, with one of the text formats below: an image, a font or any
 // other file is not found either, on opening and on saving alike. A file in
-// the Recycle Bin is not found either, as on Edit Design File: Save wrote
+// the Recycle Bin is not found either: Save wrote
 // over the binned file and Duplicate put a copy into the bin with no restore
 // record.
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
@@ -137,7 +137,7 @@ if (!$_POST) {
             ),
             'breadcrumb' => array(
                 array('label' => lang('All Design Files'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_design_files.php'),
-                array('label' => lang('Edit Design File'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . h($_REQUEST['id'])),
+                array('label' => $file_name, 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $id . '&window=1'),
                 array('label' => lang( array('string'=>'Edit {var:1}','vars'=>strtoupper($extension)) )),
             ),
         )
@@ -250,10 +250,11 @@ if (!$_POST) {
         log_activity(lang(array('string'=>'a new copy of the file ({var:1}) was created', 'vars'=>$file_name)), $_SESSION['sessionusername']);
 
         include_once('liveform.class.php');
-        $liveform = new liveform('edit_design_file');
+        $liveform = new liveform('view_folder_and_files');
         $liveform->add_notice(lang('A new copy of the file has been created.'));
 
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . $new_file_id);
+        // the copy opens in the File Manager's file window
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $new_file_id . '&window=1');
 
     } else {
 
@@ -304,9 +305,10 @@ if (!$_POST) {
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/editor_edit_file.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         } else {
-            $liveform = new liveform('edit_design_file');
+            // back to the file's window in the File Manager
+            $liveform = new liveform('view_folder_and_files');
             $liveform->add_notice(lang('The file was edited successfully.'));
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $id . '&window=1');
             exit();
         }
     }

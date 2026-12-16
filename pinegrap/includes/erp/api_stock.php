@@ -573,15 +573,12 @@ function erp_api_stock_counts_items($params)
         $quantity = 0;
 
         if ($mode !== 'remove') {
-            $name = (trim((string) ($product['short_description'] ?? '')) !== '') ? (string) $product['short_description'] : (string) $product['name'];
+            // The screen's refusals (untracked, a bundle, in the Recycle
+            // Bin), asked before anything is written.
+            $refusal = erp_stock_count_product_refusal($product, (bool) pg_bundle_ids_among(array($product['id'])), pg_catalog_product_binned($product['id']));
 
-            if ((int) $product['inventory'] !== 1) {
-                api_fail_validation(lang(array('string' => '{var:1} does not track stock, so it is not counted.', 'vars' => $name)), $field . ($has_id ? 'product_id' : 'code'));
-            }
-
-            // The screen's refusal, asked before anything is written.
-            if (pg_bundle_ids_among(array($product['id']))) {
-                api_fail_validation(lang(array('string' => '{var:1} is a bundle: count the products in it instead.', 'vars' => $name)), $field . ($has_id ? 'product_id' : 'code'));
+            if ($refusal !== '') {
+                api_fail_validation($refusal, $field . ($has_id ? 'product_id' : 'code'));
             }
 
             // One piece for a scan; a count that is set has to say what to.

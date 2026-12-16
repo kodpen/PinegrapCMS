@@ -15018,7 +15018,22 @@ const StyleDesigner = (function () {
         return '';
     }
 
-    // Runs draw(tree) with the place's variant and values in the component's nodes, and
+    // A place's option choices (props._choices) when the component has
+    // options (root props._options), else null; {} for a place with none,
+    // which still draws each option's first value. Asks for the model the
+    // first time, as _sdPlaceValues() does.
+    function _sdPlaceChoices(refNode, tree) {
+        var list = tree && tree.props ? tree.props._options : null;
+        if (!Array.isArray(list) || !list.length) return null;
+        if (_sdPartLoaded('overrides') && window.PGComponentOverrides) return window.PGComponentOverrides.placeChoices(refNode);
+        if (!_sdPlaceAsked) {
+            _sdPlaceAsked = true;
+            _sdPartLoad('overrides').then(function () { render(); }, function () { /* drawn as the component has it */ });
+        }
+        return null;
+    }
+
+    // Runs draw(tree) with the place's variant, option choices and values in the component's nodes, and
     // puts the component's own back after: the drawing's handlers keep the
     // component's nodes, never a copy. A node a value hides is left out of
     // its parent's children while draw runs. Answers what draw answers.
@@ -15026,7 +15041,8 @@ const StyleDesigner = (function () {
     function _sdPlaceDraw(refNode, tree, draw) {
         var values = _sdPlaceValues(refNode);
         var vname = _sdPlaceVariant(refNode);
-        if ((!values && !vname) || !tree) return draw(tree);
+        var choices = _sdPlaceChoices(refNode, tree);
+        if ((!values && !vname && !choices) || !tree) return draw(tree);
         var C = window.PGComponentOverrides, originals = [], saved = [], placed, vtree;
         (function tag(n) {
             if (!n || typeof n !== 'object') return;
@@ -15036,6 +15052,7 @@ const StyleDesigner = (function () {
         })(tree);
         try {
             vtree = C.applyVariant(tree, vname);
+            if (choices) vtree = C.applyOptions(vtree, choices);
             placed = values ? C.apply(vtree, C.safeValues(vtree, values)) : vtree;
         }
         finally { originals.forEach(function (n) { delete n.__sdPlace; }); }
@@ -41828,6 +41845,7 @@ const StyleDesigner = (function () {
         var list = panel.querySelector('.sd-co-list[data-sd-co-sid]');
         if (list) _sdPartCall('overrides', 'fillList', [list, parseInt(list.getAttribute('data-sd-co-sid'), 10) || 0]).catch(_sdPartFailed);
         _sdCoVarsFill(panel);
+        _sdCoOptsFill(panel);
         var entries = _sdIsContentLevel() ? [] : _sdCoEntries(node);
         if (!entries.length) return;
         var mark = function (holder, e) {
@@ -41889,13 +41907,13 @@ const StyleDesigner = (function () {
         return _sdCoMemo;
     }
 
-    // Whether component `sid` (an ordinary one, loaded) has an open field
-    // or a variant: its places get "This place".
+    // Whether component `sid` (an ordinary one, loaded) has an open field,
+    // a variant or an option: its places get "This place".
     function _sdCoHasSid(sid) {
         var m = _sdCoMemoNow();
         if (!Object.prototype.hasOwnProperty.call(m.has, sid)) {
             var c = _sharedCache[sid];
-            m.has[sid] = !!(c && c.tree && !c.system_region_config && (_sdCoHas(c.tree) || _sdCoVariants(c.tree).length > 0));
+            m.has[sid] = !!(c && c.tree && !c.system_region_config && (_sdCoHas(c.tree) || _sdCoVariants(c.tree).length > 0 || _sdCoOptions(c.tree).length > 0));
         }
         return m.has[sid];
     }
@@ -42078,6 +42096,30 @@ const StyleDesigner = (function () {
         box.querySelector('[data-co-var-add]').addEventListener('click', function () {
             _sdPartCall('overrides', 'addVariant', [box, sid]).catch(_sdPartFailed);
         });
+    }
+
+    // ── Options (the part 'compoptions') ─────────────────────────────────
+    // A component may keep up to twelve options on its root
+    // (props._options): a switch or a list of choices, each setting a class
+    // or an attribute on one of its elements; a place picks its values
+    // (props._choices, under "This place"). The part draws and edits the
+    // list in the "Shared Component" section.
+    function _sdCoOptions(t) {
+        var l = t && t.props && t.props._options;
+        return Array.isArray(l) ? l.filter(function (o) { return o && typeof o.id === 'string'; }) : [];
+    }
+
+    function _sdCoOptsHtml(sid) {
+        return '<p class="sd-co-sub">' + esc(_sdT('Options')) + '</p><div class="sd-co-opts" data-sd-co-opts="' + sid + '"></div>';
+    }
+
+    function _sdCoOptsFill(panel) {
+        var box = panel.querySelector('.sd-co-opts[data-sd-co-opts]');
+        if (!box) return;
+        // The part reads the model the part 'overrides' brings.
+        _sdPartLoad('overrides').then(function () {
+            return _sdPartCall('compoptions', 'fillOptions', [box, parseInt(box.getAttribute('data-sd-co-opts'), 10) || 0]);
+        }).catch(_sdPartFailed);
     }
 
     // Ends a variant's editing done by the part: `fn` puts the component's
@@ -46638,7 +46680,7 @@ const StyleDesigner = (function () {
                 row('ID', '<span class="sd-prop-static">' + (sid || '—') + '</span>') +
                 row(_sdT('Status'), statusHtml) +
                 contentHtml +
-                ((!_cfg && sid > 0 && cached && cached.tree && !_sdIsContentLevel()) ? _sdCoSectHtml(sid, cached.tree) + _sdCoVarsHtml(sid, cached.tree) : '') +
+                ((!_cfg && sid > 0 && cached && cached.tree && !_sdIsContentLevel()) ? _sdCoSectHtml(sid, cached.tree) + _sdCoVarsHtml(sid, cached.tree) + _sdCoOptsHtml(sid) : '') +
                 usageHtml +
                 actionHtml
             );
@@ -72553,18 +72595,21 @@ const StyleDesigner = (function () {
     }
 
     // Create the row on the server. `cb(newId, name)` on success; errors are
-    // toasted here so callers only handle the happy path.
-    function _swCreateRow(name, cfg, starterTree, cb) {
+    // toasted here so callers only handle the happy path. `failed()`, when
+    // given, is called after such an error.
+    function _swCreateRow(name, cfg, starterTree, cb, failed) {
+        var fail = function () { if (typeof failed === 'function') failed(); };
         var xhr = new XMLHttpRequest();
         xhr.open('POST', _swApiBase(), true);
         xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) return;
-            if (xhr.status !== 200) { sdToast(esc(_sdT('Server error (HTTP {var})', xhr.status)), 'error'); return; }
+            if (xhr.status !== 200) { sdToast(esc(_sdT('Server error (HTTP {var})', xhr.status)), 'error'); fail(); return; }
             var resp = null;
             try { resp = JSON.parse(xhr.responseText); } catch (e) {}
             if (!resp || resp.status !== 'success' || !resp.id) {
                 sdToast((resp && resp.message) ? resp.message : _sdT('The operation failed.'), 'error');
+                fail();
                 return;
             }
             var newId = parseInt(resp.id, 10);
@@ -72576,7 +72621,7 @@ const StyleDesigner = (function () {
             };
             cb(newId, resp.name || name);
         };
-        xhr.onerror = function () { sdToast(_sdT('Network error — the API cannot be reached.'), 'error'); };
+        xhr.onerror = function () { sdToast(_sdT('Network error — the API cannot be reached.'), 'error'); fail(); };
         xhr.send(JSON.stringify({
             action: 'shared_component',
             sub_action: 'create',
@@ -72611,6 +72656,129 @@ const StyleDesigner = (function () {
             if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
             sdToast(_sdT('"{var}" added.', esc(newName)) + (type ? '' : ' ' + _sdT('Choose the content type in the right-hand panel.')), 'success');
         });
+    }
+
+    // A list of the page bound to a collection by the Assistant (bind_list,
+    // pg_design_ai_bind_list_op()): the layout of the form list widget it
+    // becomes. The list itself with one loop area holding a copy of the item,
+    // the copy's elements bound to the fields as the Bind Data panel binds
+    // them (props._bindings), every node a new id. Pure: null when the item is
+    // not one of the list's children.
+    /* @pg-site-output */
+    function _swBoundListTree(list, itemId, bindings) {
+        var item = (list && Array.isArray(list.children)) ? list.children.filter(function (c) { return c && c._id === itemId; })[0] : null;
+        if (!item) return null;
+        var copy = cloneTree(item);
+        (function bind(nd) {
+            var b = bindings && Object.prototype.hasOwnProperty.call(bindings, nd._id) ? bindings[nd._id] : null;
+            if (b) {
+                nd.props = nd.props || {};
+                nd.props._bindings = Object.assign({}, nd.props._bindings || {}, b);
+            }
+            if (Array.isArray(nd.children)) nd.children.forEach(bind);
+        })(copy);
+        var shell = cloneTree(list);
+        shell.children = [createNode('loop_area', {}, [copy])];
+        var root = createNode('root', {}, [shell]);
+        (function reId(nd) { nd._id = gid(); if (Array.isArray(nd.children)) nd.children.forEach(reId); })(shell);
+        return root;
+    }
+    // The widget's settings: the collection, and the filters, order and cap
+    // the proposal read from the request.
+    function _swBoundListConfig(pageId, extra) {
+        var cfg = _swTypeDefaults({}, 'form_list_view');
+        cfg.custom_form_page_id = pageId;
+        ['filters', 'order_by_field', 'order_by_direction', 'max_results'].forEach(function (k) {
+            if (extra && extra[k] !== undefined) cfg[k] = extra[k];
+        });
+        return cfg;
+    }
+    // Makes the widget and puts it in the list's place; answers (a promise)
+    // whether it was made.
+    /* @pg-site-output */
+    function _swBindList(it) {
+        return new Promise(function (resolve) {
+            var list = (it && it.node && tree) ? findNodeById(it.node, tree) : null;
+            var at = list ? _sdAnyParent(list) : null;
+            var layout = list ? _swBoundListTree(list, it.item, it.bindings || {}) : null;
+            var pageId = parseInt(it && it.collection, 10) || 0;
+            if (!layout || !at || !at.parent || !(pageId > 0)) { resolve(false); return; }
+            var cfg = _swBoundListConfig(pageId, it.cfg || {});
+            _swCreateRow(_swAutoName('form_list_view', null, { target: at.parent }), cfg, layout, function (newId, newName) {
+                // The list may have gone while the row was made.
+                var now = findNodeById(it.node, tree);
+                var where = now ? _sdAnyParent(now) : null;
+                if (!now || !where || !where.parent) { resolve(false); return; }
+                _swInsertRef(newId, newName, where.parent, { sibling: now });
+                var idx = where.parent.children.indexOf(now);
+                if (idx !== -1) where.parent.children.splice(idx, 1);
+                if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
+                resolve(true);
+            }, function () { resolve(false); });
+        });
+    }
+
+    // The lists of an applied proposal's places (kind 'list') bound, the rest
+    // handed back: done answers how many lists could not be made.
+    function _swBindAll(places) {
+        var lists = places.filter(function (it) { return it && it.kind === 'list'; });
+        return {
+            rest: places.filter(function (it) { return !it || it.kind !== 'list'; }),
+            done: Promise.all(lists.map(_swBindList)).then(function (made) {
+                return made.filter(function (ok) { return !ok; }).length;
+            })
+        };
+    }
+
+    // An element's inline style with one property read from a variable, as
+    // the Assistant's move_to_variables hands the place over: the style
+    // written again, or null when the property no longer holds the value it
+    // was handed with. Pure.
+    /* @pg-site-output */
+    function _sdVarsMoveStyle(style, prop, was, token) {
+        var s = String(style || ''), parts = [], depth = 0, from = 0, hit = false;
+        for (var i = 0; i <= s.length; i++) {
+            var ch = s.charAt(i);
+            if (ch === '(') depth++;
+            else if (ch === ')') depth = Math.max(0, depth - 1);
+            else if (i === s.length || (ch === ';' && !depth)) { parts.push(s.slice(from, i)); from = i + 1; }
+        }
+        parts = parts.map(function (p) {
+            var at = p.indexOf(':');
+            if (at === -1) return p.trim();
+            var k = p.slice(0, at).trim(), v = p.slice(at + 1).trim();
+            if (!hit && k.toLowerCase() === prop && v === was) { hit = true; return k + ': var(' + token + ')'; }
+            return k + ': ' + v;
+        }).filter(function (p) { return p !== ''; });
+        return hit ? parts.join('; ') : null;
+    }
+
+    // The values an applied proposal moves to the design's variables
+    // (places of kind 'variables', pg_design_ai_vars_op()), but for those
+    // whose checkbox on the card was cleared (`skip`: their order => true):
+    // the variables are written in one change of the model (part
+    // 'variables', adopt), then each place that still holds its value reads
+    // the variable. Answers (a promise) how many values could not move.
+    function _sdVarsMoveAll(places, skip) {
+        var rows = [];
+        places.forEach(function (it) { (it.values || []).forEach(function (v) { rows.push(v); }); });
+        rows = rows.filter(function (v, i) { return !(skip && skip[i]); });
+        if (!rows.length) return Promise.resolve(0);
+        if (!_sdThemes() || !_sdUsesBootstrap()) return Promise.resolve(rows.length);
+        return _sdPartCall('variables', 'adopt', [_sdVarsHost(null), rows]).then(function (tokens) {
+            var missed = 0;
+            rows.forEach(function (v, i) {
+                var token = tokens && tokens[i];
+                if (!token) { missed++; return; }
+                (v.places || []).forEach(function (p) {
+                    var n = tree ? findNodeById(p.node, tree) : null;
+                    var attr = (n && n.props && Array.isArray(n.props._attrs)) ? n.props._attrs.filter(function (a) { return a && a.name === 'style'; })[0] : null;
+                    var next = attr ? _sdVarsMoveStyle(attr.value, p.prop, p.was, '--pg-var-' + token) : null;
+                    if (next !== null) attr.value = next;
+                });
+            });
+            return missed;
+        }).catch(function () { return rows.length; });
     }
 
     // The config of a list of a record's rows: the child form's records that
@@ -75994,6 +76162,7 @@ const StyleDesigner = (function () {
         var C = window.PGComponentOverrides, ctree = _sharedCache[sid].tree;
         if (C && _sdPartLoaded('overrides')) {
             ctree = C.applyVariant(ctree, C.placeVariant(node));
+            ctree = C.applyOptions(ctree, C.placeChoices(node));
             ctree = C.apply(ctree, C.safeValues(ctree, C.placeValues(node)));
         }
         saveState();
@@ -84435,9 +84604,10 @@ const StyleDesigner = (function () {
         pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, prep: {}, ahead: {}, ask: [] } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
-    // widget requests among them, and at most this many alive; past it the
-    // one farthest from view goes back to its sketch. Made within this many
-    // pixels of the view.
+    // widget requests among them, and at most this many alive at any zoom
+    // (fewer when the frames are large, none below 15 %: _sdProtoPicMax());
+    // past it the one farthest from view goes back to its sketch. Made
+    // within this many pixels of the view.
     var SD_PROTO_PIC = { loading: 6, alive: 48, margin: 200 };
 
     var SD_PROTO_MARKS = {
@@ -90306,14 +90476,16 @@ const StyleDesigner = (function () {
         Object.keys(P.boxes).forEach(function (id) { P.io.observe(P.boxes[id]); });
     }
 
-    // After the view has moved: the boxes near it nearest its centre, up to
-    // the cap of those alive, that are back at their sketch (dropped by the
-    // cap while farther away) join the queue. The observer does not call
+    // After the view has moved: the pictures past the zoom's cap go back to
+    // their sketch at once; then the boxes near it nearest its centre, up
+    // to that cap, that are back at their sketch (dropped by the cap while
+    // farther away or smaller) join the queue. The observer does not call
     // again for a box that stayed near the view.
     function _sdProtoPicSoon() {
         var P = _sdProto.pics;
         clearTimeout(P.refill);
         if (_sdProtoMoving()) return;
+        _sdProtoPicCap();
         P.refill = setTimeout(function () {
             var ui = _sdProto.ui;
             if (!ui || !_sdProto.open) return;
@@ -90322,7 +90494,7 @@ const StyleDesigner = (function () {
             var fresh = window.PGProtoHotspots.picRefill(ids.map(function (id) {
                 var r = P.boxes[id].getBoundingClientRect();
                 return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
-            }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, P.live, SD_PROTO_PIC.alive);
+            }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, P.live, _sdProtoPicMax());
             P.wait = fresh.concat(P.wait.filter(function (id) { return fresh.indexOf(id) < 0; }));
             _sdProtoPicPump();
         }, 300);
@@ -90335,11 +90507,20 @@ const StyleDesigner = (function () {
         return !!(_sdProto.canvas && _sdProto.canvas.view.moving());
     }
 
+    // How many pictures may live at the view's zoom: fewer when each is
+    // large, none below 15 % (PGProtoHotspots.picAlive()), at most
+    // SD_PROTO_PIC.alive.
+    function _sdProtoPicMax() {
+        var ui = _sdProto.ui;
+        var view = ui && ui.viewport ? { w: ui.viewport.clientWidth, h: ui.viewport.clientHeight } : null;
+        return window.PGProtoHotspots.picAlive(_sdProto.view ? _sdProto.view.k : 1, view, SD_PROTO_PIC.alive, SD_PROTO_PIC.margin);
+    }
+
     // Starts the waiting pictures still near the view, up to the cap of
-    // those loading at once; none while the view moves.
+    // those loading at once; none while the view moves, none far away.
     function _sdProtoPicPump() {
         var P = _sdProto.pics;
-        if (_sdProtoMoving()) return;
+        if (_sdProtoMoving() || !_sdProtoPicMax()) return;
         while (P.loading < SD_PROTO_PIC.loading && P.wait.length) {
             var id = P.wait.shift();
             var box = P.boxes[id];
@@ -90697,18 +90878,20 @@ const StyleDesigner = (function () {
         }, 150);
     }
 
-    // Past the cap of pictures alive, the ones farthest from the view's
-    // centre go back to their sketch.
+    // Past the cap of pictures alive at the view's zoom (_sdProtoPicMax()),
+    // the ones farthest from the view's centre go back to their sketch; the
+    // page opened whole stays.
     function _sdProtoPicCap() {
         var P = _sdProto.pics;
         var ids = Object.keys(P.live).filter(function (id) { return P.live[id].frame && P.live[id].job.done; });
-        if (ids.length <= SD_PROTO_PIC.alive || !_sdProto.ui) return;
+        var max = _sdProtoPicMax();
+        if (ids.length <= max || !_sdProto.ui) return;
         var vr = _sdProto.ui.viewport.getBoundingClientRect();
         var order = window.PGProtoHotspots.picOrder(ids.map(function (id) {
             var r = P.live[id].box.getBoundingClientRect();
             return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
         }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height });
-        order.slice(SD_PROTO_PIC.alive).forEach(function (id) {
+        order.slice(max).forEach(function (id) {
             if (id === P.full) return;
             var pic = P.live[id];
             if (pic.frame && pic.frame.parentNode) pic.frame.parentNode.removeChild(pic.frame);
@@ -90721,7 +90904,7 @@ const StyleDesigner = (function () {
             delete P.rects[id];
         });
         // Their arrows leave from the middle again.
-        _sdProto.canvas.reroute(order.slice(SD_PROTO_PIC.alive));
+        _sdProto.canvas.reroute(order.slice(max));
     }
 
     // The tab a frame's links are edited on: a page's own, a shared
@@ -96994,6 +97177,19 @@ const StyleDesigner = (function () {
         try { pgUI.dialog.show(el); } catch (e) {}
     }
 
+    // The Select Page window's pages that hold the typed search in their
+    // name or title. Both are folded alike: the capital İ lowered alone
+    // (JavaScript lowers it to i and a combining dot) and the dotless ı
+    // read as i, so "ile" finds "İletişim"; the spaces around the search
+    // are not part of it.
+    function _pgTabsPickRows(pages, query) {
+        var fold = function (s) { return String(s == null ? '' : s).replace(/[\u0130I\u0131]/g, 'i').toLowerCase(); };
+        var q = fold(String(query == null ? '' : query).trim());
+        return (pages || []).filter(function (sp) {
+            return !q || fold(sp.page_name).indexOf(q) !== -1 || fold(sp.page_title).indexOf(q) !== -1;
+        });
+    }
+
     function _pgTabsOpenPicker() {
         var modalEl = document.getElementById('sdPickPageModal');
         var list    = document.getElementById('sd-pick-page-list');
@@ -97009,10 +97205,7 @@ const StyleDesigner = (function () {
             // Pages already open in a tab (picked earlier, not yet saved) are hidden.
             pages = pages.filter(function (sp) { return !_pgPageByKey('p' + sp.page_id); });
             var draw = function (q) {
-                q = (q || '').toLowerCase();
-                var rows = pages.filter(function (sp) {
-                    return !q || sp.page_name.toLowerCase().indexOf(q) !== -1 || (sp.page_title || '').toLowerCase().indexOf(q) !== -1;
-                });
+                var rows = _pgTabsPickRows(pages, q);
                 if (!rows.length) {
                     list.innerHTML = '<div class="list-group-item bg-transparent fg-secondary small">' + esc(_sdT('There is no other Page Design Studio page to add.')) + '</div>';
                     return;
@@ -107254,8 +107447,14 @@ const StyleDesigner = (function () {
             // builds it and put before its sibling, else last in its
             // parent, else last on the page, inside the Apply's undo step.
             // Answers how many could not be built.
-            place: function (list) {
-                var jobs = (list || []).map(function (it) {
+            // Values moved to variables are written here too, but for those
+            // whose checkbox `skip` names.
+            place: function (list, skip) {
+                // A list bound to a collection becomes a list widget.
+                var bound = _swBindAll(list || []);
+                var isVars = function (it) { return it && it.kind === 'variables'; };
+                var moved = _sdVarsMoveAll(bound.rest.filter(isVars), skip);
+                var jobs = bound.rest.filter(function (it) { return !isVars(it); }).map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
                         : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
@@ -107277,8 +107476,10 @@ const StyleDesigner = (function () {
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
                     });
-                    render();
-                    return missed;
+                    return Promise.all([bound.done, moved]).then(function (not) {
+                        render();
+                        return missed + not[0] + not[1];
+                    });
                 });
             },
             // The open page's details and the design's, as its settings hold

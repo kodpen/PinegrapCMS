@@ -18,7 +18,7 @@ module: assistant_panel
 
 ## What does the talk show?
 - Head: the way back on a phone, the picture (30px) and name over a lock and "Only you see this", "…" with New conversation (`ws_talk_new`, disabled until the talk has a row). No members, Channel info, call, pin, search or discussion.
-- Body: `pgAssistantTalk.mount(holder, data, {id: 'ws_assistant', place: 'workspace'})` with the answer of `assistant_talk_open` (its new `channel_id`), as wide as a channel's message box (52rem). No about line: no screen is behind the question. Lines sent carry the place "Workspace" (`assistant_talk_send` takes `place = workspace`, else the panel).
+- Body: `pgAssistantTalk.mount(holder, data, {id: 'ws_assistant', place: 'workspace', onPick})`, `onPick` (`ui/assistant-writing-box.md`) with the answer of `assistant_talk_open` (its new `channel_id`), as wide as a channel's message box (52rem). No about line: no screen is behind the question. Lines sent carry the place "Workspace" (`assistant_talk_send` takes `place = workspace`, else the panel).
 - The screen's composer, commands list and mention list are not drawn. A holder taken off the page stops polling (`holder.isConnected` in `read()`).
 - Folded rows, the Context row and the ring come with the panel's steps, through the same module.
 

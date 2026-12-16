@@ -62,17 +62,21 @@ function test_reseal_iv_round_trip()
 	pg_assert_false(pg_ssl_keys_open($parts[0], $parts[1], 'old-key') === 'token-1');
 }
 
-// An IV kept in its own column comes back in its own field.
+// An older value whose IV is kept in its own column is sealed again whole in
+// the authenticated form, and the IV column is left empty.
 function test_reseal_iv_own_column_round_trip()
 {
 	$entry = array('area' => 't', 'kind' => 'iv', 'iv_column' => 'secret_iv');
-	list($cipher, $iv) = encrypt_string_with_iv('client-secret', 'old-key');
+	$iv = random_bytes(16);
+	$cipher = base64_encode(openssl_encrypt('client-secret', 'aes-256-cbc', hash('sha256', 'old-key', true), OPENSSL_RAW_DATA, $iv));
 
-	$result = pg_reseal_value($entry, $cipher, $iv, 'old-key', 'new-key');
+	$result = pg_reseal_value($entry, $cipher, base64_encode($iv), 'old-key', 'new-key');
 
 	pg_assert_same('done', $result['status']);
-	pg_assert_true(strpos($result['value'], ':') === false);
+	pg_assert_same(0, strpos($result['value'], 'pgenc2:'));
+	pg_assert_same('', $result['iv']);
 	pg_assert_same('client-secret', decode_ssl_keys($result['value'], $result['iv'], 'new-key'));
+	pg_assert_same('skipped', pg_reseal_value($entry, $result['value'], '', 'old-key', 'new-key')['status'], 'a second run leaves it');
 }
 
 // A JSON entry treats a value that does not decode as not sealed with the old

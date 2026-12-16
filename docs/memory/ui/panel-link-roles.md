@@ -1,6 +1,6 @@
 ---
 name: panel-link-roles
-description: Links turned into buttons (report Edit, Add Filter, Unlock Sign-in), real Create an User link, Optimize/Shipment Tracking/Print names, edit-file previews and Download names
+description: Links turned into buttons (report Edit, Add Filter, Unlock Sign-in), real Create an User link, Optimize/Shipment Tracking/Print names
 ---
 
 ## Which links became buttons, and why?
@@ -14,8 +14,7 @@ description: Links turned into buttons (report Edit, Add Filter, Unlock Sign-in)
 - The order view's packing slip and print-order buttons carry `aria-label` Print Packing Slip / Print Order (both read "Print" before); they are now closed with `</button>`.
 
 ## What about the edit-file screens?
-- The thumbnail link of `edit_design_file.php` repeats Open in New Tab: `tabindex="-1" aria-hidden="true"`, image `alt=""` (as in `order-view-picker-links.md`).
-- Download uses `download="<file name>"`; it was `download="image"`, so a PDF, CSS or font was saved as "image" (the lists were fixed in #2875).
+- Edit Design File's thumbnail and Download links went with the screen (`edit-design-file-retired.md`); the lists' Download uses `download="<file name>"` (#2875), not `download="image"`.
 
 ## What was not checked?
 - Nothing was rendered in a browser. Test: `tests/panel_link_roles_test.php`.

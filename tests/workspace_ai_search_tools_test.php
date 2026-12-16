@@ -183,6 +183,22 @@ function test_workspace_ai_search_tools_assignee()
 	pg_assert_same(0, ws_search_ai_assignee_id('', 7, $people));
 }
 
+// A name in Turkish capitals is found however the model writes its case:
+// mb_strtolower() alone turns İ into i and a combining dot, and I into i.
+function test_workspace_ai_search_tools_assignee_turkish_capitals()
+{
+	$people = array(
+		array('id' => 4, 'name' => 'İlker Şahin', 'username' => 'ilker'),
+		array('id' => 6, 'name' => 'IŞIL Aydın', 'username' => 'isil'),
+	);
+
+	pg_assert_same(4, ws_search_ai_assignee_id('ilker şahin', 7, $people), 'İ written small');
+	pg_assert_same(4, ws_search_ai_assignee_id('Şahin', 7, $people));
+	pg_assert_same(4, ws_search_ai_assignee_id('İLKER', 7, $people), 'İ written in capitals');
+	pg_assert_same(6, ws_search_ai_assignee_id('Işıl', 7, $people), 'I written small as ı');
+	pg_assert_same(6, ws_search_ai_assignee_id('ışıl aydın', 7, $people));
+}
+
 // The tasks' query: status, due range and assignee.
 function test_workspace_ai_search_tools_task_sql()
 {

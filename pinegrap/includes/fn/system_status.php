@@ -2107,9 +2107,9 @@ function get_system_status_checks()
     //   puzzle    → PHP extensions        sliders  → php.ini directives
     //   patch     → CA certificate bundle  bell     → operations alerts
     //   cone      → maintenance mode       rss      → product feeds
-    //   bug       → PHP security fixes
+    //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
-    //   credit-card → payment mode
+    //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2128,6 +2128,8 @@ function get_system_status_checks()
         'SSL Status'               => 'SSL',
         'CA Certificate Bundle'    => 'CA bundle',
         'CA Store'                 => 'CA store',
+        'Certificate Chain'        => 'Chain',
+        'Post-Quantum Key Exchange' => 'Key exchange',
         'Password Hint'            => 'Password hint',
         'Strong Password'          => 'Strong password',
         'CAPTCHA Protection'       => 'CAPTCHA',
@@ -2365,6 +2367,88 @@ function get_system_status_checks()
             'SSL is not active. Your connection may not be secure.'
         );
         $score -= $weights['ssl'];
+    }
+
+    // 🔗 Certificate chain -- the keys of the certificate authorities the
+    // site's certificate chains to, as the Certificate alert read them once a
+    // day (pg_ops_alerts_check_certificate()); nothing is read here. Not
+    // scored: a chain that works today is no hole in the site, and the
+    // provider, not the operator, changes it. No tile before the first
+    // reading.
+    $chain_state = function_exists('pg_ops_alert_state') ? pg_ops_alert_state() : null;
+    $chain = (is_array($chain_state) && isset($chain_state['cert']['chain']['verdict']) && is_array($chain_state['cert']['chain']))
+        ? $chain_state['cert']['chain']
+        : array();
+
+    if ($chain) {
+
+        // The site's own key on P-256 is a quiet line of the detail: no
+        // warning for it, and a reader who asks finds it.
+        $chain_detail = array();
+
+        if (!empty($chain['leaf_p256'])) {
+            $chain_detail[] = array(
+                'label' => lang('The site\'s own key is on P-256; nothing is needed for it.'),
+                'state' => 'info',
+            );
+        }
+
+        if ($chain['verdict'] === 'ca_p256') {
+            $output .= $makeIcon(
+                'bi-link-45deg',
+                'fg-warning',
+                'Certificate Chain',
+                array(
+                    'string' => 'A certificate authority in this site\'s chain uses a P-256 key ({var:1}). Ask the certificate\'s provider for a chain whose certificate authorities use P-384 or RSA keys of 3072 bits or more.',
+                    'vars'   => array(implode(', ', isset($chain['authorities']) ? (array) $chain['authorities'] : array())),
+                ),
+                lang('P-256 authority'),
+                '',
+                $chain_detail
+            );
+        } elseif ($chain['verdict'] === 'root_unread') {
+            $output .= $makeIcon(
+                'bi-link-45deg',
+                'fg-secondary',
+                'Certificate Chain',
+                'No certificate authority the server sends uses a P-256 key. The root certificate was not read: the server does not send it and the CA store outbound HTTPS uses is not a file this software can read, or does not hold it.',
+                lang('Root not read'),
+                '',
+                $chain_detail
+            );
+        } else {
+            $output .= $makeIcon(
+                'bi-link-45deg',
+                'fg-success',
+                'Certificate Chain',
+                'No certificate authority in this site\'s chain uses a P-256 key.',
+                '',
+                '',
+                $chain_detail
+            );
+        }
+    }
+
+    // ↔ Post-quantum key exchange -- whether the site's own HTTPS took the
+    // hybrid X25519MLKEM768 group offered alone, as the Certificate alert
+    // read it once a day (pg_ops_pq_key_exchange_read()); nothing is read
+    // here. Not scored, and never a warning: the web server or the service
+    // in front of it chooses the key exchange. No tile before the first
+    // reading.
+    $pq_reading = (is_array($chain_state) && isset($chain_state['cert']['pq']['outcome']) && is_array($chain_state['cert']['pq']))
+        ? $chain_state['cert']['pq']
+        : array();
+
+    if ($pq_reading) {
+        $pq_line = pg_ops_pq_key_exchange_line($pq_reading);
+
+        $output .= $makeIcon(
+            'bi-arrow-left-right',
+            $pq_line['color'],
+            'Post-Quantum Key Exchange',
+            $pq_line['content'],
+            ($pq_line['value'] !== '') ? lang($pq_line['value']) : ''
+        );
     }
 
     // 🔌 CA store — a plug, because what fails is every connection out. The

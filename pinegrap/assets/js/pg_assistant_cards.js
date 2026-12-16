@@ -12,12 +12,29 @@
  * - card(): a change the answer proposes (the answer's line.cards, built by
  *   ws_talk_change_card()): its title with the record kind's icon, at most six rows
  *   and "2 more", then a foot of "Apply" (filled), "Compare" (quiet) and
- *   "Dismiss" (ghost, at the right). The buttons call the api.php action
+ *   "Dismiss" (ghost, at the right). A design proposal's card (built by
+ *   pg_design_ai_talk_card(), its rows plain lines) has "Open in the
+ *   Studio" (quiet) in place of "Compare", and "Take back" for "Undo".
+ *   The buttons call the api.php action
  *   assistant_talk_decide, which decides it through the Workspace card's own
  *   actions; a decided card shows one quiet line, "Applied · 15:24" with
  *   "Undo" where the change can be undone, or "Dismissed", and its buttons
  *   are gone from the tab order. "Compare" shows the before and after in a
  *   dialog.
+ * - leave(): above the first proposal of a job of several steps, the card
+ *   that asks "May the assistant apply this job's steps without asking?"
+ *   with "For this job" (filled), "This time" (quiet) and "No" (ghost);
+ *   once given, one quiet line "Leave given for this job · Take it back".
+ *   A card the leave does not reach (it cannot be undone, or it sends
+ *   something out of the site) says so above its buttons.
+ * - goOn(): "Go on" under an answer that says more steps follow; its line
+ *   carries on the same job.
+ * - bulk row: under the last card of an answer with two or more cards
+ *   still waiting with a button (the answer's line.bulk, ws_talk_bulk()),
+ *   "Apply all (9)" (filled, asked first) and "Dismiss all" (ghost, at
+ *   the right): one request for the answer; then each card is drawn as it
+ *   stands after and one sentence says how it went. A card decided in the
+ *   Workspace is neither counted nor touched.
  * - links(): the records and reports the answer names, as small quiet
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
@@ -193,7 +210,9 @@
 
         data.rows.forEach(function (row) {
             var line = el("div", "pg-assistant-card-row");
-            line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
+            if (row.label) {
+                line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
+            }
             if (row.from && row.to) {
                 line.appendChild(el("s", "pg-text-meta", row.from));
                 line.appendChild(document.createTextNode(" → "));
@@ -212,13 +231,28 @@
         if (data.more) {
             node.appendChild(el("div", "pg-text-meta pg-assistant-card-row", count(words, "more_one", "more", data.more)));
         }
+        // A quiet line under the rows: a settings change says the whole
+        // site changes.
+        if (data.note) {
+            node.appendChild(el("p", "pg-text-meta pg-assistant-card-row", data.note));
+        }
         if (data.warning && data.status === "pending") {
             node.appendChild(el("p", "pg-text-meta pg-assistant-card-warning", data.warning));
+        }
+        // A leave stands for the job, and this one is asked all the same.
+        if (data.asks && data.status === "pending") {
+            node.appendChild(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));
         }
 
         var trouble = el("p", "pg-text-meta pg-assistant-card-error");
         trouble.setAttribute("role", "alert");
         trouble.hidden = true;
+
+        // What "Apply all" could not do to this card, which still waits.
+        if (data.trouble && data.status === "pending") {
+            trouble.textContent = data.trouble;
+            trouble.hidden = false;
+        }
 
         function act(decision, buttons) {
             buttons.forEach(function (one) {
@@ -247,12 +281,18 @@
             var foot = el("div", "pg-assistant-card-foot");
             var apply = data.can_apply ? button("pg-button-fill", words.apply) : null;
             var look = (data.compare && data.compare.length) ? button("pg-button-quiet", words.compare) : null;
+            var studio = null;
+            if (data.open_url) {
+                // The Studio on the proposal: the server's address only.
+                studio = el("a", "pg-button pg-button-sm pg-button-quiet", data.open);
+                studio.href = data.open_url;
+            }
             var dismiss = data.can_dismiss ? button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss) : null;
             var deciding = [apply, dismiss].filter(Boolean);
 
             // One order: the filled one first, the quiet one, the ghost at
             // the right.
-            [apply, look, dismiss].forEach(function (one) {
+            [apply, look, studio, dismiss].forEach(function (one) {
                 if (one) {
                     foot.appendChild(one);
                 }
@@ -281,11 +321,12 @@
                 node.appendChild(foot);
             }
         } else if (data.line) {
-            var done = el("p", "pg-text-meta pg-assistant-card-done");
-            done.appendChild(icon((data.status === "applied") ? "bi-check2" : ((data.status === "failed") ? "bi-exclamation-triangle" : "bi-dash-circle")));
+            var troubleLine = (data.status === "failed") || (data.status === "stale");
+            var done = el("p", "pg-text-meta pg-assistant-card-done" + (troubleLine ? " is-trouble" : ""));
+            done.appendChild(icon((data.status === "applied") ? "bi-check2" : (troubleLine ? "bi-exclamation-triangle" : "bi-dash-circle")));
             done.appendChild(el("span", "", data.line));
             if (data.can_undo) {
-                var undo = el("button", "pg-assistant-card-undo", words.undo);
+                var undo = el("button", "pg-assistant-card-undo", data.undo || words.undo);
                 undo.type = "button";
                 undo.addEventListener("click", function () {
                     act("undo", [undo]);
@@ -299,6 +340,102 @@
         node.appendChild(trouble);
 
         return node;
+    }
+
+    // The leave card of a job: ask, given or taken back (the server's
+    // state). choose(choice) answers once the talk is drawn again, or
+    // rejects with the server's sentence.
+    function leave(data, words, choose) {
+        if (!data || !data.state) {
+            return null;
+        }
+
+        var trouble = el("p", "pg-text-meta pg-assistant-card-error");
+        trouble.setAttribute("role", "alert");
+        trouble.hidden = true;
+
+        function act(choice, buttons) {
+            buttons.forEach(function (one) {
+                one.disabled = true;
+            });
+            trouble.hidden = true;
+            choose(data.request, choice).then(null, function (message) {
+                buttons.forEach(function (one) {
+                    one.disabled = false;
+                });
+                trouble.textContent = message || words.failed;
+                trouble.hidden = false;
+            });
+        }
+
+        if (data.state === "given" || data.state === "back") {
+            var line = el("p", "pg-text-meta pg-assistant-leave-line");
+            line.appendChild(icon((data.state === "given") ? "bi-shield-check" : "bi-shield"));
+            line.appendChild(el("span", "", (data.state === "given") ? words.leave_given : words.leave_taken));
+            if (data.state === "given") {
+                var back = el("button", "pg-assistant-card-undo", words.leave_back);
+                back.type = "button";
+                back.addEventListener("click", function () {
+                    act("back", [back]);
+                });
+                line.appendChild(document.createTextNode(" · "));
+                line.appendChild(back);
+            }
+            var wrap = el("div", "pg-assistant-leave");
+            wrap.appendChild(line);
+            wrap.appendChild(trouble);
+
+            return wrap;
+        }
+
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-leave");
+        var title = el("div", "pg-assistant-card-title");
+        title.appendChild(icon("bi-shield-check"));
+        title.appendChild(el("span", "", words.leave_ask));
+        node.appendChild(title);
+        node.appendChild(el("p", "pg-text-meta", words.leave_line));
+
+        var foot = el("div", "pg-assistant-card-foot");
+        var job = button("pg-button-fill", words.leave_job);
+        var once = data.once ? button("pg-button-quiet", words.leave_once) : null;
+        var no = button("pg-button-ghost pg-assistant-card-dismiss", words.leave_no);
+        var all = [job, once, no].filter(Boolean);
+
+        all.forEach(function (one) {
+            foot.appendChild(one);
+        });
+        job.addEventListener("click", function () {
+            act("job", all);
+        });
+        if (once) {
+            once.addEventListener("click", function () {
+                act("once", all);
+            });
+        }
+        no.addEventListener("click", function () {
+            act("no", all);
+        });
+        node.appendChild(foot);
+        node.appendChild(trouble);
+
+        return node;
+    }
+
+    // "Go on" under an answer that says more steps follow.
+    function goOn(item, words, go) {
+        if (!item.go_on || !go) {
+            return null;
+        }
+
+        var row = el("div", "pg-assistant-links");
+        var next = button("pg-button-quiet", words.go_on, "bi-arrow-return-right");
+        next.addEventListener("click", function () {
+            next.disabled = true;
+            go(item.go_on);
+        });
+        row.appendChild(next);
+
+        return row;
     }
 
     // The link buttons under an answer: the server's addresses only.
@@ -320,18 +457,152 @@
         return row;
     }
 
-    // What stands under an answer: its folded work list, its cards, its
-    // link buttons.
-    function under(item, words, decide) {
+    // The question before "Apply all": the look's confirm where the
+    // panel has it.
+    function askApply(words, n) {
+        var question = String(words.apply_ask || "").replace("{n}", n);
+
+        if (window.pgConfirm) {
+            return window.pgConfirm({
+                title: question,
+                message: "",
+                confirmText: words.apply,
+                cancelText: words.cancel,
+                variant: "primary",
+                look: "a"
+            });
+        }
+
+        return Promise.resolve(window.confirm(question));
+    }
+
+    // An answer's cards and, under the last, "Apply all (9)" and "Dismiss
+    // all" while two or more wait. decideAll(answer id, decision) answers
+    // with the cards as they stand after, the row and the sentence.
+    function cardList(item, words, decide, decideAll) {
+        var box = el("div", "pg-assistant-cards");
+        var list = el("div", "pg-assistant-cards-list");
+        var foot = el("div", "pg-assistant-card-foot pg-assistant-bulk");
+        var said = el("p", "pg-text-meta pg-assistant-bulk-said");
+        var trouble = el("p", "pg-text-meta pg-assistant-card-error");
+
+        said.setAttribute("role", "status");
+        said.hidden = true;
+        trouble.setAttribute("role", "alert");
+        trouble.hidden = true;
+
+        // A single card's decision redraws the row from the line's bulk,
+        // which the decision keeps up.
+        function decideOne(id, decision) {
+            return decide(id, decision).then(function (after) {
+                said.hidden = true;
+                drawRow(item.bulk);
+
+                return after;
+            });
+        }
+
+        function drawCards(cards) {
+            list.textContent = "";
+            cards.forEach(function (one) {
+                list.appendChild(card(one, words, decideOne));
+            });
+        }
+
+        function busy(on) {
+            box.querySelectorAll("button").forEach(function (one) {
+                one.disabled = on;
+            });
+        }
+
+        function run(decision) {
+            busy(true);
+            trouble.hidden = true;
+            said.hidden = true;
+
+            decideAll(item.id, decision).then(function (data) {
+                drawCards(data.cards || []);
+                drawRow(data.bulk || null);
+                said.textContent = data.sentence || "";
+                said.hidden = !data.sentence;
+                var focus = list.querySelector("button") || said;
+                if (focus === said) {
+                    said.tabIndex = -1;
+                }
+                focus.focus();
+            }, function (message) {
+                busy(false);
+                trouble.textContent = message || words.failed;
+                trouble.hidden = false;
+            });
+        }
+
+        function drawRow(bulk) {
+            foot.textContent = "";
+            foot.hidden = !bulk;
+
+            if (!bulk) {
+                return;
+            }
+
+            // The filled one first, the ghost at the right, as a card's.
+            if (bulk.apply > 0) {
+                var apply = button("pg-button-fill", String(words.apply_all || "").replace("{n}", bulk.apply));
+                apply.addEventListener("click", function () {
+                    askApply(words, bulk.apply).then(function (yes) {
+                        if (yes) {
+                            run("apply");
+                        }
+                    });
+                });
+                foot.appendChild(apply);
+            }
+            if (bulk.dismiss > 0) {
+                var dismiss = button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss_all);
+                dismiss.addEventListener("click", function () {
+                    run("dismiss");
+                });
+                foot.appendChild(dismiss);
+            }
+        }
+
+        drawCards(item.cards || []);
+        drawRow(decideAll ? (item.bulk || null) : null);
+        box.appendChild(list);
+        box.appendChild(foot);
+        box.appendChild(trouble);
+        box.appendChild(said);
+
+        return box;
+    }
+
+    // What stands under an answer: its folded work list, the job's leave
+    // card above its first proposal, its cards with their "Apply all" row,
+    // "Go on", its link buttons. job: {leave: choose(request, choice),
+    // goOn: go(request)}.
+    function under(item, words, decide, decideAll, job) {
         var out = document.createDocumentFragment();
         var work = steps(item.steps, words, true);
 
+        job = job || {};
         if (work) {
             out.appendChild(work);
         }
-        (item.cards || []).forEach(function (one) {
-            out.appendChild(card(one, words, decide));
-        });
+
+        var asking = job.leave ? leave(item.leave, words, job.leave) : null;
+
+        if (asking) {
+            out.appendChild(asking);
+        }
+        if (item.cards && item.cards.length) {
+            out.appendChild(cardList(item, words, decide, decideAll));
+        }
+
+        var next = goOn(item, words, job.goOn);
+
+        if (next) {
+            out.appendChild(next);
+        }
 
         var row = links(item.links);
 
@@ -482,5 +753,5 @@
         return wrap;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, links: links, under: under, picker: picker};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, links: links, under: under, picker: picker};
 })();

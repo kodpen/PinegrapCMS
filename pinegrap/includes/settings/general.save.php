@@ -19,6 +19,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
+// The fields a Workspace proposal may change too: their values pass the
+// same rule here (pg_settings_field_value()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
+
 
     
     // The host and its port alone: the scheme is kept in url_scheme, and a
@@ -111,13 +115,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Only what the cards on this screen edit.
     db("UPDATE config
         SET
-            organization_name = '" . escape(post_value('organization_name')) . "',
-            organization_address_1 = '" . escape(post_value('organization_address_1')) . "',
-            organization_address_2 = '" . escape(post_value('organization_address_2')) . "',
-            organization_city = '" . escape(post_value('organization_city')) . "',
-            organization_state = '" . escape(post_value('organization_state')) . "',
-            organization_zip_code = '" . escape(post_value('organization_zip_code')) . "',
-            organization_country = '" . escape(post_value('organization_country')) . "',
+            organization_name = '" . escape(pg_settings_field_value('organization_name', post_value('organization_name'))) . "',
+            organization_address_1 = '" . escape(pg_settings_field_value('organization_address_1', post_value('organization_address_1'))) . "',
+            organization_address_2 = '" . escape(pg_settings_field_value('organization_address_2', post_value('organization_address_2'))) . "',
+            organization_city = '" . escape(pg_settings_field_value('organization_city', post_value('organization_city'))) . "',
+            organization_state = '" . escape(pg_settings_field_value('organization_state', post_value('organization_state'))) . "',
+            organization_zip_code = '" . escape(pg_settings_field_value('organization_zip_code', post_value('organization_zip_code'))) . "',
+            organization_country = '" . escape(pg_settings_field_value('organization_country', post_value('organization_country'))) . "',
             " . $sql_organization_logo . "
             erp_seller_vkn = '" . escape($erp_seller_vkn_value) . "',
             erp_seller_tax_office = '" . escape(trim(post_value('erp_seller_tax_office'))) . "',
@@ -128,8 +132,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             subscription_key = '" . escape($subscription_key) . "',
             $sql_software_language 
             timezone = '" . escape(post_value('timezone')) . "',
-            date_format = '" . escape(post_value('date_format')) . "',
-            time_format = '" . escape(post_value('time_format')) . "',
+            date_format = '" . escape(pg_settings_field_value('date_format', post_value('date_format'))) . "',
+            time_format = '" . escape(pg_settings_field_value('time_format', post_value('time_format'))) . "',
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 

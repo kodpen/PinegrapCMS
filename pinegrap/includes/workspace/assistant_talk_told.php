@@ -904,7 +904,8 @@ function ws_talk_context($talk, $viewer, $screen = 0)
 {
     $assistant = (string) ($talk['assistant'] ?? '');
     $limit = ws_talk_limit_of($talk)['limit'];
-    $told = ws_talk_told_text(ws_talk_told_turns($viewer, $talk), $limit, (int) ($talk['assistant_compact_after'] ?? 0));
+    $turns = ws_talk_told_turns($viewer, $talk);
+    $told = ws_talk_told_text($turns, $limit, (int) ($talk['assistant_compact_after'] ?? 0));
     $tools = 0;
 
     // Pinegrap AI's tool definitions go with every call; Claude's are its own.
@@ -914,8 +915,54 @@ function ws_talk_context($talk, $viewer, $screen = 0)
 
     $view = ws_talk_context_view(array('conversation' => $told['tokens'], 'screen' => $screen, 'tools' => $tools), $limit, $told['shortened']);
     $view['usage'] = (($assistant === 'ai') && function_exists('pg_design_ai_usage')) ? pg_design_ai_usage() : null;
+    $view['cache'] = ws_talk_cache_read($talk, $turns);
 
     return $view;
+}
+
+/**
+ * What the provider read from its prompt cache for the answers of the
+ * turns told: the requests of the conversation's questions, found by their
+ * messages (idx_message). Null before the column's schema step, for Claude
+ * (its runs count no tokens here) and before any answer counted tokens.
+ *
+ * @param array   $talk
+ * @param array[] $turns ws_talk_told_turns()
+ * @return array|null ws_talk_cache_view()
+ */
+function ws_talk_cache_read($talk, $turns)
+{
+    $ids = array_values(array_filter(array_map('intval', array_column((array) $turns, 'id'))));
+
+    if (empty($ids) || ((string) ($talk['assistant'] ?? '') === 'claude') || !function_exists('ws_ai_tokens_cached_ready') || !ws_ai_tokens_cached_ready()) {
+        return null;
+    }
+
+    $row = db_item("SELECT SUM(tokens_in) AS sent, SUM(tokens_cached) AS cached FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id IN (" . implode(',', $ids) . ")");
+
+    return ws_talk_cache_view((int) ($row['sent'] ?? 0), (int) ($row['cached'] ?? 0));
+}
+
+/**
+ * The cache figure of the Context row: the tokens read from the provider's
+ * cache and their share of the input sent, in whole percents. Pure.
+ *
+ * @param int $sent   input tokens of the answers, the cached part included
+ * @param int $cached of them, read from the cache
+ * @return array|null tokens, percent; null when nothing was sent
+ */
+function ws_talk_cache_view($sent, $cached)
+{
+    $sent = max(0, (int) $sent);
+
+    if ($sent === 0) {
+        return null;
+    }
+
+    $cached = min($sent, max(0, (int) $cached));
+
+    return array('tokens' => $cached, 'percent' => (int) floor($cached * 100 / $sent));
 }
 
 /**

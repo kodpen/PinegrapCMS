@@ -126,3 +126,25 @@ function test_dashboard_v2_ops_card_is_built_on_widget_9s_queries()
 		pg_assert_contains($call, $card);
 	}
 }
+
+// A market's order keeps what it owes back in the currency it was charged in:
+// the row names that currency (pg_order_money()), never the base symbol.
+function test_dashboard_v2_ops_refund_rows_name_the_order_currency()
+{
+	$now = mktime(12, 0, 0, 3, 10, 2026);
+	$rows = pg_dashboard_v2_ops_refund_rows(array(
+		array('id' => 11, 'order_number' => '1050', 'name' => 'Jan B.', 'owed' => 5000, 'owed_text' => '€50.00', 'cancelled_at' => $now - 600),
+		array('id' => 12, 'order_number' => '1051', 'name' => 'Ece T.', 'owed' => 5000, 'cancelled_at' => $now - 600),
+	), $now);
+
+	pg_assert_contains('€50.00', $rows[0]['note'], 'the amount in the order\'s currency');
+	pg_assert_true(strpos($rows[0]['note'], pg_dashboard_v2_money(5000)) === false, 'not written as a base amount');
+	pg_assert_contains(pg_dashboard_v2_money(5000), $rows[1]['note'], 'without a text, in base as before');
+
+	// Both lanes read the order's currency with its row.
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
+	pg_assert_contains("(pg_order_charged_ready() ? 'orders.charged_currency,' : '')", $widget, 'the list reads the currency');
+	pg_assert_contains('h(pg_order_money($row, pg_order_cancel_refund_owed($row)[\'total\']))', $widget, 'the widget row');
+	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ops.php');
+	pg_assert_contains('\'owed_text\'    => pg_order_money($order, $owed),', $card, 'the card row');
+}

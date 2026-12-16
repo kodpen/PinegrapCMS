@@ -166,23 +166,32 @@
         return null;
     }
 
-    // The shape a clip-path value is.
+    // The shape a clip-path value is. A circle, ellipse or inset whose
+    // numbers a row cannot hold (a fraction, or past the row's range) is
+    // the designer's own, kept as written: read as a row's shape, the next
+    // change in another row would write the rounded or clamped number.
     function clipParse(v) {
         var s = flat(String(v || '').replace(IMP_RE, ''));
         if (!s) return null;
         if (s === 'none') return { kind: 'none' };
         var at = function (x) { return PLACES.indexOf(x); };
-        var m;
+        var held = function (raw) {
+            var c = clipClean(raw);
+            for (var k in raw) {
+                if (Object.prototype.hasOwnProperty.call(raw, k) && c[k] !== raw[k]) return null;
+            }
+            return c;
+        };
+        var m, c = null;
         if ((m = /^circle\((\d+\.?\d*)% at (.+)\)$/.exec(s)) && at(m[2]) !== -1) {
-            return clipClean({ kind: 'circle', size: Number(m[1]), at: at(m[2]) });
+            c = held({ kind: 'circle', size: Number(m[1]), at: at(m[2]) });
+        } else if ((m = /^ellipse\((\d+\.?\d*)% (\d+\.?\d*)% at (.+)\)$/.exec(s)) && at(m[3]) !== -1) {
+            c = held({ kind: 'ellipse', w: Number(m[1]), h: Number(m[2]), at: at(m[3]) });
+        } else if ((m = /^inset\((\d+\.?\d*)%(?: round (\d+\.?\d*)px)?\)$/.exec(s))) {
+            c = held({ kind: 'inset', inset: Number(m[1]), corner: m[2] === undefined ? 0 : Number(m[2]) });
         }
-        if ((m = /^ellipse\((\d+\.?\d*)% (\d+\.?\d*)% at (.+)\)$/.exec(s)) && at(m[3]) !== -1) {
-            return clipClean({ kind: 'ellipse', w: Number(m[1]), h: Number(m[2]), at: at(m[3]) });
-        }
-        if ((m = /^inset\((\d+\.?\d*)%(?: round (\d+\.?\d*)px)?\)$/.exec(s))) {
-            return clipClean({ kind: 'inset', inset: Number(m[1]), corner: m[2] === undefined ? 0 : Number(m[2]) });
-        }
-        var c = polyShape(s);
+        if (c) return c;
+        c = polyShape(s);
         return c && flat(clipCss(c)) === s ? c : { kind: 'own', css: String(v).replace(IMP_RE, '').trim() };
     }
 

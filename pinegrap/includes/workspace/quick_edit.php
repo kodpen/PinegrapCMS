@@ -78,6 +78,10 @@ function ws_quick_edit_field_meta($type, $name, $field)
         $limit = array('min' => $field[1][0], 'max' => $field[1][1], 'decimals' => (int) $field[1][2], 'may_be_empty' => !empty($field[1][3]));
     } elseif ($kind === 'lines') {
         $limit = array('max_items' => (int) $field[1][0], 'max_length' => (int) $field[1][1]);
+    } elseif ($kind === 'bool') {
+        // The switch's own words, so the drawer's choice reads as the card.
+        $words = ws_change_bool_words($type, $name);
+        $labels = array('1' => $words[0], '0' => $words[1]);
     } elseif ($kind === 'money') {
         $limit = ((int) $field[1] > 0) ? array('max' => (int) $field[1]) : null;
     } elseif (is_numeric($field[1]) && ((int) $field[1] > 0)) {
@@ -265,6 +269,12 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $fields = array();
 
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
+        // A product's pictures, options and prices by market are lists the
+        // drawer has no input for: the product screen and a change set them.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices'), true)) {
+            continue;
+        }
+
         $meta = ws_quick_edit_field_meta($type, $name, $field);
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';

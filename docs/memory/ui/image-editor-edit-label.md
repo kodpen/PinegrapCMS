@@ -11,7 +11,7 @@ module: image_editor
 
 ## Which places carry it?
 - File Manager (`view_folders.php`): the context menu's entry for a picture and for a video (`L.image_editor`), and the file window's tool button.
-- Edit Design File (text button), All Design Files' row (icon), the dashboard's heavy-images widget (icon), Translations' Pictures group (row button and the picture badges' tooltip).
+- All Design Files' row (icon), the dashboard's heavy-images widget (icon), Translations' Pictures group (row button and the picture badges' tooltip).
 - Page Design Studio (`style_designer.src.js`): the canvas and layers context menus' entries (were "Edit Image"), the image panel's icon button, the image and background picker buttons (icons).
 - Workspace (`workspace.js`, `file_edit_image`): a message file's menu in the channel and in the thread, a note's canvas picture. Someone else's picture reads the same; the canvas's own save button still says "Edit and send".
 - Live site edit mode: `add_edit_button_for_images()` (`includes/fn/content.php`) and the inline editor's button (`frontend.src.js` and its hand-patched `frontend.min.js`, key in `get_page_content.php`).

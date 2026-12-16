@@ -840,6 +840,10 @@ function ws_flow_derived_fill($text, $values)
 {
     $room = WS_FLOW_DERIVED_VALUE_LENGTH;
 
+    if (function_exists('ws_flow_variables_fill')) {
+        $text = ws_flow_variables_fill((string) $text, $values, '');
+    }
+
     $text = (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, &$room) {
         $value = mb_substr(ws_step_value_of($match, $values), 0, max(0, $room));
         $room -= mb_strlen($value);
@@ -929,7 +933,8 @@ function ws_flow_pure_values($graph, $values = array(), $now = null)
             $known = $out + (array) $values;
 
             if ($config['rule'] === 'calculate') {
-                $out[$id] = array('value' => ws_flow_derived_value($config, strtr($config['a'], $words), '', $known, '', array_keys($out)));
+                $formula = function_exists('ws_flow_variables_fill_numbers') ? ws_flow_variables_fill_numbers(strtr($config['a'], $words), $known) : strtr($config['a'], $words);
+                $out[$id] = array('value' => ws_flow_derived_value($config, $formula, '', $known, '', array_keys($out)));
             } else {
                 $a = ws_flow_derived_fill(strtr($config['a'], $words), $known);
                 $b = ws_flow_derived_fill(strtr($config['b'], $words), $known);

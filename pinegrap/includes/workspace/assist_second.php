@@ -636,7 +636,7 @@ function ws_assist_second_start($row, $asker)
         return array('ok' => false, 'error' => $brief['error'], 'state' => null);
     }
 
-    return array('ok' => true, 'error' => '', 'state' => ws_assist_second_state(ws_assist_second_system_prompt($asker), $brief['text'], $brief['records']));
+    return array('ok' => true, 'error' => '', 'state' => ws_assist_second_state(ws_assist_second_system_prompt($asker), $brief['text'] . "\n\n" . ws_ai_moment_line(), $brief['records']));
 }
 
 /**
@@ -680,7 +680,9 @@ function ws_assist_second_state($system, $brief, $records)
  */
 function ws_assist_second_system_prompt($asker)
 {
-    $lines = array_merge(ws_ai_briefing_head($asker, 'ai'), array(
+    // No moment: the first message carries it (ws_assist_second_start()),
+    // so the system text is the same for every review of the flow.
+    $lines = array_merge(ws_ai_briefing_head($asker, 'ai', '', false), array(
         '',
         'The job:',
         '- You check the proposals of an automated flow job of this site before a person decides on them. You change nothing and propose nothing; read a record with read_record when a proposal needs checking against it.',

@@ -462,6 +462,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-240.md: What does the site do when the SMTP port it was given does not answer? (owner, 2026-12-15, said to the architect)
 - decisions-made-product-240.md: Which way does a mail leave that is neither system nor campaign? (owner, 2026-12-15, said to the architect)
 - decisions-made-product-241.md: What is the Dashboard called in Turkish? (owner, 2026-12-15, agent channel poll 2540)
+- decisions-made-product-242.md: Are a flow's e-mails counted as opened and clicked? (owner, 2026-12-16, agent channel poll 2684)
+- decisions-made-product-243.md: Is the software made ready for post-quantum cryptography? (owner, 2026-12-16, agent channel message 2707)
+- decisions-made-product-244.md: May a site without OpenSSL update? (owner, 2026-12-16, agent channel poll 2720)
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
@@ -1689,6 +1692,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/office-pptx-present.md: The .pptx preview's Present (slides full screen, keys, Esc) and Edit in Artifact Canvas (the File Manager opens the file in the canvas through design_file), DF3
 - platform/office-sheet-format-controls.md: The sheet editor's format bar (OE3b) for the selected cells, its colour swatches, ranges waiting with the typed cells, and how each cell's look and number format is drawn
 - platform/office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, IF, ROUND, + - * / ^, %, TOPLA, EĞER): decisions, the nineteen functions, "a result is a number", which file holds what, adding a function
+- platform/ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits
 - platform/panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913)
 - platform/place-coordinates.md: Coordinates of a collection's places (#10000): fields found by name, "Find from the address" on a record, "Find missing coordinates" on the record list, place_coordinates.php, always Photon
 - platform/place-list-near.md: Near me and the typed-address box of the Map of places block (#10613): position kept in the browser, the POST lookup in places.php, 10 a minute, nothing typed kept
@@ -1716,6 +1720,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format.
 - platform/update-rollback-installer.md: Rolling back to a pre-update archive from the installer when the upgrade after an update failed and every panel screen goes to install/index.php (#12631)
 - platform/vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums
+- platform/vendor-api-release-keys-pq.md: The vendor's new release key pairs kp-2027a and kp-2027b (ECDSA P-384 + SLH-DSA-SHA2-192s), public halves and fingerprints, for plan release-signing-keys steps RK2 and RK5
 - platform/video-frame-facts.md: A video's frame and facts (length, size, codecs) by the host's ffmpeg (#14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg
 - platform/video-frame-upload-warning.md: The codec warning after a File Manager upload of an MP4 or WebM (#14746): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal
 - platform/video-frame.md: What the host's ffmpeg adds to a video (#14731-#14746): its frame and length in Files, the pickers, the canvas and Workspace messages, a poster that follows the language, the codec warning at upload
@@ -1734,6 +1739,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/ai-write-decisions.md: Why "Write with AI" is built the way it is (decided 2026-10-19/20): one endpoint, the models, daily cap, brand voice, the panel, labelling and the marks, translation, alt text on the browser's model
 - ui/ai-writing-hunt.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean
 - ui/area-tab-strip-centred.md: An area's tab strip sits centred in the window on every tab (owner 2026-11-19, poll 153): the shared class .pg-area-tabs, the screens that have it, the strips that are not area strips
+- ui/assistant-panel-cards-all.md: Under an answer in the Assistant, "Apply all (9)" and "Dismiss all" decide its waiting cards in one request; the line a card decision writes is not drawn in the talk
 - ui/assistant-panel.md: The panel's Assistant column #assistant_panel: when it is drawn, docked/over/covering widths, the kept open state, its parts
 - ui/back-arrow-no-copies.md: The way back to a parent or list screen is only the back arrow and the breadcrumb; which back-to-list copies were removed and where the screens now go back
 - ui/bell-actions.md: A bell row's in-place action (BP4): Approve, Try again, Mark as done, offered only when the reader may run it (ws_bell_act()); after success the row is read and the list redrawn
@@ -1787,6 +1793,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dialog-tall-content.md: Every non-full-screen dialog's body scrolls by one CSS rule, pg-dialog-scrolls draws the foot's line, pg-dialog-overflow opts out, no dialog-scrollable (#12602, #12630)
 - ui/document-head-back.md: When the document head draws Back: only where the screen gives no other way back (My Notes under 1024 px, a window's Close on the phone); never beside the shell's back arrow, as on a Data table's page
 - ui/document-head.md: The document head rule: one head for a note, a Data table, the Artifact Canvas, the file window and the view windows; its order, state, main button, ⋯ menu, phone, each window's file
+- ui/edit-design-file-retired.md: Edit Design File (edit_design_file.php) is retired; the Design Files list, widget 7 and the code editors open the file window (view_folders.php?file=N&window=1)
 - ui/edit-file-retired.md: Edit File (edit_file.php) is retired; every link to it opens the File Manager's file window at view_folders.php?file=N&window=1; what moved, what the Cleanup tool deletes, which tests went
 - ui/editor-save-keeps-window.md: Save in the Word, Excel and image editors (file window, a channel's Preview, Artifact Canvas) only saves: the window stays open, the unsaved mark clears, a notice says so (#12607)
 - ui/email-campaign-create-refusals.md: New campaign and Edit Campaign: a refusal stays on the form with what was written (#10086, PR #10096; Edit PR #15301); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109)
@@ -1921,6 +1928,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-mail-sending.md: Site Settings › E-mail › E-mail sending tab (#10404, CX3c #10434, EM1, EM2, EM3, EM6): its folded rows, the save writing config.php then the config row, the test e-mail, old anchors
 - ui/settings-mail.md: Site Settings › E-mail as a whole (plan mail-settings-one, EM1 to EM6): the two tabs, what each holds, the architect's eight answers, the approved drawing, which file holds each part
 - ui/settings-maintenance-scan-clean-up.md: Clean Up in place in Site Settings › Maintenance scan: two doors to one list, read on the click, api.php clean_up_list / clean_up_run, the warning for a path that stays, clean_up.php as a redirect
+- ui/settings-maintenance-scan-problem-rule.md: Maintenance scan, the rule its list keeps: what counts as a problem line (only what a check found wrong, never a tool with nothing wrong), its fields, its fix kind, what is one line
 - ui/settings-maintenance-scan-schedule.md: Maintenance scan schedule: the Schedule row and its save, maintenance_scan_job (took security_scan_job's place), when a run is due, the operations alert maintenance_scan told once, "No scheduled scan"
 - ui/settings-maintenance-scan-ways.md: Maintenance scan Problems line ways out: "Open the setting" in the dialog, "Open Software Update", Backups, Database Engine; the list under a line; visitor records trimmed in place; dashboard links
 - ui/settings-maintenance-tools.md: The maintenance tools as one list read by the old System Status widget, Site Settings' Tools row and the new dashboard card's Fix and Tools link; who may press what, the ids
@@ -2086,6 +2094,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/app-agent-own-application.md: Each application agent needs its own application: the Agents card refuses one another app agent works through, as its key resolves to one agent (#9741)
 - workspace/app-mail-send.md: An application key that sends Workspace e-mail by itself: the stored permission, pg_app_mail_send_verdict(), the gate's answers, the daily count, sent_app_id
 - workspace/approval-agents.md: Agents asked to approve (AE2 #9567, the form and card AE3 #9586): ws_approval_agents, who may be asked, the by-hand bound, the wake and brief, an agent's answer and its checks, where agents show
+- workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
+- workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
 - workspace/assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads
 - workspace/assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out
 - workspace/assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: the group "Assistants", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button
@@ -2273,6 +2283,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flows-side-panel.md: The chosen box's panel of the Flows editor (FW3 #9196; a card over the canvas, FE3 #11165): head, tabs, foot line, Duplicate, Close, Esc, F6, a box brought out from under it, phone sheet
 - workspace/workspace-flows-store.md: Workspace flows store (graph check, API; runs: workspace-flows-runner.md): the four tables (11.0.80), graph JSON, problem codes, access, routes, why publishing is the person's own
 - workspace/workspace-flows-task-event-person.md: A flow task box given to "The person the event names" (CH3b): the payload user_id, the required fallback people, where it is resolved, the gallery flow content_review_due
+- workspace/workspace-flows-variables.md: A flow's variables, the store: graph key variables, table ws_flow_variables (11.0.328), what publishing keeps, Add as one UPDATE, the {{var.<name>}} check, the two API routes
 - workspace/workspace-flows-visual-spec.md: The Flows canvas look in numbers (owner, 2026-10-27): lines, type colours and tones, thread sag, icons, run flags, mini window, template motion; all on screen (#4386)
 - workspace/workspace-guest-link-other-room.md: A guest link opened in a browser already in another guest room (#13632): which link asks, what "Open this conversation" and "Stay in the previous one" do, the link spent only when chosen
 - workspace/workspace-hash-list-drawing.md: Drawing of the # list of Workspace writing boxes and of find and replace as a bar of the box, on the real screen (2026-12-09, 1440 and 390 px): Recent, the kinds as cells, the Message kind
@@ -2307,6 +2318,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-rounder-overview.md: The Workspace's rounder look (owner 2026-12-04, RL1-RL13, done): pill buttons, round icon buttons, corner tokens, 375 px phone rows; which file holds each screen
 - workspace/workspace-sales-quote-change.md: A sales quote added from a change card (kind erp_quote, PR #1705): fields, the erp_lines value kind, what is filled in and checked, the writer erp_quote_save(), how the card and the assistants show it
 - workspace/workspace-scheduled-actions-api.md: The /workspace/scheduled-actions routes were removed before 2026.11.0 shipped (PR #2107): why, what took their place, what stays (scheduled messages, the draft card)
+- workspace/workspace-setting-change.md: Site settings as a Workspace proposal kind (setting, plan step AR3): the named list of 17 fields, the shared check the cards' saves use, who proposes and applies, what never reaches one, the card
 - workspace/workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what
 - workspace/workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children
 - workspace/workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast

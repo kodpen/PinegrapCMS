@@ -141,6 +141,7 @@ function ws_claude_api_routes()
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
                 array('name' => 'no_answer', 'in' => 'body', 'type' => 'bool', 'description' => 'Close the request without writing anything: it needs no answer.'),
+                array('name' => 'more', 'in' => 'body', 'type' => 'bool', 'description' => 'Only for a request asked in the person\'s talk with the assistant: true when the work asked for is not finished with this answer and more steps follow. The answer then ends with a "Go on" button, whose press asks a new request that carries on; say in the text what the next steps are.'),
                 array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent)}.'),
                 ws_api_changes_param('the person who asked'),
             ),
@@ -160,6 +161,24 @@ function ws_claude_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 250, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.claude.requests.page_design',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/page-design',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_page_design',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeRequest',
+            'summary'     => 'Start a page\'s change from a talk',
+            'description' => 'For a request asked in the person\'s talk with Claude that asks to change a page\'s content or its design (texts, sections, layout, colours, pictures), not its details: starts the Page Design Studio\'s own request for that page with these words, as a request asked in the Studio with the scope Page. It is a request of its own, queued for Claude: its page change is proposed with POST /design/pages/{id}/proposals and its request id, and its answer comes as the talk\'s next line with the proposal, which the person applies. This request still answers, in one short sentence that the change is being prepared. 422 when the person may not design pages ("Changing a page\'s content this way needs the Page design permission."), when no page is named (ask which page in the answer instead) or the page is gone; 409 when the request is not of a talk or is closed. Returns this request.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The page to change, from its tag in the request or the place it was asked about.'),
+                array('name' => 'words', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'required' => true, 'description' => 'What should change on the page, in the words and the language of the request.'),
             ),
         ),
 
@@ -231,6 +250,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.claim',
         'workspace.claude.requests.answer',
         'workspace.claude.requests.fail',
+        'workspace.claude.requests.page_design',
         'workspace.claude.change_types',
         'workspace.claude.record',
     );
@@ -1312,6 +1332,43 @@ function ws_api_claude_close_unanswered($viewer, $row)
     api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
 }
 
+/**
+ * POST /workspace/claude/requests/{id}/page-design: a request of the
+ * person's talk starts the Studio's own request for a page
+ * (pg_design_ai_reach_start()).
+ */
+function ws_api_claude_page_design($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.page_design');
+    $row = ws_api_claude_request_or_404($params['id']);
+
+    if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
+    $row = ws_api_claude_request_for_caller($viewer, $row['id']);
+    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+
+    if (!function_exists('pg_design_ai_reach_start') || !ws_design_ai() || !ws_channel_is_assistant_talk($channel) || pg_design_ai_is_design_request($row)) {
+        api_fail(409, 'not_talk', lang('A page is changed this way only from a talk with an assistant.'));
+    }
+
+    api_dry_run_stop('started', 'workspace_claude_request', array('id' => (int) $row['id'], 'page_id' => (int) $params['page_id']));
+
+    $started = pg_design_ai_reach_start($row, (int) $params['page_id'], (string) $params['words']);
+
+    if (!$started['ok']) {
+        api_fail_validation($started['error'], 'page_id');
+    }
+
+    ws_api_log(lang('Claude started a page change from a talk'));
+
+    api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/answer.
+ */
 function ws_api_claude_answer($params)
 {
     $viewer = ws_api_claude_guard('workspace.claude.requests.answer');
@@ -1547,6 +1604,13 @@ function ws_api_claude_answer($params)
     }
 
     db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
+
+    // Asked in the person's talk: whether more steps follow is kept for
+    // "Go on", and a leave given for the job applies the answer's changes
+    // as they come (assistant_talk_leave.php).
+    if ($talk && function_exists('ws_talk_job_answered')) {
+        ws_talk_job_answered($row, !empty($params['more']));
+    }
 
     ws_claude_react((int) $row['message_id'], '👀', false);
     ws_claude_react((int) $row['message_id'], '✅', true);

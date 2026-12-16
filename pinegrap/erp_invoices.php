@@ -493,8 +493,8 @@ $output_toolbar = pg_screen_toolbar(array(
 
 // The list named to the assistant: what the filter note shows; the search
 // box's text stays on the screen.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('Invoices'), array(lang('Showing') => implode(', ', $parts)));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('Invoices'), array(lang('Showing') => implode(', ', $parts)));
 
 echo
 pg_page_shell([

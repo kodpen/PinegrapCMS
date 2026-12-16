@@ -128,12 +128,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $done = lang('The return was marked as refunded.');
         } elseif (!empty($refunded['credit'])) {
             $done = $refunded['mailed']
-                ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => array(pg_return_money_text($refunded['amount']), pg_return_money_text($refunded['credit']))))
-                : pg_return_mail_failure_text(lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => array(pg_return_money_text($refunded['amount']), pg_return_money_text($refunded['credit'])))), $refunded['mail_error']);
+                ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => array($refunded['amount_text'], pg_return_money_text($refunded['credit']))))
+                : pg_return_mail_failure_text(lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => array($refunded['amount_text'], pg_return_money_text($refunded['credit'])))), $refunded['mail_error']);
         } elseif ($refunded['mailed']) {
-            $done = lang(array('string' => 'The refund of {var:1} was recorded. The customer was told by e-mail.', 'vars' => array(pg_return_money_text($refunded['amount']))));
+            $done = lang(array('string' => 'The refund of {var:1} was recorded. The customer was told by e-mail.', 'vars' => array($refunded['amount_text'])));
         } else {
-            $done = pg_return_mail_failure_text(lang(array('string' => 'The refund of {var:1} was recorded, but the e-mail to the customer could not be sent.', 'vars' => array(pg_return_money_text($refunded['amount'])))), $refunded['mail_error']);
+            $done = pg_return_mail_failure_text(lang(array('string' => 'The refund of {var:1} was recorded, but the e-mail to the customer could not be sent.', 'vars' => array($refunded['amount_text']))), $refunded['mail_error']);
         }
 
         // An issued invoice gets its return invoice for the same lines next,
@@ -227,7 +227,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $order = db_item(
     "SELECT id, order_number, status, payment_method, order_date, user_id,
-        billing_first_name, billing_last_name, billing_email_address, billing_phone_number
+        billing_first_name, billing_last_name, billing_email_address, billing_phone_number"
+        . (pg_order_charged_ready() ? ', charged_currency' : '') . "
     FROM orders
     WHERE id = '" . (int) $return['order_id'] . "'");
 
@@ -485,8 +486,9 @@ if (($refund_plan !== null) && !pg_return_refund_order_open($refund_plan['order'
 }
 
 if ($refund_plan !== null) {
-    $money = function ($cents) {
-        return pg_format_money((int) $cents / 100, BASE_CURRENCY_SYMBOL);
+    // The plan's amounts are in the currency the order was charged in.
+    $money = function ($cents) use ($refund_plan) {
+        return h(pg_return_money_text((int) $cents, $refund_plan['order']));
     };
 
     $by_driver = ($refund_plan['driver'] !== '');
@@ -639,7 +641,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                         <div class="mt-5 small">
                             <div class="row">
                                 <span class="col fg-secondary">' . h(lang('Amount refunded')) . ':</span>
-                                <span class="col text-end fw-semibold">' . h(pg_return_money_text((int) $return['refund_amount'])) . '</span>
+                                <span class="col text-end fw-semibold">' . h(pg_return_money_text((int) $return['refund_amount'], $order ? $order : null)) . '</span>
                             </div>
                             <div class="row">
                                 <span class="col fg-secondary">' . h(lang('Refund method')) . ':</span>

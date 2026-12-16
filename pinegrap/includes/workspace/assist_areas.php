@@ -528,7 +528,7 @@ function ws_assist_gate_answer($facts)
  */
 function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
 {
-    if (in_array((string) $action, array('delete', 'invoice'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
+    if (in_array((string) $action, array('delete', 'invoice', 'ship'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
@@ -538,7 +538,7 @@ function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
     foreach ((array) $fields as $field) {
         $spec = $kind['fields'][(string) $field] ?? ($kind['create'][(string) $field] ?? null);
 
-        if ((is_array($spec) && ((string) ($spec[0] ?? '') === 'money'))
+        if ((is_array($spec) && in_array((string) ($spec[0] ?? ''), ws_change_money_kinds(), true))
             || (((string) $type === 'order') && in_array((string) $field, array('status', 'cancellation_reason'), true))) {
             return WS_TIER_IRREVERSIBLE;
         }

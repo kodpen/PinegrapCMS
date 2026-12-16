@@ -8,6 +8,7 @@ description: Bug hunt of Pinegrap AI's search_messages, filtered search_records,
 - `search_messages` read twice the page before the AI channel gate: hits in the asker's private channels (closed to Pinegrap AI by default) left open channels' hits out.
 - Filtered `search_records`: skipped holidays came back as plan items; yearly plan items were found in their first year only; only the site's first 60 rows were read before dropping what the asker may not see.
 - `list_waiting` read 20 agent questions while it offers 30.
+- Filtered `search_records` of tasks by `assignee` missed a person named in Turkish capitals when the model wrote the name in another case ("ilker" for İlker, "Işıl" for IŞIL): `ws_search_ai_assignee_id()` compared with `mb_strtolower()` alone, which turns İ into i and a combining dot. It now folds both sides with `ws_fold()`, as the Workspace's searches do.
 
 ## What read clean?
 - Reach: every message hit passes `ws_can_read_channel()`, `ws_ai_channel_allowed()`, `ws_ai_loop_channel_allowed()`, not a box's room; hidden messages left out. A direct message is never reached: nobody manages a DM (`ws_can_manage_channel()`), so its `ai_access` stays 0 and `ws_ai_channel_allowed()` refuses it; a guest's room and its discussions too.

@@ -500,13 +500,30 @@ if (!$_POST) {
         }
         return sign * parseInt(raw.replace(/[^0-9]/g, ""), 10) * 100;
     }
+    // The same reading of a typed rate as erp_quantity_in(), which the save
+    // uses: with both marks the last is the decimal one, a single point is
+    // a decimal point, a single comma is one too unless three digits follow
+    // it on a store that writes a decimal point.
     function rate(value) {
         var text = String(value || "").replace(/\u00a0/g, " ").trim();
         if (text === "") { return 0; }
         if (!/^%?\s*[0-9][0-9., ]*\s*%?$/.test(text)) { return NaN; }
-        var raw = text.replace(/[\s%]/g, "");
-        raw = comma ? raw.replace(/\./g, "").replace(",", ".") : raw.replace(/,/g, "");
-        return parseFloat(raw);
+        var raw = text.replace(/[^0-9.,]/g, "");
+        var dots = raw.split(".").length - 1;
+        var commas = raw.split(",").length - 1;
+        var mark = "";
+        if (dots > 0 && commas > 0) {
+            mark = raw.lastIndexOf(".") > raw.lastIndexOf(",") ? "." : ",";
+        } else if (dots === 1) {
+            mark = ".";
+        } else if (commas === 1) {
+            mark = (raw.length - raw.lastIndexOf(",") - 1 === 3 && !comma) ? "" : ",";
+        }
+        if (mark === "") { return parseFloat(raw.replace(/[^0-9]/g, "")); }
+        var position = raw.lastIndexOf(mark);
+        var whole = raw.slice(0, position).replace(/[^0-9]/g, "") || "0";
+        var fraction = raw.slice(position + 1).replace(/[^0-9]/g, "") || "0";
+        return parseFloat(whole + "." + fraction);
     }
     function money(value) {
         return (value / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

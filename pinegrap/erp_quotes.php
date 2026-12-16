@@ -91,8 +91,8 @@ $output_filters = pg_filter_select('state', $filter_options, $state, array('labe
 
 // The list named to the assistant: the status and the account it is
 // narrowed to; the search box's text stays on the screen.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('Quotes'), array(
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('Quotes'), array(
     lang('Status')  => ($state !== '') ? (string) ($statuses[$state][0] ?? '') : '',
     lang('Account') => ($account_id > 0) ? (($account_title !== '') ? $account_title : '#' . $account_id) : '',
 ));

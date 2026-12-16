@@ -293,6 +293,72 @@ function test_vendor_update_signature_with_a_test_pair()
 	pg_assert_true(pg_vendor_update_verify($manifest, $text, 'not a key') !== 1, 'not a key');
 }
 
+// The digest follows the key's curve: a P-384 key verifies a SHA-384
+// signature and a P-256 key a SHA-256 one, never the other digest. A key of
+// neither curve is refused; a curve this OpenSSL lacks is unverifiable.
+function test_vendor_update_signature_digest_follows_the_curve()
+{
+	if (!function_exists('openssl_sign') || !defined('OPENSSL_KEYTYPE_EC')) {
+		pg_assert_true(true, 'OpenSSL is not available here');
+		return;
+	}
+
+	$manifest = json_encode(array('schema' => 1, 'version' => '2026.12.1', 'channel' => 'stable'));
+	$pair = function ($curve) {
+		$made = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => $curve));
+		return array($made['key'], openssl_pkey_get_details($made['key'])['key']);
+	};
+	$sign = function ($private, $algorithm) use ($manifest) {
+		openssl_sign($manifest, $signature, $private, $algorithm);
+		return base64_encode($signature);
+	};
+
+	list($p384, $p384_public) = $pair('secp384r1');
+	list($p256, $p256_public) = $pair('prime256v1');
+
+	pg_assert_same(1, pg_vendor_update_verify($manifest, $sign($p384, OPENSSL_ALGO_SHA384), $p384_public), 'P-384 with SHA-384 verifies');
+	pg_assert_same(0, pg_vendor_update_verify($manifest, $sign($p384, OPENSSL_ALGO_SHA256), $p384_public), 'P-384 with SHA-256 does not');
+	pg_assert_same(1, pg_vendor_update_verify($manifest, $sign($p256, OPENSSL_ALGO_SHA256), $p256_public), 'P-256 with SHA-256 verifies');
+	pg_assert_same(0, pg_vendor_update_verify($manifest, $sign($p256, OPENSSL_ALGO_SHA384), $p256_public), 'P-256 with SHA-384 does not');
+
+	pg_assert_same('unverifiable', pg_vendor_update_verify($manifest, $sign($p384, OPENSSL_ALGO_SHA384), $p384_public, array('prime256v1')), 'an OpenSSL without P-384');
+	pg_assert_same(1, pg_vendor_update_verify($manifest, $sign($p256, OPENSSL_ALGO_SHA256), $p256_public, array('prime256v1')), 'P-256 on that OpenSSL');
+
+	foreach (pg_vendor_release_keys() as $id => $pem) {
+		pg_assert_same(0, pg_vendor_update_verify($manifest, $sign($p256, OPENSSL_ALGO_SHA256), $pem), $id . ' is read as a key');
+	}
+
+	$other = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp521r1'));
+
+	if (is_array($other)) {
+		openssl_sign($manifest, $signature, $other['key'], OPENSSL_ALGO_SHA512);
+		pg_assert_same(false, pg_vendor_update_verify($manifest, base64_encode($signature), openssl_pkey_get_details($other['key'])['key']), 'a P-521 key is refused');
+	}
+
+	$rsa = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048));
+
+	if (is_array($rsa)) {
+		openssl_sign($manifest, $signature, $rsa['key'], OPENSSL_ALGO_SHA256);
+		pg_assert_same(false, pg_vendor_update_verify($manifest, base64_encode($signature), openssl_pkey_get_details($rsa['key'])['key']), 'an RSA key is refused');
+	}
+}
+
+// A signature this server's OpenSSL cannot check stops at the signature
+// step as signature_unverifiable, not as a forged signature.
+function test_vendor_update_steps_unverifiable_curve()
+{
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$pin = vendor_update_steps_test_pin($state['answer']);
+	$site = vendor_update_steps_test_site($state);
+	$keys = vendor_update_steps_test_keys($state);
+	$arrived = array('http_status' => 200, 'bytes' => 96);
+	$observed = array_merge($state['observed'], array('manifest_fetch' => $arrived, 'signature_fetch' => $arrived, 'openssl_verify_result' => 'unverifiable'));
+	$result = pg_vendor_update_steps($pin, $site, $keys, $observed);
+
+	pg_assert_same(array('outcome' => 'refuse', 'stopped_at' => 'signature', 'reason' => 'signature_unverifiable'), $result, 'refused as unverifiable');
+	pg_assert_false(pg_vendor_update_security_event($result['reason']), 'not a security event');
+}
+
 // The facts of a ZIP built here; a package swapped after the download
 // step fails the replace step's check.
 function test_vendor_update_package_facts_and_a_swapped_file()
@@ -360,14 +426,14 @@ function test_vendor_update_package_path()
 }
 
 // Two release keys ship: lower-case ids the release answer's sig_key_id may
-// name, P-256 public keys, pinned by the SHA-256 of their PEM text so an edit
+// name, P-384 public keys, pinned by the SHA-256 of their PEM text so an edit
 // shows here.
 function test_vendor_update_release_keys()
 {
 	$keys = pg_vendor_release_keys();
 	$fingerprints = array(
-		'kp-2026a' => '9bf2cc54b9f9082e31b53473ad7a83c70828b12d22990b48a8170ff07973f260',
-		'kp-2026b' => '045efb2b879b7d7937e03cabbaee9677299b6f2924d8bf20a1e88da40c0f46ea',
+		'kp-2027a' => 'dffc44a967727096e1fbf69acf32dd46097fe5fb5f01c1c51878ee2bda3010ba',
+		'kp-2027b' => '0bea36326a4b2e6ae6e7824b93dd5067876506fdebdb5ac2cd61b449c7851613',
 	);
 
 	pg_assert_same(array_keys($fingerprints), array_keys($keys), 'the two ids');
@@ -383,7 +449,7 @@ function test_vendor_update_release_keys()
 		$details = openssl_pkey_get_details(openssl_pkey_get_public($pem));
 
 		pg_assert_same(OPENSSL_KEYTYPE_EC, $details['type'], $id . ': an EC key');
-		pg_assert_same('prime256v1', $details['ec']['curve_name'], $id . ': P-256');
+		pg_assert_same('secp384r1', $details['ec']['curve_name'], $id . ': P-384');
 		pg_assert_same($pem, $details['key'], $id . ': the PEM OpenSSL writes');
 	}
 }

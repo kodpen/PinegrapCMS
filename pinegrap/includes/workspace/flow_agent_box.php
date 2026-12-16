@@ -581,7 +581,7 @@ function ws_flow_box_tiers()
         $tiers[$kind] = WS_TIER_READ;
     }
 
-    foreach (array('task', 'task_open', 'row_add', 'row_set', 'approval', 'lead') as $kind) {
+    foreach (array('task', 'task_open', 'row_add', 'row_set', 'approval', 'lead', 'set_variable') as $kind) {
         $tiers[$kind] = WS_TIER_REVERSIBLE;
     }
 

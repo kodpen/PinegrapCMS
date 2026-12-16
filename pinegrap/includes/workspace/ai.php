@@ -1813,6 +1813,13 @@ function ws_ai_step($row)
 
             $done = ws_ai_finish_answer($row, $state, $said, $steps, '', $call['id']);
 
+            // Asked in the person's talk: whether more steps follow is kept
+            // for "Go on", and a leave given for the job applies the
+            // answer's changes as they come (assistant_talk_leave.php).
+            if (($done === 'done') && function_exists('ws_talk_job_answered')) {
+                ws_talk_job_answered($row, !empty($call['args']['more']));
+            }
+
             if (($done === 'done') && ($emoji !== '')) {
                 ws_ai_react((int) $row['message_id'], $emoji, true);
             }
@@ -2242,7 +2249,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk');
+    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design');
 }
 
 /**
@@ -3063,7 +3070,7 @@ function ws_ai_propose_change($row, &$state, $args)
         $field = substr($field, strrpos($field, '.') + 1);
     }
 
-    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice'), true)) {
+    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship'), true)) {
         $action = 'update';
     }
 
@@ -3133,7 +3140,7 @@ function ws_ai_propose_change($row, &$state, $args)
         if (empty($change['product_ids'])) {
             return array('error' => 'Give the product ids in value, separated by commas.');
         }
-    } elseif (($action !== 'delete') && ($action !== 'invoice')) {
+    } elseif (($action !== 'delete') && ($action !== 'invoice') && !(($action === 'ship') && ($field === ''))) {
         if (($field === '') || !ws_change_field($types[$type], $field)) {
             return array('error' => 'Name the field to set. A ' . $type . ' has these fields: ' . implode(', ', array_keys(ws_change_fields_for($types[$type], $action))) . '.');
         }
@@ -3743,6 +3750,8 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON list of {attribute_id, mode (set, multiply or adjust), options: a list of {option_id, amount in minor units, or factor, or percent}}; at most one attribute sets the price)';
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
+            case 'page_address':
+                return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
                 return '';
         }
@@ -3786,10 +3795,20 @@ function ws_ai_changes_guide($asker, $channel_id)
             $line .= '. A new one is a sales quote (never a cart quote) and needs account_id and lines; give lines in one call, the whole list. invoice turns an open, expired or accepted quote (its id, no field) into an invoice draft dated today at the prices quoted';
         }
 
+        // Marked as shipped: View Order's button, with its own fields.
+        if (($key === 'order') && !empty($type['ship'])) {
+            $line .= '. ship marks one shipping address as shipped, every line of it in full, as the order screen\'s Mark as shipped does: address_id (the order\'s only one when left out), parcels (a JSON list of {number, carrier}; carrier a key such as aras, yurtici, ups, or a name, or left out), ship_date (YYYY-MM-DD, not after today; today when left out). Only for an order not cancelled or incomplete, with no tracking number yet; the customer gets the shipping e-mail where the shop sends one';
+        }
+
         // Added whole: the rows are one field, given at once.
         if ($key === 'variant_set') {
             $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. '
                 . ws_ai_variant_attributes_guide();
+        }
+
+        // The site's settings: one card's fields a change.
+        if ($key === 'setting') {
+            $line .= '. id 1; one change holds the fields of one card of Site Settings (the organization_ fields; date_format and time_format; title, meta_description and max_image_preview_large; share_card; strutured_data; llms_txt; chat_widget_title and chat_welcome_message), and each is applied on its own';
         }
 
         $lines[] = $line . '.';
@@ -4267,7 +4286,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             return $fail(lang('Claude may not be asked in this channel.'));
         }
 
-        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel));
+        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel), ws_ai_moment_line());
+        $moment_told = true;
         // The instruction is English; the summary is in the site's language.
         $request_text = '';
     } else {
@@ -4673,6 +4693,16 @@ function ws_ai_tools($row)
 
     if ($talk) {
         $tools[] = ws_talk_read_tool($tool);
+        $tools[0]['function']['parameters']['properties']->more = array('type' => 'boolean', 'description' => 'True when the work asked for is not finished with this answer and more steps follow: the answer then ends with a "Go on" button, and the person\'s press of it asks you to carry on. Say in the text what the next steps are.');
+
+        // A page's content or design: the Studio's own request is started
+        // for the page (designer_ai_reach.php).
+        if (function_exists('pg_design_ai_reach_start') && ws_design_ai()) {
+            $tools[] = $tool('ask_page_design', 'Change a page\'s content or its design (its texts, sections, layout, colours or pictures), not its details: the Page Design Studio\'s assistant is started on that page with these words, and its proposal comes as its own line, which the person applies. Use the page tagged in the request, or the one the request was asked about; when no page is named, ask which page in your answer instead. Then answer in one short sentence that the change is being prepared on that page.', array(
+                'page_id' => array('type' => 'integer', 'description' => 'The page\'s id, from its tag or from search_records with type page.'),
+                'words'   => array('type' => 'string', 'description' => 'What should change on the page, in the words and the language of the request.'),
+            ), array('page_id', 'words'));
+        }
     } elseif (!$note && (!$task || ws_ai_request_channel($row, $asker))) {
         $tools[] = $tool('read_channel', $task ? 'Read more of the task\'s channel: its summary, decisions, latest messages and open tasks.' : 'Read more of the channel the request came from: its summary, decisions, latest messages and open tasks.', array(
             'limit' => array('type' => 'integer', 'description' => 'How many of the latest messages, 1 to 100.'),
@@ -4755,9 +4785,9 @@ function ws_ai_tools($row)
     if (!$note) {
         $tools[] = $tool('propose_change', 'Propose a new value for one field of a record, only when the request asks to change, add or delete records. Call it once per field; calls for the same record make one change. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
-            'field'  => array('type' => 'string', 'description' => 'The field to set; empty for delete and invoice; product_ids for add and remove.'),
+            'field'  => array('type' => 'string', 'description' => 'The field to set; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'The new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants and price_rules, as a JSON list of objects.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
         ), array('type', 'action'));
@@ -5054,6 +5084,17 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         case 'list_waiting':
             return ws_runs_ai_waiting_offered($row, $asker) ? ws_runs_ai_list_waiting($asker, $state, (array) $args) : array('error' => 'What waits cannot be read here.');
 
+        case 'ask_page_design':
+            if (!function_exists('pg_design_ai_reach_start') || !ws_design_ai()) {
+                return array('error' => 'A page cannot be changed from here.');
+            }
+
+            $started = pg_design_ai_reach_start($row, (int) ($args['page_id'] ?? 0), (string) ($args['words'] ?? ''));
+
+            return $started['ok']
+                ? array('started' => true, 'note' => 'The page change is being prepared and comes as its own line. Answer in one short sentence; do not describe the change as done.')
+                : array('error' => $started['error']);
+
         case 'propose_task':
             return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_task($state, $args);
 
@@ -5238,12 +5279,20 @@ function ws_ai_record_present($asker, $type, $id)
             }
 
             $out['fields'] = $fields;
+
+            // Who may open a page: one closed to visitors is never read by
+            // a search engine, so its search fields are no matter of SEO.
+            if ($change_type === 'page') {
+                $out += ws_ai_page_open_to(ws_change_page_access($record));
+            }
         }
     }
 
     // An order's lines.
     if ($type === 'order') {
         $lines = array();
+        // The lines are kept in the order's currency, as its total is.
+        $order = pg_order_charged_ready() ? (array) db_item("SELECT charged_currency FROM orders WHERE id = '" . (int) $id . "'") : array();
 
         foreach ((array) db_items("SELECT product_id, product_name, quantity, price, tax_total FROM order_items
             WHERE order_id = '" . (int) $id . "' ORDER BY id LIMIT 100") as $item) {
@@ -5251,8 +5300,8 @@ function ws_ai_record_present($asker, $type, $id)
                 'product'   => ((int) $item['product_id'] > 0) ? '<#product:' . (int) $item['product_id'] . '>' : null,
                 'name'      => (string) $item['product_name'],
                 'quantity'  => (int) $item['quantity'],
-                'unit_price' => ws_money_out((int) $item['price']),
-                'line_tax'  => ws_money_out((int) $item['tax_total']),
+                'unit_price' => ws_order_money_out($order, (int) $item['price']),
+                'line_tax'  => ws_order_money_out($order, (int) $item['tax_total']),
             );
         }
 
@@ -5260,6 +5309,26 @@ function ws_ai_record_present($asker, $type, $id)
     }
 
     return $out;
+}
+
+/**
+ * Who may open a page, as read_record gives it: everyone, or the folder's
+ * access type with the sentence that keeps its search fields out of an SEO
+ * answer. Pure.
+ *
+ * @param string $access ws_change_page_access()
+ * @return array
+ */
+function ws_ai_page_open_to($access)
+{
+    if ($access === 'public') {
+        return array('open_to' => 'everyone');
+    }
+
+    return array(
+        'open_to'        => $access,
+        'search_engines' => 'This page is not open to visitors, so search engines cannot read it. Propose none of its search engine fields (noindex, sitemap).',
+    );
 }
 
 /* ---------------------------------------------------------------------------

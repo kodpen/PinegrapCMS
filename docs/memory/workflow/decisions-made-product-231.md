@@ -15,7 +15,7 @@ description: Decisions made, product part 231 (2026-12-14): the Security Scan's 
 - What stays: medium and low findings never alert. The findings list of Site Settings › Maintenance scan, the Firewall card and the System Status chip show every open finding as before.
 - Architect's reading (2026-12-14), not his words: new is a finding found for the first time, one that was gone or quarantined and is open again, one whose severity rose to high or critical, and an ignored one opened again because its file changed. The code's once-in-24-hours rule stays. The told findings are a `config_text` row, no schema.
 - For running sites: nothing stored changes. The first pass after the update sends no repeat: findings already told by an earlier alert count as told.
-- The maintenance scan's own alert already follows the same rule (`plans/maintenance-scan-ms5-ms6.md`).
+- The maintenance scan's own alert already follows the same rule (`ui/settings-maintenance-scan-schedule.md`).
 - Work: issue #15418, which also corrects the alert's text (it named the scan's old place, Firewall and HTTPS); its PR corrects `waf/security-scan-card.md` and `platform/ops-alerts.md`.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/waf/security-scan-card.md, docs/memory/platform/ops-alerts.md, docs/memory/workflow/decisions-made-product-228.md

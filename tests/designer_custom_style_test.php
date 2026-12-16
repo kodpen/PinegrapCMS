@@ -122,6 +122,26 @@ function test_designer_custom_style_write()
 	pg_assert_same($r['change'] . "\n.pgs-zzz999 {\n  padding: 1px;\n}\n", $r['split'], 'a split copies the rule');
 }
 
+// A line followed by a custom property whose name holds a digit or an
+// underscore (`--space-2`, `--my_gap`) ends its declaration too.
+function test_designer_custom_style_write_before_a_custom_property()
+{
+	$r = designer_custom_style_run(
+		'var cls = "pgs-abc123";'
+		. 'console.log(JSON.stringify({'
+		. ' digit: C.write("", cls, "color: red\n--space-2: 8px\nmargin: 0"),'
+		. ' under: C.write("", cls, "gap: 1rem\n--my_gap: 4px")'
+		. '}));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(".pgs-abc123 {\n  color: red;\n  --space-2: 8px;\n  margin: 0;\n}\n", $r['digit'], 'the line before --space-2 gets its semicolon');
+	pg_assert_same(".pgs-abc123 {\n  gap: 1rem;\n  --my_gap: 4px;\n}\n", $r['under'], 'the line before --my_gap gets its semicolon');
+}
+
 // The new base rule goes at the start of the outermost at-rule holding the
 // class's first @media rule, never at an @ in a url, a string or a comment.
 function test_designer_custom_style_at_rule_start()

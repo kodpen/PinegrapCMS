@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The All Design Files list (view_design_files.php) and its quick edit:
- * every value the design file screen (edit_design_file.php)
- * changes and the list shows is a field, checked and written by that
- * screen's own code (includes/forms/design_file_form.php).
+ * every value the list shows and a design file's edit used to change is a
+ * field, checked and written by the shared design file code
+ * (includes/forms/design_file_form.php). A name opens the File Manager's
+ * file window (view_folders.php?file=N&window=1).
  *
  * Loaded where it is needed (require_once), not by functions.php; it needs
  * includes/forms/design_file_form.php, includes/fn/list_table.php and
@@ -200,10 +201,9 @@ function pg_design_file_quick_same(array $file, $field, $value)
  * @param array  $file  pg_design_file_list_sql() row
  * @param array  $quick_edit field => definition, empty for none
  * @param bool   $optimize_percent whether the optimize button shows how much it saves
- * @param string $send_to where the name's link comes back to
  * @return array 'cells' (key => pg_list_cell()), 'image' (bool)
  */
-function pg_design_file_list_cells(array $file, array $quick_edit, $optimize_percent, $send_to)
+function pg_design_file_list_cells(array $file, array $quick_edit, $optimize_percent)
 {
     $id = (int) $file['id'];
     $file_type = pg_file_name_extension($file['name']);
@@ -247,7 +247,7 @@ function pg_design_file_list_cells(array $file, array $quick_edit, $optimize_per
     return array(
         'image' => $editor_image,
         'cells' => array(
-            'name' => pg_list_cell('<a href="edit_design_file.php?id=' . $id . '&amp;send_to=' . h(urlencode($send_to)) . '" data-pg-open title="' . h($file['name']) . '">' . h($file['name']) . '</a>', 'align-middle', $attributes('name')),
+            'name' => pg_list_cell('<a href="view_folders.php?file=' . $id . '&amp;window=1" data-pg-open title="' . h($file['name']) . '">' . h($file['name']) . '</a>', 'align-middle', $attributes('name')),
             'thumbnail' => pg_list_cell($output_thumbnail),
             'type' => pg_list_cell(h($file_type)),
             'size' => pg_list_cell(h(convert_bytes_to_string($file['size'], 'auto')), 'align-middle', array('data-pg-sort-value' => (int) $file['size'])),
@@ -341,7 +341,7 @@ function pg_design_file_quick_update($id, $field, $value, array $user, array $qu
     // The value the cell opened with writes nothing (no new Last
     // Modified, Site Log line or audit row); the row is drawn as stored.
     if (pg_design_file_quick_same($file, $field, $value)) {
-        $built = pg_design_file_list_cells($file, $quick_edit, false, PATH . SOFTWARE_DIRECTORY . '/view_design_files.php');
+        $built = pg_design_file_list_cells($file, $quick_edit, false);
 
         return pg_design_file_quick_saved($built['cells'], $field);
     }
@@ -365,7 +365,7 @@ function pg_design_file_quick_update($id, $field, $value, array $user, array $qu
         return array('ok' => true, 'value' => (string) $value);
     }
 
-    $built = pg_design_file_list_cells($row, $quick_edit, false, PATH . SOFTWARE_DIRECTORY . '/view_design_files.php');
+    $built = pg_design_file_list_cells($row, $quick_edit, false);
 
     return pg_design_file_quick_saved($built['cells'], $field);
 }

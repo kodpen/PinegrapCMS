@@ -80,9 +80,9 @@
             if (chosen) {
                 request.assistant = chosen;
             }
-            var kind = toggle ? (toggle.getAttribute("data-pg-ask-kind") || "") : "";
-            var id = toggle ? parseInt(toggle.getAttribute("data-pg-ask-id") || "", 10) : 0;
-            var source = toggle ? (toggle.getAttribute("data-pg-ask-source") || "") : "";
+            var kind = toggle ? (toggle.getAttribute("data-pg-assistant-kind") || "") : "";
+            var id = toggle ? parseInt(toggle.getAttribute("data-pg-assistant-id") || "", 10) : 0;
+            var source = toggle ? (toggle.getAttribute("data-pg-assistant-source") || "") : "";
 
             if (/^[a-z_]{1,32}$/.test(kind) && (id > 0)) {
                 request.kind = kind;
@@ -96,7 +96,7 @@
 
         // The line the server built of the screen's list or report.
         function viewLine() {
-            return toggle ? (toggle.getAttribute("data-pg-ask-view") || "") : "";
+            return toggle ? (toggle.getAttribute("data-pg-assistant-view") || "") : "";
         }
 
         function load() {

@@ -295,5 +295,5 @@ function test_workspace_erp_quote_invoice_is_offered_to_every_proposer()
 
 	pg_assert_contains('invoice (erp_quote only', $api, 'the API\'s changes parameter');
 	pg_assert_contains('erp_quote (create, invoice)', $claude, 'Claude\'s guide');
-	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice')", $ai, 'Pinegrap AI\'s propose_change');
+	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship')", $ai, 'Pinegrap AI\'s propose_change');
 }

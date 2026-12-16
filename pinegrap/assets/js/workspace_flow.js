@@ -179,6 +179,8 @@
         // ws_flow_split_arrow_outcomes()).
         split: { name: 'fl_kind_split', group: 'logic', into: true, out: ['arm_1', 'arm_2'] },
         delay: { name: 'fl_kind_delay', group: 'logic', into: true, out: ['done'] },
+        // A variable of the flow set, or added to (flow_set_variable.php).
+        set_variable: { name: 'fl_kind_set_variable', group: 'logic', into: true, out: ['done', 'failed'] },
         end: { name: 'fl_kind_end', group: 'logic', into: true, out: [] },
         // A loop: the boxes the each arrow of a For each box leads into run
         // once per item, up to its End for each box (`loop` as the server's).
@@ -233,6 +235,7 @@
         ['condition', 'fl_kind_condition'],
         ['split', 'fl_kind_split'],
         ['delay', 'fl_kind_delay'],
+        ['set_variable', 'fl_kind_set_variable'],
         ['for_each', 'fl_kind_for_each'],
         ['for_each_end', 'fl_kind_for_each_end'],
         ['post', 'fl_add_post'],
@@ -616,7 +619,15 @@
         });
 
         (source && source.edges || []).forEach(function (edge) {
-            graph.edges.push({ from: String(edge.from || ''), to: String(edge.to || ''), on: String(edge.on || '') });
+            var kept = { from: String(edge.from || ''), to: String(edge.to || ''), on: String(edge.on || '') };
+
+            // An arrow that leads back keeps its count (ws_flow_graph_normalize()):
+            // 0 while none is given, for the graph check to name.
+            if ((edge.back !== undefined) && (edge.back !== null) && (edge.back !== '') && (edge.back !== false)) {
+                kept.back = /^[0-9]+$/.test(String(edge.back)) ? parseInt(edge.back, 10) : 0;
+            }
+
+            graph.edges.push(kept);
         });
 
         ((source && Array.isArray(source.notes)) ? source.notes : []).forEach(function (note) {
@@ -632,6 +643,14 @@
         ((source && Array.isArray(source.leave)) ? source.leave : []).forEach(function (rule) {
             graph.leave.push({ event: String((rule && rule.event) || '') });
         });
+
+        // The flow's variables (ws_flow_variables_normalize()), kept only
+        // when there are some.
+        if (source && Array.isArray(source.variables) && source.variables.length) {
+            graph.variables = source.variables.map(function (item) {
+                return { name: String((item && item.name) || ''), kind: (item && (item.kind === 'text')) ? 'text' : 'number', start: String((item && (item.start !== undefined)) ? item.start : '') };
+            });
+        }
 
         // Top to bottom is a key of the graph (ws_flow_graph_normalize());
         // left to right is no key.
@@ -658,7 +677,7 @@
         });
 
         state.graph.edges.forEach(function (edge) {
-            if ((into[edge.to] !== undefined) && next[edge.from] && (edge.from !== edge.to) && (next[edge.from].indexOf(edge.to) === -1)) {
+            if ((into[edge.to] !== undefined) && next[edge.from] && (edge.from !== edge.to) && !leadsBack(edge) && (next[edge.from].indexOf(edge.to) === -1)) {
                 next[edge.from].push(edge.to);
                 into[edge.to]++;
             }
@@ -680,6 +699,127 @@
         }
 
         return out.concat(nodes.filter(function (node) { return out.indexOf(node) === -1; }).sort(byPlace));
+    }
+
+    // ── Arrows that lead back ──────────────────────────────────────────
+
+    // Whether an arrow leads back to a box before it (flow_returns.php): it
+    // keeps a count, 0 while none is given. Such an arrow orders no box.
+    function leadsBack(edge) {
+        return !!edge && (edge.back !== undefined);
+    }
+
+    // The boxes reached from box `id` over arrows that lead on, never
+    // going on from `stop`; with the box itself.
+    function reachedFrom(edges, id, stop) {
+        var seen = {};
+        var queue = [id];
+
+        seen[id] = true;
+
+        while (queue.length) {
+            var at = queue.shift();
+
+            if (at === stop) {
+                continue;
+            }
+
+            edges.forEach(function (edge) {
+                if ((edge.from === at) && !leadsBack(edge) && !seen[edge.to]) {
+                    seen[edge.to] = true;
+                    queue.push(edge.to);
+                }
+            });
+        }
+
+        return seen;
+    }
+
+    // Whether an arrow from box `from` to box `to` would lead back: `to`
+    // comes before `from` (the arrows that lead on go from it to `from`).
+    function wouldLeadBack(edges, from, to) {
+        return (from !== to) && !!reachedFrom(edges, to, from)[from];
+    }
+
+    // The arrows of a graph that lead back, as ws_flow_returns() lists
+    // them: each with its place in edges, its count (0 while none is given)
+    // and the boxes it runs again, its end first (none when its end does
+    // not lead to its start). Pure.
+    function flowReturns(edges) {
+        var out = [];
+
+        (edges || []).forEach(function (edge, index) {
+            if (!leadsBack(edge)) {
+                return;
+            }
+
+            var seen = reachedFrom(edges, edge.to, edge.from);
+
+            out.push({ edge: index, from: edge.from, to: edge.to, on: edge.on, times: (+edge.back > 0) ? +edge.back : 0, boxes: seen[edge.from] ? Object.keys(seen) : [] });
+        });
+
+        return out;
+    }
+
+    // The return arrow that runs box `id` again, null for none: the first
+    // whose boxes hold it, as a run walks them (ws_flow_returns_walked()).
+    function returnOf(id, edges) {
+        return flowReturns(edges || state.graph.edges).filter(function (item) { return item.times > 0 && item.boxes.indexOf(id) !== -1; })[0] || null;
+    }
+
+    // "↺ 3" on a return arrow's pill; "↺ ?" while it has no count.
+    function backPill(edge) {
+        return '\u21ba ' + ((+edge.back > 0) ? String(+edge.back) : '?');
+    }
+
+    // An arrow that leads back in words: "then back to <box>, at most 3
+    // times", or that it still needs its count.
+    function backLine(edge) {
+        var to = nodeById(edge.to);
+        var name = to ? nameOf(to) : edge.to;
+
+        return (+edge.back > 0) ? t('fl_back_line', name, String(+edge.back)) : t('fl_back_line_none', name);
+    }
+
+    // The count of a return arrow: "At most [n] times", 1 to
+    // WS_FLOW_BACK_MAX, required. Typing folds into one undo step; the
+    // arrow's pill follows at once.
+    function backCount(edge, refocus) {
+        var input = el('input', 'pg-input pg-input-sm wsf-number wsf-back-count');
+
+        input.type = 'number';
+        input.min = '1';
+        input.max = String(BACK_MAX);
+        input.step = '1';
+        input.required = true;
+        input.value = (+edge.back > 0) ? String(+edge.back) : '';
+        input.disabled = !state.edit;
+        input.setAttribute('data-refocus', refocus);
+        input.setAttribute('aria-invalid', (+edge.back > 0) ? 'false' : 'true');
+        input.addEventListener('input', function () {
+            var value = parseInt(input.value, 10);
+
+            edge.back = (value > 0) ? Math.min(BACK_MAX, value) : 0;
+            input.setAttribute('aria-invalid', (edge.back > 0) ? 'false' : 'true');
+            changed(false);
+            drawEdges();
+        });
+
+        return input;
+    }
+
+    // The count's row: "At most", the number, "times".
+    function backCountRow(edge, refocus) {
+        var row = el('div', 'wsf-back-row');
+        var input = backCount(edge, refocus);
+        var label = el('label', 'pg-field-label mb-0', t('fl_back_at_most'));
+
+        label.htmlFor = input.id = 'wsf-f' + (++uid);
+        row.appendChild(label);
+        row.appendChild(input);
+        row.appendChild(el('span', 'small', t('fl_back_times')));
+
+        return row;
     }
 
     // Who a task box goes to, in words.
@@ -924,6 +1064,10 @@
 
         if (node.kind === 'split') {
             return splitMeta(node);
+        }
+
+        if (node.kind === 'set_variable') {
+            return setVariableMeta(node);
         }
 
         if (node.kind === 'agent') {
@@ -4230,6 +4374,7 @@
         var head = box.querySelector('.wsf-node-head');
         var meta = box.querySelector('.wsf-node-meta');
         var badge = head.querySelector('.wsf-run-badge');
+        var passMark = head.querySelector('.wsf-run-pass');
 
         Object.keys(STEP_STATES).forEach(function (key) {
             box.classList.remove('wsf-run-' + key);
@@ -4237,6 +4382,10 @@
 
         if (badge) {
             badge.remove();
+        }
+
+        if (passMark) {
+            passMark.remove();
         }
 
         // A value box writes no step: its value is worked out when a box
@@ -4249,8 +4398,15 @@
         var status = step ? step.status : 'none';
         var result = (step && step.result) || '';
 
+        var pass = passText(node, step);
+
         box.classList.add('wsf-run-' + (STEP_STATES[status] ? status : 'none'));
         head.appendChild(runBadge(STEP_STATES, status));
+
+        // A box an arrow leads back over: which of its passes this is.
+        if (pass) {
+            head.appendChild(el('span', 'pg-pill wsf-run-pass', pass));
+        }
 
         if (step && (step.status === 'waiting') && taskShown(step)) {
             K.clear(meta);
@@ -4260,7 +4416,16 @@
         }
 
         box.title = [box.getAttribute('data-face'), result].filter(Boolean).join('\n');
-        box.setAttribute('aria-label', box.getAttribute('aria-label') + ' ' + stepWord(status) + '.' + (result ? ' ' + result : ''));
+        box.setAttribute('aria-label', box.getAttribute('aria-label') + ' ' + stepWord(status) + '.' + (pass ? ' ' + pass + '.' : '') + (result ? ' ' + result : ''));
+    }
+
+    // The pass of a box a return arrow runs again, as the run shown left it:
+    // "2 of 5" for its second time of at most five (the first and the
+    // arrow's four returns). '' for any other box, or one not reached.
+    function passText(node, step) {
+        var back = step ? returnOf(node.id) : null;
+
+        return back ? t('fl_run_pass', String((step.pass || 0) + 1), String(back.times + 1)) : '';
     }
 
     function place(box, item) {
@@ -4328,6 +4493,18 @@
         });
     }
 
+    // What a return arrow goes round: its boxes (its two ends when its end
+    // does not lead to its start) with their data rows below.
+    function backFrame(back) {
+        var nodes = (back.boxes.length ? back.boxes : [back.from, back.to]).map(nodeById).filter(Boolean);
+        var left = Math.min.apply(null, nodes.map(function (node) { return node.x; }));
+        var top = Math.min.apply(null, nodes.map(function (node) { return node.y; }));
+        var right = Math.max.apply(null, nodes.map(function (node) { return node.x + BOX_W; }));
+        var bottom = Math.max.apply(null, nodes.map(function (node) { return node.y + BOX_H; })) + DATA_ROW.half;
+
+        return { x: left, y: top, w: right - left, h: bottom - top };
+    }
+
     function drawEdges() {
         Array.prototype.slice.call(ui.svg.querySelectorAll('.pgc-edge, .wsf-thread, .wsf-loop')).forEach(function (node) {
             node.remove();
@@ -4335,6 +4512,14 @@
 
         drawLoops();
         state.edgeMids = [];
+
+        var returns = {};
+
+        if (state.graph) {
+            flowReturns(state.graph.edges).forEach(function (item) {
+                returns[item.edge] = item;
+            });
+        }
 
         (state.graph ? state.graph.edges : []).forEach(function (edge, index) {
             var from = nodeById(edge.from);
@@ -4346,9 +4531,23 @@
                 return;
             }
 
-            var drawn = canvas.edge(index, from, to);
+            var back = returns[index] || null;
+            var drawn = canvas.edge(index, from, to, back ? { around: backFrame(back) } : undefined);
             var path = drawn.path;
             var group = drawn.group;
+
+            // A return arrow takes no "+": a box goes on an arrow that leads on.
+            if (back) {
+                group.classList.add('wsf-edge-back');
+                edgePill(group, path, (edgeNamed(from, edge.on) ? outcomeText(from, edge.on) + ' \u00b7 ' : '') + backPill(edge));
+
+                // In a run, taken once a box it leads back to ran again.
+                if (state.run && (state.run.steps || []).some(function (step) { return (step.node_id === edge.to) && ((step.pass || 0) > 0); })) {
+                    group.classList.add('wsf-edge-taken');
+                }
+
+                return;
+            }
 
             state.edgeMids[index] = { x: path.mx, y: path.my };
 
@@ -4448,8 +4647,12 @@
         value: [['a', 'fl_derived_a', 500], ['b', 'fl_derived_b', 500], ['c', 'fl_derived_with', 500]],
         for_each: [['list', 'fl_loop_list', 200], ['count', 'fl_loop_count', 200]],
         for_each_end: [['collect', 'fl_loop_collect', 200]],
-        delay: [['at', 'fl_delay_at', 200]]
+        delay: [['at', 'fl_delay_at', 200]],
+        set_variable: [['value', 'fl_var_value', 1000]]
     };
+
+    // The most times one arrow leads back (WS_FLOW_BACK_MAX).
+    var BACK_MAX = 50;
 
     // How many tones a type's threads take turns in (.wsf-tone-<type>-<n>).
     var THREAD_TONES = { number: 3, text: 3 };
@@ -6460,6 +6663,10 @@
     // its "\", "{", "}" and "|" escaped with "\").
     var VALUE_TOKEN = /\{\{(?:node\.([a-z][a-z0-9_]{0,31})\.([a-z_][a-z0-9_]{0,31})|trigger\.([a-z_][a-z0-9_]{0,31}))(?:\|((?:[^\\{}\r\n]|\\[\\{}|]){0,400}))?\}\}/g;
 
+    // A variable of the flow a text reads (WS_FLOW_VARIABLE_PATTERN): its
+    // name, then "|" and what to write when it is empty, escaped as above.
+    var VAR_TOKEN = /\{\{var\.[a-z][a-z0-9_]{0,31}(?:\|(?:[^\\{}\r\n]|\\[\\{}|]){0,400})?\}\}/g;
+
     // The longest fallback, in characters (WS_STEP_FALLBACK_LENGTH).
     var FALLBACK_LENGTH = 100;
 
@@ -6508,7 +6715,7 @@
         });
 
         state.graph.edges.forEach(function (edge) {
-            if (!next[edge.from] || !next[edge.to] || (edge.from === edge.to)) {
+            if (!next[edge.from] || !next[edge.to] || (edge.from === edge.to) || leadsBack(edge)) {
                 return;
             }
 
@@ -6931,10 +7138,15 @@
         return sources;
     }
 
-    // token => what its chip reads and whether the box may be skipped.
+    // token => what its chip reads and whether the box may be skipped; a
+    // variable of the flow by its name under "Variables".
     function valueNames(node) {
         var names = {};
         var sources = valueSources(node);
+
+        flowVariables().forEach(function (item) {
+            names['{{var.' + item.name + '}}'] = { label: t('fl_values_variables') + ' › ' + item.name, skipped: false };
+        });
 
         Object.keys(sources).forEach(function (token) {
             names[token] = { label: nameOf(sources[token].node) + ' › ' + sources[token].value.label, skipped: sources[token].skipped };
@@ -6966,8 +7178,11 @@
                 ends[loop] = node.id;
             }
         });
+        // An arrow that leads back neither starts nor ends a body.
         state.graph.edges.forEach(function (edge) {
-            (next[edge.from] = next[edge.from] || []).push([edge.to, edge.on]);
+            if (!leadsBack(edge)) {
+                (next[edge.from] = next[edge.from] || []).push([edge.to, edge.on]);
+            }
         });
 
         state.graph.nodes.forEach(function (node) {
@@ -7143,7 +7358,7 @@
     // ({ token }): a value (VALUE_TOKEN) and, in an e-mail's texts, one of
     // the words it fills per recipient as ^^word^^. Pure.
     function valueParts(text, words) {
-        var source = VALUE_TOKEN.source + (words.length ? '|\\^\\^(?:' + words.join('|') + ')\\^\\^' : '');
+        var source = VALUE_TOKEN.source + '|' + VAR_TOKEN.source + (words.length ? '|\\^\\^(?:' + words.join('|') + ')\\^\\^' : '');
         var pattern = new RegExp(source, 'g');
         var parts = [];
         var at = 0;
@@ -7611,6 +7826,12 @@
                 }), put);
             });
 
+            if (!takes && flowVariables().length) {
+                valuesListGroup(list, t('fl_values_variables'), '', flowVariables().map(function (item) {
+                    return { label: item.name, word: t(VAR_KINDS[item.kind] || 'fl_var_number'), token: '{{var.' + item.name + '}}' };
+                }), put);
+            }
+
             if (!takes && always.length) {
                 valuesListGroup(list, t('fl_values_always'), '', always.map(function (word) {
                     return { label: t(word[1]), word: word[0], token: word[0], plain: true };
@@ -7893,6 +8114,7 @@
 
         homeField(box);
         leaveField(box);
+        variablesField(box);
 
         var keys = el('details', 'pg-text-meta wsf-keys');
         var list = el('ul', 'mb-0 ps-5 fg-secondary');
@@ -9513,6 +9735,10 @@
 
         if (node.kind === 'split') {
             splitFields(box, node);
+        }
+
+        if (node.kind === 'set_variable') {
+            setVariableFields(box, node);
         }
 
         if (node.kind === 'delay') {
@@ -13003,6 +13229,233 @@
         box.appendChild(el('p', 'small fg-secondary', t('fl_split_help')));
     }
 
+    // ── The flow's variables (flow_variables.php, flow_set_variable.php) ──
+
+    // A variable's kind in words.
+    var VAR_KINDS = { number: 'fl_var_number', text: 'fl_var_text' };
+
+    // The variables the draft declares, as the graph keeps them.
+    function flowVariables() {
+        return (state.graph && Array.isArray(state.graph.variables)) ? state.graph.variables : [];
+    }
+
+    // The stored value of a variable of the live version now, with who
+    // changed it last (ws_flow_variables_shown()); null for one the live
+    // version does not hold.
+    function variableStored(name) {
+        return ((state.flow && state.flow.variables) || []).filter(function (item) { return item.name === name; })[0] || null;
+    }
+
+    // What a Set a variable box does, on the box: "count + 1", "city = …".
+    function setVariableMeta(node) {
+        var config = node.config || {};
+        var sign = { add: ' + ', subtract: ' − ' }[config.op] || ' = ';
+
+        if (!config.name) {
+            return t('fl_var_pick');
+        }
+
+        return config.name + sign + (String(config.value || '').replace(VALUE_TOKEN, '…').replace(VAR_TOKEN, '…').trim() || '…');
+    }
+
+    // A Set a variable box: the variable, then Set to, Add or Subtract and
+    // the value, which takes the run's values and the variables.
+    function setVariableFields(box, node) {
+        var config = node.config;
+        var declared = flowVariables();
+        var options = [['', t('fl_var_pick')]].concat(declared.map(function (item) { return [item.name, item.name + ' (' + t(VAR_KINDS[item.kind] || 'fl_var_number') + ')']; }));
+
+        if (config.name && !declared.some(function (item) { return item.name === config.name; })) {
+            options.push([config.name, config.name]);
+        }
+
+        var pick = K.select(options, config.name || '');
+        var kind = (declared.filter(function (item) { return item.name === config.name; })[0] || {}).kind || 'number';
+
+        pick.setAttribute('data-refocus', 'var-pick-' + node.id);
+        pick.addEventListener('change', function () {
+            config.name = pick.value;
+
+            // A text takes no sum.
+            if (((declared.filter(function (item) { return item.name === config.name; })[0] || {}).kind === 'text') && (config.op !== 'set')) {
+                config.op = 'set';
+            }
+
+            state.refocus = 'var-pick-' + node.id;
+            refreshNode(node);
+            drawSettings();
+        });
+        box.appendChild(field(t('fl_var_variable'), pick, declared.length ? '' : t('fl_var_none')));
+
+        var group = el('div', 'pg-seg mb-5');
+
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', t('fl_var_op'));
+        [['set', 'fl_var_set'], ['add', 'fl_var_add_op'], ['subtract', 'fl_var_subtract']].forEach(function (item) {
+            var choice = K.lookButton('pg-seg-item', t(item[1]), '');
+
+            choice.setAttribute('aria-pressed', ((config.op || 'set') === item[0]) ? 'true' : 'false');
+            choice.setAttribute('data-refocus', 'var-op-' + node.id + '-' + item[0]);
+            choice.disabled = !state.edit || ((item[0] !== 'set') && (kind === 'text'));
+            choice.addEventListener('click', function () {
+                config.op = item[0];
+                state.refocus = 'var-op-' + node.id + '-' + item[0];
+                refreshNode(node);
+                drawSettings();
+            });
+            group.appendChild(choice);
+        });
+        box.appendChild(group);
+
+        box.appendChild(valueField(node, ((config.op || 'set') === 'set') ? t('fl_var_value') : t('fl_var_amount'), config.value || '', 1000, function (value) {
+            config.value = value;
+            refreshNode(node);
+        }, false, t('fl_var_box_help')));
+    }
+
+    // "Variables" in the name's window: one row a variable (its name, kind
+    // and value now, when and by whom it last changed), "Add a variable"
+    // and, for one the live version holds, a pencil that corrects its value
+    // (a Site Log line). Declared on the graph, so a version keeps its own;
+    // publishing writes a new one at its start value.
+    function variablesField(box) {
+        var limit = (FL.limits && FL.limits.variables) || 20;
+        var part = el('div', 'wsf-variables mb-5');
+
+        if (!state.edit && !flowVariables().length) {
+            return;
+        }
+
+        function correct(item, stored) {
+            var body = el('div');
+            var input = el('input', 'pg-input');
+
+            input.type = 'text';
+            input.maxLength = 255;
+            input.value = stored.value;
+            body.appendChild(field(t('fl_var_value'), input, t('fl_var_correct_help')));
+
+            K.ask(t('fl_var_correct', item.name), t('fl_var_correct_set'), false, body).then(function (yes) {
+                if (!yes) {
+                    return;
+                }
+
+                K.api('ws_flow_variable_set', { flow_id: state.flow.id, name: item.name, value: input.value }).then(function (data) {
+                    state.flow.variables = data.variables || [];
+                    announce(t('fl_var_corrected', item.name));
+                    draw();
+                }).catch(function () {});
+            });
+        }
+
+        function draw() {
+            var declared = flowVariables();
+
+            K.clear(part);
+            part.appendChild(el('h3', 'wsf-side-sub', t('fl_values_variables')));
+            part.appendChild(el('p', 'pg-text-meta fg-secondary mb-2', t('fl_var_help')));
+
+            declared.forEach(function (item, index) {
+                var row = el('div', 'wsf-link-row');
+                var words = el('div', 'flex-grow-1 min-w-0');
+                var stored = variableStored(item.name);
+                var same = stored && (stored.kind === item.kind);
+                var by = stored ? (stored.changed_by_name || (stored.changed_run ? t('fl_var_by_run', String(stored.changed_run)) : '')) : '';
+
+                row.appendChild(K.icon((item.kind === 'text') ? 'bi-fonts' : 'bi-123'));
+                words.appendChild(el('div', 'text-truncate', item.name + ' · ' + t(VAR_KINDS[item.kind] || 'fl_var_number')));
+                words.appendChild(el('div', 'pg-text-meta fg-secondary text-truncate', same
+                    ? t('fl_var_now', stored.value === '' ? '—' : stored.value) + (stored.changed_at ? ' · ' + when(stored.changed_at * 1000) + (by ? ' · ' + by : '') : '')
+                    : t('fl_var_start_shown', (item.start === '') ? '—' : item.start)));
+                words.title = words.textContent;
+                row.appendChild(words);
+
+                if (state.edit && same) {
+                    var pencil = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-pencil', t('fl_var_correct', item.name));
+
+                    pencil.addEventListener('click', function () { correct(item, stored); });
+                    row.appendChild(pencil);
+                }
+
+                if (state.edit) {
+                    var remove = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('fl_var_remove', item.name));
+
+                    remove.addEventListener('click', function () {
+                        state.graph.variables.splice(index, 1);
+
+                        if (!state.graph.variables.length) {
+                            delete state.graph.variables;
+                        }
+
+                        changed(true);
+                        draw();
+                        (part.querySelector('input') || part).focus();
+                    });
+                    row.appendChild(remove);
+                }
+
+                part.appendChild(row);
+            });
+
+            if (state.edit && (declared.length < limit)) {
+                var group = el('div', 'wsf-link-add flex-wrap');
+                var name = el('input', 'pg-input pg-input-sm wsf-connect');
+                var kind = K.select([['number', t('fl_var_number')], ['text', t('fl_var_text')]], 'number');
+                var start = el('input', 'pg-input pg-input-sm wsf-connect');
+                var add = K.button('pg-button pg-button-ghost pg-button-sm', t('fl_var_add'), 'bi-plus-lg');
+                var note = el('p', 'pg-field-help w-100 mb-0', t('fl_var_name_help'));
+
+                name.type = 'text';
+                name.maxLength = 32;
+                name.placeholder = t('fl_var_name');
+                name.setAttribute('aria-label', t('fl_var_name'));
+                kind.className = 'pg-input pg-input-sm';
+                kind.setAttribute('aria-label', t('fl_var_kind'));
+                start.type = 'text';
+                start.maxLength = 255;
+                start.placeholder = t('fl_var_start');
+                start.setAttribute('aria-label', t('fl_var_start'));
+                note.id = 'wsf-var-name-help';
+                name.setAttribute('aria-describedby', note.id);
+                add.addEventListener('click', function () {
+                    var typed = name.value.trim();
+                    var number = (kind.value === 'number');
+                    var value = start.value.trim();
+
+                    if (!/^[a-z][a-z0-9_]{0,31}$/.test(typed) || declared.some(function (item) { return item.name === typed; })) {
+                        note.textContent = declared.some(function (item) { return item.name === typed; }) ? t('fl_var_name_taken') : t('fl_var_name_help');
+                        note.classList.add('fg-danger');
+                        name.focus();
+                        return;
+                    }
+
+                    if (number && (value !== '') && !/^-?\d+(\.\d{1,6})?$/.test(value)) {
+                        note.textContent = t('fl_var_start_number');
+                        note.classList.add('fg-danger');
+                        start.focus();
+                        return;
+                    }
+
+                    state.graph.variables = declared.concat([{ name: typed, kind: kind.value, start: number ? (value || '0') : value }]);
+                    changed(true);
+                    announce(t('fl_var_added', typed));
+                    draw();
+                    part.querySelector('input').focus();
+                });
+                group.appendChild(name);
+                group.appendChild(kind);
+                group.appendChild(start);
+                group.appendChild(add);
+                group.appendChild(note);
+                part.appendChild(group);
+            }
+        }
+
+        part.tabIndex = -1;
+        draw();
+        box.appendChild(part);
+    }
+
     // The agent an agent box asks, from the list the server sent.
     function agentOf(config) {
         return stepLists().agents.filter(function (item) { return item.id === config.agent_id; })[0] || null;
@@ -14234,6 +14687,14 @@
             });
         });
 
+        // The flow's variables, read when the box runs.
+        flowVariables().forEach(function (item) {
+            var token = '{{var.' + item.name + '}}';
+
+            values[token] = { token: token, key: item.name, type: item.kind, label: item.name };
+            options.push([token, t('fl_values_variables') + ' › ' + item.name]);
+        });
+
         if (rule.ref && !values[rule.ref]) {
             options.push([rule.ref, rule.ref.slice(2, -2)]);
         }
@@ -14828,10 +15289,15 @@
                 return;
             }
 
-            var row = el('li', 'wsf-link');
+            var row = el('li', 'wsf-link' + (leadsBack(edge) ? ' wsf-link-back' : ''));
 
-            row.appendChild(K.icon('bi-arrow-right'));
-            row.appendChild(nameText(nodeById(edge.to), 'wsf-link-name text-truncate'));
+            if (leadsBack(edge)) {
+                row.appendChild(K.icon('bi-arrow-counterclockwise'));
+                row.appendChild(el('span', 'wsf-link-name text-truncate', backLine(edge)));
+            } else {
+                row.appendChild(K.icon('bi-arrow-right'));
+                row.appendChild(nameText(nodeById(edge.to), 'wsf-link-name text-truncate'));
+            }
 
             var remove = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg');
 
@@ -14847,6 +15313,11 @@
             // choice then never squeezes the name out of a narrow panel.
             if (kindOf(node).out.length > 1) {
                 row.appendChild(outcomeSelect(edge));
+            }
+
+            // Its count, where the List view sets it.
+            if (leadsBack(edge)) {
+                row.appendChild(backCountRow(edge, 'link-back-' + edge.from + '-' + edge.to));
             }
 
             list.appendChild(row);
@@ -14917,7 +15388,13 @@
         var edge = state.graph.edges[index];
         var box = el('div', 'wsf-form');
 
-        box.appendChild(el('p', 'small mb-3', t('fl_arrow_text', nameOf(nodeById(edge.from)), nameOf(nodeById(edge.to)))));
+        if (leadsBack(edge)) {
+            // A return arrow: what it runs again, and how many times at most.
+            box.appendChild(el('p', 'small mb-3', t('fl_back_text', nameOf(nodeById(edge.from)), nameOf(nodeById(edge.to)))));
+            box.appendChild(el('div', 'mb-5')).appendChild(backCountRow(edge, 'back-' + edge.from + '-' + edge.to));
+        } else {
+            box.appendChild(el('p', 'small mb-3', t('fl_arrow_text', nameOf(nodeById(edge.from)), nameOf(nodeById(edge.to)))));
+        }
 
         if (nodeById(edge.from) && (kindOf(nodeById(edge.from)).out.length > 1)) {
             box.appendChild(field(onLabel(nodeById(edge.from)), outcomeSelect(edge)));
@@ -15018,6 +15495,17 @@
 
             paintMark(item, head, node);
             item.appendChild(head);
+
+            // The arrows that lead back from it, in words (the open box's
+            // arrows with their count are in its form).
+            state.graph.edges.forEach(function (edge) {
+                if (leadsBack(edge) && (edge.from === node.id) && nodeById(edge.to) && (state.run || (node.id !== open))) {
+                    var line = item.appendChild(el('p', 'small fg-secondary mb-1 wsf-outline-back'));
+
+                    line.appendChild(K.icon('bi-arrow-counterclockwise'));
+                    line.appendChild(document.createTextNode(' ' + backLine(edge)));
+                }
+            });
 
             // A run shown: how each box went, in words, in place of its
             // settings. The heading takes the focus when a control of the
@@ -15380,6 +15868,11 @@
             config = { group_id: (groups.length === 1) ? groups[0].id : 0, way: 'add', contact: '' };
         } else if (kind === 'ai') {
             config = { mode: 'write', prompt: '', text: '', classes: [], closes_in: 24 };
+        } else if (kind === 'set_variable') {
+            // The flow's only variable, if it has one, set.
+            var declared = flowVariables();
+
+            config = { name: (declared.length === 1) ? declared[0].name : '', op: 'set', value: '' };
         } else if (kind === 'split') {
             // Two arms, half the runs each.
             config = { arms: [{ name: 'A', share: 50 }, { name: 'B', share: 50 }] };
@@ -15416,7 +15909,7 @@
     // each has one: outs its outcomes in order (kindOf().out).
     function freeOutcome(outs, id, edges) {
         return (outs || []).filter(function (on) {
-            return (SIDE_OUTCOMES.indexOf(on) === -1) && !edges.some(function (edge) { return (edge.from === id) && (edge.on === on); });
+            return (SIDE_OUTCOMES.indexOf(on) === -1) && !edges.some(function (edge) { return (edge.from === id) && (edge.on === on) && !leadsBack(edge); });
         })[0] || '';
     }
 
@@ -15443,7 +15936,7 @@
             var at = queue.shift();
 
             edges.forEach(function (edge) {
-                if ((edge.from === at) && (edge.to !== stop) && !seen[edge.to]) {
+                if ((edge.from === at) && (edge.to !== stop) && !seen[edge.to] && !leadsBack(edge)) {
                     seen[edge.to] = true;
                     queue.push(edge.to);
                 }
@@ -15465,9 +15958,10 @@
     function insertOnEdge(nodes, edges, index, id, out, down) {
         var edge = edges[index];
         var find = function (key) { return nodes.filter(function (node) { return node.id === key; })[0] || null; };
-        var from = edge ? find(edge.from) : null;
+        var from = (edge && !leadsBack(edge)) ? find(edge.from) : null;
         var to = edge ? find(edge.to) : null;
 
+        // A box goes on an arrow that leads on, never on one that leads back.
         if (!from || !to) {
             return null;
         }
@@ -15911,6 +16405,10 @@
         }
 
         if (selected.type === 'edge') {
+            if (leadsBack(state.graph.edges[selected.id])) {
+                return false;
+            }
+
             openAdd({ edge: selected.id }, state.edgeMids[selected.id]);
             return true;
         }
@@ -15993,7 +16491,22 @@
             return false;
         }
 
-        state.graph.edges.push({ from: from.id, to: to.id, on: on || kindOf(from).out[0] });
+        var edge = { from: from.id, to: to.id, on: on || kindOf(from).out[0] };
+
+        // An arrow to a box before it leads back: it is chosen, its count
+        // asked for on its form (required, none given yet).
+        if (wouldLeadBack(state.graph.edges, from.id, to.id)) {
+            edge.back = 0;
+            state.graph.edges.push(edge);
+            state.selected = { type: 'edge', id: state.graph.edges.length - 1 };
+            state.refocus = 'back-' + from.id + '-' + to.id;
+            changed(true);
+            announce(t('fl_connected_back', nameOf(from), nameOf(to)));
+
+            return true;
+        }
+
+        state.graph.edges.push(edge);
         changed(true);
         announce(t('fl_connected', nameOf(from), nameOf(to)));
 
@@ -17868,7 +18381,14 @@
         var box = el('div', 'wsf-run-outline');
         var meta = metaOf(node);
 
-        box.appendChild(el('p', 'mb-1')).appendChild(stepBadge(node, step));
+        var badgeLine = box.appendChild(el('p', 'mb-1'));
+        var pass = passText(node, step);
+
+        badgeLine.appendChild(stepBadge(node, step));
+
+        if (pass) {
+            badgeLine.appendChild(el('span', 'pg-pill wsf-run-pass', pass));
+        }
 
         // An untitled box's heading is already its short line.
         if (meta && (meta !== headingOf(node))) {
@@ -19915,6 +20435,12 @@
         if (!connect(from, to, on)) {
             markSelected();
             drawSettings();
+        }
+
+        // An arrow that leads back is chosen, its count's field in focus.
+        if (state.selected.type === 'edge') {
+            refocus();
+            return;
         }
 
         focusSelected();

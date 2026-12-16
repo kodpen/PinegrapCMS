@@ -16,6 +16,6 @@ module: files
 ## Which tests went with it?
 - `edit_file_save_test.php` and `image_save_once_test.php` (Edit File alone); Edit File's parts of the field name, destination, form, preview, withheld key, ERP, request list, picture rotate, duplicate and blank-name tests. The window's own tests cover its jobs (`explorer_handle_file_window_test.php`, `file_window_svg_convert_test.php`, `file_window_name_save_test.php`, `file_withheld_test.php`).
 - `file_replace_keeps_old_test.php` now pins the window's SVG conversion: copy and replacement written whole, the SVG removed only after.
-- `edit_file_header_test.php` became `file_facts_labels_test.php`: `pg_image_dimensions_label()` ("600 × 600 px") and `pg_user_display_name()` (the contact's name, else the username), both in `includes/fn/files.php` and still used by Edit Design File and the File Manager.
+- `edit_file_header_test.php` became `file_facts_labels_test.php`: `pg_image_dimensions_label()` ("600 × 600 px") and `pg_user_display_name()` (the contact's name, else the username), both in `includes/fn/files.php` and still used by the File Manager and the design files list.
 
 Related: docs/memory/plans/file-screens-removal.md, docs/memory/ui/file-manager-replaces-folder-and-file-screens.md

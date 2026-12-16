@@ -726,7 +726,20 @@ var down = canvas.edge('down', a, b, {});
 out.down = [down.group.children[0].attrs.d === G.curve(160, 400, 800, 0, true).d, G.curve(160, 400, 800, 0, true).d, G.curve(0, 0, 0, 200, true).uy];
 ui.svg.children = ui.svg.children.filter(function (child) { return child !== down.group; });
 down.group.parentNode = null;
+// An arrow that leads back, from b to a, goes dashed round the two: top
+// to bottom beside them on the right and into a's head from above.
+var round = { x: 0, y: 0, w: 960, h: 400 };
+var backDown = canvas.edge('back', b, a, { around: round });
+out.backDown = [backDown.group.className, backDown.group.children[0].attrs['stroke-dasharray'], backDown.group.children[0].attrs.d === G.path([{ x: 800, y: 300 }, { x: 800, y: 324 }, { x: 984, y: 324 }, { x: 984, y: -24 }, { x: 160, y: -24 }, { x: 160, y: 0 }], 8).d];
+ui.svg.children = ui.svg.children.filter(function (child) { return child !== backDown.group; });
+backDown.group.parentNode = null;
 downOn = false;
+// Left to right: under them and into a's left edge from its left.
+var backRight = canvas.edge('back', b, a, { around: round });
+out.backRight = [backRight.group.children[0].attrs.d === G.path([{ x: 960, y: 150 }, { x: 984, y: 150 }, { x: 984, y: 424 }, { x: -24, y: 424 }, { x: -24, y: 200 }, { x: 0, y: 200 }], 8).d, backRight.path.my, backRight.path.ux, backRight.path.uy];
+ui.svg.children = ui.svg.children.filter(function (child) { return child !== backRight.group; });
+backRight.group.parentNode = null;
+out.aroundPort = G.around({ x: 100, y: 50, side: 'bottom' }, { x: 0, y: 40 }, { x: 0, y: 0, w: 200, h: 80 }, false, 16);
 log = [];
 pointer('pointerdown', 1, 300, 100, named.group.children[1]);
 pointer('pointerup', 1, 300, 100, named.group.children[1]);
@@ -782,6 +795,9 @@ JS
 	pg_assert_same(array('pgc-port pgc-port-out', 'nav-1'), $result['port'], 'a named port carries its name');
 	pg_assert_same(array('nav-1>b', true, true), $result['named'], 'an arrow leaves its port\'s row, ends at its slot, its id kept');
 	pg_assert_same(array(true, 'M160 400 C160 600 800 -200 800 0', 1), $result['down'], 'top to bottom an arrow leaves the foot and comes down into the head');
+	pg_assert_same(array('pgc-edge pgc-edge-dashed', '6 4', true), $result['backDown'], 'an arrow that leads back, top to bottom: dashed, beside its boxes on the right, down into the head');
+	pg_assert_same(array(true, 424, 1, 0), $result['backRight'], 'left to right: under its boxes, its middle on the leg below them, into the left edge moving right');
+	pg_assert_same(array(array('x' => 100, 'y' => 50), array('x' => 100, 'y' => 96), array('x' => -16, 'y' => 96), array('x' => -16, 'y' => 40), array('x' => 0, 'y' => 40)), $result['aroundPort'], 'a port on the foot goes straight down below the boxes first');
 	pg_assert_same(array(672, true, true, true), $result['rerouted'], 'a box moved without edges() draws its own arrows again');
 	pg_assert_true($result['forgotten'], 'an arrow removed from the canvas is forgotten');
 	pg_assert_same(array(true, 'pgc-target'), $result['aim'], 'an arrow from a named port lights another target it may go to');

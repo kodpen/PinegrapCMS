@@ -100,7 +100,10 @@ function test_designer_hide_on_write()
 		. 'w("d-flex d-md-none d-lg-flex", false, false, false),'
 		. 'w("a d-none d-md-block b", true, false, true),'
 		. 'w("d-print-none p-3", false, false, true),'
-		. 'w("p-3", false, false, false)'
+		. 'w("p-3", false, false, false),'
+		. 'w("d-none d-md-flex gap-2", false, false, false),'
+		. 'w(w("d-grid", true, false, false), false, false, false),'
+		. 'w("d-none d-md-inline-flex", false, true, false)'
 		. ']));'
 	);
 
@@ -119,6 +122,9 @@ function test_designer_hide_on_write()
 	pg_assert_same('a d-none d-md-block d-lg-none b', $r[8], 'in the place of the classes it replaces');
 	pg_assert_same('d-print-none p-3 d-lg-none', $r[9]);
 	pg_assert_same('p-3', $r[10], 'nothing hidden on a plain element changes nothing');
+	pg_assert_same('d-flex gap-2', $r[11], 'shown again on phones: the flex of the larger sizes, not block');
+	pg_assert_same('d-grid', $r[12], 'hidden on phones and shown again: the classes it had');
+	pg_assert_same('d-inline-flex d-md-none d-lg-inline-flex', $r[13]);
 }
 
 function test_designer_sticky_from()

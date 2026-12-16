@@ -98,6 +98,13 @@ function test_market_prices_import_columns()
 
 	pg_assert_same(array(2 => 5, 3 => 3), $read['positions']);
 	pg_assert_same(array('price:Mars', 'PRICE:europe'), $read['unknown']);
+
+	$read = pg_market_price_import_columns(
+		array('name', 'price:TÜRKİYE', 'price:IRAK'),
+		array(7 => array('name' => 'Türkiye'), 8 => array('name' => 'Irak'))
+	);
+	pg_assert_same(array(1 => 7, 2 => 8), $read['positions'], 'a market name in Turkish capitals is its market');
+	pg_assert_same(array(), $read['unknown']);
 	pg_assert_true(pg_market_price_is_column_heading(' Price:Europe'));
 	pg_assert_true(!pg_market_price_is_column_heading('price'));
 }

@@ -293,6 +293,20 @@ function test_workspace_wtable_query_bar_leaves_joined_columns_out()
 	pg_assert_contains(lang('The rows cannot be sorted by a lookup or rollup column.'), ws_wtable_query_refusal($columns, ws_wtable_query(array(), 'all', 8)), 'the store refuses one');
 }
 
+// The calendar view's address stays when its filter is applied or cleared.
+function test_workspace_wtable_query_bar_keeps_view()
+{
+	$columns = array('3' => array('id' => 3, 'name' => 'Name', 'type' => 'text', 'options' => array()));
+	$screen = ws_wtable_query_from_get(array('sort' => '3'));
+	$html = ws_wtable_screen_query_bar('workspace_wtables.php', 7, $columns, $screen, array(), false, array(), array('view' => 'calendar', 'by' => '4', 'month' => '2026-02'));
+
+	pg_assert_contains('<input type="hidden" name="view" value="calendar"><input type="hidden" name="by" value="4"><input type="hidden" name="month" value="2026-02">', $html);
+	pg_assert_contains('href="workspace_wtables.php?id=7&amp;view=calendar&amp;by=4&amp;month=2026-02#ws-wt-rows"', $html, 'Clear keeps the calendar');
+
+	$bare = ws_wtable_screen_query_bar('workspace_wtables.php', 7, $columns, $screen, array(), false);
+	pg_assert_false(strpos($bare, 'name="view"') !== false, 'the table view keeps nothing more');
+}
+
 // The screen's typed conditions become the engine's query, as the rows card
 // and the download that keeps the filter read them alike.
 function test_workspace_wtable_query_from_screen()

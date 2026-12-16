@@ -339,7 +339,11 @@ StyleDesigner.definePart('bglayers', function (K) {
         if (key === 'ca') l.c.a = isNaN(num) ? 100 : Math.max(0, Math.min(100, num));
         else if (key === 'sa') chosen(l).c.a = isNaN(num) ? 100 : Math.max(0, Math.min(100, num));
         else if (key === 'sp') { var s = chosen(l); s.pos = isNaN(num) ? s.pos : Math.max(0, Math.min(100, num)); tidy(l, s); }
-        else if (key === 'angle' || key === 'from') l[key] = isNaN(num) ? 0 : ((num % 360) + 360) % 360;
+        else if (key === 'angle' || key === 'from') {
+            l[key] = isNaN(num) ? 0 : ((num % 360) + 360) % 360;
+            // A typed angle is written in degrees, even the corner's own.
+            if (key === 'angle') delete l.to;
+        }
         else if (key === 'size') l.size = v === 'custom' ? 'auto auto' : v;
         else if (key === 'sw' || key === 'sh') {
             var wh = String(l.size || 'auto auto').split(/\s+/);

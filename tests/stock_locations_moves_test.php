@@ -240,6 +240,18 @@ function test_stock_moves_save_plan_refuses_a_name_another_location_has()
 	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('name' => array(7 => 'Shop', 3 => 'Shop', 9 => 'Old shop'))), $locations);
 	pg_assert_same(array('stock_location_name[7]' => 'name_taken'), $plan['errors'], 'only the renamed one is marked');
 
+	// The import reads KADIKÖY as Kadıköy and İZMİR as İzmir
+	// (pg_stock_import_columns()), so a name that differs from another only
+	// by a Turkish capital is the same name.
+	$turkish = $locations;
+	$turkish[2]['name'] = 'Kadıköy';
+	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('name' => array(7 => 'Warehouse', 3 => 'Shop', 9 => 'Kadıköy'), 'new_name' => 'KADIKÖY')), $turkish);
+	pg_assert_same(array('stock_location_new_name' => 'name_taken'), $plan['errors'], 'a new location named as one there is, in Turkish capitals');
+
+	$turkish[2]['name'] = 'İzmir';
+	$plan = pg_stock_locations_save_plan(stock_moves_test_posted(array('name' => array(7 => 'Warehouse', 3 => 'İZMİR', 9 => 'İzmir'))), $turkish);
+	pg_assert_same(array('stock_location_name[3]' => 'name_taken'), $plan['errors'], 'a rename onto another location\'s name in Turkish capitals');
+
 	// A site that already holds two of one name still saves the card, so the
 	// rest of the Ecommerce settings are not blocked by it.
 	$twins = $locations;

@@ -1333,7 +1333,8 @@ function ws_note_lock_present($present, $row, $user_id, $view, $now)
 /**
  * The list while the lock is closed: notes in a locked group are not
  * listed until the list is opened (only the group's name shows), and a
- * search finds a locked note by its title alone. Pure.
+ * search finds a locked note by its title alone, folded as the notes query
+ * folds it (ws_fold(): İ, I, ı and i are one letter). Pure.
  *
  * @param array[] $notes     ws_note_lock_present() rows
  * @param bool    $list_open the lock is open for the list
@@ -1350,7 +1351,7 @@ function ws_note_lock_list_filter($notes, $list_open, $search)
             continue;
         }
 
-        if (!empty($note['lock_closed']) && ($search !== '') && (mb_stripos((string) ($note['title'] ?? ''), $search) === false)) {
+        if (!empty($note['lock_closed']) && ($search !== '') && (mb_strpos(ws_fold((string) ($note['title'] ?? '')), ws_fold($search)) === false)) {
             continue;
         }
 

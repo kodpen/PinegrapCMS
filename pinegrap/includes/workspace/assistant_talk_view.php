@@ -71,14 +71,15 @@ function ws_talk_day_label($timestamp, $now)
  * it is, its markup, its day, the words of its place and where it was
  * asked (panel, studio, canvas, workspace, dashboard: a screen folds the
  * lines asked in another place than its own). A system line (a refusal
- * under the person's words) is drawn as a quiet line. Pure but for
- * ws_talk_day_label().
+ * under the person's words) is drawn as a quiet line; a file the line
+ * carries is named with its address, so a file sent with "+" shows in the
+ * talk. Pure but for ws_talk_day_label().
  *
  * @param array  $payload ws_message_payloads() row
  * @param string $place   ws_talk_place_label() of its asked place, '' for none
  * @param int    $now
  * @param string $origin  ws_talk_place_parse()'s origin, '' for none
- * @return array id, mine, quiet, html, time, day, day_label, place, origin
+ * @return array id, mine, quiet, html, time, day, day_label, place, origin, file (name, url | null)
  */
 function ws_talk_line($payload, $place, $now, $origin = '')
 {
@@ -94,12 +95,29 @@ function ws_talk_line($payload, $place, $now, $origin = '')
         'day_label' => ws_talk_day_label($timestamp, $now),
         'place'     => (string) $place,
         'origin'    => (string) $origin,
+        'file'      => !empty($payload['file']['name']) ? array('name' => (string) $payload['file']['name'], 'url' => (string) ($payload['file']['url'] ?? '')) : null,
     );
 }
 
 /**
- * The lines of a talk for its person, oldest first: deleted ones and lines
- * with no words left out. A place's words are read once for each place;
+ * Is a message of a talk left out of the talk a screen draws? The line a
+ * decision on a proposal's card writes ("… was changed on Claude's
+ * proposal.", kind decision under the answer) is: the card's own line says
+ * it. It stays in the conversation, so what the assistant is told and what
+ * a channel shows do not change. Pure.
+ *
+ * @param array $payload ws_message_payloads() row
+ * @return bool
+ */
+function ws_talk_line_left_out($payload)
+{
+    return ((string) ($payload['kind'] ?? '') === 'decision') && ((int) ($payload['parent_id'] ?? 0) > 0);
+}
+
+/**
+ * The lines of a talk for its person, oldest first: deleted ones, lines
+ * with neither words nor a file and a card decision's line
+ * (ws_talk_line_left_out()) left out. A place's words are read once for each place;
  * an answer also carries steps, cards and links (ws_talk_extras()).
  *
  * @param array   $viewer ws_viewer()
@@ -121,7 +139,7 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
     }
 
     foreach (ws_message_payloads($viewer, $rows) as $payload) {
-        if (!empty($payload['deleted']) || (trim((string) ($payload['html'] ?? '')) === '')) {
+        if (!empty($payload['deleted']) || ((trim((string) ($payload['html'] ?? '')) === '') && empty($payload['file']['name'])) || ws_talk_line_left_out($payload)) {
             continue;
         }
 
@@ -283,7 +301,8 @@ function ws_talk_stop($viewer, $channel)
 /**
  * The newest line of a talk for its person, or null for a talk with none
  * left to show: what the dashboard's Assistant card shows under its field.
- * A few rows are read, so a deleted newest line leaves the one before it.
+ * A page of rows is read, so a deleted newest line, or the lines a run of
+ * card decisions wrote, leave the one before them.
  *
  * @param array $viewer  ws_viewer()
  * @param array $channel the talk
@@ -291,7 +310,7 @@ function ws_talk_stop($viewer, $channel)
  */
 function ws_talk_last_line($viewer, $channel)
 {
-    $lines = ws_talk_view_lines($viewer, ws_messages_page((int) $channel['id'], 0, 5), false);
+    $lines = ws_talk_view_lines($viewer, ws_messages_page((int) $channel['id'], 0, WS_TALK_LINES), false);
 
     return $lines ? $lines[count($lines) - 1] : null;
 }

@@ -50,16 +50,18 @@ function agent_guide_designer_test_text()
 }
 
 // The assistant's instructions up to its rules, as they read before their
-// page lines moved into pg_design_ai_page_lines(): a selected element on a
-// Bootstrap page, a whole custom page, and a request for the whole site.
+// page lines moved into pg_design_ai_page_lines(), less who asked and which
+// page, which stand in the first message (pg_design_ai_asked_line()): a
+// selected element on a Bootstrap page, a whole custom page, and a request
+// for the whole site.
 function test_agent_guide_designer_assistant_prompt_stays_word_for_word()
 {
 	$cases = array(
-		array(array('node_id' => 'sd_4'), array('page_name' => 'home', 'page_id' => 7, 'framework' => 'bootstrap5'), '437cd2de01579df2fe65c4da91ff7b662f9c325d1770cdcb8d86da0a32917efb'),
-		array(array('node_id' => ''), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'custom'), '56cdc47f7c1f17e7f6293c30556418604a8597f72ae86277a92ccc5c5affc47f'),
+		array(array('node_id' => 'sd_4'), array('page_name' => 'home', 'page_id' => 7, 'framework' => 'bootstrap5'), '91ce1ca133b9d71462ac2e27a3ab50ec55c3884ab50a4d82b0f6e8d1fe8619e9'),
+		array(array('node_id' => ''), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'custom'), '2cbace7ef562695453ece82ec02817b0192de8edb134eb24883b11f14ce4e2da'),
 		// A request for the whole site, standing on a page (its own lines,
 		// changed on purpose when they change).
-		array(array('node_id' => PG_DESIGN_AI_SITE, 'page_id' => 9, 'message_id' => 0, 'note_id' => 0), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'bootstrap5'), '6d05f573b8fe1bda5376e3620bd806472d4b779ff80c24dc6188d5414fdebc9b')
+		array(array('node_id' => PG_DESIGN_AI_SITE, 'page_id' => 9, 'message_id' => 0, 'note_id' => 0), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'bootstrap5'), 'bf679dd8b63fff3cd9564a701a8ba600a87e5074856a11de216c0d3f0d4fe365')
 	);
 
 	foreach ($cases as $case) {
@@ -89,8 +91,17 @@ function test_agent_guide_designer_every_operation_and_field_is_in_the_text()
 
 	pg_assert_same(array_merge(pg_design_ai_op_names(), array('html')), array_keys($guide), 'one line per operation');
 
+	// An operation with a sub-topic of its own is written there.
+	$own = pg_agent_guide_designer_tool_subtopics();
+
 	foreach (pg_design_ai_op_names() as $op) {
-		pg_assert_contains('{"op":"' . $op . '"', $text, $op);
+		$where = isset($own[$op]) ? pg_agent_guide_topic_text(pg_agent_guide_registry(), 'designer/' . $own[$op], array('store', 'workspace', 'erp')) : $text;
+
+		pg_assert_contains('{"op":"' . $op . '"', $where, $op);
+	}
+
+	foreach ($own as $op => $name) {
+		pg_assert_same(false, strpos($text, '{"op":"' . $op . '"'), $op . ': only in designer/' . $name);
 	}
 
 	foreach (array('node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'attrs', 'html', 'css', 'name', 'props', 'find', 'replace', 'match_case', 'whole_word') as $field) {

@@ -28,3 +28,13 @@ The panel's action switch refused it before the call, but the external API
 did not: an app could still answer, and so settle, a request the channel
 keeps frozen after "Clear conversation". The check moved into the shared
 function (test: `tests/approval_decide_past_test.php`).
+
+## Which requests are listed as waiting for a person?
+
+`ws_approvals_waiting()` (the Today page's Waiting for you, the dashboard's
+waiting card and widget, the briefing, My day, the AI runs tools) reads
+`ws_approvals_waiting_sql()`: open, the person's answer pending, and the
+deadline not passed. Before, a request whose deadline went by stayed listed
+and counted until `ws_approvals_run()` let it expire, and its Approve was
+refused as closed (test: `tests/approvals_waiting_test.php`). The channel's
+open-items line already left such requests out.

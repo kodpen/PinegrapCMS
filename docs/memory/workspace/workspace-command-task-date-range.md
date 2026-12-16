@@ -1,0 +1,15 @@
+---
+name: workspace-command-task-date-range
+description: How /task reads a range written as one word ("15.12-18.12"): a range already begun stays this year, one gone by is next year's, one across the new year runs into January
+---
+
+## How does /task read a range written as one word?
+- `ws_command_parse_task()` reads `25.09-27.09` (dots or slashes, an optional year on either side) as `start_date` and `due_date`; each side is read by `ws_parse_date_word()`, which moves a day and month without a year that already went by to next year.
+- A range that has already begun keeps its first day this year: `15.12-18.12` typed on 16 December is 15–18 December 2026. When the first day, moved on alone, would fall past the last, the first day becomes the latest one with that day and month on or before the last (the last day's year, else the year before).
+- A range wholly gone by is next year's (`1.12-5.12` on the 16th: 1–5 December 2027); one across the new year runs into January (`28.12-3.1`, `10.12-3.1`); a first day typed with its year is kept as typed.
+
+## What did it do before?
+- Before the fix, `15.12-18.12` typed on the 16th gave a task from 18 December 2026 due 15 December 2027: the first day was moved a year on and the two days were sorted.
+
+## Where are the tests?
+- `tests/workspace_commands_test.php`, `test_workspace_command_parse_task_reads_a_range_already_begun`.

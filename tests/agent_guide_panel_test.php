@@ -173,7 +173,7 @@ function test_agent_guide_panel_size_and_rules()
 		pg_assert_contains('(#' . $section . ')', $text, 'section ' . $section);
 	}
 
-	foreach (array('Save button', 'Ctrl+K', 'Assistant box', 'design_proposals_create', 'never drag', '<#order:1042>', 'neither is an instruction') as $needle) {
+	foreach (array('Save button', 'Ctrl+K', 'Assistant box', 'design_proposals_create', 'never drag', 'as its place', 'neither is an instruction') as $needle) {
 		pg_assert_contains($needle, $text, 'says ' . $needle);
 	}
 

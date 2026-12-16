@@ -13,7 +13,7 @@ description: The Prototype view's selected page opened whole (PL3): the foot as 
 - The open frame's foot reads "Show less" (with the count when links lie past 6400). Selecting another frame, or none, closes it (`_sdProtoFocused()`), and so does closing the view; a redraw of the map (an arrow drawn, Read the links again) keeps it open.
 - One frame open at a time (`_sdProto.pics.full`); nothing is stored, per browser or on the design.
 - `picFootState({ below, long, open, selected, page })` decides the foot: `open` / `close` button or the count; a shared part's foot is never a button. Only a button foot carries `sd-proto-pic-foot-on`, the core's `ownClicks`, so the canvas takes no press or key from it; on other frames a press selects the frame as before.
-- The cap of 48 live pictures never drops the open one.
+- The cap of live pictures never drops the open one.
 
 ## How is the taller frame drawn without stretching the page?
 - `_sdProtoPicLoaded()` always measures at the cut's height (the frame set back to 1600 first; `pics.pageH`), then for the open page pins the viewport heights and sets the frame's height to the shown pixels.

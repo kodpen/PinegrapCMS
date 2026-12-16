@@ -281,6 +281,8 @@
         approval: ['M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7c-3-1-5.5-3.5-5.5-7v-4z', 'M5.5 8l1.75 1.75l3.5-3.5'],
         condition: ['M8 14.5V9L3.5 4.5M8 9l4.5-4.5', 'M3 7.5V4h3.5M13 7.5V4H9.5'],
         split: ['M1.5 8h5', 'M6.5 8l7-5.5M6.5 8l7 0M6.5 8l7 5.5', 'M11.5 2.5h2v2M11.5 13.5h2v-2'],
+        // x = a value: a variable set.
+        set_variable: ['M1.5 4.5l4 7M5.5 4.5l-4 7', 'M8.5 6.5h6M8.5 9.5h6'],
         delay: ['M4 1.75h8M4 14.25h8', 'M5 1.75c0 3 6 3.5 6 6.25s-6 3.25-6 6.25M11 1.75c0 3-6 3.5-6 6.25s6 3.25 6 6.25'],
         end: ['M3.5 14.5V2', 'M3.5 2.5h9l-2 3l2 3h-9'],
         for_each: ['M13.25 8a5.25 5.25 0 1 1 -1.55 -3.7', 'M12.25 1.5v2.75H9.5', 'M6.5 6.25l2.25 1.75l-2.25 1.75'],
@@ -11963,6 +11965,23 @@
         }).catch(fail);
     }
 
+    // The ids of the Data tables this person opened last in this browser,
+    // latest first, as a table's page keeps them (pg_wtable_head.js, the
+    // same key): sent with the ws_home call, which names only the ones the
+    // person still reaches. Nothing is stored on the server.
+    function homeTablesKept() {
+        var path = String(window.location.pathname || '').replace(/[^/]*$/, '');
+        var list;
+
+        try {
+            list = JSON.parse(window.localStorage.getItem('ws-wt-recent:' + path + ':' + ((BOOT && BOOT.me) ? BOOT.me.id : 0)) || '[]');
+        } catch (error) {
+            return [];
+        }
+
+        return Array.isArray(list) ? list.slice(0, 6) : [];
+    }
+
     // A card of Today in the new dashboard's frame (pg_dash.js frame()):
     // the category's icon chip, the title, a count badge kept hidden until
     // there is one, the link to the whole list at the end, then the body.
@@ -13913,7 +13932,15 @@
                 toggle.disabled = !channelId;
                 // No screen is behind the question here: no about line.
                 delete data.about;
-                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, { id: 'ws_assistant', place: 'workspace' });
+                // The writing box's picker opens the other assistant's talk
+                // in place, as its row in the sidebar does.
+                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, {
+                    id: 'ws_assistant',
+                    place: 'workspace',
+                    onPick: function (key) {
+                        self.showAssistant(key);
+                    }
+                });
 
                 if (self.assistantTalk) {
                     self.assistantTalk.focus();
@@ -14000,7 +14027,7 @@
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
 
-            api('ws_home').then(function (data) {
+            api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
                     return;
                 }
@@ -14101,6 +14128,11 @@
             grid.appendChild(self.homeDigest(data));
             grid.appendChild(self.homeDecisions(data));
 
+            // The Data tables the person opened last, only when there are.
+            if (data.tables && data.tables.length) {
+                grid.appendChild(self.homeTables(data));
+            }
+
             // Public channels the person is not in yet, only when there are.
             if (data.join.length) {
                 grid.appendChild(self.homeJoin(data));
@@ -14200,6 +14232,33 @@
             self.homeCount(join, data.join.length);
 
             return join.node;
+        },
+
+        // The Data tables the person opened last, as dashboard tiles: the
+        // table's sign and name, its row count under it; a tile opens the
+        // table, the head's link the Data list.
+        homeTables: function (data) {
+            var card = todayCard('tables', t('home_tables'), 'bi-table', 'S', 'general', CFG.urls.wtables, t('home_tables_all'));
+            var tiles = el('ul', 'pg-dash-tiles ws-today-table-tiles');
+
+            data.tables.forEach(function (table) {
+                var item = el('li');
+                var tile = el('a', 'pg-dash-tile ws-today-table-tile');
+                tile.href = CFG.urls.wtables + '?id=' + encodeURIComponent(table.id);
+                tile.title = table.name;
+
+                var name = el('span', 'ws-today-table-name');
+                name.appendChild(icon('bi-table'));
+                name.appendChild(el('span', 'ws-today-table-text', table.name));
+                tile.appendChild(name);
+                tile.appendChild(el('span', 'pg-dash-tile-note', t('home_tables_rows', table.rows)));
+                item.appendChild(tile);
+                tiles.appendChild(item);
+            });
+
+            card.body.appendChild(tiles);
+
+            return card.node;
         },
 
         // What this place is for: open for somebody who has not written
@@ -20633,7 +20692,7 @@
                 var head = el('div', 'ws-draft-head');
                 var icons = { create: 'bi-plus-square', 'delete': 'bi-trash3', add: 'bi-box-arrow-in-right', remove: 'bi-box-arrow-right', bulk: 'bi-collection', run: 'bi-play-circle', draft: 'bi-alarm' };
 
-                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : ((change.type === 'flow') ? 'bi-diagram-3' : (icons[change.action] || 'bi-pencil-square'))));
+                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : ((change.type === 'flow') ? 'bi-diagram-3' : (change.icon || icons[change.action] || 'bi-pencil-square'))));
 
                 // A record that is not made yet, or is gone, is named by the
                 // proposal itself.
@@ -20746,6 +20805,12 @@
                     });
 
                     card.appendChild(list);
+                }
+
+                // A quiet line under the rows: a settings change says the
+                // whole site changes.
+                if (change.note) {
+                    card.appendChild(el('div', 'ws-draft-meta', change.note));
                 }
 
                 if (change.reason) {
@@ -30230,7 +30295,10 @@
             });
             input = select(labels, value || (meta.values || [''])[0]);
         } else if (meta.kind === 'bool') {
-            input = select([['1', t('sa_yes')], ['0', t('sa_no')]], (value === true || value === 1 || value === '1') ? '1' : '0');
+            // The switch's own words where the server sends them (a page's
+            // search engines: Closed / Open), else Yes / No.
+            var words = meta.labels || {};
+            input = select([['1', words['1'] || t('sa_yes')], ['0', words['0'] || t('sa_no')]], (value === true || value === 1 || value === '1') ? '1' : '0');
         } else if (meta.kind === 'lines') {
             // One line each; the server also takes them separated by commas.
             input = el('textarea', 'pg-input pg-input-sm');

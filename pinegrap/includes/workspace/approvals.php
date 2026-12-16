@@ -1297,6 +1297,26 @@ function ws_approvals_run($limit = 20)
 }
 
 /**
+ * The read of the requests waiting for a person's answer, newest first: open,
+ * their own answer pending, and the deadline not passed. A request whose
+ * deadline went by refuses the answer (ws_approval_decide_check()) before the
+ * job lets it expire (ws_approvals_run()), so it waits for nobody. Pure.
+ *
+ * @param int $user_id
+ * @param int $now
+ * @return string SQL
+ */
+function ws_approvals_waiting_sql($user_id, $now)
+{
+    return "SELECT a.* FROM ws_approval_people p
+        INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0
+            AND (a.closes_at = 0 OR a.closes_at > '" . (int) $now . "')
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        WHERE p.user_id = '" . (int) $user_id . "' AND p.decision = 'pending'
+        ORDER BY a.id DESC LIMIT 50";
+}
+
+/**
  * The requests waiting for this person's answer, newest first, from the
  * channels they may still write in: for the overview.
  *
@@ -1310,11 +1330,7 @@ function ws_approvals_waiting($viewer, $limit = 5)
         return array();
     }
 
-    $rows = (array) db_items("SELECT a.* FROM ws_approval_people p
-        INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
-        WHERE p.user_id = '" . (int) $viewer['id'] . "' AND p.decision = 'pending'
-        ORDER BY a.id DESC LIMIT 50");
+    $rows = (array) db_items(ws_approvals_waiting_sql((int) $viewer['id'], time()));
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php';
     $out = array();

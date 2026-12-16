@@ -87,12 +87,13 @@ function ws_board_import_trello_tone($color)
  */
 function ws_board_import_status_guess($index, $name)
 {
-    $name = function_exists('mb_strtolower') ? mb_strtolower(trim((string) $name), 'UTF-8') : strtolower(trim((string) $name));
-    $name = (string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name);
-    $words = ' ' . trim($name) . ' ';
+    // The name and the words are folded alike: mb_strtolower() alone turns
+    // BİTTİ into "bi" + U+0307 + "tti" + U+0307 and YAPILDI into "yapildi",
+    // so a list named in Turkish capitals met no word.
+    $words = ' ' . ws_board_import_fold_name($name) . ' ';
 
     foreach (array('done', 'complete', 'completed', 'finished', 'closed', 'shipped', 'released', 'bitti', 'bitenler', 'biten', 'tamam', 'tamamlandı', 'tamamlanan', 'tamamlananlar', 'yapıldı', 'yapılanlar') as $word) {
-        if (strpos($words, ' ' . $word . ' ') !== false) {
+        if (strpos($words, ' ' . ws_board_import_fold_name($word) . ' ') !== false) {
             return 'done';
         }
     }
@@ -102,7 +103,7 @@ function ws_board_import_status_guess($index, $name)
     }
 
     foreach (array('to do', 'todo', 'backlog', 'ideas', 'new', 'yapılacak', 'yapılacaklar', 'fikirler', 'yeni') as $word) {
-        if (strpos($words, ' ' . $word . ' ') !== false) {
+        if (strpos($words, ' ' . ws_board_import_fold_name($word) . ' ') !== false) {
             return 'todo';
         }
     }
@@ -358,11 +359,12 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
         return $fail('too_many_cards', count($data['cards']));
     }
 
-    // Labels: one a name, case not counted; a label without a name is
-    // called by its tone, so two such of one colour become one label.
+    // Labels: one a name, case not counted as the channel's labels count it
+    // (ws_label_names_same(): İADE is iade, IŞIK is ışık), so no label of
+    // the file is refused there as a name already taken; a label without a
+    // name is called by its tone, so two such of one colour become one label.
     $labels = array();
     $label_alias = array();
-    $label_by_name = array();
 
     foreach ((is_array($data['labels'] ?? null) ? $data['labels'] : array()) as $label) {
         if (!is_array($label) || !is_scalar($label['id'] ?? null)) {
@@ -376,10 +378,17 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
             $name = (string) ($tone_names[$tone] ?? ucfirst($tone));
         }
 
-        $fold = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+        $same = '';
 
-        if (isset($label_by_name[$fold])) {
-            $label_alias[(string) $label['id']] = $label_by_name[$fold];
+        foreach ($labels as $kept) {
+            if (function_exists('ws_label_names_same') ? ws_label_names_same($kept['name'], $name) : (mb_strtolower($kept['name'], 'UTF-8') === mb_strtolower($name, 'UTF-8'))) {
+                $same = $kept['key'];
+                break;
+            }
+        }
+
+        if ($same !== '') {
+            $label_alias[(string) $label['id']] = $same;
             continue;
         }
 
@@ -389,7 +398,6 @@ function ws_board_import_trello_read($text, $tone_names = array(), $zone = '')
         }
 
         $key = (string) $label['id'];
-        $label_by_name[$fold] = $key;
         $label_alias[$key] = $key;
         $labels[] = array('key' => $key, 'name' => $name, 'tone' => $tone);
     }

@@ -344,3 +344,42 @@ function test_designer_bg_layers_ninth_colour_kept()
 	pg_assert_same(null, $r[0], 'eight layers and a colour are kept as written');
 	pg_assert_same(8, $r[1], 'seven layers and a colour read as eight');
 }
+
+// A linear gradient toward a corner (`to top right`) is not a fixed angle:
+// its line follows the box, about 14 degrees on a 1,200 by 300 banner. It
+// was read as 45deg and written back so the first change of any layer
+// turned a banner's gradient. The corner is written back as long as the
+// angle is not changed; a typed angle is written in degrees, 45 included.
+function test_designer_bg_layers_corner_kept()
+{
+	$r = designer_bg_layers_run(
+		'var two = L.read({ "background-image": "linear-gradient(to top right, #ff0000, #0000ff), url(\"/files/a.png\")" });'
+		. 'var side = L.read({ "background-image": "linear-gradient(to right, #ff0000, #0000ff)" });'
+		. 'var swap = L.read({ "background-image": "linear-gradient(to left bottom, #ff0000, #0000ff)" });'
+		. 'console.log(JSON.stringify([L.write(two.layers)["background-image"], L.write(L.move(two.layers, 1, 0))["background-image"],'
+		. ' L.write(side.layers)["background-image"], L.write(swap.layers)["background-image"], two.layers[0].angle]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same('linear-gradient(to top right, #ff0000 0%, #0000ff 100%), url("/files/a.png")', $r[0], 'a corner is written back as a corner');
+	pg_assert_same('url("/files/a.png"), linear-gradient(to top right, #ff0000 0%, #0000ff 100%)', $r[1], 'moving another layer keeps the corner');
+	pg_assert_same('linear-gradient(90deg, #ff0000 0%, #0000ff 100%)', $r[2], 'a side is its angle');
+	pg_assert_same('linear-gradient(to bottom left, #ff0000 0%, #0000ff 100%)', $r[3], 'the words of a corner in either order');
+	pg_assert_same(45, $r[4], 'the Angle row shows the corner\'s nearest angle');
+
+	$typed = designer_bg_layers_run(
+		designer_bg_layers_part('linear-gradient(to top right, #ff0000 0%, #0000ff 100%)')
+		. 'var out = []; on.change(field("angle", "45")); out.push(style["background-image"]);'
+		. 'on.change(field("angle", "60")); out.push(style["background-image"]);'
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($typed === null) {
+		return;
+	}
+
+	pg_assert_same(array('linear-gradient(45deg, #ff0000 0%, #0000ff 100%)', 'linear-gradient(60deg, #ff0000 0%, #0000ff 100%)'), $typed, 'a typed angle is written in degrees');
+}

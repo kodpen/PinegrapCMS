@@ -226,8 +226,8 @@ if ($bookings_view === 'list') {
 }
 
 // The list named to the assistant: its days and the staff member picked.
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-pg_panel_ask_view(lang('Bookings'), array(
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+pg_assistant_panel_view(lang('Bookings'), array(
     lang('Period') => $bookings_heading,
     lang('Staff')  => ($bookings_staff_id > 0) ? (string) ($bookings_staff[$bookings_staff_id]['name'] ?? '') : '',
 ));

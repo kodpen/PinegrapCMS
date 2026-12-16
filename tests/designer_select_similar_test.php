@@ -117,6 +117,28 @@ function test_select_similar_default_is_same_kind_and_classes_in_the_section()
 	pg_assert_same(array('card', 'shadow'), $res['classes'], 'classes once each');
 }
 
+function test_select_similar_same_classes_leave_out_the_own_style_class()
+{
+	// Cards alike but for a custom style of their own (a padding set on one
+	// in the Spacing box): each carries its own pgs- class.
+	$res = select_similar_test_node(
+		'var row = n("row", "row", {}, ['
+		. ' card("a", "card shadow-sm pgs-a1b2c3"), card("b", "card shadow-sm"),'
+		. ' card("c", "pgs-zz9zz9 shadow-sm card"), card("d", "card pgs-a1b2c3"), card("e", "card shadow-sm pgs-nope") ]);'
+		. 'var P = n("p", "root", {}, [row]);'
+		. 'out = { own: S.find(P, "a", { where: "page" }).ids, plain: S.find(P, "b", { where: "page" }).ids,'
+		. ' oneClass: S.find(P, "d", { by: "oneClass", cls: "pgs-a1b2c3", where: "page" }).ids };'
+	);
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('b', 'c'), $res['own'], 'a card with its own style finds the cards of the same classes, with or without one');
+	pg_assert_same(array('a', 'c'), $res['plain'], 'a card without one finds the cards that have one');
+	pg_assert_same(array('a'), $res['oneClass'], 'sharing the own style class by name still matches');
+}
+
 function test_select_similar_the_four_ways()
 {
 	$res = select_similar_test_node(

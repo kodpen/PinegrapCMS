@@ -695,6 +695,9 @@ StyleDesigner.definePart('overrides', function (K) {
         var vrow = opts.variants ? placeVariantRow(ref, sid, ro) : { html: '', changed: false };
         var h = vrow.html;
         if (vrow.changed) changed.push({ id: '_variant', kind: 'variant', label: _sdT('Variant') });
+        var orows = opts.variants ? placeOptionRows(ref, sid, ro) : { html: '', changed: [] };
+        h += orows.html;
+        changed = changed.concat(orows.changed);
         fields.forEach(function (f) {
             var ch = placeChanged(values, f);
             if (ch) changed.push(f);
@@ -737,6 +740,18 @@ StyleDesigner.definePart('overrides', function (K) {
         // The panel's own reset of the changed dot is not run for these rows.
         holder.addEventListener('click', function (e) {
             var t = e.target;
+            var or = t.closest('[data-co-oreset]');
+            if (or) {
+                e.stopPropagation();
+                if (!or.disabled) placeChoose(holder._sdCoPlace.ref, holder._sdCoPlace.sid, or.getAttribute('data-co-oreset'), 0);
+                return;
+            }
+            var seg = t.closest('[data-co-oseg]');
+            if (seg) {
+                e.stopPropagation();
+                if (!seg.disabled) placeChoose(holder._sdCoPlace.ref, holder._sdCoPlace.sid, seg.getAttribute('data-co-oseg'), parseInt(seg.getAttribute('data-co-oi'), 10) || 0);
+                return;
+            }
             var vr = t.closest('[data-co-vreset]');
             if (vr) {
                 e.stopPropagation();
@@ -764,6 +779,12 @@ StyleDesigner.definePart('overrides', function (K) {
             if (e.target.hasAttribute && e.target.hasAttribute('data-co-variant')) {
                 e.stopPropagation();
                 placeVariant(holder._sdCoPlace.ref, e.target.value);
+                return;
+            }
+            var oid = e.target.getAttribute && e.target.getAttribute('data-co-ochoice');
+            if (oid) {
+                e.stopPropagation();
+                placeChoose(holder._sdCoPlace.ref, holder._sdCoPlace.sid, oid, e.target.type === 'checkbox' ? (e.target.checked ? 1 : 0) : (parseInt(e.target.value, 10) || 0));
                 return;
             }
             var id = e.target.getAttribute && e.target.getAttribute('data-co-field');
@@ -805,6 +826,7 @@ StyleDesigner.definePart('overrides', function (K) {
         if (changed.length) {
             var first = changed[0], v = values[first.id];
             var text = first.kind === 'variant' ? (placeVariantName(sid, ref) || CO.placeVariant(ref))
+                : first.kind === 'option' ? first.text
                 : (first.kind === 'shown' ? _sdT('Hidden') : plainOf(first.kind === 'picture' ? (v && v.src) || v : v));
             sum = { count: changed.length, kind: 'value', text: text, swatch: '' };
         }
@@ -1340,6 +1362,76 @@ StyleDesigner.definePart('overrides', function (K) {
         return { html: html, changed: changed, gone: gone };
     }
 
+    // ── A place's option choices ─────────────────────────────────────────
+    // The component's options (CO.options(), complete ones only) as rows of
+    // "This place": a switch, a segmented control up to four choices, a list
+    // above. A place keeps only the choices that differ from an option's
+    // first value (props._choices, option id => index).
+
+    function placeOptionRows(ref, sid, ro) {
+        var root = compTree(sid);
+        var list = root ? CO.options(root) : [];
+        var mine = root ? CO.choicesKept(root, CO.placeChoices(ref)) : {};
+        var out = { html: '', changed: [] };
+        var dis = ro ? ' disabled' : '';
+        list.forEach(function (o) {
+            var at = hasOwn(mine, o.id) ? mine[o.id] : 0;
+            var ch = at !== 0;
+            var label = o.label || _sdT('Untitled option');
+            var fid = 'sd-co-o-' + esc(o.id);
+            if (ch) out.changed.push({ id: o.id, kind: 'option', label: label, text: o.choices[at].label || o.choices[at].value });
+            var ctl;
+            if (o.kind === 'switch') {
+                ctl = '<label class="sd-prop-switch"><input type="checkbox" class="sd-sw-inp" id="' + fid + '" data-co-ochoice="' + esc(o.id) + '"' + (at === 1 ? ' checked' : '') + dis + '>' +
+                    '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span></label>';
+            } else if (o.choices.length <= 4) {
+                ctl = '<div class="sd-seg-grp" role="group" id="' + fid + '" aria-label="' + esc(label) + '">';
+                o.choices.forEach(function (c, i) {
+                    ctl += '<button type="button" class="sd-seg' + (i === at ? ' sd-seg-on' : '') + '" data-co-oseg="' + esc(o.id) + '" data-co-oi="' + i + '"' +
+                        ' aria-pressed="' + (i === at ? 'true' : 'false') + '"' + dis + '>' + esc(c.label || c.value || String(i + 1)) + '</button>';
+                });
+                ctl += '</div>';
+            } else {
+                ctl = '<select class="form-control form-control-sm" id="' + fid + '" data-co-ochoice="' + esc(o.id) + '"' + dis + '>';
+                o.choices.forEach(function (c, i) {
+                    ctl += '<option value="' + i + '"' + (i === at ? ' selected' : '') + '>' + esc(c.label || c.value || String(i + 1)) + '</option>';
+                });
+                ctl += '</select>';
+            }
+            out.html += '<div class="sd-prop-row sd-co-prow" data-co-row="' + esc(o.id) + '">' +
+                (ch ? '<button type="button" class="sd-chg-reset" data-co-oreset="' + esc(o.id) + '"' + dis +
+                    ' title="' + esc(_sdT('Reset to the component')) + '" aria-label="' + esc(_sdT('Reset {var} to the component', label)) + '"></button>' : '') +
+                '<label class="sd-prop-label' + (ch ? ' sd-prop-modified' : '') + '"' + (o.kind === 'choices' && o.choices.length <= 4 ? '' : ' for="' + fid + '"') + '>' + esc(label) + '</label>' +
+                '<div class="sd-prop-control">' + ctl + '</div></div>';
+        });
+        return out;
+    }
+
+    // The place's choices after option `id` takes value `index`: only the
+    // choices options still have and that differ from their first value;
+    // null when none is left.
+    function placeChoicesWith(root, ref, id, index) {
+        var mine = CO.choicesKept(root, CO.placeChoices(ref));
+        mine[id] = index;
+        var kept = CO.choicesKept(root, mine), out = {}, any = false;
+        Object.keys(kept).forEach(function (k) { if (kept[k] !== 0) { out[k] = kept[k]; any = true; } });
+        return any ? out : null;
+    }
+
+    // A place picks a value of an option: one undo step, the page changed.
+    function placeChoose(ref, sid, id, index) {
+        var root = compTree(sid);
+        if (!root || !ref || ref.type !== 'shared_ref') return;
+        var next = placeChoicesWith(root, ref, id, index);
+        var before = ref.props && ref.props._choices ? JSON.stringify(ref.props._choices) : '';
+        if ((next ? JSON.stringify(next) : '') === before) return;
+        K.saveState();
+        if (!ref.props) ref.props = {};
+        if (next) ref.props._choices = next;
+        else delete ref.props._choices;
+        K.render();
+    }
+
     // The name of the variant a place draws now, '' for none or a gone one.
     function placeVariantName(sid, ref) {
         var root = compTree(sid), stored = CO.placeVariant(ref);
@@ -1375,6 +1467,9 @@ StyleDesigner.definePart('overrides', function (K) {
         addVariantFor: addVariantFor,
         placeVariant: placeVariant,
         placeVariantRow: placeVariantRow,
+        placeOptionRows: placeOptionRows,
+        placeChoicesWith: placeChoicesWith,
+        placeChoose: placeChoose,
         renameVariant: renameVariant,
         duplicateVariant: duplicateVariant,
         nameDone: nameDone,

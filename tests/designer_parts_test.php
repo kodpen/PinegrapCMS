@@ -824,6 +824,34 @@ function test_designer_fonts_part_close_gives_the_focus_back()
 	pg_assert_same(array(true, true, 'none', 1), json_decode($lines[0] ?? '', true), 'a named modal dialog; Close hides it and focuses its opener');
 }
 
+// The browser's search finds a family typed with a Turkish capital İ or a
+// dotless ı: JavaScript lowers İ to i and a combining dot, so "İnter" and
+// "İBM" typed on a Turkish keyboard found nothing.
+function test_designer_fonts_part_search_reads_turkish_i()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$js = designer_fonts_part_js()
+		. 'host.catalogue = function () { return ["Default", "Inter", "IBM Plex Sans", "Lato", "Roboto Slab"]; };'
+		. 'var api = factory(K); api.open(host);'
+		. 'var find = function (q) { byId["sd-gf-search"].listeners.input.call({ value: q }); return (byId["sd-gf-list"].innerHTML.match(/data-gf-pick="[^"]*"/g) || []).map(function (s) { return s.slice(14, -1); }); };'
+		. 'console.log(JSON.stringify([find("İnter"), find("İBM"), find("ıbm plex"), find("INTER"), find("roboto  slab"), find("lato")]));';
+	$file = tempnam(sys_get_temp_dir(), 'sdfonts') . '.js';
+	file_put_contents($file, $js);
+	$lines = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, 'the fonts part runs: ' . implode("\n", $lines));
+	pg_assert_same(array(array('Inter'), array('IBM Plex Sans'), array('IBM Plex Sans'), array('Inter'), array('Roboto Slab'), array('Lato')),
+		json_decode($lines[0] ?? '', true), 'a capital İ and a dotless ı read as i; spaces typed twice read as one');
+}
+
 // The Interactions section's rows and fields are a part: the core draws the
 // section (its header and an empty body) and keeps what the page and the
 // canvas need at open (_sdFxSpec(), _sdFxNormalize(), _sdFxAttrs(),

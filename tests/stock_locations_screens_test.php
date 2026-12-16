@@ -89,6 +89,15 @@ function test_stock_screens_import_columns()
 	pg_assert_same(array(), $read['positions'], 'a site without locations reads no stock column');
 	pg_assert_same(4, count($read['unknown']), 'and names every one of them');
 
+	$turkish = array(
+		array('id' => 5, 'name' => 'İzmir Depo', 'enabled' => 1, 'is_default' => 1),
+		array('id' => 6, 'name' => 'Kadıköy', 'enabled' => 1, 'is_default' => 0),
+		array('id' => 8, 'name' => 'Isparta', 'enabled' => 1, 'is_default' => 0),
+	);
+	$read = pg_stock_import_columns(array('name', 'stock:İZMİR DEPO', 'stock:KADIKÖY', 'stock:ISPARTA'), $turkish);
+	pg_assert_same(array(1 => 5, 2 => 6, 3 => 8), $read['positions'], 'a location name typed in Turkish capitals is its location');
+	pg_assert_same(array(), $read['unknown'], 'and no Turkish-capital heading is left unknown');
+
 	pg_assert_true(pg_stock_is_column_heading(' Stock:Shop'), 'a stock heading');
 	pg_assert_false(pg_stock_is_column_heading('stock_quantity'), 'not a stock heading');
 }

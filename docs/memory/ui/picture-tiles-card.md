@@ -22,7 +22,7 @@ description: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_imag
 ## How does "Compress and scale down" work? (PT5)
 - `pg_pb_render_compress_switch()`: the switch row recipe without its icon tile (`.pg-pics-compress`), `#pg_pb_compress` with no name (posted nowhere), its help naming the shop's product ceiling.
 - On whenever the screen opens; saved nowhere. When the shop's `image_product_optimize` is off (`pg_pb_picture_compress_state()`), it is off, disabled and greyed (`.is-locked`) with "Turned off in Image settings".
-- Read once per upload (`uploadProfile()`, pure in `pg_pics_menu.js`): off, `image_profile` is left out and `add_file.php` (`pg_upload_image_profile()`) stores the file as sent, the upload cap aside, with no Small check; the line under the tiles says "Stored as sent, without compression."
+- Read once per upload (`uploadProfile()`, pure in `pg_pics_menu.js`): off, `image_profile` is left out and the panel's `upload_files` action (`pg_upload_image_profile()`) stores the file as sent, the upload cap aside, with no Small check; the line under the tiles says "Stored as sent, without compression."
 - Pinned: `tests/picture_compress_switch_test.php`, `tests/add_file_image_profile_test.php`.
 
 ## When is a tile marked "Small"?

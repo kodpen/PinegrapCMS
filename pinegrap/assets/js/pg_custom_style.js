@@ -84,9 +84,10 @@
     // A line ends its declaration when the next line starts a new one (or
     // it is the last); it gets its semicolon then, before a comment that
     // closes the line. A value going on over lines (a font list ending in a
-    // comma) is left as it is.
+    // comma) is left as it is. A custom property's name may hold digits
+    // and underscores (`--space-2`).
     function endDecl(line, next) {
-        if (next !== undefined && !/^(--)?[A-Za-z-]+\s*:/.test(next)) return line;
+        if (next !== undefined && !/^(?:--[\w-]+|-?[A-Za-z][\w-]*)\s*:/.test(next)) return line;
         var m = /^(.*?)(\s*\/\*(?:(?!\*\/).)*\*\/\s*)$/.exec(line);
         var code = m ? m[1] : line, tail = m ? m[2] : '';
         if (!code.trim() || /[;,(]\s*$/.test(code)) return line;

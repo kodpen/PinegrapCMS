@@ -3,17 +3,17 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Static checks on the calendar location, ad, login and common region,
- * style, design file, menu item, field and file screens
+ * style, menu item, field and file screens
  * (edit_calendar_event_location.php, duplicate_calendar_event.php,
  * edit_ad.php, view_ads.php, edit_login_region.php, edit_common_region.php,
- * view_styles.php, duplicate_style.php, edit_design_file.php,
- * view_menu_items.php, add_menu_item.php, view_fields.php, edit_files.php):
+ * view_styles.php, duplicate_style.php, view_menu_items.php,
+ * add_menu_item.php, view_fields.php, edit_files.php):
  * their raw queries with values run through db_q() placeholders, not
  * escape()/e() concatenated into the SQL text, and every db_q() call passes
  * one value per '?'. The raw queries left are those without values and
  * those completed by a clause built elsewhere, which may hold a '?': the
  * list filters and sort ($where, $sql_join, $order_by, $form_type_filter),
- * the region and design file updates ($sql_content, $sql_theme) and the
+ * the region updates ($sql_content) and the
  * form name read from the table named by $form_settings_table.
  *
  * @author      Erdal Güral (Kodpen)
@@ -129,12 +129,12 @@ function db_q_regions_styles_menus_test_calls($path)
 // Clause variables a raw query may still be completed by.
 function db_q_regions_styles_menus_test_built($text)
 {
-	return (bool) preg_match('/\$(where|sql_join|order_by|form_type_filter|sql_content|sql_theme|form_settings_table)\b/', $text);
+	return (bool) preg_match('/\$(where|sql_join|order_by|form_type_filter|sql_content|form_settings_table)\b/', $text);
 }
 
 function test_db_q_regions_styles_menus_value_queries_use_db_q()
 {
-	$expected = array('edit_calendar_event_location.php' => 2, 'duplicate_calendar_event.php' => 6, 'edit_ad.php' => 2, 'view_ads.php' => 1, 'edit_login_region.php' => 3, 'edit_common_region.php' => 1, 'view_styles.php' => 0, 'duplicate_style.php' => 4, 'edit_design_file.php' => 5, 'view_menu_items.php' => 3, 'add_menu_item.php' => 2, 'view_fields.php' => 2, 'edit_files.php' => 4);
+	$expected = array('edit_calendar_event_location.php' => 2, 'duplicate_calendar_event.php' => 6, 'edit_ad.php' => 2, 'view_ads.php' => 1, 'edit_login_region.php' => 3, 'edit_common_region.php' => 1, 'view_styles.php' => 0, 'duplicate_style.php' => 4, 'view_menu_items.php' => 3, 'add_menu_item.php' => 2, 'view_fields.php' => 2, 'edit_files.php' => 4);
 
 	foreach ($expected as $path => $minimum) {
 		$db_q = 0;
@@ -166,7 +166,7 @@ function test_db_q_regions_styles_menus_value_queries_use_db_q()
 // elements as the SQL text has placeholders.
 function test_db_q_regions_styles_menus_values_fit_placeholders()
 {
-	foreach (array('edit_calendar_event_location.php', 'duplicate_calendar_event.php', 'edit_ad.php', 'view_ads.php', 'edit_login_region.php', 'edit_common_region.php', 'view_styles.php', 'duplicate_style.php', 'edit_design_file.php', 'view_menu_items.php', 'add_menu_item.php', 'view_fields.php', 'edit_files.php') as $path) {
+	foreach (array('edit_calendar_event_location.php', 'duplicate_calendar_event.php', 'edit_ad.php', 'view_ads.php', 'edit_login_region.php', 'edit_common_region.php', 'view_styles.php', 'duplicate_style.php', 'view_menu_items.php', 'add_menu_item.php', 'view_fields.php', 'edit_files.php') as $path) {
 		foreach (db_q_regions_styles_menus_test_calls($path) as $call) {
 			if ($call['call'] !== 'db_q' || strpos($call['values'], 'array(') !== 0) {
 				continue;

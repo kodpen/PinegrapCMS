@@ -604,7 +604,7 @@ StyleDesigner.definePart('variables', function (K) {
     function kindsText(k) {
         var words = {
             color: _sdT('colour'), size: _sdT('size'), font: _sdT('font'), number: _sdT('number'), weight: _sdT('font weight'),
-            gradient: _sdT('gradient'), duration: _sdT('duration'), shadow: _sdT('shadow'), cubicbezier: _sdT('easing'),
+            gradient: _sdT('gradient'), duration: _sdT('duration'), shadow: _sdT('shadow'), curve: _sdT('easing'),
             typography: _sdT('type style'), border: _sdT('border'), transition: _sdT('transition'), strokestyle: _sdT('line style'),
             reference: _sdT('reference that leads nowhere'), limit: _sdT('over the limit of 24 of your own')
         };
@@ -623,6 +623,7 @@ StyleDesigner.definePart('variables', function (K) {
         var own = [];
         if (r.own_kinds.color) own.push(r.own_kinds.color === 1 ? _sdT('1 colour') : _sdT('{var} colours', r.own_kinds.color));
         if (r.own_kinds.size) own.push(r.own_kinds.size === 1 ? _sdT('1 size') : _sdT('{var} sizes', r.own_kinds.size));
+        if (r.own_kinds.curve) own.push(r.own_kinds.curve === 1 ? _sdT('1 easing curve') : _sdT('{var} easing curves', r.own_kinds.curve));
         var h = '<div class="sd-vars-ask" role="dialog" aria-label="' + attr(_sdT('Import variables from {var}?', file)) + '">' +
             '<div class="sd-vars-ask-head"><b>' + esc(_sdT('Import variables from {var}?', file)) + '</b>' +
             '<span>' + esc(r.tokens === 1 ? _sdT('The file holds 1 token.') : _sdT('The file holds {var} tokens.', r.tokens)) + '</span></div><ul class="sd-vars-eff">' +
@@ -964,5 +965,38 @@ StyleDesigner.definePart('variables', function (K) {
         });
     }
 
-    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve };
+    // "Move values to variables" (the Assistant's move_to_variables): each
+    // row's value taken by a built-in variable (a colour's light value), or
+    // a new own colour or size made with it, in one change of the model,
+    // which gives a design without variables its stylesheet as a binding
+    // does. Answers the token each row now reads, '' for one that cannot be
+    // made (a 25th own variable, a value the model refuses).
+    function adopt(host, rows) {
+        return ready(host).then(function (res) {
+            if (!res) return rows.map(function () { return ''; });
+            var m = copyModel();
+            m.custom = m.custom || [];
+            var out = (rows || []).map(function (r) {
+                var row = S.list.rows.filter(function (vr) { return vr.key === r.variable; })[0];
+                if (!r.custom) {
+                    if (!row || !_sdVarsTypedOk(row, r.value)) return '';
+                    var was = m.values[r.variable];
+                    m.values[r.variable] = (row.kind === 'color') ? { light: r.value, dark: (was && was.dark) || r.value } : r.value;
+                    return tokenOf(r.variable, false);
+                }
+                if (m.custom.length >= 24 || (r.kind !== 'color' && r.kind !== 'size')) return '';
+                var key = r.variable, i = 2;
+                while (m.custom.some(function (x) { return x.key === key; })) key = r.variable + '-' + i++;
+                m.custom.push(r.kind === 'color' ? { key: key, name: r.name, kind: 'color', light: r.value, dark: r.value } : { key: key, name: r.name, kind: 'size', value: r.value });
+                return tokenOf(key, true);
+            });
+            H.setModel(m);
+            S.model = m;
+            if (shown()) draw();
+            change(m, shown());
+            return out;
+        });
+    }
+
+    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve, adopt: adopt };
 });

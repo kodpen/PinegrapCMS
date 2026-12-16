@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the blank-name refusal of the file renames: Edit Design File
- * and the File Manager's file window refuse a name that is empty
+ * Tests for the blank-name refusal of the file renames: the design files
+ * list's quick edit and the File Manager's file window refuse a name that is empty
  * or only spaces before prepare_file_name() turns it into 'file'.
  *
  * @author      Erdal Güral (Kodpen)
@@ -31,17 +31,10 @@ function test_prepare_file_name_keeps_its_default_for_a_blank_name()
 	pg_assert_same('file', prepare_file_name(''), 'an empty name becomes file');
 }
 
-function test_edit_design_file_refuses_a_blank_name_in_the_save_branch()
+// The design files list's quick edit renames through the shared check, which
+// refuses a blank name before prepare_file_name() and the availability check.
+function test_design_file_rename_refuses_a_blank_name()
 {
-	$source = file_rename_blank_source('edit_design_file.php');
-	$else = strpos($source, "        \$notice = lang('The design file was deleted successfully.');\n    }\n    else\n    {");
-	$refusal = strpos($source, 'pg_design_file_form_refusal($name_posted, $stored_name, $id)');
-
-	pg_assert_true($else !== false, 'the save branch follows the delete branch');
-	pg_assert_true(($refusal !== false) && ($refusal > $else), 'the save branch checks the name, Delete does not');
-
-	// The shared check refuses a blank name before prepare_file_name() and
-	// the availability check.
 	$form = file_rename_blank_source('includes/forms/design_file_form.php');
 	$blank = strpos($form, "if (\$name_posted === '') {\n        return lang('Please enter a name.');\n    }");
 	$prepare = strpos($form, '$name = pg_design_file_form_name($name_posted, $stored_name);');

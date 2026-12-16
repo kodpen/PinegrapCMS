@@ -620,3 +620,35 @@ function test_workspace_personal_ical_long_count_rule()
 
 	date_default_timezone_set($previous);
 }
+
+// A rule every other week on Sunday and Monday with WKST=SU, as Google and
+// Outlook write it for a week that starts on Sunday: a Sunday and the Monday
+// after it are one week, so both come in the same fortnight.
+function test_workspace_personal_ical_week_start()
+{
+	$previous = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+	$read = function ($rule) {
+		$text = implode("\r\n", array(
+			'BEGIN:VCALENDAR', 'VERSION:2.0',
+			'BEGIN:VEVENT', 'UID:w', 'SUMMARY:Rota',
+			'DTSTART;TZID=Europe/Istanbul:20260104T100000',
+			'DTEND;TZID=Europe/Istanbul:20260104T110000',
+			'RRULE:' . $rule,
+			'END:VEVENT', 'END:VCALENDAR',
+		));
+
+		return array_map(function ($event) {
+			return date('Y-m-d', $event['starts_at']);
+		}, ws_personal_ical_events($text, strtotime('2026-01-01 00:00:00'), strtotime('2026-01-31 00:00:00')));
+	};
+
+	pg_assert_same(array('2026-01-04', '2026-01-05', '2026-01-18', '2026-01-19'),
+		$read('FREQ=WEEKLY;WKST=SU;INTERVAL=2;BYDAY=SU,MO'), 'the Monday after each Sunday, in the same fortnight');
+	pg_assert_same(array('2026-01-04', '2026-01-12', '2026-01-18', '2026-01-26'),
+		$read('FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO'), 'without WKST the week starts on Monday');
+	pg_assert_same(array('2026-01-04', '2026-01-05'),
+		$read('FREQ=WEEKLY;WKST=SU;INTERVAL=2;BYDAY=SU,MO;COUNT=2'), 'COUNT counts in the week\'s order');
+
+	date_default_timezone_set($previous);
+}

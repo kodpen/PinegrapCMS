@@ -271,25 +271,26 @@ function ws_ai_usage_tokens($json)
 
 /**
  * The tokens of the last 30 days, and of the last 7 within them, from rows
- * already narrowed to one agent. Pure.
+ * already narrowed to one agent: sent (in, the cached part included), read
+ * from the provider's cache (cached; 0 before its column) and answered
+ * (out). Pure.
  *
- * @param array[] $rows week (1: within 7 days), tokens_in, tokens_out
- * @return array d7 => in, out; d30 => in, out
+ * @param array[] $rows week (1: within 7 days), tokens_in, tokens_out, tokens_cached
+ * @return array d7 => in, out, cached; d30 => in, out, cached
  */
 function ws_ai_tokens_periods($rows)
 {
-    $out = array('d7' => array('in' => 0, 'out' => 0), 'd30' => array('in' => 0, 'out' => 0));
+    $out = array('d7' => array('in' => 0, 'out' => 0, 'cached' => 0), 'd30' => array('in' => 0, 'out' => 0, 'cached' => 0));
 
     foreach ((array) $rows as $row) {
         $in = max(0, (int) ($row['tokens_in'] ?? 0));
         $used = max(0, (int) ($row['tokens_out'] ?? 0));
+        $cached = min($in, max(0, (int) ($row['tokens_cached'] ?? 0)));
 
-        $out['d30']['in'] += $in;
-        $out['d30']['out'] += $used;
-
-        if ((int) ($row['week'] ?? 0) === 1) {
-            $out['d7']['in'] += $in;
-            $out['d7']['out'] += $used;
+        foreach (((int) ($row['week'] ?? 0) === 1) ? array('d30', 'd7') : array('d30') as $period) {
+            $out[$period]['in'] += $in;
+            $out[$period]['out'] += $used;
+            $out[$period]['cached'] += $cached;
         }
     }
 
@@ -319,9 +320,11 @@ function ws_agent_activity_tokens($rows)
 }
 
 /**
- * One period's tokens in words. Pure but for the site's number separators.
+ * One period's tokens in words, with the part of the input read from the
+ * provider's cache when there was one. Pure but for the site's number
+ * separators.
  *
- * @param array $period in, out
+ * @param array $period in, out, cached
  * @return string
  */
 function ws_ai_tokens_text($period)
@@ -329,6 +332,11 @@ function ws_ai_tokens_text($period)
     $format = function ($n) {
         return function_exists('pg_format_number') ? pg_format_number((int) $n, 0) : number_format((int) $n);
     };
+    $cached = (int) ($period['cached'] ?? 0);
+
+    if ($cached > 0) {
+        return lang(array('string' => '{var:1} in ({var:2} from the cache), {var:3} out', 'vars' => array($format($period['in'] ?? 0), $format($cached), $format($period['out'] ?? 0))));
+    }
 
     return lang(array('string' => '{var:1} in, {var:2} out', 'vars' => array($format($period['in'] ?? 0), $format($period['out'] ?? 0))));
 }
@@ -563,7 +571,7 @@ function ws_agent_activity_read_counts($agents)
     }
 
     $now = time();
-    $tokens = ws_ai_tokens_ready() ? ', SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out' : '';
+    $tokens = ws_ai_tokens_ready() ? ', SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out' . (ws_ai_tokens_cached_ready() ? ', SUM(tokens_cached) AS tokens_cached' : '') : '';
     $rows = (array) db_items("SELECT agent, status, (created_at > '" . ($now - 7 * 86400) . "') AS week, COUNT(*) AS n" . $tokens . "
         FROM ws_ai_requests
         WHERE " . $where . " AND created_at > '" . ($now - 30 * 86400) . "'
@@ -782,7 +790,7 @@ function ws_ai_read_tokens()
 
     $now = time();
 
-    return ws_ai_tokens_periods((array) db_items("SELECT (created_at > '" . ($now - 7 * 86400) . "') AS week, SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out
+    return ws_ai_tokens_periods((array) db_items("SELECT (created_at > '" . ($now - 7 * 86400) . "') AS week, SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out" . (ws_ai_tokens_cached_ready() ? ', SUM(tokens_cached) AS tokens_cached' : '') . "
         FROM ws_ai_requests
         WHERE agent = 'ai' AND created_at > '" . ($now - 30 * 86400) . "'
         GROUP BY week"));

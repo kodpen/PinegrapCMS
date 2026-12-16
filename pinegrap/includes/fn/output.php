@@ -3115,14 +3115,13 @@ function output_header($properties = false)
     // row the header already holds, the person's "May use assistants" once
     // the talk's schema step has run; a registered agent is asked once a
     // session in a while
-    // (pg_panel_ask_agents()).
+    // (pg_assistant_panel_agents()).
     $output_ask_button = '';
     $output_ask_drawer = '';
     $output_ask_script = '';
     $output_ask_shown = false;
     $output_assistant_screen = '';
     if (($toolbar != true) && !$bar_in_drawer && $output_workspace_rights && !empty($output_workspace_rights['member'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
         $output_assistant_screen = pg_assistant_panel_screen($_SERVER['SCRIPT_NAME'] ?? '');
         $output_ask_config = function_exists('waf_config_row') ? waf_config_row() : null;
@@ -3130,7 +3129,7 @@ function output_header($properties = false)
         // loaded: the button's own question then finds the answer kept
         // and asks no query.
         $output_ask_allowed = pg_assistant_panel_shown(true, $user)
-            && (pg_panel_ask_shown($output_workspace_rights, $output_ask_config, false) || pg_panel_ask_agents());
+            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false) || pg_assistant_panel_agents());
         $output_ask_shown = $output_ask_allowed && ($output_assistant_screen !== 'workspace.php');
 
         // On the Workspace screen the button opens the talk there, a row
@@ -3142,7 +3141,7 @@ function output_header($properties = false)
     }
     if ($output_ask_shown) {
         $output_assistant_open = pg_assistant_panel_is_open();
-        $output_ask_button = pg_panel_ask_button($output_assistant_open);
+        $output_ask_button = pg_assistant_panel_button($output_assistant_open);
         $output_ask_drawer = pg_assistant_panel_column($output_assistant_open, $output_assistant_screen);
         $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');
         $output_body_class .= pg_assistant_panel_body_class($output_assistant_open);
@@ -3552,7 +3551,7 @@ function pg_agent_guide_url($topic = '')
  *   tour           true when the tour of the frame can be played here
  *   workspace      ws_rights() of the signed-in user, or null
  *   ask            true when the top bar draws "Ask the assistant": below
- *                  576 px its item stands here (pg_panel_ask_menu_row())
+ *                  576 px its item stands here (pg_assistant_panel_menu_row())
  *
  * @param array $user    the signed-in user (validate_user())
  * @param array $options
@@ -3720,8 +3719,8 @@ function pg_account_menu($user, $options = array())
     $output .= $row($software_url . '/my_account_link.php', 'bi-person', lang('My Account'), $parent_target);
 
     // "Ask the assistant" on a phone, where the bar has no room for it.
-    if (!empty($options['ask']) && function_exists('pg_panel_ask_menu_row')) {
-        $output .= pg_panel_ask_menu_row();
+    if (!empty($options['ask']) && function_exists('pg_assistant_panel_menu_row')) {
+        $output .= pg_assistant_panel_menu_row();
     }
 
     // Connected applications (connected_apps.php), offered while the site has
@@ -5701,7 +5700,6 @@ function output_menu($properties = false)
         case 'edit_theme_css.php':
         case 'view_design_files.php':
         case 'add_design_file.php':
-        case 'edit_design_file.php':
         case 'edit_javascript.php':
         case 'import_design.php':
         case 'import_zip.php':
@@ -8678,8 +8676,9 @@ function pg_js_bundle_tags($bundle, $defer = true)
 
 /**
  * pg_js_bundle_tags() for a bundle two parts of one page may ask for (the
- * top bar and the dashboard ask for pg_ask): the first call prints it, a
- * later one prints nothing, so the page carries one copy.
+ * Assistant column and the Workspace screen's button ask for pg_assistant):
+ * the first call prints it, a later one prints nothing, so the page carries
+ * one copy.
  *
  * @param string $bundle a key of pg_js_bundles()
  * @param bool   $defer  run after the document is parsed, in order

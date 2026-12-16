@@ -17,7 +17,7 @@ module: asset_lists
 
 ## How does a designer part bring its own stylesheet?
 - Its file in `includes/designer_parts/` adds `'styles' => array('assets/css/style_designer_<topic>.css')`; `pg_css_bundles()` builds `assets/css/style_designer_<part>.min.css` from them (`designer/designer-parts-on-demand.md`).
-- `pg_designer_part_urls()` hands the stylesheet first; `_sdPartScript()` adds a `.css` address as a `<link>`, so the rules arrive before the part's scripts draw. No part has `styles` yet.
+- `pg_designer_part_urls()` hands the stylesheet first; `_sdPartScript()` adds a `.css` address as a `<link>`, so the rules arrive before the part's scripts draw. The part `compoptions` is the first with `styles`.
 
 ## How does a test read the designer's rules?
 - `pg_css_bundle_text('assets/css/style_designer.min.css')`, never `style_designer.css` by path: LF5 moved 25 tests to it, so a rule is found wherever its source is.

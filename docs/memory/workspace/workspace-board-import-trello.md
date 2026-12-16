@@ -9,8 +9,8 @@ description: A Trello board's JSON export read as a new channel's board (BD6 fir
 
 ## How is the file read?
 - `ws_board_import_trello_read($text, $tone_names, $zone)`, pure. A file without `lists`, `cards` and `name` is `not_trello`. Field names as known in 2026-12 (Trello's pages could not be opened): lay a real export against the fixture `tests/fixtures/trello/board.json` when one is at hand.
-- Lists: open ones by `pos`; the status guessed by `ws_board_import_status_guess()`: a name holding a done word (done, completed, bitti, tamamlandı …) is `done`, the first list or a to-do word `todo`, the rest `doing`. Archived lists and their cards are left out.
-- Labels: one a name, case not counted (the second "urgent" folds into the first); a nameless label takes its tone's name, so two greens are one label. Tone by `ws_board_import_trello_tone()`: yellow amber, red and pink rose, purple violet, sky teal, lime green, black and none gray; `_dark`/`_light` shades take their colour.
+- Lists: open ones by `pos`; the status guessed by `ws_board_import_status_guess()`: a name holding a done word (done, completed, bitti, tamamlandı …) is `done`, the first list or a to-do word `todo`, the rest `doing`. BİTTİ matches too (#15762). Archived lists and their cards are left out.
+- Labels: one a name, case not counted as `ws_label_names_same()` counts it ("urgent", "İADE"/"iade" fold into the first); a nameless label takes its tone's name, so two greens are one label. Tone by `ws_board_import_trello_tone()`: yellow amber, red and pink rose, purple violet, sky teal, lime green, black and none gray; `_dark`/`_light` shades take their colour.
 - Cards: title (255), description through `ws_note_import_convert()`, checklists after it (`**Name**` then `- [x]`/`- [ ]` items), attachments as `- File: [name](url)` (a non-http address as words), cut at 8000. Start and due become days on the site's clock; a start after the due day is dropped. Archived cards are kept with `archived` true for the preview's switch. `<@user:12>` text is untagged.
 - Comments: `commentCard` actions, oldest first, with the writer's name (from the members when the action has none) and time.
 

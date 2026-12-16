@@ -19,6 +19,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
+// The fields a Workspace proposal may change too: their values pass the
+// same rule here (pg_settings_field_value()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
+
 // The IndexNow key is saved on IndexNow's page of Connections
 // (pg_indexnow_key_save()); this card no longer sends it.
 
@@ -173,7 +177,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $sql_ai_crawler_fields .=
             "robots_ai_rules = '" . ((post_value('robots_ai_rules') == '1') ? 1 : 0) . "',
             robots_ai_training = '" . ((post_value('robots_ai_training') == '1') ? 1 : 0) . "',
-            llms_txt = '" . ((post_value('llms_txt') == '1') ? 1 : 0) . "',
+            llms_txt = '" . pg_settings_field_value('llms_txt', post_value('llms_txt')) . "',
             additional_llms_content = '" . escape(trim((string) post_value('additional_llms_content'))) . "',";
     }
 
@@ -184,7 +188,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     if (pg_schema_has('config', 'max_image_preview_large') && array_key_exists('title', $_POST)) {
         $sql_seo_switch_fields =
-            "max_image_preview_large = '" . ((post_value('max_image_preview_large') == '1') ? 1 : 0) . "',";
+            "max_image_preview_large = '" . pg_settings_field_value('max_image_preview_large', post_value('max_image_preview_large')) . "',";
     }
 
     // Redirect to the main host (2026.11.0, 11.0.52), under the same rule.
@@ -196,15 +200,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Only what the cards on this screen edit.
     db("UPDATE config
         SET
-            title = '" . escape(post_value('title')) . "',
-            meta_description = '" . escape(post_value('meta_description')) . "',
+            title = '" . escape(pg_settings_field_value('title', post_value('title'))) . "',
+            meta_description = '" . escape(pg_settings_field_value('meta_description', post_value('meta_description'))) . "',
             additional_sitemap_content = '" . escape(trim(post_value('additional_sitemap_content'))) . "',
             additional_robots_content = '" . escape(trim(post_value('additional_robots_content'))) . "',
             $sql_app_icon_field
             $sql_seo_jsonld_fields
             $sql_ai_crawler_fields
             $sql_seo_switch_fields
-            strutured_data = '" . escape(post_value('strutured_data')) . "',
+            strutured_data = '" . pg_settings_field_value('strutured_data', post_value('strutured_data')) . "',
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
@@ -217,7 +221,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if (pg_schema_has('config_text') && array_key_exists('share_card_background', $_POST)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/share_card.php');
 
-        pg_config_text_save('share_card', (post_value('share_card') === '1') ? '1' : '');
+        pg_config_text_save('share_card', pg_settings_field_value('share_card', post_value('share_card')));
         pg_config_text_save('share_card_background', pg_share_card_color_value(post_value('share_card_background'), '#1f2937'));
         pg_config_text_save('share_card_color', pg_share_card_color_value(post_value('share_card_color'), '#ffffff'));
     }

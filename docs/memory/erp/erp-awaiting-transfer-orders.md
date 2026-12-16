@@ -19,8 +19,8 @@ description: Awaiting-payment (bank transfer) orders: derived state predicate, p
 ## How are unpaid transfer orders auto-cancelled?
 - `job.php`, right after the abandoned-order block. Active when `ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0` (`config.ecommerce_offline_payment_cancel_days`, `?? 0` in `init.php`; Settings → E-Ticaret offline payment row, 0–255, non-digits stripped and trimmed on save).
 - Selects orders with `order_date` past the threshold, `paid_at = 0`, `status = 'complete'`, `COALESCE(erp_invoice_id,0) = 0`; cancels in batches of 50 with `process_order_cancellation($id, $reason, true, 0, false)`.
-- An invoiced order is left to the accountant; a shipped one (`_order_has_shipped`) is skipped. The check is in the sweep because the admin flag bypasses the function's own shipping gate.
-- Reason key `Cancelled automatically: bank transfer not received within {var:1} days.` is written to `cancellation_reason`.
+- An invoiced order is left to the accountant; a shipped one (a parcel with a number) is left out by the query, `pg_offline_payment_cancel_sql()`, as the admin flag skips the function's own shipping gate. Skipped after the batch was read, 50 shipped orders at the oldest end filled every batch and no later order was cancelled.
+- Reason `Cancelled automatically: bank transfer not received within {var:1} days.` goes to `cancellation_reason`.
 
 ## Where is the cancel reason shown?
 - `view_order.php` under the status row (with the `cancelled_at` date) and in the customer timeline (`widgets.php`, "Cancelled — reason").

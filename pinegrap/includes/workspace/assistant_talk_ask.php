@@ -378,7 +378,7 @@ function ws_talk_place_origins()
  * a record's screen, named by its record's kind): the screens of the
  * panel's search (pg_panel_search_screens()), the record screens and the
  * list and report screens that name themselves to the assistant
- * (pg_panel_ask_kinds(), pg_panel_ask_view_screens()).
+ * (pg_assistant_panel_kinds(), pg_assistant_panel_view_screens()).
  *
  * @return array screen file => English name
  */
@@ -390,7 +390,7 @@ function ws_talk_place_screens()
         return $screens;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
 
     $screens = array();
@@ -401,7 +401,7 @@ function ws_talk_place_screens()
         }
     }
 
-    foreach (array_merge(array_values(pg_panel_ask_kinds()), array_keys(pg_panel_ask_view_screens())) as $file) {
+    foreach (array_merge(array_values(pg_assistant_panel_kinds()), array_keys(pg_assistant_panel_view_screens())) as $file) {
         if (!isset($screens[$file])) {
             $screens[$file] = '';
         }
@@ -542,8 +542,8 @@ function ws_talk_place_for($viewer, $request)
     $id = (is_scalar($request['place_id'] ?? null) && preg_match('/^[1-9][0-9]{0,9}$/', (string) $request['place_id'])) ? (int) $request['place_id'] : 0;
     $screens = ($origin === 'panel') ? ws_talk_place_screens() : array();
 
-    // The panel names a record of a screen of its own (pg_panel_ask_kinds()).
-    $record = (($kind !== '') && ($id > 0) && (($origin !== 'panel') || pg_panel_ask_subject_of($kind, $id))
+    // The panel names a record of a screen of its own (pg_assistant_panel_kinds()).
+    $record = (($kind !== '') && ($id > 0) && (($origin !== 'panel') || pg_assistant_panel_subject_of($kind, $id))
         && (ws_talk_place_record($viewer, $kind, $id) !== null)) ? array('kind' => $kind, 'id' => $id) : null;
 
     return ws_talk_place_tag($origin, is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '', $record, $screens);

@@ -37,7 +37,12 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
+/**
+ * The longest text the card's job box takes, in characters.
+ */
+if (!defined('PG_DASHBOARD_V2_AI_JOB_MAX')) {
+    define('PG_DASHBOARD_V2_AI_JOB_MAX', 2000);
+}
 
 /**
  * The proposal chips shown; the count says how many wait in all.
@@ -271,6 +276,44 @@ function pg_dashboard_v2_ai_proposals($viewer)
     }
 
     return $chips;
+}
+
+/**
+ * The channels a message from the card may go to, in the order they are
+ * tried: the one the person last asked an assistant in (Claude, when
+ * $claude), then the oldest public ones; only unarchived channels the person
+ * may post in.
+ *
+ * @param array $viewer ws_viewer()
+ * @param bool  $claude the last channel the person asked Claude in
+ * @return array[] ws_channel() rows
+ */
+function pg_dashboard_v2_ai_channels($viewer, $claude = false)
+{
+    $ids = array();
+    $last = (int) db_value("SELECT channel_id FROM ws_ai_requests
+        WHERE requested_by = '" . (int) $viewer['id'] . "' AND channel_id > 0" . ($claude ? ws_claude_only() : '') . "
+        ORDER BY id DESC LIMIT 1");
+
+    if ($last > 0) {
+        $ids[] = $last;
+    }
+
+    foreach ((array) db_values("SELECT id FROM ws_channels WHERE kind = 'public' AND archived_at = 0 ORDER BY id LIMIT 20") as $id) {
+        $ids[] = (int) $id;
+    }
+
+    $channels = array();
+
+    foreach (array_unique($ids) as $id) {
+        $channel = ws_channel($id);
+
+        if ($channel && ((int) ($channel['archived_at'] ?? 0) === 0) && ws_can_post_channel($viewer, $channel)) {
+            $channels[] = $channel;
+        }
+    }
+
+    return $channels;
 }
 
 /**

@@ -5892,182 +5892,12 @@ body.toolbar {
   z-index: 99;
 }
 
-/* ══ Ask the assistant ════════════════════════════════════════════════════ */
-/* The top bar's drawer (pg_panel_ask_drawer(), includes/fn/panel_ask.php),
-   drawn by pgAskTalk.mount() (pg_ask_talk.js) with the panel look's parts:
-   30rem wide like the bell's, the whole width on a phone. The head holds the
-   title, "New chat" and Close; in the body only the talk scrolls; the field
-   and the note stand in the foot, always in reach. The dashboard card's own
-   rules (pg_dash.src.css) are scoped to the card, so they do not reach the
-   drawer on the screens that load that sheet. */
-#ask_assistant.pg-ask-drawer {
-  --pg-drawer-width: min(30rem, 100vw);
-}
-#ask_assistant .pg-ask-head {
-  gap: 8px;
-}
-#ask_assistant .pg-ask-head .drawer-title {
-  margin: 0;
-}
-#ask_assistant .pg-ask-tools {
-  display: flex;
-  align-items: center;
-  margin-inline-start: auto;
-}
-#ask_assistant .pg-ask-tools [hidden],
-#ask_assistant .pg-ask-foot[hidden],
-#ask_assistant .pg-dash-ai-log[hidden] {
-  display: none;
-}
-#ask_assistant .pg-ask-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-#ask_assistant .pg-ask-loading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-#ask_assistant .pg-dash-card-note,
-#ask_assistant .pg-ask-failed {
-  margin: 0;
-  color: var(--pg-fg-2);
-}
-#ask_assistant .pg-dash-ai-talk {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
-#ask_assistant .pg-dash-ai-pick {
-  display: flex;
-  flex-direction: column;
-}
-/* The talk: the newest line at the foot, the person's lines at the right. */
-#ask_assistant .pg-dash-ai-log {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-#ask_assistant .pg-dash-ai-line {
-  align-self: flex-start;
-  max-width: 90%;
-  padding: 6px 10px;
-  border-radius: var(--pg-radius-bubble);
-  background: var(--pg-surface-2);
-  color: var(--pg-fg-body);
-  font-size: var(--pg-text-2);
-  overflow-wrap: anywhere;
-}
-#ask_assistant .pg-dash-ai-line[data-mine="1"] {
-  align-self: flex-end;
-  background: var(--pg-tint-soft);
-}
-#ask_assistant .pg-dash-ai-line-who {
-  display: block;
-  font-size: var(--pg-text-meta);
-  font-weight: var(--pg-weight-strong);
-  color: var(--pg-fg-2);
-}
-#ask_assistant .pg-dash-ai-line-open {
-  margin-inline-start: 8px;
-  font-size: var(--pg-text-meta);
-  white-space: nowrap;
-}
-/* No wrap: Bootstrap's footer wraps, and a wrapping column takes the width
-   of its longest line, so a long chip would widen the drawer. */
-#ask_assistant .pg-ask-foot {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  gap: 6px;
-}
-#ask_assistant .pg-dash-ai-chat-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-#ask_assistant .pg-dash-ai-input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-#ask_assistant .pg-dash-ai-status {
-  margin: 0;
-  font-size: var(--pg-text-meta);
-  color: var(--pg-fg-2);
-}
-#ask_assistant .pg-dash-ai-status[data-tone="bad"] {
-  color: var(--pg-danger-ink);
-}
-/* The record the screen named (pg_panel_ask_about()): the look's neutral
-   pill above the field, the kind's icon in place of its state dot, the text
-   cut at the drawer's width, and Remove beside it; the quiet line under the
-   note says what the assistant reads. */
-#ask_assistant .pg-ask-about[hidden],
-#ask_assistant .pg-ask-about-note[hidden] {
-  display: none;
-}
-#ask_assistant .pg-ask-about {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-#ask_assistant .pg-ask-about-pill {
-  min-width: 0;
-  overflow: hidden;
-}
-#ask_assistant .pg-ask-about-pill::before {
-  content: none;
-}
-#ask_assistant .pg-ask-about-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#ask_assistant .pg-ask-about-note {
-  margin: 0;
-}
-/* A list or report screen (pg_panel_ask_view()): the same chip, and under it
-   the whole line that goes in brackets after the person's words, wrapped. */
-#ask_assistant .pg-ask-view-line[hidden] {
-  display: none;
-}
-#ask_assistant .pg-ask-view-line {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-/* The sentence before the first question: the look's result line made
-   neutral (grey tile and frame; its teal says a test passed), its words
-   taking the room and the quiet "Got it" at its end, set apart from the chip
-   and the field under it. */
-#ask_assistant .pg-ask-notice {
-  margin-bottom: 4px;
-  background: color-mix(in srgb, var(--pg-tone-gray) 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-gray) 22%, transparent);
-}
-#ask_assistant .pg-ask-notice-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-#ask_assistant .pg-ask-notice-ok {
-  flex: 0 0 auto;
-}
+/* ══ Ask the assistant button ════════════════════════════════════════════ */
 /* Below sm the bar is full (ui/panel-top-bar-phone.md): the button gives
-   way, as the quick note does, and the account menu's item opens the drawer. */
+   way, as the quick note does, and the account menu's item opens the
+   Assistant column. */
 @media (max-width: 575.98px) {
-  #header .pg-ask-nav {
+  #header .pg-assistant-nav {
     display: none;
   }
 }
@@ -6277,6 +6107,18 @@ body.toolbar {
 .pg-assistant-me a {
   color: inherit;
 }
+/* The file a line carries, by name, under its words. */
+.pg-assistant-line-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-line-file:not(:first-child) {
+  margin-top: 4px;
+}
 .pg-assistant-answer {
   margin-top: 10px;
 }
@@ -6443,7 +6285,7 @@ body.toolbar {
   margin: 6px 4px 0;
   color: var(--pg-fg-3);
 }
-#header #ask_toggle[aria-pressed="true"] {
+#header #assistant_toggle[aria-pressed="true"] {
   color: var(--pg-accent);
   background: var(--pg-hover);
 }
@@ -6529,11 +6371,36 @@ body.toolbar {
 .pg-assistant-card-dismiss {
   margin-left: auto;
 }
+/* "Apply all (9)" and "Dismiss all" under an answer's last card, and the
+   sentence after them. */
+.pg-assistant-bulk[hidden] {
+  display: none;
+}
+.pg-assistant-cards > p {
+  margin: 8px 0 0;
+}
 .pg-assistant-card-done {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+/* A job's leave: its card asks above the first proposal; once given, one
+   quiet line with Take it back. */
+.pg-assistant-leave .pg-assistant-card-title .bi {
+  color: var(--pg-accent);
+}
+.pg-assistant-leave-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+/* A failure's sentence wraps beside its icon, not under it. */
+.pg-assistant-card-done.is-trouble {
+  flex-wrap: nowrap;
+  align-items: baseline;
 }
 .pg-assistant-links {
   display: flex;
@@ -6568,20 +6435,16 @@ body.toolbar {
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
 }
-/* The picker's list opens upward, on the floating surface. */
+/* The picker's list opens upward, on the floating surface
+   (backend_assistant_context.src.css, with the ring's popover). */
 .pg-assistant-pick-list {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
-  z-index: 5;
   min-width: 15rem;
   margin: 0;
   padding: 4px;
   list-style: none;
-  border: 1px solid var(--pg-border-color);
-  border-radius: var(--pg-radius-lg);
-  background: var(--pg-surface-float);
-  box-shadow: var(--pg-shadow-float);
 }
 .pg-assistant-pick-list:focus-visible {
   outline: 2px solid var(--pg-accent);
@@ -35980,6 +35843,12 @@ html.ws-flow-layer-on body {
 /* Its Outputs tab: a value's or an arrow's line wraps beside its name. */
 .wsf-assist-outputs .wsf-link-row { flex-wrap: nowrap; }
 .wsf-assist-outputs .wsf-link-row > .pg-text-meta { flex: 1 1 0; min-width: 0; }
+/* The flow's variables in the name's window: the name and value take the
+   row, the pencil and × stay beside them; the add row puts the kind and the
+   start value under the name. */
+.wsf-variables .wsf-link-row { flex-wrap: nowrap; }
+.wsf-variables .wsf-link-row > .flex-grow-1 { flex: 1 1 0; min-width: 0; }
+.wsf-variables .wsf-link-add > select { flex: 0 0 auto; width: auto; }
 .pgc-node[class*="wsf-group-"] { --pgc-node-accent: var(--wsf-kind); }
 /* A flow box as a card (wsf-card, cardFace() in workspace_flow.js): the
    card surface, the hairline and the card shadow; the group's colour only on
@@ -37374,6 +37243,28 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
 .wsf-number {
   max-width: 8rem;
 }
+/* An arrow that leads back: dashed in the arrows' own colour round
+   the boxes it runs again, its "↺ n" pill at the middle; its count is a
+   row "At most [n] times" on its form and in its box's Next list. */
+.pgc-edge.pgc-edge-dashed.wsf-edge-back .pgc-edge-line {
+  stroke: var(--pgc-line, #7d8696);
+}
+.wsf-back-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+.wsf-link-back .wsf-back-row {
+  flex: 1 1 100%;
+  margin-left: calc(1em + var(--ws-space-2));
+}
+.wsf-back-count {
+  width: 5rem;
+}
+.wsf-outline-back {
+  margin-left: var(--ws-space-2);
+}
 .wsf-keys summary {
   cursor: pointer;
 }
@@ -37475,6 +37366,17 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   max-width: 100%;
   margin-left: auto;
   overflow: hidden;
+  font-size: 10px;
+}
+/* The pass of a box an arrow leads back over ("2 of 5"): a gray pill after
+   its state. */
+.wsf-run-pass {
+  margin-left: .25rem;
+}
+.pgc-node .wsf-run-pass {
+  flex: none;
+  height: 16px;
+  padding: 0 6px;
   font-size: 10px;
 }
 /* A run's flag (runFlag()): Completed green, Waiting amber, Running blue,
@@ -48636,6 +48538,12 @@ main#content.pg-install {
   font-size: var(--pg-text-meta);
   color: var(--pg-fg-3);
   white-space: nowrap;
+}
+.ws-use-cached {
+  display: block;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-regular);
+  color: var(--pg-fg-3);
 }
 .ws-use-share {
   display: inline-flex;

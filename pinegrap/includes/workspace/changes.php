@@ -48,6 +48,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A product's pictures, options, prices and catalog name (fields of the
+// product kind below).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
+
+// The site settings fields a change may name (kind setting).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -175,6 +182,15 @@ function ws_change_types()
                 'custom_field_3'          => array('text', 255, lang('Custom field 3'), 'custom_field_3'),
                 'custom_field_4'          => array('text', 255, lang('Custom field 4'), 'custom_field_4'),
                 'notes'                   => array('long', 2000, lang('Notes'), 'notes'),
+                // Written by product_reach.php, on an update only: the whole
+                // list of pictures (file names, the main one first), one
+                // option per attribute, prices by market laid over the
+                // stored ones, the catalog name as the screen cleans it.
+                'images'                  => array('images', array(30, 100), lang('Pictures'), '__images'),
+                'options'                 => array('options', 20, lang('Options'), '__options'),
+                'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
+                'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
+                'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
             ),
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
@@ -197,7 +213,7 @@ function ws_change_types()
             'right'   => 'ecommerce',
             'tag'     => 'order',
             'table'   => 'orders',
-            'actions' => array('update'),
+            'actions' => array('update', 'ship'),
             'names'   => array('order_number'),
             'fields'  => array(
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
@@ -212,6 +228,16 @@ function ws_change_types()
                 // order screen and the API's shipment write it; the customer
                 // is not mailed from here.
                 'tracking_numbers'    => array('lines', array(20, 100), lang('Tracking Numbers'), '__tracking_numbers'),
+            ),
+            // "Mark as shipped" for one shipping address, as View Order's
+            // button writes it (change_order_ship.php): the address (the
+            // order's only one when left out), its tracking numbers with a
+            // carrier for each, and the ship date (today when left out). It
+            // mails the customer where the shop does on shipping: tier 3.
+            'ship'    => array(
+                'address_id' => array('int', array(1, 2147483647), lang('Shipping address'), ''),
+                'parcels'    => array('parcels', array(20, 100), lang('Tracking Numbers'), ''),
+                'ship_date'  => array('date', 0, lang('Ship Date'), ''),
             ),
         ),
         'contact' => array(
@@ -408,7 +434,10 @@ function ws_change_types()
         ),
         // A page's details, as the page screen and the external API write
         // them; what the page shows is designed on the page itself. Whoever
-        // may edit the page's folder may change them.
+        // may edit the page's folder may change them. The address, the
+        // folder, the search engine fields past noindex and the styles are
+        // read, checked and written by change_page.php; the address and the
+        // folder are tier 3 (visitors' links, who may open the page).
         'page' => array(
             'label'   => lang('Page'),
             'right'   => '',
@@ -423,13 +452,22 @@ function ws_change_types()
                 'search'           => array('bool', 0, lang('In site search'), 'page_search'),
                 'search_keywords'  => array('keywords', 1000, lang('Search keywords'), 'page_search_keywords'),
                 'sitemap'          => array('bool', 0, lang('In the site map'), 'sitemap'),
-                'noindex'          => array('bool', 0, lang('Closed to search engines'), 'noindex'),
+                'noindex'          => array('bool', 0, lang('Search engines'), 'noindex'),
                 'meta_keywords'    => array('long', 2000, lang('Meta keywords'), 'page_meta_keywords'),
                 'comments'         => array('bool', 0, lang('Comments'), 'comments'),
                 'comments_open'    => array('bool', 0, lang('Allow New Comments'), 'comments_allow_new_comments'),
                 'comments_publish' => array('bool', 0, lang('Automatically Publish Comments'), 'comments_automatic_publish'),
                 'comments_login'   => array('bool', 0, lang('Require Login to Comment'), 'comments_require_login_to_comment'),
+                'address'          => array('page_address', 100, lang('Address'), 'page_name'),
+                'folder_id'        => array('int', array(1, 2147483647), lang('Folder'), '__page_folder'),
+                'nofollow'         => array('bool', 0, lang('Do Not Follow Links on This Page (nofollow)'), 'nofollow'),
+                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url'),
+                'noarchive'        => array('bool', 0, lang('Do Not Keep a Cached Copy (noarchive)'), 'noarchive'),
+                'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
+                'style'            => array('int', array(0, 2147483647), lang('Page Style'), 'page_style'),
+                'mobile_style'     => array('int', array(0, 2147483647), lang('Mobile Page Style'), 'mobile_style_id'),
             ),
+            'tier3'   => array('address', 'folder_id'),
         ),
         // A file in the file manager: its description, its folder and, for a
         // text file, its words. Its name is its address, so it is not changed
@@ -561,7 +599,59 @@ function ws_change_types()
                 'body'  => array('long', defined('WS_NOTE_MAX') ? WS_NOTE_MAX : 60000, lang('Text'), 'body'),
             ),
         ),
+        // A field of the site's settings, from the named list of
+        // includes/fn/settings_fields.php (pg_settings_field_catalogue(),
+        // which tests/workspace_setting_change_test.php holds these lines
+        // to), applied by a person who may open Site Settings through the
+        // check its card's save uses. The settings row is one: its id is 1.
+        // One change holds the fields of one card. No application proposes
+        // one (ws_proposal_closed_change()), and no bulk change, scheduled
+        // action, flow or agent applies one.
+        'setting' => array(
+            'label'   => lang('Site Settings'),
+            'right'   => '',
+            'tag'     => '',
+            'table'   => 'config',
+            'actions' => array('update'),
+            'names'   => array(),
+            'fields'  => array(
+                'organization_name'       => array('text', 100, lang('Organization Name'), 'organization_name'),
+                'organization_address_1'  => array('text', 100, lang('Organization Address') . ' 1', 'organization_address_1'),
+                'organization_address_2'  => array('text', 100, lang('Organization Address') . ' 2', 'organization_address_2'),
+                'organization_city'       => array('text', 100, lang('Organization City'), 'organization_city'),
+                'organization_state'      => array('text', 100, lang('Organization State'), 'organization_state'),
+                'organization_zip_code'   => array('text', 10, lang('Organization Zip Code'), 'organization_zip_code'),
+                'organization_country'    => array('text', 100, lang('Organization Country'), 'organization_country'),
+                'date_format'             => array('enum', array('month_day', 'day_month'), lang('Date Format'), 'date_format'),
+                'time_format'             => array('enum', array('twelve_hours', 'twenty_four_hours'), lang('Time Format'), 'time_format'),
+                'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
+                'meta_description'        => array('text', 255, lang('Web Browser Description'), 'meta_description'),
+                'max_image_preview_large' => array('bool', 0, lang('Allow large image previews in search results'), 'max_image_preview_large'),
+                // Kept in config_text, read by ws_change_record().
+                'share_card'              => array('bool', 0, lang('Share card'), '__share_card'),
+                'strutured_data'          => array('bool', 0, lang('Describe pages to search engines with structured data'), 'strutured_data'),
+                'llms_txt'                => array('bool', 0, lang('Publish llms.txt'), 'llms_txt'),
+                'chat_widget_title'       => array('text', 100, lang('Bubble label'), 'chat_widget_title'),
+                'chat_welcome_message'    => array('long', 500, lang('Welcome message'), 'chat_welcome_message'),
+            ),
+        ),
     );
+
+    // The settings fields this site keeps (a column an upgrade has not made
+    // yet is no field), none where the module is not there.
+    if (function_exists('pg_settings_fields_offered')) {
+        $setting_fields = pg_settings_fields_offered();
+
+        foreach (array_keys($types['setting']['fields']) as $name) {
+            if (!isset($setting_fields[$name])) {
+                unset($types['setting']['fields'][$name]);
+            }
+        }
+    }
+
+    if (!function_exists('pg_settings_fields_offered') || empty($types['setting']['fields'])) {
+        unset($types['setting']);
+    }
 
     // A page's and a record's translations, one field a target language
     // (assist_translation.php); none on a site that translates nothing.
@@ -594,7 +684,13 @@ function ws_change_types()
     // A page is closed to search engines only where the upgrade that added
     // the switch was taken.
     if (!function_exists('pg_page_noindex_ready') || !pg_page_noindex_ready()) {
-        unset($types['page']['fields']['noindex']);
+        unset($types['page']['fields']['noindex'], $types['page']['fields']['nofollow']);
+    }
+
+    // The canonical address, noarchive and the snippet length came with a
+    // later upgrade.
+    if (!function_exists('pg_page_seo_extras_ready') || !pg_page_seo_extras_ready()) {
+        unset($types['page']['fields']['canonical_url'], $types['page']['fields']['noarchive'], $types['page']['fields']['max_snippet']);
     }
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
@@ -632,6 +728,19 @@ function ws_change_types()
             if (!waf_table_has_column('products', $name)) {
                 unset($types['product']['fields'][$name]);
             }
+        }
+    }
+
+    // A compare-at price and prices by market where their upgrades were taken.
+    if (isset($types['product'])) {
+        ws_pr_load();
+
+        if (!pg_compare_at_price_ready()) {
+            unset($types['product']['fields']['compare_at_price']);
+        }
+
+        if (!pg_market_prices_ready()) {
+            unset($types['product']['fields']['market_prices']);
         }
     }
 
@@ -686,6 +795,11 @@ function ws_change_fields_for($type, $action)
         return array();
     }
 
+    // An order marked as shipped takes its own.
+    if ($action === 'ship') {
+        return $type['ship'] ?? array();
+    }
+
     return $type['fields'];
 }
 
@@ -698,7 +812,7 @@ function ws_change_fields_for($type, $action)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? null));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? null)));
 }
 
 /**
@@ -966,9 +1080,25 @@ function ws_change_value($field, $value)
 
             return array_values($ids);
 
+        // An order's parcels marked as shipped: number and carrier
+        // (change_order_ship.php).
+        case 'parcels':
+            return function_exists('ws_order_ship_parcels_value') ? ws_order_ship_parcels_value($value, $field[1]) : null;
+
         // A new form's fields (assist_form_new.php).
         case 'form_fields':
             return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
+
+        // A product's pictures, options, prices by market, catalog name.
+        case 'images':
+        case 'options':
+        case 'market_prices':
+        case 'address':
+            return ws_pr_value($field, $value);
+        // A page's address, cleaned as the page screen cleans a name
+        // (change_page.php).
+        case 'page_address':
+            return function_exists('ws_page_reach_address_value') ? ws_page_reach_address_value($value) : null;
     }
 
     return null;
@@ -1004,6 +1134,11 @@ function ws_change_value_refusal($field, $value, $label)
 
     if (ws_change_value($field, $value) !== null) {
         return '';
+    }
+
+    // An order's parcels say what they take.
+    if ($field[0] === 'parcels') {
+        return lang(array('string' => '{var:1}: at most {var:2} tracking numbers of up to {var:3} characters, each with a carrier of up to 20 characters or none.', 'vars' => array((string) $label, (int) $field[1][0], (int) $field[1][1])));
     }
 
     $number = $value;
@@ -1736,6 +1871,12 @@ function ws_change_current_value($field, $row)
         case 'form_fields':
             return is_array($raw) ? $raw : array();
 
+        // A product's pictures, options and prices by market (ws_pr_record()).
+        case 'images':
+        case 'options':
+        case 'market_prices':
+            return is_array($raw) ? $raw : array();
+
         default:
             return trim((string) $raw);
     }
@@ -1830,6 +1971,11 @@ function ws_change_record($type, $id)
         return null;
     }
 
+    // The site's settings: the listed fields only, never the whole row.
+    if ($type === 'setting') {
+        return ws_change_setting_record((int) $id);
+    }
+
     $key = $types[$type]['key'] ?? 'id';
     $row = db_item("SELECT * FROM " . $types[$type]['table'] . " WHERE " . $key . " = '" . (int) $id . "' LIMIT 1");
 
@@ -1841,6 +1987,15 @@ function ws_change_record($type, $id)
 
     if ($type === 'order') {
         $row['__tracking_numbers'] = ws_change_order_tracking($row['id']);
+    }
+
+    if ($type === 'product') {
+        $row = ws_pr_record($row);
+    }
+
+    // A page's folder, a draft's being where Publish puts it.
+    if (($type === 'page') && function_exists('ws_page_reach_record')) {
+        $row = ws_page_reach_record($row);
     }
 
     // A form's text answers by field name, and the kind of each field.
@@ -2149,6 +2304,12 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return $channel && ws_can_post_channel($viewer, $channel);
     }
 
+    // The site's settings: whoever may open Site Settings (roles 0 to 2,
+    // pg_settings_reader()).
+    if ($type === 'setting') {
+        return ws_change_setting_allowed($viewer['role'] ?? 9);
+    }
+
     // A role is an administrator's to give.
     if ($type === 'user') {
         return ((int) $viewer['role'] === 0);
@@ -2249,6 +2410,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 {
     switch ($type) {
 
+        // Fields of the named list, all of one card.
+        case 'setting':
+            return pg_settings_fields_refusal(array_keys((array) $values), pg_settings_fields_offered());
+
         // Each text altered is the record's, not a reviewed translation,
         // and passes the check an engine's answer passes.
         case 'translation':
@@ -2302,7 +2467,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 }
             }
 
-            return '';
+            return ($type === 'product') ? ws_pr_check($viewer, $action, $record, (array) $values) : '';
 
         case 'user':
             if ((int) $viewer['role'] !== 0) {
@@ -2361,6 +2526,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return '';
 
         case 'order':
+            // Marked as shipped: View Order's rules for the address
+            // (change_order_ship.php).
+            if ($action === 'ship') {
+                return function_exists('ws_order_ship_check') ? ws_order_ship_check($record, $values) : lang('Invalid request.');
+            }
+
             // A status moves the way the external API moves it
             // (pg_order_status_move()): never to or from a basket, and out of
             // cancelled only to complete or exported, through the restore.
@@ -2422,6 +2593,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return '';
             }
 
+            // The address, the folder, the search engine fields past noindex
+            // and the styles (change_page.php).
+            $reach = function_exists('ws_page_reach_check') ? ws_page_reach_check($viewer, $record, $values) : '';
+
+            if ($reach !== '') {
+                return $reach;
+            }
+
             // The three search switches as they would be after the change.
             $noindex = array_key_exists('noindex', $values) ? (bool) $values['noindex'] : !empty($record['noindex']);
             $sitemap = array_key_exists('sitemap', $values) ? (bool) $values['sitemap'] : !empty($record['sitemap']);
@@ -2434,7 +2613,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang(array('string' => 'A page of type {var:1} cannot be included in the site map.', 'vars' => $record['page_type']));
             }
 
-            return '';
+            // A page only signed-in people may open is never read by a
+            // search engine, so its search switches change nothing.
+            return ws_change_page_search_refusal($values, ws_change_page_access($record, $values));
 
         case 'file':
             // A new file is a canvas saved into a folder.
@@ -2590,6 +2771,75 @@ function ws_change_system_page_types()
         'order form', 'registration confirmation', 'registration entrance',
         'affiliate sign up form', 'affiliate sign up confirmation', 'affiliate welcome',
     );
+}
+
+/**
+ * The page fields that speak only to search engines: whether the page is
+ * indexed, listed in the site map, and how a crawler reads it. Fields an
+ * install does not offer (ws_change_types() drops them) are never proposed.
+ *
+ * @return string[]
+ */
+function ws_change_page_search_fields()
+{
+    return array('noindex', 'sitemap', 'nofollow', 'canonical_url', 'noarchive', 'max_snippet');
+}
+
+/**
+ * The access type of the folder a page is in (get_access_control_type():
+ * public, guest, registration, membership or private), or would be in when
+ * the same proposal moves it. Public when the folder tree cannot be read.
+ *
+ * @param array $record ws_change_record('page', ...)
+ * @param array $values the proposed fields
+ * @return string
+ */
+function ws_change_page_access($record, $values = array())
+{
+    $folder = isset($values['folder_id']) ? (int) $values['folder_id'] : (int) ($record['page_folder'] ?? 0);
+
+    if (($folder <= 0) || !function_exists('get_access_control_type')) {
+        return 'public';
+    }
+
+    return (string) get_access_control_type($folder);
+}
+
+/**
+ * Why a proposal of a page's search engine fields is refused, or '': a page
+ * that is not open to everyone answers a crawler with the sign-in, so the
+ * search engine never reads it, whatever its switches say. Pure.
+ *
+ * @param array  $values the proposed fields
+ * @param string $access ws_change_page_access()
+ * @return string
+ */
+function ws_change_page_search_refusal($values, $access)
+{
+    if (($access === 'public') || !array_intersect(array_keys((array) $values), ws_change_page_search_fields())) {
+        return '';
+    }
+
+    return lang('This page is not open to visitors, so search engines cannot read it.');
+}
+
+/**
+ * The words a switch of the catalogue is shown with, on and off: Yes and No,
+ * but for a switch whose label would read as its opposite under them (a
+ * page's noindex is "Search engines: Open → Closed", never a negative label
+ * over No → Yes). Pure.
+ *
+ * @param string $type a kind of ws_change_types()
+ * @param string $name its field
+ * @return array array(on, off)
+ */
+function ws_change_bool_words($type, $name)
+{
+    if (($type === 'page') && ($name === 'noindex')) {
+        return array(lang('Closed'), lang('Open'));
+    }
+
+    return array(lang('Yes'), lang('No'));
 }
 
 /**
@@ -2828,6 +3078,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         $record_id = (int) ($change['id'] ?? 0);
 
+        // The site's settings are one row.
+        if ($type === 'setting') {
+            $record_id = 1;
+        }
+
         // A channel's summary is the channel the request came from.
         if (($type === 'channel') && ($record_id !== (int) $channel_id)) {
             return $refuse(lang('A summary is proposed for the channel the request came from.'));
@@ -2886,7 +3141,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             // A sales quote turned into an invoice draft: the quote is the
             // whole change, so no field is taken.
         } else {
-            if (empty($fields)) {
+            // An order marked as shipped may name nothing: its only address,
+            // no tracking number, today.
+            if (empty($fields) && ($action !== 'ship')) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -2945,6 +3202,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     }
 
                     $to = array_merge($from, $to);
+                }
+
+                // Prices by market: only the markets named change.
+                if ($field[0] === 'market_prices') {
+                    $to = ws_pr_prices_merge($from, $to);
                 }
 
                 // Translations by string id: only texts the record has,
@@ -3008,6 +3270,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $list = ws_change_erp_quote_fill($list);
                 }
             }
+        }
+
+        // The address an order is marked shipped for is named on the card.
+        if (($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_fill')) {
+            $list = ws_order_ship_fill($record, $list);
         }
 
         $proposed = array();
@@ -3210,15 +3477,31 @@ function ws_change_show($type, $name, $value, $limit = 300)
     $types = ws_change_types();
     $field = isset($types[$type]) ? (ws_change_field($types[$type], $name) ?? array('text')) : array('text');
 
+    // A page's folder with who may open it there, a style by its name.
+    $page = function_exists('ws_page_reach_show') ? ws_page_reach_show($type, $name, $value) : null;
+
+    if ($page !== null) {
+        return $page;
+    }
+
     switch ($field[0]) {
         case 'money':
             return ws_money_out((int) $value);
 
         case 'bool':
-            return $value ? lang('Yes') : lang('No');
+            return ws_change_bool_words($type, $name)[$value ? 0 : 1];
 
         case 'int':
+            // The address an order is marked shipped for, by its name.
+            if (($type === 'order') && ($name === 'address_id') && function_exists('ws_order_ship_show')) {
+                return (string) ws_order_ship_show($type, $name, $value);
+            }
+
             return (string) (int) $value;
+
+        // An order's parcels: "number (carrier)".
+        case 'parcels':
+            return function_exists('ws_order_ship_parcels_text') ? ws_order_ship_parcels_text($value) : '';
 
         case 'ids':
             // Calendars by their names; records by their number (the card
@@ -3300,6 +3583,12 @@ function ws_change_show($type, $name, $value, $limit = 300)
         // A new form's fields: how many and their labels.
         case 'form_fields':
             return function_exists('ws_assist_fn_show') ? ws_assist_fn_show($value, $limit) : '';
+
+        // A product's pictures, options and prices by market.
+        case 'images':
+        case 'options':
+        case 'market_prices':
+            return ws_pr_show($field, $value, $limit);
     }
 
     // Descriptions may carry markup: the card shows the words.
@@ -3632,6 +3921,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         if ($sees && $cancels) {
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
+        } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
+            $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && ($action === 'delete')) {
             $warning = ws_change_binned($type)
                 ? lang('This moves the record to the Recycle Bin, where it can be restored.')
@@ -3664,6 +3955,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $label = '';
         }
 
+        // The site's settings: headed by the card, with the gear, a quiet line
+        // that the whole site changes, and applied each on its own.
+        $setting = ($type === 'setting') ? ws_change_setting_heading(array_map(function ($item) {
+            return (string) ($item['name'] ?? '');
+        }, $fields)) : '';
+
         $action_labels = array(
             'update' => '',
             'create' => lang('New record'),
@@ -3671,12 +3968,16 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'add'    => lang('Into the group'),
             'remove' => lang('Out of the group'),
             'invoice' => lang('Into an invoice draft'),
+            'ship'    => lang('Mark as shipped'),
         );
 
         $out[(int) $row[$by]][] = array(
             'id'           => (int) $row['id'],
             'type'         => $type,
-            'type_label'   => ($upkeep !== '') ? $upkeep : $types[$type]['label'],
+            'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : $types[$type]['label']),
+            'icon'         => ($setting !== '') ? 'bi-gear' : '',
+            'note'         => ($setting !== '') ? lang('Changes the whole site.') : '',
+            'alone'        => ($setting !== ''),
             'action'       => $action,
             'action_label' => $action_labels[$action] ?? '',
             'record_html'  => $record_html,
@@ -4072,10 +4373,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
-    } elseif ($by_kind === 'assist') {
+    } elseif (($by_kind === 'assist') && ((int) ($change['assist_job_id'] ?? 0) > 0)) {
         $body .= ' ' . ($undoable
             ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
             : lang('Applied at once as the job\'s permissions allow.'));
+    } elseif ($by_kind === 'assist') {
+        // A talk's change applied under the leave its person gave for the
+        // job (assistant_talk_leave.php): no flow job, undone on its card.
+        $body .= ' ' . ($undoable
+            ? lang('Applied at once under the leave given for this job; it may be undone on its card for 7 days.')
+            : lang('Applied at once under the leave given for this job.'));
     }
 
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
@@ -4149,6 +4456,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     $tag = ($types[$type]['tag'] !== '')
         ? '<#' . $types[$type]['tag'] . ':' . $record_id . '>'
         : '“' . ws_change_record_name($type, $values) . '” (' . $types[$type]['label'] . ')';
+
+    if ($type === 'setting') {
+        $tag = ws_change_setting_heading(array_keys($values));
+    }
     $lines = array();
 
     // A private kind is named by its tag alone, as the proposal card hides
@@ -4210,6 +4521,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $sentence = 'Taken out of {var:1} on Claude\'s proposal. {var:2}';
             break;
 
+        case 'ship':
+            $sentence = '{var:1} was marked as shipped on Claude\'s proposal. {var:2}';
+            break;
+
         // A sales quote turned into an invoice draft: the draft is tagged.
         case 'invoice':
             $lines = array('<#invoice:' . (int) ($done['invoice_id'] ?? 0) . '>');
@@ -4268,6 +4583,13 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
 
     $type = (string) $type;
     $action = (string) $action;
+
+    // The site's settings row is no record kind: recorded as the Site
+    // Settings screen records it (id 0), named by the card it was changed on.
+    if (($type === 'setting') && !empty($done['ok'])) {
+        return array('table' => 'config', 'action' => 'update', 'id' => 0,
+            'label' => lang(array('string' => '{var:1}, on Claude\'s proposal', 'vars' => ws_change_setting_heading(array_keys($values)))));
+    }
 
     if (empty($done['ok']) || !isset($tables[$type])) {
         return array();
@@ -4379,7 +4701,12 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         $record_id = ($action === 'create') ? (int) ($done['id'] ?? 0) : $id;
 
         if ($target && ($record_id > 0)) {
-            if ($target['table'] !== 'offers') {
+            if (isset($target['label'])) {
+                // A line named by its target (the site's settings: the card),
+                // under the id the table is recorded with.
+                pg_audit_record($target['action'], $target['table'], (int) $target['id'], $before,
+                    function_exists('ws_ai_voice') ? ws_ai_voice($target['label']) : $target['label']);
+            } elseif ($target['table'] !== 'offers') {
                 pg_audit_record($target['action'], $target['table'], $record_id, $before);
             } elseif ($offers) {
                 $after = _pg_offer_audit_state($record_id);
@@ -4805,8 +5132,9 @@ function ws_change_write_product($viewer, $action, $record, $values)
     }
 
     $set = array();
+    $reach = array_intersect_key($values, array_flip(ws_pr_field_names()));
 
-    foreach ($values as $name => $value) {
+    foreach (array_diff_key($values, $reach) as $name => $value) {
         $column = $fields[$name][3];
 
         switch ($fields[$name][0]) {
@@ -4835,6 +5163,10 @@ function ws_change_write_product($viewer, $action, $record, $values)
     $set[] = "timestamp = UNIX_TIMESTAMP()";
 
     db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+
+    if (!empty($reach)) {
+        ws_pr_write($record, $reach);
+    }
 
     // Approved in the Workspace, so it is a change made in the panel.
     if (array_key_exists('price', $values)) {
@@ -4972,6 +5304,11 @@ function ws_change_write_stock($viewer, $action, $record, $values)
  */
 function ws_change_write_order($viewer, $action, $record, $values)
 {
+    // Marked as shipped through View Order's own write (change_order_ship.php).
+    if ($action === 'ship') {
+        return function_exists('ws_order_ship_write') ? ws_order_ship_write($viewer, $record, $values) : array('ok' => false, 'error' => lang('Invalid request.'), 'id' => 0);
+    }
+
     $status = $values['status'] ?? null;
     $move = ($status === null) ? 'none' : pg_order_status_move((string) $record['status'], (string) $status);
 
@@ -5899,8 +6236,12 @@ function ws_change_write_page($viewer, $action, $record, $values)
     $fields = ws_change_types()['page']['fields'];
     $set = array();
 
+    // The address, the folder and the snippet length as the page screen
+    // writes them (change_page.php).
+    $reach = function_exists('ws_page_reach_sql') ? ws_page_reach_sql($record, $values) : array('names' => array(), 'parts' => array());
+
     foreach ($values as $name => $value) {
-        if (isset($fields[$name])) {
+        if (isset($fields[$name]) && !in_array($name, $reach['names'], true)) {
             $set[$fields[$name][3]] = is_bool($value) ? ($value ? 1 : 0) : $value;
         }
     }
@@ -5915,7 +6256,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
         }
     }
 
-    $parts = array();
+    $parts = $reach['parts'];
 
     foreach ($set as $column => $value) {
         $parts[] = $column . " = '" . e((string) $value) . "'";
@@ -5927,6 +6268,11 @@ function ws_change_write_page($viewer, $action, $record, $values)
 
     db("UPDATE page SET " . implode(', ', $parts) . ", page_timestamp = UNIX_TIMESTAMP(), page_user = '" . (int) $viewer['id'] . "'
         WHERE page_id = '" . $id . "' LIMIT 1");
+
+    // A draft's new folder, the old address kept as a redirect.
+    if (function_exists('ws_page_reach_after')) {
+        ws_page_reach_after($viewer, $record, $values);
+    }
 
     // Site search keeps its own index of the promoted keywords.
     if (function_exists('update_tag_cloud_keywords_for_page') && (array_key_exists('page_search', $set) || array_key_exists('page_search_keywords', $set))) {
@@ -5949,7 +6295,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'Page ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['page_name'])));
 
-    pg_announce('page.updated', array('id' => $id, 'name' => (string) $record['page_name']));
+    pg_announce('page.updated', array('id' => $id, 'name' => (string) ($values['address'] ?? $record['page_name'])));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
 }
@@ -6310,4 +6656,99 @@ function ws_change_write_note($viewer, $action, $record, $values)
     ws_change_log(lang('A note was added in the Workspace, on Claude\'s proposal.'));
 
     return array('ok' => true, 'error' => '', 'id' => (int) $saved['note_id']);
+}
+
+/**
+ * The site's settings as a record of kind setting: the fields of the named
+ * list this site keeps, each under its column (a config_text switch under
+ * __share_card), and id 1. Nothing else of the settings row is read.
+ *
+ * @param int $id
+ * @return array|null
+ */
+function ws_change_setting_record($id)
+{
+    if ((int) $id !== 1) {
+        return null;
+    }
+
+    $types = ws_change_types();
+
+    if (!isset($types['setting'])) {
+        return null;
+    }
+
+    $values = pg_settings_fields_read(array_keys($types['setting']['fields']));
+    $row = array('id' => 1);
+
+    foreach ($types['setting']['fields'] as $name => $field) {
+        $value = $values[$name] ?? '';
+        $row[$field[3]] = ($field[0] === 'bool') ? (((string) $value === '1') ? 1 : 0) : $value;
+    }
+
+    return $row;
+}
+
+/**
+ * May a person of this role change the site's settings: whoever may open
+ * Site Settings, roles 0 to 2 (pg_settings_reader()). Pure.
+ *
+ * @param int $role
+ * @return bool
+ */
+function ws_change_setting_allowed($role)
+{
+    return is_numeric($role) && ((int) $role >= 0) && ((int) $role <= 2);
+}
+
+/**
+ * The heading of a settings change: "Site Settings · <card>", the card of
+ * its first field as the screen names it. Pure but for lang().
+ *
+ * @param string[] $names the change's fields
+ * @return string
+ */
+function ws_change_setting_heading(array $names)
+{
+    $catalogue = pg_settings_field_catalogue();
+    $cards = pg_settings_field_cards();
+    $card = '';
+
+    foreach ($names as $name) {
+        if (isset($catalogue[$name])) {
+            $card = (string) ($cards[$catalogue[$name]['card']] ?? '');
+            break;
+        }
+    }
+
+    return ($card !== '') ? lang('Site Settings') . ' · ' . $card : lang('Site Settings');
+}
+
+/**
+ * Fields of the site's settings, written through the check their card's save
+ * uses (pg_settings_fields_write()), then the Site Log's line naming them.
+ *
+ * @return array ok, error, id
+ */
+function ws_change_write_setting($viewer, $action, $record, $values)
+{
+    $catalogue = pg_settings_field_catalogue();
+    $heading = ws_change_setting_heading(array_keys((array) $values));
+    $labels = array();
+
+    foreach (array_keys((array) $values) as $name) {
+        $labels[] = (string) ($catalogue[$name]['label'] ?? $name);
+    }
+
+    $line = lang(array('string' => '{var:1} ({var:2}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => array($heading, implode(', ', $labels))));
+    $line = function_exists('ws_ai_voice') ? ws_ai_voice($line) : $line;
+    $done = pg_settings_fields_write((array) $values, (int) ($viewer['id'] ?? 0));
+
+    if (!$done['ok']) {
+        return array('ok' => false, 'error' => $done['error'], 'id' => 0);
+    }
+
+    ws_change_log($line);
+
+    return array('ok' => true, 'error' => '', 'id' => 1);
 }

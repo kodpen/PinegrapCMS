@@ -110,8 +110,8 @@ function ws_personal_ical_address($url)
 }
 
 /**
- * Seals data with a key, as encrypt_string_with_iv() does with the site's
- * key: "<ciphertext>:<iv>", both base64.
+ * Seals data as JSON with a key in the authenticated form
+ * (pg_sealed_value_seal()).
  *
  * @param array  $data
  * @param string $secret
@@ -121,24 +121,26 @@ function ws_personal_ical_seal_with($data, $secret)
 {
     $json = json_encode($data);
 
-    if (((string) $secret === '') || ($json === false) || !function_exists('openssl_encrypt')) {
-        return '';
-    }
-
-    $key = substr(hash('sha256', (string) $secret, true), 0, 32);
-    $iv = random_bytes(16);
-    $cipher = openssl_encrypt($json, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
-
-    return ($cipher === false) ? '' : base64_encode($cipher) . ':' . base64_encode($iv);
+    return ($json === false) ? '' : pg_sealed_value_seal($json, (string) $secret);
 }
 
 /**
+ * The data ws_personal_ical_seal_with() sealed. A value written before the
+ * authenticated form ("<ciphertext>:<iv>", AES-256-CBC) is still read.
+ *
  * @param string $sealed
  * @param string $secret
  * @return array the data, or an empty array when it cannot be read
  */
 function ws_personal_ical_unseal_with($sealed, $secret)
 {
+    if (pg_sealed_value_is_sealed($sealed)) {
+        $json = pg_sealed_value_open($sealed, (string) $secret);
+        $data = ($json !== null) ? json_decode($json, true) : null;
+
+        return is_array($data) ? $data : array();
+    }
+
     $parts = explode(':', (string) $sealed, 2);
 
     if (((string) $secret === '') || (count($parts) !== 2) || !function_exists('openssl_decrypt')) {
@@ -554,8 +556,8 @@ function ws_personal_ical_moment($property)
 /**
  * The events of a person's calendar between two moments, timed and all-day,
  * a repeating event given as its occurrences: FREQ DAILY, WEEKLY (with
- * BYDAY), MONTHLY (also on the nth weekday: BYDAY=2TU, -1FR, or one weekday
- * with BYSETPOS) and YEARLY with INTERVAL, COUNT and UNTIL; a BYMONTHDAY or
+ * BYDAY, in weeks that start on WKST), MONTHLY (also on the nth weekday:
+ * BYDAY=2TU, -1FR, or one weekday with BYSETPOS) and YEARLY with INTERVAL, COUNT and UNTIL; a BYMONTHDAY or
  * BYMONTH that only repeats the start's own day or month (as Outlook writes
  * them) is read as the plain rule. EXDATE leaves an occurrence out and an
  * event with a RECURRENCE-ID takes its place. A rule this reader does not
@@ -672,6 +674,7 @@ function ws_personal_ical_events($text, $from, $to)
         $count = isset($rule['COUNT']) ? max(1, (int) $rule['COUNT']) : 0;
         $until = isset($rule['UNTIL']) ? ws_personal_ical_moment(array('value' => $rule['UNTIL'])) : null;
         $days = array();
+        $week_start = 1;
 
         if (($frequency === 'WEEKLY') && isset($rule['BYDAY'])) {
             foreach (explode(',', $rule['BYDAY']) as $day) {
@@ -680,7 +683,12 @@ function ws_personal_ical_events($text, $from, $to)
                 }
             }
 
-            sort($days);
+            // The week starts on WKST (Monday when it is left out): with an
+            // INTERVAL, a Sunday belongs to the week that WKST=SU starts.
+            $week_start = $weekdays[$rule['WKST'] ?? 'MO'] ?? 1;
+            usort($days, function ($a, $b) use ($week_start) {
+                return (($a - $week_start + 7) % 7) - (($b - $week_start + 7) % 7);
+            });
         }
 
         // Without COUNT the walk starts at the last period that cannot reach
@@ -721,17 +729,17 @@ function ws_personal_ical_events($text, $from, $to)
                 $base->modify('+' . ($period * $interval) . ' ' . $steps[$frequency]);
             }
 
-            // A week with BYDAY gives each of its days, from its Monday.
+            // A week with BYDAY gives each of its days, from its first day.
             $candidates = ($base && ($base >= $start)) ? array($base) : array();
 
             if (!empty($days)) {
                 $candidates = array();
-                $monday = clone $base;
-                $monday->modify('-' . ((int) $monday->format('N') - 1) . ' days');
+                $first_day = clone $base;
+                $first_day->modify('-' . (((int) $first_day->format('N') - $week_start + 7) % 7) . ' days');
 
                 foreach ($days as $day) {
-                    $candidate = clone $monday;
-                    $candidate->modify('+' . ($day - 1) . ' days');
+                    $candidate = clone $first_day;
+                    $candidate->modify('+' . (($day - $week_start + 7) % 7) . ' days');
 
                     if ($candidate >= $start) {
                         $candidates[] = $candidate;

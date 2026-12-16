@@ -172,7 +172,13 @@ function workspace_record_kinds_test_lists()
 
 	$audited = array();
 
-	foreach (array_keys(pg_test_ws_change_types()) as $kind) {
+	foreach (pg_test_ws_change_types() as $kind => $type) {
+		// The site's settings have no tag: no record kind, recorded on
+		// config as the Site Settings screen records them.
+		if ((string) $type['tag'] === '') {
+			continue;
+		}
+
 		if (ws_change_audit_target($kind, 'update', array('ok' => true)) !== array()) {
 			$audited[] = $kind;
 		}
@@ -559,7 +565,7 @@ function test_workspace_record_kinds_source_reader_reads_the_change_catalogue()
 {
 	$types = pg_test_ws_change_types();
 
-	pg_assert_same(array('product', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'product_group', 'variant_set', 'channel', 'user', 'page', 'file', 'offer', 'form', 'calendar_event', 'task', 'task_note', 'note'), array_keys($types), 'the kinds, in their order');
+	pg_assert_same(array('product', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'product_group', 'variant_set', 'channel', 'user', 'page', 'file', 'offer', 'form', 'calendar_event', 'task', 'task_note', 'note', 'setting'), array_keys($types), 'the kinds, in their order');
 
 	pg_assert_same('money', $types['product']['fields']['price'][0], 'the kind of value');
 	pg_assert_same(2147483647, $types['product']['fields']['price'][1], 'a literal limit');

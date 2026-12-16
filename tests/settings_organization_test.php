@@ -139,7 +139,9 @@ function test_settings_organization_general_save_writes_the_same_columns()
 	$update = strpos($save, 'db("UPDATE config');
 
 	foreach (array('organization_name', 'organization_address_1', 'organization_address_2', 'organization_city', 'organization_state', 'organization_zip_code', 'organization_country') as $column) {
-		pg_assert_contains($column . " = '\" . escape(post_value('" . $column . "')) . \"',", $save, $column . ' written as Campaigns wrote it');
+		// The value as typed, through the rule a Workspace proposal shares
+		// (pg_settings_field_value(), which keeps it as typed).
+		pg_assert_contains($column . " = '\" . escape(pg_settings_field_value('" . $column . "', post_value('" . $column . "'))) . \"',", $save, $column . ' written as Campaigns wrote it');
 	}
 
 	pg_assert_contains("organization_logo = '\" . escape(\$organization_logo_input) . \"',", $save, 'the logo written as SEO wrote it, after the public image check');

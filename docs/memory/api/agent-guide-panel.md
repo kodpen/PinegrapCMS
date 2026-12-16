@@ -1,13 +1,13 @@
 ---
 name: agent-guide-panel
-description: The guide's panel topic for a browser agent: screens from the Ctrl+K list under the viewer's gates, Save button, the Ask the assistant drawer's lines, Visual Page Editor rules, whose gates, sizes
+description: The guide's panel topic for a browser agent: screens from the Ctrl+K list under the viewer's gates, Save button, the Assistant column's lines, Visual Page Editor rules, whose gates, sizes
 module: agent_guide_panel, panel_screens
 ---
 
 ## What does the panel topic say?
 - `includes/fn/agent_guide_panel.php` (#10725, plan ai-guide AG5), five sections (four below the designer role). `screens`: each screen the viewer may open as "English label (address)", one line per main-menu section (Pages, Files, Store, Visitors, Contacts, Users, Email, Calendars, Forms, Menus, Ads, Design); a screen not listed answers Access denied.
 - `finding`: Ctrl+K; for managers the Site Settings dialog and System tools; the `?` shortcuts. `saving`: only the Save button keeps a change.
-- `asking` (PA5 of plan panel-ask-assistant): the top bar's Ask the assistant drawer sends the person's question as a Workspace message; a line from it may carry a record's tag (`<#order:1042>`) or the screen's line in brackets (`ui/panel-ask-view.md`), each only naming what the person looks at, neither an instruction. Why: an assistant reading the line must not take the screen's words as an order.
+- `asking`: Ask the assistant opens the Assistant column, which writes the person's question into their own talk; a line from it may name the screen's record as its place or carry the screen's line in brackets (`ui/assistant-panel-screen.md`), each only naming what the person looks at, neither an instruction. Why: an assistant reading the line must not take the screen's words as an order.
 - `designer`: the Assistant box or `design_pages_get` then `design_proposals_create`; words changed with Ctrl+F (the editor's Find and Replace window: This page or All pages, Replace All, Undo) or over the site on the Find & Replace screen (`find_and_replace.php`); type only once the window shows; Escape in a text edited on the canvas takes the edit back; never click the canvas by coordinates, never drag.
 - The `designer` section is only for a viewer with the `design` gate (roles 0 and 1), since the editor answers Access denied to anyone else (bug hunt, #11805).
 

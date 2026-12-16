@@ -265,7 +265,8 @@ function pg_bin_location_rows_html(array $locations, array $quantities, $bins)
  * The import's shelf columns by position, location id each: "shelf" is the
  * address without locations, the default location's with them;
  * "shelf:<location name>" one location's, its name matched without case or
- * outer spaces. A heading naming no location, a second one for the same
+ * outer spaces (pg_list_search_fold(): a heading typed in Turkish capitals,
+ * İZMİR, is the location İzmir). A heading naming no location, a second one for the same
  * location, or "shelf:" on a site without locations is unknown. Pure.
  *
  * @param array $headings   the file's first row
@@ -278,7 +279,7 @@ function pg_bin_import_columns(array $headings, array $locations, $default_id)
     $by_name = array();
 
     foreach ($locations as $location) {
-        $by_name[mb_strtolower(trim((string) $location['name']), 'UTF-8')] = (int) $location['id'];
+        $by_name[pg_list_search_fold(trim((string) $location['name']))] = (int) $location['id'];
     }
 
     $positions = array();
@@ -295,7 +296,7 @@ function pg_bin_import_columns(array $headings, array $locations, $default_id)
         if (strtolower($heading) === PG_BIN_COLUMN) {
             $location_id = $locations ? (int) $default_id : 0;
         } else {
-            $name = mb_strtolower(trim(substr($heading, $prefix_length)), 'UTF-8');
+            $name = pg_list_search_fold(trim(substr($heading, $prefix_length)));
             $location_id = isset($by_name[$name]) ? $by_name[$name] : null;
         }
 

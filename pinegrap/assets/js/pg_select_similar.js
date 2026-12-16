@@ -7,7 +7,8 @@
  * objects; it touches no element and reads no editor state.
  *
  * - Four ways of alike (`by`): 'kindClasses' (same kind and the same set of
- *   classes, the default), 'kind', 'oneClass' (shares a class: `cls` when
+ *   classes, the default; an element's own custom style class, `pgs-` and
+ *   six characters, is its own tweak and not compared), 'kind', 'oneClass' (shares a class: `cls` when
  *   given, else any of the chosen one's classes) and 'component' (a placed
  *   shared component with the same sharedId).
  * - Three places (`where`): 'siblings' (beside it: the parent's children),
@@ -77,6 +78,16 @@
         return out;
     }
 
+    // An element's own custom style class (pg_custom_style.js): one is
+    // generated for every element styled on its own, so two cards alike
+    // but for a padding of their own each carry a different one.
+    var OWN_RE = /^pgs-[a-z0-9]{6}$/;
+
+    // The classes that give the look, without the own style class.
+    function lookClasses(list) {
+        return list.filter(function (c) { return !OWN_RE.test(c); });
+    }
+
     // The same set of classes, whatever their order.
     function sameClasses(a, b) {
         if (a.length !== b.length) return false;
@@ -125,7 +136,8 @@
             if (!sid) return null;
             return function (n) { return sharedId(n) === sid; };
         }
-        return function (n) { return kind(n) === k && sameClasses(classes(n), cl); };
+        var look = lookClasses(cl);
+        return function (n) { return kind(n) === k && sameClasses(lookClasses(classes(n)), look); };
     }
 
     // The chain from the tree's root to the node (both ends included), or

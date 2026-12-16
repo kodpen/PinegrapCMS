@@ -68,6 +68,20 @@ function test_workspace_labels_fields_check()
 	pg_assert_same('tone_invalid', ws_label_fields_check(array('tone' => ''), $label, array(), 0, 50)['error'], 'a change may not empty the tone');
 }
 
+function test_workspace_labels_fields_check_turkish_case()
+{
+	// The capital of i is İ and the capital of ı is I in Turkish: a name in
+	// capitals is the name the place already has.
+	pg_assert_same('name_taken', ws_label_fields_check(array('name' => 'İade'), null, array('iade'), 1, 50)['error'], 'İade is iade');
+	pg_assert_same('name_taken', ws_label_fields_check(array('name' => 'İADE'), null, array('İade'), 1, 50)['error'], 'İADE is İade');
+	pg_assert_same('name_taken', ws_label_fields_check(array('name' => 'IŞIK'), null, array('Işık'), 1, 50)['error'], 'IŞIK is Işık');
+	pg_assert_same('name_taken', ws_label_fields_check(array('name' => 'IDEA'), null, array('idea'), 1, 50)['error'], 'IDEA is still idea');
+
+	// Two words that differ by a letter stay two names.
+	pg_assert_true(ws_label_fields_check(array('name' => 'kır'), null, array('kir'), 1, 50)['ok'], 'kır is not kir');
+	pg_assert_true(ws_label_fields_check(array('name' => 'Kır'), null, array('Kir'), 1, 50)['ok'], 'Kır is not Kir');
+}
+
 function test_workspace_labels_task_pick()
 {
 	$labels = array(

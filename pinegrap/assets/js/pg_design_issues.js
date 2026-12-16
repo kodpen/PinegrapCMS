@@ -127,18 +127,24 @@ var PgDesignIssues = (function () {
         (n.children || []).forEach(function (c) { walk(c, fn); });
     }
 
+    // A code point past Unicode, a surrogate or zero reads as U+FFFD, as
+    // CSS reads it.
     function unescapeCss(s) {
         return s.replace(/\\([0-9a-fA-F]{1,6})\s?|\\([\s\S])/g, function (m, hex, ch) {
-            return hex ? String.fromCharCode(parseInt(hex, 16)) : ch;
+            if (!hex) return ch;
+            var cp = parseInt(hex, 16);
+            return String.fromCodePoint(cp === 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) ? 0xFFFD : cp);
         });
     }
 
     // The classes the selectors name: { class: true }. A dot inside an
     // attribute's string counts too, so a class is read as defined rather
-    // than listed wrongly.
+    // than listed wrongly. A first letter escaped as a number takes its
+    // number whole with the space that ends it: the browser writes a class
+    // starting with a digit as ".\32 col".
     function definedClasses(selectors) {
         var out = {};
-        var re = /\.(-?(?:[_a-zA-Z\u00a0-\uffff]|\\[\s\S])(?:[\w\u00a0-\uffff-]|\\[0-9a-fA-F]{1,6}\s?|\\[\s\S])*)/g;
+        var re = /\.(-?(?:[_a-zA-Z\u00a0-\uffff]|\\[0-9a-fA-F]{1,6}\s?|\\[\s\S])(?:[\w\u00a0-\uffff-]|\\[0-9a-fA-F]{1,6}\s?|\\[\s\S])*)/g;
         (selectors || []).forEach(function (sel) {
             if (typeof sel !== 'string' || sel.charAt(0) === '@') return;
             var m;

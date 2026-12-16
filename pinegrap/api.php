@@ -76,6 +76,15 @@ if ($request_multipart && !empty($_POST)) {
     $request = $_POST;
 }
 
+// The panel's upload door (upload_files) names itself in the query string as
+// well: a body over post_max_size is gone, and its handler answers that with
+// the size sentence the upload screens show, after the session check.
+$request_upload_door = $request_multipart && (($_GET['action'] ?? '') === 'upload_files');
+
+if ($request_upload_door && !is_array($request)) {
+    $request = array('action' => 'upload_files');
+}
+
 // PHP throws the whole body away when the request is larger than post_max_size, and the script then
 // runs with nothing in it.  Without this the answer would be "Invalid token", which sends everybody
 // looking in the wrong place; the real reason is the size of the request.  We cannot look at

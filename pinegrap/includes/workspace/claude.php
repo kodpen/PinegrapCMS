@@ -1199,26 +1199,31 @@ function ws_claude_summary_instruction()
 }
 
 /**
- * The place part of the summary's brief: no message asked, so the channel's
- * words, the people and the channel's memory, then the summary's
- * instruction as the request. Pure.
+ * The place part of the summary's brief: no message asked, so the people
+ * and the channel's memory, the channel's words, the moment, then the
+ * summary's instruction as the request, in the order of
+ * ws_ai_briefing_order(): what stands from one day's summary to the next
+ * comes first, what changes after it. Pure.
  *
  * @param string   $context      ws_ai_channel_context() of the channel
  * @param string   $people       ws_ai_team_text()
  * @param string[] $memory_parts ws_ai_memory_parts() of the channel
+ * @param string   $moment       ws_ai_moment_line(), '' when the head says it
  * @return string[]
  */
-function ws_claude_summary_brief_parts($context, $people, $memory_parts)
+function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment = '')
 {
-    $parts = array(pg_ai_data_block('channel', (string) $context), '');
-    $parts[] = 'People in the workspace:';
-    $parts[] = pg_ai_data_block('people', (string) $people);
-    $parts[] = '';
-    $parts = array_merge($parts, (array) $memory_parts);
-    $parts[] = 'Nobody asked in a message: the site asks for its daily summary, posted in this channel. The request:';
-    $parts[] = pg_ai_data_block('request', ws_claude_summary_instruction());
+    $standing = array_merge(array('People in the workspace:', pg_ai_data_block('people', (string) $people), ''), (array) $memory_parts);
 
-    return $parts;
+    return ws_ai_briefing_order(array(
+        'standing' => $standing,
+        'told'     => array(pg_ai_data_block('channel', (string) $context), ''),
+        'changing' => ((string) $moment !== '') ? array((string) $moment, '') : array(),
+        'request'  => array(
+            'Nobody asked in a message: the site asks for its daily summary, posted in this channel. The request:',
+            pg_ai_data_block('request', ws_claude_summary_instruction()),
+        ),
+    ));
 }
 
 /**
@@ -2093,6 +2098,13 @@ Work through the queue:
       "tasks": [{"title": "...", "description": "...", "assignees": [user ids],
       "due_date": "YYYY-MM-DD", "priority": "low|normal|high|urgent"}], at most 10.
       Somebody in the channel opens them with one click.
+      Asked in the person's talk with you to change a page's content or its
+      design (texts, sections, layout, colours, pictures; not its details), call
+      POST /workspace/claude/requests/{id}/page-design with page_id (the page
+      tagged in the request, or the one it was asked about; when none is named,
+      ask which page instead) and words: it starts the Page Design Studio's own
+      request for that page, whose proposal comes as its own line. Then answer
+      in one short sentence that the change is being prepared on that page.
       When the request asks to change, add or delete a record - a product, its stock,
       an order, a customer, an ERP account, a sales quote, a product group and the
       products in it, the channel's summary, a person's role, a page's details, a
@@ -2124,10 +2136,17 @@ Work through the queue:
           list), needs name (the product code; no two products share one) and is
           not on sale unless enabled is true. A deleted one goes to the Recycle Bin.
         stock (update): quantity (the new count)
-        order (update): status (incomplete|complete|exported|cancelled), notes,
+        order (update, ship): status (incomplete|complete|exported|cancelled), notes,
           cancellation_reason (with cancelled only), po_number, custom_field_1,
           custom_field_2, tracking_numbers (the whole list, for an order that
-          ships to one address; the customer is not e-mailed)
+          ships to one address; the customer is not e-mailed). ship marks one
+          shipping address as shipped, every line in full, as the order
+          screen's Mark as shipped does: address_id (the order's only one when
+          left out), parcels (a list of {number, carrier}; carrier a key such
+          as aras or ups, a name, or left out), ship_date (YYYY-MM-DD, not
+          after today; today when left out). Only an order not cancelled or
+          incomplete with no tracking number yet; the customer gets the
+          shipping e-mail where the shop sends one.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,

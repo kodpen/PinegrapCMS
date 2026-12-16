@@ -401,6 +401,7 @@ function pg_dashboard_ops_refund_list($limit)
             orders.total,
             orders.payment_method,
             orders.transaction_id,
+            " . (pg_order_charged_ready() ? 'orders.charged_currency,' : '') . "
             " . pg_order_gift_card_owed_sql('orders.id', $has_refunded_amount) . " AS gift_card_owed,
             " . ($has_paid_at ? 'orders.paid_at,' : '') . "
             " . ($has_refunded_amount ? 'orders.refunded_amount,' : '') . "
@@ -451,8 +452,11 @@ function pg_dashboard_ops_refunds()
             'name'  => h(($who !== '') ? $who : lang('Unknown')),
             'aside' => '<span class="' . ($late ? 'fg-danger' : 'fg-emphasis-warning') . '">'
                 . get_relative_time(array('timestamp' => (int) $row['cancelled_at'])) . '</span>',
+            // A market's order owes its money back in the currency it was
+            // charged in, so the row names that currency; the lane's sum
+            // above stays in base.
             'meta'  => '#' . h($number) . ' &middot; '
-                . pg_format_money(pg_order_cancel_refund_owed($row)['total'] / 100, BASE_CURRENCY_SYMBOL),
+                . h(pg_order_money($row, pg_order_cancel_refund_owed($row)['total'])),
         ));
     }
 

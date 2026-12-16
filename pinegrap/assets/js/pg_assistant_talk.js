@@ -16,7 +16,11 @@
  * talk runs a line says "Working…" (later, that the answer will come
  * here), Send is Stop and the talk is read again every few seconds;
  * nothing is asked otherwise. "+" picks a file that goes with the next
- * line (assistant_talk_attach, the Workspace's upload). Under an answer
+ * line (assistant_talk_attach, the Workspace's upload); where the screen
+ * printed the picker (pg_picker.js) and the server offers it
+ * (data.library), "+" is a menu of two, "From this device" and "From the
+ * file manager", the latter a copy of a file the picker gave (kind
+ * channel_file). Under an answer
  * stand its work list, its proposals' cards and its link buttons, and the
  * assistant's name is the picker (pg_assistant_cards.js); choosing another
  * assistant calls opts.onPick(key).
@@ -199,8 +203,9 @@
         var failed = false;
         var failedText = "";
         var failedSay = "";
-        // The file "+" picked for the next line, and the folds opened (the
-        // first line's id), kept across redraws.
+        // The file "+" picked for the next line (a File of this device, or
+        // {library: id, name} of the file manager), and the folds opened
+        // (the first line's id), kept across redraws.
         var staged = null;
         var opened = {};
         var here = opts.here || "";
@@ -263,10 +268,21 @@
             node.innerHTML = item.html;
             node.setAttribute("data-id", item.id);
 
+            // The file the line carries (a file sent with "+"), by name.
+            if (item.file && item.file.name) {
+                var file = el("a", "pg-assistant-line-file");
+                file.href = item.file.url || "#";
+                file.target = "_blank";
+                file.rel = "noopener";
+                file.appendChild(icon("bi-paperclip"));
+                file.appendChild(el("span", "", item.file.name));
+                node.appendChild(file);
+            }
+
             // Under an answer: its work list, its proposals' cards, its
             // link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide));
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn}));
             }
 
             return node;
@@ -288,6 +304,10 @@
                         (item.cards || []).forEach(function (one, index) {
                             if (one.id === id) {
                                 item.cards[index] = after;
+                                // A design proposal's answer carries no row.
+                                if ("bulk" in answer.data) {
+                                    item.bulk = answer.data.bulk || null;
+                                }
                             }
                         });
                     });
@@ -296,6 +316,62 @@
                     reject("");
                 });
             });
+        }
+
+        // A button of a job's leave card: the job's answers come back as
+        // they stand after and are drawn again.
+        function leave(request, choice) {
+            return new Promise(function (resolve, reject) {
+                send({action: "assistant_talk_leave", assistant: assistant.key, request_id: request, choice: choice}).done(function (answer) {
+                    var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                    if (!got) {
+                        reject((answer && answer.message) || "");
+                        return;
+                    }
+
+                    lines = merge(got.lines || [], lines);
+                    draw(false);
+                    resolve();
+                }).fail(function () {
+                    reject("");
+                });
+            });
+        }
+
+        // "Apply all" or "Dismiss all" under one answer: one request; its
+        // cards as they stand after, the foot row and the sentence are
+        // kept on its line.
+        function decideAll(messageId, decision) {
+            return new Promise(function (resolve, reject) {
+                send({action: "assistant_talk_decide", assistant: assistant.key, message_id: messageId, all: 1, decision: decision}).done(function (answer) {
+                    var data = (answer && answer.status === "success" && answer.data && answer.data.cards) ? answer.data : null;
+
+                    if (!data) {
+                        reject((answer && answer.message) || "");
+                        return;
+                    }
+
+                    lines.forEach(function (item) {
+                        if (item.id === messageId) {
+                            item.cards = data.cards;
+                            item.bulk = data.bulk || null;
+                        }
+                    });
+                    resolve(data);
+                }).fail(function () {
+                    reject("");
+                });
+            });
+        }
+
+        // "Go on" under an answer: a line that carries on its job.
+        function goOn(request) {
+            if (running) {
+                return;
+            }
+            failed = false;
+            ask(words.go_on, request);
         }
 
         // A folded run: "place · n lines" and a chevron; a click opens
@@ -521,7 +597,33 @@
         plus.setAttribute("aria-label", words.add_file);
         plus.title = words.add_file;
         plus.appendChild(icon("bi-plus-lg"));
-        row.appendChild(plus);
+        // With the file manager: the look's menu of the two doors, as the
+        // Workspace's paperclip opens them.
+        var library = !!data.library && !!(window.pgPicker && window.pgPicker.open);
+        if (library) {
+            var plusWrap = el("span", "pg-menu-wrap pg-assistant-add-wrap");
+            var plusMenu = el("ul", "menu pg-assistant-add-menu");
+            plus.setAttribute("data-bs-toggle", "menu");
+            plus.setAttribute("data-bs-placement", "top-start");
+            plus.setAttribute("aria-expanded", "false");
+            [["bi-laptop", words.from_device, fromDevice], ["bi-folder2-open", words.from_manager, fromManager]].forEach(function (item) {
+                var entry = el("button", "menu-item");
+                var mark = icon(item[0]);
+                var entryItem = el("li");
+                entry.type = "button";
+                mark.classList.add("me-3");
+                entry.appendChild(mark);
+                entry.appendChild(document.createTextNode(item[1]));
+                entry.addEventListener("click", item[2]);
+                entryItem.appendChild(entry);
+                plusMenu.appendChild(entryItem);
+            });
+            plusWrap.appendChild(plus);
+            plusWrap.appendChild(plusMenu);
+            row.appendChild(plusWrap);
+        } else {
+            row.appendChild(plus);
+        }
         // The assistant's picture and name; with two, the picker.
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, opts.onPick || function () {}) : el("span", "pg-assistant-who", assistant.name);
         var ring = el("span", "pg-assistant-ring-slot");
@@ -672,10 +774,30 @@
             chip.appendChild(off);
         }
 
-        plus.addEventListener("click", function () {
+        function fromDevice() {
             picker.value = "";
             picker.click();
-        });
+        }
+
+        // The one picker, kind channel_file: the folders the person may
+        // open, less the Workspace folder and archived ones; a file a
+        // channel would refuse is marked there and cannot be chosen. The
+        // server checks the file again (ws_library_file()).
+        function fromManager() {
+            window.pgPicker.open({kind: "channel_file", title: words.from_manager}).then(function (file) {
+                if (!file || !file.id) {
+                    return;
+                }
+
+                staged = {library: file.id, name: String(file.text || file.name || "")};
+                drawFile("");
+                field.focus();
+            });
+        }
+
+        if (!library) {
+            plus.addEventListener("click", fromDevice);
+        }
 
         picker.addEventListener("change", function () {
             var file = (picker.files && picker.files[0]) ? picker.files[0] : null;
@@ -771,9 +893,20 @@
             });
         }
 
-        function ask(text) {
-            var file = staged;
+        // continues: the answered request "Go on" takes up.
+        function ask(text, continues) {
+            var file = continues ? null : staged;
             var request = {action: file ? "assistant_talk_attach" : "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
+
+            if (continues) {
+                request.continues = continues;
+            }
+
+            // A file of the file manager goes by its id; the server posts
+            // the copy.
+            if (file && file.library) {
+                request.file_id = file.library;
+            }
 
             // A holder with no screen behind it names its own place (the
             // Workspace's talk: "workspace").
@@ -796,7 +929,7 @@
             plus.disabled = true;
             draw(false);
 
-            (file ? sendFile(request, file) : send(request)).done(function (answer) {
+            ((file && !file.library) ? sendFile(request, file) : send(request)).done(function (answer) {
                 var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (!sent || !sent.message_id) {
@@ -808,7 +941,10 @@
                     return;
                 }
 
-                field.value = "";
+                // "Go on" leaves what the field holds.
+                if (!continues) {
+                    field.value = "";
+                }
                 if (file && (staged === file)) {
                     staged = null;
                     drawFile("");

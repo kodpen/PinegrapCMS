@@ -40,7 +40,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');
 // so the record must also be a design file stored under a plain .js name in
 // the files folder: an image, a font or any other file is not found either,
 // on opening and on saving alike. A file in the Recycle Bin is not found
-// either, as on Edit Design File: Save wrote over the binned file and
+// either: Save wrote over the binned file and
 // Duplicate put a copy into the bin with no restore record.
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 $file = ($id > 0) ? db_item("SELECT id, name, folder, description FROM files WHERE (id = '" . $id . "') AND (design = '1')" . pg_design_files_bin_where()) : null;
@@ -116,7 +116,7 @@ if (!$_POST) {
         'cancel'=>array('enable'=>'true','url'=>pg_safe_back_url(isset($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', 'view_design_files.php')),
         'breadcrumb' => array(
             array('label' => lang('All Design Files'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_design_files.php'),
-            array('label' => lang('Edit Design File'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . h($_REQUEST['id'])),
+            array('label' => $file_name, 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $id . '&window=1'),
             array('label' => lang('Edit JS')),
         ),
     ) ) . '
@@ -248,11 +248,11 @@ if (!$_POST) {
 
         log_activity(lang(array('string'=>'a new copy of the JS file ({var:1}) was created', 'vars'=>$file_name)), $_SESSION['sessionusername']);
         include_once('liveform.class.php');
-        $liveform = new liveform('edit_design_file');
+        $liveform = new liveform('view_folder_and_files');
         $liveform->add_notice(lang('A new copy of the JS file has been created.'));
         
-        // send user to edit the newly duplicated javascript file
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . $new_file_id);
+        // the copy opens in the File Manager's file window
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $new_file_id . '&window=1');
     
     // else, save the file
     } else {
@@ -310,10 +310,10 @@ if (!$_POST) {
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_javascript.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         } else {
-            // send user back to edit design file screen
-            $liveform = new liveform('edit_design_file');
+            // send the user back to the file's window in the File Manager
+            $liveform = new liveform('view_folder_and_files');
             $liveform->add_notice(lang('The JavaScript file was edited successfully.'));
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $id . '&window=1');
             exit();
         }
     }

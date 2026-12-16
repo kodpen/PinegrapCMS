@@ -27,26 +27,39 @@ define('WS_TIER_REVERSIBLE', 2);
 define('WS_TIER_IRREVERSIBLE', 3);
 
 /**
- * The kinds every change of which is irreversible: accounting records and
- * user accounts (an e-mail or a role changed reaches the person at once).
+ * The kinds every change of which is irreversible: accounting records, user
+ * accounts (an e-mail or a role changed reaches the person at once) and the
+ * site's settings (they change the whole site, and always ask).
  *
  * @return string[]
  */
 function ws_change_tier3_types()
 {
-    return array('erp_account', 'erp_quote', 'user');
+    return array('erp_account', 'erp_quote', 'user', 'setting');
+}
+
+/**
+ * The kinds of value that are money: an amount, and a product's prices by
+ * market. Pure.
+ *
+ * @return string[]
+ */
+function ws_change_money_kinds()
+{
+    return array('money', 'market_prices');
 }
 
 /**
  * The tier of one record change. A deletion, any money field, an order's
  * status (a cancellation, a completed order) and every change of the kinds of
  * ws_change_tier3_types() are tier 3; any other change of a known kind is
- * tier 2. An unknown kind or action counts as tier 3, so nothing new runs
+ * tier 2, but for a field its kind lists under tier3. An unknown kind or
+ * action counts as tier 3, so nothing new runs
  * unattended before it is classed; so does a create-only field, unless its
  * kind is marked create_reversible. Pure but for the catalogue.
  *
  * @param string   $type   a key of ws_change_types()
- * @param string   $action update, create, delete, add, remove, invoice
+ * @param string   $action update, create, delete, add, remove, invoice, ship
  * @param string[] $fields the fields the change writes
  * @param array|null $types the catalogue, ws_change_types() when null
  * @return int 2 or 3
@@ -60,7 +73,8 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         return WS_TIER_IRREVERSIBLE;
     }
 
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice'), true)) {
+    // An order marked as shipped mails the customer where the shop does.
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
@@ -74,7 +88,13 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
             $spec = $kind['create'][(string) $field] ?? null;
         }
 
-        if (!$spec || ($spec[0] === 'money')) {
+        if (!$spec || in_array($spec[0], ws_change_money_kinds(), true)) {
+            return WS_TIER_IRREVERSIBLE;
+        }
+
+        // A field its kind marks as reaching past the record (a page's
+        // address: visitors' links; its folder: who may open it).
+        if (in_array((string) $field, (array) ($kind['tier3'] ?? array()), true)) {
             return WS_TIER_IRREVERSIBLE;
         }
 

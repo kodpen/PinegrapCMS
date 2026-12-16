@@ -358,6 +358,12 @@ function erp_waybill_lines_build($lines_in)
         if (($quantity <= 0) || !$quantity_valid) {
             return $fail(lang(array('string' => 'Line {var:1} needs a quantity greater than zero.', 'vars' => $row_no)), $field('quantity'));
         }
+        // The DECIMAL(15,4) quantity column holds less than ERP_MAX_QUANTITY:
+        // a larger figure was stored clipped, or failed with the database's
+        // own error, and the note's invoice refused the line.
+        if (!erp_line_amount_fits(0, $quantity)) {
+            return $fail(lang(array('string' => 'Line {var:1}: the quantity is too large.', 'vars' => $row_no)), $field('quantity'));
+        }
 
         $lines[] = array(
             'product_id' => max(0, $product_id),

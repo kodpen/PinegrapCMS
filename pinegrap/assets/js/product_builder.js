@@ -142,7 +142,7 @@
     }
 
     /* The "Small" mark on a tile uploaded here under the shop's minimum
-       (add_file.php's too_small). A picture chosen from the library is never
+       (the upload answer's too_small). A picture chosen from the library is never
        measured. */
     function markSmall(name) {
 
@@ -739,8 +739,8 @@
 
        This is the image picker, so anything that is not an image is a mistake
        and is worth saying so before the file is sent. It is not the security
-       boundary — add_file.php accepts any extension by design, because it is
-       also the file manager — and data/ is closed to direct requests, so an
+       boundary — the library upload accepts any extension by design, because
+       it also stores the file manager's files — and data/ is closed to direct requests, so an
        uploaded script sits there without being reachable.
 
        SVG is deliberately absent even though it is an image: it is a script
@@ -1147,7 +1147,7 @@
 
        Everything used to go up in one request. PHP compares that request
        against post_max_size and, when it loses, throws the whole body away
-       before add_file.php runs — so the answer came back as an HTML error
+       before the upload handler runs — so the answer came back as an HTML error
        page, arrived here as a parse failure, and the operator was told
        "Sorry, we could not accept your request" about eight photos that were
        individually fine.
@@ -1204,13 +1204,13 @@
             form.append('file[]', files[i].blob, files[i].name);
         }
 
+        form.append('action', 'upload_files');
         form.append('token', cfg.token || '');
-        form.append('jsonreturn', 'true');
         form.append('folder', $('#pg_pb_upload_folder').val() || '0');
         form.append('description', '');
         form.append('design', '0');
 
-        /* What marks these as product photos rather than files. add_file.php
+        /* What marks these as product photos rather than files. The handler
            compresses them and scales anything over the ceiling; without this
            field the same script stores the bytes untouched, which is what
            every other upload on the site still gets, and what the options
@@ -1220,11 +1220,11 @@
         }
 
         return $.ajax({
-            /* jsonreturn is in the query string as well as the body. When the
-               body is over post_max_size the body is gone, and that is exactly
-               the request that most needs a JSON answer rather than an HTML
-               error page. */
-            url:         'add_file.php?jsonreturn=true',
+            /* The action is in the query string as well as the body. When
+               the body is over post_max_size the body is gone, and that is
+               exactly the request that most needs its own answer (the size
+               sentence) rather than a generic one. */
+            url:         'api.php?action=upload_files',
             type:        'POST',
             data:        form,
             dataType:    'json',
@@ -1249,15 +1249,17 @@
 
         }).then(function (response) {
 
+            /* A refusal answered with a 200 (an expired token) still carries
+               its sentence. */
             if (!response || !response.files) {
-                return { files: [], failed: [{ message: label('request_failed') }] };
+                return { files: [], failed: [{ message: (response && response.message) ? String(response.message) : label('request_failed') }] };
             }
 
             return response;
 
         }, function (xhr) {
 
-            /* add_file.php answers a request it could not take (a body over
+            /* The handler answers a request it could not take (a body over
                post_max_size, an expired token, a folder the operator cannot
                write to) with a JSON body and a 4xx, so the reason survives.
                Anything else is the fallback sentence. */
@@ -1289,8 +1291,8 @@
             : 'product';
     }
 
-    /* Uploads go to add_file.php — the same script the file manager and the
-       picker's own dropzone post to.
+    /* Uploads go to api.php's upload_files: a multipart batch stored by
+       pg_file_store_upload(), the function every library upload goes through.
 
        The first version of this posted base64 to api.php's upload_file instead,
        which looked equivalent and was not. That endpoint writes the filename
@@ -1299,8 +1301,8 @@
        none. So a screenshot uploaded here was written with the spaces still in
        its name, which broke its own URL and left a broken tile on screen, and
        it belonged to no folder, so it never appeared in the file manager again.
-       add_file.php runs prepare_file_name() and takes a real folder, and it is
-       the code that gets fixed when a rule about filenames changes. */
+       pg_file_store_upload() runs prepare_file_name() and takes a real folder,
+       and it is the code that gets fixed when a rule about filenames changes. */
     function uploadFiles(files, $replace) {
 
         var $container = $('#software_image_picker_container');
@@ -1417,7 +1419,7 @@
         });
     }
 
-    /* The server's answer to one batch, tile by tile. add_file.php keeps the
+    /* The server's answer to one batch, tile by tile. The handler keeps the
        order: what it stored comes in files, what it could not in failed under
        the name it was sent with; an answer with neither (the request itself
        failed) leaves every tile of the batch failed with the reason. */
@@ -1826,7 +1828,7 @@
         window.software_image_picker({ initialize: true });
     }
 
-    /* "Upload" in the sheet: the files go up like the card's (add_file.php,
+    /* "Upload" in the sheet: the files go up like the card's (upload_files,
        the options sheet's switch read once) and join the variant only; a
        busy tile stands in the strip while they go. */
     var $variantFile = $('<input type="file" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/tiff" multiple />')

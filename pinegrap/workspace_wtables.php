@@ -33,6 +33,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen_grid.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_calendar.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_gallery.php');
 
 $viewer = ws_screen_gate($user);
 
@@ -1154,6 +1156,34 @@ if (!$table) {
     // What a link to this page of rows carries: the query and the page.
     $page_qs = $query_qs . ($query_on ? ($from ? '&from=' . $from : '') : ws_wtable_screen_after_qs($after, $after_id));
 
+    // The calendar view: the rows on the days of a date column, a month at
+    // a time, the query bar's filter and sort applied. Its address keeps
+    // the view, the column and the month in place of the page.
+    $calendar_id = ws_wtable_calendar_column_id($columns, $_GET['by'] ?? 0);
+    $on_calendar = ($calendar_id > 0) && (($_GET['view'] ?? '') === 'calendar');
+    $calendar_month = ws_wtable_calendar_month($_GET['month'] ?? '', date('Y-m-d'));
+    $calendar_qs = $on_calendar ? ws_wtable_calendar_qs($calendar_id, $calendar_month) : '';
+
+    if ($on_calendar) {
+        $page_qs = $query_qs . $calendar_qs;
+    }
+
+    // The gallery view: the rows as cards, a page of them at a time, the
+    // query bar's filter and sort applied, the covers from a record link
+    // column that holds files. Its address keeps the view, the column and
+    // the page's offset.
+    $gallery_id = ws_wtable_gallery_column_id($columns, $_GET['by'] ?? 0);
+    $on_gallery = !empty($columns) && (($_GET['view'] ?? '') === 'gallery');
+    $gallery_from = ($on_gallery && is_string($_GET['from'] ?? null) && ((int) $_GET['from'] > 0)) ? (int) $_GET['from'] : 0;
+    $gallery_qs = $on_gallery ? ws_wtable_gallery_qs($gallery_id) : '';
+
+    if ($on_gallery) {
+        $page_qs = $query_qs . $gallery_qs . ($gallery_from ? '&from=' . $gallery_from : '');
+    }
+
+    // What the address of the view shown keeps beside the query.
+    $view_qs = $calendar_qs . $gallery_qs;
+
     // The lookups of the rows shown, worked out for the reader.
     $page['rows'] = ws_wtable_joined_fill($viewer, $columns, $page['rows']);
     $lookup_targets = ws_wtable_joined_targets($viewer, $columns);
@@ -1341,8 +1371,10 @@ if (!$table) {
             }
         }
 
-        $filter_form = ws_wtable_screen_query_bar($self_url, $id, $columns, $screen_query, $team, $totals_all, $row_choices);
-        $filter_tags = ws_wtable_screen_query_tags($columns, $screen_query, $team, $table_url, $totals_all, $row_choices);
+        $filter_form = ws_wtable_screen_query_bar($self_url, $id, $columns, $screen_query, $team, $totals_all, $row_choices,
+            $on_calendar ? array('view' => 'calendar', 'by' => (string) $calendar_id, 'month' => $calendar_month)
+                : ($on_gallery ? array_filter(array('view' => 'gallery', 'by' => $gallery_id ? (string) $gallery_id : '')) : array()));
+        $filter_tags = ws_wtable_screen_query_tags($columns, $screen_query, $team, $table_url . $view_qs, $totals_all, $row_choices);
     }
 
     // The row form: a new row, or the one ?row= names.
@@ -1377,6 +1409,11 @@ if (!$table) {
             $value = ($mine && is_array($mine['values']) && array_key_exists($column_id, $mine['values']))
                 ? (string) $mine['values'][$column_id]
                 : ($edit ? ws_wtable_screen_cell_to_form($column, $edit['cells'][$column_id] ?? null) : '');
+
+            // A new row opened from a calendar day's "+" starts on that day.
+            if (!$edit && !$mine && $on_calendar && ((int) $column_id === $calendar_id)) {
+                $value = ws_wtable_calendar_new_value($column, $_GET['new'] ?? '');
+            }
             $error = ($mine && isset($mine['errors'][$column_id])) ? (string) $mine['errors'][$column_id] : '';
             $invalid = ($error !== '') ? ' is-invalid' : '';
             $options = (array) $column['options'];
@@ -1908,14 +1945,29 @@ if (!$table) {
     $status_columns = ws_wtable_board_status_columns($columns);
     $board_id = ws_wtable_board_column_id($columns, $_GET['by'] ?? 0);
     $on_board = ($board_id > 0) && (($_GET['view'] ?? '') === 'board');
-    // The Table and Board views, in the bar, while a status column groups
-    // the board.
+    // The views in the bar: Table, Board while a status column groups the
+    // board, Calendar while a date column dates the rows. The table and the
+    // calendar keep the query bar's filter and sort.
     $views = array();
+    $view_choices = array('table' => array(lang('Table'), 'bi-table', $query_qs));
 
     if ($board_id > 0) {
-        foreach (array('table' => array(lang('Table'), 'bi-table'), 'board' => array(lang('Board'), 'bi-kanban')) as $key => $view) {
-            $views[] = array('label' => $view[0], 'icon' => $view[1], 'here' => (($key === 'board') === $on_board),
-                'url' => $table_url . (($key === 'board') ? '&view=board&by=' . $board_id : ''));
+        $view_choices['board'] = array(lang('Board'), 'bi-kanban', '&view=board&by=' . $board_id);
+    }
+
+    if ($calendar_id > 0) {
+        $view_choices['calendar'] = array(lang('Calendar'), 'bi-calendar3', ws_wtable_calendar_qs($calendar_id, $calendar_month) . $query_qs);
+    }
+
+    if (!empty($columns)) {
+        $view_choices['gallery'] = array(lang('Gallery'), 'bi-grid-3x2-gap', ws_wtable_gallery_qs($gallery_id) . $query_qs);
+    }
+
+    if (count($view_choices) > 1) {
+        $view_here = $on_board ? 'board' : ($on_calendar ? 'calendar' : ($on_gallery ? 'gallery' : 'table'));
+
+        foreach ($view_choices as $key => $view) {
+            $views[] = array('label' => $view[0], 'icon' => $view[1], 'here' => ($key === $view_here), 'url' => $table_url . $view[2]);
         }
     }
 
@@ -2001,6 +2053,125 @@ if (!$table) {
     if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", start); } else { start(); }
 })();
 </script>';
+    } elseif ($on_gallery) {
+        // The rows count and, with more than one column to take covers
+        // from, which one gives them.
+        $cover_columns = ws_wtable_gallery_cover_columns($columns);
+        $by = '';
+
+        if (count($cover_columns) > 1) {
+            $by = '<div class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('Picture column')) . '">';
+
+            foreach ($cover_columns as $column_id => $name) {
+                $by .= '<a class="pg-seg-item' . (($column_id === $gallery_id) ? ' is-active" aria-current="page' : '') . '" href="' . h($table_url . $query_qs . ws_wtable_gallery_qs($column_id)) . '">' . h($name) . '</a>';
+            }
+
+            $by .= '</div>';
+        }
+
+        $gallery_rows = ws_wtable_rows($id, $columns);
+
+        if ($query_on) {
+            $gallery_rows = ws_wtable_query_rows($columns, $gallery_rows, $query);
+        }
+
+        $gallery_count = count($gallery_rows);
+        $gallery_page = ws_wtable_query_page($gallery_rows, $gallery_from, WS_WTABLE_GALLERY_CARDS);
+        $gallery_rows = ws_wtable_joined_fill($viewer, $columns, $gallery_page['rows']);
+        $gallery_lookups = ws_wtable_joined_targets($viewer, $columns);
+        $gallery_person_ids = ws_wtable_lookup_person_ids($gallery_lookups, $gallery_rows);
+
+        foreach ($gallery_rows as $row) {
+            foreach ($columns as $column_id => $column) {
+                if (($column['type'] === 'person') && !empty($row['cells'][$column_id])) {
+                    $gallery_person_ids[] = (int) $row['cells'][$column_id];
+                }
+            }
+        }
+
+        $gallery_people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($gallery_person_ids) ? array() : ws_people(array_unique($gallery_person_ids)),
+            ws_wtable_link_texts($viewer, $columns, $gallery_rows)), $gallery_lookups);
+        $cards = array();
+
+        foreach ($gallery_rows as $row) {
+            $cards[] = ws_wtable_gallery_card($row, $columns, $gallery_id, $gallery_people);
+        }
+
+        $gallery_base = $table_url . $query_qs . $gallery_qs;
+        $gallery_pager = '';
+
+        if ($gallery_from > 0) {
+            $gallery_pager .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($gallery_base) . '"><i class="bi bi-chevron-double-left" aria-hidden="true"></i>' . h(lang('First page')) . '</a>';
+        }
+
+        if ($gallery_page['next'] !== null) {
+            $gallery_pager .= '<a class="pg-button pg-button-ghost pg-button-sm ms-auto" href="' . h($gallery_base . '&from=' . (int) $gallery_page['next']) . '">' . h(lang('Next page')) . '<i class="bi bi-chevron-right" aria-hidden="true"></i></a>';
+        }
+
+        if (!empty($cards)) {
+            $gallery_body = ws_wtable_gallery_style() . ws_wtable_gallery_html($cards, ws_wtable_gallery_covers($viewer, $gallery_rows, $gallery_id),
+                ($row_form !== '') ? $table_url . $page_qs . '&row=' : '')
+                . (($gallery_pager !== '') ? '<div class="d-flex flex-wrap align-items-center gap-3 mt-5">' . $gallery_pager . '</div>' : '');
+        } else {
+            $gallery_body = ws_wtable_screen_rows_empty($query_on ? 'query' : 'rows', $can_write);
+        }
+
+        $body = $import_card . '
+        ' . $owner_note . $canvas_note . '
+        <div class="card mb-5" id="ws-wt-gallery">
+            <div class="card-header d-flex flex-wrap align-items-center gap-3"><h2 class="h6 mb-0 flex-grow-1"><i class="bi bi-grid-3x2-gap me-1" aria-hidden="true"></i>'
+                . h($query_on && !empty($query['where'])
+                    ? lang(array('string' => '{var:1} of {var:2} rows', 'vars' => array($gallery_count, (int) $table['row_count'])))
+                    : lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2>' . $by . '</div>
+            <div class="card-body">' . $gallery_body . '</div>
+        </div>
+        ' . $row_form;
+
+    } elseif ($on_calendar) {
+        // The month's arrows and "This month", the month's name, and the
+        // date column it reads when the table has more than one.
+        list($month_before, $month_after) = ws_wtable_calendar_month_steps($calendar_month);
+        $calendar_url = $table_url . $query_qs . '&view=calendar&by=' . $calendar_id . '&month=';
+        $steps = '<div class="ws-bar-steps">'
+            . '<a class="pg-icon-button pg-icon-button-sm" href="' . h($calendar_url . $month_before) . '" title="' . h(lang('Previous month')) . '" aria-label="' . h(lang('Previous month')) . '"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>'
+            . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($calendar_url . date('Y-m')) . '"' . (($calendar_month === date('Y-m')) ? ' aria-current="date"' : '') . '>' . h(lang('This month')) . '</a>'
+            . '<a class="pg-icon-button pg-icon-button-sm" href="' . h($calendar_url . $month_after) . '" title="' . h(lang('Next month')) . '" aria-label="' . h(lang('Next month')) . '"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>'
+            . '</div>';
+        $date_columns = ws_wtable_calendar_date_columns($columns);
+        $by = '';
+
+        if (count($date_columns) > 1) {
+            $by = '<div class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('Date column')) . '">';
+
+            foreach ($date_columns as $column_id => $name) {
+                $by .= '<a class="pg-seg-item' . (($column_id === $calendar_id) ? ' is-active" aria-current="page' : '') . '" href="' . h($table_url . $query_qs . '&view=calendar&by=' . $column_id . '&month=' . $calendar_month) . '">' . h($name) . '</a>';
+            }
+
+            $by .= '</div>';
+        }
+
+        $calendar_rows = ws_wtable_rows($id, $columns);
+
+        if ($query_on) {
+            $calendar_rows = ws_wtable_query_rows($columns, $calendar_rows, $query);
+        }
+
+        $calendar_days = ws_wtable_calendar_days($calendar_month, date('Y-m-d'));
+        $placed = ws_wtable_calendar_place($columns, $calendar_rows, $calendar_id, $calendar_days);
+        $calendar_base = $table_url . $query_qs . $calendar_qs;
+        $grid = ws_wtable_calendar_grid_html($calendar_days, $placed,
+            ($row_form !== '') ? $calendar_base . '&row=' : '', ($row_form !== '') ? $calendar_base . '&new=' : '');
+
+        $body = $import_card . '
+        ' . $owner_note . $canvas_note . '
+        <div class="card mb-5" id="ws-wt-calendar" data-ws-wt-cal-field="ws_wt_cell_' . (int) $calendar_id . '">
+            <div class="card-header d-flex flex-wrap align-items-center gap-3">' . $steps
+                . '<h2 class="h6 mb-0 flex-grow-1"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>' . h(ws_calendar_month_label($calendar_month)) . '</h2>' . $by . '</div>
+            <div class="card-body p-0">' . ws_wtable_calendar_style() . $grid . '</div>'
+            . (($placed['undated'] > 0) ? '<div class="card-footer small fg-secondary">' . h(lang(array('string' => 'Rows without a date: {var:1}', 'vars' => (int) $placed['undated']))) . '</div>' : '') . '
+        </div>
+        ' . $row_form;
+
     } else {
 
         $body = $import_card . '
@@ -2144,13 +2315,16 @@ if (!$table) {
 
     $filter_on = !$on_board && ($filter_form !== '');
     $toolbar = ws_wtable_screen_bar(array(
-        'new_row' => ($row_form !== '') ? $table_url . '#ws-wt-row-form' : '',
+        'new_row' => ($row_form !== '') ? $table_url . ($view_qs !== '' ? $query_qs . $view_qs : '') . '#ws-wt-row-form' : '',
         'views'   => $views,
         'filter'  => $filter_on ? $filter_form : '',
         'count'   => ws_wtable_screen_query_count($screen_query),
         'menu'    => ws_wtable_screen_menu($menu),
         'tags'    => $filter_on ? ws_wtable_screen_tags_html($filter_tags, $table_url . ($totals_all ? '&totals=all' : '') . '#ws-wt-rows') : '',
-        'head'    => ws_wtable_screen_head_options((string) $table['name'], (int) $table['row_count'], ws_screen_message_toasts($liveform)),
+        // The table and the person, so the page notes it among the tables
+        // they opened last (Today's "My tables").
+        'head'    => ws_wtable_screen_head_options((string) $table['name'], (int) $table['row_count'], ws_screen_message_toasts($liveform))
+            + array('table' => $id, 'me' => (int) $viewer['id']),
     ))
         // A query that does not fit the table is told under the bar; the
         // rows show unfiltered.
@@ -2382,16 +2556,36 @@ $shell . '
     // A click on a row, and a cell changed in the grid, belong to the
     // script of the grid (assets/js/workspace_wtable_grid.js).
 
-    // New row opens the drawer in place when the page holds the form of a new row.
+    // New row opens the drawer in place when the page holds the form of a new row;
+    // the "+" of a calendar day puts the day in the date field the calendar reads.
+    // A calendar chip and a gallery card open their own row, so they follow their link.
     document.addEventListener("click", function (e) {
         var link = e.target.closest("a[href$=\"#ws-wt-row-form\"]");
         var drawer = document.getElementById("ws-wt-row-form");
-        if (!link || link.closest("tr") || !drawer || !drawer.hasAttribute("data-ws-wt-new") || !window.pgUI) { return; }
+        if (!link || link.closest("tr, .ws-wt-cal-chip, .ws-wt-gallery-card") || !drawer || !drawer.hasAttribute("data-ws-wt-new") || !window.pgUI) { return; }
         e.preventDefault();
+        var calendar = link.dataset.wsWtDate ? document.getElementById("ws-wt-calendar") : null;
+        var dated = calendar ? document.getElementById(calendar.dataset.wsWtCalField || "") : null;
+        if (dated) {
+            dated.value = (dated.type === "datetime-local") ? link.dataset.wsWtDate + "T09:00" : link.dataset.wsWtDate;
+            dated.dispatchEvent(new Event("input", { bubbles: true }));
+            dated.dispatchEvent(new Event("change", { bubbles: true }));
+        }
         window.pgUI.drawer.show(drawer).then(function () {
             var first = drawer.querySelector(".drawer-body input:not([type=hidden]), .drawer-body select, .drawer-body textarea");
             if (first) { first.focus(); }
         });
+    });
+
+    // "More" in a calendar day shows the rest of its rows in the cell.
+    document.addEventListener("click", function (e) {
+        var more = e.target.closest("[data-ws-wt-cal-more]");
+        if (!more) { return; }
+        var day = more.closest(".ws-cal-day");
+        day.querySelectorAll(".ws-wt-cal-extra").forEach(function (chip) { chip.hidden = false; });
+        var first = day.querySelector(".ws-wt-cal-extra");
+        more.remove();
+        if (first) { first.focus(); }
     });
 
     // A type change of a column asks first.

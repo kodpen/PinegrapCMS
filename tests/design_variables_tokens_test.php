@@ -108,7 +108,7 @@ function test_design_tokens_read_another_tools_file()
 	pg_assert_same('#38bdf8', $own['colors-sky']['light'], 'the alpha of a colour is dropped');
 	pg_assert_same('1.5rem', $own['size-gutter']['value'], 'a 2025 dimension');
 	pg_assert_same(3, $r['own'], 'three own variables');
-	pg_assert_same(array('color' => 2, 'size' => 1), $r['own_kinds'], 'two colours and a size');
+	pg_assert_same(array('color' => 2, 'size' => 1, 'curve' => 0), $r['own_kinds'], 'two colours and a size');
 	pg_assert_same(array('duration' => 1, 'gradient' => 1, 'reference' => 1), $r['left_kinds'], 'what has no place is counted by kind');
 	pg_assert_same(10, $r['tokens'], 'every token of the file');
 }
@@ -173,4 +173,32 @@ function test_design_tokens_own_group_never_maps_to_a_built_in()
 	pg_assert_same($m['values'], $r['model']['values'], 'no built-in value changes');
 	pg_assert_same($m['custom'], $r['model']['custom'], 'the own variables stay');
 	pg_assert_same(0, $r['changed'], 'nothing changes');
+}
+
+// A stored easing curve is exported as a cubicBezier token under "own":
+// read back it comes as the same own curve, and another tool's
+// cubicBezier token comes as an own curve too.
+function test_design_tokens_curve_comes_back_as_an_own_curve()
+{
+	$d = _dvt_defaults();
+	$m = $d;
+	$m['custom'] = array(array('key' => 'smooth', 'name' => 'Smooth', 'kind' => 'curve', 'value' => '0.22, 1, 0.36, 1'));
+	$m = pg_design_variables_normalize($m, $d);
+	$r = pg_design_variables_tokens_import(pg_design_variables_tokens_text($m), $d, $d);
+	pg_assert_true($r['ok'], 'a file holding only a curve is read');
+	pg_assert_same($m['custom'], $r['model']['custom'], 'the curve comes back');
+	pg_assert_same(0, $r['left'], 'nothing is left out');
+	pg_assert_same(1, $r['own'], 'one own variable is new');
+	pg_assert_same(1, $r['own_kinds']['curve'], 'counted as a curve');
+
+	$again = pg_design_variables_tokens_import(pg_design_variables_tokens_text($m), $m, $d);
+	pg_assert_same(0, $again['changed'], 'the same file on the same design changes nothing');
+
+	$text = json_encode(array('motion' => array('ease-out' => array('$type' => 'cubicBezier', '$value' => array(0, 0, 0.58, 1)),
+		'bad' => array('$type' => 'cubicBezier', '$value' => array(2, 0, 0.5, 1)))));
+	$r = pg_design_variables_tokens_import($text, $d, $d);
+	pg_assert_true($r['ok'], 'another tool\'s curve is read');
+	pg_assert_same(array(array('key' => 'motion-ease-out', 'name' => 'motion ease-out', 'kind' => 'curve', 'value' => '0, 0, 0.58, 1')),
+		$r['model']['custom'], 'it comes as an own curve');
+	pg_assert_same(array('curve' => 1), $r['left_kinds'], 'a curve out of range is left out');
 }

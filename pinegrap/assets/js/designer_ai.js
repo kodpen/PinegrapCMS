@@ -362,6 +362,9 @@
         attachments: [],
         // The browser checks running now: proposal id => { done, total }.
         checking: {},
+        // The values a card's checkboxes leave out of its Apply
+        // (move_to_variables): proposal id => { pick => true }.
+        unpicked: {},
         // The person's talk with the chosen assistant (ai_state): its id,
         // the page's place and words, its last New conversation (floor),
         // the lines before it (previous), Context and the window.
@@ -446,7 +449,11 @@
         { key: 'found', icon: 'bi-bug', label: 'start_found', found: true, text: { selection: 'start_found_page', page: 'start_found_page', site: 'start_found_site' } },
         { key: 'page_details', icon: 'bi-card-text', label: 'start_page_details', text: { selection: 'start_page_details_page', page: 'start_page_details_page', site: 'start_page_details_site' } },
         { key: 'design_details', icon: 'bi-gear', label: 'start_design_details', full: true, text: { selection: 'start_design_details_text', page: 'start_design_details_text', site: 'start_design_details_text' } },
-        { key: 'picture', icon: 'bi-image', label: 'start_picture', text: { selection: 'start_picture_selection', page: 'start_picture_page', site: 'start_picture_page' } }
+        { key: 'picture', icon: 'bi-image', label: 'start_picture', text: { selection: 'start_picture_selection', page: 'start_picture_page', site: 'start_picture_page' } },
+        // "Bind this list to …": the sentence is the person's to end.
+        { key: 'bind_list', icon: 'bi-database', label: 'start_bind_list', text: { selection: 'start_bind_list_text', page: 'start_bind_list_page', site: 'start_bind_list_page' } },
+        // "Move values to variables": the page's repeated values, picked on the card.
+        { key: 'move_to_variables', icon: 'bi-braces', label: 'start_move_vars', text: { selection: 'start_move_vars_text', page: 'start_move_vars_text', site: 'start_move_vars_text' } }
     ];
 
     // The rows this person is offered.
@@ -663,6 +670,22 @@
         el.input.addEventListener('blur', function () { el.form.classList.remove('sd-ai-focus'); });
 
         el.list.addEventListener('click', onListClick);
+        // A value's checkbox on a card that moves values to variables.
+        el.list.addEventListener('change', function (e) {
+            var box = e.target.closest ? e.target.closest('[data-pick]') : null;
+            var card = box ? box.closest('[data-proposal]') : null;
+
+            if (card) {
+                var id = card.getAttribute('data-proposal');
+                var left = state.unpicked[id] = state.unpicked[id] || {};
+
+                if (box.checked) {
+                    delete left[box.getAttribute('data-pick')];
+                } else {
+                    left[box.getAttribute('data-pick')] = true;
+                }
+            }
+        });
         el.site.addEventListener('click', onSiteClick);
         el.scope.addEventListener('click', onScopeClick);
         el.scope.addEventListener('keydown', onScopeKey);
@@ -1477,7 +1500,7 @@
             // A palette block or a My library entry is built here, as the
             // palette builds it, where the proposal put it.
             if (resp.place && resp.place.length && typeof b.place === 'function') {
-                b.place(resp.place).then(function (missed) {
+                b.place(resp.place, state.unpicked[proposal.id] || {}).then(function (missed) {
                     if (missed) {
                         toast(esc(t('place_missing')), 'warning', 8000);
                     }
@@ -2711,11 +2734,16 @@
     // then the values.
     // Page and design details, then what the proposal places and the words
     // its finds replace (each with its hits), one line each.
+    // A value moved to a variable has a checkbox while the card waits.
     function drawDetails(p) {
         return (p.fixes || []).concat(p.details || [], p.places || []).map(function (d) {
             var vals = (d.values || []).map(function (v) { return v.label + ': ' + v.value; }).join(' · ');
+            var pick = (d.pick !== undefined && d.pick !== null && p.status === 'pending')
+                ? '<input type="checkbox" class="sd-ai-pick" data-pick="' + esc(d.pick) + '" aria-label="' + esc(d.line) + '"' +
+                    ((state.unpicked[p.id] || {})[d.pick] ? '' : ' checked') + '>'
+                : '<span class="bi bi-circle-fill" aria-hidden="true"></span>';
 
-            return '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(d.line) +
+            return '<li>' + pick + '<span>' + esc(d.line) +
                 (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + '</span></li>';
         }).join('');
     }

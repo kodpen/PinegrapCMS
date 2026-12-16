@@ -129,3 +129,25 @@ function test_file_window_design_file_window()
 	pg_assert_contains("case 'design_editor':", $screen, 'which opens the editor');
 	pg_assert_contains('toast(L.design_editor_save_first, false)', $screen, 'not over unsaved changes');
 }
+
+// The code editors come back to the file window: the breadcrumb names the
+// file and opens its window, a copy opens in the window (a theme's CSS copy
+// in Edit Theme), and Save and close returns to the window with its notice.
+function test_file_window_design_file_editors_return_to_the_window()
+{
+	foreach (array('edit_javascript.php', 'editor_edit_file.php') as $editor) {
+		$source = file_window_design_file_test_source($editor);
+
+		pg_assert_contains("array('label' => \$file_name, 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_folders.php?file=' . \$id . '&window=1'),", $source, $editor . ': the breadcrumb opens the window');
+		pg_assert_contains("'/view_folders.php?file=' . \$new_file_id . '&window=1');", $source, $editor . ': the copy opens in the window');
+		pg_assert_contains("'/view_folders.php?file=' . \$id . '&window=1');", $source, $editor . ': Save and close returns to the window');
+		pg_assert_same(2, substr_count($source, "new liveform('view_folder_and_files')"), $editor . ': both notices shown in the File Manager');
+	}
+
+	$css = file_window_design_file_test_source('edit_theme_css.php');
+	pg_assert_contains("\$pg_breadcrumb_items[] = array('label' => \$file_name, 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_folders.php?file=' . \$id . '&window=1');", $css, 'the CSS editor\'s breadcrumb opens the window');
+	pg_assert_contains("\$liveform = new liveform('view_folder_and_files');", $css, 'a CSS copy tells in the File Manager');
+
+	$designer = file_window_design_file_test_source('theme_designer.php');
+	pg_assert_contains("(\$file['theme'] ? '&from=edit_theme_file' : '')", $designer, 'the Theme Designer sends a plain CSS file to the editor without a screen to come back to');
+}

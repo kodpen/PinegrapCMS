@@ -1397,6 +1397,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'whatsapp' => 'queues an approved WhatsApp template (template) with its variables filled through the site\'s WhatsApp account; offered only where WhatsApp is set up; it gives sent (1, or 0) and emailed (the e-mails sent in its place)',
         'sms'      => 'queues a text message of text (up to ' . WS_STEP_SMS_TEXT_MAX . ' characters, values allowed) through the site\'s SMS settings; offered only where the site can send SMS; it gives sent (1, or 0 when the person has no mobile number or did not agree to marketing)',
         'ai'       => 'asks Pinegrap AI on the site\'s quota and waits for its answer (answer); only prompt and text, with their values, are sent; closes_in is the hours it waits before leaving on failed',
+        'set_variable' => 'changes a variable the flow declares (name): op set writes value, op add or subtract adds or takes value from a number variable in one step, so two runs at once both count; value may read the run\'s values and {{var.NAME}}; it gives value, the variable\'s value after it',
         'split'    => 'sends each run down one of its arms, taken at random by the arms\' shares (an A/B test, a share of runs held back); the arm taken is kept for the run and given as arm, its name',
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
         'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person decides on a work card in the channel channel_id; instruction (values allowed) says what to do; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, report, items (a list a For each box goes through), titles and counts',
@@ -2094,8 +2095,10 @@ function ws_flow_auto_layout($graph, $placed, $columns = false)
         $layer[$node['id']] = 0;
     }
 
+    // An arrow that leads back (flow_returns.php) orders no box: the box
+    // it returns to keeps its column before the box it leaves.
     foreach ($graph['edges'] as $edge) {
-        if (isset($before[$edge['to']], $before[$edge['from']]) && ($edge['to'] !== $edge['from'])) {
+        if (isset($before[$edge['to']], $before[$edge['from']]) && ($edge['to'] !== $edge['from']) && !isset($edge['back'])) {
             $before[$edge['to']][] = $edge['from'];
         }
     }

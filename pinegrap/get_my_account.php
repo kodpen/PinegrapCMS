@@ -235,12 +235,18 @@ function get_my_account($properties) {
             }
         }
 
+        // A market's order keeps its total in the currency it was charged
+        // in: the rows read that currency and print the total in it, as the
+        // designer's order history does (pg_sw_list_account_order_total()).
+        $charged_sql = pg_order_charged_ready() ? ",
+                charged_currency" : "";
+
         $complete_orders = db_items(
             "SELECT
                 id,
                 order_number,
                 order_date,
-                (total / 100) AS total
+                (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE
                 (user_id = '" . USER_ID . "')
@@ -252,7 +258,7 @@ function get_my_account($properties) {
                 id,
                 order_number,
                 order_date,
-                (total / 100) AS total
+                (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE
                 (user_id = '" . USER_ID . "')
@@ -278,7 +284,7 @@ function get_my_account($properties) {
             // Loop through the complete orders in order to prepare info.
             foreach ($complete_orders as $key => $order) {
 
-                $order['total_info'] = prepare_amount($order['total']);
+                $order['total_info'] = pg_order_total_html($order);
 
                 if ($view_url) {
                     $order['view_url'] = $view_url . '?id=' . $order['id'];
@@ -295,7 +301,7 @@ function get_my_account($properties) {
             // Loop through the canceled orders in order to prepare info.
             foreach ($canceled_orders as $key => $order) {
 
-                $order['total_info'] = prepare_amount($order['total']);
+                $order['total_info'] = pg_order_total_html($order);
 
                 if ($view_url) {
                     $order['view_url'] = $view_url . '?id=' . $order['id'];

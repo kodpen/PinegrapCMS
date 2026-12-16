@@ -186,7 +186,10 @@ function ws_proposal_scopes($changes, $types)
  * user_account). No API scope reads user accounts (account:read is the
  * caller's own), and a proposal answers with what the record holds now, so
  * an application acting for an administrator would read every sign-in
- * e-mail under the Workspace's scopes alone. Read from the body as sent,
+ * e-mail under the Workspace's scopes alone. Nor the site's settings (kind
+ * setting): only a person's own assistant proposes one, in their talk, and
+ * no key or connection holds a door to the settings
+ * (docs/memory/api/api-settings-no-endpoint.md). Read from the body as sent,
  * before any record is looked up; a change that is not an object or names
  * no known kind is left to ws_changes_input().
  *
@@ -199,7 +202,7 @@ function ws_proposal_closed_change($changes, $types)
     foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
-        if (isset($types[$type]) && ((string) $types[$type]['tag'] === 'user_account')) {
+        if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || ($type === 'setting'))) {
             return $index;
         }
     }

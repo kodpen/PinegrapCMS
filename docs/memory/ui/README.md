@@ -34,6 +34,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 ## Clusters
 
 - `ai-write-*`: 8 files; start at `ai-write.md`.
+- `assistant-panel-*`: 6 files; start at `assistant-panel.md`.
 - `bootstrap-6-*`: 12 files; start at `bootstrap-6.md`.
 - `calendar-event-*`: 9 files.
 - `dashboard-v2-*`: 53 files; start at `dashboard-v2-overview.md`.
@@ -50,7 +51,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `rich-text-*`: 9 files.
 - `settings-card-*`: 8 files.
 - `settings-ecommerce-*`: 6 files; start at `settings-ecommerce.md`.
-- `settings-maintenance-*`: 11 files; start at `settings-maintenance.md`.
+- `settings-maintenance-*`: 12 files; start at `settings-maintenance.md`.
 - `settings-modal-*`: 14 files; start at `settings-modal-overview.md`.
 - `submitted-form-*`: 11 files; start at `submitted-form-overview.md`.
 - `translations-screen-*`: 18 files; start at `translations-screen-overview.md`.

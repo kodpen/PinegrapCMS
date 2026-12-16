@@ -2,13 +2,13 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The design file cards, shared by the upload and the edit screens
- * (add_design_file.php, edit_design_file.php, add_file.php):
- * the File Access Control card and the Description card; for the two design
- * file screens also the wide layout (form column, sticky status column,
- * sticky save bar) and the Summary card. The screens keep what differs: the dropzone
- * upload, the rename and delete, the editor buttons, every query and the
- * redirect. The cards read no database, so the file screens can draw them
+ * The design file cards, shared by the upload screens
+ * (add_design_file.php, add_file.php):
+ * the File Access Control card and the Description card; also the wide
+ * layout (form column, sticky status column, sticky save bar) and the
+ * Summary card the code editors draw. The rename the All Design Files
+ * list's quick edit writes is checked and saved here too. The screens keep
+ * what differs: the dropzone upload, every query and the redirect. The cards read no database, so the file screens can draw them
  * with their own folder options.
  *
  * @author      Erdal Güral (Kodpen)
@@ -223,8 +223,8 @@ function pg_design_file_form_name($name_posted, $stored_name)
  * (.php, .htaccess, ...) is refused as an upload of it is, before
  * prepare_file_name() quietly turns its dot into an underscore; the mail
  * signing key (pg_file_withheld()) keeps its name; the name must not be
- * ".htaccess" and no other item may hold it. Shared by the
- * edit screen and the design files list's quick edit. Plain text.
+ * ".htaccess" and no other item may hold it. Read by the design files
+ * list's quick edit. Plain text.
  *
  * @param string        $name_posted The trimmed name as typed
  * @param string        $stored_name The file's stored name
@@ -270,20 +270,19 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
 }
 
 /**
- * Saves a design file the way its edit screen does, once
+ * Saves a design file from the design files list's quick edit, once
  * pg_design_file_form_refusal() let the name through: the file is renamed
  * on the disk first when its name changed and it is there (a failed rename
  * writes nothing, so the record never names a file that is not there);
  * the record takes the name, its type (the extension), the folder, the
  * description and the design switch, and a CSS file that is not a system
  * theme its Theme switch; audit and log lines; a file left in the object
- * store is fetched back to the disk. Shared by the edit screen
- * and the design files list's quick edit.
+ * store is fetched back to the disk.
  *
  * @param int    $id
  * @param string $stored_name The file's stored name
  * @param string $name        pg_design_file_form_name() of the trimmed name
- * @param array  $post        'folder', 'description', 'design', 'theme' as the screen posts them
+ * @param array  $post        'folder', 'description', 'design', 'theme' as the quick edit posts them
  * @param int    $user_id
  * @return string '' when saved, else why not (plain text)
  */

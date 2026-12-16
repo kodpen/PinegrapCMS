@@ -42,7 +42,7 @@ function download_assistant_signature_test_manifest(array $change = array())
 		'version'   => '2026.12.0',
 		'channel'   => 'stable',
 		'git_ref'   => 'v2026.12.0',
-		'key_id'    => 'kp-2026a',
+		'key_id'    => 'kp-2027a',
 		'artifacts' => array(
 			array('kind' => 'update', 'file' => 'pinegrap_software_update.zip', 'size' => 1200, 'sha256' => str_repeat('a', 64)),
 			array('kind' => 'full', 'file' => 'pinegrap_software.zip', 'size' => 3400, 'sha256' => str_repeat('B', 64)),
@@ -288,4 +288,40 @@ function test_download_assistant_signature_order_and_screen()
 		pg_assert_false(strpos(da_page($state, '2026.11.0', '2026.12.0', '', 'verified'), 'carries no signature') !== false, $state . ': no line when signed');
 		pg_assert_false(strpos(da_page($state, '2026.11.0', '2026.12.0', ''), 'carries no signature') !== false, $state . ': no line when not asked');
 	}
+}
+
+// The assistant's verifier follows the key's curve as the software's does:
+// a P-384 release verifies with SHA-384; on a server whose OpenSSL lacks the
+// curve the package is refused for OpenSSL, never as a forged signature.
+function test_download_assistant_signature_digest_follows_the_curve()
+{
+	download_assistant_signature_test_load();
+
+	if (!function_exists('openssl_sign') || !defined('OPENSSL_KEYTYPE_EC')) {
+		pg_assert_true(true, 'OpenSSL is not available here');
+		return;
+	}
+
+	$f = 'download_assistant_signature_test_fetched';
+	$made = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1'));
+	$public = openssl_pkey_get_details($made['key'])['key'];
+	$manifest = json_encode(download_assistant_signature_test_manifest());
+	$sign = function ($algorithm) use ($made, $manifest) {
+		openssl_sign($manifest, $signature, $made['key'], $algorithm);
+		return base64_encode($signature);
+	};
+
+	pg_assert_same(1, da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA384), $public), 'P-384 with SHA-384 verifies');
+	pg_assert_same(0, da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA256), $public), 'P-384 with SHA-256 does not');
+	pg_assert_same('unverifiable', da_signature_verify($manifest, $sign(OPENSSL_ALGO_SHA384), $public, array('prime256v1')), 'an OpenSSL without P-384');
+
+	$keys = array('test-384' => $public);
+	$passed = da_signature_verdict($f(200, $manifest), $f(200, $sign(OPENSSL_ALGO_SHA384)), 'full', '', $keys);
+	pg_assert_same('verified', $passed['verdict'], 'a P-384 release is verified');
+
+	$lacking = da_signature_verdict($f(200, $manifest), $f(200, $sign(OPENSSL_ALGO_SHA384)), 'full', '', $keys, true, array('prime256v1'));
+	pg_assert_same('openssl', $lacking['reason'], 'the curve missing: refused for OpenSSL');
+
+	$wrong = da_signature_verdict($f(200, $manifest), $f(200, $sign(OPENSSL_ALGO_SHA256)), 'full', '', $keys);
+	pg_assert_same('signature', $wrong['reason'], 'the other digest: a signature that does not verify');
 }

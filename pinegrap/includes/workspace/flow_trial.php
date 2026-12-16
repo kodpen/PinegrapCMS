@@ -216,6 +216,12 @@ function ws_flow_trial_walk($graph, $start, $values, $outcomes, $answer)
                 $data['arm'] = ws_flow_split_arm_name(ws_flow_split_normalize((array) $node['config']), $settled['outcome']);
             }
 
+            // A Set a variable box writes nothing: the boxes after it read
+            // the value it would have set.
+            if (((string) $node['kind'] === 'set_variable') && ($settled['status'] === 'done') && isset($data['value'])) {
+                $values[WS_FLOW_VARIABLES_KEY][(string) ($node['config']['name'] ?? '')] = (string) $data['value'];
+            }
+
             $state[(string) $node['id']] = array('status' => $settled['status'], 'outcome' => $settled['outcome']);
             $steps[] = $settled + array('node_id' => (string) $node['id'], 'tried' => $tried, 'data' => $data);
 
@@ -448,7 +454,14 @@ function ws_flow_trial($viewer, $flow, $data)
     $context = $record['context'];
     $fill = array('viewer' => $owner, 'row' => ws_step_action_row($record['run'], $context, ws_step_run_anchor($context))) + ws_step_trigger_context($context);
 
-    $walk = ws_flow_trial_walk($graph, $start, array(WS_STEP_TRIGGER => ws_step_trigger_values_for($owner, $context)), $outcomes, function ($node, $values) use ($viewer, $flow, $graph, $owner, $record, $fill) {
+    // The variables are read as they are now; the trial writes none.
+    $known = array(WS_STEP_TRIGGER => ws_step_trigger_values_for($owner, $context));
+
+    if (function_exists('ws_flow_variables_for')) {
+        $known[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $flow['id'], $graph);
+    }
+
+    $walk = ws_flow_trial_walk($graph, $start, $known, $outcomes, function ($node, $values) use ($viewer, $flow, $graph, $owner, $record, $fill) {
         $tried = ws_flow_box_try($viewer, $flow, array(
             'node_id' => (string) $node['id'],
             'trial'   => array('run' => $record['run'], 'values' => $values, 'fill' => $fill),
@@ -460,7 +473,7 @@ function ws_flow_trial($viewer, $flow, $data)
 
         $read = ws_flow_trial_data($flow, $graph, $owner, $node, $values);
 
-        return $read['ok'] ? array('data' => $read['data']) + $tried : array('refusal' => $read['text']) + $tried;
+        return $read['ok'] ? array('data' => $read['data'] + (array) ($tried['data'] ?? array())) + $tried : array('refusal' => $read['text']) + $tried;
     });
 
     $steps = array();

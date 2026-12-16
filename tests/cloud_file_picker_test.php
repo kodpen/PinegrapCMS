@@ -160,7 +160,9 @@ function test_cloud_picker_add_file_uses_the_one_store_function()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_file.php');
 
-	pg_assert_same(2, preg_match_all('/pg_file_store_upload\(\s*\$/', $source), 'both paths');
+	// The browser's files through the batch, the picked file directly.
+	pg_assert_same(1, preg_match_all('/pg_file_store_upload\(\s*\$/', $source), 'the cloud path');
+	pg_assert_contains('pg_file_store_upload_batch(', $source, 'the browser path');
 	pg_assert_same(false, stripos($source, 'INSERT INTO files'), 'no second INSERT');
 
 	$cloud = substr($source, strpos($source, "if (\$cloud_provider !== '') {"));

@@ -11,7 +11,7 @@ description: The Workspace's first page, Today (?view=home, was Overview): the g
 ## What does it show, in which order?
 - In the new dashboard's design (`workspace-today-design.md`): `div.pg-dash.ws-today` in `.ws-home`, the person's face and calm (`ws_today_look_for()`); stylesheets from `ws_today_stylesheets()`, not pg_dash.min.js.
 - The greeting card, only here (`.pg-dash-greeting`): the day, "Good evening, Name" (`ws_home_greeting()`), the count line, the ways to start as `.pg-dash-btn` (new channel, private channel, guest talk where allowed).
-- Then the `.pg-dash-grid`, fixed (no edit mode): Waiting for you, Today and overdue, Calendar · today (S), What happened in the channels (M), Latest decisions (S), Channels you could join (S, when any), What is the Workspace? (L, a `details`, open for a newcomer). One method each (`homeWaiting` … `homeAbout`) in `todayCard()`: icon, title, count badge, link.
+- Then the `.pg-dash-grid`, fixed (no edit mode): Waiting for you, Today and overdue, Calendar · today (S), What happened in the channels (M), Latest decisions (S), My tables (S, when any), Channels you could join (S, when any), What is the Workspace? (L, a `details`, open for a newcomer). One method each (`homeWaiting` … `homeAbout`) in `todayCard()`: icon, title, count badge, link.
 
 ## What does the count line say?
 - `ws_home_lead()`: unread messages and mentions of the joined channels, approvals and read receipts waiting, tasks due today or before, each a part ("7 new messages"), or "Everything is read and nothing is due today."; each part wraps whole with its leading dot (#9650). `ws_home_lead_capitalised()` upper-cases the line's first letter (the Turkish due part starts with a word, #5191).

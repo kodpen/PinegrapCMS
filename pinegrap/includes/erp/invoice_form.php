@@ -643,7 +643,7 @@ function erp_invoice_form_cards($liveform, $options = array())
                         <span>' . lang('Subtotal') . '</span><b data-erp-total="subtotal">&mdash;</b>
                     </div>
                     <div class="d-flex justify-content-between py-1">
-                        <span>' . lang('Discount') . '</span><b>&minus;<span data-erp-total="discount_total">&mdash;</span></b>
+                        <span>' . lang('Discount') . '</span><b data-erp-total="discount_total" data-erp-total-subtracted>&mdash;</b>
                     </div>
                     <div class="d-flex justify-content-between py-1">
                         <span>' . h(erp_tax_label('tax')) . '</span><b data-erp-total="tax_total">&mdash;</b>
@@ -652,7 +652,7 @@ function erp_invoice_form_cards($liveform, $options = array())
                         <span>' . h(erp_tax2_name()) . '</span><b data-erp-total="tax2_total">&mdash;</b>
                     </div>' : '') . '
                     <div class="d-flex justify-content-between py-1' . ($withholding_shown ? '' : ' d-none') . '" data-erp-withholding-total>
-                        <span>' . lang('VAT withholding') . '</span><b>&minus;<span data-erp-total="withholding_total">&mdash;</span></b>
+                        <span>' . lang('VAT withholding') . '</span><b data-erp-total="withholding_total" data-erp-total-subtracted>&mdash;</b>
                     </div>
                     <div class="d-flex justify-content-between py-3 border-top h5 mb-0">
                         <span>' . lang('Total') . '</span><b data-erp-total="grand_total">&mdash;</b>

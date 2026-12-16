@@ -188,17 +188,28 @@ function ws_mail_away_day_start($day, $timezone)
 }
 
 /**
- * A time zone by its name; an empty or unknown one is UTC.
+ * A time zone by its name; an empty or unknown one is UTC. A name kept from
+ * an older pick list (US/Eastern, Europe/Kiev) is read as the zone this PHP
+ * knows (pg_timezone_canonical()), and any name DateTimeZone accepts counts:
+ * listIdentifiers() leaves out old names and Etc/ zones.
  *
  * @param string $timezone
  * @return DateTimeZone
  */
 function ws_mail_away_zone($timezone)
 {
-    $timezone = (string) $timezone;
+    $timezone = trim((string) $timezone);
 
-    if (($timezone !== '') && in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
-        return new DateTimeZone($timezone);
+    if (($timezone !== '') && function_exists('pg_timezone_canonical')) {
+        $timezone = (string) pg_timezone_canonical($timezone);
+    }
+
+    if ($timezone !== '') {
+        try {
+            return new DateTimeZone($timezone);
+        } catch (Throwable $exception) {
+            // An unknown name (or one with a NUL byte on PHP 8) is UTC.
+        }
     }
 
     return new DateTimeZone('UTC');

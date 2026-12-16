@@ -5,21 +5,26 @@
  * Keys and signatures of the WebAuthn verifier (includes/webauthn/webauthn.php):
  * a credential public key in COSE_Key form (RFC 9052, RFC 9053) turned into
  * the PEM SubjectPublicKeyInfo that OpenSSL reads, signature checks for the
- * two algorithms a credential may use, and the attestation certificate
- * checks of the "packed" format.
+ * algorithms a credential may use, and the attestation certificate checks of
+ * the "packed" format.
  *
  * The algorithms:
  *
+ *   -35   ES384  ECDSA with SHA-384 on P-384; EC2 key, crv 2, 48-byte x and y.
+ *   -36   ES512  ECDSA with SHA-512 on P-521; EC2 key, crv 3, 66-byte x and y.
  *   -7    ES256  ECDSA with SHA-256 on P-256; the COSE key is EC2 (kty 2) with
- *                crv 1 and 32-byte x and y; the signature is the ASN.1 DER
- *                Ecdsa-Sig-Value WebAuthn prescribes.
+ *                crv 1 and 32-byte x and y.
  *   -257  RS256  RSASSA-PKCS1-v1_5 with SHA-256; the COSE key is RSA (kty 3)
  *                with n and e; the modulus is 2048 to 8192 bits.
  *
- * Nearly every authenticator offers ES256 and Windows Hello offers RS256, so
- * these two are what the creation options ask for. Any other algorithm,
- * curve or key type is refused with the code 'algorithm'; a key of the right
- * type that is malformed or weak, with 'public_key'.
+ * An ECDSA signature is the ASN.1 DER Ecdsa-Sig-Value WebAuthn prescribes.
+ *
+ * The creation options offer ES384 and ES512 first, so an authenticator that
+ * has a larger curve uses it; nearly every authenticator offers ES256 and
+ * Windows Hello offers RS256, so both stay offered and a stored ES256 or RS256
+ * credential keeps signing in. Any other algorithm, curve or key type is
+ * refused with the code 'algorithm'; a key of the right type that is
+ * malformed or weak, with 'public_key'.
  *
  * A key OpenSSL cannot load (a point that is not on the curve, a broken
  * modulus) never gets as far as a signature check: openssl_pkey_get_public()
@@ -44,7 +49,23 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_webauthn_algorithms()
 {
-    return array(-7, -257);
+    return array(-35, -36, -7, -257);
+}
+
+/**
+ * The ECDSA algorithms: per COSE identifier, the COSE curve (crv), the
+ * coordinate size in bytes, the OpenSSL curve name, the DER OID contents of
+ * that curve, and the OpenSSL digest of the signature.
+ *
+ * @return array
+ */
+function pg_webauthn_ec_algorithms()
+{
+    return array(
+        -7  => array('crv' => 1, 'size' => 32, 'curve' => 'prime256v1', 'oid' => "\x2a\x86\x48\xce\x3d\x03\x01\x07", 'digest' => OPENSSL_ALGO_SHA256),
+        -35 => array('crv' => 2, 'size' => 48, 'curve' => 'secp384r1', 'oid' => "\x2b\x81\x04\x00\x22", 'digest' => OPENSSL_ALGO_SHA384),
+        -36 => array('crv' => 3, 'size' => 66, 'curve' => 'secp521r1', 'oid' => "\x2b\x81\x04\x00\x23", 'digest' => OPENSSL_ALGO_SHA512),
+    );
 }
 
 /**
@@ -63,29 +84,33 @@ function pg_webauthn_cose_key($cose)
 
     $kty = $cose[1];
     $alg = $cose[3];
+    $ec = pg_webauthn_ec_algorithms();
 
-    if (($kty === 2) && ($alg === -7)) {
+    if (($kty === 2) && isset($ec[$alg])) {
 
-        // P-256 only, uncompressed: x and y keep their leading zeros, so each
-        // is exactly 32 bytes (RFC 9053 section 7.1.1).
+        // Each ECDSA algorithm on its own curve only, uncompressed: x and y
+        // keep their leading zeros, so each is exactly the curve's size
+        // (RFC 9053 section 7.1.1).
+        $curve = $ec[$alg];
+
         if (!isset($cose[-1]) || !is_int($cose[-1])) {
             pg_webauthn_fail('public_key');
         }
 
-        if ($cose[-1] !== 1) {
+        if ($cose[-1] !== $curve['crv']) {
             pg_webauthn_fail('algorithm');
         }
 
         if (!isset($cose[-2], $cose[-3])
             || !($cose[-2] instanceof PgWebAuthnBytes) || !($cose[-3] instanceof PgWebAuthnBytes)
-            || (strlen($cose[-2]->value) !== 32) || (strlen($cose[-3]->value) !== 32)) {
+            || (strlen($cose[-2]->value) !== $curve['size']) || (strlen($cose[-3]->value) !== $curve['size'])) {
             pg_webauthn_fail('public_key');
         }
 
         $der = pg_webauthn_der(0x30,
             pg_webauthn_der(0x30,
                 pg_webauthn_der(0x06, "\x2a\x86\x48\xce\x3d\x02\x01")           // id-ecPublicKey
-                . pg_webauthn_der(0x06, "\x2a\x86\x48\xce\x3d\x03\x01\x07"))    // prime256v1
+                . pg_webauthn_der(0x06, $curve['oid']))
             . pg_webauthn_der(0x03, "\x00\x04" . $cose[-2]->value . $cose[-3]->value));
 
     } elseif (($kty === 3) && ($alg === -257)) {
@@ -130,7 +155,8 @@ function pg_webauthn_cose_key($cose)
 /**
  * Loads a PEM public key (or the key of a PEM certificate) for one algorithm.
  * The key type has to be the algorithm's: an RSA key under -7, or an EC key
- * on another curve, is refused rather than checked with the wrong rules.
+ * on another curve than the algorithm's, is refused rather than checked with
+ * the wrong rules.
  *
  * @param string $pem
  * @param int    $alg
@@ -156,10 +182,12 @@ function pg_webauthn_public_key($pem, $alg)
         return false;
     }
 
-    if ($alg === -7) {
+    $ec = pg_webauthn_ec_algorithms();
+
+    if (isset($ec[$alg])) {
         $usable = ($details['type'] === OPENSSL_KEYTYPE_EC)
             && isset($details['ec']['curve_name'])
-            && ($details['ec']['curve_name'] === 'prime256v1');
+            && ($details['ec']['curve_name'] === $ec[$alg]['curve']);
     } elseif ($alg === -257) {
         $usable = ($details['type'] === OPENSSL_KEYTYPE_RSA)
             && isset($details['bits'])
@@ -183,20 +211,31 @@ function pg_webauthn_public_key($pem, $alg)
 function pg_webauthn_signature_ok($key, $alg, $data, $signature)
 {
     $signature = (string) $signature;
+    $ec = pg_webauthn_ec_algorithms();
 
-    if (($alg === -7) && !pg_webauthn_ecdsa_der_ok($signature)) {
-        return false;
-    }
+    if (isset($ec[$alg])) {
 
-    if (($alg !== -7) && ($alg !== -257)) {
+        if (!pg_webauthn_ecdsa_der_ok($signature, $alg)) {
+            return false;
+        }
+
+        $digest = $ec[$alg]['digest'];
+
+    } elseif ($alg === -257) {
+
+        $digest = OPENSSL_ALGO_SHA256;
+
+    } else {
+
         return false;
+
     }
 
     if (($signature === '') || (strlen($signature) > 1024)) {
         return false;
     }
 
-    $result = @openssl_verify((string) $data, $signature, $key, OPENSSL_ALGO_SHA256);
+    $result = @openssl_verify((string) $data, $signature, $key, $digest);
 
     if ($result !== 1) {
         pg_webauthn_openssl_clear();
@@ -207,22 +246,45 @@ function pg_webauthn_signature_ok($key, $alg, $data, $signature)
 }
 
 /**
- * The shape of a P-256 ECDSA signature in DER: SEQUENCE { INTEGER r,
- * INTEGER s }, each integer 1 to 33 bytes, nothing after it. OpenSSL checks
- * the encoding again; this keeps a malformed blob from reaching it at all.
+ * The shape of an ECDSA signature in DER: SEQUENCE { INTEGER r, INTEGER s },
+ * each integer 1 to the curve's size plus one byte (a leading zero keeps a
+ * high bit positive; the P-521 order fits 66 bytes without one), nothing
+ * after it. The sequence length is one byte, or 0x81 and one byte from 128
+ * on, which only P-521 reaches. OpenSSL checks the encoding again; this keeps
+ * a malformed blob from reaching it at all.
  *
  * @param string $signature
+ * @param int    $alg ES256 (-7, the default), ES384 (-35) or ES512 (-36)
  * @return bool
  */
-function pg_webauthn_ecdsa_der_ok($signature)
+function pg_webauthn_ecdsa_der_ok($signature, $alg = -7)
 {
-    $length = strlen($signature);
+    $integer_max = array(-7 => 33, -35 => 49, -36 => 66);
 
-    if (($length < 8) || ($length > 72) || (ord($signature[0]) !== 0x30) || (ord($signature[1]) !== ($length - 2))) {
+    if (!isset($integer_max[$alg])) {
         return false;
     }
 
-    $offset = 2;
+    $signature = (string) $signature;
+    $length = strlen($signature);
+
+    if (($length < 8) || ($length > (2 * ($integer_max[$alg] + 2)) + 3) || (ord($signature[0]) !== 0x30)) {
+        return false;
+    }
+
+    // The length as DER writes it: the short form below 128, the two-byte
+    // form from 128 on, never the longer one for a shorter value.
+    if ((ord($signature[1]) === 0x81) && ($length >= 3) && (ord($signature[2]) >= 0x80)) {
+        $offset = 3;
+    } elseif (ord($signature[1]) < 0x80) {
+        $offset = 2;
+    } else {
+        return false;
+    }
+
+    if (ord($signature[$offset - 1]) !== ($length - $offset)) {
+        return false;
+    }
 
     for ($i = 0; $i < 2; $i++) {
 
@@ -232,7 +294,7 @@ function pg_webauthn_ecdsa_der_ok($signature)
 
         $integer_length = ord($signature[$offset + 1]);
 
-        if (($integer_length < 1) || ($integer_length > 33) || (($offset + 2 + $integer_length) > $length)) {
+        if (($integer_length < 1) || ($integer_length > $integer_max[$alg]) || (($offset + 2 + $integer_length) > $length)) {
             return false;
         }
 

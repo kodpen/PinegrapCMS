@@ -1082,6 +1082,7 @@
     "Input": "Girdi",
     "Input Group": "Girdi Grubu",
     "Input group": "Girdi grubu",
+    "Input tokens the provider read from its prompt cache, counted in Tokens": "Sağlayıcının istem önbelleğinden okuduğu giriş tokenları; Token sütununda sayılır",
     "Inseam": "İç bacak uzunluğu",
     "Insects, worms and small reptiles": "Böcekler, solucanlar ve küçük sürüngenler",
     "Insert": "Ekle",

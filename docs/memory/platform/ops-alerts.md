@@ -7,7 +7,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - Failures and the sales watch, told on the panel bell (`ops-alerts-bell.md`), by e-mail and as device banner. Catalogue `pg_ops_alert_codes()` (label, type, panel url, `direct`, `holds`); one sender `pg_ops_alert($code, $detail)`. #542, #543.
 
 ## Where is an alert stored?
-- A `notifications` row, `action = 'ops'`, `order_total` = code, `title` = detail (or the code). No table (owner approval 2026-10-19). `pg_ops_alert_recent()` feeds the System Status chip "Alerts" (`ops-alerts-status-chip.md`).
+- A `notifications` row, `action = 'ops'`, `order_total` = code, `title` = detail (or the code). No table (owner, 2026-10-19). `pg_ops_alert_recent()` feeds the System Status chip "Alerts" (`ops-alerts-status-chip.md`).
 - `data/temp/ops_alerts_state.json`: send times, last pass, certificate reading (a cache).
 
 ## When is an alert sent again?
@@ -28,7 +28,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `supplier_feed`: a feed's brake (`commerce/supplier-feed-sync.md`).
 - `accounting_sync_failed`: `api/accounting-sync-log.md`. `payment_notice`: a payment callback's log line (`commerce/payment-callback.md`).
 - `group => 'sales'`: the sales watch's sources (`commerce/sales-watch.md`); `'shipping'`: the delivery tower's pass (`commerce/delivery-tower-alerts-events.md`).
-- `cert_expiring`: https and a public host only; read daily (`pg_ops_certificate_end()`), judged every pass; a failed read says nothing.
+- `cert_expiring`: https and a public host only; read daily (`pg_ops_certificate_end()`), judged each pass; a failed read is silent. Chain: `certificate-chain-key-check.md`.
 
 ## Which scheduled jobs count as stopped?
 - The catalogue's `stale_after`, as on the tile; the general job's is 2 h. Stopped, it alone is named, with its part (`general-job-parts.md`); System Status and `health.php` call `pg_ops_alerts_check_cron()` too.

@@ -226,8 +226,10 @@ function pg_stock_refresh_out_of_stock($product_id)
 
 /**
  * The stock columns of an import file: each heading stock:<name> whose name
- * is a location (compared without case or surrounding spaces), by its
- * position, and the headings that name no location. Pure.
+ * is a location (compared without case or surrounding spaces, folded by
+ * pg_list_search_fold(): stock:KADIKÖY is the location Kadıköy and
+ * stock:İZMİR the location İzmir), by its position, and the headings that
+ * name no location. Pure.
  *
  * @param array $headings  the file's first row
  * @param array $locations rows with id and name
@@ -238,7 +240,7 @@ function pg_stock_import_columns(array $headings, array $locations)
     $by_name = array();
 
     foreach ($locations as $location) {
-        $by_name[mb_strtolower(trim((string) $location['name']), 'UTF-8')] = (int) $location['id'];
+        $by_name[pg_list_search_fold(trim((string) $location['name']))] = (int) $location['id'];
     }
 
     $positions = array();
@@ -252,7 +254,7 @@ function pg_stock_import_columns(array $headings, array $locations)
             continue;
         }
 
-        $name = mb_strtolower(trim(substr($heading, $prefix_length)), 'UTF-8');
+        $name = pg_list_search_fold(trim(substr($heading, $prefix_length)));
 
         if (isset($by_name[$name]) && !in_array($by_name[$name], $positions, true)) {
             $positions[$position] = $by_name[$name];

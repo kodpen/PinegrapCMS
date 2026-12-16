@@ -4,7 +4,7 @@ description: Where Upload File and Upload Design Files go after the back arrow a
 ---
 
 ## Which links encode send_to and the file name?
-- The row Edit File and Artifact Canvas buttons of Design Files, and the Artifact Canvas link of Edit Design File, `urlencode()` `send_to` and `file_name`. A view change gives `?filter=default&filter=my_photos`; unencoded, PHP read `send_to` up to the first `&` and Back landed on the old view, and a legacy name with `&`, `+` or `#` opened the wrong file. Pinned by `tests/file_list_links_encoding_test.php`.
+- The Artifact Canvas button of All Design Files escapes the file name; its name link opens the file window (`view_folders.php?file=N&window=1`) with no `send_to`. A view change gives `?filter=default&filter=my_photos`; unencoded, PHP read `send_to` up to the first `&` and Back landed on the old view, and a legacy name with `&`, `+` or `#` opened the wrong file. Pinned by `tests/file_list_links_encoding_test.php`.
 
 ## Where do the arrow and the breadcrumb go?
 - Upload File / Upload Design Files: the arrow is `pg_send_to_url(<list>)`, the crumb `pg_send_to_list_url(<list>)` (it was the bare list, so Cancel dropped the filter).
@@ -14,7 +14,7 @@ description: Where Upload File and Upload Design Files go after the back arrow a
 - Pinned by `tests/file_screen_destinations_test.php`.
 
 ## Is a blank name refused?
-- Edit Design File (save branch only) and the File Manager's file window (before the blocked-name check) refuse a name that is empty or only spaces with "Please enter a name.", like the File Manager's rename (`handle_items.php`).
+- The All Design Files quick edit (`pg_design_file_form_refusal()`) and the File Manager's file window (before the blocked-name check) refuse a name that is empty or only spaces with "Please enter a name.", like the File Manager's rename (`handle_items.php`).
 - `prepare_file_name()` keeps turning a blank name into `file`; uploads and imports need that default.
 - Symptom fixed: a rename to spaces renamed the stored file, on disk and in its record, to `file` with no extension; links to it returned 404 and a theme CSS file lost its stylesheet. Pinned by `tests/file_rename_blank_test.php`.
 

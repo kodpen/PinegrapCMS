@@ -1288,8 +1288,11 @@ function ws_flows_canvas_test_node(array $names, $script)
 	preg_match_all('/^ *var POLL_[A-Z_]+ = [0-9.]+;$/m', $source, $timings);
 	$body .= implode("\n", $timings[0]) . "\n";
 
-	// The token helpers every reader of a value token calls.
-	$names = array_unique(array_merge($names, array('tokenBare', 'tokenFallback', 'tokenWith', 'holdsToken'), in_array('runValue', $names, true) ? array('runValueOf', 'runStepOf', 'loopValueOf') : array()));
+	// The token helpers every reader of a value token calls, and the flow's
+	// variables, which every value list offers.
+	$names = array_unique(array_merge($names, array('tokenBare', 'tokenFallback', 'tokenWith', 'holdsToken', 'flowVariables', 'leadsBack'), in_array('runValue', $names, true) ? array('runValueOf', 'runStepOf', 'loopValueOf') : array()));
+	preg_match('/^ *var VAR_TOKEN = [^\n]*;\n/m', $source, $variable);
+	$body .= $variable[0] ?? '';
 
 	// A field splits its help (helpSplit(), the "?" of helpAsk()); a value
 	// text cuts its chips out with valueParts() and an e-mail's words.
@@ -2666,7 +2669,7 @@ function ws_flows_canvas_test_groups()
 	return array(
 		'start' => array('#6fdca6', array('manual', 'schedule', 'event', 'join', 'row', 'no_order', 'web', 'mention')),
 		'values' => array('#e58fd0', array('constants', 'value')),
-		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'end', 'for_each', 'for_each_end')),
+		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'set_variable', 'end', 'for_each', 'for_each_end')),
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
 		'assist' => array('#d29cff', array('assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),
@@ -5069,4 +5072,72 @@ JS
 	pg_assert_contains('goToProblem(problem);', $source, '"Go to the box"');
 	pg_assert_contains("'fg-danger ms-1 wsf-tab-warn'", $source, 'the tab carries the mark');
 	pg_assert_contains("goToProblem(fieldProblems(drag.item.id)[0]);", $source, 'the box\'s mark');
+}
+
+// Arrows that lead back on the canvas: the editor keeps an
+// arrow's count as the store does; an arrow drawn to a box before its start
+// leads back, asked for its count (none yet); such an arrow orders no box,
+// takes no box on it and leaves its outcome free for an arrow that goes on;
+// its boxes are the ones ws_flow_returns() runs again; the List view writes
+// it in words, its pill "↺ n", and a run shows a returned box's pass.
+function test_workspace_flows_canvas_return_arrows()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$consts = '';
+
+	foreach (array('SIDE_OUTCOMES', 'LAYOUT_STEP_X', 'LAYOUT_STEP_Y', 'INSERT_GAP', 'LAYOUT_DOWN_STEP', 'INSERT_GAP_DOWN', 'BOX_W', 'BOX_H') as $name) {
+		preg_match('/^    var ' . $name . ' = .*?;$/ms', $source, $found);
+		$consts .= ($found[0] ?? '') . "\n";
+	}
+
+	$result = ws_flows_canvas_test_node(
+		array('graphOf', 'orderedNodes', 'reachedFrom', 'wouldLeadBack', 'flowReturns', 'returnOf', 'backPill', 'backLine', 'passText', 'freeOutcome', 'downstream', 'insertOnEdge'),
+		"var GRID = 16;\n" . $consts . <<<'JS'
+var out = {};
+var source = { nodes: [
+    { id: 'start', kind: 'manual', x: 0, y: 0 },
+    { id: 'work', kind: 'task', x: 288, y: 0 },
+    { id: 'check', kind: 'condition', x: 576, y: 0 },
+    { id: 'after', kind: 'task', x: 864, y: 0 }
+], edges: [
+    { from: 'start', to: 'work', on: 'next' },
+    { from: 'work', to: 'check', on: 'done' },
+    { from: 'check', to: 'after', on: 'yes' },
+    { from: 'check', to: 'work', on: 'no', back: '4' },
+    { from: 'after', to: 'start', on: 'done', back: 'x' }
+] };
+var graph = graphOf(source);
+out.kept = graph.edges.map(function (edge) { return edge.back === undefined ? null : edge.back; });
+state = { graph: graph, run: null };
+function nodeById(id) { return state.graph.nodes.filter(function (node) { return node.id === id; })[0] || null; }
+function nameOf(node) { return node.id; }
+out.order = orderedNodes().map(function (node) { return node.id; });
+out.leads = [wouldLeadBack(graph.edges, 'check', 'work'), wouldLeadBack(graph.edges, 'work', 'check'), wouldLeadBack(graph.edges, 'after', 'work'), wouldLeadBack(graph.edges, 'work', 'work')];
+out.returns = flowReturns(graph.edges).map(function (item) { return [item.edge, item.from, item.to, item.times, item.boxes]; });
+out.returnOf = [returnOf('check') && returnOf('check').edge, returnOf('after'), returnOf('start')];
+out.pill = [backPill(graph.edges[3]), backPill(graph.edges[4])];
+out.line = [backLine(graph.edges[3]), backLine(graph.edges[4])];
+out.free = [freeOutcome(['yes', 'no'], 'check', graph.edges), freeOutcome(['done'], 'after', graph.edges)];
+out.downstream = downstream(graph.edges, 'check', 'x');
+out.onBack = insertOnEdge(graph.nodes, graph.edges, 3, 'n', 'done');
+out.pass = [passText(graph.nodes[1], { pass: 1 }), passText(graph.nodes[1], { pass: 0 }), passText(graph.nodes[1], null), passText(graph.nodes[3], { pass: 2 })];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array(null, null, null, 4, 0), $result['kept'], 'a count as digits is a number, one that is no number 0 for the check to name; an arrow that leads on keeps none');
+	pg_assert_same(array('start', 'work', 'check', 'after'), $result['order'], 'an arrow that leads back orders no box: the List view keeps the flow\'s order');
+	pg_assert_same(array(true, false, true, false), $result['leads'], 'an arrow to a box before its start leads back; one to a box after it, or into itself, does not');
+	pg_assert_same(array(array(3, 'check', 'work', 4, array('work', 'check')), array(4, 'after', 'start', 0, array('start', 'work', 'check', 'after'))), $result['returns'], 'each return arrow with its count and the boxes it runs again, its end first');
+	pg_assert_same(array(3, null, null), $result['returnOf'], 'a box is run again by an arrow with a count');
+	pg_assert_same(array("\u{21BA} 4", "\u{21BA} ?"), $result['pill'], 'the pill: ↺ and the count, ? while none is given');
+	pg_assert_same(array('fl_back_line work 4', 'fl_back_line_none start'), $result['line'], 'the List view: then back to the box, at most n times');
+	pg_assert_same(array('no', 'done'), $result['free'], 'an outcome a return arrow sits on is still free for an arrow that goes on');
+	pg_assert_same(array('check', 'after'), $result['downstream'], 'the boxes after a box: not back over a return arrow');
+	pg_assert_same(null, $result['onBack'], 'no box goes on an arrow that leads back');
+	pg_assert_same(array('fl_run_pass 2 5', 'fl_run_pass 1 5', '', ''), $result['pass'], 'a returned box in a run: its pass of at most count + 1; none for a box not reached or not returned');
 }

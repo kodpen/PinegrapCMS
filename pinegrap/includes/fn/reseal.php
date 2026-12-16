@@ -31,8 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *              (pg_gateway_secret_seal()), 'iv' (encrypt_string_with_iv()) or
  *              'connect' (pg_connect_seal())
  * - where:     the SQL condition that picks the sealed rows (code, never input)
- * - iv_column: optional, for an 'iv' value whose IV is kept in its own column
- *              instead of the "<ciphertext>:<iv>" shape
+ * - iv_column: optional, for an 'iv' value whose older IV is kept in its own
+ *              column instead of the "<ciphertext>:<iv>" shape; a value sealed
+ *              again is stored whole ("pgenc2:") and leaves that column empty
  * - width:     the column's width, for 'gateway'
  * - json:      optional, true when an 'iv' value is JSON: one that does not
  *              decode after opening is taken as not sealed with the old key
@@ -259,8 +260,8 @@ function pg_reseal_json_walk(&$node, array $segments, array $entry, $old_key, $n
 /**
  * One stored value opened with $old_key and sealed with $new_key.
  *
- * Pure apart from the cipher. Status 'done' carries the new value (and the
- * new IV for an entry with an iv_column); 'skipped' means it does not open
+ * Pure apart from the cipher. Status 'done' carries the new value (and an
+ * empty IV for an entry with an iv_column); 'skipped' means it does not open
  * with $old_key and stays as it is; 'failed' means it opened but could not
  * be sealed again.
  *
@@ -348,9 +349,9 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
 
             $plain = pg_ssl_keys_open($parts[0], $parts[1], $old_key);
 
-            // CBC has no MAC, so a wrong key can open to garbage about once
-            // in 256 tries; a JSON value is checked so that garbage is not
-            // taken for a value.
+            // An older (CBC) value has no MAC, so a wrong key can open it to
+            // garbage about once in 256 tries; a JSON value is checked so
+            // that garbage is not taken for a value.
             if (($plain === null) || (!empty($entry['json']) && !is_array(json_decode($plain, true)))) {
                 return $skipped;
             }
@@ -379,9 +380,9 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
                 return $failed;
             }
 
-            return $own_iv
-                ? array('status' => 'done', 'value' => (string) $sealed[0], 'iv' => (string) $sealed[1])
-                : array('status' => 'done', 'value' => $sealed[0] . ':' . $sealed[1], 'iv' => '');
+            // The authenticated form is stored whole; an IV column of its own
+            // is left empty.
+            return array('status' => 'done', 'value' => $sealed[0] . ':' . $sealed[1], 'iv' => '');
     }
 
     return $failed;

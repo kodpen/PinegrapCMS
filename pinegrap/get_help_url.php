@@ -414,7 +414,6 @@ function get_help_url($properties = array())
         'theme_designer'       => 'design#theme-designer',
         'view_design_files'    => 'design#design-files',
         'add_design_file'      => 'design#upload-design-files',
-        'edit_design_file'     => 'design#edit-design-file',
         'edit_javascript'      => 'design#edit-javascript',
         'import_design'        => 'design#import-my-site',
         'import_zip'           => 'design#import-zip-file',

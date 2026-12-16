@@ -363,8 +363,12 @@
                 var free = Math.max(0, inR - inL - total);
                 var justify = String(opts.grid.justify || '');
                 var at = 0, extra = 0;
+                // left and right are sides of the box, not its start and
+                // end: on a right-to-left page right is where tracks start.
+                var side = /(^|\s)(left|right)$/.exec(justify);
+                var toEnd = side ? side[2] === (opts.rtl ? 'left' : 'right') : /(^|\s)(end|flex-end)$/.test(justify);
                 if (/center/.test(justify)) at = free / 2;
-                else if (/(^|\s)(end|flex-end|right)$/.test(justify)) at = free;
+                else if (toEnd) at = free;
                 else if (/space-between/.test(justify) && tracks.length > 1) extra = free / (tracks.length - 1);
                 else if (/space-around/.test(justify)) { extra = free / tracks.length; at = extra / 2; }
                 else if (/space-evenly/.test(justify)) { extra = free / (tracks.length + 1); at = extra; }

@@ -44,13 +44,13 @@ if (!defined('PG_ASSISTANT_PANEL_OPEN_TTL')) {
 
 /**
  * Is the column drawn? Where the top bar's button is drawn
- * (pg_panel_ask_shown()) for a person who may use the assistants
+ * (pg_assistant_panel_offered()) for a person who may use the assistants
  * (ws_user_may_use_assistants(), answered off the user row validate_user()
  * loaded, with no query), once the talk's schema step has run
  * (ws_talk_ready()): before it there is no talk to show, and nothing more
  * is asked.
  *
- * @param bool  $button pg_panel_ask_shown() said yes
+ * @param bool  $button pg_assistant_panel_offered() said yes
  * @param array $user   validate_user()
  * @return bool
  */
@@ -240,9 +240,9 @@ function pg_assistant_panel_workspace_button()
     $label = h(lang('Ask the assistant'));
 
     return '
-                <ul class="navbar-nav pg-ask-nav">
+                <ul class="navbar-nav pg-assistant-nav">
                     <li class="nav-item no-popover" title="' . $label . '">
-                        <a id="ask_toggle" class="nav-link nav-link-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace>
+                        <a id="assistant_toggle" class="nav-link nav-link-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace>
                             <span class="visually-hidden">' . $label . '</span>
                             <span class="bi bi-stars" aria-hidden="true"></span>
                         </a>
@@ -304,6 +304,8 @@ function pg_assistant_panel_words()
         'fold_one'   => lang('1 line'),
         'fold'       => lang(array('string' => '{var:1} lines', 'vars' => '{n}')),
         'add_file'   => lang('Add a file'),
+        'from_device'  => lang('From this device'),
+        'from_manager' => lang('From the file manager'),
         'too_large'  => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(pg_assistant_panel_upload_max() / 1048576))),
         // Under an answer (pg_assistant_cards.js): its work list folded into
         // "3 steps", a proposal's card and Compare's dialog; {n} is a count.
@@ -313,6 +315,11 @@ function pg_assistant_panel_words()
         'compare'       => lang('Compare'),
         'dismiss'       => lang('Dismiss'),
         'undo'          => lang('Undo'),
+        // "Apply all (9)" under an answer's cards and its question.
+        'apply_all'     => lang(array('string' => 'Apply all ({var:1})', 'vars' => '{n}')),
+        'apply_ask'     => lang(array('string' => 'Apply {var:1} changes?', 'vars' => '{n}')),
+        'dismiss_all'   => lang('Dismiss all'),
+        'cancel'        => lang('Cancel'),
         'more_one'      => lang('1 more'),
         'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
         'compare_title' => lang('Before and after'),
@@ -321,6 +328,16 @@ function pg_assistant_panel_words()
         'after'         => lang('After'),
         'nothing'       => lang('Empty'),
         'close'         => lang('Close'),
+        // The leave card of a job (assistant_talk_leave.php) and "Go on".
+        'leave_ask'     => lang('May the assistant apply this job\'s steps without asking?'),
+        'leave_line'    => lang('Steps that cannot be undone are still asked one by one.'),
+        'leave_job'     => lang('For this job'),
+        'leave_once'    => lang('This time'),
+        'leave_no'      => lang('No'),
+        'leave_given'   => lang('Leave given for this job'),
+        'leave_back'    => lang('Take it back'),
+        'leave_taken'   => lang('Leave taken back for this job'),
+        'go_on'         => lang('Go on'),
         // The picker: {t} is the time of the talk's newest line.
         'pick'          => lang('Choose the assistant'),
         'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),
@@ -341,8 +358,8 @@ function pg_assistant_panel_upload_max()
 /**
  * What the about line shows of the screen: the record it named, resolved
  * for the asker, or else the list or report it shows; null for neither,
- * or when the person may not open it (pg_panel_ask_about(),
- * pg_panel_ask_view_about()).
+ * or when the person may not open it (pg_assistant_panel_record_about(),
+ * pg_assistant_panel_view_about()).
  *
  * @param array  $user   validate_user()
  * @param array  $viewer ws_viewer()
@@ -353,25 +370,23 @@ function pg_assistant_panel_upload_max()
  */
 function pg_assistant_panel_about($user, $viewer, $kind, $id, $source)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-
-    $pair = pg_panel_ask_subject_of($kind, $id);
+    $pair = pg_assistant_panel_subject_of($kind, $id);
 
     if ($pair) {
         $types = ws_ref_types($viewer);
         $resolved = isset($types[$pair['kind']])
             ? ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => $pair['kind'], 'id' => $pair['id'])))
             : array();
-        $about = pg_panel_ask_about($types, $pair['kind'], $pair['id'], $resolved);
+        $about = pg_assistant_panel_record_about($types, $pair['kind'], $pair['id'], $resolved);
 
-        return $about ? array('kind' => $about['kind'], 'id' => $about['id'], 'label' => $about['label'], 'icon' => $about['icon']) : null;
+        return $about;
     }
 
-    if (pg_panel_ask_view_source_of($source) === '') {
+    if (pg_assistant_panel_view_source_of($source) === '') {
         return null;
     }
 
-    $view = pg_panel_ask_view_about($source, ws_ref_types($viewer), pg_panel_ask_owner_scopes($user), pg_panel_ask_erp_on());
+    $view = pg_assistant_panel_view_about($source, ws_ref_types($viewer), pg_assistant_panel_owner_scopes($user), pg_assistant_panel_erp_on());
 
     return $view ? array('view' => true, 'icon' => $view['icon']) : null;
 }
@@ -454,6 +469,8 @@ function pg_assistant_talk_open($user, $request)
     }
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
     $data['upload_max'] = pg_assistant_panel_upload_max();
+    // "+" offers the file manager too, where the screen printed the picker.
+    $data['library'] = pg_assistant_panel_library($user);
 
     // The column is open: an answer now is read here, not rung in the bell.
     pg_assistant_panel_mark((int) $viewer['id'], true);
@@ -490,7 +507,8 @@ function pg_assistant_talk_open($user, $request)
  *
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (dashboard or workspace, else the panel),
- *                       place_screen, place_kind, place_id
+ *                       place_screen, place_kind, place_id, continues (the answered
+ *                       request "Go on" takes up)
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_send($user, $request)
@@ -515,6 +533,20 @@ function pg_assistant_talk_send($user, $request)
         return array('status' => 'error', 'message' => $opened['error']);
     }
 
+    // "Go on" under an answer takes up its request: checked before the
+    // line is sent, tied to the job once it asked (assistant_talk_leave.php).
+    $continues = (int) ($request['continues'] ?? 0);
+    $first = 0;
+
+    if ($continues > 0) {
+        $talk = ws_channel((int) $opened['channel_id']);
+        $first = is_array($talk) ? ws_talk_job_go_on_check($viewer, $talk, $continues) : 0;
+
+        if ($first <= 0) {
+            return array('status' => 'error', 'message' => lang('This answer cannot be taken up again.'));
+        }
+    }
+
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
@@ -532,6 +564,10 @@ function pg_assistant_talk_send($user, $request)
 
     $made = $sent['data'] ?? array();
 
+    if (($first > 0) && ((int) ($made['message_id'] ?? 0) > 0)) {
+        ws_talk_job_continue($talk, $continues, $first, (int) $made['message_id']);
+    }
+
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
         'ai'         => !empty($made['ai']),
@@ -540,13 +576,57 @@ function pg_assistant_talk_send($user, $request)
 }
 
 /**
+ * Which way "+"'s file reaches the talk: a file of the file manager by the
+ * id the picker gave (file_id), posted as a copy as the Workspace's
+ * paperclip posts one (ws_library_attach), or else the upload's form part
+ * (ws_attach). An id that is no positive whole number is refused before
+ * anything is opened. Pure.
+ *
+ * @param array $request assistant_talk_attach's request
+ * @return array action (ws_attach | ws_library_attach | ''), file_id, error
+ */
+function pg_assistant_talk_attach_way($request)
+{
+    $asked = $request['file_id'] ?? null;
+
+    if (($asked === null) || ($asked === '') || ($asked === 0) || ($asked === '0')) {
+        return array('action' => 'ws_attach', 'file_id' => 0, 'error' => '');
+    }
+
+    if ((!is_int($asked) && !is_string($asked)) || !preg_match('/^[1-9][0-9]{0,9}$/', (string) $asked) || ((int) $asked > 2147483647)) {
+        return array('action' => '', 'file_id' => 0, 'error' => lang('Sorry, we could not find the file.'));
+    }
+
+    return array('action' => 'ws_library_attach', 'file_id' => (int) $asked, 'error' => '');
+}
+
+/**
+ * Whether "+" offers "From the file manager" to this person: the picker's
+ * channel kind is open to them (a member of the Workspace while it is on,
+ * pg_picker_kind_open()) and the copy's path is loaded.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function pg_assistant_panel_library($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
+    return function_exists('ws_library_send') && is_array($user) && pg_picker_kind_open('channel_file', $user);
+}
+
+/**
  * assistant_talk_attach: "+" in the writing box, a file with the words
- * written beside it, sent into the person's talk as the Workspace sends a
- * file (ws_attach: its limits, its refusals, its form part), made on its
- * first line; the place is built on the server as for a line.
+ * written beside it, sent into the person's talk, made on its first line:
+ * a file of this device as the Workspace sends one (ws_attach: its limits,
+ * its refusals, its form part), or a file of the file manager as a copy,
+ * as the paperclip's "From the file manager" posts it (ws_library_attach:
+ * who may pick which file, the same refusals and ceiling). The place is
+ * built on the server as for a line.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, body, place_screen, place_kind, place_id; the file as the form part "file"
+ * @param array $request assistant, body, place (workspace, else the panel), place_screen,
+ *                       place_kind, place_id; file_id, or the file as the form part "file"
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_attach($user, $request)
@@ -555,8 +635,19 @@ function pg_assistant_talk_attach($user, $request)
         return array('status' => 'error', 'message' => lang('No such command.'));
     }
 
+    $way = pg_assistant_talk_attach_way($request);
+
+    if ($way['error'] !== '') {
+        return array('status' => 'error', 'message' => $way['error']);
+    }
+
     $viewer = ws_viewer($user);
-    pg_assistant_panel_mark((int) $viewer['id'], true);
+    $place = pg_assistant_panel_place($request['place'] ?? '');
+
+    if ($place === 'panel') {
+        pg_assistant_panel_mark((int) $viewer['id'], true);
+    }
+
     $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
     $opened = ws_talk_open($viewer, ($key !== '') ? $key : '-');
 
@@ -564,11 +655,12 @@ function pg_assistant_talk_attach($user, $request)
         return array('status' => 'error', 'message' => $opened['error']);
     }
 
-    $sent = ws_handle_action('ws_attach', array(
+    $sent = ws_handle_action($way['action'], array(
         'channel_id'   => $opened['channel_id'],
+        'file_id'      => $way['file_id'],
         'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
         'name'         => is_string($request['name'] ?? null) ? $request['name'] : '',
-        'place'        => 'panel',
+        'place'        => $place,
         'place_screen' => is_string($request['place_screen'] ?? null) ? $request['place_screen'] : '',
         'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
         'place_id'     => is_scalar($request['place_id'] ?? null) ? (string) $request['place_id'] : '',
@@ -580,7 +672,7 @@ function pg_assistant_talk_attach($user, $request)
 
     $made = $sent['data'] ?? array();
 
-    // ws_attach starts Claude's run itself.
+    // Both actions start Claude's run themselves.
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
         'ai'         => !empty($made['ai']),
@@ -720,11 +812,16 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 /**
  * assistant_talk_decide: Apply, Dismiss or Undo on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
- * Workspace card's own actions (ws_talk_decide()).
+ * Workspace card's own actions (ws_talk_decide()); Take back on a design
+ * proposal's card too (pg_design_ai_talk_decide()). With message_id and
+ * all, "Apply all" or "Dismiss all" of that answer's waiting changes in the
+ * one request (ws_talk_decide_all()); a design proposal is decided on its
+ * own card.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, change_id, decision (apply, dismiss, undo)
- * @return array a respond() answer: card
+ * @param array $request assistant, change_id, decision (apply, dismiss,
+ *                       undo); or message_id, all, decision (apply, dismiss)
+ * @return array a respond() answer: card and bulk, or cards, bulk and sentence
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -736,9 +833,549 @@ function pg_assistant_talk_decide($user, $request)
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
 
-    $done = ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), is_string($request['decision'] ?? null) ? $request['decision'] : '');
+    $decision = is_string($request['decision'] ?? null) ? $request['decision'] : '';
+
+    if (!empty($request['all'])) {
+        $done = ws_talk_decide_all($viewer, $talk, (int) ($request['message_id'] ?? 0), $decision);
+
+        return $done['ok']
+            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']))
+            : array('status' => 'error', 'message' => $done['error']);
+    }
+
+    // A design proposal's card (designer_ai_reach.php) names its proposal.
+    $proposal = (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_proposal_of($request['change_id'] ?? '') : 0;
+    $done = ($proposal > 0)
+        ? pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)
+        : ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), $decision);
 
     return $done['ok']
-        ? array('status' => 'success', 'data' => array('card' => $done['card']))
+        // A design proposal's decision answers no row: the row the
+        // answer's changes keep stays as it is.
+        ? array('status' => 'success', 'data' => array_key_exists('bulk', $done) ? array('card' => $done['card'], 'bulk' => $done['bulk']) : array('card' => $done['card']))
         : array('status' => 'error', 'message' => $done['error']);
+}
+
+/**
+ * assistant_talk_leave: a button of a job's leave card in the column ("For
+ * this job", "This time", "No", "Take it back"), for a job of the person's
+ * own talk (ws_talk_leave_decide()). Answers the job's answer lines as
+ * they stand after, so their cards and the leave card are drawn again.
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant, request_id, choice (job, once, no, back)
+ * @return array a respond() answer: applied, lines
+ */
+function pg_assistant_talk_leave($user, $request)
+{
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $talk = ($key !== '') ? ws_talk_find($viewer, $key) : null;
+
+    if (!$talk) {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    $done = ws_talk_leave_decide($viewer, $talk, (int) ($request['request_id'] ?? 0), is_string($request['choice'] ?? null) ? $request['choice'] : '');
+
+    if (!$done['ok']) {
+        return array('status' => 'error', 'message' => $done['error']);
+    }
+
+    $rows = $done['messages']
+        ? (array) db_items("SELECT * FROM ws_messages WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', array_map('intval', $done['messages'])) . ") ORDER BY id")
+        : array();
+
+    return array('status' => 'success', 'data' => array('applied' => (int) $done['applied'], 'lines' => ws_talk_view_lines($viewer, $rows)));
+}
+
+/**
+ * How long the top bar trusts what it learned of the site's registered
+ * agents, in seconds: the question costs a query, asked once a session in
+ * that time rather than on every screen.
+ */
+if (!defined('PG_ASSISTANT_PANEL_AGENTS_TTL')) {
+    define('PG_ASSISTANT_PANEL_AGENTS_TTL', 600);
+}
+
+/**
+ * Is the top bar's "Ask the assistant" button drawn? For a member of the
+ * Workspace who may use the assistants (ws_user_may_use_assistants(), asked
+ * for the person ws_rights() names) while the site has an assistant
+ * switched on: Pinegrap AI or Claude with its application (the config row
+ * init.php has already read), or a registered agent. The column itself asks
+ * pg_assistant_panel_shown() on top of it.
+ *
+ * @param array|null $rights ws_rights() of the person, null without the Workspace
+ * @param array|null $config the config row
+ * @param bool       $agents the site has an active registered agent
+ * @return bool
+ */
+function pg_assistant_panel_offered($rights, $config, $agents)
+{
+    if (empty($rights['member'])) {
+        return false;
+    }
+
+    // "May use assistants" switched off: no button and no account menu row.
+    if (isset($rights['id']) && function_exists('ws_user_may_use_assistants') && !ws_user_may_use_assistants((int) $rights['id'])) {
+        return false;
+    }
+
+    $config = is_array($config) ? $config : array();
+
+    foreach (array('ws_ai', 'ws_claude') as $prefix) {
+        if (((int) ($config[$prefix . '_enabled'] ?? 0) === 1) && ((int) ($config[$prefix . '_app_id'] ?? 0) > 0)) {
+            return true;
+        }
+    }
+
+    return (bool) $agents;
+}
+
+/**
+ * Whether the site has an active registered agent, as the session last
+ * learned it: asked again once PG_ASSISTANT_PANEL_AGENTS_TTL has gone by, so a
+ * screen load normally runs no query for it. A missing table answers no.
+ *
+ * @return bool
+ */
+function pg_assistant_panel_agents()
+{
+    $now = time();
+    $kept = $_SESSION['pg_assistant_panel_agents'] ?? null;
+
+    if (is_array($kept) && isset($kept[0], $kept[1]) && ((int) $kept[0] > $now - PG_ASSISTANT_PANEL_AGENTS_TTL) && ((int) $kept[0] <= $now)) {
+        return (bool) $kept[1];
+    }
+
+    // Raw and silent: the db() helpers treat a failed query as fatal, and a
+    // site before the agent registry has no table.
+    $result = @mysqli_query(db::$con, "SELECT 1 FROM ws_agents WHERE kind IN ('app', 'model') AND status = 'active' LIMIT 1");
+    $agents = ($result && (mysqli_num_rows($result) > 0));
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['pg_assistant_panel_agents'] = array($now, $agents ? 1 : 0);
+    }
+
+    return $agents;
+}
+
+/**
+ * The top bar's button, a navbar-nav list printed just before the bell's:
+ * a toggle of the Assistant column (#assistant_panel,
+ * pg_assistant_panel_column()), pressed while it is open. Below 576 px
+ * it is hidden (backend.src.css) and the account menu's item
+ * (pg_assistant_panel_menu_row()) opens the column. It carries the record the
+ * screen named (pg_assistant_panel_subject()), or else the list or report it
+ * shows (pg_assistant_panel_view()), which the column's script reads.
+ *
+ * @param bool $open the column is open
+ * @return string HTML
+ */
+function pg_assistant_panel_button($open = false)
+{
+    $label = h(lang('Ask the assistant'));
+
+    return '
+                <ul class="navbar-nav pg-assistant-nav">
+                    <li class="nav-item no-popover" title="' . $label . '">
+                        <button type="button" id="assistant_toggle" class="nav-link nav-link-sm no-popover" aria-controls="assistant_panel" aria-pressed="' . ($open ? 'true' : 'false') . '" data-pg-assistant-toggle' . pg_assistant_panel_screen_attributes() . '>
+                            <span class="visually-hidden">' . $label . '</span>
+                            <span class="bi bi-stars" aria-hidden="true"></span>
+                        </button>
+                    </li>
+                </ul>';
+}
+
+/**
+ * The account menu's item that opens the column, shown below 576 px only,
+ * where the bar has no room for the button
+ * (assets/js/pg_assistant_panel.js answers the click).
+ *
+ * @return string HTML
+ */
+function pg_assistant_panel_menu_row()
+{
+    return '
+                            <li class="sm:d-none pg-assistant-menu-row"><a class="menu-item" href="#" role="button" aria-controls="assistant_panel" data-pg-assistant-open><i class="bi bi-stars" aria-hidden="true"></i><span class="pg-um-text">' . h(lang('Ask the assistant')) . '</span></a></li>';
+}
+
+/**
+ * The record kinds a panel screen names to the Assistant column, each with the screen
+ * that names it: the screen its tag opens (ws_refs_resolve()), and for a
+ * page the panel's editor of it. A file (no screen of its own in the panel)
+ * and the Workspace's own kinds (asked in the Workspace) are not here;
+ * tests/assistant_panel_screen_test.php holds those with their reasons. Pure.
+ *
+ * @return array kind => screen file
+ */
+function pg_assistant_panel_kinds()
+{
+    return array(
+        'order'          => 'view_order.php',
+        'product'        => 'edit_product.php',
+        'product_group'  => 'edit_product_group.php',
+        'offer'          => 'edit_offer.php',
+        'cart_quote'     => 'view_cart_quotes.php',
+        'contact'        => 'edit_contact.php',
+        'user_account'   => 'edit_user.php',
+        'erp_account'    => 'edit_erp_account.php',
+        'invoice'        => 'edit_erp_invoice.php',
+        'waybill'        => 'edit_erp_waybill.php',
+        'receipt'        => 'erp_receipt.php',
+        'edoc'           => 'erp_inbox_document.php',
+        'erp_quote'      => 'edit_erp_quote.php',
+        'form'           => 'edit_submitted_form.php',
+        'calendar_event' => 'edit_calendar_event.php',
+        'booking'        => 'edit_booking.php',
+        'page'           => 'edit_page.php',
+    );
+}
+
+/**
+ * A kind and an id as a record a screen may name, or null: a kind of
+ * pg_assistant_panel_kinds() and an id above 0 (a record not yet saved has none).
+ * Pure.
+ *
+ * @param mixed $kind
+ * @param mixed $id
+ * @return array|null kind, id
+ */
+function pg_assistant_panel_subject_of($kind, $id)
+{
+    if (!is_string($kind) || !isset(pg_assistant_panel_kinds()[$kind]) || !is_scalar($id) || !preg_match('/^[1-9][0-9]{0,9}$/', (string) $id)) {
+        return null;
+    }
+
+    return array('kind' => $kind, 'id' => (int) $id);
+}
+
+/**
+ * Names the record a screen shows, called before pg_page_shell() prints the
+ * header: the top bar's button then carries its kind and id, and nothing
+ * else of the screen. Another kind, or an id of 0, names nothing.
+ *
+ * @param string $kind a key of pg_assistant_panel_kinds()
+ * @param int    $id
+ * @return void
+ */
+function pg_assistant_panel_subject($kind, $id)
+{
+    pg_assistant_panel_subject_pair(pg_assistant_panel_subject_of($kind, $id), true);
+}
+
+/**
+ * The record this request's screen named, or null; with $set, it is
+ * replaced by $pair first.
+ *
+ * @param array|null $pair pg_assistant_panel_subject_of()
+ * @param bool       $set
+ * @return array|null kind, id
+ */
+function pg_assistant_panel_subject_pair($pair = null, $set = false)
+{
+    static $named = null;
+
+    if ($set) {
+        $named = $pair;
+    }
+
+    return $named;
+}
+
+/**
+ * The button's attributes for a named record, '' for none. Pure.
+ *
+ * @param array|null $pair pg_assistant_panel_subject_of()
+ * @return string HTML
+ */
+function pg_assistant_panel_subject_attributes($pair)
+{
+    if (!$pair) {
+        return '';
+    }
+
+    return ' data-pg-assistant-kind="' . h($pair['kind']) . '" data-pg-assistant-id="' . (int) $pair['id'] . '"';
+}
+
+/**
+ * What the column's about line shows of the record a screen named, or null
+ * when it shows nothing: the kind must be one the person may tag
+ * (ws_ref_types()) and the record one ws_refs_resolve() resolved for them,
+ * still there. Nothing of the record but its label. Pure.
+ *
+ * @param array $types    ws_ref_types() of the asker
+ * @param string $kind
+ * @param int    $id
+ * @param array  $resolved ws_refs_resolve() of the asker for that tag
+ * @return array|null kind, id, label, icon
+ */
+function pg_assistant_panel_record_about($types, $kind, $id, $resolved)
+{
+    $pair = pg_assistant_panel_subject_of($kind, $id);
+
+    if (!$pair || empty($types[$pair['kind']]['record'])) {
+        return null;
+    }
+
+    $row = $resolved[$pair['kind'] . ':' . $pair['id']] ?? null;
+
+    if (!is_array($row) || empty($row['known']) || !empty($row['gone']) || (trim((string) ($row['label'] ?? '')) === '')) {
+        return null;
+    }
+
+    return array(
+        'kind'  => $pair['kind'],
+        'id'    => $pair['id'],
+        'label' => trim((string) $row['label']),
+        'icon'  => (string) ($types[$pair['kind']]['icon'] ?? ''),
+    );
+}
+
+/**
+ * The longest line a list or report screen names itself with, in
+ * characters.
+ */
+if (!defined('PG_ASSISTANT_PANEL_VIEW_MAX')) {
+    define('PG_ASSISTANT_PANEL_VIEW_MAX', 300);
+}
+
+/**
+ * The list and report screens that name themselves to the column, each with
+ * what an assistant reads it with: a record kind search_records looks for
+ * (a key of ws_ref_types()), or report:<key> of ws_report_ai_catalogue()
+ * that read_report reads. A screen whose rows or figures no tool reads is
+ * not here; tests/assistant_panel_screen_test.php holds those with their reasons. Pure.
+ *
+ * The Visitors overview names the visitors report: its Traffic, Content and
+ * Google Search sections are read_report's traffic, top_content and search,
+ * under the same right.
+ *
+ * @return array screen file => source
+ */
+function pg_assistant_panel_view_screens()
+{
+    return array(
+        'view_orders.php'          => 'order',
+        'view_products.php'        => 'product',
+        'view_offers.php'          => 'offer',
+        'view_contacts.php'        => 'contact',
+        'view_users.php'           => 'user_account',
+        'view_submitted_forms.php' => 'form',
+        'view_bookings.php'        => 'booking',
+        'view_pages.php'           => 'page',
+        'erp_invoices.php'         => 'invoice',
+        'erp_accounts.php'         => 'erp_account',
+        'erp_waybills.php'         => 'waybill',
+        'erp_quotes.php'           => 'erp_quote',
+        'view_order_report.php'    => 'report:sales',
+        'visitors.php'             => 'report:visitors',
+        'search_console.php'       => 'report:search',
+        'view_not_found_log.php'   => 'report:not_found',
+        'erp_vat_report.php'       => 'report:vat',
+        'erp_profit.php'           => 'report:profit',
+        'erp_aging.php'            => 'report:aging',
+    );
+}
+
+/**
+ * A source as one a screen may name, or ''. Pure.
+ *
+ * @param mixed $source
+ * @return string
+ */
+function pg_assistant_panel_view_source_of($source)
+{
+    return (is_string($source) && in_array($source, pg_assistant_panel_view_screens(), true)) ? $source : '';
+}
+
+/**
+ * The line a list or report screen names itself with: its name as its
+ * heading reads, then each filter with a value as "Label: Value", joined by
+ * a middle dot, on one line of at most PG_ASSISTANT_PANEL_VIEW_MAX characters
+ * ("Orders · Status: Unpaid · Period: This month"). A filter left at its
+ * "all" value is passed as '' and left out. A list's search text is never
+ * passed: a name or an address typed there would go to the model. Pure.
+ *
+ * @param string $name    the screen's heading
+ * @param array  $filters label => the value's label on the screen
+ * @return string '' for no name
+ */
+function pg_assistant_panel_view_line($name, $filters)
+{
+    $clean = function ($text) {
+        $text = is_scalar($text) ? html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8') : '';
+
+        return trim((string) preg_replace('/[\s\x{00}-\x{1F}\x{7F}\x{2028}\x{2029}]+/u', ' ', $text));
+    };
+
+    $line = $clean($name);
+
+    if ($line === '') {
+        return '';
+    }
+
+    foreach ((is_array($filters) ? $filters : array()) as $label => $value) {
+        $label = $clean($label);
+        $value = $clean($value);
+
+        if (($label !== '') && ($value !== '')) {
+            $line .= ' · ' . $label . ': ' . $value;
+        }
+    }
+
+    if (mb_strlen($line, 'UTF-8') > PG_ASSISTANT_PANEL_VIEW_MAX) {
+        $line = rtrim(mb_substr($line, 0, PG_ASSISTANT_PANEL_VIEW_MAX - 1, 'UTF-8')) . '…';
+    }
+
+    return $line;
+}
+
+/**
+ * A period's dates as the screen prints them, "1 Dec 2026 – 14 Dec 2026",
+ * or one date when both are the same.
+ *
+ * @param string $from Y-m-d
+ * @param string $to   Y-m-d
+ * @return string
+ */
+function pg_assistant_panel_view_dates($from, $to)
+{
+    $first = prepare_form_data_for_output((string) $from, 'date', false);
+
+    return ((string) $from === (string) $to) ? $first : $first . ' – ' . prepare_form_data_for_output((string) $to, 'date', false);
+}
+
+/**
+ * Names the list or report a screen shows, called before pg_page_shell()
+ * prints the header: the top bar's button then carries the line
+ * (pg_assistant_panel_view_line()) and the screen's source. A screen not in
+ * pg_assistant_panel_view_screens() names nothing; a screen that names a record
+ * (pg_assistant_panel_subject()) names no view.
+ *
+ * @param string      $name    the screen's heading
+ * @param array       $filters label => value label, '' for a filter left at "all"
+ * @param string|null $screen  the screen's file, null for the running script
+ * @return void
+ */
+function pg_assistant_panel_view($name, $filters = array(), $screen = null)
+{
+    if ($screen === null) {
+        $screen = basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    }
+
+    $source = pg_assistant_panel_view_screens()[$screen] ?? '';
+    $line = pg_assistant_panel_view_line($name, $filters);
+
+    pg_assistant_panel_view_named((($source !== '') && ($line !== '')) ? array('line' => $line, 'source' => $source) : null, true);
+}
+
+/**
+ * The view this request's screen named, or null; with $set, it is replaced
+ * by $view first.
+ *
+ * @param array|null $view line, source
+ * @param bool       $set
+ * @return array|null
+ */
+function pg_assistant_panel_view_named($view = null, $set = false)
+{
+    static $named = null;
+
+    if ($set) {
+        $named = $view;
+    }
+
+    return $named;
+}
+
+/**
+ * The button's attributes for what the screen named: its record, or else
+ * its view, or ''. Pure but for what the screen named.
+ *
+ * @return string HTML
+ */
+function pg_assistant_panel_screen_attributes()
+{
+    $pair = pg_assistant_panel_subject_pair();
+
+    if ($pair) {
+        return pg_assistant_panel_subject_attributes($pair);
+    }
+
+    $view = pg_assistant_panel_view_named();
+
+    if (!$view) {
+        return '';
+    }
+
+    return ' data-pg-assistant-view="' . h($view['line']) . '" data-pg-assistant-source="' . h($view['source']) . '"';
+}
+
+/**
+ * The person's API scopes (api_owner_scopes()): what read_report lets the
+ * assistant read for them.
+ *
+ * @param array $user validate_user()
+ * @return string[]
+ */
+function pg_assistant_panel_owner_scopes($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+
+    return api_owner_scopes($user);
+}
+
+/**
+ * Whether the ERP module runs, as read_report asks it.
+ *
+ * @return bool
+ */
+function pg_assistant_panel_erp_on()
+{
+    return defined('ERP_ENABLED') && (ERP_ENABLED == true);
+}
+
+/**
+ * What the column's about line shows of a list or report screen, or null
+ * when it shows nothing: a list of a kind the person may tag
+ * (ws_ref_types()), a report read_report would read for them (its scope
+ * among theirs, an ERP report only while the ERP runs). The line itself is
+ * the button's; this is the icon beside it. Pure.
+ *
+ * @param string   $source a value of pg_assistant_panel_view_screens()
+ * @param array    $types  ws_ref_types() of the asker
+ * @param string[] $scopes api_owner_scopes() of the asker
+ * @param bool     $erp    the ERP module runs
+ * @return array|null icon
+ */
+function pg_assistant_panel_view_about($source, $types, $scopes, $erp)
+{
+    $source = pg_assistant_panel_view_source_of($source);
+
+    if ($source === '') {
+        return null;
+    }
+
+    if (strpos($source, 'report:') !== 0) {
+        if (empty($types[$source]['record'])) {
+            return null;
+        }
+
+        return array('icon' => 'bi-list-ul');
+    }
+
+    if (!function_exists('ws_report_ai_catalogue')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+    }
+
+    $report = ws_report_ai_catalogue()[substr($source, 7)] ?? null;
+
+    if (!$report || (!$erp && (strpos($report['route'], 'erp.') === 0)) || !in_array($report['scope'], (array) $scopes, true)) {
+        return null;
+    }
+
+    return array('icon' => 'bi-bar-chart');
 }

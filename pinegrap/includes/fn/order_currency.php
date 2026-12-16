@@ -60,7 +60,7 @@ function pg_order_currency_code($code)
  */
 function pg_currency_decimals($code)
 {
-    static $whole = array('BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF');
+    static $whole = array('BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF');
 
     return in_array(pg_order_currency_code($code), $whole, true) ? 0 : 2;
 }
@@ -571,6 +571,26 @@ function pg_order_money_symbol($order)
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
     return array('symbol' => $parts['symbol'], 'suffix' => h($parts['suffix']));
+}
+
+/**
+ * An order's total as an order history prints it, HTML: in the currency the
+ * order is kept in (pg_order_money_symbol()), so a market's order reads in
+ * its own currency; an order in the base currency as prepare_amount()
+ * writes it.
+ *
+ * @param array      $order  total in major units, charged_currency
+ * @param array|null $money  symbol and suffix ready for HTML; null reads
+ *                           pg_order_money_symbol($order)
+ * @return string
+ */
+function pg_order_total_html($order, $money = null)
+{
+    if (!is_array($money)) {
+        $money = pg_order_money_symbol($order);
+    }
+
+    return pg_format_money(isset($order['total']) ? $order['total'] : 0, $money['symbol'], $money['suffix']);
 }
 
 /**
