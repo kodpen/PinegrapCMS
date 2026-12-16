@@ -386,12 +386,28 @@ function pg_order_view_district($district, $city)
         return '';
     }
 
-    $city = is_scalar($city) ? (string) $city : '';
+    return pg_order_view_same_place($district, $city) ? '' : $district;
+}
+
+/**
+ * Whether two parts of an address name the same place: compared the Turkish
+ * way (pg_list_search_fold(): İ, I and ı are one letter) with the spaces
+ * left out, so "AYDIN" and "Aydın" or "IZMIR" and "İzmir" are one place. An
+ * empty part names no place. Pure.
+ *
+ * @param mixed $a
+ * @param mixed $b
+ * @return bool
+ */
+function pg_order_view_same_place($a, $b)
+{
     $fold = function ($text) {
-        return preg_replace('/\s+/u', '', pg_list_search_fold($text));
+        return (string) preg_replace('/\s+/u', '', pg_list_search_fold(is_scalar($text) ? (string) $text : ''));
     };
 
-    return $fold($district) === $fold($city) ? '' : $district;
+    $a = $fold($a);
+
+    return ($a !== '') && ($a === $fold($b));
 }
 
 /**
