@@ -504,3 +504,26 @@ function test_canvas_guides_content_layout()
 	pg_assert_same(null, $res[7], 'a canvas with no width');
 	pg_assert_same(0, $res[8], 'a grid without tracks draws no columns');
 }
+
+// justify-content left and right are sides of the box, not its start and
+// end: on a right-to-left page right is where the tracks start.
+function test_canvas_guides_content_layout_physical_justify()
+{
+	$res = canvas_guides_test_node('var page = { left: 0, top: 0, right: 1440, bottom: 900 };'
+		. 'var at = function (justify, rtl) { return G.contentLayout(page, { rtl: rtl, box: { left: 120, right: 1320 },'
+		. ' grid: { tracks: "300px 300px", gap: 0, justify: justify } }).columns.map(function (c) { return [c.left, c.right]; }); };'
+		. 'out = [at("left", false), at("right", false), at("left", true), at("right", true), at("end", true), at("flex-start", true)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	$left  = array(array(120, 420), array(420, 720));
+	$right = array(array(720, 1020), array(1020, 1320));
+	pg_assert_same($left, $res[0], 'left to right: left at the left edge');
+	pg_assert_same($right, $res[1], 'left to right: right at the right edge');
+	pg_assert_same($left, $res[2], 'right to left: left still at the left edge');
+	pg_assert_same($right, $res[3], 'right to left: right still at the right edge');
+	pg_assert_same($left, $res[4], 'right to left: end at the left edge');
+	pg_assert_same($right, $res[5], 'right to left: start at the right edge');
+}
