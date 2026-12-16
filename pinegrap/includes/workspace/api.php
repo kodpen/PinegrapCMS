@@ -71,6 +71,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_instructions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_door.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvases.php');
@@ -303,6 +304,7 @@ function ws_openapi_objects()
         'WorkspaceAgentPreamble'  => 'ws_api_message_preamble_schema',
         'WorkspaceClaudeInstructions' => 'ws_api_claude_instructions_schema',
         'WorkspaceAgentInstructions'  => 'ws_api_agent_instructions_schema',
+        'WorkspaceAgentDoor'          => 'ws_api_agent_door_schema',
         'WorkspaceChannelContext' => 'ws_api_channel_context_schema',
         'WorkspaceContextThread'  => 'ws_api_context_thread_schema',
         'WorkspaceContextMessage' => 'ws_api_context_message_schema',
@@ -3793,7 +3795,7 @@ function ws_api_routes()
     // (api_personal_plans.php), note groups (api_note_groups.php),
     // the agents of a channel (api_agents.php), a channel's memory with the
     // decision mark (api_memory.php), the agents' requests
-    // (api_agent_requests.php) and instructions (api_agent_instructions.php), the agents' canvases (api_canvas.php) and
+    // (api_agent_requests.php), instructions (api_agent_instructions.php) and push door guide (api_agent_door.php), the agents' canvases (api_canvas.php) and
     // live pages (api_page.php), the canvas as one thing with its
     // parts (api_canvases.php), a person's card (api_person_card.php) and the
     // files in a message (api_message_files.php) and its Office file read
@@ -3804,5 +3806,5 @@ function ws_api_routes()
     // live call, read only (api_calls.php), and a note written in a channel
     // (api_channel_notes.php), and an agent channel's share links
     // (api_share_links.php).
-    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
+    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_agent_door_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
 }

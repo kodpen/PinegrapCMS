@@ -1,10 +1,10 @@
 ---
 name: mcp-agent-own-tools
-description: An application agent's own routes as MCP tools ('mcp' => 'agent', #10867): which ten, only for an active app agent's own key, the callers that never see them, the budget, the second sending form
+description: An application agent's own routes as MCP tools ('mcp' => 'agent', #10867): which eleven, only for an active app agent's own key, the callers that never see them, the budget, the second sending form
 ---
 
 ## Which routes are tools for the agent?
-- Ten rows carry `'mcp' => 'agent'`: `workspace.agent_instructions.get`, `workspace.agent_requests.list` / `claim` / `brief` / `answer` / `fail` / `progress`, `workspace.agent_report.set`, `workspace.agent_wake.get` / `set`. Tool name = route id with dots as underscores (`workspace_agent_requests_claim`).
+- Eleven rows carry `'mcp' => 'agent'`: `workspace.agent_instructions.get`, `workspace.agent_door.get`, `workspace.agent_requests.list` / `claim` / `brief` / `answer` / `fail` / `progress`, `workspace.agent_report.set`, `workspace.agent_wake.get` / `set`. Tool name = route id with dots as underscores (`workspace_agent_requests_claim`).
 - `workspace.agent_feedback.get` stays `'mcp' => false`: not in the plan's list (U16).
 - Why: a Claude Console agent (Claude Managed Agents) reaches the site over MCP with one bearer token from a vault (`claude-console-agents.md`, `api-app-token.md`); before #10867 it could not work its queue there.
 

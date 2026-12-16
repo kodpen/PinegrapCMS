@@ -31,6 +31,7 @@ function mcp_agent_tools_test_names()
 {
 	return array(
 		'workspace_agent_instructions_get',
+		'workspace_agent_door_get',
 		'workspace_agent_requests_list',
 		'workspace_agent_requests_claim',
 		'workspace_agent_requests_brief',

@@ -349,7 +349,7 @@ function ws_agents_settings_form($self_url, $agent, $apps, $admin, $form = null)
     $doors = function ($chosen, $when) use ($p, $disabled, $name) {
         $choices = array(
             'poll' => array(lang('Poll: it waits on its queue'), lang('For a session that stays open, a cloud session too: it reads its requests itself.')),
-            'push' => array(lang('Push: the site knocks at an address'), lang('For an agent that starts work on each knock. A knock starts a new run; it never wakes a session that is already open.')),
+            'push' => array(lang('Push: the site knocks at an address'), lang('For an agent with an address the site can reach: a routine starts a new run on each knock, a receiver on the agent\'s own computer wakes its open session.')),
         );
         $out = '';
 
@@ -955,6 +955,7 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         . '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Now')) . '</h4>' . ws_agents_settings_facts_html($agent, $requests, $now) . $error . '</section>'
         . (($activity !== '') ? '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Requests')) . '</h4>' . $activity . '</section>' : '')
         . ws_agent_start_box($agent)
+        . ws_agent_door_box($agent)
         . ws_agents_settings_form('', $agent, $apps, $admin, $form);
 
     return pg_settings_drawer('pgset-ws-agent-' . (int) $agent['id'], '@' . h($agent['handle']) . ' · ' . h($agent['name']), $body, $in_dialog, $foot);

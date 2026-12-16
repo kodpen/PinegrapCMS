@@ -21,6 +21,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Seconds a knock may take to connect and to be answered; the push door's
+// guide (agent_door_guide.php) quotes the same figures.
+define('WS_AGENT_KNOCK_CONNECT_TIMEOUT', 5);
+define('WS_AGENT_KNOCK_TIMEOUT', 10);
+
 /**
  * The value ws_ai_requests.agent holds for a registry agent's request. Pure.
  *
@@ -783,8 +788,8 @@ function ws_agent_knock($agent, $request_id)
         $answer = pg_curl_run('POST', (string) $agent['door_url'], array(
             'body'            => $knock['body'],
             'headers'         => $knock['headers'],
-            'connect_timeout' => 5,
-            'timeout'         => 10,
+            'connect_timeout' => WS_AGENT_KNOCK_CONNECT_TIMEOUT,
+            'timeout'         => WS_AGENT_KNOCK_TIMEOUT,
             'user_agent'      => 'Pinegrap/' . (defined('VERSION') ? VERSION : '') . ' (workspace-agent)',
         ));
 
