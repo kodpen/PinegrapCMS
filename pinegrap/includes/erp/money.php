@@ -303,9 +303,10 @@ function erp_quantity_text($quantity)
  * decimal is returned as it is.
  *
  * @param string|int|float $value
+ * @param array|null       $separators  erp_number_separators() when null
  * @return string
  */
-function erp_decimal_text($value)
+function erp_decimal_text($value, $separators = null)
 {
     $value = trim((string) $value);
 
@@ -313,10 +314,14 @@ function erp_decimal_text($value)
         return $value;
     }
 
-    $separators = erp_number_separators();
+    $separators = is_array($separators) ? $separators : erp_number_separators();
     $whole = ltrim($match[2], '0');
     $whole = ($whole === '') ? '0' : $whole;
-    $whole = ltrim(strrev(implode($separators['thousands'], str_split(strrev($whole), 3))), $separators['thousands']);
+    // Groups of three from the right, each turned back the right way before
+    // the mark goes between them: reversing the joined string also reversed
+    // the bytes of a mark such as the no-break space, which left invalid
+    // UTF-8 that h() prints as nothing.
+    $whole = implode($separators['thousands'], array_map('strrev', array_reverse(str_split(strrev($whole), 3))));
     $fraction = rtrim($match[3] ?? '', '0');
     $text = $whole . (($fraction !== '') ? ($separators['decimal'] . $fraction) : '');
 
