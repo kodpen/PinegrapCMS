@@ -759,17 +759,23 @@ function test_webauthn_cose_rs256_key_keeps_modulus_and_exponent()
 	pg_assert_same("\x01\x00\x01", $details['rsa']['e'], 'exponent');
 }
 
-// Only ES256 on P-256 and RS256 are accepted.
+// Only ES256 on P-256, ES384 on P-384, ES512 on P-521 and RS256 are
+// accepted: an EC algorithm named with another curve is refused.
 function test_webauthn_cose_refuses_other_algorithms_and_curves()
 {
 	$x = new PgWebAuthnBytes(str_repeat("\x01", 32));
 	$p384 = new PgWebAuthnBytes(str_repeat("\x01", 48));
+	$p521 = new PgWebAuthnBytes(str_repeat("\x01", 66));
 	$modulus = new PgWebAuthnBytes("\xc0" . str_repeat("\x01", 255));
 	$exponent = new PgWebAuthnBytes("\x01\x00\x01");
 
 	$refused = array(
 		array(array(array(1, 1), array(3, -8), array(-1, 6), array(-2, $x)), 'Ed25519'),
-		array(array(array(1, 2), array(3, -35), array(-1, 2), array(-2, $p384), array(-3, $p384)), 'ES384'),
+		array(array(array(1, 2), array(3, -35), array(-1, 1), array(-2, $x), array(-3, $x)), 'ES384 named on P-256'),
+		array(array(array(1, 2), array(3, -35), array(-1, 3), array(-2, $p521), array(-3, $p521)), 'ES384 named on P-521'),
+		array(array(array(1, 2), array(3, -36), array(-1, 2), array(-2, $p384), array(-3, $p384)), 'ES512 named on P-384'),
+		array(array(array(1, 2), array(3, -47), array(-1, 8), array(-2, $x), array(-3, $x)), 'ES256K'),
+		array(array(array(1, 3), array(3, -35), array(-1, $modulus), array(-2, $exponent)), 'RSA key under ES384'),
 		array(array(array(1, 2), array(3, -7), array(-1, 2), array(-2, $p384), array(-3, $p384)), 'ES256 named on P-384'),
 		array(array(array(1, 2), array(3, -257), array(-1, 1), array(-2, $x), array(-3, $x)), 'EC key under RS256'),
 		array(array(array(1, 3), array(3, -7), array(-1, $modulus), array(-2, $exponent)), 'RSA key under ES256'),
@@ -803,6 +809,10 @@ function test_webauthn_cose_refuses_malformed_keys()
 		array(array(array(1, 2), array(3, -7), array(-1, 1), array(-2, $x), array(-3, true)), 'compressed point'),
 		array(array(array(1, 2), array(3, -7), array(-1, 1), array(-2, 'x'), array(-3, $y)), 'x as text'),
 		array(array(array(1, 2), array(3, -7), array(-1, 1), array(-2, $x), array(-3, $x)), 'point not on the curve'),
+		array(array(array(1, 2), array(3, -35), array(-1, 2), array(-2, $x), array(-3, $y)), 'P-384 point of 32-byte coordinates'),
+		array(array(array(1, 2), array(3, -35), array(-1, 2), array(-2, new PgWebAuthnBytes(str_repeat("\x01", 48))), array(-3, new PgWebAuthnBytes(str_repeat("\x01", 48)))), 'P-384 point not on the curve'),
+		array(array(array(1, 2), array(3, -36), array(-1, 3), array(-2, new PgWebAuthnBytes(str_repeat("\x01", 65))), array(-3, new PgWebAuthnBytes(str_repeat("\x01", 66)))), 'P-521 x of 65 bytes'),
+		array(array(array(1, 2), array(3, -36), array(-1, 3), array(-2, new PgWebAuthnBytes(str_repeat("\x01", 66))), array(-3, new PgWebAuthnBytes(str_repeat("\x01", 66)))), 'P-521 point not on the curve'),
 		array(array(array(1, 3), array(3, -257), array(-1, $weak), array(-2, $exponent)), 'RSA modulus under 2048 bits'),
 		array(array(array(1, 3), array(3, -257), array(-1, $weak), array(-2, new PgWebAuthnBytes("\x01\x00\x00"))), 'even exponent'),
 		array(array(array(1, 3), array(3, -257), array(-1, $weak), array(-2, new PgWebAuthnBytes("\x00\x01"))), 'exponent 1'),
@@ -863,6 +873,76 @@ function test_webauthn_public_key_must_match_its_algorithm()
 	pg_webauthn_openssl_clear();
 	pg_assert_false(pg_webauthn_public_key('not a key', -7), 'not a key');
 	pg_assert_false(openssl_error_string(), 'OpenSSL error queue left empty');
+}
+
+// A sign-in with a P-384 (ES384) or P-521 (ES512) credential made here
+// verifies; a changed signature, a signature hashed with SHA-256 or the key
+// stored under another algorithm is refused.
+function test_webauthn_es384_and_es512_sign_ins_verify()
+{
+	$curves = array(
+		-35 => array('secp384r1', 48, OPENSSL_ALGO_SHA384),
+		-36 => array('secp521r1', 66, OPENSSL_ALGO_SHA512),
+	);
+
+	foreach ($curves as $alg => $values) {
+
+		$private = openssl_pkey_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => $values[0]));
+		$details = openssl_pkey_get_details($private);
+		$crv = ($alg === -35) ? 2 : 3;
+
+		$key = pg_webauthn_cose_key(pg_webauthn_cbor_decode(webauthn_test_cbor(webauthn_test_map(array(
+			array(1, 2),
+			array(3, $alg),
+			array(-1, $crv),
+			array(-2, new PgWebAuthnBytes(str_pad($details['ec']['x'], $values[1], "\x00", STR_PAD_LEFT))),
+			array(-3, new PgWebAuthnBytes(str_pad($details['ec']['y'], $values[1], "\x00", STR_PAD_LEFT))),
+		)))));
+
+		pg_assert_same($alg, $key['alg'], $values[0] . ' alg');
+
+		$credential = webauthn_test_credential();
+		$credential['public_key'] = $key['pem'];
+		$credential['alg'] = $alg;
+
+		$response = webauthn_test_signed_assertion();
+		$signed = $response['authenticator_data'] . hash('sha256', $response['client_data_json'], true);
+
+		$signature = '';
+		openssl_sign($signed, $signature, $private, $values[2]);
+		$response['signature'] = $signature;
+
+		pg_assert_true(pg_webauthn_ecdsa_der_ok($signature, $alg), $values[0] . ' signature shape');
+		pg_assert_same('ok', webauthn_test_assertion_outcome($response, $credential), $values[0]);
+
+		$changed = $response;
+		$changed['signature'] = webauthn_test_flip($signature);
+		pg_assert_same('signature', webauthn_test_assertion_outcome($changed, $credential), $values[0] . ' changed signature');
+
+		openssl_sign($signed, $signature, $private, OPENSSL_ALGO_SHA256);
+		$changed['signature'] = $signature;
+		pg_assert_same('signature', webauthn_test_assertion_outcome($changed, $credential), $values[0] . ' hashed with SHA-256');
+
+		$moved = $credential;
+		$moved['alg'] = -7;
+		pg_assert_false(webauthn_test_assertion_outcome($response, $moved) === 'ok', $values[0] . ' key stored as ES256');
+
+	}
+}
+
+// The DER shape of a P-521 signature: its length takes two bytes and each
+// integer up to 66 bytes; an ES256 signature may not be that long.
+function test_webauthn_ecdsa_signature_shape_on_p521()
+{
+	$long = "\x30\x81\x88\x02\x42\x01" . str_repeat("\x01", 65) . "\x02\x42\x01" . str_repeat("\x01", 65);
+
+	pg_assert_true(pg_webauthn_ecdsa_der_ok($long, -36), 'longest ES512 signature');
+	pg_assert_false(pg_webauthn_ecdsa_der_ok($long, -35), 'too long for ES384');
+	pg_assert_false(pg_webauthn_ecdsa_der_ok($long), 'too long for ES256');
+	pg_assert_false(pg_webauthn_ecdsa_der_ok("\x30\x81\x06\x02\x01\x01\x02\x01\x01", -36), 'two-byte length for a short signature');
+	pg_assert_false(pg_webauthn_ecdsa_der_ok("\x30\x82\x00\x88" . substr($long, 3), -36), 'three-byte length');
+	pg_assert_false(pg_webauthn_ecdsa_der_ok("\x30\x81\x89\x02\x43\x00\x01" . str_repeat("\x01", 65) . "\x02\x42\x01" . str_repeat("\x01", 65), -36), 'r of 67 bytes');
+	pg_assert_true(pg_webauthn_ecdsa_der_ok("\x30\x06\x02\x01\x01\x02\x01\x01", -36), 'shortest ES512 signature');
 }
 
 // -- W3C test vectors --------------------------------------------------------
@@ -940,10 +1020,33 @@ function test_webauthn_w3c_assertions_verify()
 	}
 }
 
-// ES384, ES512, Ed25519 and Ed448 credentials are refused.
+// The W3C ES384 and ES512 registrations verify, each keeping its key on its
+// own curve.
+function test_webauthn_w3c_es384_and_es512_registrations_verify()
+{
+	foreach (array('packed.ES384' => array(-35, 'secp384r1'), 'packed.ES512' => array(-36, 'secp521r1')) as $name => $values) {
+
+		$vector = webauthn_test_vector($name);
+		$result = webauthn_test_register($name);
+
+		if (!pg_assert_true($result['ok'], $name . (isset($result['error']) ? ': ' . $result['error'] : ''))) {
+			continue;
+		}
+
+		pg_assert_same($vector['registration']['credential_id'], $result['credential']['id'], $name . ' credential ID');
+		pg_assert_same('packed', $result['credential']['format'], $name . ' format');
+		pg_assert_same($values[0], $result['credential']['alg'], $name . ' alg');
+
+		$details = openssl_pkey_get_details(openssl_pkey_get_public($result['credential']['public_key']));
+		pg_assert_same($values[1], $details['ec']['curve_name'], $name . ' curve');
+
+	}
+}
+
+// Ed25519 and Ed448 credentials are refused.
 function test_webauthn_w3c_other_algorithms_are_refused()
 {
-	foreach (array('packed.ES384', 'packed.ES512', 'packed.EdDSA', 'packed.Ed448') as $name) {
+	foreach (array('packed.EdDSA', 'packed.Ed448') as $name) {
 		pg_assert_same(array('ok' => false, 'error' => 'algorithm'), webauthn_test_register($name), $name);
 	}
 }
@@ -1617,7 +1720,12 @@ function test_webauthn_creation_options()
 	pg_assert_same(array('id' => 'example.org', 'name' => 'Example'), $options['rp']);
 	pg_assert_same(array('id' => pg_webauthn_base64url_encode($handle), 'name' => 'ada@example.org', 'displayName' => 'Ada'), $options['user']);
 	pg_assert_same(pg_webauthn_base64url_encode($challenge), $options['challenge']);
-	pg_assert_same(array(array('type' => 'public-key', 'alg' => -7), array('type' => 'public-key', 'alg' => -257)), $options['pubKeyCredParams']);
+	pg_assert_same(array(
+		array('type' => 'public-key', 'alg' => -35),
+		array('type' => 'public-key', 'alg' => -36),
+		array('type' => 'public-key', 'alg' => -7),
+		array('type' => 'public-key', 'alg' => -257),
+	), $options['pubKeyCredParams'], 'ES384 and ES512 offered before ES256 and RS256');
 	pg_assert_same(60000, $options['timeout'], 'timeout raised to a minute');
 	pg_assert_same(array(array('type' => 'public-key', 'id' => 'AwQ', 'transports' => array('internal', 'hybrid'))), $options['excludeCredentials']);
 	pg_assert_same(array('residentKey' => 'required', 'requireResidentKey' => true, 'userVerification' => 'preferred', 'authenticatorAttachment' => 'platform'), $options['authenticatorSelection']);

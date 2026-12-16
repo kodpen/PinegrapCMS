@@ -8,11 +8,15 @@ description: WebAuthn (passkey) verifier in includes/webauthn/ (PR #594): API, w
 - Inputs are raw bytes; `pg_webauthn_registration_response()` / `pg_webauthn_assertion_response()` decode the JSON `PublicKeyCredential.toJSON()` posts. Answers: `array('ok' => true, ...)` or `array('ok' => false, 'error' => <code>)`; the codes are listed in the `webauthn.php` header.
 
 ## What does it accept?
-- Credentials ES256 (P-256) and RS256 (2048-8192 bit). Attestation formats `none` and `packed` (self, or x5c checked for signature and the 8.2.1 certificate rules); TPM, Android, Apple, U2F statements are refused with `attestation_format`. Attestation is never trusted (no roots): x5c is reported as `basic`, unverified. Options ask for attestation `none`.
+- Credentials ES384 (-35, P-384, SHA-384), ES512 (-36, P-521, SHA-512), ES256 (-7, P-256) and RS256 (-257, 2048-8192 bit); each EC algorithm only on its own curve (`pg_webauthn_ec_algorithms()`). Offered in that order.
+- Attestation formats `none` and `packed` (self, or x5c checked for signature and the 8.2.1 certificate rules); TPM, Android, Apple, U2F statements are refused with `attestation_format`. Attestation is never trusted (no roots): x5c is reported as `basic`, unverified. Options ask for attestation `none`.
 - Refused always: `crossOrigin` other than false, any `topOrigin`, a counter that does not move forward (unless both are 0), attested data in a sign-in.
 
+## Why are ES384 and ES512 offered first?
+- The December 2026 advisories name the 256-bit curves. A stored ES256 passkey keeps working, unflagged: many authenticators have nothing else. A P-521 signature has the DER length `0x81 n`.
+
 ## Why is the CBOR reader so strict?
-- Each CBOR type keeps its own PHP shape: bytes `PgWebAuthnBytes`, arrays `PgWebAuthnList`, maps PHP arrays. With lists as plain arrays a map `{1: cert}` given as `x5c` passed the list check and raised PHP warnings. Text keys PHP would turn into integers, duplicate keys, tags, indefinite lengths, depth over 16 and more than 64 entries per container are refused (colliding integer keys share one hash bucket).
+- Each CBOR type keeps its own PHP shape: bytes `PgWebAuthnBytes`, arrays `PgWebAuthnList`, maps PHP arrays. With lists as plain arrays a map `{1: cert}` given as `x5c` passed the list check and raised PHP warnings. Text keys PHP would turn into integers, duplicate keys, tags, indefinite lengths, depth over 16 and over 64 entries per container are refused.
 - Size caps: client data 16 KB, attestation object 16 KB, authenticator data 4 KB, response JSON 64 KB.
 
 ## What must a caller pass?

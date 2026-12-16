@@ -40,8 +40,9 @@
  *   credential             no attested credential, a credential ID over 1023
  *                          bytes, not the credential the response names, or a
  *                          stored record without its ID or counter
- *   algorithm              a key type, curve or algorithm other than ES256 or
- *                          RS256 (or one the caller did not allow)
+ *   algorithm              a key type, curve or algorithm other than ES384,
+ *                          ES512, ES256 or RS256 (or one the caller did not
+ *                          allow)
  *   public_key             a credential public key that is malformed or weak
  *   attestation_format     an attestation statement format other than "none"
  *                          or "packed"
