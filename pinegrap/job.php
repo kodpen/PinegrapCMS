@@ -435,6 +435,16 @@ if ($card_data_cleared > 0) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('reseal_daily');
+try {
+// Values still in an older sealed form (includes/fn/reseal.php) are sealed
+// again in the authenticated form with the key unchanged: once a day, a few
+// hundred at most, until a whole pass finds none that opens.
+pg_reseal_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('referral_pending');
 try {
 // Referral rewards whose try at completion found the referrer's rewards busy

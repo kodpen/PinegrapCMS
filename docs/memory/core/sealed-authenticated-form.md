@@ -14,7 +14,7 @@ description: The one authenticated form every value sealed with the site's key i
 
 ## How do readers tell it from an older value?
 - By the prefix: `pgenc2:` is opened with its tag; anything else by the place's older reader (AES-256-CBC, no MAC). A failed tag is the opener's own failure value ('' , null or an empty array), never bytes.
-- Nothing is rewritten on upgrade: a value moves when it is saved again or on Reset Encryption Key.
+- Nothing is rewritten on upgrade: a value moves when it is saved again, on Reset Encryption Key, or by the general job's daily re-seal (`sealed-values-daily-reseal.md`).
 
 ## How long is it?
 - `7 + 4 × ceil((28 + plain bytes) / 3)` characters; at most some twenty more than the older `iv` shape. `tests/sealed_values_form_test.php` checks every `table.column` of `sealed-values-places.md` against the install baseline; a fixed-width column names its longest plain value there. A column too narrow is asked, never widened by a step.

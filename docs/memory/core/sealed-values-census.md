@@ -27,6 +27,6 @@ description: Values sealed at rest with the site's encryption key: each sealed f
 - The sign-up form's card number in the PHP session (`liveform.class.php`, `card`) and the Connections screen's `cloudflare_checked` field (`connect`, posted back with a time): never stored in the database.
 
 ## What is still to move?
-- The values nobody saves again (CS8, the daily run), plan `cryptography-strengthening-sealed`. Reset Encryption Key already seals every `iv`, `connect` and `card` entry in the new form; a new order's card number is written in it.
+- Every writer and Reset Encryption Key write the new form. What nobody saves again is moved by the daily re-seal (`sealed-values-daily-reseal.md`); the copies above, outside the registry, stay in their older form.
 
 Related: docs/memory/core/sealed-authenticated-form.md, docs/memory/core/sealed-values-places.md, docs/memory/core/security-helpers-and-secret-storage.md, docs/memory/plans/cryptography-strengthening-census.md
