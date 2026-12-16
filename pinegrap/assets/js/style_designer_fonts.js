@@ -82,11 +82,18 @@ StyleDesigner.definePart('fonts', function (K) {
         if (back && back.isConnected !== false && typeof back.focus === 'function') back.focus();
     }
 
+    // A family name or a typed search as the list compares them: the
+    // capital İ lowered alone (JavaScript lowers it to i and a combining
+    // dot), the dotless ı read as i, white space read as one space.
+    function gfFold(s) {
+        return String(s == null ? '' : s).replace(/[\u0130I\u0131]/g, 'i').toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+
     function renderGfBrowser(query) {
         var el = document.getElementById('sd-gf-list');
         if (!el) return;
-        query = (query || '').toLowerCase().trim();
-        var fonts = H.catalogue().filter(function(f) { return f !== 'Default' && (!query || f.toLowerCase().indexOf(query) !== -1); });
+        query = gfFold(query);
+        var fonts = H.catalogue().filter(function(f) { return f !== 'Default' && (!query || gfFold(f).indexOf(query) !== -1); });
         var addedFams = H.added().map(function(f) { return f.family; });
         // Render the entire filtered list — the catalog (~180 entries)
         // is small enough that a virtual scroller would be overkill, and

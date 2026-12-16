@@ -86,6 +86,27 @@ function test_image_editor_fonts_one_source()
 	pg_assert_contains('PgGoogleFonts', $designer, 'the designer takes the shared list');
 }
 
+// The search reads a Turkish capital İ and a dotless ı as i, as the
+// designer's font browser does: "İBM" typed on a Turkish keyboard found
+// nothing.
+function test_image_editor_fonts_search_reads_turkish_i()
+{
+	$r = image_editor_fonts_node(
+		'var f = function (q) { return M.fontSearch(G, q, "").map(function (h) { return h.family; }); };' . "\n"
+		. 'console.log(JSON.stringify([f("İnter"), f("ıbm plex sans"), f("İBM PLEX SANS CONDENSED"), f("roboto  slab")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('Inter'), $r[0], 'a capital İ');
+	pg_assert_same(array('IBM Plex Sans', 'IBM Plex Sans Condensed'), $r[1], 'a dotless ı');
+	pg_assert_same(array('IBM Plex Sans Condensed'), $r[2], 'Turkish capitals');
+	pg_assert_same(array('Roboto Slab'), $r[3], 'spaces typed twice read as one');
+}
+
 // Search by name in a category, any letter case; the recent list keeps the
 // last five families, newest first, each once.
 function test_image_editor_fonts_search_and_recent()

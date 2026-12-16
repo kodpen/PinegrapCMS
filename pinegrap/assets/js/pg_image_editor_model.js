@@ -7681,9 +7681,15 @@
 
     // The catalogue's families (window.PgGoogleFonts) whose name holds the
     // query, any letter case, in one category or all, in catalogue order:
-    // [{ family, category }].
+    // [{ family, category }]. The capital İ and the dotless ı read as i
+    // (JavaScript lowers İ to i and a combining dot), white space as one
+    // space, as the designer's font browser reads them.
+    function fontFold(s) {
+        return String(s == null ? '' : s).replace(/[\u0130I\u0131]/g, 'i').toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+
     function fontSearch(catalogue, query, category) {
-        var q = String(query || '').trim().toLowerCase(), out = [];
+        var q = fontFold(query), out = [];
 
         ((catalogue && catalogue.order) || []).forEach(function (key) {
             if (category && (key !== category)) {
@@ -7691,7 +7697,7 @@
             }
 
             (catalogue.categories[key] || []).forEach(function (family) {
-                if (!q || (family.toLowerCase().indexOf(q) >= 0)) {
+                if (!q || (fontFold(family).indexOf(q) >= 0)) {
                     out.push({ family: family, category: key });
                 }
             });
