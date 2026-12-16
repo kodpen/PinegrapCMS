@@ -591,6 +591,44 @@ function test_workspace_command_parse_task_reads_a_time()
 	pg_assert_same(null, $task['due_time'], 'nothing written');
 }
 
+// A range written as one word that has already begun ("15.12-18.12" typed on
+// the 16th) is this year's: its first day is not moved a year on past its
+// last. A range wholly gone by is next year's, and one across the new year
+// runs into January.
+function test_workspace_command_parse_task_reads_a_range_already_begun()
+{
+	$task = ws_command_parse_task('Fuar 15.12-18.12', '2026-12-16');
+
+	pg_assert_same('2026-12-15', $task['start_date'], 'the first day, already gone by');
+	pg_assert_same('2026-12-18', $task['due_date'], 'the last day');
+	pg_assert_same('Fuar', $task['title'], 'title');
+
+	$task = ws_command_parse_task('Fuar 15/12-18/12', '2026-12-16');
+
+	pg_assert_same('2026-12-15', $task['start_date'], 'written with slashes');
+	pg_assert_same('2026-12-18', $task['due_date'], 'written with slashes, last day');
+
+	$task = ws_command_parse_task('Fuar 1.12-5.12', '2026-12-16');
+
+	pg_assert_same('2027-12-01', $task['start_date'], 'a range gone by is next year\'s');
+	pg_assert_same('2027-12-05', $task['due_date'], 'a range gone by is next year\'s, last day');
+
+	$task = ws_command_parse_task('Tatil 28.12-3.1', '2026-12-16');
+
+	pg_assert_same('2026-12-28', $task['start_date'], 'across the new year');
+	pg_assert_same('2027-01-03', $task['due_date'], 'across the new year, last day');
+
+	$task = ws_command_parse_task('Tatil 10.12-3.1', '2026-12-16');
+
+	pg_assert_same('2026-12-10', $task['start_date'], 'begun, across the new year');
+	pg_assert_same('2027-01-03', $task['due_date'], 'begun, across the new year, last day');
+
+	$task = ws_command_parse_task('Fuar 15.12.2026-18.12', '2026-12-16');
+
+	pg_assert_same('2026-12-15', $task['start_date'], 'a year typed is kept');
+	pg_assert_same('2026-12-18', $task['due_date'], 'a year typed is kept, last day');
+}
+
 // "1.5 saat" is how long, not the first of May: a number before an hour or
 // minute word is the estimate.
 function test_workspace_command_parse_task_number_before_a_unit_is_no_date()
