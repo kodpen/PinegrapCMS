@@ -25,8 +25,8 @@ priority: 6
 ## AC3: who draws a picture, and where is its card?
 - Sheet 1, board D's result card; `studio.html` S1's picture card. Today only Pinegrap AI draws, only in the Studio (`designer/assistant-draw-picture.md`, "What is left?").
 - Claude gets the same tool: an API route that draws a canvas picture for a request it answers, saved where `draw_picture` saves it, with the limits and refusals of that file.
-- In a talk outside the Studio the tool saves into the person's Files and the answer carries a picture card: the picture, its name and size, and a foot with "Edit in Artifact Canvas" (filled), "Send to channel" (quiet), "Draw again" (ghost). In the Studio the card stays as built ("Place it", "Edit in Artifact Canvas", "Draw again").
-- A proposed record can carry a drawn picture: the card of "New product" lists it as a row ("Picture: mug-navy.png") and applying it attaches the file, through the catalogue's own file field.
+- In a talk outside the Studio the tool saves into the talk's folder (`assistant-capabilities-picture-place.md`) and the answer carries a picture card: the picture, its name and size, and a foot with "Edit in Artifact Canvas" (filled), "Send to channel" (quiet), "Draw again" (ghost). In the Studio the card stays as built ("Place it", "Edit in Artifact Canvas", "Draw again").
+- A proposed record can carry a drawn picture: the card of "New product" lists it as a row ("Picture: mug-navy.png") and applying it attaches a public copy, through the catalogue's own file field.
 
 ## AC3: what must not be skipped?
 - The picture is drawn with the asker's rights to the folder; a person who may not add files gets the refusal's sentence, not a picture.
