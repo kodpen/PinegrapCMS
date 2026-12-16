@@ -370,6 +370,7 @@ function ws_wtable_calendar_style()
             margin-bottom: .25rem;
             font-size: .75rem;
             border-radius: var(--ws-radius-xs);
+            background: rgba(var(--ws-accent-rgb), .1);
             pointer-events: auto;
         }
         .ws-wt-cal .ws-cal-task.ws-wt-cal-chip > * {
