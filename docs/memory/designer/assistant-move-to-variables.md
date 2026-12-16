@@ -22,7 +22,7 @@ module: designer_ai_vars, agent_guide_designer_vars
 - A value that could not move (a 25th own variable, a design without themes or Bootstrap) counts in "A part the proposal places could not be built here".
 
 ## Where else is it?
-- Pinegrap AI: tool `move_to_variables`; work list line "Moved values to variables". Start row "Move values to variables" (`STARTS`).
+- Pinegrap AI: tool `move_to_variables`; work list line "Moved values to variables". Start row "Move to variables" (`STARTS`; the longer label was cut off in the two-column start).
 - Guide: sub-topic `designer/move-to-variables` (`includes/fn/agent_guide_designer_vars.php`), listed in `pg_agent_guide_designer_tool_subtopics()` so the designer topic stays under its size (`assistant-bind-list-apply.md`).
 - Tests: `tests/designer_ai_vars_test.php`.
 

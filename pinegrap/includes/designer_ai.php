@@ -8250,7 +8250,7 @@ function pg_design_ai_editor_config($user)
             'start_bind_list_text'    => lang('Bind this list to'),
             'start_bind_list_page'    => lang('Bind the list on this page to'),
             // "Move values to variables": the card lists what would move.
-            'start_move_vars'         => lang('Move values to variables'),
+            'start_move_vars'         => lang('Move to variables'),
             'start_move_vars_text'    => lang('Move the colours, sizes and fonts this page repeats to the design\'s variables.'),
             'start_picture'           => lang('Make a picture'),
             'start_picture_selection' => lang('Make a picture for this element in the Artifact Canvas: use the attached picture and write the headline over it.'),
