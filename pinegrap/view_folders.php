@@ -344,6 +344,7 @@ $explorer_lang = array(
     'syntax_error' => lang('Syntax error'),
     'save_copy_as' => lang('Save a copy as {var:1}'),
     'svg_convert_failed' => lang('SVG could not be rendered for conversion. Make sure the SVG file is valid.'),
+    'design_editor_save_first' => lang('Save or undo your changes before opening the editor.'),
     'home_page' => lang('Homepage'),
     'draft' => lang('Draft'),
     'draft_hint' => lang('Draft: not on the site. Visitors cannot open it.'),
@@ -2092,6 +2093,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             <div class="switch"><input class="" type="checkbox" id="file_edit_design" /></div>
                             <label class="" for="file_edit_design"><?php echo lang('Design File'); ?></label>
                             <div class="form-text"><?php echo lang('Mark it as a design file managed by site designers'); ?></div>
+                        </div>
+                    </div>
+                    <!-- A design CSS file, for Designer and up: the Theme
+                         switch Edit Design File had, on and disabled for a
+                         system theme (design_tools from explorer_file_get). -->
+                    <div class="col-12 d-none" id="file_edit_theme_wrap">
+                        <div class="form-field">
+                            <div class="switch"><input class="" type="checkbox" id="file_edit_theme" aria-describedby="file_edit_theme_hint" /></div>
+                            <label class="" for="file_edit_theme"><?php echo lang('Theme'); ?></label>
+                            <div class="form-text" id="file_edit_theme_hint"><?php echo lang('Check if Design File should be included on All Themes screen and in Theme preview'); ?></div>
                         </div>
                     </div>
                     <!-- An SVG on the disk only: Save draws it onto a canvas
@@ -16125,6 +16136,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 '<span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>';
         }
 
+        // A design file's own editor, as Edit Design File offered it: Edit
+        // Theme or Edit CSS, Edit JavaScript, Edit JSON and the like. It
+        // leaves the page, and send_to brings the person back here.
+        if (file.design_tools && file.design_tools.editor) {
+            html += '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-file-tool="design_editor">' +
+                '<span class="bi bi-pencil" aria-hidden="true"></span><span class="pg-btn-label">' + esc(file.design_tools.editor.label) + '</span></button>';
+        }
+
         if (!html) { return null; }
 
         var slot = document.createElement('span');
@@ -16437,6 +16456,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('file_edit_design').checked = !!file.design;
         document.getElementById('file_edit_error').classList.add('d-none');
 
+        // The Theme switch of a design CSS file; a system theme's is on and
+        // cannot be turned off.
+        var themeTool = fileEditTheme(file);
+        var themeBox = document.getElementById('file_edit_theme');
+
+        document.getElementById('file_edit_theme_wrap').classList.toggle('d-none', !themeTool);
+        themeBox.checked = !!(themeTool && themeTool.checked);
+        themeBox.disabled = !!(themeTool && themeTool.locked);
+
         // "Convert this SVG…" for an SVG on the disk, off each time the
         // window opens: PNG, a copy beside the SVG.
         document.getElementById('file_edit_svg_convert_wrap').classList.toggle('d-none', !((file.type === 'svg') && file.on_disk));
@@ -16514,10 +16542,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             folder: document.getElementById('file_edit_folder').value,
             description: document.getElementById('file_edit_description').value,
             design: document.getElementById('file_edit_design').checked,
+            theme: document.getElementById('file_edit_theme').checked,
             content: fileEdit.editor ? fileEdit.editor.getValue() : document.getElementById('file_edit_code').value,
             office: (fileEdit.office && fileEdit.office.count()) ? fileEdit.office.edits() : [],
             svg_convert: svgConvertChoice(fileEdit.file)
         });
+    }
+
+    // The Theme switch the window draws for this file, or null.
+    function fileEditTheme(file) {
+        return (file && file.design_tools && file.design_tools.theme) ? file.design_tools.theme : null;
     }
 
     // What "Convert this SVG…" asks of the next save: the format (png, jpeg
@@ -16645,6 +16679,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             description: document.getElementById('file_edit_description').value,
             design: document.getElementById('file_edit_design').checked ? '1' : '0'
         };
+
+        // The Theme switch goes only where it can be changed: a system
+        // theme's stays as the theme designer keeps it.
+        var themeTool = fileEditTheme(file);
+
+        if (themeTool && !themeTool.locked) {
+            payload.theme = document.getElementById('file_edit_theme').checked ? '1' : '0';
+        }
 
         // Text goes back only when the editor was allowed to change it; a
         // window on a picture, on a file too large to show or on text that
@@ -16891,6 +16933,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             case 'rotate':
                 rotateFileRight(button);
+                break;
+
+            case 'design_editor':
+                // The editor is another screen: what is typed here would be
+                // lost on the way.
+                if (fileEditDirty()) { toast(L.design_editor_save_first, false); break; }
+                if (file.design_tools && file.design_tools.editor) { window.location.href = file.design_tools.editor.url; }
                 break;
 
             case 'open':

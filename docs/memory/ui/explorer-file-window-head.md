@@ -12,7 +12,7 @@ description: The File Manager file window (#file_edit_modal) under the shared do
 - Into the head: the name is renamed in place (click, Enter or leaving keeps, Esc restores). It is not saved by itself: it fills the hidden `#file_edit_name` and goes with Save, as the field did. Folder, description and the design flag stay in the body.
 
 ## What does the slot hold, and the menu?
-- Slot (`fileEditSlot()`): "Edit in Artifact Canvas" (a picture other than SVG, a video the canvas takes) and Rotate Right (icon). On a phone it moves into ⋯ with its listener.
+- Slot (`fileEditSlot()`): "Edit in Artifact Canvas" (a picture other than SVG, a video the canvas takes), Rotate Right (icon), a design file's editor (`explorer-file-window-design-file.md`). On a phone it moves into ⋯ with its listener.
 - ⋯: "Open in new tab" and "Download" (the window's words of today), and for an SVG the own rows "Save a copy as PNG/JPG/WEBP" (`rasterizeSvg()`, one at a time). All run through `runFileTool()`.
 - A .pptx keeps Present and Edit in Artifact Canvas on its slides' row in the body (`platform/office-pptx-present.md`).
 
