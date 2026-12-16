@@ -2772,6 +2772,7 @@ function ws_flow_save($viewer, $data, $flow = null)
 
         log_activity(lang(array('string' => 'workspace flow ({var:1}) was created', 'vars' => $sets['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
         ws_flow_announce_changed($flow_id, 'made', (int) $viewer['id']);
+        ws_channel_tie_lines('flow', 0, (int) ($sets['channel_id'] ?? 0), (int) $viewer['id'], (string) $sets['name']);
 
         return array('ok' => true, 'error' => '', 'status' => 201, 'field' => '', 'flow_id' => $flow_id, 'draft_rev' => 1, 'problems' => $check['problems'], 'warnings' => $check['warnings']);
     }
@@ -2794,6 +2795,11 @@ function ws_flow_save($viewer, $data, $flow = null)
     if ((int) mysqli_affected_rows(db::$con) < 1) {
         return ws_flow_refusal(lang('This flow was changed meanwhile, on another screen or device. Load it again.'), 409, 'draft_rev')
             + array('flow_id' => (int) $flow['id'], 'draft_rev' => 0, 'problems' => array());
+    }
+
+    // A new home: the channel it left and the one it came to say so.
+    if (array_key_exists('channel_id', $sets)) {
+        ws_channel_tie_lines('flow', (int) $flow['channel_id'], (int) $sets['channel_id'], (int) $viewer['id'], (string) ($sets['name'] ?? $flow['name']));
     }
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'flow_id' => (int) $flow['id'], 'draft_rev' => (int) $check['draft_rev'] + 1, 'problems' => $check['problems'], 'warnings' => $check['warnings']);

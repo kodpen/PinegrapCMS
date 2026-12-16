@@ -1143,6 +1143,27 @@ function ws_mail_box_save_write($viewer, $box, $checked, $username)
         db("INSERT INTO ws_mail_boxes SET " . $set . ", created_by = '" . (int) $viewer['id'] . "', created_at = '" . $now . "'");
         log_activity(lang(array('string' => 'the mailbox {var:1} was added', 'vars' => $values['name'])), $username);
     }
+
+    // The channel it left and the one it came to say so; a box kept in the
+    // mailbox itself is tied to no channel.
+    ws_channel_tie_lines('mailbox', ws_mail_box_tied_channel($box), ((string) ($settings['kept_in'] ?? '') === 'mailbox') ? 0 : (int) $kept['channel_id'],
+        (int) $viewer['id'], (string) $values['address']);
+}
+
+/**
+ * The channel a box is tied to: its channel, or 0 for a box kept in the
+ * mailbox itself and for no box. Pure.
+ *
+ * @param array|null $box ws_mail_boxes row
+ * @return int
+ */
+function ws_mail_box_tied_channel($box)
+{
+    if (!is_array($box) || (ws_mail_box_kept_in($box) === 'mailbox')) {
+        return 0;
+    }
+
+    return max(0, (int) ($box['channel_id'] ?? 0));
 }
 
 /**
@@ -1212,8 +1233,9 @@ function ws_mail_box_remove_queries($box_id)
  *
  * @param array  $box
  * @param string $username
+ * @param int    $actor_id who removes it, for its channel's line
  */
-function ws_mail_box_remove_write($box, $username)
+function ws_mail_box_remove_write($box, $username, $actor_id = 0)
 {
     foreach (ws_mail_box_remove_queries((int) $box['id']) as $sql) {
         // The block list may predate its table's step.
@@ -1236,6 +1258,9 @@ function ws_mail_box_remove_write($box, $username)
     }
 
     log_activity(lang(array('string' => 'the mailbox {var:1} was removed', 'vars' => (string) $box['name'])), $username);
+
+    // Its channel gets no more mail from it.
+    ws_channel_tie_lines('mailbox', ws_mail_box_tied_channel($box), 0, (int) $actor_id, (string) ($box['address'] ?? ''));
 }
 
 /**

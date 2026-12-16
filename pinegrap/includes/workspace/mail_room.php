@@ -310,6 +310,12 @@ function ws_mail_room_sync($room, $wanted)
         ws_highlights_reach_lost($room, $plan['remove']);
     }
 
+    // The room says who reads it now, from the box's form, a department's
+    // or the team's save alike.
+    if (function_exists('ws_mail_room_reader_lines')) {
+        ws_mail_room_reader_lines($room, $plan);
+    }
+
     return $plan;
 }
 

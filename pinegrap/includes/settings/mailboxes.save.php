@@ -145,7 +145,7 @@ if (($ws_value !== null) && is_scalar($ws_value) && ws_mail_ready()) {
     $ws_removing = ws_mail_box_remove_check($ws_viewer, $ws_box);
 
     if ($ws_removing['ok']) {
-        ws_mail_box_remove_write($ws_box, (string) ($_SESSION['sessionusername'] ?? ''));
+        ws_mail_box_remove_write($ws_box, (string) ($_SESSION['sessionusername'] ?? ''), (int) $ws_viewer['id']);
         $liveform->add_notice(lang('The mailbox was removed. Its conversations stay where they are.'));
     } else {
         $ws_warn($ws_removing['error']);

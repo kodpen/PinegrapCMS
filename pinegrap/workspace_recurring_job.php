@@ -169,6 +169,12 @@ if (ws_enabled() && function_exists('ws_task_overdue_run')) {
     ws_task_overdue_run();
 }
 
+// Guests' links that ran out since the last look, a line each in their
+// channel (includes/workspace/channel_tie_lines.php).
+if (ws_enabled() && function_exists('ws_guest_links_ran_out_run')) {
+    ws_guest_links_ran_out_run();
+}
+
 if (function_exists('pg_cron_ran')) {
     pg_cron_ran('workspace_recurring_job');
 }
