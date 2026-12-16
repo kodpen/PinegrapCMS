@@ -1288,8 +1288,11 @@ function ws_flows_canvas_test_node(array $names, $script)
 	preg_match_all('/^ *var POLL_[A-Z_]+ = [0-9.]+;$/m', $source, $timings);
 	$body .= implode("\n", $timings[0]) . "\n";
 
-	// The token helpers every reader of a value token calls.
-	$names = array_unique(array_merge($names, array('tokenBare', 'tokenFallback', 'tokenWith', 'holdsToken'), in_array('runValue', $names, true) ? array('runValueOf', 'runStepOf', 'loopValueOf') : array()));
+	// The token helpers every reader of a value token calls, and the flow's
+	// variables, which every value list offers.
+	$names = array_unique(array_merge($names, array('tokenBare', 'tokenFallback', 'tokenWith', 'holdsToken', 'flowVariables'), in_array('runValue', $names, true) ? array('runValueOf', 'runStepOf', 'loopValueOf') : array()));
+	preg_match('/^ *var VAR_TOKEN = [^\n]*;\n/m', $source, $variable);
+	$body .= $variable[0] ?? '';
 
 	// A field splits its help (helpSplit(), the "?" of helpAsk()); a value
 	// text cuts its chips out with valueParts() and an e-mail's words.
@@ -2666,7 +2669,7 @@ function ws_flows_canvas_test_groups()
 	return array(
 		'start' => array('#6fdca6', array('manual', 'schedule', 'event', 'join', 'row', 'no_order', 'web', 'mention')),
 		'values' => array('#e58fd0', array('constants', 'value')),
-		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'end', 'for_each', 'for_each_end')),
+		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'set_variable', 'end', 'for_each', 'for_each_end')),
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
 		'assist' => array('#d29cff', array('assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),

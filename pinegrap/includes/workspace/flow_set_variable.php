@@ -237,6 +237,27 @@ function ws_flow_variables_for($flow_id, $graph)
 }
 
 /**
+ * The stored variables of a flow as the editor's name window lists them:
+ * each answered as the API answers it, with the name of the person who
+ * changed it last ('' for a run or publishing).
+ *
+ * @param int $flow_id
+ * @return array[] ws_flow_variable_present() plus changed_by_name
+ */
+function ws_flow_variables_shown($flow_id)
+{
+    $out = array();
+
+    foreach (ws_flow_variable_rows((int) $flow_id) as $row) {
+        $shown = ws_flow_variable_present($row);
+        $shown['changed_by_name'] = ($shown['changed_by'] !== null) ? (string) ws_person_name($shown['changed_by']) : '';
+        $out[] = $shown;
+    }
+
+    return $out;
+}
+
+/**
  * Fills the {{var.<name>}} of a text with the variables among the values;
  * one with no value, or an empty one, gives its fallback. Each value is
  * made safe for where the text lands (ws_step_fill_value()). Pure.
