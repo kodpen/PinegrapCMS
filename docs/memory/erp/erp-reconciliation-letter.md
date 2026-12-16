@@ -13,6 +13,7 @@ Files: `includes/erp/reconciliation.php`, `includes/erp/templates/reconciliation
 ## How are options and the reference handled?
 - `erp_reconciliation_options()` falls back to defaults on bad input (today / start of year / 7 days) and never errors; `as_of` cannot be after today, `from` cannot be after `as_of`.
 - Reference `MUT-{Ymd}-{account id}` is derived, spends no series.
+- The reply deadline (`erp_reconciliation_reply_by()`) is Days to reply counted from the letter's date (today, or the balance date if later). It counted from the balance date and moved to today only once that deadline had passed, so a letter written days after its balance date asked for a reply "within 7 days" by a closer date (bug hunt, ERP reconciliation letter).
 - 400+ rows (`ERP_RECONCILIATION_MAX_ROWS`) fold into the opening line; the closing balance is unchanged.
 
 ## How is the letter e-mailed?
