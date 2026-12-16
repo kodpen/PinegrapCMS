@@ -28,6 +28,6 @@ module: maintenance_scan_fix
 - A finding: `pg_security_finding_act()` for Quarantine, Ignore and Turn it off; a group one finding at a time, a finding no longer open passed over.
 
 ## What does a row show?
-- While it runs: its box off, a spinner and "Fixing" in place of its sentence. Then "Repaired" (teal; "Fixed" is "Sabit" in Turkish), or "Could not be fixed" (rose) with the reason; a failed or refused line keeps its box. A fixed line leaves at the next draw. Above the list `#pg_mscan_result` (`role="status"`): "3 fixed, 1 could not be fixed".
+- While it runs: its box off, a spinner and "Fixing" in place of its sentence. Then "Repaired" (teal; "Fixed" is "Sabit" in Turkish), or "Could not be fixed" (rose) with the reason; a failed or refused line keeps its box. A fixed line leaves at the next draw. Above it `#pg_mscan_result` (`role="status"`): "3 fixed, 1 could not be fixed".
 
-Related: docs/memory/ui/settings-maintenance-scan-pane.md, docs/memory/ui/settings-maintenance-scan.md, docs/memory/plans/maintenance-scan-problem-rule.md
+Related: docs/memory/ui/settings-maintenance-scan-pane.md, docs/memory/ui/settings-maintenance-scan.md, docs/memory/ui/settings-maintenance-scan-problem-rule.md
