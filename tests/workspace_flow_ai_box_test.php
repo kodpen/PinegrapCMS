@@ -97,6 +97,26 @@ function test_workspace_flow_ai_box_problems()
 	pg_assert_same(array(), $problems(array('mode' => 'classify', 'text' => '{{trigger.body}}', 'classes' => array('Complaint'))));
 }
 
+// A class name is matched in any case by the Turkish rule too: the capital
+// of i is İ and of ı is I, so a model answering "İade" or "IŞIK" names the
+// classes iade and Işık, and the two are one name when the box is saved.
+// Letters are not folded beyond case: kır and kir stay two classes.
+function test_workspace_flow_ai_box_turkish_case()
+{
+	$classify = ws_step_config_normalize('ai', array('mode' => 'classify', 'classes' => array('iade', 'Işık', 'kır', 'kir')));
+
+	pg_assert_same(array('iade', 'Işık', 'kır', 'kir'), $classify['classes']);
+	pg_assert_same(array('ok' => true, 'outcome' => 'class_1', 'data' => array('answer' => 'iade')), ws_step_ai_parse($classify, '{"class": "İade"}'));
+	pg_assert_same('class_1', ws_step_ai_parse($classify, 'İADE')['outcome']);
+	pg_assert_same('class_2', ws_step_ai_parse($classify, '{"class": "IŞIK"}')['outcome']);
+	pg_assert_same('class_3', ws_step_ai_parse($classify, 'KIR')['outcome']);
+	pg_assert_same('class_4', ws_step_ai_parse($classify, 'Kir')['outcome']);
+
+	$twice = ws_step_config_normalize('ai', array('mode' => 'classify', 'classes' => array('İade', 'iade', 'IŞIK', 'ışık')));
+
+	pg_assert_same(array('İade', 'IŞIK'), $twice['classes'], 'a name already given in another case is dropped');
+}
+
 // The arrows one box may leave on: its mode's, a classifying box's named
 // outcomes by their place, then other.
 function test_workspace_flow_ai_box_arrows()
