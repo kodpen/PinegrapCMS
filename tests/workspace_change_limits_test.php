@@ -40,7 +40,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // column (ws_change_value()).
 function workspace_change_limits_test_text_kinds()
 {
-	return array('text', 'long', 'email', 'keywords', 'code', 'address');
+	return array('text', 'long', 'email', 'keywords', 'code', 'address', 'page_address');
 }
 
 // The columns of one table in a setup SQL file, as name => the most
@@ -162,6 +162,7 @@ function workspace_change_limits_test_columns_elsewhere()
 		'contacts.tax_office'         => 'added by an upgrade step (2026.1.17)',
 		'orders.notes'                => 'made by no upgrade step; ws_change_types() offers the field only where the column is',
 		'files.content'               => 'not a column: the file on disk, read by ws_change_record() and written by the file writer',
+		'page.canonical_url'          => 'added by an upgrade step (2026.11.0); ws_change_types() offers the field only where the column is',
 	);
 }
 
