@@ -2481,7 +2481,10 @@ function pg_ops_pq_key_exchange_read($host, $ip)
 
     @curl_exec($handle);
     $errno = curl_errno($handle);
-    curl_close($handle);
+
+    // PHP 8.5 deprecates curl_close(); the handle is freed with its last
+    // reference.
+    unset($handle);
 
     return array('outcome' => pg_ops_pq_key_exchange_outcome(true, $errno), 'tls' => $tls);
 }
