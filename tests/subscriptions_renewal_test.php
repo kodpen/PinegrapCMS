@@ -996,3 +996,27 @@ function test_subscription_renewal_commission_calendar_skips_store_run_lines()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains("AND NOT \" . pg_recurring_commission_store_run_sql(pg_schema_has('subscriptions'));", $source);
 }
+
+function test_subscription_renewal_order_keeps_the_first_order_currency()
+{
+	// The renewal charges the subscription's amount, which is in the first
+	// order's currency: its order is kept in that currency at the same rate.
+	pg_assert_same(
+		array('market_id' => 3, 'charged_currency' => 'EUR', 'charged_rate' => '36.50000000'),
+		pg_subscription_renewal_currency_columns(array('id' => '501', 'currency_code' => 'TRY', 'market_id' => '3', 'charged_currency' => 'EUR', 'charged_rate' => '36.50000000')),
+		'a market order in euros'
+	);
+	pg_assert_same(
+		array('charged_currency' => '', 'charged_rate' => '0.00000000'),
+		pg_subscription_renewal_currency_columns(array('id' => '501', 'charged_currency' => '', 'charged_rate' => '0.00000000')),
+		'a base order without markets'
+	);
+	pg_assert_same(array(), pg_subscription_renewal_currency_columns(array('id' => '501', 'currency_code' => 'TRY')), 'a site without the columns');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	$first = substr($source, strpos($source, 'function pg_subscription_renewal_first_order('), 1200);
+	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency, charged_rate' : ''", $first);
+	pg_assert_contains("pg_schema_has('orders', 'market_id') ? ', market_id' : ''", $first);
+	$write = substr($source, strpos($source, 'function pg_subscription_renewal_order_write('), 1200);
+	pg_assert_contains('+ pg_subscription_renewal_currency_columns($order);', $write);
+}
