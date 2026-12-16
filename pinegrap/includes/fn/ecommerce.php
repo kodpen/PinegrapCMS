@@ -4451,7 +4451,11 @@ function pg_parse_commission_rate($raw)
     $rate = 0.0;
 
     if ($value !== '') {
-        $pos = max(strrpos($value, '.'), strrpos($value, ','));
+        // The later of the two; strrpos() answers false for one not there,
+        // which max() kept over a separator at position 0 (",5" read as 0).
+        $dot = strrpos($value, '.');
+        $comma = strrpos($value, ',');
+        $pos = ($dot === false) ? $comma : (($comma === false) ? $dot : max($dot, $comma));
 
         if ($pos === false) {
             $rate = (float) $value;
