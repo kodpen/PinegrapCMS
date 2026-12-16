@@ -16,7 +16,7 @@ description: The line after a voice request that was written out (ws_voice_heard
 - Pure `ws_voice_heard_line($name, $transcript)`: '' unless `ws_voice_is_recording($name)` and `ws_voice_transcript_clean($transcript)` is not empty. `ws_voice_request_heard_line($row)` reads the transcript with `ws_voice_transcript_of()`.
 
 ## What does an application agent's brief give?
-- `ws_agent_brief()` reads the body with `ws_plain_text()`, empty for a recording sent without words, so it adds `ws_voice_message_brief_lines()` under "The request:" (#15838, PR #PRNUM).
+- `ws_agent_brief()` reads the body with `ws_plain_text()`, empty for a recording sent without words, so it adds `ws_voice_message_brief_lines()` under "The request:" (#15838, PR #15849).
 - Written out: "The request was spoken: this is the site's written copy of it, a machine transcript (a word may have been misheard). Answer what it says." and the transcript in its own `pg_ai_data_block('voice transcript', …)`, cleaned with `ws_voice_transcript_clean()`.
 - Not written out: why (`ws_voice_unheard_reason()` in `ws_voice_unheard_words()`), and to say in the answer that it could not hear it rather than guess.
 - The same for the message the request answers (parent_id), when that one is a recording: "The message the request answers (message N) …". Pure `ws_voice_brief_lines($name, $transcript, $reason, $answered)`.
