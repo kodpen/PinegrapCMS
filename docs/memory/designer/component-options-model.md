@@ -13,7 +13,7 @@ module: component_overrides
 ## What does a place keep?
 - `props._choices` on its `shared_ref`: option id => the chosen value's index (a switch 0 or 1; `true`/`false` read as 1/0). The component's tree never changes for a place.
 - A place with no choice, or a choice past the option's values, draws the option's first value (plan screens doc: "A use with no choice takes the option's first value").
-- `pg_co_clean_choices()` keeps the shape only (valid id, index 0 to 11, at most 12); the save runs it in `pg_co_clean_tree_places()`. `pg_co_choices_kept($tree, $choices)` also drops a deleted option's choice: the editor runs it when it writes a place (DSO7), so a deleted option's choices leave a use at that use's next save.
+- `pg_co_clean_choices()` keeps the shape only (valid id, index 0 to 11, at most 12); the save runs it in `pg_co_clean_tree_places()`. `pg_co_choices_kept($tree, $choices)` also drops a deleted option's choice: the editor runs it when a place picks a value, so a deleted option's choices leave a use at that use's next save.
 
 ## How is it drawn?
 - `pg_co_apply_options($tree, $choices)`: on each option's element every value of the option is taken off, then the chosen one is put on (class names added to `cssClass`; the attribute written in `_attrs`, any case of the name replaced). A placed component inside is not entered. No option: the tree as given (JS the same object).
@@ -22,8 +22,8 @@ module: component_overrides
 - Canvas, Preview and code view: `_sdPlaceDraw()` applies `_sdPlaceChoices()` after the variant; it loads the part 'overrides' the first time a component with options is drawn. Detach bakes the choices into the copy (`_sdDetachPlace()`).
 - A template keeps `_choices` with the place (`pg_dtc_place_prop_keys()`).
 
-## What is not here yet?
-- The "Options" section in the component's edit mode and the rows a use shows in Content are DSO7 (`plans/designer-open-items-screens.md`).
+## Where is it on screen?
+- The "Options" rows of the "Shared Component" section and a place's rows under "This place": `component-options-screen.md`.
 
 ## Tests?
 - `tests/component_options_test.php`: cleaning, apply, choices, marker, site, save, canvas wiring, and the twin in Node.

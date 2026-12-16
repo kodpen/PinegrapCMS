@@ -1251,6 +1251,7 @@
     "Remove background": "Arka planı kaldır",
     "Remove button": "Düğmeyi kaldır",
     "Remove camera details": "Kamera bilgilerini sil",
+    "Remove choice {var}": "{var}. seçimi kaldır",
     "Remove condition": "Koşulu kaldır",
     "Remove default": "Varsayılanı kaldır",
     "Remove everything this import made?": "Bu içe aktarmanın oluşturduğu her şey kaldırılsın mı?",
