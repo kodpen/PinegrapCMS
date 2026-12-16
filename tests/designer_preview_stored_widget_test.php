@@ -76,3 +76,25 @@ function test_widget_ghosts_fall_back_to_the_stored_tree()
 	$body = substr($src, $start, 1200);
 	pg_assert_true(strpos($body, 'SELECT tree_json FROM shared_components') !== false, 'the stored tree is read');
 }
+
+// The Prototype view's pictures ask for several pages' widgets in one
+// request: each entry keeps its page, its widget rows and its comment
+// settings, at most twelve entries; anything else is read as nothing.
+function test_preview_batch_reads_each_page_of_the_request()
+{
+	$batch = pg_designer_preview_batch(array(
+		array('page_id' => '7', 'widgets' => array(array('id' => 4)), 'comment_settings' => array('pg_comments' => 1)),
+		array('page_id' => 0, 'widgets' => 'x'),
+		'not an entry',
+		array(),
+	));
+
+	pg_assert_same(array(
+		array('page_id' => 7, 'widgets' => array(array('id' => 4)), 'comment_settings' => array('pg_comments' => 1)),
+		array('page_id' => 0, 'widgets' => array(), 'comment_settings' => null),
+		array('page_id' => 0, 'widgets' => array(), 'comment_settings' => null),
+		array('page_id' => 0, 'widgets' => array(), 'comment_settings' => null),
+	), $batch, 'each place kept, so each picture finds its answer by its place');
+	pg_assert_same(array(), pg_designer_preview_batch('x'), 'no batch');
+	pg_assert_same(12, count(pg_designer_preview_batch(array_fill(0, 30, array('page_id' => 1)))), 'at most twelve pages a request');
+}

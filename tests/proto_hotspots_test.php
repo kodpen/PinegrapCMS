@@ -1338,6 +1338,37 @@ function test_proto_hotspots_picture_refill_after_the_view_moves()
 	pg_assert_same(array(), $out['empty'], 'nothing near');
 }
 
+// Opening (PVS4): the pictures' widgets asked for in batches of at most
+// PIC_BATCH, each picture's answer read back by its place; the documents
+// built in idle time nearest the view first, the ones built skipped.
+function test_proto_hotspots_picture_widgets_batched_and_built_in_idle_time()
+{
+	$out = proto_hotspots_test_node('var b = [{ id: "far", x: 2000, y: 0, w: 100, h: 100 }, { id: "mid", x: 400, y: 0, w: 100, h: 100 }, { id: "in", x: 0, y: 0, w: 100, h: 100 }]; var v = { x: 0, y: 0, w: 100, h: 100 };'
+		. ' var ok = { status: "success", batch: [{ "4": "<nav>a</nav>" }, [], "x"] };'
+		. ' out = { max: H.PIC_BATCH, split: H.picBatches([1, 2, 3, 4, 5], 2), one: H.picBatches([1, 2], 12), whole: H.picBatches([1, 2, 3], 0).length, none: H.picBatches(null, 2),'
+		. ' first: H.picBatchHtml(ok, 0), empty: H.picBatchHtml(ok, 1), bad: H.picBatchHtml(ok, 2), past: H.picBatchHtml(ok, 3), failed: H.picBatchHtml({ status: "error", batch: [{ "4": "a" }] }, 0), nothing: H.picBatchHtml(null, 0),'
+		. ' order: H.picPrepOrder(b, v, {}), left: H.picPrepOrder(b, v, { "in": true, far: true }), all: H.picPrepOrder(b, v, { "in": 1, mid: 1, far: 1 }) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(12, $out['max'], 'at most twelve pictures a request');
+	pg_assert_same(array(array(1, 2), array(3, 4), array(5)), $out['split'], 'cut into batches in the order asked');
+	pg_assert_same(array(array(1, 2)), $out['one'], 'fewer than the most: one request');
+	pg_assert_same(1, $out['whole'], 'no size given: batches of PIC_BATCH');
+	pg_assert_same(array(), $out['none'], 'nothing asked: no request');
+	pg_assert_same(array('4' => '<nav>a</nav>'), $out['first'], 'a picture\'s widgets by its place in the batch');
+	pg_assert_same(array(), $out['empty'], 'a page whose widgets draw nothing');
+	pg_assert_same(null, $out['bad'], 'an answer that is no widget map: the page is drawn without them');
+	pg_assert_same(null, $out['past'], 'past the answer');
+	pg_assert_same(null, $out['failed'], 'a failed request');
+	pg_assert_same(null, $out['nothing'], 'no answer');
+	pg_assert_same(array('in', 'mid', 'far'), $out['order'], 'built nearest the view first');
+	pg_assert_same(array('mid'), $out['left'], 'a document built is not built again');
+	pg_assert_same(array(), $out['all'], 'all built');
+}
+
 // A link without words of its own is named by what its children show (a
 // logo link: the icon has none, the name's text and a picture's alt do),
 // not by its address; its own text, aria-label or alt still come first.
