@@ -25940,9 +25940,14 @@ a.ws-tr-file-face:focus-visible {
 
 
 /* ── Files: pictures, video, sound, PDF, and the rest ── */
+/* A shrink-to-fit box: without its own max-width the name's nowrap line
+   sets its width (up to 26rem), wider than a phone's or the 320 px
+   discussion panel's column, and the picture's 100% follows it. */
 .ws-image-link {
   display: inline-block;
   position: relative;
+  max-width: 100%;
+  vertical-align: top;
   cursor: zoom-in;
   text-decoration: none;
   border-radius: var(--ws-radius-sm);
@@ -25952,7 +25957,7 @@ a.ws-tr-file-face:focus-visible {
   font-size: .72rem;
   color: var(--pg-fg-2);
   margin-top: .2rem;
-  max-width: 26rem;
+  max-width: min(26rem, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
