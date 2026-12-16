@@ -649,6 +649,7 @@
     "Cannot be read": "Okunamıyor",
     "Cannot be replaced: {var:1}": "Değiştirilemiyor: {var:1}",
     "Cannot be saved": "Kaydedilemiyor",
+    "Cannot be tested from this server ({var:1}).": "Bu sunucudan denenemiyor ({var:1}).",
     "Cannot come in person?": "Gelemiyor musunuz?",
     "Cannot come? Cancel the booking so another member can use the room.": "Gelemiyor musunuz? Odayı başka bir üye kullanabilsin diye rezervasyonu iptal edin.",
     "Cannot come? Write to us on the request's page and we find another time.": "Gelemiyor musunuz? Talebin sayfasından bize yazın, başka bir saat bulalım.",
