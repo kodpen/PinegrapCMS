@@ -683,7 +683,16 @@ function api_device_rate_hits($device_id) {
 
 // The device a call was made from, or null when it was made with an
 // application key.
+//
+// The panel loads this file alone (pg_api_panel_require('devices') for the
+// account menu's "Pair a device"), without includes/api/auth.php. No API call
+// is running there, so there is no device: null, which keeps the callers'
+// function_exists('api_current_device') guards right.
 function api_current_device() {
+
+	if (!function_exists('api_current_app')) {
+		return null;
+	}
 
 	$app = api_current_app();
 

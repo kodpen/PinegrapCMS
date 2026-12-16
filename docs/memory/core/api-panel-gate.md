@@ -15,3 +15,7 @@ module: api_gate
 
 ## What keeps a next caller from meeting it?
 - `tests/api_panel_gate_test.php`: any file under `pinegrap/` outside `includes/api/` that requires `includes/api/keys.php` or `scopes.php` fails, unless it is a root file defining `PG_API_PANEL`/`PG_API_ENTRY` before the require.
+
+## What may a function of a file loaded alone call?
+- A file loaded with `pg_api_panel_require()` comes without `includes/api/auth.php`, `db.php` and the rest of the API entry. A function the panel can reach answers from its own file or loads what it needs; it never calls into one of those.
+- `api_current_device()` (`includes/api/devices.php`) answers null when `api_current_app()` is not defined: outside an API call there is no device. Before, the panel home (`welcome.php`) answered HTTP 500 for a person whose "Signals" held a mention in a direct message, because `ws_direct_can_read()` saw `function_exists('api_current_device')` true after the account menu loaded `devices.php` (#15835). Test: `tests/api_device_panel_load_test.php`, in a PHP process of its own.
