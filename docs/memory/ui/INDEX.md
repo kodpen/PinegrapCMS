@@ -318,6 +318,7 @@
 - explorer-copy-page-right.md: File Manager folder copy and page paste skip pages a role-3 user without 'Create pages' may not copy, and stay JSON
 - explorer-details-rows.md: File Manager details panel rows for pages, files, archived pages, bin items and backups (folder link, address, exact time and editor, impact, bin rows, backup location) and the Pages view columns
 - explorer-drawer-names.md: File and Catalog Manager drawer rows drawn by script name themselves: access selects per user, commerce switch groups, shipping-zone lists, bulk description, backup upload path, file window code field
+- explorer-file-window-design-file.md: The File Manager file window does what Edit Design File did alone: a design CSS file's Theme switch (locked for a system theme) and the head's editor button of the file's kind
 - explorer-file-window-encoding.md: File Manager Edit File window on a text file that is not UTF-8 (Windows-1254): opens with no text and a note, saves no text; panel answers never go out as an empty JSON body (pg_panel_answer_json())
 - explorer-file-window-head.md: The File Manager file window (#file_edit_modal) under the shared document head since #12306: name renamed in place, state, Undo and Redo, slot, Save, more menu, Close asking
 - explorer-file-window-svg-convert.md: The File Manager's file window converts an SVG to PNG, JPEG or WebP with Save (copy or replace, as Edit File did), and view_folders.php?file=N&window=1 opens the window on arrival
