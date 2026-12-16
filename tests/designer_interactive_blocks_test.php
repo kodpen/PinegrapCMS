@@ -514,7 +514,7 @@ function test_designer_palette_dialog_opener_wiring()
 {
 	$source = _test_blocks_js();
 
-	foreach (array('    function handleDrop(', '    function _paletteInsert(', "                var _nNode = createFromPalette(dragData.type", "                var n = createFromPalette(type, extra);", '            place: function (list) {') as $fn) {
+	foreach (array('    function handleDrop(', '    function _paletteInsert(', "                var _nNode = createFromPalette(dragData.type", "                var n = createFromPalette(type, extra);", '            place: function (list, skip) {') as $fn) {
 		$from = strpos($source, $fn);
 		pg_assert_true($from !== false, trim($fn) . ' exists');
 		$body = substr($source, (int) $from, $fn === '    function handleDrop(' ? 9000 : 1800);
