@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'menu', 'assistant');
 }
 
 /**
@@ -249,6 +249,9 @@ function pg_image_editor_config()
         // Unsplash dialog, loaded the first time it is used; null without a
         // key (pg_image_editor_unsplash.js).
         'unsplash'       => pg_image_editor_unsplash_config(function_exists('pg_unsplash_key') ? pg_unsplash_key() : ''),
+        // The right panel's Assistant tab (pg_image_editor_assistant.js);
+        // null where the person has no talk with an assistant.
+        'assistant'      => pg_image_editor_assistant_config(isset($GLOBALS['user']) ? $GLOBALS['user'] : null),
     );
 }
 
@@ -8749,4 +8752,52 @@ function pg_image_editor_strings_openverse()
         'openverseUnknown'    => lang('an unknown author'),
         'openversePlaceError' => lang('The photo could not be placed.'),
     );
+}
+
+// -- The Assistant tab (pg_image_editor_assistant.js) --
+
+/**
+ * The Assistant tab's labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_assistant()
+{
+    return array(
+        'assistTabs'      => lang('Panel'),
+        'assistTab'       => lang('Assistant'),
+        'assistScope'     => lang('What the assistant may change'),
+        'assistSelection' => lang('Selection'),
+        'assistCanvas'    => lang('Canvas'),
+        'assistChosenOne' => lang('1 layer chosen'),
+        'assistChosen'    => lang(array('string' => '{var:1} layers chosen', 'vars' => '{n}')),
+        'assistNoChoice'  => lang('Choose layers on the canvas first.'),
+        'assistUntitled'  => lang('Untitled canvas'),
+        'assistFailed'    => lang('An error occurred.'),
+        'assistLoading'   => lang('Loading...'),
+    );
+}
+
+/**
+ * What the Assistant tab reads from the editor's config: null for nobody
+ * signed in to the panel; for a person whose "May use assistants" is off, the note that stands in place
+ * of the writing box (assistant-talk-right). The talk itself is drawn by
+ * window.pgAssistantTalk, which the panel's top bar prints for a person
+ * who may use it; the tab offers it only where that script is on the page.
+ * Reads the signed-in row validate_user() loaded: no query of its own.
+ *
+ * @param array|null $user validate_user()
+ * @return array|null off, note
+ */
+function pg_image_editor_assistant_config($user)
+{
+    if (!is_array($user) || ((int) ($user['id'] ?? 0) <= 0) || !function_exists('ws_user_may_use_assistants')) {
+        return null;
+    }
+
+    if (ws_user_may_use_assistants($user)) {
+        return array('off' => false, 'note' => '');
+    }
+
+    return array('off' => true, 'note' => function_exists('ws_assistants_off_note') ? ws_assistants_off_note() : '');
 }

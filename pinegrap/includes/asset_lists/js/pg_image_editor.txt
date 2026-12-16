@@ -54,3 +54,4 @@ assets/js/pg_image_editor_phone.js
 assets/js/pg_image_editor_colors.js
 assets/js/pg_image_editor_actions.js
 assets/js/pg_image_editor_menu.js
+assets/js/pg_image_editor_assistant.js
