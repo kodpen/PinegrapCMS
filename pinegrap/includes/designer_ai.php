@@ -75,6 +75,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_console.php');
 // The person's one talk with an assistant, which the tab shows and asks in.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_talk.php');
+// A page's content or design asked from any talk, and its cards there.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_reach.php');
 
 /** The most operations one proposal may carry. */
 define('PG_DESIGN_AI_MAX_OPS', 40);
@@ -3779,9 +3781,13 @@ function pg_design_ai_ask_scope($scope, $node_id)
  *                    fix (asked as "Fix what is found") with findings_json
  *                    (the Studio's findings, pg_design_ai_fix_clean()) and
  *                    size (pg_design_ai_fix_size())
+ * @param array|null $line channel_id, message_id: the line of the asker's
+ *                    talk a talk's assistant was asked on, taken as the
+ *                    request's own (pg_design_ai_reach_start()); null: the
+ *                    words are written as a new line asked on the page
  * @return array ok, error, request (pg_design_ai_request_present())
  */
-function pg_design_ai_ask($user, $args)
+function pg_design_ai_ask($user, $args, $line = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'request' => null);
@@ -3923,7 +3929,10 @@ function pg_design_ai_ask($user, $args)
 
     // The words are a line of the asker's talk with the assistant, asked on
     // this page; the request beside it is the tab's own, asked of nobody else.
-    $line = pg_design_ai_tab_ask_line($user, $agent, $page_id, $prompt);
+    // Asked from a talk elsewhere, the line that asked is already there.
+    $line = is_array($line)
+        ? array('ok' => true, 'error' => '', 'channel_id' => (int) $line['channel_id'], 'message_id' => (int) $line['message_id'])
+        : pg_design_ai_tab_ask_line($user, $agent, $page_id, $prompt);
 
     if (!$line['ok']) {
         return $fail($line['error']);

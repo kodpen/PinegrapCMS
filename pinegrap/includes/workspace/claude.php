@@ -2098,6 +2098,13 @@ Work through the queue:
       "tasks": [{"title": "...", "description": "...", "assignees": [user ids],
       "due_date": "YYYY-MM-DD", "priority": "low|normal|high|urgent"}], at most 10.
       Somebody in the channel opens them with one click.
+      Asked in the person's talk with you to change a page's content or its
+      design (texts, sections, layout, colours, pictures; not its details), call
+      POST /workspace/claude/requests/{id}/page-design with page_id (the page
+      tagged in the request, or the one it was asked about; when none is named,
+      ask which page instead) and words: it starts the Page Design Studio's own
+      request for that page, whose proposal comes as its own line. Then answer
+      in one short sentence that the change is being prepared on that page.
       When the request asks to change, add or delete a record - a product, its stock,
       an order, a customer, an ERP account, a sales quote, a product group and the
       products in it, the channel's summary, a person's role, a page's details, a
