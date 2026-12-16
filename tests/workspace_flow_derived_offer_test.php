@@ -89,6 +89,7 @@ function test_workspace_flow_derived_offer_node()
 		. "], edges: [{ from: 'start', to: 'ask', on: 'next' }, { from: 'ask', to: 'say', on: 'approved' }, { from: 'say', to: 'work', on: 'done' }] } };\n"
 		. "function nodeById(id) { return state.graph.nodes.filter(function (n) { return n.id === id; })[0] || null; }\n"
 		. "function fieldTexts(node) { return Object.keys(node.config).map(function (key) { return { key: key, text: node.config[key] }; }); }\n"
+		. workspace_flow_derived_offer_test_function($js, 'leadsBack')
 		. workspace_flow_derived_offer_test_function($js, 'arrowMaps')
 		. workspace_flow_derived_offer_test_function($js, 'boxesBefore')
 		. workspace_flow_derived_offer_test_function($js, 'derivedOffer')
