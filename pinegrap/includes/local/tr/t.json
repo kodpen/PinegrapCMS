@@ -2446,6 +2446,7 @@
     "The agent was asked again.": "Ajana yeniden soruldu.",
     "The agent was deleted.": "Ajan silindi.",
     "The agent was saved.": "Ajan kaydedildi.",
+    "The agent {var:1} was deleted and no longer answers here.": "{var:1} ajanı silindi ve artık burada yanıt vermiyor.",
     "The agents allowed in a channel the flow's owner may write in. The agent changes records within the tier it is allowed there.": "Akışın sahibinin yazabildiği bir kanalda izinli ajanlar. Ajan, orada izin verilen seviye içinde kayıtları değiştirir.",
     "The agents, the lettings team and the office, and how to reach them.": "Danışmanlar, kiralama ekibi ve ofis; onlara nasıl ulaşılır.",
     "The agreement between you and the community, in plain words.": "Sizinle topluluk arasındaki sözleşme, sade bir dille.",

@@ -862,8 +862,98 @@ function ws_channel_agent_enter_problem($viewer, $channel, $row)
 }
 
 /**
+ * Does this channel take the lines an agent's change in it writes? A
+ * public or private channel and a discussion do; an archived channel, a
+ * direct conversation, a talk with an assistant and a mailbox's own room do
+ * not. Pure.
+ *
+ * @param array|null $channel ws_channels row
+ * @return bool
+ */
+function ws_channel_agent_line_due($channel)
+{
+    if (!is_array($channel) || ((int) ($channel['archived_at'] ?? 0) > 0)) {
+        return false;
+    }
+
+    return in_array((string) ($channel['kind'] ?? ''), array('public', 'private', 'thread'), true);
+}
+
+/**
+ * Does an agent's row change what the people of the channel meet: whether
+ * it answers there and what wakes it. The prefix counts only under the
+ * prefix rule; the tier and the loop guard never count. Pure.
+ *
+ * @param array|null $before the row before the save, null when it had none
+ * @param array      $after  the row after it
+ * @return bool
+ */
+function ws_channel_agent_wake_changed($before, $after)
+{
+    if (!is_array($before)) {
+        return true;
+    }
+
+    $rule = (string) ($after['wake_rule'] ?? 'mention');
+
+    if (((int) ($before['allowed'] ?? 1) !== (int) ($after['allowed'] ?? 1)) || ((string) ($before['wake_rule'] ?? 'mention') !== $rule)) {
+        return true;
+    }
+
+    return ($rule === 'prefix') && ((string) ($before['wake_prefix'] ?? '') !== (string) ($after['wake_prefix'] ?? ''));
+}
+
+/**
+ * The system line an agent's change in a channel writes there, in the form
+ * of the channel's other lines: the person as <@user:N>, the agent by its
+ * @handle (a deleted agent has no tag to draw). Pure but for lang().
+ *
+ * @param string $event    added | changed | removed | deleted
+ * @param int    $actor_id who made the change; unused for deleted
+ * @param string $handle   the agent's handle
+ * @param array  $row      for added and changed: the row after the save (wake_rule, wake_prefix)
+ * @return string
+ */
+function ws_channel_agent_line($event, $actor_id, $handle, $row = array())
+{
+    $actor = '<@user:' . (int) $actor_id . '>';
+    $agent = '@' . (string) $handle;
+
+    switch ((string) $event) {
+        case 'added':
+            return lang(array('string' => '{var:1} added the agent {var:2} to this channel: {var:3}.',
+                'vars' => array($actor, $agent, ws_channel_agent_wake_words($row['wake_rule'] ?? 'mention', $row['wake_prefix'] ?? ''))));
+        case 'changed':
+            return lang(array('string' => '{var:1} changed how {var:2} wakes here: {var:3}.',
+                'vars' => array($actor, $agent, ws_channel_agent_wake_words($row['wake_rule'] ?? 'mention', $row['wake_prefix'] ?? ''))));
+        case 'removed':
+            return lang(array('string' => '{var:1} removed the agent {var:2} from this channel.', 'vars' => array($actor, $agent)));
+    }
+
+    return lang(array('string' => 'The agent {var:1} was deleted and no longer answers here.', 'vars' => $agent));
+}
+
+/**
+ * Writes an agent's line into a channel when the channel takes it
+ * (ws_channel_agent_line_due()). A system line rings nobody, is not counted
+ * as unread and wakes no agent.
+ *
+ * @param int    $channel_id
+ * @param string $line
+ * @return void
+ */
+function ws_channel_agent_line_write($channel_id, $line)
+{
+    if (($line !== '') && ws_channel_agent_line_due(ws_channel((int) $channel_id))) {
+        ws_message_system((int) $channel_id, $line);
+    }
+}
+
+/**
  * Writes an agent's row in a channel, values checked by
- * ws_channel_agent_check().
+ * ws_channel_agent_check(), and the channel's line: added, or how it wakes
+ * now when that changed. A save that changes only the prefix of another
+ * rule, the tier or the loop guard writes no line.
  *
  * @param array $viewer
  * @param int   $channel_id
@@ -875,32 +965,47 @@ function ws_channel_agent_save($viewer, $channel_id, $agent_id, $values)
 {
     $sets = "allowed = 1, wake_rule = '" . e($values['wake_rule']) . "', wake_prefix = '" . e($values['wake_prefix']) . "',
         tier = '" . (int) $values['tier'] . "', loop_guard = '" . (int) $values['loop_guard'] . "'";
+    $before = ws_channel_agent_row($channel_id, $agent_id);
+    $after = array('allowed' => 1) + $values;
+    $agent = ws_agent((int) $agent_id);
+    $handle = $agent ? (string) $agent['handle'] : '';
 
-    if (ws_channel_agent_row($channel_id, $agent_id)) {
+    if ($before) {
         db("UPDATE ws_channel_agents SET " . $sets . " WHERE channel_id = '" . (int) $channel_id . "' AND agent_id = '" . (int) $agent_id . "'");
+
+        if (ws_channel_agent_wake_changed($before, $after)) {
+            ws_channel_agent_line_write($channel_id, ws_channel_agent_line('changed', $viewer['id'], $handle, $after));
+        }
+
         return false;
     }
 
     db("INSERT INTO ws_channel_agents SET channel_id = '" . (int) $channel_id . "', agent_id = '" . (int) $agent_id . "', " . $sets . ",
         added_by = '" . (int) $viewer['id'] . "', added_at = '" . time() . "'");
 
+    ws_channel_agent_line_write($channel_id, ws_channel_agent_line('added', $viewer['id'], $handle, $after));
+
     return true;
 }
 
 /**
- * Takes an agent out of a channel.
+ * Takes an agent out of a channel and writes the channel's line.
  *
- * @param int $channel_id
- * @param int $agent_id
+ * @param array $viewer who takes it out
+ * @param int   $channel_id
+ * @param int   $agent_id
  * @return bool whether it was in it
  */
-function ws_channel_agent_remove($channel_id, $agent_id)
+function ws_channel_agent_remove($viewer, $channel_id, $agent_id)
 {
     if (!ws_channel_agent_row($channel_id, $agent_id)) {
         return false;
     }
 
     db("DELETE FROM ws_channel_agents WHERE channel_id = '" . (int) $channel_id . "' AND agent_id = '" . (int) $agent_id . "'");
+
+    $agent = ws_agent((int) $agent_id);
+    ws_channel_agent_line_write($channel_id, ws_channel_agent_line('removed', $viewer['id'], $agent ? (string) $agent['handle'] : ''));
 
     return true;
 }
@@ -1189,8 +1294,9 @@ function ws_agent_save($viewer, $values, $current, $key_sealed = null, $door_sea
 }
 
 /**
- * Deletes an agent and its rows in the channels. Claude's row is kept: its
- * card switches it off.
+ * Deletes an agent and its rows in the channels, writing in each channel it
+ * answered in that it no longer does. Claude's row is kept: its card
+ * switches it off.
  *
  * @param array $agent ws_agent_shape()
  * @return bool
@@ -1199,6 +1305,13 @@ function ws_agent_delete($agent)
 {
     if ($agent['kind'] === 'claude') {
         return false;
+    }
+
+    // Each channel it answered in is told, before its rows are gone.
+    $line = ws_channel_agent_line('deleted', 0, (string) $agent['handle']);
+
+    foreach ((array) db_values("SELECT channel_id FROM ws_channel_agents WHERE agent_id = '" . (int) $agent['id'] . "' AND allowed = 1") as $channel_id) {
+        ws_channel_agent_line_write((int) $channel_id, $line);
     }
 
     db("DELETE FROM ws_channel_agents WHERE agent_id = '" . (int) $agent['id'] . "'");

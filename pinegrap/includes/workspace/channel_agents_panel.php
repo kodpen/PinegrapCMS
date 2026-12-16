@@ -395,7 +395,7 @@ function ws_channel_agents_action($action, $request)
     }
 
     if ($action === 'ws_channel_agents_remove') {
-        ws_channel_agent_remove($channel['id'], $agent['id']);
+        ws_channel_agent_remove($viewer, $channel['id'], $agent['id']);
 
         return ws_action_ok(ws_channel_agents_panel_state($viewer, $channel));
     }
