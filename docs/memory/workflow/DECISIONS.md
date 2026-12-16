@@ -1127,6 +1127,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-74.md: Where does a call ring, and does it reach a phone? (owner, 2026-12-16, agent channel message 2943)
 - decisions-made-workspace-74.md: What does a group's call do? (owner, 2026-12-16, poll of agent channel message 2946)
 - decisions-made-workspace-74.md: For running sites?
+- decisions-made-workspace-75.md: Which of the things calls do not do are built? (owner, 2026-12-16, poll of agent channel message 2959)
 - decisions-made-workspace-8.md: How are notes grouped? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: How are notes locked? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: Why previews in a note? (owner, 2026-11-07, in chat)
