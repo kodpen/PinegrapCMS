@@ -25,6 +25,10 @@ description: Figures inside a workspace sum (ws_calc_tokens(), ws_calc_inline(),
 - `ws_calc_format_percent()` writes a negative Turkish share `-%20` (it wrote `%-20`).
 - Symptom before: a table cell `-$40.00` was text, so `=SUM(A2:A3)` left it out in silence.
 
+## Which currency marks does a cell drop?
+- `ws_calc_number()` drops ₺ TL TRY $ USD € EUR £ GBP ¥ JPY before or after the figure: the marks `ws_calc_format()` writes before a figure ($ € £ ¥) all read back.
+- Until the yen fix a cell `¥1,500` (as a block with `unit=¥` shows it) was text, so `=SUM()` left it out and `=B2*2` was #VALUE!.
+
 ## What does an "=" line do with a mark it cannot read?
 - `ws_calc_inline()` collects `%?figure%?`; a lone `%` or a figure `ws_calc_number()` cannot read (`1.2.3`) makes the line `syntax` instead of being dropped (it used to drop `%`, so `1.000 * %20 =` gave 20.000).
 - Its `source` writes the figures the site's way (`1000 + 0,125` in Turkish), since the formula reader reads them so.
