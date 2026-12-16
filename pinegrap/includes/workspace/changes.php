@@ -52,6 +52,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // product kind below).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
 
+// The site settings fields a change may name (kind setting).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -586,7 +589,59 @@ function ws_change_types()
                 'body'  => array('long', defined('WS_NOTE_MAX') ? WS_NOTE_MAX : 60000, lang('Text'), 'body'),
             ),
         ),
+        // A field of the site's settings, from the named list of
+        // includes/fn/settings_fields.php (pg_settings_field_catalogue(),
+        // which tests/workspace_setting_change_test.php holds these lines
+        // to), applied by a person who may open Site Settings through the
+        // check its card's save uses. The settings row is one: its id is 1.
+        // One change holds the fields of one card. No application proposes
+        // one (ws_proposal_closed_change()), and no bulk change, scheduled
+        // action, flow or agent applies one.
+        'setting' => array(
+            'label'   => lang('Site Settings'),
+            'right'   => '',
+            'tag'     => '',
+            'table'   => 'config',
+            'actions' => array('update'),
+            'names'   => array(),
+            'fields'  => array(
+                'organization_name'       => array('text', 100, lang('Organization Name'), 'organization_name'),
+                'organization_address_1'  => array('text', 100, lang('Organization Address') . ' 1', 'organization_address_1'),
+                'organization_address_2'  => array('text', 100, lang('Organization Address') . ' 2', 'organization_address_2'),
+                'organization_city'       => array('text', 100, lang('Organization City'), 'organization_city'),
+                'organization_state'      => array('text', 100, lang('Organization State'), 'organization_state'),
+                'organization_zip_code'   => array('text', 10, lang('Organization Zip Code'), 'organization_zip_code'),
+                'organization_country'    => array('text', 100, lang('Organization Country'), 'organization_country'),
+                'date_format'             => array('enum', array('month_day', 'day_month'), lang('Date Format'), 'date_format'),
+                'time_format'             => array('enum', array('twelve_hours', 'twenty_four_hours'), lang('Time Format'), 'time_format'),
+                'title'                   => array('text', 255, lang('Web Browser Title'), 'title'),
+                'meta_description'        => array('text', 255, lang('Web Browser Description'), 'meta_description'),
+                'max_image_preview_large' => array('bool', 0, lang('Allow large image previews in search results'), 'max_image_preview_large'),
+                // Kept in config_text, read by ws_change_record().
+                'share_card'              => array('bool', 0, lang('Share card'), '__share_card'),
+                'strutured_data'          => array('bool', 0, lang('Describe pages to search engines with structured data'), 'strutured_data'),
+                'llms_txt'                => array('bool', 0, lang('Publish llms.txt'), 'llms_txt'),
+                'chat_widget_title'       => array('text', 100, lang('Bubble label'), 'chat_widget_title'),
+                'chat_welcome_message'    => array('long', 500, lang('Welcome message'), 'chat_welcome_message'),
+            ),
+        ),
     );
+
+    // The settings fields this site keeps (a column an upgrade has not made
+    // yet is no field), none where the module is not there.
+    if (function_exists('pg_settings_fields_offered')) {
+        $setting_fields = pg_settings_fields_offered();
+
+        foreach (array_keys($types['setting']['fields']) as $name) {
+            if (!isset($setting_fields[$name])) {
+                unset($types['setting']['fields'][$name]);
+            }
+        }
+    }
+
+    if (!function_exists('pg_settings_fields_offered') || empty($types['setting']['fields'])) {
+        unset($types['setting']);
+    }
 
     // A page's and a record's translations, one field a target language
     // (assist_translation.php); none on a site that translates nothing.
@@ -1891,6 +1946,11 @@ function ws_change_record($type, $id)
         return null;
     }
 
+    // The site's settings: the listed fields only, never the whole row.
+    if ($type === 'setting') {
+        return ws_change_setting_record((int) $id);
+    }
+
     $key = $types[$type]['key'] ?? 'id';
     $row = db_item("SELECT * FROM " . $types[$type]['table'] . " WHERE " . $key . " = '" . (int) $id . "' LIMIT 1");
 
@@ -2219,6 +2279,12 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return $channel && ws_can_post_channel($viewer, $channel);
     }
 
+    // The site's settings: whoever may open Site Settings (roles 0 to 2,
+    // pg_settings_reader()).
+    if ($type === 'setting') {
+        return ws_change_setting_allowed($viewer['role'] ?? 9);
+    }
+
     // A role is an administrator's to give.
     if ($type === 'user') {
         return ((int) $viewer['role'] === 0);
@@ -2318,6 +2384,10 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
 function ws_change_check($viewer, $type, $action, $record, $values)
 {
     switch ($type) {
+
+        // Fields of the named list, all of one card.
+        case 'setting':
+            return pg_settings_fields_refusal(array_keys((array) $values), pg_settings_fields_offered());
 
         // Each text altered is the record's, not a reviewed translation,
         // and passes the check an engine's answer passes.
@@ -2905,6 +2975,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         }
 
         $record_id = (int) ($change['id'] ?? 0);
+
+        // The site's settings are one row.
+        if ($type === 'setting') {
+            $record_id = 1;
+        }
 
         // A channel's summary is the channel the request came from.
         if (($type === 'channel') && ($record_id !== (int) $channel_id)) {
@@ -3760,6 +3835,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $label = '';
         }
 
+        // The site's settings: headed by the card, with the gear, a quiet line
+        // that the whole site changes, and applied each on its own.
+        $setting = ($type === 'setting') ? ws_change_setting_heading(array_map(function ($item) {
+            return (string) ($item['name'] ?? '');
+        }, $fields)) : '';
+
         $action_labels = array(
             'update' => '',
             'create' => lang('New record'),
@@ -3772,7 +3853,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $out[(int) $row[$by]][] = array(
             'id'           => (int) $row['id'],
             'type'         => $type,
-            'type_label'   => ($upkeep !== '') ? $upkeep : $types[$type]['label'],
+            'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : $types[$type]['label']),
+            'icon'         => ($setting !== '') ? 'bi-gear' : '',
+            'note'         => ($setting !== '') ? lang('Changes the whole site.') : '',
+            'alone'        => ($setting !== ''),
             'action'       => $action,
             'action_label' => $action_labels[$action] ?? '',
             'record_html'  => $record_html,
@@ -4245,6 +4329,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     $tag = ($types[$type]['tag'] !== '')
         ? '<#' . $types[$type]['tag'] . ':' . $record_id . '>'
         : '“' . ws_change_record_name($type, $values) . '” (' . $types[$type]['label'] . ')';
+
+    if ($type === 'setting') {
+        $tag = ws_change_setting_heading(array_keys($values));
+    }
     $lines = array();
 
     // A private kind is named by its tag alone, as the proposal card hides
@@ -4365,6 +4453,13 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
     $type = (string) $type;
     $action = (string) $action;
 
+    // The site's settings row is no record kind: recorded as the Site
+    // Settings screen records it (id 0), named by the card it was changed on.
+    if (($type === 'setting') && !empty($done['ok'])) {
+        return array('table' => 'config', 'action' => 'update', 'id' => 0,
+            'label' => lang(array('string' => '{var:1}, on Claude\'s proposal', 'vars' => ws_change_setting_heading(array_keys($values)))));
+    }
+
     if (empty($done['ok']) || !isset($tables[$type])) {
         return array();
     }
@@ -4475,7 +4570,12 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         $record_id = ($action === 'create') ? (int) ($done['id'] ?? 0) : $id;
 
         if ($target && ($record_id > 0)) {
-            if ($target['table'] !== 'offers') {
+            if (isset($target['label'])) {
+                // A line named by its target (the site's settings: the card),
+                // under the id the table is recorded with.
+                pg_audit_record($target['action'], $target['table'], (int) $target['id'], $before,
+                    function_exists('ws_ai_voice') ? ws_ai_voice($target['label']) : $target['label']);
+            } elseif ($target['table'] !== 'offers') {
                 pg_audit_record($target['action'], $target['table'], $record_id, $before);
             } elseif ($offers) {
                 $after = _pg_offer_audit_state($record_id);
@@ -6420,4 +6520,99 @@ function ws_change_write_note($viewer, $action, $record, $values)
     ws_change_log(lang('A note was added in the Workspace, on Claude\'s proposal.'));
 
     return array('ok' => true, 'error' => '', 'id' => (int) $saved['note_id']);
+}
+
+/**
+ * The site's settings as a record of kind setting: the fields of the named
+ * list this site keeps, each under its column (a config_text switch under
+ * __share_card), and id 1. Nothing else of the settings row is read.
+ *
+ * @param int $id
+ * @return array|null
+ */
+function ws_change_setting_record($id)
+{
+    if ((int) $id !== 1) {
+        return null;
+    }
+
+    $types = ws_change_types();
+
+    if (!isset($types['setting'])) {
+        return null;
+    }
+
+    $values = pg_settings_fields_read(array_keys($types['setting']['fields']));
+    $row = array('id' => 1);
+
+    foreach ($types['setting']['fields'] as $name => $field) {
+        $value = $values[$name] ?? '';
+        $row[$field[3]] = ($field[0] === 'bool') ? (((string) $value === '1') ? 1 : 0) : $value;
+    }
+
+    return $row;
+}
+
+/**
+ * May a person of this role change the site's settings: whoever may open
+ * Site Settings, roles 0 to 2 (pg_settings_reader()). Pure.
+ *
+ * @param int $role
+ * @return bool
+ */
+function ws_change_setting_allowed($role)
+{
+    return is_numeric($role) && ((int) $role >= 0) && ((int) $role <= 2);
+}
+
+/**
+ * The heading of a settings change: "Site Settings · <card>", the card of
+ * its first field as the screen names it. Pure but for lang().
+ *
+ * @param string[] $names the change's fields
+ * @return string
+ */
+function ws_change_setting_heading(array $names)
+{
+    $catalogue = pg_settings_field_catalogue();
+    $cards = pg_settings_field_cards();
+    $card = '';
+
+    foreach ($names as $name) {
+        if (isset($catalogue[$name])) {
+            $card = (string) ($cards[$catalogue[$name]['card']] ?? '');
+            break;
+        }
+    }
+
+    return ($card !== '') ? lang('Site Settings') . ' · ' . $card : lang('Site Settings');
+}
+
+/**
+ * Fields of the site's settings, written through the check their card's save
+ * uses (pg_settings_fields_write()), then the Site Log's line naming them.
+ *
+ * @return array ok, error, id
+ */
+function ws_change_write_setting($viewer, $action, $record, $values)
+{
+    $catalogue = pg_settings_field_catalogue();
+    $heading = ws_change_setting_heading(array_keys((array) $values));
+    $labels = array();
+
+    foreach (array_keys((array) $values) as $name) {
+        $labels[] = (string) ($catalogue[$name]['label'] ?? $name);
+    }
+
+    $line = lang(array('string' => '{var:1} ({var:2}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => array($heading, implode(', ', $labels))));
+    $line = function_exists('ws_ai_voice') ? ws_ai_voice($line) : $line;
+    $done = pg_settings_fields_write((array) $values, (int) ($viewer['id'] ?? 0));
+
+    if (!$done['ok']) {
+        return array('ok' => false, 'error' => $done['error'], 'id' => 0);
+    }
+
+    ws_change_log($line);
+
+    return array('ok' => true, 'error' => '', 'id' => 1);
 }

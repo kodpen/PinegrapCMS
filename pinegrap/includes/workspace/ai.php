@@ -3794,6 +3794,11 @@ function ws_ai_changes_guide($asker, $channel_id)
                 . ws_ai_variant_attributes_guide();
         }
 
+        // The site's settings: one card's fields a change.
+        if ($key === 'setting') {
+            $line .= '. id 1; one change holds the fields of one card of Site Settings (the organization_ fields; date_format and time_format; title, meta_description and max_image_preview_large; share_card; strutured_data; llms_txt; chat_widget_title and chat_welcome_message), and each is applied on its own';
+        }
+
         $lines[] = $line . '.';
     }
 

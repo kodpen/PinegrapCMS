@@ -27,14 +27,15 @@ define('WS_TIER_REVERSIBLE', 2);
 define('WS_TIER_IRREVERSIBLE', 3);
 
 /**
- * The kinds every change of which is irreversible: accounting records and
- * user accounts (an e-mail or a role changed reaches the person at once).
+ * The kinds every change of which is irreversible: accounting records, user
+ * accounts (an e-mail or a role changed reaches the person at once) and the
+ * site's settings (they change the whole site, and always ask).
  *
  * @return string[]
  */
 function ws_change_tier3_types()
 {
-    return array('erp_account', 'erp_quote', 'user');
+    return array('erp_account', 'erp_quote', 'user', 'setting');
 }
 
 /**

@@ -20692,7 +20692,7 @@
                 var head = el('div', 'ws-draft-head');
                 var icons = { create: 'bi-plus-square', 'delete': 'bi-trash3', add: 'bi-box-arrow-in-right', remove: 'bi-box-arrow-right', bulk: 'bi-collection', run: 'bi-play-circle', draft: 'bi-alarm' };
 
-                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : ((change.type === 'flow') ? 'bi-diagram-3' : (icons[change.action] || 'bi-pencil-square'))));
+                head.appendChild(icon(change.status === 'applied' ? 'bi-check2-circle' : ((change.type === 'flow') ? 'bi-diagram-3' : (change.icon || icons[change.action] || 'bi-pencil-square'))));
 
                 // A record that is not made yet, or is gone, is named by the
                 // proposal itself.
@@ -20805,6 +20805,12 @@
                     });
 
                     card.appendChild(list);
+                }
+
+                // A quiet line under the rows: a settings change says the
+                // whole site changes.
+                if (change.note) {
+                    card.appendChild(el('div', 'ws-draft-meta', change.note));
                 }
 
                 if (change.reason) {

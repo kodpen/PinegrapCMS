@@ -26,6 +26,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
 
+// The fields a Workspace proposal may change too: their values pass the
+// same rule here (pg_settings_field_value()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
+
 
 
     $sql_chat_settings = '';
@@ -37,7 +41,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
             "chat_enabled = '" . escape(post_value('chat_enabled') ? 1 : 0) . "',
              chat_site_enabled = '" . escape(post_value('chat_site_enabled') ? 1 : 0) . "',
              chat_operator_user_id = '" . escape((int) post_value('chat_operator_user_id')) . "',
-             chat_welcome_message = '" . escape(mb_substr((string) post_value('chat_welcome_message'), 0, 500)) . "',
+             chat_welcome_message = '" . escape(pg_settings_field_value('chat_welcome_message', post_value('chat_welcome_message'))) . "',
              chat_offline_email = '" . escape(post_value('chat_offline_email') ? 1 : 0) . "',
              chat_captcha = '" . escape(post_value('chat_captcha') ? 1 : 0) . "',";
 
@@ -97,7 +101,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
         // default.
         if (waf_table_has_column('config', 'chat_widget_title')) {
             $sql_chat_settings .=
-                "chat_widget_title = '" . escape(mb_substr(trim((string) post_value('chat_widget_title')), 0, 100)) . "',";
+                "chat_widget_title = '" . escape(pg_settings_field_value('chat_widget_title', post_value('chat_widget_title'))) . "',";
         }
 
         // Where an attachment is filed (2026.4.4). Zero means "not chosen" and
