@@ -9074,6 +9074,7 @@ function get_tables() {
 		'ws_flow_versions',
 		'ws_flow_runs',
 		'ws_flow_run_steps',
+		'ws_flow_variables',
 		'ws_flow_shares',
 		'ws_assist_jobs',
 		'ws_assist_items',

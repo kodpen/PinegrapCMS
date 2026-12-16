@@ -1169,6 +1169,8 @@
     "Flow template": "Akış şablonu",
     "Flow to start": "Başlatılacak akış",
     "Flow tools": "Akış araçları",
+    "Flow variable": "Akış değişkeni",
+    "Flow variables are not set up yet. Run the database upgrade first.": "Akış değişkenleri henüz kurulmadı. Önce veritabanı güncellemesini çalıştırın.",
     "Flow version": "Akış sürümü",
     "Flow view": "Akış görünümü",
     "Flow {var:1}": "Akış {var:1}",

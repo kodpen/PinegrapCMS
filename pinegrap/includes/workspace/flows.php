@@ -445,7 +445,7 @@ function ws_flow_node_id_valid($id)
  */
 function ws_flow_graph_empty()
 {
-    return array('v' => 1, 'nodes' => array(), 'edges' => array(), 'notes' => array(), 'frames' => array(), 'leave' => array());
+    return array('v' => 1, 'nodes' => array(), 'edges' => array(), 'notes' => array(), 'frames' => array(), 'leave' => array(), 'variables' => array());
 }
 
 /**
@@ -744,7 +744,7 @@ function ws_flow_tell_of($graph)
  * Nothing is refused here; ws_flow_graph_check() says what is wrong.
  *
  * @param array|string $graph
- * @return array v, nodes, edges, notes, frames, leave (ws_flow_leave_normalize()), layout 'down' when top to bottom
+ * @return array v, nodes, edges, notes, frames, leave (ws_flow_leave_normalize()), variables (ws_flow_variables_normalize()), layout 'down' when top to bottom
  */
 function ws_flow_graph_normalize($graph)
 {
@@ -855,6 +855,7 @@ function ws_flow_graph_normalize($graph)
     }
 
     $out['leave'] = ws_flow_leave_normalize($graph['leave'] ?? array());
+    $out['variables'] = ws_flow_variables_normalize($graph['variables'] ?? array());
 
     // Top to bottom (FX1) is the one other layout; left to right is kept as
     // no key, so a graph written before the choice existed reads the same.
@@ -1676,6 +1677,9 @@ function ws_flow_graph_check($graph)
     if (function_exists('ws_flow_loop_problems')) {
         $problems = array_merge($problems, ws_flow_loop_problems($graph, $nodes, $names));
     }
+
+    // The variables it declares, and the boxes reading one it does not.
+    $problems = array_merge($problems, ws_flow_variable_problems($graph['variables']), ws_flow_variable_reference_problems($nodes, $graph['variables'], $names));
 
     // The arrows that lead back and the boxes they run again.
     if (function_exists('ws_flow_return_problems')) {
@@ -2939,7 +2943,13 @@ function ws_flow_publish($viewer, $flow, $data = array())
 
     // The hidden scheduled action that starts it on its own, written from
     // the version now live (checked a moment ago by the publish check).
-    ws_flow_anchor_sync($viewer, $flow, ws_flow_graph_normalize($check['json']));
+    $live = ws_flow_graph_normalize($check['json']);
+
+    ws_flow_anchor_sync($viewer, $flow, $live);
+
+    // The variables the version declares: new ones at their start value,
+    // the value of one with the same name and kind kept.
+    ws_flow_variables_declare($flow_id, $live);
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was published as version {var:2}', 'vars' => array($flow['name'], $n))), (string) ($_SESSION['sessionusername'] ?? ''));
     ws_flow_announce_changed($flow_id, 'published', (int) $viewer['id']);
@@ -3139,6 +3149,7 @@ function ws_flow_graph_present($graph, $edit = false)
         'notes' => $graph['notes'],
         'frames' => $graph['frames'] ?? array(),
         'leave'  => $graph['leave'] ?? array(),
+        'variables' => $graph['variables'] ?? array(),
     ) + ((($graph['layout'] ?? '') === 'down') ? array('layout' => 'down') : array());
 }
 
