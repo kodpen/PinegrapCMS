@@ -866,9 +866,11 @@ function erp_stock_uncosted_count()
         return 0;
     }
 
+    // A product in the catalogue's Recycle Bin is left out: no purchase
+    // invoice can take it, so it can never be given the cost the note asks for.
     return (int) db_value("SELECT COUNT(*) FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
-        WHERE p.inventory = '1' AND c.product_id IS NULL");
+        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND c.product_id IS NULL");
 }
 
 /**
