@@ -4348,6 +4348,7 @@
     "Size in pixels": "Piksel boyutu",
     "Size of the current file": "Mevcut dosyanın boyutu",
     "Size the selected sketch box by 8 / 32 units": "Seçili taslak kutuyu 8 / 32 birim boyutlandır",
+    "Size {var:1}, used {var:2} times": "Boyut {var:1}, {var:2} kez kullanılmış",
     "Size {var}": "Ölçü {var}",
     "Size:": "Boyut:",
     "Sizer Link": "Ölçer Bağlantısı",

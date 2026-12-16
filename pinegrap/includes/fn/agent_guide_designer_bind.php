@@ -26,7 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_agent_guide_designer_tool_subtopics() {
 
-	return array('bind_list' => 'bind-list');
+	return array('bind_list' => 'bind-list', 'move_to_variables' => 'move-to-variables');
 
 }
 

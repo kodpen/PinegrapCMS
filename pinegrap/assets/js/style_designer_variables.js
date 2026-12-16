@@ -965,5 +965,38 @@ StyleDesigner.definePart('variables', function (K) {
         });
     }
 
-    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve };
+    // "Move values to variables" (the Assistant's move_to_variables): each
+    // row's value taken by a built-in variable (a colour's light value), or
+    // a new own colour or size made with it, in one change of the model,
+    // which gives a design without variables its stylesheet as a binding
+    // does. Answers the token each row now reads, '' for one that cannot be
+    // made (a 25th own variable, a value the model refuses).
+    function adopt(host, rows) {
+        return ready(host).then(function (res) {
+            if (!res) return rows.map(function () { return ''; });
+            var m = copyModel();
+            m.custom = m.custom || [];
+            var out = (rows || []).map(function (r) {
+                var row = S.list.rows.filter(function (vr) { return vr.key === r.variable; })[0];
+                if (!r.custom) {
+                    if (!row || !_sdVarsTypedOk(row, r.value)) return '';
+                    var was = m.values[r.variable];
+                    m.values[r.variable] = (row.kind === 'color') ? { light: r.value, dark: (was && was.dark) || r.value } : r.value;
+                    return tokenOf(r.variable, false);
+                }
+                if (m.custom.length >= 24 || (r.kind !== 'color' && r.kind !== 'size')) return '';
+                var key = r.variable, i = 2;
+                while (m.custom.some(function (x) { return x.key === key; })) key = r.variable + '-' + i++;
+                m.custom.push(r.kind === 'color' ? { key: key, name: r.name, kind: 'color', light: r.value, dark: r.value } : { key: key, name: r.name, kind: 'size', value: r.value });
+                return tokenOf(key, true);
+            });
+            H.setModel(m);
+            S.model = m;
+            if (shown()) draw();
+            change(m, shown());
+            return out;
+        });
+    }
+
+    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve, adopt: adopt };
 });

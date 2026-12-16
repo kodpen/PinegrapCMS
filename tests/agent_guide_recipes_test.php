@@ -52,7 +52,7 @@ function test_agent_guide_recipes_are_the_designer_subtopics()
 {
 	$subtopics = pg_agent_guide_subtopics(pg_agent_guide_registry(), 'designer');
 
-	pg_assert_same(array('designer/hero', 'designer/landing-page', 'designer/shop-page', 'designer/forms', 'designer/type-and-colour', 'designer/pictures', 'designer/bind-list'), array_keys($subtopics));
+	pg_assert_same(array('designer/hero', 'designer/landing-page', 'designer/shop-page', 'designer/forms', 'designer/type-and-colour', 'designer/pictures', 'designer/bind-list', 'designer/move-to-variables'), array_keys($subtopics));
 
 	foreach ($subtopics as $id => $subtopic) {
 		pg_assert_true(pg_agent_guide_id_valid($id), $id . ': a valid id');

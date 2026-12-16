@@ -38,6 +38,7 @@ function pg_design_ai_recipes()
         'type-and-colour' => lang('Type and colour'),
         'pictures'        => lang('Pictures that fit'),
         'bind-list'       => lang('A list bound to a collection'),
+        'move-to-variables' => lang('Values moved to variables'),
     );
     $out = array();
 

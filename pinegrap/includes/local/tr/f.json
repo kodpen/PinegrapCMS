@@ -1433,6 +1433,7 @@
     "Font style": "Yazı stili",
     "Font tools": "Yazı tipi araçları",
     "Font weight": "Yazı kalınlığı",
+    "Font {var:1}, used {var:2} times": "Yazı tipi {var:1}, {var:2} kez kullanılmış",
     "Fonts": "Yazı Tipleri",
     "Fonts replaced: {list}.": "Değiştirilen yazı tipleri: {list}.",
     "Food": "Yemek",
