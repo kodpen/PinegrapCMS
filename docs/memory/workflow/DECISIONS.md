@@ -1721,6 +1721,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/update-rollback-installer.md: Rolling back to a pre-update archive from the installer when the upgrade after an update failed and every panel screen goes to install/index.php (#12631)
 - platform/vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums
 - platform/vendor-api-release-keys-pq.md: The vendor's new release key pairs kp-2027a and kp-2027b (ECDSA P-384 + SLH-DSA-SHA2-192s), public halves and fingerprints, for plan release-signing-keys steps RK2 and RK5
+- platform/vendor-api-update-two-signatures.md: Updates verify two signatures (P-384, SLH-DSA-SHA2-192s) from one two-line file; without openssl_verify() the second alone, with a System Status warning
 - platform/video-frame-facts.md: A video's frame and facts (length, size, codecs) by the host's ffmpeg (#14731): ?w=&f=webp on an MP4 or WebM in Files, data/cache/img, 404 without ffmpeg
 - platform/video-frame-upload-warning.md: The codec warning after a File Manager upload of an MP4 or WebM (#14746): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal
 - platform/video-frame.md: What the host's ffmpeg adds to a video (#14731-#14746): its frame and length in Files, the pickers, the canvas and Workspace messages, a poster that follows the language, the codec warning at upload
@@ -2081,6 +2082,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/agent-page-libraries.md: The site's libraries a live page names (Chart.js #8830, the chart_guide preset DG5): the list, how a call names one, how live_page.php puts the site's own copy in, never an address
 - workspace/agent-page.md: Live pages an agent makes (#8815): what one is for and is not, the routes, the mark of a page without a column, versions (20 kept), 409, who may
 - workspace/agent-progress-note.md: An app agent's progress note on a request it holds: the progress route, its refusals and 30 s brake, kept in ai_state, shown with "since HH:MM", cleared on close (AF2 #9782)
+- workspace/agent-push-door-guide.md: GET /workspace/agent-door, the push door's guide an app agent reads with its own key (knock, receiver, listener, secret, the person's steps); the drawer's "Push door text for the agent" box
 - workspace/agent-questions.md: How an agent asks people: the agent question (a poll an application asks), who answers, how it settles, where it shows, the tool, in whose name an outcome is written
 - workspace/agent-report.md: An agent's report of model, plan usage, context, project and branch (POST /workspace/agent-report, #9322, #10810): what refuses it, the stored object, the card line and its age
 - workspace/agent-request-closed-by-site.md: When the site closes an app agent's request itself: unclaimed for a day (cancelled), claimed and silent for a day (failed)

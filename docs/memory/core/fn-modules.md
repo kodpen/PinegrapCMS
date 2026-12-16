@@ -624,7 +624,7 @@ description: Generated from the module field of the memory files: each includes/
 - `translate`: [[content-translation-fallback-engine]], [[content-translation-google-lasting-error]], [[content-translation-owner-save-jobs]], [[content-translation-record-save-jobs]], [[error-screen-language-and-status]], [[site-search-translated]], [[translate-engines-hunt]], [[translation-sign-in-redirects]], [[translation-source-save]], [[translations-screen-activity]], [[translations-screen-automation]], [[translations-screen-not-served]]
 - `tree_search`: [[tree-search]]
 - `unsplash`: [[unsplash-access-key]]
-- `update`: [[ca-store-choice]], [[migration-screen]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]], [[vendor-api-update-file-unavailable]]
+- `update`: [[ca-store-choice]], [[migration-screen]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]], [[vendor-api-update-file-unavailable]], [[vendor-api-update-two-signatures]]
 - `user_list`: [[user-list-folder-filters]], [[user-screens-names-and-dates]]
 - `user_list_edit`: [[list-table-quick-edit-users]]
 - `user_picker`: [[user-picker-search]]
