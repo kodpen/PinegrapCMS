@@ -95,6 +95,7 @@
 - erp-isbasi-poll-documents-screens.md: İşbaşı poll status mapping, fetch_document pitfalls and the e-Arşiv portal printer, taking a document back, the invoice card and list column, the edoc_changed event, 4.62 schema.
 - erp-isbasi-product-card.md: How İşbaşı keeps a product card per item code and reads the withholding from it, and why a withholding line's item code names its withholding (2026-11-17).
 - erp-isbasi-sales-return.md: The İşbaşı sales return endpoint and body found in the test environment (2026-11-17), why the driver still sends no return, and what Logo was asked.
+- erp-late-fee-hunt.md: Bug hunt of the ERP late payment fee (includes/erp/late_fee.php, the Late payment fee card): the typed percent fixed, what read clean
 - erp-late-fee.md: ERP late payment fee (10.61): the rate setting, the pure day-by-day calculation, what lowers what is owed, draft-only writing, late_fee_through so no day is charged twice, the API.
 - erp-line-quantity-places.md: Line quantities are priced at the four places they are stored with: erp_quantity_round(), erp_decimal_units() (float units, 32-bit safe), the editor's quantityRound(), the e-invoice inbox fold.
 - erp-line-total-and-rate-rounding.md: Line totals and rates round half away from zero on the exact product of the written decimals (erp_multiply_units(), #1243): every PHP version and width, the editor, the checkout (#1329).

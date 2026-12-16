@@ -26,6 +26,7 @@
 - assistant-recipes.md: The recipes (SA12, #15257): six sub-topics of the guide's designer topic, read over guide_read and by the Assistant's read_recipe; the start's link lists them
 - assistant-tab-hunt.md: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab: the quiet row above the oldest line of the talk, ai_earlier reads the 20 lines before it with their cards, the row stays while more are left [decision: decisions-made-product-215.md]
+- assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Take back
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
 - bg-layers-corner-gradient.md: Background layers: a linear gradient toward a corner (to top right) is read with its nearest angle but written back as the corner until the angle is typed
@@ -464,6 +465,7 @@
 - designer-activity-audit-trail.md: The designer's events that leave no page version go to the audit trail (audit_log), no new table or column: the record types and the writers AC5 added [decision: here]
 - designer-activity-drawing-choosers.md: Drawing of the designer's History "Activity" tab, boards A3 to A5: the three choosers person, page and kind, the row that opens Compare on two versions, more rows, an empty design, narrow [decision: here]
 - designer-activity-drawing.md: Drawing of the designer's History "Activity" tab, boards A1 and A2: the two tabs "This page" and "Activity", a day's rows, the count of changes on a version's row, the marks [decision: here]
+- designer-activity-page-search.md: History's Activity tab, the Page chooser's search: Turkish i letters folded, so a page named with a capital İ is found
 - designer-activity-reader.md: The reader behind the designer's History "Activity" tab (AC2, #11599): which rows become events, their sentences, the cursor and pages of fifty, who sees which event, the panel action
 - designer-activity-tab.md: History's Activity tab as built (AC3, #11715): the two tabs, the part activity, the rows and their count, the three choosers, the row that opens Compare
 - designer-activity-writers.md: Every writer that changes a visual design and the row the History "Activity" tab reads from it, what stays on the Site Log only, what still leaves none [decision: here]
