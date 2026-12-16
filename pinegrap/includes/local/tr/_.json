@@ -1599,6 +1599,7 @@
     "{var:1} is in a meeting.": "{var:1} toplantıda.",
     "{var:1} is in a meeting; an answer is expected after {var:2}.": "{var:1} toplantıda; yanıt {var:2} sonrasında bekleniyor.",
     "{var:1} is in quiet hours; an answer is expected after {var:2}.": "{var:1} sessiz saatlerinde; yanıt {var:2} sonrasında bekleniyor.",
+    "{var:1} is in the Recycle Bin, so it is not counted.": "{var:1} Geri Dönüşüm Kutusu'nda, bu yüzden sayılmaz.",
     "{var:1} is in the Recycle Bin, so it was not listed.": "{var:1} Geri Dönüşüm Kutusu'nda olduğu için ilana çıkmadı.",
     "{var:1} is in the Recycle Bin. Restore it first.": "{var:1} Geri Dönüşüm Kutusunda. Önce geri yükleyin.",
     "{var:1} is in this flow already.": "{var:1} bu akışta zaten var.",

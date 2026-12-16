@@ -5,7 +5,8 @@ description: ERP stock count (4.100): scanning and corrections, applying it to p
 
 ## How is a count taken? (`includes/erp/stock_counts.php`, 2026.4.4 step 4.100)
 - A document of its own (`erp_stock_counts`, `erp_stock_count_items`; screens `erp_stock_counts.php`, `erp_stock_count.php`): each barcode or stock code read adds one, or the typed quantity, to that product's count (`erp_stock_count_scan()` → `erp_product_by_barcode()` → `erp_stock_count_add()`).
-- Only stock-tracked products, in whole pieces. Counts are corrected by hand (`erp_stock_count_save()`; an empty box takes the product off). Statuses: open (counting), applied, cancelled; only an open count changes.
+- Only stock-tracked products that are not bundles and not in the catalogue's Recycle Bin, in whole pieces: `erp_stock_count_product_refusal()` names the product and why, for the scan and the API.
+- Before (ERP bug hunt, 2026-12-16) a binned product's barcode put it on the count and the apply set its stock, while every other ERP product door leaves the bin out. Pinned by `tests/erp_stock_count_binned_test.php`. Counts are corrected by hand (`erp_stock_count_save()`; an empty box takes the product off). Statuses: open (counting), applied, cancelled; only an open count changes.
 
 ## What does applying do?
 - `erp_stock_count_apply()` sets `products.inventory_quantity` and `out_of_stock` for every product on the count, in one transaction, to `erp_stock_count_target()`: counted + (stock now - `scan_stock`), at least 0 (`erp-stock-count-scan-stock.md`). `system_before` is the stock just before the apply. Products not counted are left.
@@ -20,5 +21,5 @@ description: ERP stock count (4.100): scanning and corrections, applying it to p
 - Before, the box was cast with `(int)`: `1.200` with "Set the count to this quantity" set the count to 1, `abc` set it to 0 and `2,5` added 2. Pinned by `tests/erp_stock_count_quantity_test.php` (#3643).
 
 ## How does the API answer a refused item?
-- `POST /erp/stock-counts/{id}/items` refuses a bundle in its checks before writing (422 on `product_id`/`code`, as the screen's sentence). An add the count refuses (the reads' sum past the limit) is a 422 on `items[n].quantity`; 409 `stock_count_not_open` stays for a count closed meanwhile. Before, both were 409 `stock_count_not_open`. Pinned by `tests/erp_stock_count_apply_test.php`.
+- `POST /erp/stock-counts/{id}/items` refuses an untracked product, a bundle or a binned one in its checks before writing (422 on `product_id`/`code`, as the screen's sentence). An add the count refuses (the reads' sum past the limit) is a 422 on `items[n].quantity`; 409 `stock_count_not_open` stays for a count closed meanwhile. Before, both were 409 `stock_count_not_open`. Pinned by `tests/erp_stock_count_apply_test.php`.
 - The apply's dry run counts as changes only lines whose product tracks stock.
