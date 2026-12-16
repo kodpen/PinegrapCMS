@@ -149,6 +149,11 @@ function test_product_bins_import_columns()
 		pg_bin_import_columns(array('name', 'shelf', ' SHELF: shop '), $locations, 7), 'with locations: shelf is the default, shelf:<name> without case');
 	pg_assert_same(array('positions' => array(1 => 7), 'unknown' => array('shelf', 'shelf:Nowhere')),
 		pg_bin_import_columns(array('name', 'shelf:Warehouse', 'shelf', 'shelf:Nowhere'), $locations, 7), 'a second column for a location and an unknown name');
+	pg_assert_same(array('positions' => array(1 => 5, 2 => 6), 'unknown' => array()),
+		pg_bin_import_columns(array('name', 'shelf:İZMİR DEPO', 'shelf:ISPARTA'), array(
+			array('id' => 5, 'name' => 'İzmir Depo', 'enabled' => 1, 'is_default' => 1),
+			array('id' => 6, 'name' => 'Isparta', 'enabled' => 1, 'is_default' => 0),
+		), 5), 'a location name in Turkish capitals is its location');
 	pg_assert_true(pg_bin_is_column_heading(' Shelf '), 'shelf');
 	pg_assert_true(pg_bin_is_column_heading('shelf:Shop'), 'shelf:<name>');
 	pg_assert_false(pg_bin_is_column_heading('shelves'), 'another heading');
