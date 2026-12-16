@@ -561,7 +561,7 @@ function pg_sms_order_texted($order)
 function pg_sms_message_order($order_id)
 {
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, total, type
+        "SELECT order_number, billing_first_name, billing_phone_number, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 
@@ -571,12 +571,53 @@ function pg_sms_message_order($order_id)
 
     return array(
         'phone'  => (string) $order['billing_phone_number'],
-        'fields' => array(
-            'order_number' => (string) $order['order_number'],
-            'name'         => (string) $order['billing_first_name'],
-            'total'        => pg_money_text((int) $order['total'] / 100, BASE_CURRENCY_SYMBOL),
-        ),
+        'fields' => pg_sms_order_fields($order, pg_order_money_parts(
+            pg_order_amount_currency($order, BASE_CURRENCY_CODE),
+            BASE_CURRENCY_CODE,
+            BASE_CURRENCY_SYMBOL,
+            pg_sms_order_symbols($order))),
     );
+}
+
+/**
+ * The template fields an order fills in (pure). A market's order keeps its
+ * total in the currency it was charged in, so the total is written with
+ * that currency's symbol and suffix (pg_order_money_parts()), never with
+ * the base symbol.
+ *
+ * @param array $order  order_number, billing_first_name, total
+ * @param array $money  symbol, suffix from pg_order_money_parts()
+ * @return array order_number, name, total
+ */
+function pg_sms_order_fields($order, $money)
+{
+    return array(
+        'order_number' => (string) $order['order_number'],
+        'name'         => (string) $order['billing_first_name'],
+        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix']),
+    );
+}
+
+/**
+ * The store's currency symbols by code, read only for an order kept in
+ * another currency than the base.
+ *
+ * @param array $order charged_currency
+ * @return array code => symbol
+ */
+function pg_sms_order_symbols($order)
+{
+    $symbols = array();
+
+    if (pg_order_amount_currency($order, BASE_CURRENCY_CODE) === pg_order_currency_code(BASE_CURRENCY_CODE)) {
+        return $symbols;
+    }
+
+    foreach ((array) db_items("SELECT code, symbol FROM currencies") as $row) {
+        $symbols[pg_order_currency_code($row['code'])] = (string) $row['symbol'];
+    }
+
+    return $symbols;
 }
 
 /**

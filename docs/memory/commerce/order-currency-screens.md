@@ -15,6 +15,7 @@ module: order_currency
 - The express order widget's "Amount charged" row (`has_foreign_currency`) and `_eo_currency_disclaimer()` (also the order preview widget's note) ask it too since #12844.
 - An order in base keeps the visitor's display currency, as before; one with `market_id` in the base currency prints as it is (rate 1, base symbol), never rounded again by the market (`market-cart.md`).
 - The order view widget, order_invoice_print.php and the account order history call `pg_order_money()` for such an order.
+- The order SMS (Order received, Order shipped, Order delivered) fills `^^total^^` through `pg_sms_order_fields()` with `pg_order_money_parts()`; before, a EUR order's text named its total with the base symbol.
 - The cancellation e-mail (`_send_order_cancellation_email()`) names the total with `pg_order_money()`; `process_order_cancellation()` reads `charged_currency` for it. Before PR #12964 a EUR order's cancellation said ₺353,94 for €353,94.
 
 ## What stays in base?

@@ -138,6 +138,28 @@ function test_sms_messages_marketplace_order_is_not_texted()
 }
 
 
+// A market's order keeps its total in the currency it was charged in: the
+// text names it in that currency, not with the base symbol (a EUR order of
+// 50.00 read "50,00" with the lira sign on a lira store).
+function test_sms_messages_order_total_in_the_order_currency()
+{
+	$order = array('order_number' => '1001', 'billing_first_name' => 'Ann', 'total' => 5000, 'charged_currency' => 'EUR');
+
+	$eur = pg_sms_order_fields($order, pg_order_money_parts('EUR', 'TRY', '&#8378;', array('EUR' => '€')));
+	pg_assert_same(pg_money_text(50, '€'), $eur['total'], 'the EUR symbol');
+	pg_assert_same(array('order_number' => '1001', 'name' => 'Ann'), array_slice($eur, 0, 2, true));
+
+	$code = pg_sms_order_fields($order, pg_order_money_parts('EUR', 'TRY', '&#8378;', array()));
+	pg_assert_same(pg_money_text(50, '', ' EUR'), $code['total'], 'no symbol listed: the code after the figure');
+
+	$base = pg_sms_order_fields(array('charged_currency' => '') + $order, pg_order_money_parts('', 'TRY', '&#8378;', array()));
+	pg_assert_same(pg_money_text(50, '&#8378;'), $base['total'], 'an order in the base currency');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_messages.php');
+	pg_assert_contains('(pg_order_charged_ready() ? ", charged_currency" : "")', $source, 'the order row carries its currency');
+	pg_assert_false(strpos($source, "/ 100, BASE_CURRENCY_SYMBOL)") !== false, 'no order total is named with the base symbol');
+}
+
 // A code's message must carry the code; the built-in one stays allowed.
 function test_sms_messages_code_event_needs_code()
 {
