@@ -215,11 +215,22 @@ function test_setting_write_does_what_the_save_does_after()
 {
 	$write = workspace_setting_change_test_source('pg_settings_fields_write', 'includes/fn/settings_fields.php');
 
-	foreach (array("pg_audit_record('update', 'config', 0", 'pg_system_status_forget()', 'pg_page_cache_mark_dirty()', 'pg_config_text_save(', 'last_modified_user_id', 'pg_settings_field_value(') as $part) {
+	pg_assert_true(pg_page_cache_ws_change_dirties('setting', array('ok' => true, 'id' => 1)), 'every stored page is made old');
+
+	foreach (array('pg_system_status_forget()', 'pg_config_text_save(', 'last_modified_user_id', 'pg_settings_field_value(') as $part) {
 		pg_assert_contains($part, $write, 'the write: ' . $part);
 	}
 
 	$writer = workspace_setting_change_test_source('ws_change_write_setting', 'includes/workspace/changes.php');
+
+	// The audit trail's line on config, id 0 as the screen writes it, named
+	// by the card and the proposal (ws_change_write() records it).
+	$target = ws_change_audit_target('setting', 'update', array('ok' => true), array('title' => 'x'));
+
+	pg_assert_same('config', $target['table']);
+	pg_assert_same(0, $target['id']);
+	pg_assert_contains(lang('Search engines'), $target['label']);
+	pg_assert_contains("isset(\$target['label'])", workspace_setting_change_test_source('ws_change_write', 'includes/workspace/changes.php'));
 
 	pg_assert_contains('pg_settings_fields_write(', $writer);
 	pg_assert_contains('ws_change_log(', $writer, 'the Site Log\'s line');

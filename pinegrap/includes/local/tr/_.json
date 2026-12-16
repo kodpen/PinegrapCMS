@@ -2900,6 +2900,7 @@
     "{var:1}, founder": "{var:1}, kurucu",
     "{var:1}, founder of the boutique": "{var:1}, butiğin kurucusu",
     "{var:1}, in {var:2}": "{var:1}, {var:2} kanalında",
+    "{var:1}, on Claude's proposal": "{var:1}, Claude'un önerisiyle",
     "{var:1}, only the new records": "{var:1}, yalnız yeni kayıtlar",
     "{var:1}, opted in {var:2}": "{var:1}, izinli {var:2}",
     "{var:1}, returning": "{var:1}, geri dönen",

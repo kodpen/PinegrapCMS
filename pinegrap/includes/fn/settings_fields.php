@@ -33,8 +33,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * lang().
  *
  * Text limits are the screen's own (an input's maxlength, or what the save
- * cuts at) or, where the screen sets none, a width a TEXT column holds many
- * times over.
+ * cuts at) or, where the screen sets none, the narrowest column a site has
+ * (a TEXT column on an upgraded site, VARCHAR in the setup SQL).
  *
  * @return array field => entry
  */
@@ -45,12 +45,12 @@ function pg_settings_field_catalogue()
     };
 
     return array(
-        'organization_name'      => $organization('organization_name', lang('Organization Name'), 255),
-        'organization_address_1' => $organization('organization_address_1', lang('Organization Address') . ' 1', 255),
-        'organization_address_2' => $organization('organization_address_2', lang('Organization Address') . ' 2', 255),
+        'organization_name'      => $organization('organization_name', lang('Organization Name'), 100),
+        'organization_address_1' => $organization('organization_address_1', lang('Organization Address') . ' 1', 100),
+        'organization_address_2' => $organization('organization_address_2', lang('Organization Address') . ' 2', 100),
         'organization_city'      => $organization('organization_city', lang('Organization City'), 100),
         'organization_state'     => $organization('organization_state', lang('Organization State'), 100),
-        'organization_zip_code'  => $organization('organization_zip_code', lang('Organization Zip Code'), 20),
+        'organization_zip_code'  => $organization('organization_zip_code', lang('Organization Zip Code'), 10),
         'organization_country'   => $organization('organization_country', lang('Organization Country'), 100),
         'date_format' => array('pane' => 'general', 'card' => 'pgset-datetime', 'store' => 'config', 'key' => 'date_format', 'kind' => 'enum',
             'limit' => array('month_day', 'day_month'), 'label' => lang('Date Format')),
@@ -242,17 +242,16 @@ function pg_settings_fields_refusal(array $names, array $fields)
 /**
  * Writes fields of one card as its save does: the config columns in one
  * UPDATE that stamps who changed the row and when, a config_text switch with
- * pg_config_text_save(); then what the screen does after a save: the audit
- * trail's line for the config row, the System Status tiles forgotten and
- * every stored page made old (the screen's POST does that as it ends). The
- * Site Log's line is the caller's, in the caller's words.
+ * pg_config_text_save(); then the System Status tiles forgotten, as the
+ * screen does after a save. The Site Log's line, the audit trail's line on
+ * the config row and the stored pages made old are the caller's
+ * (ws_change_write(), pg_page_cache_ws_change_dirties()).
  *
- * @param array  $values field => value; each passes pg_settings_field_value()
- * @param int    $user_id who applies it
- * @param string $label  the audit line's label
+ * @param array $values  field => value; each passes pg_settings_field_value()
+ * @param int   $user_id who applies it
  * @return array ok, error
  */
-function pg_settings_fields_write(array $values, $user_id, $label)
+function pg_settings_fields_write(array $values, $user_id)
 {
     $fields = pg_settings_fields_offered();
     $refusal = pg_settings_fields_refusal(array_keys($values), $fields);
@@ -274,8 +273,6 @@ function pg_settings_fields_write(array $values, $user_id, $label)
         }
     }
 
-    $before = function_exists('pg_audit_fetch') ? pg_audit_fetch('config') : array();
-
     if ($sets) {
         $sets[] = "last_modified_user_id = '" . (int) $user_id . "'";
         $sets[] = 'last_modified_timestamp = UNIX_TIMESTAMP()';
@@ -291,16 +288,8 @@ function pg_settings_fields_write(array $values, $user_id, $label)
         }
     }
 
-    if (function_exists('pg_audit_record') && $before) {
-        pg_audit_record('update', 'config', 0, $before, mb_substr((string) $label, 0, 250));
-    }
-
     if (function_exists('pg_system_status_forget')) {
         pg_system_status_forget();
-    }
-
-    if (function_exists('pg_page_cache_mark_dirty')) {
-        pg_page_cache_mark_dirty();
     }
 
     return array('ok' => true, 'error' => '');

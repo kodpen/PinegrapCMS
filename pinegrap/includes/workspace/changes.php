@@ -580,12 +580,12 @@ function ws_change_types()
             'actions' => array('update'),
             'names'   => array(),
             'fields'  => array(
-                'organization_name'       => array('text', 255, lang('Organization Name'), 'organization_name'),
-                'organization_address_1'  => array('text', 255, lang('Organization Address') . ' 1', 'organization_address_1'),
-                'organization_address_2'  => array('text', 255, lang('Organization Address') . ' 2', 'organization_address_2'),
+                'organization_name'       => array('text', 100, lang('Organization Name'), 'organization_name'),
+                'organization_address_1'  => array('text', 100, lang('Organization Address') . ' 1', 'organization_address_1'),
+                'organization_address_2'  => array('text', 100, lang('Organization Address') . ' 2', 'organization_address_2'),
                 'organization_city'       => array('text', 100, lang('Organization City'), 'organization_city'),
                 'organization_state'      => array('text', 100, lang('Organization State'), 'organization_state'),
-                'organization_zip_code'   => array('text', 20, lang('Organization Zip Code'), 'organization_zip_code'),
+                'organization_zip_code'   => array('text', 10, lang('Organization Zip Code'), 'organization_zip_code'),
                 'organization_country'    => array('text', 100, lang('Organization Country'), 'organization_country'),
                 'date_format'             => array('enum', array('month_day', 'day_month'), lang('Date Format'), 'date_format'),
                 'time_format'             => array('enum', array('twelve_hours', 'twenty_four_hours'), lang('Time Format'), 'time_format'),
@@ -4357,6 +4357,13 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
     $type = (string) $type;
     $action = (string) $action;
 
+    // The site's settings row is no record kind: recorded as the Site
+    // Settings screen records it (id 0), named by the card it was changed on.
+    if (($type === 'setting') && !empty($done['ok'])) {
+        return array('table' => 'config', 'action' => 'update', 'id' => 0,
+            'label' => lang(array('string' => '{var:1}, on Claude\'s proposal', 'vars' => ws_change_setting_heading(array_keys($values)))));
+    }
+
     if (empty($done['ok']) || !isset($tables[$type])) {
         return array();
     }
@@ -4467,7 +4474,12 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         $record_id = ($action === 'create') ? (int) ($done['id'] ?? 0) : $id;
 
         if ($target && ($record_id > 0)) {
-            if ($target['table'] !== 'offers') {
+            if (isset($target['label'])) {
+                // A line named by its target (the site's settings: the card),
+                // under the id the table is recorded with.
+                pg_audit_record($target['action'], $target['table'], (int) $target['id'], $before,
+                    function_exists('ws_ai_voice') ? ws_ai_voice($target['label']) : $target['label']);
+            } elseif ($target['table'] !== 'offers') {
                 pg_audit_record($target['action'], $target['table'], $record_id, $before);
             } elseif ($offers) {
                 $after = _pg_offer_audit_state($record_id);
@@ -6484,7 +6496,7 @@ function ws_change_write_setting($viewer, $action, $record, $values)
 
     $line = lang(array('string' => '{var:1} ({var:2}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => array($heading, implode(', ', $labels))));
     $line = function_exists('ws_ai_voice') ? ws_ai_voice($line) : $line;
-    $done = pg_settings_fields_write((array) $values, (int) ($viewer['id'] ?? 0), $line);
+    $done = pg_settings_fields_write((array) $values, (int) ($viewer['id'] ?? 0));
 
     if (!$done['ok']) {
         return array('ok' => false, 'error' => $done['error'], 'id' => 0);
