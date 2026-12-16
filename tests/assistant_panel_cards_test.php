@@ -135,6 +135,61 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	pg_assert_contains('ws_talk_find($viewer, $key)', pg_test_function_source('pg_assistant_talk_decide'), 'the person\'s own talk, behind its gate');
 }
 
+function test_assistant_cards_bulk_row()
+{
+	$waiting = ws_talk_change_card(pg_test_talk_change(), '');
+	$no_right = ws_talk_change_card(pg_test_talk_change(array('can_apply' => false, 'no_right' => true)), '');
+	$elsewhere = ws_talk_change_card(pg_test_talk_change(array('action' => 'bulk')), '');
+	$applied = ws_talk_change_card(pg_test_talk_change(array('status' => 'applied', 'decided' => '11:33', 'can_apply' => false, 'can_dismiss' => false)), '');
+
+	pg_assert_same(null, ws_talk_bulk(array()), 'no card: no row');
+	pg_assert_same(null, ws_talk_bulk(array($waiting)), 'one card waits: no row');
+	pg_assert_same(array('apply' => 2, 'dismiss' => 2), ws_talk_bulk(array($waiting, $waiting)), 'two wait: the row, both counted');
+	pg_assert_same(null, ws_talk_bulk(array($waiting, $elsewhere, $elsewhere)), 'a card decided in the Workspace is not counted');
+	pg_assert_same(null, ws_talk_bulk(array($waiting, $applied, $applied)), 'a decided card is not counted');
+	pg_assert_same(array('apply' => 2, 'dismiss' => 3), ws_talk_bulk(array($waiting, $waiting, $no_right, $elsewhere, $applied)), 'Apply all counts only what may be applied');
+
+	pg_assert_same('9 applied.', ws_talk_bulk_sentence('apply', 9, 0));
+	pg_assert_same('7 applied, 2 could not be applied.', ws_talk_bulk_sentence('apply', 7, 2));
+	pg_assert_same('3 dismissed.', ws_talk_bulk_sentence('dismiss', 3, 0));
+	pg_assert_same('2 dismissed, 1 could not be dismissed.', ws_talk_bulk_sentence('dismiss', 2, 1));
+}
+
+function test_assistant_cards_decided_together()
+{
+	$all = pg_test_function_source('ws_talk_decide_all');
+
+	// Only an answer of the person's own talk, only Apply or Dismiss, and
+	// each change through the Workspace card's own action: no second road.
+	pg_assert_contains("(\$channel <= 0) || (\$channel !== (int) \$talk['id'])", $all, 'an answer of another channel is refused');
+	pg_assert_contains("array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss')", $all, 'no Undo all');
+	pg_assert_contains('ws_handle_action($actions[$decision], array(\'change_id\' => (int) $card[\'id\']))', $all);
+	pg_assert_contains("((string) \$card['status'] !== 'pending') || empty(\$card[\$key])", $all, 'only a card still waiting with that button');
+	pg_assert_false(strpos($all, 'UPDATE ') !== false, 'nothing written here');
+	pg_assert_false(strpos($all, 'break;') !== false || strpos($all, 'return array(\'ok\' => false', strpos($all, 'foreach')) !== false, 'a failure does not stop the rest');
+	pg_assert_contains("'trouble'", $all, 'what failed keeps its sentence on its card');
+
+	$panel = pg_test_function_source('pg_assistant_talk_decide');
+	pg_assert_contains('ws_talk_decide_all($viewer, $talk, (int) ($request[\'message_id\'] ?? 0), $decision)', $panel, 'one request for the answer');
+	pg_assert_contains("'bulk' => \$done['bulk']", $panel, 'a single decision keeps the row up');
+	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
+
+	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
+	pg_assert_contains('askApply(words, bulk.apply)', $cards, 'Apply all asks first');
+	pg_assert_contains('run("dismiss");', $cards, 'Dismiss all does not');
+	pg_assert_contains('busy(true);', $cards, 'every button is off while it runs');
+	pg_assert_contains('message_id: messageId, all: 1', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
+}
+
+function test_assistant_cards_decision_line_left_out()
+{
+	pg_assert_true(ws_talk_line_left_out(array('kind' => 'decision', 'parent_id' => 12)), 'a card decision\'s line is not drawn');
+	pg_assert_false(ws_talk_line_left_out(array('kind' => 'decision', 'parent_id' => 0)), 'a decision under no answer is');
+	pg_assert_false(ws_talk_line_left_out(array('kind' => 'message', 'parent_id' => 12)), 'an answer to a line is');
+	pg_assert_false(ws_talk_line_left_out(array('kind' => 'system', 'parent_id' => 0)), 'a refusal is');
+	pg_assert_contains('ws_talk_line_left_out($payload)', pg_test_function_source('ws_talk_view_lines'), 'left out of every read of the talk');
+}
+
 function test_assistant_cards_link_buttons()
 {
 	$screens = ws_talk_report_screens();

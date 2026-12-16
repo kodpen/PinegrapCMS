@@ -315,6 +315,11 @@ function pg_assistant_panel_words()
         'compare'       => lang('Compare'),
         'dismiss'       => lang('Dismiss'),
         'undo'          => lang('Undo'),
+        // "Apply all (9)" under an answer's cards and its question.
+        'apply_all'     => lang(array('string' => 'Apply all ({var:1})', 'vars' => '{n}')),
+        'apply_ask'     => lang(array('string' => 'Apply {var:1} changes?', 'vars' => '{n}')),
+        'dismiss_all'   => lang('Dismiss all'),
+        'cancel'        => lang('Cancel'),
         'more_one'      => lang('1 more'),
         'more'          => lang(array('string' => '{var:1} more', 'vars' => '{n}')),
         'compare_title' => lang('Before and after'),
@@ -778,11 +783,14 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 /**
  * assistant_talk_decide: Apply, Dismiss or Undo on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
- * Workspace card's own actions (ws_talk_decide()).
+ * Workspace card's own actions (ws_talk_decide()). With message_id and
+ * all, "Apply all" or "Dismiss all" of that answer's waiting cards in the
+ * one request (ws_talk_decide_all()).
  *
  * @param array $user    validate_user()
- * @param array $request assistant, change_id, decision (apply, dismiss, undo)
- * @return array a respond() answer: card
+ * @param array $request assistant, change_id, decision (apply, dismiss,
+ *                       undo); or message_id, all, decision (apply, dismiss)
+ * @return array a respond() answer: card and bulk, or cards, bulk and sentence
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -794,10 +802,20 @@ function pg_assistant_talk_decide($user, $request)
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
 
-    $done = ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), is_string($request['decision'] ?? null) ? $request['decision'] : '');
+    $decision = is_string($request['decision'] ?? null) ? $request['decision'] : '';
+
+    if (!empty($request['all'])) {
+        $done = ws_talk_decide_all($viewer, $talk, (int) ($request['message_id'] ?? 0), $decision);
+
+        return $done['ok']
+            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']))
+            : array('status' => 'error', 'message' => $done['error']);
+    }
+
+    $done = ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), $decision);
 
     return $done['ok']
-        ? array('status' => 'success', 'data' => array('card' => $done['card']))
+        ? array('status' => 'success', 'data' => array('card' => $done['card'], 'bulk' => $done['bulk']))
         : array('status' => 'error', 'message' => $done['error']);
 }
 

@@ -31,4 +31,4 @@ module: assistant_panel
 ## Tests?
 - `tests/assistant_panel_cards_test.php`.
 
-Related: docs/memory/ui/assistant-panel.md, docs/memory/ui/assistant-panel-talk.md
+Related: docs/memory/ui/assistant-panel.md, docs/memory/ui/assistant-panel-talk.md, docs/memory/ui/assistant-panel-cards-all.md

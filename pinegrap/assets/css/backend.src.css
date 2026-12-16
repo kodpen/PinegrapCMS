@@ -6371,6 +6371,14 @@ body.toolbar {
 .pg-assistant-card-dismiss {
   margin-left: auto;
 }
+/* "Apply all (9)" and "Dismiss all" under an answer's last card, and the
+   sentence after them. */
+.pg-assistant-bulk[hidden] {
+  display: none;
+}
+.pg-assistant-cards > p {
+  margin: 8px 0 0;
+}
 .pg-assistant-card-done {
   display: flex;
   flex-wrap: wrap;
