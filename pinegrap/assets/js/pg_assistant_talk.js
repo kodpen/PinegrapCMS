@@ -280,9 +280,9 @@
             }
 
             // Under an answer: its work list, its proposals' cards, its
-            // link buttons.
+            // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn}));
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again}));
             }
 
             return node;
@@ -363,6 +363,14 @@
                     reject("");
                 });
             });
+        }
+
+        // "Draw again" under a picture: its words in the writing box, for
+        // the person to change or send.
+        function again(text) {
+            field.value = text;
+            field.dispatchEvent(new Event("input"));
+            field.focus();
         }
 
         // "Go on" under an answer: a line that carries on its job.

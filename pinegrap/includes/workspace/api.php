@@ -321,6 +321,7 @@ function ws_openapi_objects()
         'WorkspaceCustomerHistory' => 'ws_api_customer_history_schema',
         'WorkspaceCustomerHistoryEntry' => 'ws_api_customer_history_entry_schema',
         'WorkspaceChangeType'     => 'ws_api_claude_change_type_schema',
+        'WorkspaceClaudePicture'  => 'ws_api_claude_picture_schema',
         'WorkspaceRecord'         => 'ws_api_claude_record_schema',
         'WorkspaceRecordLine'     => 'ws_api_claude_record_line_schema',
         'WorkspaceChannelMember'  => 'ws_api_channel_member_schema',

@@ -6371,6 +6371,28 @@ body.toolbar {
 .pg-assistant-card-dismiss {
   margin-left: auto;
 }
+/* A picture an assistant drew in the talk: the picture on the sunken
+   surface, its name and size, then its foot. */
+.pg-assistant-picture-frame {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: var(--pg-radius-sm);
+  background: var(--pg-bg-2);
+}
+.pg-assistant-picture-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.pg-assistant-picture .pg-assistant-card-title {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
 /* "Apply all (9)" and "Dismiss all" under an answer's last card, and the
    sentence after them. */
 .pg-assistant-bulk[hidden] {

@@ -183,6 +183,31 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.picture',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/picture',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_picture',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudePicture',
+            'summary'     => 'Draw a picture for a request',
+            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; to give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or neither of a talk nor of the Studio. pending true: this server could not draw every part, and a browser of the person finishes it.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Studio only: the page, the request\'s own when left out.'),
+                array('name' => 'node', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'Studio only: the data-pg id of the picture element.'),
+                array('name' => 'file', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'The picture under the layers: a file id or its address; empty for a background colour alone.'),
+                array('name' => 'background', 'in' => 'body', 'type' => 'string', 'max_length' => 7, 'description' => '#rrggbb, when there is no file.'),
+                array('name' => 'width', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Pixels; in a talk 1200 when left out, in the Studio the element\'s own width.'),
+                array('name' => 'height', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Pixels, as width.'),
+                array('name' => 'layers', 'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'text' => 'string', 'preset' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'size' => 'number', 'weight' => 'number', 'align' => 'string', 'font' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number'), 'max_items' => 40, 'description' => 'From back to front, objects of {type: text or shape, ...}: text with text, preset (heading, subheading, body), size, weight, align, font, color; shape with shape (rectangle, ellipse, line), color, fill (solid, none), opacity; x and y are the top left corner, a layer without them is centred.'),
+                array('name' => 'alt', 'in' => 'body', 'type' => 'string', 'max_length' => 250, 'description' => 'What the picture shows, for people who cannot see it.'),
+                array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'The file\'s name.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.change_types',
             'method'      => 'GET',
             'path'        => '/workspace/claude/requests/{id}/change-types',
@@ -251,6 +276,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.answer',
         'workspace.claude.requests.fail',
         'workspace.claude.requests.page_design',
+        'workspace.claude.requests.picture',
         'workspace.claude.change_types',
         'workspace.claude.record',
     );
@@ -1364,6 +1390,80 @@ function ws_api_claude_page_design($params)
     ws_api_log(lang('Claude started a page change from a talk'));
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/picture: draw_picture for Claude,
+ * in the person's talk (assistant_talk_picture.php) or for a page of the
+ * Studio (designer_ai_picture.php).
+ */
+function ws_api_claude_picture($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.picture');
+    $row = ws_api_claude_request_or_404($params['id']);
+
+    if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
+    $row = ws_api_claude_request_for_caller($viewer, $row['id']);
+    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
+    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+
+    if (!$asker || (!$studio && !ws_channel_is_assistant_talk($channel))) {
+        api_fail(409, 'not_talk', lang('A picture is drawn only for a request of a talk with an assistant or of the Page Design Studio.'));
+    }
+
+    $args = array();
+
+    foreach (array('page_id', 'node', 'file', 'background', 'width', 'height', 'layers', 'alt', 'name') as $key) {
+        if (isset($params[$key]) && ($params[$key] !== '')) {
+            $args[$key] = $params[$key];
+        }
+    }
+
+    api_dry_run_stop('drawn', 'workspace_claude_request', array('id' => (int) $row['id']));
+
+    if ($studio) {
+        $page = pg_design_ai_page((int) ($args['page_id'] ?? $row['page_id']));
+
+        if (!$page || !pg_design_ai_tools_allowed($row, $asker)) {
+            api_fail_validation(lang('The page cannot be changed here.'), 'page_id');
+        }
+
+        ws_talk_picture_load();
+        $drawn = pg_design_ai_picture_draw($asker, $page, pg_design_ai_base_tree($row, $page), $args);
+        pg_design_ai_work_tool($row, 'draw_picture', $args, $drawn);
+    } else {
+        $drawn = ws_talk_picture_draw($asker, $row, $args);
+    }
+
+    if (isset($drawn['error'])) {
+        api_fail_validation(preg_replace('/ (Nothing was drawn|Tell the person so in your answer)\.$/', '', (string) $drawn['error']), 'file');
+    }
+
+    ws_api_log(lang('Claude drew a picture'));
+
+    api_ok(array(
+        'file_id' => (int) $drawn['file_id'],
+        'name'    => (string) $drawn['name'],
+        'url'     => (string) $drawn['url'],
+        'width'   => (int) $drawn['width'],
+        'height'  => (int) $drawn['height'],
+        'node'    => (string) ($drawn['node'] ?? ''),
+        'pending' => !empty($drawn['pending']),
+    ));
+}
+
+/**
+ * The picture POST /workspace/claude/requests/{id}/picture drew.
+ *
+ * @return array
+ */
+function ws_api_claude_picture_schema()
+{
+    return array('file_id' => 'integer', 'name' => 'string', 'url' => 'string', 'width' => 'integer', 'height' => 'integer', 'node' => 'string', 'pending' => 'boolean');
 }
 
 /**

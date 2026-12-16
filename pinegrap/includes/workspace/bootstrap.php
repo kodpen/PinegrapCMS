@@ -274,6 +274,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_side.php');

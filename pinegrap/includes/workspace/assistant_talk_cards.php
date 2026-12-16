@@ -246,6 +246,10 @@ function ws_talk_work_label($tool)
         return lang('Prepared a proposal');
     }
 
+    if ($tool === 'draw_picture') {
+        return lang('Drew a picture');
+    }
+
     if (in_array($tool, array('draw_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page'), true)) {
         return lang('Drew on a canvas');
     }
@@ -526,6 +530,9 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
     $design_cards = ($designs && function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_cards($designs) : array();
 
+    // The pictures each request drew in the talk (assistant_talk_picture.php).
+    $pictures = (function_exists('ws_talk_picture_cards') && $requests) ? ws_talk_picture_cards(array_values($requests)) : array();
+
     // The job's leave card, "Go on" and the changes still asked under a
     // leave (assistant_talk_leave.php).
     $counts = array();
@@ -581,6 +588,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['leave'] = $leaves[$id]['leave'] ?? null;
         $lines[$index]['go_on'] = (int) ($leaves[$id]['go_on'] ?? 0);
         $lines[$index]['links'] = ws_talk_link_buttons($reports, $tokens[$id], $refs, $screens, $base);
+        $lines[$index]['pictures'] = (array) ($pictures[$requests[$id] ?? 0] ?? array());
     }
 
     return $lines;

@@ -182,7 +182,7 @@ function ws_change_types()
                 'custom_field_3'          => array('text', 255, lang('Custom field 3'), 'custom_field_3'),
                 'custom_field_4'          => array('text', 255, lang('Custom field 4'), 'custom_field_4'),
                 'notes'                   => array('long', 2000, lang('Notes'), 'notes'),
-                // Written by product_reach.php, on an update only: the whole
+                // Written by product_reach.php (pictures on a create too): the whole
                 // list of pictures (file names, the main one first), one
                 // option per attribute, prices by market laid over the
                 // stored ones, the catalog name as the screen cleans it.
@@ -5040,6 +5040,19 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
     $fields = ws_change_types()['product']['fields'];
 
+    // A picture drawn in the person's talk is private: a public copy of it
+    // is what the product carries, made with the applying person's rights;
+    // when it cannot be made, nothing of the change is written.
+    if (($action !== 'delete') && !empty($values['images']) && function_exists('ws_talk_picture_publish')) {
+        $published = ws_talk_picture_publish($viewer, (array) $values['images']);
+
+        if (!$published['ok']) {
+            return array('ok' => false, 'error' => $published['error'], 'id' => 0);
+        }
+
+        $values['images'] = $published['names'];
+    }
+
     if ($action === 'create') {
         if (!function_exists('pg_pb_create_product')) {
             return array('ok' => false, 'error' => lang('The product could not be created.'), 'id' => 0);
@@ -5057,7 +5070,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
         );
 
         foreach ($values as $name => $value) {
-            if (!isset($fields[$name])) {
+            if (!isset($fields[$name]) || in_array($name, ws_pr_field_names(), true)) {
                 continue;
             }
 
@@ -5085,6 +5098,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
         if ($id <= 0) {
             return array('ok' => false, 'error' => lang('The product could not be created.'), 'id' => 0);
+        }
+
+        // Its pictures, the one field written once the product is made.
+        if (!empty($values['images'])) {
+            ws_pr_write(array('id' => $id), array('images' => (array) $values['images']));
         }
 
         // Scored now, as POST /products scores a new product, so the drawer

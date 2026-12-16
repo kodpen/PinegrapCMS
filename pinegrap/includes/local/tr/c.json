@@ -2715,6 +2715,7 @@
     "Claude could not take this request: its routine does not read the instructions this site gives it. An administrator copies the prompt again from Claude in the channels in the Workspace Settings.": "Claude bu isteği alamadı: rutini bu sitenin verdiği talimatları okumuyor. Bir yönetici istemi Çalışma Alanı Ayarları'ndaki Kanallarda Claude kartından yeniden kopyalar.",
     "Claude could not take this request: its routine does not read the instructions this site gives it. An administrator copies the prompt again under Site Settings › Assistants and agents › Claude, Set up on claude.ai.": "Claude bu isteği alamadı: rutini bu sitenin verdiği talimatları okumuyor. Bir yönetici istemi Site Ayarları › Asistanlar ve ajanlar › Claude altında, claude.ai'da kur penceresinden yeniden kopyalar.",
     "Claude did not answer in time.": "Claude zamanında yanıt vermedi.",
+    "Claude drew a picture": "Claude bir resim çizdi",
     "Claude in the channels": "Kanallarda Claude",
     "Claude in the channels, through a routine": "Kanallarda Claude, bir rutin üzerinden",
     "Claude is not added to a channel: it answers where the channel's Claude access allows.": "Claude kanala eklenmez: kanalın Claude erişimi izin verdiği yerde yanıt verir.",

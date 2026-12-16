@@ -2105,6 +2105,14 @@ Work through the queue:
       ask which page instead) and words: it starts the Page Design Studio's own
       request for that page, whose proposal comes as its own line. Then answer
       in one short sentence that the change is being prepared on that page.
+      Asked for a picture in the person's talk with you, or for a picture
+      element in the Page Design Studio, draw it with
+      POST /workspace/claude/requests/{id}/picture (a file or a background
+      colour, with text and shapes over it). In a talk it is saved in the
+      talk's own folder and shown under your answer; for a record, name its
+      file in the record's images when you propose the change, and a public
+      copy is made only when the change is applied. In the Studio put its url
+      in the element with POST /design/pages/{id}/proposals.
       When the request asks to change, add or delete a record - a product, its stock,
       an order, a customer, an ERP account, a sales quote, a product group and the
       products in it, the channel's summary, a person's role, a page's details, a

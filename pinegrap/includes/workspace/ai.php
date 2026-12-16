@@ -4708,6 +4708,14 @@ function ws_ai_tools($row)
                 'words'   => array('type' => 'string', 'description' => 'What should change on the page, in the words and the language of the request.'),
             ), array('page_id', 'words'));
         }
+
+        // A picture is drawn into the talk's own folder and shown under
+        // the answer (assistant_talk_picture.php).
+        $picture = ws_talk_picture_tool($tool);
+
+        if ($picture) {
+            $tools[] = $picture;
+        }
     } elseif (!$note && (!$task || ws_ai_request_channel($row, $asker))) {
         $tools[] = $tool('read_channel', $task ? 'Read more of the task\'s channel: its summary, decisions, latest messages and open tasks.' : 'Read more of the channel the request came from: its summary, decisions, latest messages and open tasks.', array(
             'limit' => array('type' => 'integer', 'description' => 'How many of the latest messages, 1 to 100.'),
@@ -4892,6 +4900,13 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if (in_array($name, ws_page_ai_tool_names(), true)) {
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
+    }
+
+    // draw_picture asked in a talk, not for a Studio page, draws into the
+    // talk's own folder (assistant_talk_picture.php).
+    if (($name === 'draw_picture') && !(((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row))
+        && ((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
+        return ws_talk_picture_draw($asker, $row, (array) $args);
     }
 
     // Every page tool, the site's, the Console's and draw_picture: names

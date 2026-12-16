@@ -302,17 +302,24 @@ function ws_pr_check($viewer, $action, $record, $values)
         return '';
     }
 
-    if (($action !== 'update') || !is_array($record)) {
-        return lang('Pictures, options, prices by market and the catalog name are set once the product is made.');
+    // A new product takes its pictures; the rest is set once it is made.
+    if ((($action !== 'update') || !is_array($record)) && (($action !== 'create') || (array_values($asked) !== array('images')))) {
+        return lang('Options, prices by market and the catalog name are set once the product is made.');
     }
 
     ws_pr_load();
 
-    // Each picture a file of the file manager this person may pick.
+    // Each picture a file of the file manager this person may pick, or a
+    // picture drawn in their own talk with an assistant, copied to a public
+    // folder when the change is applied (assistant_talk_picture.php).
     if (!empty($values['images'])) {
         $names = array_values($values['images']);
         $found = (array) db_values("SELECT name FROM files WHERE name IN ('" . implode("', '", array_map('e', $names)) . "')
             AND " . pg_picker_where_for(pg_picker_kinds()['image'], $viewer));
+
+        if (function_exists('ws_talk_picture_named')) {
+            $found = array_merge($found, array_keys(ws_talk_picture_named($names, (int) $viewer['id'])));
+        }
 
         foreach ($names as $name) {
             if (!in_array($name, $found, true)) {
