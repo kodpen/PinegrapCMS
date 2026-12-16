@@ -8213,7 +8213,7 @@ function pg_design_ai_editor_config($user)
             'start_design_details_text' => lang('Write this design\'s details: its name and the meta tags every page of it shares.'),
             // "Bind this list to …": the person ends the sentence with the
             // collection and what to show of it.
-            'start_bind_list'         => lang('Bind a list to a collection'),
+            'start_bind_list'         => lang('Bind a list'),
             'start_bind_list_text'    => lang('Bind this list to'),
             'start_bind_list_page'    => lang('Bind the list on this page to'),
             'start_picture'           => lang('Make a picture'),

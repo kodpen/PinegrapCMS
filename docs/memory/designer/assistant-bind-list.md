@@ -20,7 +20,7 @@ module: designer_ai_bind
 - Applied only in the Studio, which turns the list into a form list widget: `assistant-bind-list-apply.md`.
 
 ## Where is the start row?
-- "Bind a list to a collection" in `STARTS` (`designer_ai.js`): writes "Bind this list to" (Selection) or "Bind the list on this page to" for the person to end.
+- "Bind a list" in `STARTS` (`designer_ai.js`): writes "Bind this list to" (Selection) or "Bind the list on this page to" for the person to end.
 
 ## Where are the tests?
 - `tests/designer_ai_bind_list_test.php`: the operation, refusals, the Studio's hand-over, the card, the tools, `_swBoundListTree()` through Node.
