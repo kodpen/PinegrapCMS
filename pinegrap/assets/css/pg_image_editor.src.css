@@ -6514,6 +6514,11 @@ button.pgie-sndfile:hover {
   -webkit-user-select: text;
 }
 
+/* The writing box marks its focus with its own ring. */
+.pgie .pgie-assist textarea:focus-visible {
+  outline: none;
+}
+
 .pgie-assist[aria-busy="true"] {
   cursor: progress;
 }
@@ -6555,4 +6560,12 @@ button.pgie-sndfile:hover {
 
 .pgie-anote {
   padding: 12px 0;
+}
+
+/* On a phone held upright the sheet gives the talk more room than a
+   tool's fields take. */
+@media (max-width: 599.98px) {
+  .pgie-panel.pgie-assist-on {
+    max-height: 70%;
+  }
 }
