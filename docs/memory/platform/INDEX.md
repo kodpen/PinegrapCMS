@@ -47,8 +47,9 @@
 - certificate-chain-key-check.md: Certificate chain key check: a certificate authority on P-256 told once a certificate by the Certificate alert, and the System Status tile "Certificate Chain"
 - chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
-- cloud-file-picker-onedrive.md: OneDrive in Upload File's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
-- cloud-file-picker.md: Upload File's cloud picker (#3238, #3261): Google, OneDrive and Dropbox pickers hand back only an id or link; the server downloads within the upload limit and stores through pg_file_store_upload() [decision: decisions-made-product-5.md]
+- cloud-file-picker-download.md: How the cloud picker's server side reads a picked Google, OneDrive or Dropbox file: the address per provider, the size limit, the streamed download and the store
+- cloud-file-picker-onedrive.md: OneDrive in the Upload window's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
+- cloud-file-picker.md: The File Manager Upload window's cloud picker (#3238, #3261; FS6): Google, OneDrive and Dropbox pickers hand back an id or link; the server downloads and stores it [decision: decisions-made-product-5.md]
 - cloudflare-account-token.md: Connections › Cloudflare "Check the token" accepts an account-owned API token: user/tokens/verify refuses it as unknown, so its zones' account verifies it (#14239, PR #14268)
 - cloudflare-connection.md: The Cloudflare connection: token sealed in connect_apps row "cloudflare", zone in its options, checked and saved on Connections, read by pg_cloudflare_connection()
 - cloudflare-dns-dialog.md: Cloudflare Tools DNS records (#3628): hidden dialog groups disabled, MX priority into Edit, Content required where shown, Edit keeps comment/tags/settings, every page of records listed
@@ -360,7 +361,7 @@
 - page-file-cache.md: Pinegrap's own page cache on disk (PR #1402): router serving, the key, when a page is stored, stale copies, the sweep, what a hit skips
 - page-rename-redirect.md: A renamed page's old address as a 301 short link to the page (2026.11.0): where it is offered, what is skipped, why a redirect of the page's own gives its name back
 - panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913) [decision: decisions-made-product-46.md]
-- panel-upload-door.md: The panel's upload_files action (api.php): where the product and variant set screens and the Pictures card store their files instead of Upload File, its checks in order and the answer they read
+- panel-upload-door.md: The panel's upload_files action (api.php): where the product and variant set screens and the Pictures card store their files, its checks in order and the answer they read
 - performance-monitor-cost.md: Performance monitor cost rules (perf_monitor_shutdown()): hourly perf_stats buckets, slow requests only in perf_log, no percentile, sanity gate, flush-gated sweep, row cap, sampling.
 - php86-audit.md: The PHP 8.6 runtime audit (2026-12-02): the 8.6.0 build, lint and tests, bundled libraries, install, upgrade, panel and checkout pass, the faults and their fixes; CI on 8.6 since #13052
 - picture-motion-hunt.md: Bug hunt of the picture motion twin (includes/fn/picture_motion.php against pg_image_editor_model.js, #14798): two faults fixed, what was read clean
@@ -474,9 +475,9 @@
 - update-status-tile.md: When the Software Update tile of System Status may say "up to date": only from a recent check the update server answered, never from a failed, old or switched-off one.
 - update-tls-verification.md: TLS on outgoing cURL: pg_curl_tls() / da_curl_tls(), no silent downgrade, the store from pg_ca_bundle_effective(), ALLOW_INSECURE_UPDATE_TLS; who uses it (classic Stripe and iyzico do not). [decision: decisions-made-access.md]
 - upload-base64-decode.md: Base64 uploads (panel upload_file, chat attachments) decode with pg_upload_base64_decode(), cut at the first "base64,", strict; one whose text held "base64" was stored cut short (#8385)
-- upload-drop-area-sizes.md: Upload File and Upload Design Files write the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
+- upload-drop-area-sizes.md: Upload Design Files writes the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
 - upload-limits-and-empty-post.md: Why an empty $_POST is an error (post_max_size), pg_post_body_discarded(), pg_upload_limits() three ceilings, batching uploads, checking $_FILES error codes, the import screens' refusal helpers.
-- upload-refusal-answers.md: Upload Design Files and Upload File answer a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
+- upload-refusal-answers.md: Upload Design Files answers a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
 - vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums [decision: decisions-made-product-220.md, decisions-made-product-45.md, decisions-made-product-5.md]
 - vendor-api-decisions.md: The Kodpen vendor API client's lasting decisions (licence binding, key format, signed packages, beta tags) and what is still to do before the 2026.11.0 release; the plan ended with P9 [decision: decisions-made-product-243.md, decisions-made-product-5.md]
 - vendor-api-release-keys-pq.md: The vendor's new release key pairs kp-2027a and kp-2027b (ECDSA P-384 + SLH-DSA-SHA2-192s), public halves and fingerprints, for plan release-signing-keys steps RK2 and RK5 [decision: here]
