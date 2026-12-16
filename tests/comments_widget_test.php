@@ -168,14 +168,22 @@ function comments_widget_test_column($entries, $key)
 
 function test_comments_widget_options_defaults_and_clamps()
 {
-	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0);
+	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0,
+		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages');
 	pg_assert_same($defaults, pg_comments_widget_options(array()), 'defaults');
 	pg_assert_same($defaults, pg_comments_widget_options('x'), 'not an array');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 1, 'featured' => true, 'layout' => array('threaded'))), 'enums that are not strings');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 'random', 'featured' => 'pinned', 'layout' => 'tree')), 'unknown words');
 
-	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20));
-	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20), $kept, 'every option kept');
+	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
+		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more'));
+	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
+		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more'), $kept, 'every option kept');
+	pg_assert_same($defaults, pg_comments_widget_options(array('reply_box' => 'inline', 'long_thread' => true)), 'reply box and long thread: unknown words');
+
+	foreach (array(array(2, 2), array('5', 5), array(3, 3), array(4, 0), array('1', 0), array(-2, 0), array('x', 0), array(true, 0), array(0, 0)) as $case) {
+		pg_assert_same($case[1], pg_comments_widget_options(array('replies_shown' => $case[0]))['replies_shown'], 'replies_shown ' . var_export($case[0], true));
+	}
 	pg_assert_same('none', pg_comments_widget_options(array('featured' => 'none'))['featured'], 'featured none');
 
 	foreach (array(array(0, 1), array(9, 3), array('2', 2), array('x', 1), array(-1, 1), array('-1', 1), array(true, 1), array(2.5, 1), array(3, 3)) as $case) {
@@ -185,6 +193,69 @@ function test_comments_widget_options_defaults_and_clamps()
 	foreach (array(array(20, 20), array(15, 0), array('50', 50), array('10', 10), array('x', 0), array(-10, 0), array(0, 0), array(true, 0)) as $case) {
 		pg_assert_same($case[1], pg_comments_widget_options(array('per_page' => $case[0]))['per_page'], 'per_page ' . var_export($case[0], true));
 	}
+}
+
+// Replies closed behind "View N more replies": the first ones of each
+// top-level comment open, the rest closed and counted on that comment; one
+// opened by ?comment_replies= keeps all open; the reply ?comment= names and
+// those it sits under stay open.
+function test_comments_widget_close_replies()
+{
+	$e = function ($id, $parent, $depth) {
+		return array('id' => $id, 'parent_id' => $parent, 'depth' => $depth);
+	};
+	// 1 has replies 2, 3 (with 4 under it), 5, 6; 7 has one reply, 8.
+	$entries = array($e(1, 0, 0), $e(2, 1, 1), $e(3, 1, 1), $e(4, 3, 2), $e(5, 1, 1), $e(6, 1, 1), $e(7, 0, 0), $e(8, 7, 1));
+	$closed = function ($out) {
+		$map = array();
+		foreach ($out as $entry) {
+			$map[$entry['id']] = array($entry['closed'], $entry['closed_replies']);
+		}
+		return $map;
+	};
+
+	$all = pg_comments_widget_close_replies($entries, 0, 0, 0);
+	pg_assert_same(array(1, 2, 3, 4, 5, 6, 7, 8), comments_widget_test_ids($all), 'the order is kept');
+	foreach ($all as $entry) {
+		pg_assert_same(array(0, 0), array($entry['closed'], $entry['closed_replies']), 'shown 0: nothing closed, ' . $entry['id']);
+	}
+
+	$two = $closed(pg_comments_widget_close_replies($entries, 2, 0, 0));
+	pg_assert_same(array(0, 3), $two[1], 'three of five replies closed, counted on the top-level comment');
+	pg_assert_same(array(0, 0), $two[2], 'the first reply open');
+	pg_assert_same(array(0, 0), $two[3], 'the second open');
+	pg_assert_same(array(1, 0), $two[4], 'the third, a reply to a reply, closed');
+	pg_assert_same(array(1, 0), $two[5], 'the fourth closed');
+	pg_assert_same(array(1, 0), $two[6], 'the fifth closed');
+	pg_assert_same(array(0, 0), $two[7], 'a comment with fewer replies closes none');
+	pg_assert_same(array(0, 0), $two[8], 'its reply open');
+
+	$exact = $closed(pg_comments_widget_close_replies($entries, 5, 0, 0));
+	pg_assert_same(array(0, 0), $exact[1], 'five replies with five shown: none closed');
+
+	$opened = $closed(pg_comments_widget_close_replies($entries, 2, 1, 0));
+	pg_assert_same(array(0, 0), $opened[1], 'the comment opened by the address');
+	pg_assert_same(array(0, 0), $opened[6], 'all its replies open');
+	pg_assert_same(array(0, 3), $closed(pg_comments_widget_close_replies($entries, 2, '1', 0))[1], 'a digit string opens nothing (the caller reads the address)');
+
+	$kept = $closed(pg_comments_widget_close_replies($entries, 2, 0, 6));
+	pg_assert_same(array(0, 2), $kept[1], 'the named reply is not counted');
+	pg_assert_same(array(0, 0), $kept[6], 'the reply ?comment= names stays open');
+	pg_assert_same(array(1, 0), $kept[5], 'the one before it closed');
+
+	$deep = $closed(pg_comments_widget_close_replies($entries, 1, 0, 4));
+	pg_assert_same(array(0, 0), $deep[4], 'a named reply to a reply open');
+	pg_assert_same(array(0, 0), $deep[3], 'and the reply it answers');
+	pg_assert_same(array(0, 2), $deep[1], 'two left closed');
+
+	$flat = array($e(1, 0, 0), $e(2, 1, 0), $e(3, 1, 0), $e(4, 1, 0));
+	foreach (pg_comments_widget_close_replies($flat, 2, 0, 0) as $entry) {
+		pg_assert_same(0, $entry['closed'], 'flat: every comment its own unit, ' . $entry['id']);
+	}
+
+	pg_assert_same(array(), pg_comments_widget_close_replies('x', 2, 0, 0), 'not a list');
+	pg_assert_same(array(1), comments_widget_test_ids(pg_comments_widget_close_replies(array('x', $e(1, 0, 0)), 2, 0, 0)), 'a stray entry skipped');
+	pg_assert_same(0, pg_comments_widget_close_replies($entries, '2', 0, 0)[5]['closed'], 'a digit string shows all');
 }
 
 function test_comments_widget_order_featured_modes()

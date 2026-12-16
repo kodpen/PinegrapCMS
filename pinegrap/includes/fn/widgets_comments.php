@@ -259,6 +259,15 @@ function pg_comments_page_override($row, $override)
  *   drawn (pg_comments_widget_order()).
  * - per_page: 0 (all, default), 10, 20 or 50 top-level comments a page,
  *   each with its replies (pg_comments_widget_paginate()).
+ * - reply_box: 'foot' (default: Reply leads to the form where the design
+ *   placed it) or 'under' (the browser moves the form under the comment it
+ *   answers, into the row's comment_reply_place node or after the row).
+ * - replies_shown: 0 (all, default), 2, 3 or 5 replies of a top-level
+ *   comment drawn at first; the others stay in the page, closed behind the
+ *   comment_open_replies control (pg_comments_widget_close_replies()).
+ * - long_thread: 'pages' (default: page links) or 'more' (one "Show more
+ *   comments" link to the next page, which the browser draws under the
+ *   list); only with per_page set.
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -288,6 +297,7 @@ function pg_comments_widget_options($cfg)
 
     $depth = $number('max_depth');
     $per_page = $number('per_page');
+    $shown = $number('replies_shown');
 
     return array(
         'order' => $word('order', array('oldest', 'newest'), 'oldest'),
@@ -295,6 +305,9 @@ function pg_comments_widget_options($cfg)
         'layout' => $word('layout', array('flat', 'threaded'), 'flat'),
         'max_depth' => ($depth === null) ? 1 : min(3, max(1, $depth)),
         'per_page' => in_array($per_page, array(0, 10, 20, 50), true) ? $per_page : 0,
+        'reply_box' => $word('reply_box', array('foot', 'under'), 'foot'),
+        'replies_shown' => in_array($shown, array(0, 2, 3, 5), true) ? $shown : 0,
+        'long_thread' => $word('long_thread', array('pages', 'more'), 'pages'),
     );
 }
 
@@ -489,6 +502,90 @@ function pg_comments_widget_paginate($entries, $per_page, $requested, $comment_i
             if (isset($entry['id'])) {
                 $out['ids'][(int) $entry['id']] = true;
             }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Which replies of a page's entries are drawn closed. Pure.
+ *
+ * A unit is an entry at depth 0 with the replies drawn under it
+ * (pg_comments_widget_order()). With $shown above 0, the first $shown
+ * replies of a unit, in the order drawn, are open and the others closed:
+ * they stay in the page, hidden, until the visitor opens them
+ * (comment_open_replies). Nothing of a unit is closed when its top-level
+ * comment is $open_id (?comment_replies=, the control's own link). The
+ * reply $keep_id names (?comment=: a permalink, or the comment just
+ * written) is never closed, nor are the replies it sits under. $shown 0 (or
+ * anything that is not a whole number above 0) closes nothing; in the flat
+ * layout every entry is a unit of its own, so nothing is closed there.
+ *
+ * Each entry comes back with 'closed' (the id of its unit's top-level
+ * comment when the entry is closed, else 0) and 'closed_replies' (on a
+ * top-level entry, how many of its replies are closed; 0 on the others).
+ * Entries that are not arrays are skipped.
+ *
+ * @param mixed $entries pg_comments_widget_paginate()'s 'entries'
+ * @param mixed $shown   pg_comments_widget_options()'s replies_shown
+ * @param mixed $open_id the top-level comment whose replies are all open
+ * @param mixed $keep_id the comment the address names
+ * @return array
+ */
+function pg_comments_widget_close_replies($entries, $shown, $open_id, $keep_id)
+{
+    $shown = (is_int($shown) && ($shown > 0)) ? $shown : 0;
+    $open_id = is_int($open_id) ? $open_id : 0;
+    $keep_id = is_int($keep_id) ? $keep_id : 0;
+    $units = array();
+
+    foreach ((is_array($entries) ? $entries : array()) as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+
+        $entry['closed'] = 0;
+        $entry['closed_replies'] = 0;
+
+        if (((isset($entry['depth']) ? (int) $entry['depth'] : 0) === 0) || !$units) {
+            $units[] = array($entry);
+        } else {
+            $units[count($units) - 1][] = $entry;
+        }
+    }
+
+    $out = array();
+
+    foreach ($units as $unit) {
+        $root_id = isset($unit[0]['id']) ? (int) $unit[0]['id'] : 0;
+
+        if ($shown && (count($unit) - 1 > $shown) && ($root_id > 0) && ($root_id !== $open_id)) {
+            // The reply the address names and every reply it sits under.
+            $parent_of = array();
+
+            foreach ($unit as $entry) {
+                $parent_of[isset($entry['id']) ? (int) $entry['id'] : 0] = isset($entry['parent_id']) ? (int) $entry['parent_id'] : 0;
+            }
+
+            $kept = array();
+
+            for ($id = $keep_id; ($id > 0) && isset($parent_of[$id]) && !isset($kept[$id]); $id = $parent_of[$id]) {
+                $kept[$id] = true;
+            }
+
+            for ($i = $shown + 1, $n = count($unit); $i < $n; $i++) {
+                $id = isset($unit[$i]['id']) ? (int) $unit[$i]['id'] : 0;
+
+                if (!isset($kept[$id])) {
+                    $unit[$i]['closed'] = $root_id;
+                    $unit[0]['closed_replies']++;
+                }
+            }
+        }
+
+        foreach ($unit as $entry) {
+            $out[] = $entry;
         }
     }
 
