@@ -99,6 +99,27 @@ function ws_step_ai_outcome_class($outcome)
 }
 
 /**
+ * The place of a class name among the box's classes, in any case: by the
+ * general rule or the Turkish one (ws_label_names_same()), so a model
+ * answering "İade" or "IŞIK" names iade and Işık; mb_strtolower() alone
+ * turns İ into i and a combining dot, and I into i. Pure.
+ *
+ * @param string[] $classes
+ * @param string   $name
+ * @return int from 0, -1 for none
+ */
+function ws_step_ai_class_index($classes, $name)
+{
+    foreach (array_values((array) $classes) as $index => $class) {
+        if (ws_label_names_same($class, $name)) {
+            return $index;
+        }
+    }
+
+    return -1;
+}
+
+/**
  * The settings, as the box keeps them. Pure.
  *
  * @param array $config
@@ -108,17 +129,17 @@ function ws_step_ai_normalize($config)
 {
     $mode = (string) ($config['mode'] ?? '');
     $classes = array();
-    $seen = array('other' => true);
 
+    // Once each in any case, by the Turkish rule too (ws_label_names_same():
+    // İade is iade, IŞIK is Işık), and never "other", the outcome of its own.
     foreach ((is_array($config['classes'] ?? null) ? $config['classes'] : array()) as $name) {
         $name = ws_flow_line($name, WS_STEP_AI_CLASS_CHARS);
-        $key = mb_strtolower($name);
 
-        if (($name === '') || isset($seen[$key]) || (count($classes) >= WS_STEP_AI_CLASSES_MAX)) {
+        if (($name === '') || ws_step_ai_class_index(array_merge(array('other'), $classes), $name) >= 0
+            || (count($classes) >= WS_STEP_AI_CLASSES_MAX)) {
             continue;
         }
 
-        $seen[$key] = true;
         $classes[] = $name;
     }
 
@@ -326,12 +347,12 @@ function ws_step_ai_parse($config, $content)
     if ($config['mode'] === 'classify') {
         $json = ws_step_ai_json($content);
         $said = is_array($json) && is_string($json['class'] ?? null) ? $json['class'] : $content;
-        $said = mb_strtolower(trim($said, " \t\n\"'.!`*"));
+        $index = ws_step_ai_class_index($config['classes'], trim($said, " \t\n\"'.!`*"));
 
-        foreach (array_values($config['classes']) as $index => $name) {
-            if (mb_strtolower($name) === $said) {
-                return array('ok' => true, 'outcome' => ws_step_ai_class_outcome($index), 'data' => array('answer' => $name));
-            }
+        if ($index >= 0) {
+            $name = array_values($config['classes'])[$index];
+
+            return array('ok' => true, 'outcome' => ws_step_ai_class_outcome($index), 'data' => array('answer' => $name));
         }
 
         return array('ok' => true, 'outcome' => 'other', 'data' => array('answer' => 'other'));

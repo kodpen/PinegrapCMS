@@ -5,7 +5,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 
 ## What is it?
 - Step kind `ai` ("Ask Pinegrap AI") in `ws_step_kinds()`, functions in `includes/workspace/flow_ai_box.php` (prefix `ws_step_ai_`; `ws_flow_ai_*` is the flow-drafting AI). Decision #7110 (`workflow/decisions-made-product-33.md`). Tests `tests/workspace_flow_ai_box_test.php`.
-- Settings (`ws_step_ai_normalize()`): `mode` write | summarize | extract | classify (unknown → write), `prompt` (4,000), `text` (20,000), `classes` (up to 8 names of 60 characters, once each in any case, never `other`), `closes_in` hours (default 24, 1-720). Both texts take values.
+- Settings (`ws_step_ai_normalize()`): `mode` write | summarize | extract | classify (unknown → write), `prompt` (4,000), `text` (20,000), `classes` (up to 8 names of 60 characters, once each in any case, Turkish rule too (`ws_label_names_same()`), never `other`), `closes_in` hours (default 24, 1-720). Both texts take values.
 - Publish problems: write needs the prompt; summarize and classify the text; extract both; classify its classes. `ws_step_ai_check()` also refuses while Pinegrap AI is not set up (`ws_ai_ready()`); a hold is no refusal.
 
 ## Which arrows?
@@ -19,7 +19,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 ## How does it read the answer? (`ws_step_ai_parse()`, pure)
 - write, summarize: the words, cut to 8,000 → `answer`.
 - extract: JSON `{found, value, number}` only; `number` from the model, else the value's first figure through `ws_calc_number()` (a minus only where it starts a word: PG-1042 → 1042) → `answer`, `number` (decimals kept as text), `found` 1/0. No JSON reads as no answer.
-- classify: `{"class": …}` or a bare name, any case → `class_N`, `answer` the name; anything else → `other`.
+- classify: `{"class": …}` or a bare name, any case → `class_N`, `answer` the name; anything else → `other`. Case is matched with the Turkish rule too (`ws_step_ai_class_index()`): until the fix a class "iade" answered "İade" went out on `other`.
 
 ## How does it wait?
 - `ws_step_run()` fills the texts, then `ws_step_ai_wait()`: one conditional UPDATE from running to waiting, `wait_key`/`effect` `ai:<own step id>`, no `wait_event`, `wake_at` = next look (an hour, never past the deadline), the filled prompt and text kept in `result.data`; announced as waiting.
