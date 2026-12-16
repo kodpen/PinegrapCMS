@@ -9,6 +9,7 @@ description: Style › Size and display's "Hide on" (Phone, Tablet, Desktop) and
 
 ## What do they write?
 - Classes only, no User Styles rule. `PGSizeStyle.hideOnWrite()` writes the fewest Display classes (`d-none d-md-block`, `d-md-none d-lg-flex`, `d-lg-none`) in the place of the ones it replaces; a size shown again takes the display the element has at other sizes, `block` where it has none of its own. Read back by `PGSizeStyle.hideOn()` from the classes, so a Display set per size in the Display row shows here too.
+- That holds from XS too: Phone hidden on a `d-flex` row (`d-none d-md-flex`) and shown again writes `d-flex`, not `d-md-flex`, which drew the row as block on phones (fixed in the designer hide-on bug hunt).
 - A `d-{size}-block` that only shows the element again after a hidden size, with no display before it, is no display of its own: showing every size again removes it, so the element draws as before.
 - "Sticky from" at every size is `position-sticky`, as the Position list writes; from a size up it is Bootstrap's `sticky-{size}-top` (sticky, top 0, z-index 1020 from that size). The Position list reads `sticky-*-top` as Sticky and drops it when another position is chosen (`_SD_STICKY_FROM` in its `data-stylegroup`). `sticky-top` alone stays outside both rows.
 
