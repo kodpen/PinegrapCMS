@@ -48,6 +48,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A product's pictures, options, prices and catalog name (fields of the
+// product kind below).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -175,6 +179,15 @@ function ws_change_types()
                 'custom_field_3'          => array('text', 255, lang('Custom field 3'), 'custom_field_3'),
                 'custom_field_4'          => array('text', 255, lang('Custom field 4'), 'custom_field_4'),
                 'notes'                   => array('long', 2000, lang('Notes'), 'notes'),
+                // Written by product_reach.php, on an update only: the whole
+                // list of pictures (file names, the main one first), one
+                // option per attribute, prices by market laid over the
+                // stored ones, the catalog name as the screen cleans it.
+                'images'                  => array('images', array(30, 100), lang('Pictures'), '__images'),
+                'options'                 => array('options', 20, lang('Options'), '__options'),
+                'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
+                'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
+                'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
             ),
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
@@ -635,6 +648,19 @@ function ws_change_types()
         }
     }
 
+    // A compare-at price and prices by market where their upgrades were taken.
+    if (isset($types['product'])) {
+        ws_pr_load();
+
+        if (!pg_compare_at_price_ready()) {
+            unset($types['product']['fields']['compare_at_price']);
+        }
+
+        if (!pg_market_prices_ready()) {
+            unset($types['product']['fields']['market_prices']);
+        }
+    }
+
     // A contact's tax details came with the ERP module's upgrade.
     if (function_exists('waf_table_has_column') && !waf_table_has_column('contacts', 'tax_number')) {
         unset($types['contact']['fields']['tax_number'], $types['contact']['fields']['tax_office']);
@@ -969,6 +995,13 @@ function ws_change_value($field, $value)
         // A new form's fields (assist_form_new.php).
         case 'form_fields':
             return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
+
+        // A product's pictures, options, prices by market, catalog name.
+        case 'images':
+        case 'options':
+        case 'market_prices':
+        case 'address':
+            return ws_pr_value($field, $value);
     }
 
     return null;
@@ -1736,6 +1769,12 @@ function ws_change_current_value($field, $row)
         case 'form_fields':
             return is_array($raw) ? $raw : array();
 
+        // A product's pictures, options and prices by market (ws_pr_record()).
+        case 'images':
+        case 'options':
+        case 'market_prices':
+            return is_array($raw) ? $raw : array();
+
         default:
             return trim((string) $raw);
     }
@@ -1841,6 +1880,10 @@ function ws_change_record($type, $id)
 
     if ($type === 'order') {
         $row['__tracking_numbers'] = ws_change_order_tracking($row['id']);
+    }
+
+    if ($type === 'product') {
+        $row = ws_pr_record($row);
     }
 
     // A form's text answers by field name, and the kind of each field.
@@ -2302,7 +2345,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 }
             }
 
-            return '';
+            return ($type === 'product') ? ws_pr_check($viewer, $action, $record, (array) $values) : '';
 
         case 'user':
             if ((int) $viewer['role'] !== 0) {
@@ -2947,6 +2990,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = array_merge($from, $to);
                 }
 
+                // Prices by market: only the markets named change.
+                if ($field[0] === 'market_prices') {
+                    $to = ws_pr_prices_merge($from, $to);
+                }
+
                 // Translations by string id: only texts the record has,
                 // laid over the ones it holds.
                 if ($field[0] === 'texts') {
@@ -3300,6 +3348,12 @@ function ws_change_show($type, $name, $value, $limit = 300)
         // A new form's fields: how many and their labels.
         case 'form_fields':
             return function_exists('ws_assist_fn_show') ? ws_assist_fn_show($value, $limit) : '';
+
+        // A product's pictures, options and prices by market.
+        case 'images':
+        case 'options':
+        case 'market_prices':
+            return ws_pr_show($field, $value, $limit);
     }
 
     // Descriptions may carry markup: the card shows the words.
@@ -4805,8 +4859,9 @@ function ws_change_write_product($viewer, $action, $record, $values)
     }
 
     $set = array();
+    $reach = array_intersect_key($values, array_flip(ws_pr_field_names()));
 
-    foreach ($values as $name => $value) {
+    foreach (array_diff_key($values, $reach) as $name => $value) {
         $column = $fields[$name][3];
 
         switch ($fields[$name][0]) {
@@ -4835,6 +4890,10 @@ function ws_change_write_product($viewer, $action, $record, $values)
     $set[] = "timestamp = UNIX_TIMESTAMP()";
 
     db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+
+    if (!empty($reach)) {
+        ws_pr_write($record, $reach);
+    }
 
     // Approved in the Workspace, so it is a change made in the panel.
     if (array_key_exists('price', $values)) {

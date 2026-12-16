@@ -38,6 +38,17 @@ function ws_change_tier3_types()
 }
 
 /**
+ * The kinds of value that are money: an amount, and a product's prices by
+ * market. Pure.
+ *
+ * @return string[]
+ */
+function ws_change_money_kinds()
+{
+    return array('money', 'market_prices');
+}
+
+/**
  * The tier of one record change. A deletion, any money field, an order's
  * status (a cancellation, a completed order) and every change of the kinds of
  * ws_change_tier3_types() are tier 3; any other change of a known kind is
@@ -74,7 +85,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
             $spec = $kind['create'][(string) $field] ?? null;
         }
 
-        if (!$spec || ($spec[0] === 'money')) {
+        if (!$spec || in_array($spec[0], ws_change_money_kinds(), true)) {
             return WS_TIER_IRREVERSIBLE;
         }
 
