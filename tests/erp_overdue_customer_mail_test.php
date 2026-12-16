@@ -62,5 +62,5 @@ function test_erp_overdue_invoice_state_skips_nothing_owed()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 
-	pg_assert_contains("if (function_exists('erp_invoice_open_amount') && (erp_invoice_open_amount(\$invoice) <= 0)) {", $src);
+	pg_assert_contains("if (!erp_overdue_is_claim(\$invoice, erp_overdue_open_today((int) (\$invoice['id'] ?? 0), date('Y-m-d', \$now)))) {", $src);
 }
