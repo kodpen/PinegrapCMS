@@ -663,7 +663,70 @@ function api_order_full($id) {
 
 	}
 
-	return api_order_present($row, $items, api_order_shipments($id));
+	$order = api_order_present($row, $items, api_order_shipments($id));
+
+	// A marketplace order carries its packages' notes, as View Order shows
+	// them; an empty list when none has one. The key is absent on every
+	// other order, so a client tells a site that answers it by the key.
+	if (array_key_exists('type', $row) && ((string)$row['type'] === 'marketplace')) {
+
+		$order['marketplace_notes'] = api_order_marketplace_notes(mp_line_cancel_order_notes($id));
+
+	}
+
+	return $order;
+
+}
+
+// The notes of an order's marketplace packages, from
+// mp_line_cancel_order_notes(), as GET /orders/{id} answers them: the map
+// row's note (last_error), the lines cancelled on the marketplace after the
+// order shipped or was invoiced (warned: still on the order, settled on the
+// marketplace) and the lines that left the order after the import
+// (dropped). Amounts in minor units, worked out as the panel's notes work
+// them out. Pure.
+function api_order_marketplace_notes($notes) {
+
+	$out = array();
+
+	foreach ((array)$notes as $note) {
+
+		$warned = array();
+
+		foreach ((array)(isset($note['warned']) ? $note['warned'] : array()) as $line) {
+
+			$units = (int)(isset($line['warned']) ? $line['warned'] : 0);
+
+			$warned[] = array(
+				'name'     => (string)(isset($line['name']) ? $line['name'] : ''),
+				'quantity' => $units,
+				'amount'   => api_money(mp_line_cancel_amount($line, $units)),
+				'as'       => ((string)(isset($line['warned_as']) ? $line['warned_as'] : '') === 'invoiced') ? 'invoiced' : 'shipped'
+			);
+
+		}
+
+		$dropped = array();
+
+		foreach ((array)(isset($note['dropped']) ? $note['dropped'] : array()) as $line) {
+
+			$dropped[] = array(
+				'name'     => (string)(isset($line['name']) ? $line['name'] : ''),
+				'quantity' => (int)(isset($line['dropped']) ? $line['dropped'] : 0),
+				'amount'   => api_money(mp_line_cancel_dropped_amount($line))
+			);
+
+		}
+
+		$out[] = array(
+			'note'    => (string)(isset($note['note']) ? $note['note'] : ''),
+			'warned'  => $warned,
+			'dropped' => $dropped
+		);
+
+	}
+
+	return $out;
 
 }
 
@@ -1936,7 +1999,8 @@ function api_order_shipment_schema() {
 }
 
 // What api_order_present() returns, declared for the OpenAPI document. items
-// and shipments are carried by the single-order endpoint only.
+// and shipments are carried by the single-order endpoint only, and
+// marketplace_notes by it only on a marketplace order.
 function api_order_schema() {
 
 	return array(
@@ -2050,6 +2114,21 @@ function api_order_schema() {
 				'delivered_at' => 'string?'
 			)),
 			'labels' => array(api_order_label_schema())
+		)),
+		// GET /orders/{id} of a marketplace order only.
+		'marketplace_notes' => array(array(
+			'note'   => 'string',
+			'warned' => array(array(
+				'name'     => 'string',
+				'quantity' => 'integer',
+				'amount'   => 'integer',
+				'as'       => 'string'
+			)),
+			'dropped' => array(array(
+				'name'     => 'string',
+				'quantity' => 'integer',
+				'amount'   => 'integer'
+			))
 		))
 	);
 
