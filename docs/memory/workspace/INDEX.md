@@ -373,7 +373,7 @@
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]
 - task-delegation-hunt.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
-- task-label-names-hunt.md: Bug hunt of task label names: a name is taken case not counted by the general and the Turkish rule (ws_label_names_same()), what read clean, what was left
+- task-label-names-hunt.md: Bug hunt of task label names: a name is taken case not counted by the general and the Turkish rule (ws_label_names_same(), also used for task field names), what read clean, what was left
 - task-links-hunt.md: Hunt of Workspace task links (#14354, 2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
