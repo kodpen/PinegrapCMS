@@ -83,6 +83,7 @@ function pg_assistant_panel_context_view($view, $fresh)
     $view['tokens'] = 0;
     $view['kinds'] = array('conversation' => 0, 'screen' => 0, 'tools' => 0);
     $view['shortened'] = false;
+    $view['cache'] = null;
 
     return $view;
 }
@@ -199,6 +200,9 @@ function pg_assistant_panel_context_words()
         'ctx_sub'      => lang('Older lines are shortened at the limit. Limit: /autocompact'),
         'usage_foot'   => lang('This month is the daily allowance times the days of the month, and counts this site only.'),
         'tokens'       => lang(array('string' => '{var:1} tokens', 'vars' => '{n}')),
+        'cache'        => lang('Read from the cache'),
+        'cache_figure' => lang(array('string' => '{var:1} tokens, {var:2} of what was sent', 'vars' => array('{n}', '{p}%'))),
+        'cache_hint'   => lang('What the provider read from its prompt cache in this conversation\'s answers'),
         'commands'     => lang('Commands'),
         'unknown'      => lang('No such command.'),
         'previous'     => lang('Previous conversation'),

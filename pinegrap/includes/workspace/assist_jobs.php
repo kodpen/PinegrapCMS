@@ -294,22 +294,24 @@ function ws_assist_memory_entries($actor, $memory)
 
 /**
  * The job's system prompt: who the assistant is, the job's rules and its
- * tools, then the rules every prompt ends with.
+ * tools, then the rules every prompt ends with. Nothing in it changes from
+ * one turn of a job to the next (no moment, no count of changes left: the
+ * first message says them, ws_assist_cap_line()), so every turn of a list
+ * starts with the same bytes and the provider reads them from its cache.
  *
- * @param array $asker      the run's actor
- * @param array $readable   ws_ai_readable_types()
- * @param int   $changes_max
- * @param bool  $list        a turn of a list: one record, given in the brief
+ * @param array $asker    the run's actor
+ * @param array $readable ws_ai_readable_types()
+ * @param bool  $list     a turn of a list: one record, given in the brief
  * @return string
  */
-function ws_assist_system_prompt($asker, $readable, $changes_max, $list = false)
+function ws_assist_system_prompt($asker, $readable, $list = false)
 {
-    $lines = array_merge(ws_ai_briefing_head($asker, 'ai'), array(
+    $lines = array_merge(ws_ai_briefing_head($asker, 'ai', '', false), array(
         '',
         'The job:',
         '- You are doing a job of an automated flow of this site, in its name. Nobody reads along while you work: the instruction in the first message says what to do with the site\'s records.',
         '- Records of these kinds can be looked up with search_records and read with read_record: ' . (empty($readable) ? 'none' : implode(', ', array_keys($readable))) . '. Read a record before you propose a change to it; never guess an id.',
-        '- Only two kinds of change can be proposed: the answers of a submitted form (type form, action update, field answers or complete) and a page\'s information (type page, action update: title, meta_description, search_keywords...). Call propose_change once for each field; calls for the same record make one change. At most ' . (int) $changes_max . ' changes in this job.',
+        '- Only two kinds of change can be proposed: the answers of a submitted form (type form, action update, field answers or complete) and a page\'s information (type page, action update: title, meta_description, search_keywords...). Call propose_change once for each field; calls for the same record make one change. The end of the first message says how many changes may still be proposed.',
         '- Nothing is written by you: a person applies or sets aside each proposal. Never write that something was changed.',
         '- When a record needs a person\'s choice before it can be changed, call ask_question about it with up to ' . WS_ASSIST_CHOICES_MAX . ' short choices, and propose nothing for that record.',
         '- A tool may answer that something is outside the job\'s permission: leave that record and go on with the others.',
@@ -365,6 +367,19 @@ function ws_assist_brief($name, $instruction, $memory, $today, $language)
     $parts[] = 'Today is ' . $today . '. The site is written in ' . $language . '; answer and propose texts in it unless the instruction asks for another language.';
 
     return implode("\n", $parts);
+}
+
+/**
+ * The line that ends a job's first message: how many changes the turn may
+ * still propose. It changes from one turn of a list to the next, so it
+ * stands after what the turns share. Pure.
+ *
+ * @param int $changes_max
+ * @return string
+ */
+function ws_assist_cap_line($changes_max)
+{
+    return 'At most ' . max(0, (int) $changes_max) . ' changes may still be proposed.';
 }
 
 /**
@@ -1532,8 +1547,8 @@ function ws_assist_start($row, $asker)
 
     $state = array(
         'messages'    => array(
-            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), $changes_max, (bool) $item)),
-            array('role' => 'user', 'content' => $brief),
+            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
+            array('role' => 'user', 'content' => $brief . "\n\n" . ws_assist_cap_line($changes_max)),
         ),
         'proposals'   => array('changes' => array()),
         'seen'        => array(),

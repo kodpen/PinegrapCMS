@@ -18,7 +18,13 @@ description: The order of an assistant request's system text and first message s
 - The note and task branches put the moment line just before their request lines.
 
 ## And Claude's brief?
-- Its text is the head and the parts; the head keeps "Now:" only where no part told the moment (`$moment_told`), so it is said once. The other callers (digest, assist jobs, agent preambles, MCP ask) keep the moment in their head until they go through the same builder.
+- Its text is the head and the parts; the head keeps "Now:" only where no part told the moment (`$moment_told`), so it is said once. Claude's daily summary (`ws_claude_summary_brief_parts()`, `claude.php`) goes through `ws_ai_briefing_order()`: people and channel memory, the channel's lines, the moment, the instruction.
+
+## And the other callers?
+- The Studio's Assistant: the system text names no person, page or element (`pg_design_ai_page_prompt_lines()`, `pg_design_ai_site_prompt_lines()`); `pg_design_ai_asked_line()` says them in the first message, after the page and before "The request:". One system text per kind (element, page, whole site) and framework.
+- A flow's "Complete with an assistant" job: `ws_assist_system_prompt()` has no "Now:" and no count of changes; `ws_assist_cap_line()` ("At most N changes may still be proposed.") ends the first message, so every turn of a list starts the same. Its review (`assist_second.php`): no "Now:" in the system text, the moment ends the first message.
+- Still with the moment in their head: digest, agent preambles, MCP ask, Claude's page brief.
+- All of them call the model through `ws_ai_http()`, so a model assistant on Anthropic gets the cache marks (`anthropic-cache-marks.md`). Tested in `tests/ai_prompt_cache_callers_test.php`.
 
 ## How is it tested?
 - `tests/ai_prompt_stable_start_test.php`: two requests of one talk (a turn more, someone else present, a later moment, a new request) share the system text and the first message up to the end of the turns told before.

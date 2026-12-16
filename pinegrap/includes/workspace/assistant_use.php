@@ -90,12 +90,13 @@ function ws_assistant_use_bounds($period, $now)
  *
  * @param int  $from
  * @param int  $to
- * @param bool $has_job_column ws_ai_requests.assist_job_id exists
+ * @param bool $has_job_column    ws_ai_requests.assist_job_id exists
+ * @param bool $has_cached_column ws_ai_requests.tokens_cached exists
  * @return string SQL
  */
-function ws_assistant_use_sql($from, $to, $has_job_column)
+function ws_assistant_use_sql($from, $to, $has_job_column, $has_cached_column = false)
 {
-    return "SELECT requested_by, COUNT(*) AS requests, SUM(tokens_in + tokens_out) AS tokens, MAX(created_at) AS last_at
+    return "SELECT requested_by, COUNT(*) AS requests, SUM(tokens_in + tokens_out) AS tokens, " . ($has_cached_column ? "SUM(tokens_cached)" : "0") . " AS cached, MAX(created_at) AS last_at
         FROM ws_ai_requests USE INDEX (idx_status)
         WHERE status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled')
             AND created_at >= " . (int) $from . "
@@ -160,7 +161,7 @@ function ws_assistant_use_shares($tokens)
  * @param array $people   ws_people() of the team and the rows
  * @param array $switches id => ws_user_may_use_assistants() of the team
  * @param int   $now
- * @return array total (people, requests, tokens), people
+ * @return array total (people, requests, tokens, cached), people
  */
 function ws_assistant_use_table($rows, $team, $people, $switches, $now)
 {
@@ -170,7 +171,7 @@ function ws_assistant_use_table($rows, $team, $people, $switches, $now)
         $id = (int) ($row['requested_by'] ?? 0);
 
         if ($id > 0) {
-            $figures[$id] = array('requests' => (int) $row['requests'], 'tokens' => (int) $row['tokens'], 'last_at' => (int) $row['last_at']);
+            $figures[$id] = array('requests' => (int) $row['requests'], 'tokens' => (int) $row['tokens'], 'cached' => max(0, (int) ($row['cached'] ?? 0)), 'last_at' => (int) $row['last_at']);
         }
     }
 
@@ -180,7 +181,7 @@ function ws_assistant_use_table($rows, $team, $people, $switches, $now)
 
     foreach ($ids as $id) {
         $member = in_array($id, $team, true);
-        $figure = $figures[$id] ?? array('requests' => 0, 'tokens' => 0, 'last_at' => 0);
+        $figure = $figures[$id] ?? array('requests' => 0, 'tokens' => 0, 'cached' => 0, 'last_at' => 0);
 
         if (!$member && ($figure['requests'] <= 0)) {
             continue;
@@ -193,6 +194,7 @@ function ws_assistant_use_table($rows, $team, $people, $switches, $now)
             'avatar'   => (string) ($person['avatar'] ?? ''),
             'requests' => $figure['requests'],
             'tokens'   => $figure['tokens'],
+            'cached'   => $figure['cached'],
             'share'    => 0,
             'last_at'  => $figure['last_at'],
             'last'     => ($figure['last_at'] > 0) ? ws_seen_ago_words($figure['last_at'], $now) : lang('Never asked'),
@@ -220,7 +222,7 @@ function ws_assistant_use_table($rows, $team, $people, $switches, $now)
     }
 
     return array(
-        'total'  => array('people' => count($list), 'requests' => array_sum(array_column($list, 'requests')), 'tokens' => array_sum(array_column($list, 'tokens'))),
+        'total'  => array('people' => count($list), 'requests' => array_sum(array_column($list, 'requests')), 'tokens' => array_sum(array_column($list, 'tokens')), 'cached' => array_sum(array_column($list, 'cached'))),
         'people' => $list,
     );
 }
@@ -244,6 +246,7 @@ function ws_assistant_use_answer($bounds, $table)
             'avatar'   => (string) $entry['avatar'],
             'requests' => (int) $entry['requests'],
             'tokens'   => (int) $entry['tokens'],
+            'cached'   => (int) ($entry['cached'] ?? 0),
             'share'    => (int) $entry['share'],
             'last_at'  => (int) $entry['last_at'],
             'last'     => (string) $entry['last'],
@@ -261,6 +264,7 @@ function ws_assistant_use_answer($bounds, $table)
             'people'   => (int) $table['total']['people'],
             'requests' => (int) $table['total']['requests'],
             'tokens'   => (int) $table['total']['tokens'],
+            'cached'   => (int) ($table['total']['cached'] ?? 0),
         ),
         'people' => $people,
     );
@@ -276,7 +280,7 @@ function ws_assistant_use_answer($bounds, $table)
  */
 function ws_assistant_use_read($bounds, $now)
 {
-    $rows = (array) db_items(ws_assistant_use_sql($bounds['from'], $bounds['to'], pg_schema_has('ws_ai_requests', 'assist_job_id')));
+    $rows = (array) db_items(ws_assistant_use_sql($bounds['from'], $bounds['to'], pg_schema_has('ws_ai_requests', 'assist_job_id'), pg_schema_has('ws_ai_requests', 'tokens_cached')));
     $team = ws_team_ids();
     $people = ws_people(array_merge($team, array_map('intval', array_column($rows, 'requested_by'))));
     $switches = array();
@@ -420,6 +424,8 @@ function ws_assistant_use_card_html()
             'switch'   => lang('May use assistants'),
             'total'    => lang('Total'),
             'people'   => lang(array('string' => '{var:1} people', 'vars' => '#')),
+            'cached'   => lang(array('string' => '{var:1} from the cache', 'vars' => '#')),
+            'cached_hint' => lang('Input tokens the provider read from its prompt cache, counted in Tokens'),
             'hint'     => lang('Counts the requests people asked; those of applications and flows are left out.'),
             'left'     => lang('Left the team'),
             'empty'    => lang('Nobody asked an assistant in this period.'),
@@ -554,6 +560,20 @@ function ws_assistant_use_script()
             return wrap;
         }
 
+        // The tokens, and under them what the provider read from its cache.
+        function tokensCell(strings, figures) {
+            var cell = el(\'td\', \'ws-use-num pg-embedded-table-tight\', num(figures.tokens));
+
+            if (figures.cached > 0) {
+                var cached = el(\'span\', \'ws-use-cached\', strings.cached.replace(\'#\', num(figures.cached)));
+
+                cached.title = strings.cached_hint;
+                cell.appendChild(cached);
+            }
+
+            return cell;
+        }
+
         function toggle(box, entry) {
             var s = state(box);
             var input = el(\'input\', \'pg-switch\');
@@ -613,7 +633,7 @@ function ws_assistant_use_script()
             name.title = strings.hint;
             total.appendChild(name);
             total.appendChild(el(\'td\', \'ws-use-num pg-embedded-table-tight\', num(answer.total.requests)));
-            total.appendChild(el(\'td\', \'ws-use-num pg-embedded-table-tight\', num(answer.total.tokens)));
+            total.appendChild(tokensCell(strings, answer.total));
             total.appendChild(el(\'td\', \'ws-use-wide\'));
             total.appendChild(el(\'td\', \'ws-use-wide\'));
             total.appendChild(el(\'td\', \'ws-use-wide\'));
@@ -653,7 +673,7 @@ function ws_assistant_use_script()
                 person.appendChild(who);
                 row.appendChild(person);
                 row.appendChild(el(\'td\', \'ws-use-num pg-embedded-table-tight\', num(entry.requests)));
-                row.appendChild(el(\'td\', \'ws-use-num pg-embedded-table-tight\', num(entry.tokens)));
+                row.appendChild(tokensCell(strings, entry));
 
                 var shareCell = el(\'td\', \'ws-use-wide\');
                 shareCell.appendChild(share(entry));
