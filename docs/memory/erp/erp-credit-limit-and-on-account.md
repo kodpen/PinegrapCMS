@@ -11,6 +11,9 @@ description: ERP credit limit (4.98) and "Put it on my account" at checkout (10.
 ## What does a sales draft's warning weigh?
 - `erp_credit_draft_warning()` (Edit Invoice Draft) weighs `erp_credit_draft_adding()`: the base total the draft stored; for a foreign draft saved without a rate, its total at the draft's own rate or the rate recorded for its issue date (the one `erp_invoice_issue()` takes); no warning when no rate is known. Before, such a draft's total in its own currency was weighed as base currency (5,000.00 USD counted as 5,000.00 TRY). Test: `tests/erp_credit_draft_warning_test.php`.
 
+## How is the limit typed on the account form read?
+- The box shows `erp_credit_input_value()` (site separators; a space group is a no-break space). `erp_credit_limit_text_valid()` reads that mark as a space; before, an account of 12 500,00 could not be saved without retyping the limit. Test: `tests/erp_credit_limit_input_test.php`.
+
 ## How does "Put it on my account" work? (2026.4.10 step 10.60)
 - Setting `config.erp_open_account_payment` (`ERP_OPEN_ACCOUNT_PAYMENT`). Checkout posts `payment_method = 'On Account'`; `submit_order.php` turns it into `'Offline Payment'` (no new enum value) and writes `orders.erp_on_account = 1` and `erp_account_id`. Never for a subscription.
 - Who may: `pg_erp_open_account()` (`includes/fn/ecommerce.php`): the signed-in member's active customer account with a credit limit above 0, not in a staff ghost session. Refusal text `pg_erp_open_account_refusal()`, the radio `pg_erp_open_account_option()` (also in the express order).
