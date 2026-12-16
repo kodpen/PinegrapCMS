@@ -17,7 +17,7 @@ module: person_status
 ## Where is it shown?
 - Beside a name (`personStatusMark()` in `workspace.js`): a teal `bi-telephone-fill` mark "In a call" before the status's own mark; it returns a fragment of both marks. A member in Channel info, a discussion's people, a message's sender, a row of the @ list.
 - The card's line under the title (`personStatusCardLine()`): "In a call" first, then the status.
-- A direct message's head: "In a call · Online" (or the last seen) under the name (pure `directSeenWords()`), the status's mark after it; the name stays the cut part.
+- A direct message's head: "In a call · Online" (or the last seen) under the name (pure `directSeenWords()`), the status's mark after it; the name stays the cut part, and on a phone the line under it ends in an ellipsis (`.ws-direct-seen`; before, it was cut mid-word).
 - A direct message's row in the list (`workspace_side.js`): the mark after the name. The sync's key for redrawing the list counts `BOOT.directs`, so the mark comes and goes within 4 s.
 - Never told of the reader themselves (pure `personInCallShown()`). Shown before the status column too: it needs no column.
 

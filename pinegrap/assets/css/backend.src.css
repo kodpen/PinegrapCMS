@@ -16722,8 +16722,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   font-weight: 600;
 }
 .ws-direct-seen {
+  overflow: hidden;
   font-size: .75rem;
   color: var(--pg-fg-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* A talk with an assistant in the conversation's place: the head's
    picture and name over the lock and "Only you see this"; the talk the
