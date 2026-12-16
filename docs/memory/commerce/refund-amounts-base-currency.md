@@ -1,6 +1,6 @@
 ---
 name: refund-amounts-base-currency
-description: Refund and cancel amounts on the dashboard 'To refund' lane and the order screen: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
+description: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
 ---
 
 ## Which unit are a web order's refund amounts in?
@@ -13,7 +13,9 @@ description: Refund and cancel amounts on the dashboard 'To refund' lane and the
 - Dashboard Operations Desk, 'To refund' lane (`pg_dashboard_ops_refunds()`, `includes/dashboard/widgets/widget_9.php`) and the new dashboard's Operations card (`includes/dashboard/v2/cards/ops.php`): one `COUNT/SUM` over the waiting refunds, each order converted with `pg_order_base_sql()`, printed with the base symbol; no `GROUP BY currency_code`, the old "In several currencies" sub-line is gone.
 - Each row of both lanes names what that order owes in its own charged currency, `pg_order_money($row, owed)`; `pg_dashboard_ops_refund_list()` reads `charged_currency` for it. Before, a €50 market order's row read ₺50,00 (tests/dashboard_v2_ops_test.php).
 - `view_order.php`: the Refund Pending banner, the "Mark refund as processed" dialog amount, the gift card sentence, the cancel dialog's refunded / remaining note, the payment refund dialog and the Totals card print in the order's own currency (`pg_order_money_symbol()`, commerce/order-currency-screens.md), which is the base currency for every web order so far; the gift card notice after cancelling stays base.
-
+- Returns (`includes/fn/returns.php`, `view_return.php`): a return's refund is in the order's charged currency, so `pg_return_money_text($cents, $order)` names it with `pg_order_money()`.
+- That covers the customer's "Your refund was made" mail, the View Return Payment Refund card and Refunded row, the refund notices (`pg_return_refund()`'s `amount_text`), the "can give back at most" error and the refund log line.
+- Store credit stays base and is named without the order. Before, a €50 market order's refund mail read ₺50,00 (tests/return_refund_currency_test.php).
 - Personal data export, the PDF summary's Orders table (`_pg_privacy_export_order_currency()`, `includes/fn/privacy_export.php`): the total carries `BASE_CURRENCY_CODE`, or `currency_code` on a marketplace order. Before, it printed `currency_code` for every order (#7148, `tests/privacy_export_test.php`).
 
 ## What was the symptom?
