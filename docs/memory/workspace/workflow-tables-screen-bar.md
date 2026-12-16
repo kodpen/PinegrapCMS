@@ -5,7 +5,7 @@ description: A Data table's head (workspace_wtables.php?id=N, #12057, document h
 
 ## What does the top of a table's page hold?
 - The shared document head (`ui/document-head.md`, code `ui/document-head-part.md`), since #12300 in place of the Workspace bar. `ws_wtable_screen_bar()` (`includes/workspace/wtable_screen_bar.php`) prints the host `.ws-wt-head[data-ws-wt-head]` (options from `ws_wtable_screen_head_options()` as JSON) holding the slot, the hidden rows of "⋯" and the New row link; `assets/js/pg_wtable_head.js` builds the head from it with `pgDocHead.build()`.
-- Order: the teal `bi-table` tile, the table's name, "N rows", the state; slot Table/Board/Calendar (`pg-seg` links, once there are two views) and "Filter" (table view, once the table has columns); "Share"; "New row" (filled main button); "⋯". The panel's top bar heading says "Data"; the browser title keeps the table's name.
+- Order: the teal `bi-table` tile, the table's name, "N rows", the state; slot Table/Board/Calendar/Gallery (`pg-seg` links, once there are two views) and "Filter" (table view, once the table has columns); "Share"; "New row" (filled main button); "⋯". The panel's top bar heading says "Data"; the browser title keeps the table's name.
 - No Back in the head (#12408): the shell's arrow ("All tables") and the breadcrumb "Data › <name>" are the way back, on the phone too (`ui/back-arrow-no-copies.md`).
 - `pg_wtable_head.js` is a Pinegrap Artifacts file; `wtable_screen_bar.php` stays MIT (`core/artifacts-family-licence.md`).
 
