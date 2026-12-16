@@ -119,7 +119,7 @@ function test_panel_header_phone_quick_note_gives_way()
 }
 
 // "Ask the assistant" gives way below sm too; the account menu's item
-// opens its drawer there (includes/fn/panel_ask.php).
+// opens the Assistant column there (includes/fn/assistant_panel.php).
 function test_panel_header_phone_ask_button_gives_way()
 {
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
@@ -133,9 +133,9 @@ function test_panel_header_phone_ask_button_gives_way()
 
 	pg_assert_true($hidden, 'below sm the button is hidden');
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
-	pg_assert_contains('<ul class="navbar-nav pg-assistant-nav">', pg_panel_ask_button(), 'the button\'s list carries the class');
-	pg_assert_contains('<li class="sm:d-none pg-assistant-menu-row">', pg_panel_ask_menu_row(), 'the account menu\'s item shows there instead');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+	pg_assert_contains('<ul class="navbar-nav pg-assistant-nav">', pg_assistant_panel_button(), 'the button\'s list carries the class');
+	pg_assert_contains('<li class="sm:d-none pg-assistant-menu-row">', pg_assistant_panel_menu_row(), 'the account menu\'s item shows there instead');
 }
 
 // On Page Design Studio the bar's controls stand in the main menu's drawer

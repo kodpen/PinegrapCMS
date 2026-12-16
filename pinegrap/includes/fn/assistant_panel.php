@@ -362,7 +362,7 @@ function pg_assistant_panel_about($user, $viewer, $kind, $id, $source)
             : array();
         $about = pg_assistant_panel_record_about($types, $pair['kind'], $pair['id'], $resolved);
 
-        return $about ? array('kind' => $about['kind'], 'id' => $about['id'], 'label' => $about['label'], 'icon' => $about['icon']) : null;
+        return $about;
     }
 
     if (pg_assistant_panel_view_source_of($source) === '') {
@@ -952,16 +952,16 @@ function pg_assistant_panel_subject_attributes($pair)
 }
 
 /**
- * What the column's about line shows of the record a screen named, or null when it shows
- * nothing: the kind must be one the person may tag (ws_ref_types()) and the
- * record one ws_refs_resolve() resolved for them, still there. The tag is all
- * a line carries of it. Pure.
+ * What the column's about line shows of the record a screen named, or null
+ * when it shows nothing: the kind must be one the person may tag
+ * (ws_ref_types()) and the record one ws_refs_resolve() resolved for them,
+ * still there. Nothing of the record but its label. Pure.
  *
  * @param array $types    ws_ref_types() of the asker
  * @param string $kind
  * @param int    $id
  * @param array  $resolved ws_refs_resolve() of the asker for that tag
- * @return array|null kind, id, tag, label, text, icon, note, remove
+ * @return array|null kind, id, label, icon
  */
 function pg_assistant_panel_record_about($types, $kind, $id, $resolved)
 {
@@ -977,17 +977,11 @@ function pg_assistant_panel_record_about($types, $kind, $id, $resolved)
         return null;
     }
 
-    $label = trim((string) $row['label']);
-
     return array(
-        'kind'   => $pair['kind'],
-        'id'     => $pair['id'],
-        'tag'    => '<#' . $pair['kind'] . ':' . $pair['id'] . '>',
-        'label'  => $label,
-        'text'   => lang(array('string' => 'About: {var:1}', 'vars' => $label)),
-        'icon'   => (string) ($types[$pair['kind']]['icon'] ?? ''),
-        'note'   => lang('The assistant reads what is saved, not what you are typing.'),
-        'remove' => lang('Remove'),
+        'kind'  => $pair['kind'],
+        'id'    => $pair['id'],
+        'label' => trim((string) $row['label']),
+        'icon'  => (string) ($types[$pair['kind']]['icon'] ?? ''),
     );
 }
 
@@ -1197,17 +1191,17 @@ function pg_assistant_panel_erp_on()
 }
 
 /**
- * What the column's about line shows of a list or report screen, or null when it shows
- * nothing: a list of a kind the person may tag (ws_ref_types()), a report
- * read_report would read for them (its scope among theirs, an ERP report only
- * while the ERP runs). The line is the button's; this is the chip's words.
- * Pure.
+ * What the column's about line shows of a list or report screen, or null
+ * when it shows nothing: a list of a kind the person may tag
+ * (ws_ref_types()), a report read_report would read for them (its scope
+ * among theirs, an ERP report only while the ERP runs). The line itself is
+ * the button's; this is the icon beside it. Pure.
  *
  * @param string   $source a value of pg_assistant_panel_view_screens()
  * @param array    $types  ws_ref_types() of the asker
  * @param string[] $scopes api_owner_scopes() of the asker
  * @param bool     $erp    the ERP module runs
- * @return array|null text, icon, remove
+ * @return array|null icon
  */
 function pg_assistant_panel_view_about($source, $types, $scopes, $erp)
 {
@@ -1222,7 +1216,7 @@ function pg_assistant_panel_view_about($source, $types, $scopes, $erp)
             return null;
         }
 
-        return array('text' => lang('About: this list'), 'icon' => 'bi-list-ul', 'remove' => lang('Remove'));
+        return array('icon' => 'bi-list-ul');
     }
 
     if (!function_exists('ws_report_ai_catalogue')) {
@@ -1235,5 +1229,5 @@ function pg_assistant_panel_view_about($source, $types, $scopes, $erp)
         return null;
     }
 
-    return array('text' => lang('About: this report'), 'icon' => 'bi-bar-chart', 'remove' => lang('Remove'));
+    return array('icon' => 'bi-bar-chart');
 }

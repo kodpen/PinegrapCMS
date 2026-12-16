@@ -28,7 +28,6 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
@@ -60,10 +59,10 @@ function test_assistant_panel_right_costs_no_query_on_a_screen()
 	$id = 990000007;
 	pg_assert_false(ws_user_may_use_assistants(array('id' => $id, 'use_assistants' => 0)), 'switched off, read off the row');
 
-	// Kept: the top bar's own question by the id (pg_panel_ask_shown())
+	// Kept: the top bar's own question by the id (pg_assistant_panel_offered())
 	// finds the answer and asks nothing.
 	pg_assert_false(ws_user_may_use_assistants($id), 'the id alone gets the kept answer, not a query');
-	pg_assert_contains('ws_user_may_use_assistants((int) $rights[\'id\'])', pg_test_function_source('pg_panel_ask_shown'), 'the button asks by the id after the gate has kept the row\'s answer');
+	pg_assert_contains('ws_user_may_use_assistants((int) $rights[\'id\'])', pg_test_function_source('pg_assistant_panel_offered'), 'the button asks by the id after the gate has kept the row\'s answer');
 
 	// The header's user row carries it.
 	pg_assert_contains("'use_assistants' => ((is_array(\$row) && array_key_exists('use_assistants', \$row)) ? (int) \$row['use_assistants'] : null)", pg_test_function_source('validate_user'), 'validate_user() reads it with the row');

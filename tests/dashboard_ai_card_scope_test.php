@@ -4,10 +4,9 @@
  *
  * Source test for assets/css/pg_dash.src.css: the Assistant card's rules
  * (every selector naming a .pg-dash-ai-* class) and the card note's rules
- * stand under the card's own root. The top bar's drawer #ask_assistant draws
- * its talk with the same class names (assets/js/pg_ask_talk.js) and the
- * dashboard and the Workspace home load this stylesheet, so a rule left
- * outside the card would reach the drawer there as well.
+ * stand under the card's own root. The dashboard and the Workspace home load
+ * this stylesheet, so a rule left outside the card would reach any other
+ * part of those screens that uses the same class names.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -97,13 +96,4 @@ function test_dashboard_ai_card_rules_stay_in_the_card()
 		dashboard_ai_scope_loose($selectors, 'pg-dash-card-note', ':where(.pg-dash-cardbox)'),
 		'the card note rules stand under a card'
 	);
-}
-
-function test_drawer_talk_uses_the_card_class_names()
-{
-	// The drawer shares the card's class names; if it ever draws its own,
-	// this test and the scoping above can be revisited together.
-	$talk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ask_talk.js');
-	pg_assert_contains('pg-dash-ai-pick-select"', $talk, 'the talk draws the card picker class');
-	pg_assert_contains('"pg-dash-card-note', $talk, 'the talk draws the card note class');
 }

@@ -304,16 +304,17 @@
         var label = pgDash.el("label", "visually-hidden", part.label);
         label.htmlFor = inputId;
 
-        var input = pgDash.el("input", "form-control pg-dash-ai-input");
+        var input = pgDash.el("input", "pg-input pg-dash-ai-input");
         input.type = "text";
         input.id = inputId;
         input.maxLength = part.max;
         input.placeholder = part.placeholder;
         input.autocomplete = "off";
 
-        var button = pgDash.el("button", "btn btn-solid theme-primary pg-dash-ai-send");
+        var button = pgDash.el("button", "pg-icon-button pg-icon-button-fill pg-dash-ai-send");
         button.type = "submit";
         button.setAttribute("aria-label", part.send);
+        button.title = part.send;
         var arrow = pgDash.el("i", "bi bi-arrow-right");
         arrow.setAttribute("aria-hidden", "true");
         button.appendChild(arrow);
