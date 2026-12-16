@@ -9,8 +9,9 @@ description: Expense screen checks: non-numbers, the field a refusal marks, the 
 digit or separator, so `yirmi` read as 0, `-18` as a rate of 18 and `1e3`
 as 13. `add_erp_expense.php` asks `erp_expense_number_typed($value, $signed)`
 first (amount and tax amount signed, rate with an optional `%`) and refuses
-with the field marked. The preview's `kurus()`/`rate()` read the same way
-and show `—` for a value the server refuses (#5520).
+with the field marked. The preview's `kurus()` reads as `erp_kurus()` and
+`rate()` as `erp_quantity_in()`, both `—` for what the server refuses
+(#5520); `rate()` once read a comma store's 8.5 as 85.
 The account form's opening balance asks `erp_amount_text_valid()`
 (`includes/erp/money.php`: optional minus, digits, `.` `,` spaces) the
 same way; before #5890 `12abc` booked 12,00 and `1e3` 13,00.
@@ -39,7 +40,7 @@ the right (PR #11843, `tests/erp_expense_cancel_right_test.php`).
 
 Yes: the view's Change link, the change form's address, its cancel button,
 its breadcrumb and the redirect after the save carry `send_to`
-(`pg_send_to_url()`), so the operator lands back on the list they came from
+(`pg_send_to_url()`), so the operator lands back on their list
 (#5524).
 
 ## What happens to a repeat whose end date is before its first date?
@@ -61,7 +62,7 @@ were saved behind a "nothing saved" error. The screen keeps the typed rows in
 ## How are invalid dates on the expense forms handled?
 
 A repeat's "Until" on the new-expense form that is not a date is refused
-before the expense is saved (it used to be dropped, so the repeat ran with
+before the expense is saved (it was dropped: the repeat ran with
 no end). On the expense view a refused Pay or Repeat prints the typed paid
 date and end date back and marks the one the refusal names
 (`erp_expense_pay()` returns `field`).
