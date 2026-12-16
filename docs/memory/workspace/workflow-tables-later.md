@@ -1,10 +1,10 @@
 ---
 name: workflow-tables-later
-description: What workflow tables leave for later (T1-T6 done): a "my tables" strip, table versions, the CRM pipeline; exports still to come and the planned bin
+description: What workflow tables leave for later (T1-T6 done): a "my tables" strip, table versions, the CRM pipeline
 ---
 
 ## What is still missing?
-- Done: the Excel download (`workflow-tables-export.md`), the import route (`workflow-tables-import.md`) and the bin for deleted tables and rows (`workflow-tables-bin.md`). Later: a download of what the screen's filter shows, a CSV download, an export route in the API.
+- Done: the Excel and CSV downloads, of what the filter shows too, and the export route (`workflow-tables-export.md`), the import route (`workflow-tables-import.md`) and the bin for deleted tables and rows (`workflow-tables-bin.md`).
 - On a table's screen: saved views of a table (they need a table of their own, a schema question for the architect); a calendar or gallery view beside Table and Board.
 - A "my tables" strip on /workspace/my-day.
 - Table versions; `ws_inbox` has no table column, so a share's bell line names no table (kind-only line, `workflow-tables-screen.md`).

@@ -637,6 +637,8 @@
     "Filter, French press and AeroPress: café coffee in your own kitchen, and a bag of beans to take home.": "Filtre, French press ve AeroPress: kendi mutfağınızda kafe kahvesi; eve götürmeniz için bir paket çekirdek de bizden.",
     "Filter, {var:1} set": "Filtre, {var:1} seçili",
     "Filtered": "Süzüldü",
+    "Filtered CSV": "Filtrelenmiş CSV",
+    "Filtered Excel": "Filtrelenmiş Excel",
     "Filtered for the Sun": "Güneş için filtreli",
     "Filters": "Filtreler",
     "Filters Offcanvas": "Filtreler Offcanvas",

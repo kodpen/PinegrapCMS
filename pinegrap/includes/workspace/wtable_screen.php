@@ -850,20 +850,150 @@ function ws_wtable_export_sheet($columns, $rows, $people = array())
 }
 
 /**
+ * The formats a table downloads in: Excel first, the default.
+ *
+ * @return string[]
+ */
+function ws_wtable_export_formats()
+{
+    return array('xlsx', 'csv');
+}
+
+/**
  * The name a table downloads as: its name in ASCII letters, digits, dots,
  * dashes and underscores (a header cannot be trusted with more), or
- * table-<id> when nothing is left. Pure.
+ * table-<id> when nothing is left, with the format's extension (xlsx for
+ * one not known). Pure.
  *
  * @param string $name
  * @param int    $table_id
+ * @param string $format ws_wtable_export_formats()
  * @return string
  */
-function ws_wtable_export_file_name($name, $table_id)
+function ws_wtable_export_file_name($name, $table_id, $format = 'xlsx')
 {
+    $extension = in_array((string) $format, ws_wtable_export_formats(), true) ? (string) $format : 'xlsx';
     $ascii = strtr((string) $name, array('ç' => 'c', 'Ç' => 'C', 'ğ' => 'g', 'Ğ' => 'G', 'ı' => 'i', 'İ' => 'I', 'ö' => 'o', 'Ö' => 'O', 'ş' => 's', 'Ş' => 'S', 'ü' => 'u', 'Ü' => 'U'));
     $ascii = trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '_', $ascii), '._-');
 
-    return (($ascii === '') ? 'table-' . (int) $table_id : substr($ascii, 0, 80)) . '.xlsx';
+    return (($ascii === '') ? 'table-' . (int) $table_id : substr($ascii, 0, 80)) . '.' . $extension;
+}
+
+/**
+ * A sheet of ws_wtable_export_sheet() as a CSV file's bytes: a UTF-8 byte
+ * order mark (Excel reads a file without one in the system's code page),
+ * the heading line, then a line a row, every cell quoted for the importers'
+ * reader (pg_csv_export_line()). Numbers are figures with a dot and a date
+ * is ISO; a text cell, the headings too, takes the formula guard, so a
+ * value that starts like a formula is shown, never run. Pure.
+ *
+ * @param array $sheet headings, rows
+ * @return string
+ */
+function ws_wtable_export_csv($sheet)
+{
+    $out = "\xEF\xBB\xBF" . pg_csv_export_line((array) $sheet['headings'], array_keys((array) $sheet['headings']));
+
+    foreach ((array) $sheet['rows'] as $line) {
+        $cells = array();
+        $texts = array();
+
+        foreach (array_values((array) $line) as $index => $value) {
+            if (is_array($value)) {
+                $value = (string) ($value['date'] ?? '');
+            } elseif (is_float($value)) {
+                $value = ws_wtable_screen_number_text($value);
+            } elseif (!is_int($value)) {
+                $texts[] = $index;
+            }
+
+            $cells[] = (string) $value;
+        }
+
+        $out .= pg_csv_export_line($cells, $texts);
+    }
+
+    return $out;
+}
+
+/**
+ * The Download entries of the table's "⋯": Excel and CSV of every row, and
+ * while a filter or sort is on, both again with the screen's query, which
+ * download only what the filter shows, in its order. Pure but for lang().
+ *
+ * @param string $table_url workspace_wtables.php?id=N
+ * @param string $query_qs  the screen's query as '&…', '' when none is on
+ * @return array entries for ws_wtable_screen_menu()
+ */
+function ws_wtable_export_menu($table_url, $query_qs)
+{
+    $words = array(
+        'xlsx' => array(lang('Excel'), lang('Filtered Excel'), 'bi-file-earmark-spreadsheet'),
+        'csv'  => array(lang('CSV'), lang('Filtered CSV'), 'bi-filetype-csv'),
+    );
+    $items = array(array('header' => lang('Download')));
+
+    foreach (($query_qs === '') ? array('') : array('', (string) $query_qs) as $qs) {
+        foreach ($words as $format => $word) {
+            $items[] = array('label' => ($qs === '') ? $word[0] : $word[1], 'icon' => $word[2], 'href' => $table_url . '&download=' . $format . $qs, 'download' => true);
+        }
+    }
+
+    return $items;
+}
+
+/**
+ * Writes a table's rows, as its reader sees them, to a temporary file under
+ * data/temp in a download format: every row in the table's order, or with
+ * an active query (checked by the caller) the rows it keeps in its order.
+ * The caller sends the file and deletes it. Reads the database.
+ *
+ * @param array  $viewer
+ * @param array  $table  ws_wtable_for()
+ * @param string $format ws_wtable_export_formats()
+ * @param array  $query  ws_wtable_query(), fitting the table
+ * @return string|false the file's path
+ */
+function ws_wtable_export_write($viewer, $table, $format, $query)
+{
+    $columns = ws_wtable_columns((int) $table['id']);
+    $rows = ws_wtable_rows((int) $table['id'], $columns);
+
+    if (ws_wtable_query_active($query)) {
+        $rows = ws_wtable_query_rows($columns, $rows, $query);
+    }
+
+    $rows = ws_wtable_joined_fill($viewer, $columns, $rows);
+    $lookup_targets = ws_wtable_joined_targets($viewer, $columns);
+    $person_ids = ws_wtable_lookup_person_ids($lookup_targets, $rows);
+
+    foreach ($rows as $row) {
+        foreach ($columns as $column_id => $column) {
+            if (($column['type'] === 'person') && !empty($row['cells'][$column_id])) {
+                $person_ids[] = (int) $row['cells'][$column_id];
+            }
+        }
+    }
+
+    $sheet = ws_wtable_export_sheet($columns, $rows, ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)), ws_wtable_link_texts($viewer, $columns, $rows)), $lookup_targets));
+    $directory = PG_FUNCTIONS_DIR . '/data/temp';
+    $path = (is_dir($directory) || @mkdir($directory, 0755, true)) ? @tempnam($directory, 'wtable_') : false;
+
+    if ($path === false) {
+        return false;
+    }
+
+    $written = ($format === 'csv')
+        ? (@file_put_contents($path, ws_wtable_export_csv($sheet)) !== false)
+        : pg_xlsx_write_plain($sheet['headings'], $sheet['rows'], $path, (string) $table['name']);
+
+    if (!$written) {
+        @unlink($path);
+
+        return false;
+    }
+
+    return $path;
 }
 
 /**

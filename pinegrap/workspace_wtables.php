@@ -654,37 +654,34 @@ if ($table && (($_GET['board_json'] ?? '') === '1')) {
     exit;
 }
 
-// The table as an Excel workbook: one sheet, the heading row in bold, every
-// row in the table's order (ws_wtable_export_sheet()). Viewing the table is
+// The table as a download, an Excel workbook or a CSV file: every row in
+// the table's order, or with the screen's query (the Download entries that
+// keep the filter) the rows it keeps in its order; a query that does not
+// fit is left out, as the screen then shows every row. Viewing the table is
 // enough, as the screen shows the same cells.
-if ($table && (($_GET['download'] ?? '') === 'xlsx')) {
-    $columns = ws_wtable_columns((int) $table['id']);
-    $rows = ws_wtable_joined_fill($viewer, $columns, ws_wtable_rows((int) $table['id'], $columns));
-    $lookup_targets = ws_wtable_joined_targets($viewer, $columns);
-    $person_ids = ws_wtable_lookup_person_ids($lookup_targets, $rows);
+if ($table && in_array($_GET['download'] ?? '', ws_wtable_export_formats(), true)) {
+    $format = (string) $_GET['download'];
+    $team_names = array();
 
-    foreach ($rows as $row) {
-        foreach ($columns as $column_id => $column) {
-            if (($column['type'] === 'person') && !empty($row['cells'][$column_id])) {
-                $person_ids[] = (int) $row['cells'][$column_id];
-            }
-        }
+    foreach (ws_team_members() as $person) {
+        $team_names[(int) $person['id']] = array('name' => (string) $person['name']);
     }
 
-    $sheet = ws_wtable_export_sheet($columns, $rows, ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)), ws_wtable_link_texts($viewer, $columns, $rows)), $lookup_targets));
-    $directory = PG_FUNCTIONS_DIR . '/data/temp';
-    $path = (is_dir($directory) || @mkdir($directory, 0755, true)) ? @tempnam($directory, 'wtable_') : false;
+    $export_columns = ws_wtable_columns((int) $table['id']);
+    $export_query = ws_wtable_query_from_screen($export_columns, ws_wtable_query_from_get($_GET), $team_names, defined('DATE_FORMAT') ? (string) DATE_FORMAT : '');
 
-    if (($path === false) || !pg_xlsx_write_plain($sheet['headings'], $sheet['rows'], $path, (string) $table['name'])) {
-        if ($path !== false) {
-            @unlink($path);
-        }
+    if (ws_wtable_query_active($export_query) && (ws_wtable_query_refusal($export_columns, $export_query) !== '')) {
+        $export_query = ws_wtable_query(array());
+    }
 
+    $path = ws_wtable_export_write($viewer, $table, $format, $export_query);
+
+    if ($path === false) {
         output_error(h(lang('The file could not be written. Check that data/temp is writable.')) . ' <a href="' . h($self_url . '?id=' . (int) $table['id']) . '">' . h(lang('Back')) . '</a>');
     }
 
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header('Content-Disposition: attachment; filename="' . ws_wtable_export_file_name((string) $table['name'], (int) $table['id']) . '"');
+    header(($format === 'csv') ? 'Content-Type: text/csv; charset=utf-8' : 'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . ws_wtable_export_file_name((string) $table['name'], (int) $table['id'], $format) . '"');
     header('Content-Length: ' . (int) filesize($path));
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: private, no-store');
@@ -1121,14 +1118,7 @@ if (!$table) {
     // label), and a sort. A query that does not fit the table is named and
     // the rows show unfiltered.
     $screen_query = ws_wtable_query_from_get($_GET);
-    $query = array('where' => array()) + $screen_query;
-    unset($query['typed']);
-
-    foreach ($screen_query['typed'] as $line) {
-        $column = $columns[(string) $line['column']] ?? null;
-        $query['where'][] = array('column' => $line['column'], 'op' => $line['op'],
-            'value' => is_array($column) ? ws_wtable_query_screen_value($column, $line['value'], $team_names, defined('DATE_FORMAT') ? (string) DATE_FORMAT : '') : $line['value']);
-    }
+    $query = ws_wtable_query_from_screen($columns, $screen_query, $team_names, defined('DATE_FORMAT') ? (string) DATE_FORMAT : '');
 
     $query_refusal = ws_wtable_query_active($query) ? ws_wtable_query_refusal($columns, $query) : '';
     $query_on = ws_wtable_query_active($query) && ($query_refusal === '');
@@ -2111,11 +2101,18 @@ if (!$table) {
         $menu[] = $flow_item;
     }
 
-    $menu[] = array('label' => lang('Download as Excel'), 'icon' => 'bi-file-earmark-spreadsheet', 'href' => $table_url . '&download=xlsx', 'download' => true, 'key' => 'download');
-
     if ($import_rows_card !== '') {
         $menu[] = array('label' => lang('Import'), 'icon' => 'bi-file-earmark-arrow-up', 'drawer' => 'ws-wt-import-rows');
     }
+
+    if (!empty($menu)) {
+        $menu[] = array('divider' => true);
+    }
+
+    // Download: Excel and CSV, and while the table view's filter is on, both
+    // again keeping only what it shows. The divider after them ends the
+    // header's group, so the rows below do not read as downloads.
+    $menu = array_merge($menu, ws_wtable_export_menu($table_url, (!$on_board && $query_on) ? '&' . http_build_query(ws_wtable_query_params($screen_query)) : ''));
 
     $menu[] = array('divider' => true);
     $menu[] = array('label' => lang('Columns'), 'icon' => 'bi-layout-three-columns', 'drawer' => 'ws-wt-columns');
