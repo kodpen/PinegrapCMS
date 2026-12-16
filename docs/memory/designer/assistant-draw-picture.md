@@ -5,7 +5,7 @@ module: designer_ai_picture
 ---
 
 ## What does draw_picture make?
-- A tool of a request asked in the Studio only (`pg_design_ai_tools()` adds it beside the Console's tools; refused from a channel). `includes/workspace/ai.php` routes it as a page tool; it is not in `pg_design_ai_tool_names()` (every request's).
+- In the Studio, a tool of its request (`pg_design_ai_tools()` adds it beside the Console's tools; refused from a channel); a talk has its own (`workspace/assistant-picture-card.md`). `includes/workspace/ai.php` routes it as a page tool; it is not in `pg_design_ai_tool_names()` (every request's).
 - Arguments: `page_id`, `node` (an image content node or `<img>`; a bound src is refused), `file` (id or address of a picture the person may attach, `pg_design_ai_attach_resolve()`), `background` (#rrggbb, white by default), `width`/`height` (16-4000; else the node's own pixel width/height, else 1200 × 600), `layers` (at most 12, back to front), `alt`, `name`.
 - The document (`pg_design_ai_picture_doc()`): the file as a layer covering the board (`pg_design_ai_picture_cover()`), then each text or shape layer as an agent's canvas write makes it (`ws_canvas_write_layer()`, `workspace/agent-canvas-layer-writes.md`). A rectangle or ellipse keeps its own w and h. A text with no font or preset is set in Roboto: a font list (`sans`) sends the whole drawing to a browser (`platform/image-server-draw.md`).
 
@@ -24,10 +24,10 @@ module: designer_ai_picture
 - The button reads "Place it": the key "Place" is the noun "Yer" in Turkish.
 - Start row "Make a picture"; work list line "Drew a picture" with "1200 × 600".
 
-## What is left?
-- Claude and the external API have no draw_picture: Claude writes operations through the API, and an endpoint that draws into a design's folder is not built.
+## How does Claude draw one, and outside the Studio?
+- Claude: `POST /workspace/claude/requests/{id}/picture` with `node` draws into the design's folder; Claude proposes the url. A talk's picture: `workspace/assistant-picture-card.md`.
 
 ## Tests?
-- `tests/designer_ai_picture_test.php`: the tool offered in the Studio alone, the sides, the cover, the document's layers and refusals, the card's summary, an address read to a file name. The draw, the take and the card: the sandbox.
+- `tests/designer_ai_picture_test.php`: the tool, the sides, the cover, the layers and refusals, the card's summary. The draw, the take and the card: the sandbox.
 
 Related: studio-assistant-attachments.md, workspace/agent-canvas-picture.md

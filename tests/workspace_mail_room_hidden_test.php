@@ -118,6 +118,10 @@ function workspace_mail_room_hidden_test_readers()
 		// The Workspace list's group "Assistants": the person's own talks,
 		// by the kind.
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
+		// A picture drawn in the person's own talk: its folder, by the kind
+		// (assistant_talk_picture.php); the File Manager's send from it.
+		'includes/workspace/assistant_talk_picture.php::ws_talk_picture_named' => array('talk'),
+		'includes/workspace/library.php::ws_library_file'                  => array('talk'),
 		// The questions of a talk answered one after the other, and the
 		// requests asked in one, by the kind.
 		'includes/workspace/assistant_talk_ask.php::ws_talk_queue_free_sql' => array('talk'),

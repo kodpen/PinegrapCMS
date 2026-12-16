@@ -35,6 +35,11 @@
  *   the right): one request for the answer; then each card is drawn as it
  *   stands after and one sentence says how it went. A card decided in the
  *   Workspace is neither counted nor touched.
+ * - pictures(): a picture the assistant drew in the talk (the answer's
+ *   line.pictures, built by ws_talk_picture_card()): the picture, its name
+ *   and size, then "Edit in Artifact Canvas" (filled) and "Send to
+ *   channel" (quiet), which open the File Manager on the file, and "Draw
+ *   again" (ghost, at the right), which puts its words in the writing box.
  * - links(): the records and reports the answer names, as small quiet
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
@@ -457,6 +462,61 @@
         return row;
     }
 
+    // One picture's card. again() puts "Draw again"'s words in the
+    // writing box; the other two are the server's addresses only.
+    function picture(data, words, again) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture");
+        var frame = el("div", "pg-assistant-picture-frame");
+        var image = el("img", "");
+
+        image.src = data.url;
+        image.alt = "";
+        image.loading = "lazy";
+        if (data.width && data.height) {
+            image.width = data.width;
+            image.height = data.height;
+        }
+        frame.appendChild(image);
+        node.appendChild(frame);
+        node.appendChild(el("div", "pg-assistant-card-title", data.name));
+        node.appendChild(el("p", "pg-text-meta", data.pending ? words.drawing : data.size));
+
+        var foot = el("div", "pg-assistant-card-foot");
+        var edit = el("a", "pg-button pg-button-sm pg-button-fill", words.edit_canvas);
+        var send = el("a", "pg-button pg-button-sm pg-button-quiet", words.send_channel);
+
+        edit.href = data.edit;
+        send.href = data.send;
+        foot.appendChild(edit);
+        foot.appendChild(send);
+
+        if (again) {
+            var redraw = button("pg-button-ghost pg-assistant-card-dismiss", words.draw_again);
+            redraw.addEventListener("click", function () {
+                again(words.draw_again_text);
+            });
+            foot.appendChild(redraw);
+        }
+
+        node.appendChild(foot);
+
+        return node;
+    }
+
+    function pictures(items, words, again) {
+        if (!items || !items.length) {
+            return null;
+        }
+
+        var box = el("div", "pg-assistant-pictures");
+
+        items.forEach(function (one) {
+            box.appendChild(picture(one, words, again));
+        });
+
+        return box;
+    }
+
     // The question before "Apply all": the look's confirm where the
     // panel has it.
     function askApply(words, n) {
@@ -593,6 +653,12 @@
 
         if (asking) {
             out.appendChild(asking);
+        }
+        // The pictures first: a proposal below may carry one of them.
+        var drawn = pictures(item.pictures, words, job.again);
+
+        if (drawn) {
+            out.appendChild(drawn);
         }
         if (item.cards && item.cards.length) {
             out.appendChild(cardList(item, words, decide, decideAll));
@@ -753,5 +819,5 @@
         return wrap;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, links: links, under: under, picker: picker};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, links: links, pictures: pictures, under: under, picker: picker};
 })();

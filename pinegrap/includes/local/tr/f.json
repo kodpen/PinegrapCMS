@@ -2706,6 +2706,7 @@
     "file ({var:1}) from a submitted form was deleted because a custom form field was deleted": "özel bir form alanı silindiği için gönderilen bir formdaki dosya ({var:1}) silindi",
     "file ({var:1}) is no longer a canvas template": "dosya ({var:1}) artık tuval şablonu değil",
     "file ({var:1}) was converted to {var:2}": "dosya ({var:1}) {var:2} biçimine dönüştürüldü",
+    "file ({var:1}) was copied from the assistant's talk": "dosya ({var:1}) asistanla konuşmadan kopyalandı",
     "file ({var:1}) was created": "dosya ({var:1}) oluşturuldu",
     "file ({var:1}) was created in the Artifact Canvas": "dosya ({var:1}) Yapıt Tuvali'nde oluşturuldu",
     "file ({var:1}) was deleted": "dosya ({var:1}) silindi",

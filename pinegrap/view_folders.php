@@ -232,6 +232,14 @@ if ($explorer_area != 'catalog') {
     } elseif (($initial_file_id > 0) && isset($_GET['window']) && ($_GET['window'] == '1')) {
         // ?file=N&window=1: arrive with the file's window open.
         $initial_action = 'file_window';
+    } elseif (($initial_file_id > 0) && isset($_GET['canvas']) && ($_GET['canvas'] == '1')) {
+        // ?file=N&canvas=1: the picture opened in the Artifact Canvas, as
+        // "Edit in Artifact Canvas" under an assistant's picture asks.
+        $initial_action = 'canvas';
+    } elseif (($initial_file_id > 0) && isset($_GET['send']) && ($_GET['send'] == '1')) {
+        // ?file=N&send=1: the Workspace's send with the file chosen;
+        // nothing is posted until Send is pressed there.
+        $initial_action = 'ws_send';
     }
 }
 
@@ -18310,6 +18318,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // whether this person may edit it; a refusal is its toast.
         if ((initialAction === 'file_window') && (initialFileId > 0)) {
             fetchFileEditor(initialFileId, findItem('file', initialFileId));
+        }
+
+        // ?file=N&canvas=1 and ?file=N&send=1, from a picture's card under an
+        // assistant's answer.
+        if ((initialAction === 'canvas') && (initialFileId > 0) && findItem('file', initialFileId)) {
+            openImageEditorFor(findItem('file', initialFileId));
+        }
+
+        if ((initialAction === 'ws_send') && (initialFileId > 0)) {
+            openWsSend(findItem('file', initialFileId) || { kind: 'file', id: initialFileId, name: '' });
         }
 
         if ((initialAction === 'upload') && newActions().upload) { openUploadModal(); }

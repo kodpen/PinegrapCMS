@@ -338,6 +338,12 @@ function pg_assistant_panel_words()
         'leave_back'    => lang('Take it back'),
         'leave_taken'   => lang('Leave taken back for this job'),
         'go_on'         => lang('Go on'),
+        // A picture's card (assistant_talk_picture.php).
+        'edit_canvas'   => lang('Edit in Artifact Canvas'),
+        'send_channel'  => lang('Send to channel'),
+        'draw_again'    => lang('Draw again'),
+        'draw_again_text' => lang('Draw the picture again in another way.'),
+        'drawing'       => lang('Drawing the picture…'),
         // The picker: {t} is the time of the talk's newest line.
         'pick'          => lang('Choose the assistant'),
         'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),

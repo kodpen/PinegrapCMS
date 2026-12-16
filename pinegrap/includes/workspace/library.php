@@ -289,6 +289,13 @@ function ws_library_file($viewer, $file_id)
         return array('ok' => true, 'error' => '', 'file' => $row);
     }
 
+    // A picture an assistant drew in the person's own talk: its folder is
+    // theirs alone, and "Send to channel" under the picture posts a copy.
+    if ((int) db_value("SELECT COUNT(*) FROM ws_channels WHERE kind = 'assistant' AND created_by = '" . (int) $viewer['id'] . "'
+        AND folder_id = '" . (int) $row['folder'] . "'") > 0) {
+        return array('ok' => true, 'error' => '', 'file' => $row);
+    }
+
     // Said plainly to a person the file manager shows the file to, for the
     // one place they are turned away from: it already belongs to a
     // conversation. Anybody else hears only that there is no such file.
