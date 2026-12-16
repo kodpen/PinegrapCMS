@@ -248,7 +248,7 @@ function ws_claude_api_routes()
             'returns'     => 'WorkspaceChannelContext',
             'summary'     => 'What a channel is about, in one call',
             'description' => 'The channel\'s summary, its latest decisions and notes, its latest messages (oldest first, tags spelled out) and its open tasks: what to read before answering in the channel. The open tasks need tasks:read; without it open_tasks is empty and left_out names the scope. For a discussion, thread holds the channel it was started in and the message it talks over; it is null for a channel. The application chosen for Claude also reads a channel its owner is not in while a request to Claude asked there is open, as the asker reads it.',
-            'details'     => 'thread.message is null when that message was deleted. The application chosen for Claude reads a channel or a discussion its owner is not in while a request to Claude asked there, or a run on one of its tasks, is open: as the person who asked reads it.',
+            'details'     => 'Each message names its files (message_id, file_id, name, kind, api_url, as a request\'s message.files; [] for none): a file shared before a request is part of what to read. thread.message is null when that message was deleted. The application chosen for Claude reads a channel or a discussion its owner is not in while a request to Claude asked there, or a run on one of its tasks, is open: as the person who asked reads it.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 100, 'default' => 50),
@@ -1863,7 +1863,7 @@ function ws_api_channel_context($params)
         return in_array($row['sender_kind'], array('guest', 'mail'), true) ? ws_ai_author($row, null, false) : '';
     };
 
-    $thread = $parent ? ws_api_context_thread_present($parent, $about, $about ? $author($about) : '', $about ? ws_plain_text($viewer, $about['body'], $refs) : '', $about ? $transcript($about) : null) : null;
+    $thread = $parent ? ws_api_context_thread_present($parent, $about, $about ? $author($about) : '', $about ? ws_plain_text($viewer, $about['body'], $refs) : '', $about ? $transcript($about) : null, $about ? ws_api_request_files($about) : array()) : null;
 
     $messages = array();
 
@@ -1882,6 +1882,9 @@ function ws_api_channel_context($params)
             'outside'     => ws_message_outside((string) $row['sender_kind'], ws_api_context_mail_direction($row)),
             'text'        => ws_plain_text($viewer, $row['body'], $refs),
             'transcript'  => $transcript($row),
+            // Every file of its send, as a request's message.files: a file
+            // shared before the request is read from here.
+            'files'       => ws_api_request_files($row),
             'task_id'     => ((int) $row['task_id'] > 0) ? (int) $row['task_id'] : null,
             'created_at'  => api_time($row['created_at']),
         );
@@ -1986,9 +1989,10 @@ function ws_api_channel_context_tasks($tasks_read, $load)
  * @param string     $author who wrote that message, in words
  * @param string      $text       its words as the reader reads them
  * @param string|null $transcript its recording's machine transcript, null for none
+ * @param array[]     $files      ws_api_request_files() of that message
  * @return array
  */
-function ws_api_context_thread_present($parent, $about, $author, $text, $transcript = null)
+function ws_api_context_thread_present($parent, $about, $author, $text, $transcript = null, $files = array())
 {
     return array(
         'channel' => array(
@@ -2003,6 +2007,7 @@ function ws_api_context_thread_present($parent, $about, $author, $text, $transcr
             'author'      => (string) $author,
             'text'        => (string) $text,
             'transcript'  => ($transcript !== null) ? (string) $transcript : null,
+            'files'       => array_values((array) $files),
             'task_id'     => ((int) $about['task_id'] > 0) ? (int) $about['task_id'] : null,
             'created_at'  => api_time($about['created_at']),
         ) : null,
@@ -2017,7 +2022,7 @@ function ws_api_channel_context_schema()
         'left_out'   => array('string'),
         'thread'     => 'WorkspaceContextThread?',
         'decisions'  => array(array('id' => 'integer', 'kind' => 'string', 'author' => 'string', 'text' => 'string', 'created_at' => 'datetime')),
-        'messages'   => array(array('id' => 'integer', 'parent_id' => 'integer?', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'outside' => 'boolean', 'text' => 'string', 'transcript' => 'string?', 'task_id' => 'integer?', 'created_at' => 'datetime')),
+        'messages'   => array(array('id' => 'integer', 'parent_id' => 'integer?', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'outside' => 'boolean', 'text' => 'string', 'transcript' => 'string?', 'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string')), 'task_id' => 'integer?', 'created_at' => 'datetime')),
         'open_tasks' => array(array('id' => 'integer', 'number' => 'string', 'title' => 'string', 'status' => 'string', 'due_date' => 'date?', 'assignees' => array(array('user_id' => 'integer', 'name' => 'string')))),
     );
 }
@@ -2034,5 +2039,5 @@ function ws_api_context_thread_schema()
 
 function ws_api_context_message_schema()
 {
-    return array('id' => 'integer', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'text' => 'string', 'transcript' => 'string?', 'task_id' => 'integer?', 'created_at' => 'datetime');
+    return array('id' => 'integer', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'text' => 'string', 'transcript' => 'string?', 'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string')), 'task_id' => 'integer?', 'created_at' => 'datetime');
 }

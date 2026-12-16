@@ -4398,8 +4398,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             $asked[] = $heard_line;
         }
 
-        // The files it carries, every file sent with it (ws_file_groups.php).
-        $asked = array_merge($asked, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message))));
+        // The files it carries, every file sent with it (ws_file_groups.php):
+        // Claude fetches them over the API, Pinegrap AI has no tool that
+        // opens one.
+        $asked = array_merge($asked, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message)), $claude));
 
         // Tagged outside a message (a shared note, a table cell, a task).
         $item = function_exists('ws_item_of') ? ws_item_of($row) : null;

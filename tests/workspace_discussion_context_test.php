@@ -61,6 +61,7 @@ function test_workspace_discussion_context_thread()
 			'author'      => 'Claude',
 			'text'        => '@Ayşe the list is ready',
 			'transcript'  => null,
+			'files'       => array(),
 			'task_id'     => null,
 			'created_at'  => api_time(1792580000),
 		),
@@ -69,6 +70,11 @@ function test_workspace_discussion_context_thread()
 	$card = ws_api_context_thread_present($parent, array('kind' => 'task', 'task_id' => '31') + $about, 'Ayşe', '');
 
 	pg_assert_same(31, $card['message']['task_id'], 'a task card names its task');
+
+	// The files of the message it talks over, as a request's message.files.
+	$file = array('message_id' => 470, 'file_id' => 88, 'name' => 'plan.pdf', 'kind' => 'pdf', 'api_url' => 'https://x/api/workspace/messages/470/file');
+	$shared = ws_api_context_thread_present($parent, $about, 'Claude', '', null, array($file));
+	pg_assert_same(array($file), $shared['message']['files'], 'its files');
 	pg_assert_same(array('channel' => array('id' => 9, 'name' => 'products', 'kind' => 'private'), 'message' => null), ws_api_context_thread_present($parent, null, '', ''), 'the message was deleted');
 }
 
@@ -82,11 +88,16 @@ function test_workspace_discussion_context_endpoint()
 	pg_assert_contains("((int) \$about['deleted_at'] === 0)", $context, 'a deleted message is left out');
 	pg_assert_true(strpos($context, '$about ? array($about) : array()') < strpos($context, 'ws_refs_resolve($viewer, $tokens)'), 'its tags are resolved with the others');
 	pg_assert_contains("'thread'     => \$thread", $context, 'answered');
+	pg_assert_contains("'files'       => ws_api_request_files(\$row)", $context, 'each message names its files');
+	pg_assert_contains('ws_api_request_files($about)', $context, 'and the message a discussion talks over');
 
 	$schema = ws_api_channel_context_schema();
 	$objects = ws_openapi_objects();
 
 	pg_assert_same('WorkspaceContextThread?', $schema['thread'], 'declared, may be null');
+	$files = array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string'));
+	pg_assert_same($files, $schema['messages'][0]['files'], "a message's files declared as a request's");
+	pg_assert_same($files, ws_api_context_message_schema()['files'], "the discussion's message too");
 	pg_assert_same('ws_api_context_thread_schema', $objects['WorkspaceContextThread'] ?? '', 'the thread object');
 	pg_assert_same('ws_api_context_message_schema', $objects['WorkspaceContextMessage'] ?? '', 'the message object');
 	pg_assert_same('WorkspaceContextMessage?', ws_api_context_thread_schema()['message'], 'the message may be null');
