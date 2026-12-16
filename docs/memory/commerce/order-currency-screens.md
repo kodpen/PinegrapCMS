@@ -18,7 +18,7 @@ module: order_currency
 - The cancellation e-mail (`_send_order_cancellation_email()`) names the total with `pg_order_money()`; `process_order_cancellation()` reads `charged_currency` for it. Before PR #12964 a EUR order's cancellation said ₺353,94 for €353,94.
 
 ## What stays in base?
-- Sums over orders: the orders list's filter total, strip, sparkline, change figures and its Online / To refund cards read `pg_order_base_sql()`; a row's amount cell prints its own currency (`pg_order_list_amount_html(..., $row)`).
+- Sums over orders: the orders list's filter total, strip, sparkline, change figures and its Online / To refund cards read `pg_order_base_sql()`; a row's amount cell prints its own currency (`pg_order_list_amount_html(..., $row)`), on All Orders for Contact too.
 - Also in base since #15001: the VAT report's uninvoiced orders tax, the API's `GET /reports/sales`, the dashboard's revenue goal and refunds owed, the Workspace scheduled check `sales_today`, Mailchimp's customer total spent; Mailchimp gets an order's own `currency_code`.
 - The Order Report adds orders up, so `pg_order_report_order()` converts each order's figures with `pg_order_base_amount()` (0 when the rate is not known) and prints the base symbol.
 
