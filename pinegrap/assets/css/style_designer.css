@@ -10526,7 +10526,7 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
     .sd-is-group { width: auto; flex: none; white-space: nowrap; }
     .sd-is-list { max-height: none; }
     .sd-is-row { flex-wrap: wrap; }
-    .sd-is-acts { margin-inline-start: 28px; justify-content: flex-start; }
+    .sd-is-acts { flex-basis: calc(100% - 28px); margin-inline-start: 28px; justify-content: flex-start; }
 }
 .sd-move-handle { display: none; }
 .sd-move-head { gap: 8px; }
