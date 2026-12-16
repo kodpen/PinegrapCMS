@@ -97,7 +97,9 @@ $quick_edit = (($user['role'] < 3) || !empty($user['manage_ecommerce'])) ? pg_or
 // the contacts list's My Customers view leaves it out too.
 $list_rows = array();
 
-$query = "SELECT id, order_number, total, order_date, status, payment_method, parasut_exported, parasut_invoice_id" . ($paid_at_column_exists ? ", paid_at, " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) : "") . "
+// A market's order keeps its total in the currency it was charged in: the
+// row reads that currency and prints the total in it, as the orders list does.
+$query = "SELECT id, order_number, total, order_date, status, payment_method, parasut_exported, parasut_invoice_id" . (pg_order_charged_ready() ? ", charged_currency, charged_rate" : "") . ($paid_at_column_exists ? ", paid_at, " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) : "") . "
     FROM orders
     WHERE contact_id = ? AND status != 'incomplete'
     ORDER BY order_date DESC";
@@ -110,7 +112,7 @@ while ($row = mysqli_fetch_assoc($result)) {
         'id' => $order_id,
         'cells' => array(
             'order_number' => pg_list_cell('<a href="view_order.php?id=' . $order_id . '&amp;send_to=' . h(urlencode(REQUEST_URL)) . '" data-pg-open>' . h(((string) $row['order_number'] !== '') ? $row['order_number'] : '#' . $order_id) . '</a>'),
-            'total' => pg_list_cell(pg_format_money($row['total'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['total'])),
+            'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], null, $row), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['total'])),
             'status' => pg_list_cell(pg_order_list_status_html($row, $paid_at_column_exists), 'align-middle text-nowrap',
                 (isset($quick_edit['status']['options'][$status]) ? pg_list_edit_cell_attributes($quick_edit, 'status', $order_id, $status) : array()) + array('data-pg-sort-value' => $status)),
             'order_date' => pg_list_cell_export(pg_list_cell(get_relative_time(array('timestamp' => $row['order_date'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['order_date'])), 'datetime', pg_list_export_time($row['order_date'])),
