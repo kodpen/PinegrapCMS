@@ -1345,13 +1345,14 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company FROM orders WHERE id = '" . $id . "'");
+            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company"
+                . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
                 $values['{{customer}}'] = trim(((string) $order['billing_company'] !== '') ? (string) $order['billing_company'] : $order['billing_first_name'] . ' ' . $order['billing_last_name']);
-                $values['{{amount}}'] = ws_money_out((int) $order['total']);
+                $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }
 
