@@ -539,3 +539,28 @@ function test_erp_return_part_line_total_rounds_the_exact_product()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 	pg_assert_same(0, preg_match('/round\(\s*\(int\)\s*\$parent\[\'unit_price\'\]\s*\*/', $source));
 }
+
+// A quantity is judged at the four places it is stored with: 0,00001 of a
+// line was built as a line and stored as 0, a numbered return that gave
+// nothing back.
+function test_erp_return_quantity_below_the_stored_places_returns_nothing()
+{
+	$parents = array(pg_test_erp_return_line(1, 2, 10000, 20, 4000));
+	$built = erp_return_build($parents, array(1 => 0.00001));
+
+	pg_assert_same(array(), $built['lines']);
+	pg_assert_same(lang('Choose at least one line to return.'), $built['error']);
+}
+
+// 1,99995 of a 2-piece line is stored as 2 and empties the line, so it takes
+// exactly what is left of the line, not the price of 1,99995 pieces.
+function test_erp_return_quantity_rounded_to_the_stored_places_empties_the_line()
+{
+	$parents = array(pg_test_erp_return_line(1, 2, 10003, 20, 4001));
+	$built = erp_return_build($parents, array(1 => 1.99995));
+
+	pg_assert_same(2.0, $built['lines'][0]['quantity']);
+	pg_assert_same(20006, $built['lines'][0]['line_total']);
+	pg_assert_same(4001, $built['lines'][0]['tax_total']);
+	pg_assert_same(true, $built['is_full']);
+}

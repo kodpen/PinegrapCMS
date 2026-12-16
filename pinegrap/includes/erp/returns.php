@@ -165,7 +165,10 @@ function erp_return_lines_left(array $lines)
  */
 function erp_return_build($parent_lines, $quantities)
 {
-    $quantities = (array) $quantities;
+    // Judged at the four places a line's quantity is stored with: 0.00001
+    // passed as above zero and was stored as 0, a numbered return that gave
+    // nothing back.
+    $quantities = array_map('erp_quantity_round', (array) $quantities);
     // Credit lines given a quantity by the caller, before the ones left out
     // are filled in with the goods' share: only those are held per VAT rate.
     $typed_credits = array();
