@@ -464,6 +464,7 @@
     "Updates Page Styles, Page Regions, Common Regions, Designer Regions, Dynamic Regions, Products, Product Groups, Submitted Forms, Comments, and Ads.": "Sayfa Stillerini, Sayfa Bölgelerini, Ortak Bölgeleri, Tasarımcı Bölgelerini, Dinamik Bölgeleri, Ürünleri, Ürün Gruplarını, Gönderilen Formları, Yorumları ve Reklamları Günceller.",
     "Updates and backups": "Güncellemeler ve yedekler",
     "Updates and maintenance": "Güncellemeler ve Bakım",
+    "Updates are verified with one signature: this server's PHP has no OpenSSL.": "Güncellemeler tek imzayla doğrulanıyor: bu sunucunun PHP'sinde OpenSSL yok.",
     "Updates arrive over Wi-Fi, install at night and never wipe your data; the phone tells you what is new the next morning.": "Güncellemeler Wi-Fi üzerinden gelir, gece kurulur ve verilerinizi asla silmez; telefon ertesi sabah neyin yeni olduğunu söyler.",
     "Updates the customer expects: an order received, shipped or delivered, a form answered.": "Müşterinin beklediği bilgilendirmeler: sipariş alındı, kargoya verildi ya da teslim edildi, form yanıtlandı.",
     "Updates the exchange rates of the store's currencies.": "Mağaza para birimlerinin döviz kurlarını günceller.",

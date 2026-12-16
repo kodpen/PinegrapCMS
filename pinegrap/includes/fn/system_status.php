@@ -3798,6 +3798,14 @@ function get_system_status_checks()
         time()
     );
 
+    // A server whose PHP has no OpenSSL verifies updates with the SLH-DSA
+    // signature alone (pg_vendor_update_steps()): a check that is
+    // otherwise green turns amber with that text, any other state carries
+    // it as a row. The score is not touched: updates are still verified.
+    $update_one_signature = pg_update_one_signature_warning();
+    $update_detail = ($update_one_signature === '') ? array()
+        : array(array('label' => lang($update_one_signature), 'state' => 'warn', 'when' => ''));
+
     if ($update_state === 'available') {
         $output .= $makeIcon(
             'bi-arrow-up-circle-fill',
@@ -3805,7 +3813,8 @@ function get_system_status_checks()
             'Software Update',
             'A software update is available.',
             lang('New version'),
-            'software_update.php'
+            'software_update.php',
+            $update_detail
         );
         $score -= $weights['update'] * 0.5;
     } elseif ($update_state === 'off') {
@@ -3815,7 +3824,8 @@ function get_system_status_checks()
             'Software Update',
             'Update checks are turned off in data/config.php (SOFTWARE_UPDATE_CHECK), so it is not known whether an update is waiting.',
             lang('Checks off'),
-            'software_update.php'
+            'software_update.php',
+            $update_detail
         );
         $score -= $weights['update'] * 0.5;
     } elseif ($update_state === 'never') {
@@ -3825,7 +3835,8 @@ function get_system_status_checks()
             'Software Update',
             'The software has never been checked for updates, so it is not known whether one is waiting.',
             lang('Not checked'),
-            'software_update.php'
+            'software_update.php',
+            $update_detail
         );
         $score -= $weights['update'] * 0.5;
     } elseif ($update_state === 'failed') {
@@ -3835,7 +3846,8 @@ function get_system_status_checks()
             'Software Update',
             'The last update check got no answer from the update server, so it is not known whether an update is waiting. The Site Log has the reason.',
             lang('Check failed'),
-            'software_update.php'
+            'software_update.php',
+            $update_detail
         );
         $score -= $weights['update'] * 0.5;
     } elseif ($update_state === 'stale') {
@@ -3845,15 +3857,16 @@ function get_system_status_checks()
             'Software Update',
             'The last answer of the update server is more than a week old, so it is not known whether an update is waiting.',
             lang('Not checked recently'),
-            'software_update.php'
+            'software_update.php',
+            $update_detail
         );
         $score -= $weights['update'] * 0.5;
     } else {
         $output .= $makeIcon(
             'bi-check-circle-fill',
-            'fg-success',
+            ($update_one_signature === '') ? 'fg-success' : 'fg-warning',
             'Software Update',
-            'The software is up to date.',
+            ($update_one_signature === '') ? 'The software is up to date.' : $update_one_signature,
             defined('VERSION') ? VERSION : lang('OK'),
             'software_update.php'
         );

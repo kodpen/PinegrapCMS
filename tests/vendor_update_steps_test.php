@@ -5,7 +5,8 @@
  * Tests for the checks a signed software update passes before its package is
  * extracted (includes/fn/update.php): pg_vendor_update_steps() against every
  * case of tests/fixtures/vendor_api/update_steps.json that passes the check
- * step, a P-256 pair made at test time for the signature, a ZIP built here
+ * step, a P-256 pair made at test time for the signature, a two-line
+ * signature file (a P-384 pair made here and NIST's SLH-DSA vector), a ZIP built here
  * for the package facts, and a package swapped between the download and the
  * replace step.
  *
@@ -19,9 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// The vendor's vectors, kept byte for byte, predate the second signature:
+// their baseline is given one that verifies.
 function vendor_update_steps_test_vectors()
 {
-	return json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/vendor_api/update_steps.json'), true);
+	$vectors = json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/vendor_api/update_steps.json'), true);
+	$vectors['baseline']['observed']['slh_dsa_verify_result'] = true;
+
+	return $vectors;
 }
 
 function vendor_update_steps_test_set(&$array, $path, $value)
@@ -68,7 +74,9 @@ function vendor_update_steps_test_site($state)
 
 function vendor_update_steps_test_keys($state)
 {
-	return array_fill_keys($state['embedded_key_ids'], "-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----\n");
+	$empty = "-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----\n";
+
+	return array_fill_keys($state['embedded_key_ids'], array('ecdsa' => $empty, 'slh_dsa' => $empty));
 }
 
 // A ZIP shaped like the update package: the codebase under pinegrap/ with
@@ -100,15 +108,23 @@ function vendor_update_steps_test_rmdir($dir)
 }
 
 // Every case that passes the check step stops where the vectors say, with
-// their outcome and reason.
+// their outcome and reason. A server without openssl_verify() now updates
+// on the second signature alone (decisions-made-product-244).
 function test_vendor_update_steps_follow_the_vectors()
 {
 	$vectors = vendor_update_steps_test_vectors();
 	$ran = 0;
+	$superseded = array(
+		'openssl_verify_missing' => array('outcome' => 'extract', 'stopped_at' => null, 'reason' => null),
+	);
 
 	foreach ($vectors['cases'] as $case) {
 		if ($case['expect']['stopped_at'] === 'check') {
 			continue;
+		}
+
+		if (isset($superseded[$case['id']])) {
+			$case['expect'] = $superseded[$case['id']];
 		}
 
 		$state = $vectors['baseline'];
@@ -140,9 +156,10 @@ function test_vendor_update_steps_ask_for_each_observation_in_turn()
 
 	$expect = array(
 		array(array(), 'signature'),
-		array(array('openssl_verify_result' => 1), 'manifest'),
-		array(array('openssl_verify_result' => 1, 'manifest_sha256' => $observed['manifest_sha256'], 'manifest' => $observed['manifest']), 'download'),
-		array(array('openssl_verify_result' => 1, 'manifest_sha256' => $observed['manifest_sha256'], 'manifest' => $observed['manifest'], 'download' => $observed['download']), 'package'),
+		array(array('openssl_verify_result' => 1), 'signature'),
+		array(array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => true), 'manifest'),
+		array(array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => true, 'manifest_sha256' => $observed['manifest_sha256'], 'manifest' => $observed['manifest']), 'download'),
+		array(array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => true, 'manifest_sha256' => $observed['manifest_sha256'], 'manifest' => $observed['manifest'], 'download' => $observed['download']), 'package'),
 	);
 
 	foreach ($expect as $row) {
@@ -161,7 +178,7 @@ function test_vendor_update_steps_ask_for_each_observation_in_turn()
 
 	$foreign = $pin;
 	$foreign['package_url'] = 'https://downloads.example.net/p.zip';
-	$partial = $expect[2][0];
+	$partial = $expect[3][0];
 
 	pg_assert_same(array('outcome' => 'refuse', 'stopped_at' => 'download', 'reason' => 'download_refused'), pg_vendor_update_steps($foreign, $site, $keys, $partial));
 
@@ -169,6 +186,12 @@ function test_vendor_update_steps_ask_for_each_observation_in_turn()
 	$facts = array('size' => $observed['size'], 'sha256' => $observed['sha256'], 'first_bytes_hex' => $observed['first_bytes_hex'], 'zip_versions_last' => $observed['zip_versions_last']);
 
 	pg_assert_same(array('outcome' => 'extract', 'stopped_at' => null, 'reason' => null), pg_vendor_update_steps($pin, $site, $keys, $facts, 'package'));
+
+	// Without openssl_verify() only the second signature is waited for.
+	$site['openssl_verify_exists'] = false;
+
+	pg_assert_same('signature', pg_vendor_update_steps($pin, $site, $keys, array('openssl_verify_result' => null))['stopped_at'], 'waits for the second signature');
+	pg_assert_same('manifest', pg_vendor_update_steps($pin, $site, $keys, array('slh_dsa_verify_result' => true))['stopped_at'], 'the first line is not waited for');
 }
 
 // Manifest and signature addresses are checked before they are fetched:
@@ -324,8 +347,8 @@ function test_vendor_update_signature_digest_follows_the_curve()
 	pg_assert_same('unverifiable', pg_vendor_update_verify($manifest, $sign($p384, OPENSSL_ALGO_SHA384), $p384_public, array('prime256v1')), 'an OpenSSL without P-384');
 	pg_assert_same(1, pg_vendor_update_verify($manifest, $sign($p256, OPENSSL_ALGO_SHA256), $p256_public, array('prime256v1')), 'P-256 on that OpenSSL');
 
-	foreach (pg_vendor_release_keys() as $id => $pem) {
-		pg_assert_same(0, pg_vendor_update_verify($manifest, $sign($p256, OPENSSL_ALGO_SHA256), $pem), $id . ' is read as a key');
+	foreach (pg_vendor_release_keys() as $id => $pair) {
+		pg_assert_same(0, pg_vendor_update_verify($manifest, $sign($p256, OPENSSL_ALGO_SHA256), $pair['ecdsa']), $id . ' is read as a key');
 	}
 
 	$other = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp521r1'));
@@ -425,33 +448,167 @@ function test_vendor_update_package_path()
 	}
 }
 
-// Two release keys ship: lower-case ids the release answer's sig_key_id may
-// name, P-384 public keys, pinned by the SHA-256 of their PEM text so an edit
-// shows here.
+// Two release key ids ship, each naming a pair: lower-case ids the release
+// answer's sig_key_id may name, a P-384 and an SLH-DSA-SHA2-192s public key,
+// pinned by the SHA-256 of their PEM text so an edit shows here.
 function test_vendor_update_release_keys()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/slh_dsa.php');
+
 	$keys = pg_vendor_release_keys();
 	$fingerprints = array(
-		'kp-2027a' => 'dffc44a967727096e1fbf69acf32dd46097fe5fb5f01c1c51878ee2bda3010ba',
-		'kp-2027b' => '0bea36326a4b2e6ae6e7824b93dd5067876506fdebdb5ac2cd61b449c7851613',
+		'kp-2027a' => array(
+			'ecdsa'   => 'dffc44a967727096e1fbf69acf32dd46097fe5fb5f01c1c51878ee2bda3010ba',
+			'slh_dsa' => 'fbd4055f4a1fbb5923bd12ee26835d9a3f4f706d4e67344e099e9f3199eca66d',
+		),
+		'kp-2027b' => array(
+			'ecdsa'   => '0bea36326a4b2e6ae6e7824b93dd5067876506fdebdb5ac2cd61b449c7851613',
+			'slh_dsa' => 'd313807d7140f18482879f800b796a6f71261286f549b992389da4e7826754bd',
+		),
 	);
 
 	pg_assert_same(array_keys($fingerprints), array_keys($keys), 'the two ids');
 
-	foreach ($keys as $id => $pem) {
+	foreach ($keys as $id => $pair) {
 		pg_assert_same(1, preg_match('/\A[a-z0-9][a-z0-9._-]{0,15}\z/', $id), $id . ': an id the release check reads');
-		pg_assert_same($fingerprints[$id], hash('sha256', $pem), $id . ': fingerprint');
+		pg_assert_same(array('ecdsa', 'slh_dsa'), array_keys($pair), $id . ': a pair');
+		pg_assert_same($fingerprints[$id]['ecdsa'], hash('sha256', $pair['ecdsa']), $id . ': P-384 fingerprint');
+		pg_assert_same($fingerprints[$id]['slh_dsa'], hash('sha256', $pair['slh_dsa']), $id . ': SLH-DSA fingerprint');
+		pg_assert_same(48, strlen((string) pg_slh_dsa_public_key($pair['slh_dsa'])), $id . ': an SLH-DSA-SHA2-192s key');
 
 		if (!function_exists('openssl_pkey_get_public')) {
 			continue;
 		}
 
-		$details = openssl_pkey_get_details(openssl_pkey_get_public($pem));
+		$details = openssl_pkey_get_details(openssl_pkey_get_public($pair['ecdsa']));
 
 		pg_assert_same(OPENSSL_KEYTYPE_EC, $details['type'], $id . ': an EC key');
 		pg_assert_same('secp384r1', $details['ec']['curve_name'], $id . ': P-384');
-		pg_assert_same($pem, $details['key'], $id . ': the PEM OpenSSL writes');
+		pg_assert_same($pair['ecdsa'], $details['key'], $id . ': the PEM OpenSSL writes');
 	}
+}
+
+// The signature file carries two lines, the P-384 signature and the SLH-DSA
+// one; blanks and empty lines are ignored, any other count is no file.
+function test_vendor_update_signature_lines()
+{
+	pg_assert_same(array('QUJD', 'REVG'), pg_vendor_update_signature_lines("QUJD\nREVG\n"), 'two lines');
+	pg_assert_same(array('QUJD', 'REVG'), pg_vendor_update_signature_lines("  QU JD \r\n\r\n\tREVG\r\n  \n"), 'blanks, CRLF and empty lines');
+	pg_assert_same(array('QUJD', 'REVG'), pg_vendor_update_signature_lines("QUJD\rREVG"), 'CR alone, no final line break');
+	pg_assert_same(null, pg_vendor_update_signature_lines('QUJD'), 'one line');
+	pg_assert_same(null, pg_vendor_update_signature_lines("QUJD\nREVG\nR0hJ\n"), 'three lines');
+	pg_assert_same(null, pg_vendor_update_signature_lines(''), 'empty');
+	pg_assert_same(null, pg_vendor_update_signature_lines(" \n\n"), 'blanks only');
+}
+
+// NIST's valid SLH-DSA-SHA2-192s vector with an empty context, the form a
+// release signature takes: its message stands for the manifest bytes.
+function vendor_update_steps_test_slh_vector()
+{
+	$file = json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/slh_dsa/sha2_192s_sigver.json'), true);
+
+	foreach ($file['tests'] as $test) {
+		if ($test['testPassed'] && ($test['context'] === '')) {
+			$key = hex2bin($test['pk']);
+			$der = "\x30\x40\x30\x0b\x06\x09\x60\x86\x48\x01\x65\x03\x04\x03\x16\x03\x31\x00" . $key;
+
+			return array(
+				'message'   => hex2bin($test['message']),
+				'signature' => hex2bin($test['signature']),
+				'pem'       => "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n",
+			);
+		}
+	}
+
+	return null;
+}
+
+// Both lines of a signature file against a key pair: with OpenSSL both are
+// verified, without it the second alone; a line of the other key, other
+// bytes or a file of another shape never verifies.
+function test_vendor_update_signature_pair()
+{
+	$vector = vendor_update_steps_test_slh_vector();
+	pg_assert_true(is_array($vector), 'the vector is read');
+
+	$manifest = $vector['message'];
+	$slh_line = base64_encode($vector['signature']);
+
+	// Without OpenSSL the first line is not read at all.
+	$pair = array('ecdsa' => "-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----\n", 'slh_dsa' => $vector['pem']);
+	$file = "AAAA\n" . $slh_line . "\n";
+
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => true), pg_vendor_update_verify_pair($manifest, $file, $pair, false), 'no OpenSSL: the second line');
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest . ' ', $file, $pair, false), 'no OpenSSL: other bytes');
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, $slh_line, $pair, false), 'no OpenSSL: one line');
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, "AAAA\n" . substr($slh_line, 0, -4) . "\n", $pair, false), 'no OpenSSL: a short signature');
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, "AAAA\n*" . $slh_line . "\n", $pair, false), 'no OpenSSL: not base64');
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, $file, array('slh_dsa' => $vector['pem']), false), 'not a pair');
+
+	if (!function_exists('openssl_sign') || !defined('OPENSSL_KEYTYPE_EC')) {
+		pg_assert_true(true, 'OpenSSL is not available here');
+		return;
+	}
+
+	$made = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1'));
+	openssl_sign($manifest, $signature, $made['key'], OPENSSL_ALGO_SHA384);
+	$pair['ecdsa'] = openssl_pkey_get_details($made['key'])['key'];
+	$ecdsa_line = base64_encode($signature);
+	$file = $ecdsa_line . "\n" . $slh_line . "\n";
+
+	pg_assert_same(array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => true), pg_vendor_update_verify_pair($manifest, $file, $pair, true), 'both lines verify');
+	pg_assert_same(array('openssl_verify_result' => 0, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest . ' ', $file, $pair, true), 'other bytes');
+	$swapped_lines = pg_vendor_update_verify_pair($manifest, $slh_line . "\n" . $ecdsa_line . "\n", $pair, true);
+	pg_assert_true($swapped_lines['openssl_verify_result'] !== 1, 'the lines swapped: the first does not verify');
+	pg_assert_false($swapped_lines['slh_dsa_verify_result'], 'the lines swapped: nor the second');
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, $ecdsa_line . "\n", $pair, true), 'the first line alone');
+	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, chunk_split($ecdsa_line . $slh_line, 64, "\n"), $pair, true), 'one signature over many lines');
+
+	$broken = $vector['signature'];
+	$broken[100] = chr(ord($broken[100]) ^ 0x01);
+	pg_assert_same(array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, $ecdsa_line . "\n" . base64_encode($broken) . "\n", $pair, true), 'the second line changed');
+
+	$other = pg_openssl_key_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1'));
+	$swapped = array('ecdsa' => openssl_pkey_get_details($other['key'])['key'], 'slh_dsa' => $vector['pem']);
+	pg_assert_same(array('openssl_verify_result' => 0, 'slh_dsa_verify_result' => true), pg_vendor_update_verify_pair($manifest, $file, $swapped, true), 'another P-384 key');
+
+	pg_assert_same(array('openssl_verify_result' => 'unverifiable', 'slh_dsa_verify_result' => true), pg_vendor_update_verify_pair($manifest, $file, $pair, true, array('prime256v1')), 'an OpenSSL without P-384');
+
+	foreach (pg_vendor_release_keys() as $id => $release) {
+		pg_assert_same(array('openssl_verify_result' => 0, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, $file, $release, true), $id . ': a test signature does not verify');
+	}
+}
+
+// A site without openssl_verify() updates on the second signature alone and
+// System Status says so; a site that has it never skips the first line.
+function test_vendor_update_one_signature_site()
+{
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$pin = vendor_update_steps_test_pin($state['answer']);
+	$site = vendor_update_steps_test_site($state);
+	$keys = vendor_update_steps_test_keys($state);
+	$observed = array_merge($state['observed'], array('openssl_verify_result' => null, 'slh_dsa_verify_result' => true));
+
+	pg_assert_same('signature_invalid', pg_vendor_update_steps($pin, $site, $keys, $observed)['reason'], 'with OpenSSL the first line is required');
+	pg_assert_same('signature_invalid', pg_vendor_update_steps($pin, $site, $keys, array_merge($observed, array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => false)))['reason'], 'the first verifies, the second does not');
+	pg_assert_same('signature_unverifiable', pg_vendor_update_steps($pin, $site, $keys, array_merge($observed, array('openssl_verify_result' => 'unverifiable')))['reason'], 'an OpenSSL without the curve, whatever the second says');
+	pg_assert_same('extract', pg_vendor_update_steps($pin, $site, $keys, array_merge($observed, array('openssl_verify_result' => 1)))['outcome'], 'both verify');
+
+	$site['openssl_verify_exists'] = false;
+
+	pg_assert_same('extract', pg_vendor_update_steps($pin, $site, $keys, $observed)['outcome'], 'without OpenSSL the second line is enough');
+
+	$observed['slh_dsa_verify_result'] = false;
+
+	pg_assert_same('signature_invalid', pg_vendor_update_steps($pin, $site, $keys, $observed)['reason'], 'without OpenSSL the second must verify');
+
+	$observed['openssl_verify_result'] = 1;
+	$observed['slh_dsa_verify_result'] = null;
+
+	pg_assert_same('signature_invalid', pg_vendor_update_steps($pin, $site, $keys, $observed)['reason'], 'without OpenSSL a first line is no help');
+
+	pg_assert_same("Updates are verified with one signature: this server's PHP has no OpenSSL.", pg_update_one_signature_warning(false), 'the warning');
+	pg_assert_same('', pg_update_one_signature_warning(true), 'none with OpenSSL');
 }
 
 // Every refusal has its own text; the security events are the ones a

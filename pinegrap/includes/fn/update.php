@@ -2466,26 +2466,39 @@ function pg_vendor_release_check($mode)
 // tests/fixtures/vendor_api/update_steps.json.
 
 /**
- * The public keys a release manifest may be signed with: key id => PEM. They
- * ship in the code and change only with a release; never read from config.
- * ECDSA P-384 keys: kp-2027a signs releases; kp-2027b is the spare kept
- * offline, so a release signed with it can retire kp-2027a.
+ * The public keys a release manifest is signed with: key id => the pair,
+ * ecdsa (ECDSA P-384, PEM) and slh_dsa (SLH-DSA-SHA2-192s, the PEM OpenSSL
+ * writes). They ship in the code and change only with a release; never read
+ * from config. kp-2027a signs releases; kp-2027b is the spare kept offline,
+ * so a release signed with it can retire kp-2027a.
  *
  * @return array
  */
 function pg_vendor_release_keys()
 {
     return array(
-        'kp-2027a' => "-----BEGIN PUBLIC KEY-----\n"
-            . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEyAol1H1MYvJoT9F0vVmPQgig+h1DWsoa\n"
-            . "lUD09SHvyDq71E/Kt7TRZ4DzhdUCcOUBp7pYyc167qTZbC3LuAtFwOd2ae5MgEvZ\n"
-            . "VMzxs5RgvFgRZjX0jXaE9bp/8xJMxMAB\n"
-            . "-----END PUBLIC KEY-----\n",
-        'kp-2027b' => "-----BEGIN PUBLIC KEY-----\n"
-            . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEOCLnKlb+ZKS+9dd+XK38tbK1dGvRK25M\n"
-            . "Xj5zp6vHrYUJTaWpfydozEog3W+kab+QwzZ17JL+0h2jcpKLIz0JWHo/9XnkSU1A\n"
-            . "9cFOngMbIaf1nEUB69xkJV5ZR3K46icq\n"
-            . "-----END PUBLIC KEY-----\n",
+        'kp-2027a' => array(
+            'ecdsa'   => "-----BEGIN PUBLIC KEY-----\n"
+                . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEyAol1H1MYvJoT9F0vVmPQgig+h1DWsoa\n"
+                . "lUD09SHvyDq71E/Kt7TRZ4DzhdUCcOUBp7pYyc167qTZbC3LuAtFwOd2ae5MgEvZ\n"
+                . "VMzxs5RgvFgRZjX0jXaE9bp/8xJMxMAB\n"
+                . "-----END PUBLIC KEY-----\n",
+            'slh_dsa' => "-----BEGIN PUBLIC KEY-----\n"
+                . "MEAwCwYJYIZIAWUDBAMWAzEAKFYj2xHMzB03R9ZyF8wi6bGRSm9AdZAN0uUQLLwh\n"
+                . "ruo4m6Dw3tIm1zm1IhE42dPq\n"
+                . "-----END PUBLIC KEY-----\n",
+        ),
+        'kp-2027b' => array(
+            'ecdsa'   => "-----BEGIN PUBLIC KEY-----\n"
+                . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEOCLnKlb+ZKS+9dd+XK38tbK1dGvRK25M\n"
+                . "Xj5zp6vHrYUJTaWpfydozEog3W+kab+QwzZ17JL+0h2jcpKLIz0JWHo/9XnkSU1A\n"
+                . "9cFOngMbIaf1nEUB69xkJV5ZR3K46icq\n"
+                . "-----END PUBLIC KEY-----\n",
+            'slh_dsa' => "-----BEGIN PUBLIC KEY-----\n"
+                . "MEAwCwYJYIZIAWUDBAMWAzEAfA6YlNyVv5RkzvRfTkWXYPAORNo3e7G8fzk+oGTy\n"
+                . "uccnba8ePX/8gx8OiHIXdRzD\n"
+                . "-----END PUBLIC KEY-----\n",
+        ),
     );
 }
 
@@ -2578,12 +2591,12 @@ function pg_vendor_manifest_read($bytes)
 }
 
 /**
- * openssl_verify() of the manifest bytes against a signature file: its
+ * openssl_verify() of the manifest bytes against one ECDSA signature: its
  * blanks and line breaks stripped, then strict base64. The digest follows
  * the key: SHA-256 for a P-256 key, SHA-384 for a P-384 key.
  *
  * @param string     $manifest  the manifest bytes as fetched
- * @param string     $signature the signature file as fetched
+ * @param string     $signature the signature, base64
  * @param string     $key       the public key, PEM
  * @param array|null $curves    the curves this OpenSSL knows; null asks it
  * @return int|false|string|null openssl_verify()'s answer; false for a key
@@ -2634,6 +2647,89 @@ function pg_vendor_update_verify($manifest, $signature, $key, $curves = null)
     }
 
     return @openssl_verify((string) $manifest, $raw, (string) $key, $kind[2]);
+}
+
+/**
+ * The two signatures of a signature file: line 1 the base64 of the DER
+ * ECDSA P-384 signature, line 2 the base64 of the raw SLH-DSA signature.
+ * Blanks inside a line and empty lines are ignored.
+ *
+ * @param string $file the signature file as fetched
+ * @return array|null the two lines, blanks stripped; null for any other
+ *                    count of lines
+ */
+function pg_vendor_update_signature_lines($file)
+{
+    $lines = array();
+
+    foreach (preg_split('/\r\n|\r|\n/', (string) $file) as $line) {
+        $line = preg_replace('/[ \t\x0B\x0C]+/', '', $line);
+
+        if ($line !== '') {
+            $lines[] = $line;
+        }
+    }
+
+    return (count($lines) === 2) ? $lines : null;
+}
+
+/**
+ * Both signatures of a signature file against a key pair of
+ * pg_vendor_release_keys(), over the same manifest bytes. Where OpenSSL can
+ * be called line 1 is checked with pg_vendor_update_verify(); line 2 always
+ * with pg_slh_dsa_verify() (pure form, empty context). Which results are
+ * required is pg_vendor_update_steps()'s rule.
+ *
+ * @param string     $manifest the manifest bytes as fetched
+ * @param string     $file     the signature file as fetched
+ * @param array      $pair     ecdsa and slh_dsa public keys, PEM
+ * @param bool|null  $openssl  whether this server has openssl_verify();
+ *                             null asks it
+ * @param array|null $curves   the curves this OpenSSL knows; null asks it
+ * @return array openssl_verify_result (pg_vendor_update_verify()'s answer;
+ *               null without OpenSSL or without two lines) and
+ *               slh_dsa_verify_result (true only when line 2 verifies)
+ */
+function pg_vendor_update_verify_pair($manifest, $file, $pair, $openssl = null, $curves = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/slh_dsa.php');
+
+    $result = array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false);
+    $lines = pg_vendor_update_signature_lines($file);
+
+    if (($lines === null) || !is_array($pair) || !isset($pair['ecdsa'], $pair['slh_dsa'])) {
+        return $result;
+    }
+
+    if ($openssl === null) {
+        $openssl = function_exists('openssl_verify');
+    }
+
+    if ($openssl) {
+        $result['openssl_verify_result'] = pg_vendor_update_verify($manifest, $lines[0], $pair['ecdsa'], $curves);
+    }
+
+    $raw = base64_decode($lines[1], true);
+    $result['slh_dsa_verify_result'] = is_string($raw) && pg_slh_dsa_verify((string) $manifest, $raw, (string) $pair['slh_dsa']);
+
+    return $result;
+}
+
+/**
+ * The System Status warning of a server that verifies updates with the
+ * second signature alone (pg_vendor_update_steps()).
+ *
+ * @param bool|null $openssl whether this server has openssl_verify(); null
+ *                           asks it
+ * @return string the English text for lang(); '' when both are verified
+ */
+function pg_update_one_signature_warning($openssl = null)
+{
+    if ($openssl === null) {
+        $openssl = function_exists('openssl_verify');
+    }
+
+    return $openssl ? '' : "Updates are verified with one signature: this server's PHP has no OpenSSL.";
 }
 
 /**
@@ -2710,10 +2806,12 @@ function pg_vendor_update_package_facts($path)
  * @param array  $site     installed_version, installed_build, update_channel
  *                         (pg_update_channel() now), api_base and
  *                         openssl_verify_exists
- * @param array  $keys     key id => public PEM (pg_vendor_release_keys())
+ * @param array  $keys     key id => key pair (pg_vendor_release_keys())
  * @param array  $observed manifest_fetch and signature_fetch (http_status,
  *                         bytes: what each address answered; absent when
- *                         not told), openssl_verify_result, manifest_sha256,
+ *                         not told), openssl_verify_result and
+ *                         slh_dsa_verify_result
+ *                         (pg_vendor_update_verify_pair()), manifest_sha256,
  *                         manifest
  *                         (pg_vendor_manifest_read(), null when it read
  *                         none), download (url_host, http_status,
@@ -2741,10 +2839,6 @@ function pg_vendor_update_steps($pin, $site, $keys, $observed, $from = 'signatur
                     return $stop('refuse', $step, 'download_refused');
                 }
 
-                if (empty($site['openssl_verify_exists'])) {
-                    return $stop('refuse', $step, 'signature_unverifiable');
-                }
-
                 if (!is_string($pin['sig_key_id']) || !isset($keys[$pin['sig_key_id']])) {
                     return $stop('refuse', $step, 'unknown_key_id');
                 }
@@ -2759,15 +2853,21 @@ function pg_vendor_update_steps($pin, $site, $keys, $observed, $from = 'signatur
                     }
                 }
 
-                if (!array_key_exists('openssl_verify_result', $observed)) {
+                // Both signatures are required where PHP has
+                // openssl_verify(); without it the SLH-DSA signature alone,
+                // which is verified in plain PHP. A server that has OpenSSL
+                // never skips the first line.
+                $openssl = !empty($site['openssl_verify_exists']);
+
+                if (($openssl && !array_key_exists('openssl_verify_result', $observed)) || !array_key_exists('slh_dsa_verify_result', $observed)) {
                     return $stop('pending', $step, null);
                 }
 
-                if ($observed['openssl_verify_result'] === 'unverifiable') {
+                if ($openssl && ($observed['openssl_verify_result'] === 'unverifiable')) {
                     return $stop('refuse', $step, 'signature_unverifiable');
                 }
 
-                if ($observed['openssl_verify_result'] !== 1) {
+                if (($openssl && ($observed['openssl_verify_result'] !== 1)) || ($observed['slh_dsa_verify_result'] !== true)) {
                     return $stop('refuse', $step, 'signature_invalid');
                 }
                 break;
@@ -2899,7 +2999,7 @@ function pg_vendor_update_refusal_message($reason, $http_status = null)
                 ? lang(array('string' => 'The update files could not be downloaded from the update server (HTTP {var:1}). Nothing was installed.', 'vars' => array((int) $http_status)))
                 : lang('The update server sent empty update files, so they could not be downloaded. Nothing was installed.');
         case 'signature_unverifiable':
-            return lang('This server cannot verify the signature of the update (the OpenSSL extension of PHP is missing), so nothing was installed.');
+            return lang('The OpenSSL of this server cannot verify the signature of the update (it lacks the P-384 curve), so nothing was installed.');
         case 'unknown_key_id':
             return lang('The update is signed with a key this version does not know, so nothing was installed.');
         case 'signature_invalid':
@@ -3042,19 +3142,22 @@ function pg_vendor_update_download($pin)
         return $fetch_failed($manifest);
     }
 
-    $signature = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['signature_url'], array('json' => false, 'cap' => 4096)));
+    // Two signatures: the SLH-DSA one alone is 21,632 base64 characters.
+    $signature = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['signature_url'], array('json' => false, 'cap' => 32768)));
 
     if ($signature['status'] === 0) {
         return $fetch_failed($signature);
     }
 
     // A manifest or signature the server did not give (not 200, or empty)
-    // is refused as a download failure; openssl_verify() is not called.
+    // is refused as a download failure; no signature is verified.
     $observed['manifest_fetch'] = array('http_status' => $manifest['status'], 'bytes' => strlen((string) $manifest['body']));
     $observed['signature_fetch'] = array('http_status' => $signature['status'], 'bytes' => strlen((string) $signature['body']));
-    $observed['openssl_verify_result'] = (($manifest['status'] === 200) && ($signature['status'] === 200))
-        ? pg_vendor_update_verify($manifest['body'], $signature['body'], $keys[$pin['sig_key_id']])
-        : null;
+    $verified = (($manifest['status'] === 200) && ($signature['status'] === 200))
+        ? pg_vendor_update_verify_pair($manifest['body'], $signature['body'], $keys[$pin['sig_key_id']], $site['openssl_verify_exists'])
+        : array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false);
+    $observed['openssl_verify_result'] = $verified['openssl_verify_result'];
+    $observed['slh_dsa_verify_result'] = $verified['slh_dsa_verify_result'];
     $observed['manifest_sha256'] = hash('sha256', $manifest['body']);
     $observed['manifest'] = pg_vendor_manifest_read($manifest['body']);
 
