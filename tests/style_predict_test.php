@@ -299,3 +299,29 @@ function test_style_predict_without_vocabulary()
 		pg_assert_same(array(0, 0, 0, true), $r);
 	}
 }
+
+// A number typed for a property that takes no unit is offered no unit, and
+// a border's or an outline's width is offered no percentage (neither is
+// valid CSS there).
+function test_style_predict_units_fit_the_property()
+{
+	$r = style_predict_test_run(
+		'var units = function (p, q) { return labels(P.values(p, q, {})).filter(function (l) { return /^[0-9.]+[a-z%]+$/.test(l); }); };'
+		. 'console.log(JSON.stringify([units("column-count", "3"), units("animation-iteration-count", "2"), units("aspect-ratio", "16"),'
+		. ' units("scale", "1.2"), units("-webkit-line-clamp", "3"), units("border-width", "2"), units("border-top-width", "2"),'
+		. ' units("outline-width", "2"), units("column-rule-width", "1"), units("width", "50").slice(0, 1)]));'
+	);
+
+	if ($r !== null) {
+		pg_assert_same(array(), $r[0], 'column-count');
+		pg_assert_same(array(), $r[1], 'animation-iteration-count');
+		pg_assert_same(array(), $r[2], 'aspect-ratio');
+		pg_assert_same(array(), $r[3], 'scale');
+		pg_assert_same(array(), $r[4], '-webkit-line-clamp');
+		pg_assert_same(array('2px', '2rem', '2em'), $r[5], 'border-width');
+		pg_assert_same(array('2px', '2rem', '2em'), $r[6], 'border-top-width');
+		pg_assert_same(array('2px', '2rem', '2em'), $r[7], 'outline-width');
+		pg_assert_same(array('1px', '1rem', '1em'), $r[8], 'column-rule-width');
+		pg_assert_same(array('50%'), $r[9], 'width keeps its percentage first');
+	}
+}
