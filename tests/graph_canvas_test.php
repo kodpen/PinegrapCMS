@@ -229,11 +229,12 @@ JS
 	pg_assert_same(array(16, 32, 3, 'task_2', 'M0 0 C48 0 -38 20 10 20'), $result['helpers'], 'the geometry helpers');
 }
 
-// While a pan, a zoom or a pinch runs the viewport carries pgc-moving and
-// --pgc-zoom keeps its value: a new zoom restyles everything sized by it,
-// so it is written once, when the gesture ends (the wheel 150 ms after its
-// last turn, a pinch or a drag with its pointer). A zoom by key or by Fit
-// is no gesture and writes it at once; an unchanged zoom is not written.
+// While a pan, a zoom or a pinch runs the layer is promoted (inline, no
+// class) and --pgc-zoom and pgc-far keep their values: a change of either
+// restyles everything under the viewport, so they are written once, when
+// the gesture ends (the wheel 150 ms after its last turn, a pinch or a drag
+// with its pointer). A zoom by key or by Fit is no gesture and writes them
+// at once; an unchanged zoom is not written again.
 function test_graph_canvas_zoom_written_when_the_move_ends()
 {
 	$result = graph_canvas_test_node(<<<'JS'
@@ -242,6 +243,7 @@ var writes = [];
 ui.viewport.style.setProperty = function (name, value) { writes.push(name + '=' + value); ui.viewport.style[name] = value; };
 ui.viewport.classes = {};
 ui.viewport.classList = { add: function (name) { ui.viewport.classes[name] = true; }, remove: function (name) { delete ui.viewport.classes[name]; } };
+view = G.viewport({ ui: ui, far: 0.5, view: function (next) { if (next) { state.view = next; } return state.view; }, items: function () { return state.nodes; } });
 state.view = { x: 0, y: 0, k: 1 };
 view.apply();
 view.apply();
@@ -249,9 +251,15 @@ out.still = [writes.slice(), view.moving()];
 writes = [];
 view.wheel({ preventDefault: function () {}, deltaX: 0, deltaY: -100, ctrlKey: true, metaKey: false, clientX: 500, clientY: 350 });
 view.wheel({ preventDefault: function () {}, deltaX: 0, deltaY: -100, ctrlKey: true, metaKey: false, clientX: 500, clientY: 350 });
-out.during = [writes.slice(), view.moving(), !!ui.viewport.classes['pgc-moving'], ui.zoomLabel.textContent];
+out.during = [writes.slice(), view.moving(), ui.layer.style.willChange, ui.zoomLabel.textContent, Object.keys(ui.viewport.classes)];
 setTimeout(function () {
-    out.after = [writes.slice(), view.moving(), !!ui.viewport.classes['pgc-moving']];
+    out.after = [writes.slice(), view.moving(), ui.layer.style.willChange];
+    view.wheel({ preventDefault: function () {}, deltaX: 0, deltaY: 600, ctrlKey: true, metaKey: false, clientX: 500, clientY: 350 });
+    out.farDuring = Object.keys(ui.viewport.classes);
+    view.end();
+    out.farAfter = Object.keys(ui.viewport.classes);
+    state.view.k = 1.4918246976412703;
+    view.apply();
     writes = [];
     view.zoomBy(1.2);
     out.key = [writes.slice(), view.moving()];
@@ -260,7 +268,7 @@ setTimeout(function () {
     view.pinchMove(pinch, [{ x: 150, y: 150 }, { x: 350, y: 150 }]);
     out.pinch = [writes.slice(), view.moving()];
     view.end();
-    out.pinchEnd = [writes.slice(), view.moving(), !!ui.viewport.classes['pgc-moving']];
+    out.pinchEnd = [writes.slice(), view.moving(), ui.layer.style.willChange];
     writes = [];
     view.begin();
     state.view.x += 30;
@@ -277,11 +285,13 @@ JS
 	}
 
 	pg_assert_same(array(array('--pgc-zoom=1'), false), $result['still'], 'written once while the zoom stays the same');
-	pg_assert_same(array(array(), true, true, '149%'), $result['during'], 'a wheel zoom moves the layer and the label, not --pgc-zoom');
-	pg_assert_same(array(array('--pgc-zoom=1.4918246976412703'), false, false), $result['after'], 'the wheel at rest: written once');
+	pg_assert_same(array(array(), true, 'transform', '149%', array()), $result['during'], 'a wheel zoom moves the promoted layer and the label; no --pgc-zoom, no class');
+	pg_assert_same(array(array('--pgc-zoom=1.4918246976412703'), false, ''), $result['after'], 'the wheel at rest: written once, the layer let go');
+	pg_assert_same(array(), $result['farDuring'], 'zoomed out past far while moving: no pgc-far yet');
+	pg_assert_same(array('pgc-far'), $result['farAfter'], 'pgc-far when the move ends');
 	pg_assert_same(array(array('--pgc-zoom=1.7901896371695243'), false), $result['key'], 'a zoom by key is written at once');
 	pg_assert_same(array(array(), true), $result['pinch'], 'a pinch writes nothing while it runs');
-	pg_assert_same(array(array('--pgc-zoom=2'), false, false), $result['pinchEnd'], 'and its zoom when it ends');
+	pg_assert_same(array(array('--pgc-zoom=2'), false, ''), $result['pinchEnd'], 'and its zoom when it ends');
 	pg_assert_same(array(array(), false), $result['pan'], 'a pan leaves the zoom as it is');
 }
 

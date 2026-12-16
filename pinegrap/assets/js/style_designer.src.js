@@ -84630,10 +84630,11 @@ const StyleDesigner = (function () {
             if (_sdProto.canvas && _sdProto.view.k > 0) _sdProto.canvas.view.zoomBy(1 / _sdProto.view.k);
         });
         // Below 15% only the start, the selected and the hovered frame keep
-        // their names far away (sd-proto-farthest).
+        // their names far away (sd-proto-farthest); set when a move ends, as
+        // a class on the viewport restyles everything under it.
         ui.zoomLabel = { set textContent(text) {
             zoomBtn.textContent = _sdT('{var:1}%', parseInt(text, 10) || 0);
-            if (ui.viewport && _sdProto.view) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);
+            if (ui.viewport && _sdProto.view && !_sdProtoMoving()) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);
         } };
         var zoomIn = _sdProtoButton('bi-plus-lg', _sdT('Zoom In'), function () { if (_sdProto.canvas) _sdProto.canvas.view.zoomBy(1.2); });
         // Fit shows everything, so a zoom to a frame is forgotten.

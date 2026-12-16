@@ -1642,10 +1642,12 @@
     // carries the class pgc-far (never without it). The zoom is written as
     // --pgc-zoom on the viewport.
     // While a gesture runs (begin() to end(): a pan or a pinch, the wheel
-    // until it has rested WHEEL_REST ms) the viewport carries pgc-moving and
-    // --pgc-zoom keeps its value: a new value restyles everything sized by
-    // it, so it is written once, when the gesture ends, and apply() reads
-    // the view once more then. moving() says whether one runs.
+    // until it has rested WHEEL_REST ms) the layer is promoted (an inline
+    // will-change: a class on the viewport or the layer would restyle
+    // everything under it), and --pgc-zoom and pgc-far keep their values:
+    // a change of either restyles everything under the viewport, so they
+    // are written once, when the gesture ends, and apply() reads the view
+    // once more then. moving() says whether one runs.
     function viewport(host) {
         var zoomMin = Math.max(ZOOM_FLOOR, host.zoomMin || ZOOM_MIN);
         var zoomMax = host.zoomMax || ZOOM_MAX;
@@ -1660,10 +1662,7 @@
             }
 
             moving = true;
-
-            if (host.ui.viewport.classList) {
-                host.ui.viewport.classList.add('pgc-moving');
-            }
+            host.ui.layer.style.willChange = 'transform';
         }
 
         function end() {
@@ -1674,11 +1673,7 @@
             }
 
             moving = false;
-
-            if (host.ui.viewport.classList) {
-                host.ui.viewport.classList.remove('pgc-moving');
-            }
-
+            host.ui.layer.style.willChange = '';
             apply();
         }
 
@@ -1709,7 +1704,9 @@
                 written.k = v.k;
             }
 
-            if (host.far && ui.viewport.classList) {
+            // A class on the viewport restyles everything under it: pgc-far
+            // too waits for the gesture's end.
+            if (!moving && host.far && ui.viewport.classList) {
                 if (v.k < host.far) {
                     ui.viewport.classList.add('pgc-far');
                 } else {
