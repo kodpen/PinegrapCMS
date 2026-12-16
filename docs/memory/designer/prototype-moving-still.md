@@ -19,7 +19,7 @@ description: While the Prototype view pans, zooms or is dragged its pictures sta
 - The core's last `apply()` reads the view through the adapter's `view()`, which calls `_sdProtoPicSoon()` and `_sdProtoZoomSoon()` again: the refill (300 ms later) and the reach follow the end.
 - A picture's box (`.sd-proto-pic`) is `contain: layout paint style`. It already clipped (`.sd-proto-thumb` overflow hidden), so nothing drawn changed.
 
-## What did it change (PR #15655, same machine as prototype-speed-measure.md)?
+## What did it change (PR #15665, same machine as prototype-speed-measure.md)?
 | Pages | Pan longest ms / over 50 / wheel events | Zoom longest ms / over 50 / wheel events | Zoom style ms |
 |---|---|---|---|
 | 20 | 16.8 / 0 / 150 (before 16.8 / 0 / 151) | 16.8 / 0 / 141 (before 50 / 0 / 104) | 709 (2,595) |
