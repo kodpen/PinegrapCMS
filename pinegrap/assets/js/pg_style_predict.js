@@ -137,6 +137,9 @@
     var UNITS = {
         length: ['rem', 'px', 'em', '%', 'vw', 'vh', 'ch'],
         size: ['%', 'rem', 'px', 'vw', 'vh', 'em', 'dvh'],
+        // A border's, an outline's or a column rule's width takes no
+        // percentage.
+        line: ['px', 'rem', 'em'],
         time: ['ms', 's'],
         angle: ['deg', 'turn'],
         none: []
@@ -145,7 +148,8 @@
     function unitKind(property) {
         if (/^(transition|animation)(-duration|-delay)?$/.test(property)) return 'time';
         if (/^(rotate|hue-rotate)$/.test(property)) return 'angle';
-        if (/^(opacity|z-index|flex-grow|flex-shrink|order|font-weight|line-height|zoom)$/.test(property)) return 'none';
+        if (/^(opacity|z-index|flex-grow|flex-shrink|order|font-weight|line-height|zoom|column-count|animation-iteration-count|aspect-ratio|scale|(-webkit-)?line-clamp|orphans|widows|(fill|stroke|flood|stop)-opacity|stroke-miterlimit|font-size-adjust)$/.test(property)) return 'none';
+        if (/^(border(-(top|right|bottom|left|block|inline)(-(start|end))?)?|outline|column-rule|-webkit-text-stroke)-width$/.test(property)) return 'line';
         if (/(width|height|^inset|^top$|^left$|^right$|^bottom$|flex-basis)/.test(property)) return 'size';
         return 'length';
     }
@@ -508,7 +512,9 @@
             var fits = function (value) {
                 var resolved = resolve(value, c.design.tokens, 0);
                 if (color) return isColorValue(resolved);
-                if (unitKind(property) === 'length' || unitKind(property) === 'size') return isLengthValue(resolved);
+                var kind = unitKind(property);
+                if (kind === 'line') return isLengthValue(resolved) && !/%$/.test(resolved);
+                if (kind === 'length' || kind === 'size') return isLengthValue(resolved);
                 if (/font-family/.test(property)) return /,/.test(resolved);
                 return false;
             };
