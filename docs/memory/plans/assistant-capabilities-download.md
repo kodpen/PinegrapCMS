@@ -25,7 +25,7 @@ priority: 6
 - "Presentation (.pptx)" with two scenes or more; "Video (MP4)" while something moves, where a video can be drawn (AC6).
 - The file is drawn by the person's own tab with the canvas's own code (`M.pdfFile()`, the slides, the frames: `ui/image-editor-present.md`, `image-editor-presentation-save.md`) and handed to the browser. Nothing is written on the site and nobody else is told.
 - While it draws the row shows the pages or frames done; a failure is one sentence on the card.
-- AC7's cards get it too: a video's card "Download" (the file as drawn), a document's card "Download as PDF", written by the server with dompdf (`core/dompdf-embedding.md`) from the document's text, so its text can be selected.
+- The cards of AC7 get it too: a video's card "Download" (the file as drawn), a document's card "Download as PDF", written by the server with dompdf (`core/dompdf-embedding.md`) from the document's text, so its text can be selected.
 
 ## What must not be skipped?
 - Search first: where the canvas tools are offered and where the canvas saves a PDF, a .pptx and a video; the card calls those, it copies none.
