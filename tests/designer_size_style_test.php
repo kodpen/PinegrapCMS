@@ -269,3 +269,37 @@ function test_designer_size_style_at_in_a_url()
 	pg_assert_same($base . "@media (min-width: 576px) {\n  .pgs-abc123 {\n    width: 80%;\n  }\n}\n\n" . $md, $r['sm'], 'Small before Medium');
 	pg_assert_same(".pgs-abc123 {\n  width: 100%;\n}\n\n@media (min-width: 768px) {\n  /* hero@2x */\n}\n", $r['clear'], 'a comment keeps the block');
 }
+
+// "Balance lines" (S.balanceOn(), S.balanceWrite()): text-wrap: balance on
+// the class at a size; off at a size a smaller one balances writes
+// text-wrap: wrap; off where nothing below balances takes the value out.
+function test_designer_size_style_balance_lines()
+{
+	$r = designer_size_style_run(
+		'var o = {}, c = "pgs-abc123";'
+		. 'o.xs = S.balanceWrite("", c, "xs", true);'
+		. 'o.onXs = [S.balanceOn(o.xs, c, "xs"), S.balanceOn(o.xs, c, "lg")];'
+		. 'o.offLg = S.balanceWrite(o.xs, c, "lg", false);'
+		. 'o.onAfterOff = [S.balanceOn(o.offLg, c, "md"), S.balanceOn(o.offLg, c, "lg"), S.balanceOn(o.offLg, c, "xxl")];'
+		. 'o.onLgAgain = S.balanceWrite(o.offLg, c, "lg", true);'
+		. 'o.offXs = S.balanceWrite(o.xs, c, "xs", false);'
+		. 'o.md = S.balanceWrite("", c, "md", true);'
+		. 'o.mdOff = S.balanceWrite(o.md, c, "md", false);'
+		. 'o.bad = S.balanceWrite("", "abc", "xs", true);'
+		. 'console.log(JSON.stringify(o));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(".pgs-abc123 {\n  text-wrap: balance;\n}\n", $r['xs'], 'every size: the base rule');
+	pg_assert_same(array(true, true), $r['onXs'], 'a larger size takes it from a smaller one');
+	pg_assert_contains("@media (min-width: 992px) {\n  .pgs-abc123 {\n    text-wrap: wrap;\n  }\n}", $r['offLg'], 'off at a larger size writes the usual wrap');
+	pg_assert_same(array(true, false, false), $r['onAfterOff'], 'off from Large up');
+	pg_assert_same(".pgs-abc123 {\n  text-wrap: balance;\n}\n", rtrim($r['onLgAgain']) . "\n", 'on again where a smaller size balances: the size\'s own value goes');
+	pg_assert_same('', trim($r['offXs']), 'off everywhere: the value goes');
+	pg_assert_contains("@media (min-width: 768px) {\n  .pgs-abc123 {\n    text-wrap: balance;\n  }\n}", $r['md'], 'from Medium up');
+	pg_assert_same('', trim($r['mdOff']), 'off at the size that held it');
+	pg_assert_same('', $r['bad'], 'only a pgs- class');
+}

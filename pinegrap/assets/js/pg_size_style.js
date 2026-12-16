@@ -382,7 +382,27 @@
         return out.join(' ');
     }
 
+    // "Balance lines" (Style › Text): whether `text-wrap: balance` is in
+    // force at `size` on the class.
+    function balanceOn(text, cls, size) {
+        return at(read(text, cls, 'text-wrap'), size).value === 'balance';
+    }
+
+    // The text with Balance lines on or off at `size`: on writes `balance`
+    // unless a smaller size already gives it; off writes the usual `wrap`
+    // where a smaller size balances, else takes the size's value out.
+    function balanceWrite(text, cls, size, on) {
+        text = String(text || '');
+        if (!CLASS_RE.test(cls || '') || SIZES.indexOf(size) === -1) return text;
+        var vals = read(text, cls, 'text-wrap');
+        vals[size] = '';
+        var below = at(vals, size).value === 'balance';
+        return write(text, cls, 'text-wrap', size, on ? (below ? '' : 'balance') : (below ? 'wrap' : ''));
+    }
+
     var api = {
+        balanceOn: balanceOn,
+        balanceWrite: balanceWrite,
         SIZES: SIZES, MIN: MIN, PROPS: PROPS, FONT: FONT, STICKY_FROM: STICKY_FROM,
         media: media, sizeOf: sizeOf, read: read, at: at, held: held, perSize: perSize,
         write: write, fontValue: fontValue, fontClass: fontClass, len: len,
