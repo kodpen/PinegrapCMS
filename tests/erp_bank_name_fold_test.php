@@ -38,6 +38,16 @@ function test_erp_bank_line_names_capitals_and_ascii()
 	pg_assert_true(erp_bank_line_names('HAVALE DIS TICARET  LTD', ' Dış Ticaret Ltd '), 'trimmed name, doubled space');
 }
 
+// The circumflex of â, î and û is a mark the bank leaves out: a name written
+// with one (Kâğıt, Hâlis) still names the account in a line in capitals.
+function test_erp_bank_line_names_circumflex()
+{
+	pg_assert_same('kagit dunyasi', erp_bank_name_fold('Kâğıt Dünyası'));
+	pg_assert_same('halis milli urun', erp_bank_name_fold('HÂLİS MİLLÎ ÜRÛN'));
+	pg_assert_true(erp_bank_line_names('EFT KAGIT DUNYASI LTD ODEME', 'Kâğıt Dünyası Ltd'), 'â in the name, a in the line');
+	pg_assert_true(erp_bank_line_names('HAVALE MILLI GIDA', 'Millî Gıda'), 'î in the name, i in the line');
+}
+
 // A short name, an empty line or another name gives no suggestion.
 function test_erp_bank_line_names_refusals()
 {
