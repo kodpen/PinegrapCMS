@@ -1244,6 +1244,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'timeline'  => $base . 'workspace_timeline.php',
             'notes'     => $base . 'workspace_notes.php',
             'flows'     => $base . 'workspace_flows.php',
+            'wtables'   => $base . 'workspace_wtables.php',
             'notes_export' => $base . 'workspace_notes_export.php',
             'channel_export' => $base . 'workspace_channel_export.php',
             'notes_import' => $base . 'workspace_notes_import.php',

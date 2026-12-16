@@ -11963,6 +11963,23 @@
         }).catch(fail);
     }
 
+    // The ids of the Data tables this person opened last in this browser,
+    // latest first, as a table's page keeps them (pg_wtable_head.js, the
+    // same key): sent with the ws_home call, which names only the ones the
+    // person still reaches. Nothing is stored on the server.
+    function homeTablesKept() {
+        var path = String(window.location.pathname || '').replace(/[^/]*$/, '');
+        var list;
+
+        try {
+            list = JSON.parse(window.localStorage.getItem('ws-wt-recent:' + path + ':' + ((BOOT && BOOT.me) ? BOOT.me.id : 0)) || '[]');
+        } catch (error) {
+            return [];
+        }
+
+        return Array.isArray(list) ? list.slice(0, 6) : [];
+    }
+
     // A card of Today in the new dashboard's frame (pg_dash.js frame()):
     // the category's icon chip, the title, a count badge kept hidden until
     // there is one, the link to the whole list at the end, then the body.
@@ -14000,7 +14017,7 @@
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
 
-            api('ws_home').then(function (data) {
+            api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
                     return;
                 }
@@ -14101,6 +14118,11 @@
             grid.appendChild(self.homeDigest(data));
             grid.appendChild(self.homeDecisions(data));
 
+            // The Data tables the person opened last, only when there are.
+            if (data.tables && data.tables.length) {
+                grid.appendChild(self.homeTables(data));
+            }
+
             // Public channels the person is not in yet, only when there are.
             if (data.join.length) {
                 grid.appendChild(self.homeJoin(data));
@@ -14200,6 +14222,33 @@
             self.homeCount(join, data.join.length);
 
             return join.node;
+        },
+
+        // The Data tables the person opened last, as dashboard tiles: the
+        // table's sign and name, its row count under it; a tile opens the
+        // table, the head's link the Data list.
+        homeTables: function (data) {
+            var card = todayCard('tables', t('home_tables'), 'bi-table', 'S', 'general', CFG.urls.wtables, t('home_tables_all'));
+            var tiles = el('ul', 'pg-dash-tiles ws-today-table-tiles');
+
+            data.tables.forEach(function (table) {
+                var item = el('li');
+                var tile = el('a', 'pg-dash-tile ws-today-table-tile');
+                tile.href = CFG.urls.wtables + '?id=' + encodeURIComponent(table.id);
+                tile.title = table.name;
+
+                var name = el('span', 'ws-today-table-name');
+                name.appendChild(icon('bi-table'));
+                name.appendChild(el('span', 'ws-today-table-text', table.name));
+                tile.appendChild(name);
+                tile.appendChild(el('span', 'pg-dash-tile-note', t('home_tables_rows', table.rows)));
+                item.appendChild(tile);
+                tiles.appendChild(item);
+            });
+
+            card.body.appendChild(tiles);
+
+            return card.node;
         },
 
         // What this place is for: open for somebody who has not written

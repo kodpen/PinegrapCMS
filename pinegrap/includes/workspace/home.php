@@ -30,9 +30,11 @@ define('WS_HOME_REPLY_WINDOW', 20000);
  * Everything the overview shows.
  *
  * @param array $viewer
+ * @param mixed $table_ids the Data tables the person opened last, as the
+ *                         browser kept them (ws_home_table_ids())
  * @return array
  */
-function ws_home($viewer)
+function ws_home($viewer, $table_ids = array())
 {
     $me = (int) $viewer['id'];
     $person = ws_people(array($me));
@@ -123,6 +125,7 @@ function ws_home($viewer)
         'waiting_asked' => count($approvals) + count($acks) + count($questions),
         'decisions'     => ws_timeline_items($viewer, $timeline['rows'], $timeline['channels']),
         'join'          => ws_home_joinable($viewer, 5),
+        'tables'        => ws_home_tables($viewer, ws_home_table_ids($table_ids)),
         'newcomer'      => ($written === 0),
         'claude'        => function_exists('ws_claude_ready') && ws_claude_ready(),
         'ai'            => function_exists('ws_ai_ready') && ws_ai_ready(),
@@ -750,6 +753,82 @@ function ws_home_joinable($viewer, $limit = 5)
 }
 
 /**
+ * The ids of the Data tables a person opened last, as their browser sent
+ * them (assets/js/pg_wtable_head.js keeps them): whole numbers above zero,
+ * each once, in the order sent, six at most. Pure.
+ *
+ * @param mixed $raw
+ * @return int[]
+ */
+function ws_home_table_ids($raw)
+{
+    $ids = array();
+
+    if (!is_array($raw)) {
+        return $ids;
+    }
+
+    foreach ($raw as $value) {
+        if (is_int($value) || (is_string($value) && preg_match('/^[0-9]{1,10}$/', $value))) {
+            $id = (int) $value;
+
+            if (($id > 0) && !in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
+        }
+
+        if (count($ids) === 6) {
+            break;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The tables of "My tables": of the ids kept, only those the person still
+ * reaches (a table deleted, unshared or of a channel they left is left
+ * out), in the order kept.
+ *
+ * @param array $viewer
+ * @param int[] $ids ws_home_table_ids()
+ * @return array[] ws_home_table_present()
+ */
+function ws_home_tables($viewer, $ids)
+{
+    $out = array();
+
+    if (empty($ids) || !function_exists('ws_wtables_ready') || !ws_wtables_ready()) {
+        return $out;
+    }
+
+    foreach ($ids as $id) {
+        $table = ws_wtable_for($viewer, $id, 'view');
+
+        if ($table !== null) {
+            $out[] = ws_home_table_present($table);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A table's tile on Today: its id, name and row count. Pure.
+ *
+ * @param array $table a ws_wtables row
+ * @return array
+ */
+function ws_home_table_present($table)
+{
+    return array(
+        'id'   => (int) $table['id'],
+        'name' => (string) $table['name'],
+        'rows' => (int) $table['row_count'],
+    );
+}
+
+/**
  * The texts of the overview.
  *
  * @return array key => text
@@ -787,6 +866,9 @@ function ws_home_js_strings()
         'home_decisions_empty' => lang('No decision yet. A message marked as a decision shows here.'),
         'home_join'           => lang('Channels you could join'),
         'home_members'        => ws_js_template('{var:1} member(s)', 1),
+        'home_tables'         => lang('My tables'),
+        'home_tables_all'     => lang('Data'),
+        'home_tables_rows'    => ws_js_template('{var:1} rows', 1),
         'home_about'          => lang('What is the Workspace?'),
         'home_about_text'     => lang('The team\'s conversations, decisions and work in one place. Open a channel for a customer or a piece of work, turn what is agreed into tasks and mark the decisions, so nothing is lost in notebooks and other apps.'),
         'home_about_channels' => lang('A public channel is open to the whole team, a private one only to the people invited. Mention people with @ and tag orders, products or customers with #.'),
