@@ -54,6 +54,28 @@ function test_workspace_task_fields_types_and_limits()
 	pg_assert_true(ws_task_field_rules($fields, array('name' => 'Renamed'), $fields[0])['ok'], 'a full channel still renames a field');
 }
 
+function test_workspace_task_fields_name_turkish_case()
+{
+	// The capital of i is İ and the capital of ı is I in Turkish: a name in
+	// capitals is the name the channel already has.
+	$fields = array(
+		array('id' => 1, 'name' => 'iade', 'type' => 'text', 'options' => array()),
+		array('id' => 2, 'name' => 'Işık', 'type' => 'text', 'options' => array()),
+		array('id' => 3, 'name' => 'idea', 'type' => 'text', 'options' => array()),
+		array('id' => 4, 'name' => 'kir', 'type' => 'text', 'options' => array()),
+	);
+
+	pg_assert_same('name_taken', ws_task_field_rules($fields, array('name' => 'İade', 'type' => 'text'))['error'], 'İade is iade');
+	pg_assert_same('name_taken', ws_task_field_rules($fields, array('name' => 'İADE', 'type' => 'text'))['error'], 'İADE is iade');
+	pg_assert_same('name_taken', ws_task_field_rules($fields, array('name' => 'IŞIK', 'type' => 'text'))['error'], 'IŞIK is Işık');
+	pg_assert_same('name_taken', ws_task_field_rules($fields, array('name' => 'IDEA', 'type' => 'text'))['error'], 'IDEA is still idea');
+	pg_assert_same('name_taken', ws_task_field_rules($fields, array('name' => 'İade'), $fields[2])['error'], 'a rename to İade is refused');
+
+	// Two words that differ by a letter stay two names; a field keeps its own name.
+	pg_assert_true(ws_task_field_rules($fields, array('name' => 'Kır', 'type' => 'text'))['ok'], 'Kır is not kir');
+	pg_assert_true(ws_task_field_rules($fields, array('name' => 'İADE'), $fields[0])['ok'], 'iade may become İADE');
+}
+
 function test_workspace_task_fields_add_rules()
 {
 	$fields = ws_task_fields_test_fields();
