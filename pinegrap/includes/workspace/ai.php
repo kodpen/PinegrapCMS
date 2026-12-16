@@ -5245,6 +5245,8 @@ function ws_ai_record_present($asker, $type, $id)
     // An order's lines.
     if ($type === 'order') {
         $lines = array();
+        // The lines are kept in the order's currency, as its total is.
+        $order = pg_order_charged_ready() ? (array) db_item("SELECT charged_currency FROM orders WHERE id = '" . (int) $id . "'") : array();
 
         foreach ((array) db_items("SELECT product_id, product_name, quantity, price, tax_total FROM order_items
             WHERE order_id = '" . (int) $id . "' ORDER BY id LIMIT 100") as $item) {
@@ -5252,8 +5254,8 @@ function ws_ai_record_present($asker, $type, $id)
                 'product'   => ((int) $item['product_id'] > 0) ? '<#product:' . (int) $item['product_id'] . '>' : null,
                 'name'      => (string) $item['product_name'],
                 'quantity'  => (int) $item['quantity'],
-                'unit_price' => ws_money_out((int) $item['price']),
-                'line_tax'  => ws_money_out((int) $item['tax_total']),
+                'unit_price' => ws_order_money_out($order, (int) $item['price']),
+                'line_tax'  => ws_order_money_out($order, (int) $item['tax_total']),
             );
         }
 

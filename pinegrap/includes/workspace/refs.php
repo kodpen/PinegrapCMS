@@ -1000,6 +1000,35 @@ function ws_money_out($minor)
 }
 
 /**
+ * One of an order's amounts in minor units, in the currency the order is
+ * kept in: a market's order charged in EUR reads in EUR, never under the
+ * base symbol (pg_order_money()). An order in the base currency prints as
+ * ws_money_out() prints it. Plain text the caller escapes.
+ *
+ * @param array      $order    charged_currency (absent on a site before the column)
+ * @param int        $minor
+ * @param array|null $symbols  code => symbol; null reads the store's currencies
+ * @return string
+ */
+function ws_order_money_out($order, $minor, $symbols = null)
+{
+    $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+    $code = function_exists('pg_order_amount_currency') ? pg_order_amount_currency((array) $order, $base) : '';
+
+    if (($code === '') || ($code === pg_order_currency_code($base))) {
+        return ws_money_out($minor);
+    }
+
+    if ($symbols === null) {
+        return pg_order_money((array) $order, (int) $minor);
+    }
+
+    $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
+
+    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix']);
+}
+
+/**
  * An ERP document's amount in minor units, in the document's own currency,
  * as the ERP screens print it (erp_money_out_currency()). Loads the ERP
  * money helpers alone when the module's bootstrap has not run. Plain text
@@ -1314,7 +1343,8 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company"
+                . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();
 
@@ -1322,7 +1352,7 @@ function ws_refs_resolve($viewer, $tokens)
             $label = lang('Order') . ' #' . $row['order_number'];
 
             if ($viewer['ecommerce']) {
-                $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_money_out($row['total']), ' ·');
+                $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_order_money_out($row, $row['total']), ' ·');
 
                 $order_statuses = array(
                     'incomplete' => lang('Incomplete'),
@@ -1332,7 +1362,7 @@ function ws_refs_resolve($viewer, $tokens)
                 );
 
                 $put('order', $row['id'], $label, $base . 'view_order.php?id=' . (int) $row['id'], $meta, $order_statuses[$row['status']] ?? (string) $row['status'], true, 'bi-bag-check');
-                $finish('order', $row['id'], ws_money_out($row['total']), $row['status']);
+                $finish('order', $row['id'], ws_order_money_out($row, $row['total']), $row['status']);
             } else {
                 $put('order', $row['id'], $label, '', '', '', false, 'bi-bag-check');
             }

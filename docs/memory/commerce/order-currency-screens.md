@@ -14,7 +14,7 @@ module: order_currency
 - The receipt, the preview and, since #12360, the express order's four totals ask `pg_order_display_converts()`; before, the express order asked `VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE` and named a EUR cart's total as a base amount.
 - The express order widget's "Amount charged" row (`has_foreign_currency`) and `_eo_currency_disclaimer()` (also the order preview widget's note) ask it too since #12844.
 - An order in base keeps the visitor's display currency, as before; one with `market_id` in the base currency prints as it is (rate 1, base symbol), never rounded again by the market (`market-cart.md`).
-- The order view widget, order_invoice_print.php and the account order history call `pg_order_money()` for such an order.
+- The order view widget, order_invoice_print.php, the account order history and the Workspace (`ws_order_money_out()`) call `pg_order_money()` for such an order.
 - The classic My Account (`get_my_account.php`) prints its order totals with `pg_order_total_html()`; before, a EUR order's 50,00 read ₺50,00.
 - The order SMS (Order received, Order shipped, Order delivered) fills `^^total^^` through `pg_sms_order_fields()` with `pg_order_money_parts()`; before, a EUR order's text named its total with the base symbol.
 - The cancellation e-mail (`_send_order_cancellation_email()`) names the total with `pg_order_money()` (PR #12964).
