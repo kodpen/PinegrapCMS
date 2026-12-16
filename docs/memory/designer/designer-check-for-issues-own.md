@@ -5,6 +5,7 @@ description: Check for issues, its own checks (DSO5): Classes defined nowhere wi
 
 ## What do Classes and Inline styles list? (DSO5)
 - Classes (`classFindings(tree, defined)`): each class a page element's `cssClass` carries that no canvas stylesheet defines; `defined` is read by `_isDefined()` from every `canvasDoc.styleSheets` rule (design sheets, the library, User Styles, `@import`, `@media` and nesting), skipping the editor's `sd-canvas-css` / `sd-iframe-css` and Google Fonts.
+- The selectors are read as the browser writes them (`selectorText`), so a class starting with a digit comes as `.\32 col`: `definedClasses()` takes an escaped first letter's whole number and its ending space, as the clean-up finder's PHP reader does; before #PR it read `2` and listed `2col` as defined nowhere. An escape past U+10FFFF, a surrogate or zero reads as U+FFFD.
 - One unreadable sheet (cross-origin): no class listed, "This check could not run on" every page.
 - Never listed: the clean-up finder's state classes, `pg-`, `bi`, `bi-`, `software_`, `sd-`, a name with `{ } < > $ %`, a bound class, a `shared_ref` (its tree is not the page's). A `pgs-` class whose rule is gone is listed.
 - Inline styles (`inlineFindings(tree)`): an element whose `_attrs` `style` is written; never a token or code (`{ } < >`), a bound `style`, a `shared_ref`. Prop-derived inline values (font family and the like) are options, not listed.
