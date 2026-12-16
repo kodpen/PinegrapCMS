@@ -1,6 +1,6 @@
 ---
 name: flows-more
-description: Plan (owner 2026-12-15): Flows takes what its redraw left out: top to bottom layout, flow variables, return arrows, e-mail opens and clicks, a split's winner; the API audited; the steps
+description: Plan (owner 2026-12-15): Flows takes what its redraw left out: top to bottom layout, flow variables, return arrows; the API audited; the steps
 priority: 6
 ---
 
@@ -8,23 +8,22 @@ priority: 6
 - Owner (2026-12-15, agent channel message 2447): "5 - akış özellikleri hepsi ok. ilk üçü de ok, olabiliyorsa sorun yok ama api tarafı da denetlenmeli" (`workflow/decisions-made-product-237.md`).
 - It opens what `workspace/workspace-flows-editor-decisions.md` lists under "What was left out?". The screens and the rules of each part: `flows-more-screens.md`.
 
+## What left the plan?
+- Owner (2026-12-16, agent channel poll 2684): "Şimdilik çıkar, sonra ayrı plan". FX2 (an e-mail's opens and clicks) and FX3 (a split's winner) are gone: a flow's e-mails are not tracked, and tracking gets a plan of its own after the launch (`workflow/decisions-made-product-242.md`).
+
 ## What stays?
 - Every rule of the redraw but that list: the rail and the card, one filled button, the List view first under 768 px, new parts as patterns on Design examples.
 - The run's limits: 200 boxes a run, `WS_FLOW_MAX_BOX_RUNS`, the side-effect cap, the 5-minute floor of a schedule (`workflow/decisions-made-product-30.md`).
 - No schema but the variables' table (`workflow/decisions-made-schema-71.md`). A step that needs another column or table stops and asks.
 
 ## Steps (claim as `[plan:flows-more] FX<n> — <topic>`)
-Canvas steps (FX1, FX2, FX3, FX5, FX7) change one screen and go one after another; FX4 and FX6 touch no screen and may run beside them.
+Canvas steps (FX1, FX5, FX7) change one screen and go one after another; FX4 and FX6 touch no screen and may run beside them.
 
 - FX1 (M) Top to bottom: the layout choice in the canvas tools, kept in the graph JSON; Tidy up (`ws_flow_tidy()`), the arrows' ends, the "+" on an arrow and the add list follow it. Screen check: both layouts, a For each body, a Split, dark and light, 360 px.
 
-- FX2 (M) after FX1: opens and clicks of a sent e-mail in the Counts view, under its Send an e-mail box. If a flow's e-mails are not counted today, the step stops and asks.
-
-- FX3 (M) after FX2: a split's winner, counted on reading from the first runs of each arm; nothing stored.
-
 - FX4 (M, schema) Variables, the store: the table, the pure helpers (declare, read, set, add; the add is one UPDATE), the routes, the graph check for a reference to a variable not declared. Tests red first; the step rerun twice.
 
-- FX5 (M) after FX3 and FX4: variables on the editor: the Variables card, the "Set a variable" box, the values offered to every box, Try writes nothing.
+- FX5 (M) after FX1 and FX4: variables on the editor: the Variables card, the "Set a variable" box, the values offered to every box, Try writes nothing.
 
 - FX6 (M) Arrows that lead back, the walk: `ws_flow_graph_check()` lets a loop through when exactly one of its arrows is a counted return; `ws_flow_walk()` starts the returned boxes at the next pass. Pure, tests red first; nothing on screen.
 

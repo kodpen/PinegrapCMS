@@ -31,7 +31,9 @@ DSO1 to DSO3 change the Options panel and go one after another; DSO4, DSO5 and D
 
 - DSO7 (M) after DSO6: component options on screen: "Options" in the component's edit mode, and the rows a use of the component shows in Content.
 
-- DSO8 (M) after DSO7: the Assistant's two tools: a list bound to a collection from a sentence, and a design's repeated values moved to design variables; both as proposals the person applies, never written by themselves. Given out only while no `assistant-talk` step is open on the Studio's Assistant files.
+- DSO8a (M) after DSO7: the Assistant's first tool: a list bound to a collection from a sentence ("Bind this list to …"), as a proposal the person applies, never written by itself.
+
+- DSO8b (M) after DSO8a: its second tool: a design's repeated values moved to design variables, as a proposal too. The two share the Assistant's files, so they go one after the other.
 
 - DSO9 (S) after all: Close-out, by the architect: the three "left out" lists corrected, this plan's files deleted.
 

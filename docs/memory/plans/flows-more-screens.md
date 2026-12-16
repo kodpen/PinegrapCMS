@@ -1,21 +1,12 @@
 ---
 name: flows-more-screens
-description: Plan flows-more, its screens in words and the rules of each part: the top to bottom layout, opens and clicks in Counts, a split's winner, flow variables, the counted return arrow
+description: Plan flows-more, its screens in words and the rules of each part: the top to bottom layout, flow variables, the counted return arrow
 ---
 
 ## How is the top to bottom layout put together? (FX1)
 - The canvas tools get a segmented control of two icons, "Left to right" and "Top to bottom", beside Tidy up. The choice is a key of the graph JSON, so a version keeps its own.
 - Switching asks once "Lay the boxes out again?" and runs Tidy up; without it only the arrows' ends move. Top to bottom: an arrow leaves a box's foot and enters the next one's head, outcomes spread along the foot, a For each body's frame grows downwards.
 - The List view, the phone forms and the mini window do not change.
-
-## Where are an e-mail's opens and clicks shown? (FX2)
-- In the Counts view, on a Send an e-mail box: a second line under the box's count, "Opened {n} · Clicked {n}", each a share of what was sent on hover. Its drawer lists the links by clicks.
-- Read from what the mail log already counts; a box whose mail is not tracked shows no second line.
-
-## How does a split pick its winner? (FX3)
-- The Split card gets "Pick the winner" (off at first): what counts (the next e-mail's clicks, or the run reaching a chosen box) and after how many runs an arm (50 to 5,000).
-- The winner is the arm with the best share among the first runs of each arm, so the answer never changes once it is reached. From then every run takes the winner's arm; the percents stay as typed.
-- The box then shows a "Winner" tag on that arm and the shares in Counts.
 
 ## What is a flow variable? (FX4, FX5)
 - A named value kept on the flow between runs: a number or a text of up to 255 characters, twenty a flow at most, declared with a start value.
