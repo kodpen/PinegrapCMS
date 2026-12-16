@@ -279,6 +279,18 @@ function test_workspace_render_address_keeps_its_query_and_plain_cases()
 	pg_assert_same('(' . workspace_render_test_link('https://a.test/e') . '),', workspace_render_test_html('(https://a.test/e),'), 'a bracket and a comma');
 }
 
+// A closing bracket the address opened is part of it (a Wikipedia page);
+// one closing a bracket of the sentence stays outside.
+function test_workspace_render_address_keeps_its_own_brackets()
+{
+	$wiki = workspace_render_test_link('https://en.wikipedia.org/wiki/Mercury_(planet)');
+	pg_assert_same('See ' . $wiki . ' now', workspace_render_test_html('See https://en.wikipedia.org/wiki/Mercury_(planet) now'), 'a bracket pair in the path');
+	pg_assert_same($wiki . '.', workspace_render_test_html('https://en.wikipedia.org/wiki/Mercury_(planet).'), 'a dot after the pair');
+	pg_assert_same('(' . $wiki . ')', workspace_render_test_html('(https://en.wikipedia.org/wiki/Mercury_(planet))'), 'the pair inside a sentence bracket');
+	pg_assert_same('(' . workspace_render_test_link('https://a.test/e') . '),', workspace_render_test_html('(https://a.test/e),'), 'a sentence bracket alone');
+	pg_assert_same(workspace_render_test_link('https://en.wikipedia.org/wiki/Mercury_(planet)', true) . '.', ws_guest_render('https://en.wikipedia.org/wiki/Mercury_(planet).'), 'the guest page');
+}
+
 function test_workspace_render_link_with_words_ends_at_quotes()
 {
 	pg_assert_same('<a href="https://a.test/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">see</a>', workspace_render_test_html('[see](https://a.test/?a=1&b=2)'), '&amp; in the query');

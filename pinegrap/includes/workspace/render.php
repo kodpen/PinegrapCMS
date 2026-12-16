@@ -111,16 +111,28 @@ function ws_text_address_char($exclude = '')
 /**
  * An escaped address split into the address and the sentence's punctuation
  * after it (. , ; : ! ? and a closing bracket). A trailing &amp; goes with
- * the punctuation whole, never leaving "&amp" in the link.
+ * the punctuation whole, never leaving "&amp" in the link. A closing bracket
+ * that closes one opened in the address stays in it, so a page like
+ * .../wiki/Mercury_(planet) keeps its last character.
  *
  * @param string $address
  * @return array  array(address, tail)
  */
 function ws_text_address_split($address)
 {
-    $tail = preg_match('/(?:[.,;:!?)]|&amp;)+$/', $address, $match) ? $match[0] : '';
+    $address = (string) $address;
+    $tail = '';
 
-    return array(substr($address, 0, strlen($address) - strlen($tail)), $tail);
+    while (preg_match('/(?:[.,;:!?)]|&amp;)$/', $address, $match)) {
+        if (($match[0] === ')') && (substr_count($address, '(') >= substr_count($address, ')'))) {
+            break;
+        }
+
+        $tail = $match[0] . $tail;
+        $address = substr($address, 0, strlen($address) - strlen($match[0]));
+    }
+
+    return array($address, $tail);
 }
 
 /**
