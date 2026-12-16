@@ -17,7 +17,7 @@ module: volunteer_documents
 
 ## What is stored?
 - A `files` row named `volunteer-doc-<volunteer id>-<random hex>.<ext>`, `folder = 0`, `attachment = 1`, `user` = the signed-in user or 0; then a `volunteer_documents` row (kind, number, valid_until, file_id, added_by). A failed second write removes the file and its row.
-- An upload counts for sign-ups at once: the fit rule reads only `valid_until` (`core/volunteer-shift-rules.md`); `seen_by`/`seen_at` stay 0.
+- An upload counts for sign-ups at once: the fit rule reads only `valid_until` (`core/volunteer-shift-rules.md`). Nothing marks a document as seen: the table has no seen columns (dropped by 11.0.329).
 
 ## Who opens the file from where?
 - The volunteer: "Open" beside the document on their page; the coordinators and roles 0-2: "Open file" in the profile drawer (`edit_volunteer_programme.php`). Both go through `get_file.php`'s volunteer door (`core/volunteer-document-file.md`). The number is still never listed.

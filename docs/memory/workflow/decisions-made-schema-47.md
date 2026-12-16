@@ -21,7 +21,7 @@ description: Decisions list, schema part 47 (2026-11-21 on): the agreed columns 
 ## Which columns do the volunteer tables have? (architect, 2026-11-21, #10949)
 - `volunteer_programmes`: name, state, page_id, `form_fields`, `roles`, `coordinators` and `texts` as JSON text, cutoff_hours, min_age, swap_approval, call_days, call_channels, created_by, times.
 - `volunteers`: programme_id, contact_id, form_id, `state` (applied, active, paused, left), skills, hours, calls, call_channel, `link_hash` (unique, NULL when none), link_issued_at, thanked_hours, applied_at, approved_at, approved_by, left_at. No unique key on programme and contact, so a contact merge cannot clash; the code keeps one profile.
-- `volunteer_documents`: volunteer_id, kind, number, valid_until, file_id, seen_by, seen_at, notice_sent, added_by, times.
+- `volunteer_documents`: volunteer_id, kind, number, valid_until, file_id, notice_sent, added_by, times.
 - `volunteer_shifts`: programme_id, place, start_time and end_time (DATETIME), roles, note, series_id, called, reminded_at, created_by, times.
 - `volunteer_signups`: programme_id, `shift_id` (NULL for hours outside a shift), volunteer_id, role, `state` (signed, waiting, cancelled), outcome, offered_at, swap_from, check_in, check_out, checked_by, worked_on, minutes, note, approval and cancel times. Unique on shift and volunteer; the NULL lets rows without a shift stand side by side.
 - `minutes` and `thanked_hours` are unsigned.
