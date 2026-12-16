@@ -435,8 +435,9 @@ function pg_market_price_is_column_heading($heading)
 
 /**
  * The import's price columns: position => market id for each heading that
- * names a market (case and spaces aside), and the price headings that name
- * none. Pure.
+ * names a market (case and spaces aside, pg_list_search_fold(): a heading
+ * typed in Turkish capitals, TÜRKİYE, is the market Türkiye), and the price
+ * headings that name none. Pure.
  *
  * @param array $headings the file's first row
  * @param array $markets  id => row with name
@@ -447,7 +448,7 @@ function pg_market_price_import_columns(array $headings, array $markets)
     $by_name = array();
 
     foreach ($markets as $market_id => $market) {
-        $by_name[mb_strtolower(trim((string) $market['name']), 'UTF-8')] = (int) $market_id;
+        $by_name[pg_list_search_fold(trim((string) $market['name']))] = (int) $market_id;
     }
 
     $positions = array();
@@ -460,7 +461,7 @@ function pg_market_price_import_columns(array $headings, array $markets)
         }
 
         $heading = trim((string) $heading);
-        $name = mb_strtolower(trim(substr($heading, $prefix_length)), 'UTF-8');
+        $name = pg_list_search_fold(trim(substr($heading, $prefix_length)));
 
         if (isset($by_name[$name]) && !in_array($by_name[$name], $positions, true)) {
             $positions[$position] = $by_name[$name];

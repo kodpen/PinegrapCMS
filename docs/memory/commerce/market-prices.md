@@ -24,7 +24,8 @@ module: market_prices
 
 ## How do the export and the import carry it?
 - Export: one `price:<market name>` column per market, after the `stock:` columns, the decimal or an empty cell (`pg_market_price_export_headings()`, `_cells()`).
-- Import: a `price:` heading is matched to a market by name, case and spaces aside; one naming no market stays in the unknown headings. An empty cell leaves the market alone, 0 takes the price off, a cell that is not an amount leaves the row out under the not-an-amount list.
+- Import: a `price:` heading is matched to a market by name, case and spaces aside; one naming no market stays in the unknown headings.
+- The name is compared through `pg_list_search_fold()`, so `price:TÜRKİYE` is the market Türkiye. Until the commerce bug hunt of 2026-12-16 a plain `mb_strtolower()` left such a heading in the unknown headings and its prices were not imported. An empty cell leaves the market alone, 0 takes the price off, a cell that is not an amount leaves the row out under the not-an-amount list.
 
 ## Tests?
 - `tests/market_prices_test.php`: the write's changes, a typed price, the posted card, the export and import columns, the card's markup, the wiring.
