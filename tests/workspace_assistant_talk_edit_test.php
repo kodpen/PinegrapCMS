@@ -55,13 +55,15 @@ function test_assistant_talk_edit_line_carries_edit()
 function test_assistant_talk_edit_site_run_refusal()
 {
 	$now = 2000;
-	$in_hand = array('id' => 5, 'status' => 'running', 'claimed_at' => 1500);
+	$in_hand = array('id' => 5, 'message_id' => 70, 'assist_job_id' => 0, 'status' => 'running', 'claimed_at' => 1500);
 
 	pg_assert_same('', ws_edit_hold_site_refusal($in_hand, array('status' => 'running', 'claimed_at' => 1500, 'held_until' => 0), $now), 'the run it took answers');
 	pg_assert_same('held', ws_edit_hold_site_refusal($in_hand, array('status' => 'running', 'claimed_at' => 1500, 'held_until' => 2100), $now), 'the edit box is open: the answer waits');
 	pg_assert_same('restarted', ws_edit_hold_site_refusal($in_hand, array('status' => 'queued', 'claimed_at' => 0, 'held_until' => 0), $now), 'saved meanwhile: the request was started over on the new words');
 	pg_assert_same('restarted', ws_edit_hold_site_refusal($in_hand, array('status' => 'running', 'claimed_at' => 1900, 'held_until' => 0), $now), 'started over and taken again by another run');
-	pg_assert_same('', ws_edit_hold_site_refusal(array('id' => 5, 'status' => 'queued', 'claimed_at' => 0), array('status' => 'queued', 'claimed_at' => 0, 'held_until' => 0), $now), 'a request answered without a claim');
+	pg_assert_same('', ws_edit_hold_site_refusal(array('id' => 5, 'message_id' => 70, 'claimed_at' => 1500, 'assist_job_id' => 3), array('status' => 'queued', 'claimed_at' => 0, 'held_until' => 2100), $now), 'a flow job\'s request is never held');
+	pg_assert_same('', ws_edit_hold_site_refusal(array('id' => 5, 'message_id' => 0, 'claimed_at' => 1500), array('status' => 'queued', 'claimed_at' => 0, 'held_until' => 0), $now), 'nor one no message asked');
+	pg_assert_same('', ws_edit_hold_site_refusal(array('id' => 5, 'message_id' => 70, 'status' => 'queued', 'claimed_at' => 0), array('status' => 'queued', 'claimed_at' => 0, 'held_until' => 0), $now), 'a request answered without a claim');
 	pg_assert_same('', ws_edit_hold_site_refusal($in_hand, null, $now), 'a row gone is the caller\'s to handle');
 }
 
@@ -73,6 +75,7 @@ function test_assistant_talk_edit_site_run_keeps_the_hold()
 	pg_assert_true($at < strpos($deliver, 'ws_digest_ai_is_request($row)'), 'before anything is written');
 
 	pg_assert_contains('ws_edit_hold_site_refusal($row, ws_ai_request_row($row[\'id\']), time())', pg_test_function_source('ws_ai_finish_fail'), 'nor is a failure written for the words of before');
+	pg_assert_contains('" AND claimed_at = \'" . (int) $row[\'claimed_at\'] . "\'"', pg_test_function_source('ws_ai_save'), 'a step of the run before keeps no conversation on a request started over');
 }
 
 function test_assistant_talk_edit_claude_fail_meets_the_edit()

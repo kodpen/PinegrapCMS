@@ -23,12 +23,12 @@ description: An agent waits while its message is edited: the edit box's beat, he
 
 ## What does a save do in each status?
 - queued / sent: nothing more; the claim or the brief reads the new words.
-- running, Pinegrap AI or a model agent (run by the site): queued again with `ai_state` cleared, so the run starts over on the new words.
-- running, an application agent or Claude: its next answer gets `409 edited` when `ws_messages.edited_at` is after its `claimed_at`; the request goes back to queued (eye taken off, Claude's `claimed_device_id` cleared) and is claimed again. A dry run is refused the same way and changes nothing.
+- running, Pinegrap AI or a model agent (run by the site): queued again with `ai_state` cleared, so the run starts over on the new words; a step still in the model call writes nothing (`ws_edit_hold_site_refusal()` in `ws_ai_deliver()` and `ws_ai_finish_fail()`), nor while held.
+- running, an application agent or Claude: its next answer (Claude's fail too) gets `409 edited` when `ws_messages.edited_at` is after its `claimed_at`; the request goes back to queued (eye taken off, Claude's `claimed_device_id` cleared) and is claimed again. A dry run is refused the same way and changes nothing.
 - answered, failed, cancelled: never asked again.
 - Not covered: an MCP agent's task already sent to its server runs on with the words of before.
 
 ## Where are the tests?
 - `tests/workspace_agent_edit_hold_test.php`: when a request is held, the answer after a save in each status, the codes, the line, that every picker, door and route honours the hold, the action, the step and the browser's calls.
 
-Related: workspace/agent-doors.md, workspace/agent-shown.md
+Related: workspace/agent-doors.md, workspace/agent-shown.md, workspace/assistant-talk-line-edit.md

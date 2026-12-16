@@ -2492,7 +2492,10 @@ function ws_ai_save($row, $state, $steps)
 
     db("UPDATE ws_ai_requests SET ai_state = '" . e((string) json_encode($state, $flags)) . "', ai_steps = '" . (int) $steps . "',
             ai_attempts = 0, sent_at = '" . time() . "'
-        WHERE id = '" . (int) $row['id'] . "' AND status = 'running'");
+        WHERE id = '" . (int) $row['id'] . "' AND status = 'running'"
+        // A save of the asking message started it over and another run took
+        // it since: that run's conversation, on the new words, is kept.
+        . (((int) ($row['claimed_at'] ?? 0) > 0) ? " AND claimed_at = '" . (int) $row['claimed_at'] . "'" : ''));
 }
 
 /**
@@ -2640,6 +2643,12 @@ function ws_ai_log_answered($channel)
  */
 function ws_ai_finish_fail($row, $reason)
 {
+    // Held or started over by an edit: no failure is written for the words
+    // of before (ws_ai_deliver()).
+    if (function_exists('ws_edit_hold_site_refusal') && (ws_edit_hold_site_refusal($row, ws_ai_request_row($row['id']), time()) !== '')) {
+        return false;
+    }
+
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $reason), 0, 250));
     $channel = ((int) ($row['note_id'] ?? 0) > 0) ? null : ws_channel($row['channel_id']);
 
@@ -2786,9 +2795,18 @@ function ws_ai_drafts_input($tasks)
  */
 function ws_ai_deliver($row, $text, $proposals)
 {
+    $asked = $row;
     $row = ws_ai_request_row($row['id']);
 
     if (!$row || !in_array($row['status'], array('queued', 'sent', 'running'), true)) {
+        return array('ok' => true, 'error' => '');
+    }
+
+    // The asking message's edit box is open, or a save started the request
+    // over since this run took it: the answer was made for the words of
+    // before and is not written. A held request is run again once the hold
+    // ends; one started over reads the new words (edit_hold.php).
+    if (function_exists('ws_edit_hold_site_refusal') && (ws_edit_hold_site_refusal($asked, $row, time()) !== '')) {
         return array('ok' => true, 'error' => '');
     }
 

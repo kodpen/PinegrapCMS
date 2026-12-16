@@ -120,6 +120,40 @@ function ws_edit_hold_answer_refusal($row, $message, $now)
 }
 
 /**
+ * Whether the site's own run (Pinegrap AI, a model agent) may write what it
+ * worked out for a request: not while the asking message is held, and not
+ * once a save started the request over (queued again, or taken again by
+ * another run) since this run took it. Such an answer was made for the
+ * words of before; the request stays for the run that reads the new ones.
+ * Pure.
+ *
+ * Only a request asked by a message is held; a flow job's is not.
+ *
+ * @param array      $in_hand the request as the run took it: message_id, assist_job_id, claimed_at
+ * @param array|null $fresh   the request read again: status, claimed_at, held_until
+ * @param int        $now
+ * @return string '' (write it), held, restarted
+ */
+function ws_edit_hold_site_refusal($in_hand, $fresh, $now)
+{
+    if (!is_array($fresh) || ((int) ($in_hand['message_id'] ?? 0) <= 0) || ((int) ($in_hand['assist_job_id'] ?? 0) > 0)) {
+        return '';
+    }
+
+    if (ws_edit_hold_is_held($fresh, $now)) {
+        return 'held';
+    }
+
+    $claimed = (int) ($in_hand['claimed_at'] ?? 0);
+
+    if (($claimed > 0) && (((string) ($fresh['status'] ?? '') === 'queued') || ((int) ($fresh['claimed_at'] ?? 0) !== $claimed))) {
+        return 'restarted';
+    }
+
+    return '';
+}
+
+/**
  * Whether a run of this agent value is the site's own, started over when
  * the message is saved: Pinegrap AI and the model agents. Pure.
  *

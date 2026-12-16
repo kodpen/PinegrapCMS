@@ -5,7 +5,8 @@ module: assistant_panel
 ---
 
 ## Which states and words?
-- Reading: the loading line. Empty: picture, "What shall we look at?" and the sentence of the step file. Waiting: spinner "Working…", after 60 s "No answer yet. It will be here when it comes." Failed send: "That could not be sent. Please try again." (or the server's sentence) with "Try again". Nobody (only registered agents): "No assistant is switched on." and no box.
+- Reading: the loading line. Empty: picture, "What shall we look at?" and the sentence of the step file. Waiting: spinner "Working…", after 60 s "No answer yet. It will be here when it comes."
+- Waiting while the person edits the line that asked: a pencil and "Being edited, {assistant} is waiting" (`held` of `_open`/`_sync`, `workspace/assistant-talk-line-edit.md`). Failed send: "That could not be sent. Please try again." (or the server's sentence) with "Try again". Nobody (only registered agents): "No assistant is switched on." and no box.
 
 ## What do the actions do?
 - `assistant_talk_open` (assistants, newest lines or `before_id`, running, about; reads the talk and its bell line), `_send` (makes the talk on its first line with `ws_talk_open()`, then `ws_handle_action('ws_send')` with `place = panel`, the screen file and the record; `as_text`), `_sync` (lines after `after_id`, running), `_stop` (cancels the person's open requests of the talk with "Stopped by …").

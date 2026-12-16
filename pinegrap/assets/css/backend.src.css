@@ -6236,6 +6236,33 @@ body.toolbar {
 .pg-assistant-quote-text b {
   font-weight: var(--pg-weight-strong);
 }
+/* Edit on the person's own line: the line becomes the writing box with
+   Save and Cancel, across the column; once saved its bubble ends with a
+   small "edited". */
+.pg-assistant-line-me.is-editing {
+  align-self: stretch;
+  max-width: 100%;
+}
+.pg-assistant-line > .pg-assistant-edit {
+  align-self: stretch;
+}
+.pg-assistant-edit-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+.pg-assistant-edit-error {
+  margin: 6px 0 0;
+  color: var(--pg-danger);
+}
+.pg-assistant-edited {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--pg-text-meta);
+  text-align: right;
+  opacity: .8;
+}
 /* Reactions under a line, as a channel's (.ws-react). */
 .pg-assistant-reactions {
   display: flex;

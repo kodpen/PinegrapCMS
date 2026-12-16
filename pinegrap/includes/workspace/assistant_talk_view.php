@@ -81,16 +81,20 @@ function ws_talk_day_label($timestamp, $now)
  * @param string     $origin  ws_talk_place_parse()'s origin, '' for none
  * @param array|null $parent  ws_talk_line_quote() of the line it replies to, null for none
  * @return array id, mine, quiet, html, time, day, day_label, place, origin, file (name, url | null),
- *               parent, reactions (ws_reactions_map()'s groups), can_react
+ *               parent, reactions (ws_reactions_map()'s groups), can_react, can_edit (the
+ *               person's own line the server lets them edit; never an answer or a quiet
+ *               line), raw (its words as written, for the edit box), edited, edited_time
  */
 function ws_talk_line($payload, $place, $now, $origin = '', $parent = null)
 {
     $timestamp = (int) ($payload['timestamp'] ?? 0);
+    $quiet = ((string) ($payload['kind'] ?? '') === 'system');
+    $can_edit = !$quiet && !empty($payload['mine']) && !empty($payload['can_edit']);
 
     return array(
         'id'        => (int) ($payload['id'] ?? 0),
         'mine'      => !empty($payload['mine']),
-        'quiet'     => ((string) ($payload['kind'] ?? '') === 'system'),
+        'quiet'     => $quiet,
         'html'      => (string) ($payload['html'] ?? ''),
         'time'      => (string) ($payload['time'] ?? ''),
         'day'       => date('Y-m-d', $timestamp),
@@ -101,6 +105,10 @@ function ws_talk_line($payload, $place, $now, $origin = '', $parent = null)
         'parent'    => is_array($parent) ? $parent : null,
         'reactions' => array_values((array) ($payload['reactions'] ?? array())),
         'can_react' => !empty($payload['can_react']),
+        'can_edit'  => $can_edit,
+        'raw'       => $can_edit ? (string) ($payload['raw'] ?? '') : '',
+        'edited'    => !empty($payload['edited']),
+        'edited_time' => (string) ($payload['edited_time'] ?? ''),
     );
 }
 
@@ -351,6 +359,28 @@ function ws_talk_open_requests($viewer, $channel)
         WHERE channel_id = '" . (int) $channel['id'] . "' AND requested_by = '" . (int) $viewer['id'] . "'
             AND status IN ('queued', 'sent', 'running')
         ORDER BY id"));
+}
+
+/**
+ * The name of the assistant that waits while its person edits the line
+ * that asked it ('' when no open request of theirs is held): the talk
+ * says so where it says "Working…" (edit_hold.php).
+ *
+ * @param int[] $open ws_talk_open_requests()
+ * @return string
+ */
+function ws_talk_held_name($open)
+{
+    $open = array_map('intval', (array) $open);
+
+    if (!$open || !function_exists('ws_edit_hold_ready') || !ws_edit_hold_ready()) {
+        return '';
+    }
+
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id IN (" . implode(',', $open) . ")
+        AND status IN ('queued', 'sent', 'running') AND held_until > '" . time() . "' ORDER BY id LIMIT 1");
+
+    return is_array($row) ? ws_edit_hold_agent_name($row) : '';
 }
 
 /**
