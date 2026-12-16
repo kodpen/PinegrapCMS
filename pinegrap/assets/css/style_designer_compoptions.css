@@ -1,0 +1,44 @@
+/*
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The designer part 'compoptions': a shared component's "Options" rows and
+ * the form of the option being edited, in the "Shared Component" section.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Erdal Güral. All rights reserved.
+ * @license     Proprietary, see license-editors.txt
+ */
+/* In the custom layer with the rest of the panel's .sd-co-* rules. */
+@layer custom {
+.sd-co-opts .btn-outline.theme-secondary {
+    height: 26px; padding: 0 10px; font-size: 12px; border-radius: 8px;
+    background: var(--sd-raised-bg-2); color: var(--sd-text); border: 1px solid var(--sd-border-strong);
+}
+.sd-co-opts .btn-outline.theme-secondary:hover { background: color-mix(in srgb, var(--sd-text) 8%, var(--sd-raised-bg-2)); }
+.sd-co-oprow { cursor: pointer; }
+.sd-co-oprow.is-on { background: rgba(var(--sd-accent-rgb), .08); }
+.sd-co-oprow .sd-co-vcount { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-co-owarn { margin: 0 0 4px 22px; }
+.sd-co-oform {
+    margin: 2px 0 8px; padding: 8px 10px; border-radius: 9px;
+    background: var(--sd-raised-bg); border: 1px solid var(--sd-panel-border);
+}
+.sd-co-opick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--sd-text); }
+.sd-co-opick > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sd-co-ochoices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.sd-co-ochoice { display: flex; align-items: center; gap: 6px; }
+.sd-co-ochoice > .form-control {
+    flex: 1 1 0; min-width: 0; height: 30px; padding: .3rem .6rem; font-size: 12px; line-height: 1.4; border-radius: 9px;
+    color: var(--sd-text); background-color: var(--sd-input-bg); border: 1px solid var(--sd-input-border); box-shadow: none;
+}
+.sd-co-ochoice > .form-control::placeholder { color: var(--sd-text-muted); }
+.sd-co-ochoice > .form-control:focus { border-color: var(--sd-accent); box-shadow: var(--sd-focus-ring); }
+.sd-co-oname { flex: 0 0 44px; font-size: 12px; color: var(--sd-label); }
+.sd-co-oadd { margin-bottom: 6px; }
+.sd-co-ofoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.sd-co-opts .sd-co-odel { color: var(--sd-danger); }
+.sd-rcol-narrow .sd-co-oprow .sd-co-vcount { display: none; }
+.sd-rcol-narrow .sd-co-orow-field { flex-direction: column; align-items: stretch; }
+.sd-rcol-narrow .sd-co-orow-field > .sd-prop-control { width: 100%; }
+}

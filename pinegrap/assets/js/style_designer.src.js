@@ -41845,6 +41845,7 @@ const StyleDesigner = (function () {
         var list = panel.querySelector('.sd-co-list[data-sd-co-sid]');
         if (list) _sdPartCall('overrides', 'fillList', [list, parseInt(list.getAttribute('data-sd-co-sid'), 10) || 0]).catch(_sdPartFailed);
         _sdCoVarsFill(panel);
+        _sdCoOptsFill(panel);
         var entries = _sdIsContentLevel() ? [] : _sdCoEntries(node);
         if (!entries.length) return;
         var mark = function (holder, e) {
@@ -41906,13 +41907,13 @@ const StyleDesigner = (function () {
         return _sdCoMemo;
     }
 
-    // Whether component `sid` (an ordinary one, loaded) has an open field
-    // or a variant: its places get "This place".
+    // Whether component `sid` (an ordinary one, loaded) has an open field,
+    // a variant or an option: its places get "This place".
     function _sdCoHasSid(sid) {
         var m = _sdCoMemoNow();
         if (!Object.prototype.hasOwnProperty.call(m.has, sid)) {
             var c = _sharedCache[sid];
-            m.has[sid] = !!(c && c.tree && !c.system_region_config && (_sdCoHas(c.tree) || _sdCoVariants(c.tree).length > 0));
+            m.has[sid] = !!(c && c.tree && !c.system_region_config && (_sdCoHas(c.tree) || _sdCoVariants(c.tree).length > 0 || _sdCoOptions(c.tree).length > 0));
         }
         return m.has[sid];
     }
@@ -42095,6 +42096,30 @@ const StyleDesigner = (function () {
         box.querySelector('[data-co-var-add]').addEventListener('click', function () {
             _sdPartCall('overrides', 'addVariant', [box, sid]).catch(_sdPartFailed);
         });
+    }
+
+    // ── Options (the part 'compoptions') ─────────────────────────────────
+    // A component may keep up to twelve options on its root
+    // (props._options): a switch or a list of choices, each setting a class
+    // or an attribute on one of its elements; a place picks its values
+    // (props._choices, under "This place"). The part draws and edits the
+    // list in the "Shared Component" section.
+    function _sdCoOptions(t) {
+        var l = t && t.props && t.props._options;
+        return Array.isArray(l) ? l.filter(function (o) { return o && typeof o.id === 'string'; }) : [];
+    }
+
+    function _sdCoOptsHtml(sid) {
+        return '<p class="sd-co-sub">' + esc(_sdT('Options')) + '</p><div class="sd-co-opts" data-sd-co-opts="' + sid + '"></div>';
+    }
+
+    function _sdCoOptsFill(panel) {
+        var box = panel.querySelector('.sd-co-opts[data-sd-co-opts]');
+        if (!box) return;
+        // The part reads the model the part 'overrides' brings.
+        _sdPartLoad('overrides').then(function () {
+            return _sdPartCall('compoptions', 'fillOptions', [box, parseInt(box.getAttribute('data-sd-co-opts'), 10) || 0]);
+        }).catch(_sdPartFailed);
     }
 
     // Ends a variant's editing done by the part: `fn` puts the component's
@@ -46655,7 +46680,7 @@ const StyleDesigner = (function () {
                 row('ID', '<span class="sd-prop-static">' + (sid || '—') + '</span>') +
                 row(_sdT('Status'), statusHtml) +
                 contentHtml +
-                ((!_cfg && sid > 0 && cached && cached.tree && !_sdIsContentLevel()) ? _sdCoSectHtml(sid, cached.tree) + _sdCoVarsHtml(sid, cached.tree) : '') +
+                ((!_cfg && sid > 0 && cached && cached.tree && !_sdIsContentLevel()) ? _sdCoSectHtml(sid, cached.tree) + _sdCoVarsHtml(sid, cached.tree) + _sdCoOptsHtml(sid) : '') +
                 usageHtml +
                 actionHtml
             );

@@ -6546,6 +6546,7 @@
     "The option you choose is the answer.": "Seçtiğiniz seçenek yanıt olarak kabul edilir.",
     "The option {var:1} is entered more than once.": "{var:1} seçeneği birden fazla kez girilmiş.",
     "The option {var:1} is given more than once.": "{var:1} seçeneği birden fazla kez verilmiş.",
+    "The option “{var}” was deleted. Places that chose a value for it drop it at their next save.": "“{var}” seçeneği silindi. Onun için değer seçen yerler bir sonraki kayıtlarında bu seçimi bırakır.",
     "The options shown in the dropdown on the front end.": "Frontend dropdown'da gösterilecek seçenekler.",
     "The order beside the billing and payment": "Sipariş, fatura ve ödemenin yanında",
     "The order can be cancelled": "Sipariş iptal edilebilir",
