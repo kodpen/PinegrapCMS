@@ -108,7 +108,7 @@ function test_design_tokens_read_another_tools_file()
 	pg_assert_same('#38bdf8', $own['colors-sky']['light'], 'the alpha of a colour is dropped');
 	pg_assert_same('1.5rem', $own['size-gutter']['value'], 'a 2025 dimension');
 	pg_assert_same(3, $r['own'], 'three own variables');
-	pg_assert_same(array('color' => 2, 'size' => 1), $r['own_kinds'], 'two colours and a size');
+	pg_assert_same(array('color' => 2, 'size' => 1, 'curve' => 0), $r['own_kinds'], 'two colours and a size');
 	pg_assert_same(array('duration' => 1, 'gradient' => 1, 'reference' => 1), $r['left_kinds'], 'what has no place is counted by kind');
 	pg_assert_same(10, $r['tokens'], 'every token of the file');
 }

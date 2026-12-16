@@ -19,7 +19,7 @@ module: designer_fx
 - Interactions: `props._fx.easing` → `data-pg-fx-easing`; `pg_fx.src.js` takes a curve of that form. Transition: the rule's `transition-timing-function` (`PGOptionStates.transWrite()` accepts the same forms).
 
 ## How is a curve stored?
-- As one of the design's own variables, kind `curve`, value "x1, y1, x2, y2" (`pg_design_variables_normalize()`), written as `--pg-var-c-<key>: cubic-bezier(...)`, exported as a `cubicBezier` token. No table, no column; it counts among the 24.
+- As one of the design's own variables, kind `curve`, value "x1, y1, x2, y2" (`pg_design_variables_normalize()`), written as `--pg-var-c-<key>: cubic-bezier(...)`, exported as a `cubicBezier` token and read back as an own curve by Import (`design-variables-files.md`). No table, no column; it counts among the 24.
 - "Save as…" and "Update" call the part `variables`' `curve(host, op, c)`, which takes the model of the moment (asked once when the tab never ran) and refuses a taken name. Shown only to full designers (`variables_state` is theirs).
 - The editor reads the curves from the Variables tab's model, else `sdDesign.curves` (`pg_design_variables_curves()` of the stored file).
 - In "Your own" a curve row has its sign and its numbers; a refused value marks the field and is not sent. Removing a used curve asks first; each element keeps the numbers of its fallback. "Used in n places" counts `_fx.easing` and User Styles rules.
