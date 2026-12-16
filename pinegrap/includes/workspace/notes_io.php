@@ -723,11 +723,17 @@ function ws_note_import_convert($body)
     $out = array();
     $fence = '';
 
+    // The place in $out of the fence that closed the last code block: a
+    // closing fence is no line of words, so a --- or === under it is not a
+    // heading's underline.
+    $closed = -1;
+
     foreach (explode("\n", (string) $body) as $line) {
         if ($fence !== '') {
             if (preg_match('/^\s*' . preg_quote($fence[0], '/') . '{' . strlen($fence) . ',}\s*$/', $line)) {
                 $out[] = '```';
                 $fence = '';
+                $closed = count($out) - 1;
             } else {
                 $out[] = $line;
             }
@@ -749,7 +755,7 @@ function ws_note_import_convert($body)
             $previous = empty($out) ? '' : end($out);
 
             // Under a line of words, "---" underlines a heading.
-            if (($rule[1] === '-') && (trim($previous) !== '') && !preg_match('/^\s*([-*+|>#]|\d+[.)])/', $previous)) {
+            if (($rule[1] === '-') && (trim($previous) !== '') && ($closed !== count($out) - 1) && !preg_match('/^\s*([-*+|>#]|\d+[.)])/', $previous)) {
                 $out[count($out) - 1] = '## ' . trim($previous);
                 continue;
             }
@@ -758,7 +764,7 @@ function ws_note_import_convert($body)
             continue;
         }
 
-        if (preg_match('/^\s{0,3}=+\s*$/', $line) && !empty($out) && (trim(end($out)) !== '') && !preg_match('/^\s*([-*+|>#]|\d+[.)])/', end($out))) {
+        if (preg_match('/^\s{0,3}=+\s*$/', $line) && !empty($out) && (trim(end($out)) !== '') && ($closed !== count($out) - 1) && !preg_match('/^\s*([-*+|>#]|\d+[.)])/', end($out))) {
             $out[count($out) - 1] = '# ' . trim(end($out));
             continue;
         }
