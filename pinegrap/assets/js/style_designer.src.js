@@ -15018,7 +15018,22 @@ const StyleDesigner = (function () {
         return '';
     }
 
-    // Runs draw(tree) with the place's variant and values in the component's nodes, and
+    // A place's option choices (props._choices) when the component has
+    // options (root props._options), else null; {} for a place with none,
+    // which still draws each option's first value. Asks for the model the
+    // first time, as _sdPlaceValues() does.
+    function _sdPlaceChoices(refNode, tree) {
+        var list = tree && tree.props ? tree.props._options : null;
+        if (!Array.isArray(list) || !list.length) return null;
+        if (_sdPartLoaded('overrides') && window.PGComponentOverrides) return window.PGComponentOverrides.placeChoices(refNode);
+        if (!_sdPlaceAsked) {
+            _sdPlaceAsked = true;
+            _sdPartLoad('overrides').then(function () { render(); }, function () { /* drawn as the component has it */ });
+        }
+        return null;
+    }
+
+    // Runs draw(tree) with the place's variant, option choices and values in the component's nodes, and
     // puts the component's own back after: the drawing's handlers keep the
     // component's nodes, never a copy. A node a value hides is left out of
     // its parent's children while draw runs. Answers what draw answers.
@@ -15026,7 +15041,8 @@ const StyleDesigner = (function () {
     function _sdPlaceDraw(refNode, tree, draw) {
         var values = _sdPlaceValues(refNode);
         var vname = _sdPlaceVariant(refNode);
-        if ((!values && !vname) || !tree) return draw(tree);
+        var choices = _sdPlaceChoices(refNode, tree);
+        if ((!values && !vname && !choices) || !tree) return draw(tree);
         var C = window.PGComponentOverrides, originals = [], saved = [], placed, vtree;
         (function tag(n) {
             if (!n || typeof n !== 'object') return;
@@ -15036,6 +15052,7 @@ const StyleDesigner = (function () {
         })(tree);
         try {
             vtree = C.applyVariant(tree, vname);
+            if (choices) vtree = C.applyOptions(vtree, choices);
             placed = values ? C.apply(vtree, C.safeValues(vtree, values)) : vtree;
         }
         finally { originals.forEach(function (n) { delete n.__sdPlace; }); }
@@ -75994,6 +76011,7 @@ const StyleDesigner = (function () {
         var C = window.PGComponentOverrides, ctree = _sharedCache[sid].tree;
         if (C && _sdPartLoaded('overrides')) {
             ctree = C.applyVariant(ctree, C.placeVariant(node));
+            ctree = C.applyOptions(ctree, C.placeChoices(node));
             ctree = C.apply(ctree, C.safeValues(ctree, C.placeValues(node)));
         }
         saveState();

@@ -14,7 +14,7 @@ module: component_overrides
 
 ## How does the site draw it?
 - `pg_co_place_marker($values, $variant)` writes the name as `_variant` in the place marker; no variant and no values write none, so every page saved before draws byte for byte as before.
-- `_pg_shared_refs_replace()` draws through `pg_co_place_tree()`: the variant first, then the place's values. A gone or empty variant gives the component's own drawing, not drawn again.
+- `_pg_shared_refs_replace()` draws through `pg_co_place_tree()`: the variant, the options, then the place's values. A gone or empty variant gives the component's own drawing, not drawn again.
 - The save keeps a valid name only (`pg_co_clean_tree_places()`); a content editor's save keeps the stored reference, so its variant (`_pg_dm_take_place()`).
 
 ## How do the canvas and Preview draw it?

@@ -38,7 +38,8 @@ function pg_co_field_kinds()
 }
 
 // A stable field id: a lower-case letter, then letters, digits or `_`, at
-// most 40 characters. New ids are `of_` and eight random characters.
+// most 40 characters. New ids are `of_` (an option's `op_`) and eight
+// random characters.
 function pg_co_valid_field_id($id)
 {
     return is_string($id) && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $id) === 1;
@@ -46,12 +47,12 @@ function pg_co_valid_field_id($id)
 
 // A new field id not among $taken (a list of ids). Random so that a field
 // opened after another was closed never inherits the old field's values.
-function pg_co_new_field_id($taken = array())
+function pg_co_new_field_id($taken = array(), $prefix = 'of_')
 {
     $chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
     $taken = array_flip(array_map('strval', (array) $taken));
     do {
-        $id = 'of_';
+        $id = $prefix;
         for ($i = 0; $i < 8; $i++) {
             $id .= $chars[random_int(0, 35)];
         }
@@ -217,8 +218,9 @@ function pg_co_clean_place($values)
 }
 
 // Every placing node of a page tree keeps only what pg_co_clean_place()
-// keeps, and a variant name pg_co_clean_variant_name() keeps; a place left
-// with nothing keeps no `_place` (no `_variant`).
+// keeps, a variant name pg_co_clean_variant_name() keeps and the choices
+// pg_co_clean_choices() keeps; a place left with nothing keeps no `_place`
+// (no `_variant`, no `_choices`).
 function pg_co_clean_tree_places(&$node)
 {
     if (!is_array($node)) return;
@@ -232,6 +234,11 @@ function pg_co_clean_tree_places(&$node)
             $name = pg_co_clean_variant_name($node['props']['_variant']);
             if ($name !== '') $node['props']['_variant'] = $name;
             else unset($node['props']['_variant']);
+        }
+        if (isset($node['props']) && is_array($node['props']) && array_key_exists('_choices', $node['props'])) {
+            $choices = pg_co_clean_choices($node['props']['_choices']);
+            if ($choices) $node['props']['_choices'] = $choices;
+            else unset($node['props']['_choices']);
         }
         return;
     }
@@ -376,13 +383,16 @@ function pg_co_safe_values($tree, $values)
 // The marker a page body carries for a place's values, written just before
 // the place's `<!--pg-shared-ref:ID-->` (_render_tree_node()):
 // `<!--pg-place:BASE64URL-->`. Only entries with a valid id and a value of
-// a kind's shape travel, and the place's variant name under `_variant`;
-// none gives '' and the body stays as it was.
-function pg_co_place_marker($values, $variant = '')
+// a kind's shape travel, the place's variant name under `_variant` and its
+// option choices under `_choices`; none gives '' and the body stays as it
+// was.
+function pg_co_place_marker($values, $variant = '', $choices = array())
 {
     $keep = array();
     $variant = pg_co_clean_variant_name($variant);
     if ($variant !== '') $keep['_variant'] = $variant;
+    $choices = pg_co_clean_choices($choices);
+    if ($choices) $keep['_choices'] = $choices;
     if (!is_array($values)) $values = array();
     foreach ($values as $id => $value) {
         if (!pg_co_valid_field_id((string) $id)) continue;
@@ -410,15 +420,19 @@ function pg_co_place_decode($payload)
 }
 
 // The tree a place draws, from the component's tree and a marker's
-// decoded payload: its variant first (`_variant`), then its values, as
-// they may be drawn. Nothing to apply gives the tree back as given.
+// decoded payload: its variant first (`_variant`), then its option choices
+// (`_choices`, each option's first value where it has none), then its
+// values, as they may be drawn. Nothing to apply gives the tree back as
+// given.
 function pg_co_place_tree($tree, $decoded)
 {
-    if (!is_array($decoded) || empty($decoded)) return $tree;
+    if (!is_array($decoded)) $decoded = array();
     $variant = (isset($decoded['_variant']) && is_string($decoded['_variant'])) ? $decoded['_variant'] : '';
-    unset($decoded['_variant']);
+    $choices = isset($decoded['_choices']) ? $decoded['_choices'] : array();
+    unset($decoded['_variant'], $decoded['_choices']);
     $tree = pg_co_apply_variant($tree, $variant);
-    return pg_co_apply($tree, pg_co_safe_values($tree, $decoded));
+    $tree = pg_co_apply_options($tree, $choices);
+    return empty($decoded) ? $tree : pg_co_apply($tree, pg_co_safe_values($tree, $decoded));
 }
 
 // The nodes whose words a place gives, as drawn there (hidden ones left
@@ -675,4 +689,198 @@ function pg_co_variant_nodes($default, $edited)
     };
     $diff($edited, true);
     return $out;
+}
+
+// Options. A component's root may keep up to twelve options
+// (`props._options`): each a switch or a list of choices, and what it sets on
+// one node inside (`node`, the node's id): a class (`set` 'class', each
+// choice's value one or more class names) or an attribute (`set` 'attr',
+// `attr` its name, each choice's value the attribute's; '' leaves it off). A
+// switch has two values, off first. A place keeps its choices in
+// `props._choices`, option id => the chosen value's index (a switch 0 or 1);
+// a place with no choice for an option takes its first value. The
+// component's tree is never changed by a place.
+
+// Whether an option may set this attribute: data-* (not the designer's own
+// data-pg-*) and aria-* names, and a short list of plain ones. Nothing that
+// runs a script, loads an address or is the element's id, class or style.
+function pg_co_option_attr_ok($name)
+{
+    static $plain = array(
+        'role' => true, 'title' => true, 'target' => true, 'rel' => true, 'loading' => true,
+        'hidden' => true, 'lang' => true, 'dir' => true, 'tabindex' => true,
+    );
+    if (!is_string($name) || $name === '') return false;
+    if (isset($plain[$name])) return true;
+    if (strpos($name, 'data-pg-') === 0) return false;
+    return preg_match('/^(data-[a-z0-9][a-z0-9_.-]{0,59}|aria-[a-z]{1,30})$/', $name) === 1;
+}
+
+// A label as kept: trimmed, at most 60 characters; '' when not a string.
+function pg_co_option_label($label)
+{
+    if (!is_string($label)) return '';
+    $label = trim(preg_replace('/\s+/u', ' ', $label));
+    return function_exists('mb_substr') ? mb_substr($label, 0, 60, 'UTF-8') : substr($label, 0, 60);
+}
+
+// A choice's value as kept: for a class, its valid class names joined by a
+// space; for an attribute, the string, at most 200 characters.
+function pg_co_option_value($set, $value)
+{
+    if (!is_string($value)) return '';
+    if ($set === 'class') {
+        $names = array();
+        foreach (preg_split('/\s+/', trim($value)) as $name) {
+            if ($name !== '' && preg_match('/^[A-Za-z0-9_-]{1,100}$/', $name) === 1) $names[] = $name;
+        }
+        return implode(' ', $names);
+    }
+    return function_exists('mb_substr') ? mb_substr($value, 0, 200, 'UTF-8') : substr($value, 0, 200);
+}
+
+// The component's options, cleaned: a valid id (unique, the first keeps
+// it), a label, a kind (switch: two values; choices: 2 to 12), a node id,
+// what it sets (an attribute only one pg_co_option_attr_ok() allows) and
+// its values. Malformed entries are dropped; at most 12.
+function pg_co_options($tree)
+{
+    if (!is_array($tree) || !isset($tree['props']['_options']) || !is_array($tree['props']['_options'])) return array();
+    $out = array();
+    $ids = array();
+    foreach ($tree['props']['_options'] as $entry) {
+        if (!is_array($entry)) continue;
+        $id = isset($entry['id']) ? $entry['id'] : null;
+        if (!pg_co_valid_field_id($id) || isset($ids[$id])) continue;
+        $kind = isset($entry['kind']) ? $entry['kind'] : '';
+        $set = isset($entry['set']) ? $entry['set'] : '';
+        $node = (isset($entry['node']) && (is_string($entry['node']) || is_int($entry['node']))) ? (string) $entry['node'] : '';
+        if (($kind !== 'switch' && $kind !== 'choices') || ($set !== 'class' && $set !== 'attr') || $node === '') continue;
+        $attr = isset($entry['attr']) ? $entry['attr'] : '';
+        if ($set === 'attr' && !pg_co_option_attr_ok($attr)) continue;
+        $choices = array();
+        foreach ((isset($entry['choices']) && is_array($entry['choices'])) ? $entry['choices'] : array() as $choice) {
+            if (!is_array($choice)) continue;
+            $choices[] = array(
+                'label' => pg_co_option_label(isset($choice['label']) ? $choice['label'] : ''),
+                'value' => pg_co_option_value($set, isset($choice['value']) ? $choice['value'] : ''),
+            );
+            if (count($choices) >= ($kind === 'switch' ? 2 : 12)) break;
+        }
+        if (count($choices) < 2) continue;
+        $ids[$id] = true;
+        $option = array('id' => $id, 'label' => pg_co_option_label(isset($entry['label']) ? $entry['label'] : ''), 'kind' => $kind, 'node' => $node, 'set' => $set);
+        if ($set === 'attr') $option['attr'] = $attr;
+        $option['choices'] = $choices;
+        $out[] = $option;
+        if (count($out) >= 12) break;
+    }
+    return $out;
+}
+
+// A place's choices as kept: valid ids, each an index 0 to 11 (a switch's
+// true or false as 1 or 0); anything else dropped; at most 12. Which option
+// still has the id is not known here (pg_co_choices_kept()).
+function pg_co_clean_choices($choices)
+{
+    if (!is_array($choices)) return array();
+    $out = array();
+    foreach ($choices as $id => $index) {
+        $id = (string) $id;
+        if (!pg_co_valid_field_id($id)) continue;
+        if (is_bool($index)) $index = $index ? 1 : 0;
+        if (!is_int($index) || $index < 0 || $index > 11) continue;
+        $out[$id] = $index;
+        if (count($out) >= 12) break;
+    }
+    return $out;
+}
+
+// The choices a place keeps against the component's options now: a deleted
+// option's choice, and an index past an option's values, are dropped.
+function pg_co_choices_kept($tree, $choices)
+{
+    $count = array();
+    foreach (pg_co_options($tree) as $option) $count[$option['id']] = count($option['choices']);
+    $out = array();
+    foreach (pg_co_clean_choices($choices) as $id => $index) {
+        if (isset($count[$id]) && $index < $count[$id]) $out[$id] = $index;
+    }
+    return $out;
+}
+
+// The choices a placing node keeps (`props._choices`), cleaned.
+function pg_co_place_choices($ref)
+{
+    return (is_array($ref) && isset($ref['props']['_choices'])) ? pg_co_clean_choices($ref['props']['_choices']) : array();
+}
+
+// The component's tree drawn with a place's choices: on each option's node
+// every value of the option is taken off, then the chosen one (the first
+// where the place has no fitting choice) is put on: class names added to
+// `cssClass`, an attribute written in `_attrs` (an empty value leaves it
+// off). A placed component inside is not entered. With no option the tree
+// comes back as given.
+function pg_co_apply_options($tree, $choices)
+{
+    $options = pg_co_options($tree);
+    if (empty($options)) return $tree;
+    $choices = pg_co_clean_choices($choices);
+    $byNode = array();
+    foreach ($options as $option) {
+        $index = isset($choices[$option['id']]) ? $choices[$option['id']] : 0;
+        if ($index >= count($option['choices'])) $index = 0;
+        $option['index'] = $index;
+        $byNode[$option['node']][] = $option;
+    }
+    $walk = function ($node, $top) use (&$walk, $byNode) {
+        if (!is_array($node)) return $node;
+        $id = pg_co_node_id($node);
+        if ($id !== '' && isset($byNode[$id])) {
+            $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+            foreach ($byNode[$id] as $option) $props = pg_co_option_on_props($props, $option);
+            $node['props'] = $props;
+        }
+        if (!$top && isset($node['type']) && $node['type'] === 'shared_ref') return $node;
+        if (!empty($node['children']) && is_array($node['children'])) {
+            foreach ($node['children'] as $i => $child) $node['children'][$i] = $walk($child, false);
+        }
+        return $node;
+    };
+    return $walk($tree, true);
+}
+
+// A node's props with one option's chosen value (`index`) on them, for
+// pg_co_apply_options(). A prop is written only when it changes.
+function pg_co_option_on_props($props, $option)
+{
+    $chosen = $option['choices'][$option['index']]['value'];
+    if ($option['set'] === 'class') {
+        $had = (isset($props['cssClass']) && is_string($props['cssClass'])) ? preg_split('/\s+/', trim($props['cssClass']), -1, PREG_SPLIT_NO_EMPTY) : array();
+        $off = array();
+        foreach ($option['choices'] as $choice) {
+            foreach (preg_split('/\s+/', $choice['value'], -1, PREG_SPLIT_NO_EMPTY) as $name) $off[$name] = true;
+        }
+        $names = array();
+        foreach ($had as $name) {
+            if (!isset($off[$name])) $names[] = $name;
+        }
+        foreach (preg_split('/\s+/', $chosen, -1, PREG_SPLIT_NO_EMPTY) as $name) {
+            if (!in_array($name, $names, true)) $names[] = $name;
+        }
+        if ($names !== $had) $props['cssClass'] = implode(' ', $names);
+        return $props;
+    }
+    $attrs = (isset($props['_attrs']) && is_array($props['_attrs'])) ? $props['_attrs'] : array();
+    $kept = array();
+    foreach ($attrs as $a) {
+        if (is_array($a) && isset($a['name']) && is_string($a['name']) && strtolower($a['name']) === $option['attr']) continue;
+        $kept[] = $a;
+    }
+    if ($chosen !== '') $kept[] = array('name' => $option['attr'], 'value' => $chosen);
+    if ($kept !== $attrs) {
+        if ($kept) $props['_attrs'] = $kept;
+        else unset($props['_attrs']);
+    }
+    return $props;
 }
