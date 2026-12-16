@@ -62,6 +62,7 @@ description: Generated from the module field of the memory files: each includes/
 - `arrival_date_list_edit`: [[list-table-quick-edit-arrival-dates]]
 - `asset_lists`: [[asset-list-files]], [[designer-stylesheet-sources]], [[panel-stylesheet-sources]]
 - `assistant_panel`: [[assistant-panel]], [[assistant-panel-cards]], [[assistant-panel-talk]], [[assistant-talk-workspace-screen]]
+- `assistant_panel_context`: [[assistant-panel-context]]
 - `audience_doors`: [[audiences-door-join]], [[audiences-doors]]
 - `audiences`: [[audiences-group-loop]], [[audiences-interest]], [[audiences-overview]], [[audiences-recompute]], [[audiences-rules]], [[contact-group-rules]], [[customer-rhythm-group-rule]]
 - `audit`: [[audit-cut-openings]], [[audit-trail-diff]], [[audit-trail-file-content]], [[consent-log-and-audit-trail]]
