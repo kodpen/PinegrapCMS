@@ -24,8 +24,9 @@
  * The holder is drawn once and put back into the panel on every redraw, so
  * the talk keeps its field, its scroll and its polling.
  *
- * A part of window.PgImageEditor, bundled after pg_image_editor_menu.js
- * (pg_js_bundles()), so its panel wraps every other part's; it hangs its
+ * A part of window.PgImageEditor, bundled after every part that draws the
+ * panel and before the context menu (pg_js_bundles()), so its panel wraps
+ * every other part's; it hangs its
  * code on the editor through PgImageEditor.parts
  * (docs/memory/ui/image-editor-parts.md, ui/image-editor-assistant.md).
  *
