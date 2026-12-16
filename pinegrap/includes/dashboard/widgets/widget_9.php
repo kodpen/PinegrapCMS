@@ -144,7 +144,9 @@ function pg_dashboard_ops_shipping_summary()
     $sql_scope = $scope['sql'];
 
     // Per order rather than per recipient: orders.total must be summed once
-    // per order or a multi-recipient order would count its value twice.
+    // per order or a multi-recipient order would count its value twice. Each
+    // total is read in base (pg_order_base_sql()): a market's order keeps it
+    // in the currency it was charged in.
     $summary = db_item(
         "SELECT
             COUNT(*) AS order_count,
@@ -154,7 +156,7 @@ function pg_dashboard_ops_shipping_summary()
         FROM (
             SELECT
                 orders.id,
-                MAX(orders.total) AS order_total,
+                MAX(" . pg_order_base_sql('orders.total') . ") AS order_total,
                 MAX(orders.order_date) AS order_date,
                 SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - CAST(order_items.shipped_quantity AS SIGNED), 0)) AS pending_quantity
             FROM orders

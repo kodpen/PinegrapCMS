@@ -96,3 +96,13 @@ function test_market_sums_scheduled_sales_today()
 	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \")") !== false, 'the total is read in base');
 	pg_assert_same(false, strpos($source, 'SUM(total)'), 'no plain sum');
 }
+
+// The value of the orders waiting to be sent (the To ship lane and the Next
+// up card) adds each order up once, in base.
+function test_market_sums_to_ship_value()
+{
+	$source = pg_test_market_sums_source('includes/dashboard/widgets/widget_9.php');
+
+	pg_assert_true(strpos($source, 'MAX(" . pg_order_base_sql(\'orders.total\') . ") AS order_total') !== false, 'each order\'s total is read in base');
+	pg_assert_same(false, strpos($source, 'MAX(orders.total) AS order_total'), 'no plain total');
+}
