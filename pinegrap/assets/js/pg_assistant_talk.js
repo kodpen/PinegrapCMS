@@ -544,7 +544,7 @@
 
         // The line's bar: the reaction picker, Reply, Copy.
         function lineBar(item) {
-            var bar = el("div", "pg-assistant-bar");
+            var bar = el("div", "pg-assistant-tools");
             bar.setAttribute("role", "toolbar");
             bar.setAttribute("aria-label", words.actions);
 
@@ -642,10 +642,9 @@
             document.body.appendChild(list);
             menu = list;
 
-            // Kept on the screen.
-            var box = list.getBoundingClientRect();
-            list.style.left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8)) + "px";
-            list.style.top = Math.max(8, Math.min(y, window.innerHeight - box.height - 8)) + "px";
+            // Kept on the screen; measured without the opening scale.
+            list.style.left = Math.max(8, Math.min(x, window.innerWidth - list.offsetWidth - 8)) + "px";
+            list.style.top = Math.max(8, Math.min(y, window.innerHeight - list.offsetHeight - 8)) + "px";
 
             var first = list.querySelector("button");
             if (first) {

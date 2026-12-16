@@ -6279,7 +6279,7 @@ body.toolbar {
 }
 /* The line's bar: over its top right corner on hover and on focus; under
    the tapped line on a screen without hover. */
-.pg-assistant-bar {
+.pg-assistant-tools {
   position: absolute;
   top: -14px;
   right: 0;
@@ -6293,16 +6293,16 @@ body.toolbar {
   background: var(--pg-bg-body);
   box-shadow: var(--pg-shadow);
 }
-.pg-assistant-line:hover > .pg-assistant-bar,
-.pg-assistant-line:focus-within > .pg-assistant-bar,
-.pg-assistant-line.is-active > .pg-assistant-bar {
+.pg-assistant-line:hover > .pg-assistant-tools,
+.pg-assistant-line:focus-within > .pg-assistant-tools,
+.pg-assistant-line.is-active > .pg-assistant-tools {
   display: flex;
 }
 @media (hover: none) {
-  .pg-assistant-line:hover:not(.is-active):not(:focus-within) > .pg-assistant-bar {
+  .pg-assistant-line:hover:not(.is-active):not(:focus-within) > .pg-assistant-tools {
     display: none;
   }
-  .pg-assistant-line.is-active > .pg-assistant-bar {
+  .pg-assistant-line.is-active > .pg-assistant-tools {
     position: static;
     margin-top: 4px;
     box-shadow: none;
@@ -6310,9 +6310,10 @@ body.toolbar {
 }
 /* The line's menu (a right click, a long press, the menu key, the bar's
    picker): the look's menu, placed where it was asked, the emoji row on
-   top. */
+   top; above the Assistant column, as the Workspace's own menu. */
 .pg-assistant-ctx.menu {
   position: fixed;
+  z-index: 1095;
   max-width: 19rem;
 }
 .pg-assistant-ctx-emoji {

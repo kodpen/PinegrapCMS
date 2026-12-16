@@ -5,7 +5,7 @@ description: A talk line's bar and menu (reaction, Reply, Copy), the reply's box
 
 ## What does a line of the talk carry?
 - `pg_assistant_talk.js` `lineRow()` wraps every line of the person or the assistant (not a quiet line) in `.pg-assistant-line` (`-me` at the right, `-answer` the column): the reply's box, the bubble or answer, its reactions, its bar.
-- Bar (`.pg-assistant-bar`, `role="toolbar"`): the reaction picker (the six quick emojis, `ws_reaction_quick()`), Reply, Copy. Shown on hover and focus over the line's top right; under a tapped line on a screen without hover (`.is-active`).
+- Bar (`.pg-assistant-tools`, `role="toolbar"`; `.pg-assistant-bar` is the Context meter's): the reaction picker (the six quick emojis, `ws_reaction_quick()`), Reply, Copy. Shown on hover and focus over the line's top right; under a tapped line on a screen without hover (`.is-active`).
 - Menu (`.pg-assistant-ctx.menu`): right click, a 550 ms long press, the menu key or Shift+F10 (placed at the line); the emoji row on top, then Reply and Copy. Keys taken on the window in capture (`ui/own-menu-dropdown-keydown.md`); Escape and Tab close it and give focus back.
 - No Edit yet (RB3, `plans/reply-box.md`); no Delete, Copy as reference, task or discussion entry (owner 2026-12-16).
 - Up and Down move between lines; the newest line holds the Tab stop.
