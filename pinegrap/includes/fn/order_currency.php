@@ -574,6 +574,26 @@ function pg_order_money_symbol($order)
 }
 
 /**
+ * An order's total as an order history prints it, HTML: in the currency the
+ * order is kept in (pg_order_money_symbol()), so a market's order reads in
+ * its own currency; an order in the base currency as prepare_amount()
+ * writes it.
+ *
+ * @param array      $order  total in major units, charged_currency
+ * @param array|null $money  symbol and suffix ready for HTML; null reads
+ *                           pg_order_money_symbol($order)
+ * @return string
+ */
+function pg_order_total_html($order, $money = null)
+{
+    if (!is_array($money)) {
+        $money = pg_order_money_symbol($order);
+    }
+
+    return pg_format_money(isset($order['total']) ? $order['total'] : 0, $money['symbol'], $money['suffix']);
+}
+
+/**
  * How the site's order screens print while an order kept in another currency
  * than the base is drawn: its amounts as they are (rate 1), its currency's
  * symbol and its code after the figure. null for an order in the base
