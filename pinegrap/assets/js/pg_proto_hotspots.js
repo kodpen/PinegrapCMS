@@ -2041,6 +2041,50 @@
         });
     }
 
+    // Opening a large design: the widgets of the pictures started together
+    // are asked for in one preview_widgets_batch request, at most this
+    // many pages each, the server's limit (pg_designer_preview_batch()).
+    var PIC_BATCH = 12;
+
+    // `list` cut into batches of at most `max` (PIC_BATCH when not given),
+    // in the order given; none for an empty list.
+    function picBatches(list, max) {
+        var size = parseInt(max, 10) > 0 ? parseInt(max, 10) : PIC_BATCH;
+        var items = Array.isArray(list) ? list : [];
+        var out = [];
+
+        for (var i = 0; i < items.length; i += size) {
+            out.push(items.slice(i, i + size));
+        }
+
+        return out;
+    }
+
+    // The widget markup (sid => html) of the picture at `index` of a batch
+    // request's answer, or null when the request failed or its place holds
+    // no map: the picture is then drawn without its widgets. An empty
+    // array is PHP's empty map.
+    function picBatchHtml(res, index) {
+        if (!isObject(res) || res.status !== 'success' || !Array.isArray(res.batch)) {
+            return null;
+        }
+
+        var one = res.batch[index];
+
+        return (isObject(one) || Array.isArray(one)) ? one : null;
+    }
+
+    // Which pictures' documents to build next in idle time: the boxes
+    // ({ id, x, y, w, h }) nearest the view's centre first (picOrder()),
+    // less those built (`done`, id => truthy).
+    function picPrepOrder(boxes, view, done) {
+        done = isObject(done) ? done : {};
+
+        return picOrder(boxes, view).filter(function (id) {
+            return !done[id];
+        });
+    }
+
     // ── Drawing an arrow ──
 
     // Whether a press at `at` ({ x, y }, canvas units) takes the head of an
@@ -3688,6 +3732,10 @@
         markState: markState,
         picOrder: picOrder,
         picRefill: picRefill,
+        PIC_BATCH: PIC_BATCH,
+        picBatches: picBatches,
+        picBatchHtml: picBatchHtml,
+        picPrepOrder: picPrepOrder,
         picLong: picLong,
         PIC_FRAME: PIC_FRAME,
         picHead: picHead,

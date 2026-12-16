@@ -84382,7 +84382,7 @@ const StyleDesigner = (function () {
         // the page_clicks read of each selected page by id, the arrows
         // carrying a note; the map read and the tabs it was asked with.
         visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
-        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0 } };
+        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, prep: {}, ahead: {}, ask: [] } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
     // widget requests among them, and at most this many alive; past it the
@@ -90131,6 +90131,7 @@ const StyleDesigner = (function () {
         }
         _sdProtoSelect(_sdProto.selected);
         _sdProtoPicWatch();
+        _sdProtoPicPrep();
         _sdProtoSuggestArrows();
         _sdProtoFlowsDraw();
         if (_sdProto.search) _sdProtoSearchRun(true);
@@ -90293,12 +90294,11 @@ const StyleDesigner = (function () {
         var P = _sdProto.pics;
         var H = window.PGProtoHotspots;
         var gen = P.gen;
-        var raw = _sdProtoPicRaw(item);
-        if (raw === null) return;
-        // A shared part's widgets are asked for with the page it is edited on.
-        var onPage = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : null;
-        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (onPage && onPage.page_id) || 0);
-        var key = raw + '\n' + (payload ? JSON.stringify(payload) : '') + '\n' + (canvasDarkTheme ? 'dark' : 'light');
+        var input = _sdProtoPicInput(item, false);
+        if (!input) return;
+        var raw = input.raw;
+        var payload = input.payload;
+        var key = input.key;
         var job = { stage: 'doc', done: false };
         var pic = { box: box, frame: null, job: job, marks: [] };
         var timer = 0;
@@ -90336,12 +90336,141 @@ const StyleDesigner = (function () {
         var hit = P.cache[item.id];
         if (hit && hit.key === key) { show(hit.doc); return; }
         if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw))); return; }
-        _pgApiPost('preview_widgets', payload).then(function (res) {
-            var ok = !!(res && res.status === 'success' && res.html);
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(ok ? res.html : {}, raw)) : '');
-        }, function () {
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml({}, raw)) : '');
+        _sdProtoPicWidgets(item.id, input).then(function (html) {
+            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '');
         });
+    }
+
+    // A picture's inputs: its markup, its widget request (null without
+    // widgets) and the key its document is cached by; null without its
+    // tree. The markup is built once for each drawing of the map (P.gen),
+    // in idle time (_sdProtoPicPrep()) or here; with `built`, only one
+    // already built is read and nothing is built.
+    function _sdProtoPicInput(item, built) {
+        var P = _sdProto.pics;
+        var pre = P.prep[item.id];
+        var raw;
+        if (pre && pre.gen === P.gen) raw = pre.raw;
+        else if (built) return null;
+        else {
+            raw = _sdProtoPicRaw(item);
+            P.prep[item.id] = { gen: P.gen, raw: raw };
+        }
+        if (raw === null) return null;
+        // A shared part's widgets are asked for with the page it is edited on.
+        var onPage = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : null;
+        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (onPage && onPage.page_id) || 0);
+        var ask = payload ? JSON.stringify(payload) : '';
+        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
+    }
+
+    // After the map is drawn, the pictures' markup is built in idle slices,
+    // nearest the view first, so a picture coming near finds it ready; a
+    // page without widgets gets its whole document into the cache. A new
+    // drawing of the map (P.gen) or closing the view stops it.
+    function _sdProtoPicPrep() {
+        var P = _sdProto.pics;
+        var H = window.PGProtoHotspots;
+        var gen = P.gen;
+        var order = null;
+        var later = function (fn) {
+            if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 2000 });
+            else setTimeout(function () { fn(null); }, 50);
+        };
+        var slice = function (deadline) {
+            var ui = _sdProto.ui;
+            if (gen !== P.gen || !ui || !_sdProto.open) return;
+            if (!order) {
+                var done = {};
+                Object.keys(P.prep).forEach(function (id) { if (P.prep[id].gen === gen) done[id] = true; });
+                var vr = ui.viewport.getBoundingClientRect();
+                order = H.picPrepOrder(Object.keys(P.boxes).map(function (id) {
+                    var r = P.boxes[id].getBoundingClientRect();
+                    return { id: id, x: r.left, y: r.top, w: r.width, h: r.height };
+                }), { x: vr.left, y: vr.top, w: vr.width, h: vr.height }, done);
+            }
+            // One a slice at least, more while the idle time lasts.
+            do {
+                var item = _sdProto.byId[order.shift()];
+                var pre = item ? P.prep[item.id] : null;
+                if (!item || (pre && pre.gen === gen)) continue;
+                var input = _sdProtoPicInput(item, false);
+                var hit = input ? P.cache[item.id] : null;
+                if (input && !input.payload && !(hit && hit.key === input.key)) {
+                    P.cache[item.id] = { key: input.key, doc: H.picDoc(_sdPreviewDocHtml({}, input.raw)) };
+                }
+            } while (order.length && deadline && deadline.timeRemaining() > 8);
+            if (order.length) later(slice);
+        };
+        later(slice);
+    }
+
+    // A picture's widgets (sid => html, null when the request failed).
+    // The pictures started together are asked for in one request
+    // (_sdProtoPicAsk()); an answer asked ahead for this picture's request
+    // is taken instead of asking again.
+    function _sdProtoPicWidgets(id, input) {
+        var P = _sdProto.pics;
+        var ahead = P.ahead[id];
+        if (ahead && ahead.gen === P.gen && ahead.ask === input.ask) return ahead.answer;
+        var one = _sdProtoPicOne(id, input);
+        P.ask.push(one);
+        if (P.ask.length === 1) setTimeout(_sdProtoPicAsk, 0);
+        return one.answer;
+    }
+
+    // One picture's widget answer to come, kept for its id in this drawing
+    // of the map (P.ahead).
+    function _sdProtoPicOne(id, input) {
+        var P = _sdProto.pics;
+        var one = { gen: P.gen, ask: input.ask, payload: input.payload, answer: null, done: null };
+        one.answer = new Promise(function (resolve) { one.done = resolve; });
+        P.ahead[id] = one;
+        return one;
+    }
+
+    // Sends the widget requests waiting: the pictures waiting in the queue
+    // whose markup is built fill the first request up to
+    // PGProtoHotspots.PIC_BATCH, so the pages near the view are asked for
+    // together; then one request a batch. A failed request is not kept, so
+    // its pictures ask again when they are made again.
+    function _sdProtoPicAsk() {
+        var P = _sdProto.pics;
+        var H = window.PGProtoHotspots;
+        var asks = P.ask.filter(function (one) { return one.gen === P.gen; });
+        var drop = P.ask.filter(function (one) { return one.gen !== P.gen; });
+        P.ask = [];
+        drop.forEach(function (one) { one.done(null); });
+        if (!asks.length) return;
+        P.wait.forEach(function (id) {
+            var item = _sdProto.byId[id];
+            if (asks.length >= H.PIC_BATCH || !item || P.live[id] || !P.near[id]) return;
+            var input = _sdProtoPicInput(item, true);
+            var hit = input ? P.cache[id] : null;
+            var ahead = P.ahead[id];
+            if (!input || !input.payload || (hit && hit.key === input.key) || (ahead && ahead.gen === P.gen && ahead.ask === input.ask)) return;
+            asks.push(_sdProtoPicOne(id, input));
+        });
+        H.picBatches(asks).forEach(function (group) {
+            _pgApiPost('preview_widgets_batch', { batch: group.map(function (one) { return one.payload; }) }).then(function (res) {
+                group.forEach(function (one, i) {
+                    var html = H.picBatchHtml(res, i);
+                    if (html === null) _sdProtoPicForget(one);
+                    one.done(html);
+                });
+            }, function () {
+                group.forEach(function (one) {
+                    _sdProtoPicForget(one);
+                    one.done(null);
+                });
+            });
+        });
+    }
+
+    // A failed widget answer leaves the pictures' answers asked ahead.
+    function _sdProtoPicForget(one) {
+        var P = _sdProto.pics;
+        Object.keys(P.ahead).forEach(function (id) { if (P.ahead[id] === one) delete P.ahead[id]; });
     }
 
     // A loaded picture: its markers read in page pixels and the marks put
