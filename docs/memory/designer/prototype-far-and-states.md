@@ -15,7 +15,7 @@ description: The Prototype view far away (names at 12 px, pgc-far), the folded e
 
 ## How are names readable far away?
 - Under `.sd-proto .pgc-far` a frame's head is hidden (its place kept) and `.sd-proto-farname` stands under the picture at `calc(12px / var(--pgc-zoom))`, cut with an ellipsis at the frame's width; broken and without-a-target counts are dots. Headings, Show and the e-mail chips keep a screen size the same way.
-- Below 15% the view sets `sd-proto-farthest` (in its zoom label setter): only the start (`sd-proto-is-start`), the selected (`sd-proto-focused`) and the hovered frame show their name.
+- Below 15% the view sets `sd-proto-farthest` (in its zoom label setter): only the start (`sd-proto-is-start`), the selected (`sd-proto-focused`) and the hovered frame show their name, and no picture lives (prototype-pictures-alive.md).
 
 ## What are the legend and the states?
 - Legend: a card over the stage's bottom left, outside the zoom, rows Page, Shared part, Link, Broken link, Link without a target, Start; its × and View › "Map legend" (`pg_proto_legend` = '0' closed; shown until first closed). "Legend" was not used: its Turkish is a form's "Başlık". The shortest path's bar moved to the foot's middle so it never lies over it.
