@@ -30287,7 +30287,10 @@
             });
             input = select(labels, value || (meta.values || [''])[0]);
         } else if (meta.kind === 'bool') {
-            input = select([['1', t('sa_yes')], ['0', t('sa_no')]], (value === true || value === 1 || value === '1') ? '1' : '0');
+            // The switch's own words where the server sends them (a page's
+            // search engines: Closed / Open), else Yes / No.
+            var words = meta.labels || {};
+            input = select([['1', words['1'] || t('sa_yes')], ['0', words['0'] || t('sa_no')]], (value === true || value === 1 || value === '1') ? '1' : '0');
         } else if (meta.kind === 'lines') {
             // One line each; the server also takes them separated by commas.
             input = el('textarea', 'pg-input pg-input-sm');

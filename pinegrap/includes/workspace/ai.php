@@ -5239,6 +5239,12 @@ function ws_ai_record_present($asker, $type, $id)
             }
 
             $out['fields'] = $fields;
+
+            // Who may open a page: one closed to visitors is never read by
+            // a search engine, so its search fields are no matter of SEO.
+            if ($change_type === 'page') {
+                $out += ws_ai_page_open_to(ws_change_page_access($record));
+            }
         }
     }
 
@@ -5263,6 +5269,26 @@ function ws_ai_record_present($asker, $type, $id)
     }
 
     return $out;
+}
+
+/**
+ * Who may open a page, as read_record gives it: everyone, or the folder's
+ * access type with the sentence that keeps its search fields out of an SEO
+ * answer. Pure.
+ *
+ * @param string $access ws_change_page_access()
+ * @return array
+ */
+function ws_ai_page_open_to($access)
+{
+    if ($access === 'public') {
+        return array('open_to' => 'everyone');
+    }
+
+    return array(
+        'open_to'        => $access,
+        'search_engines' => 'This page is not open to visitors, so search engines cannot read it. Propose none of its search engine fields (noindex, sitemap).',
+    );
 }
 
 /* ---------------------------------------------------------------------------

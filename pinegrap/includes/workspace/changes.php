@@ -423,7 +423,7 @@ function ws_change_types()
                 'search'           => array('bool', 0, lang('In site search'), 'page_search'),
                 'search_keywords'  => array('keywords', 1000, lang('Search keywords'), 'page_search_keywords'),
                 'sitemap'          => array('bool', 0, lang('In the site map'), 'sitemap'),
-                'noindex'          => array('bool', 0, lang('Closed to search engines'), 'noindex'),
+                'noindex'          => array('bool', 0, lang('Search engines'), 'noindex'),
                 'meta_keywords'    => array('long', 2000, lang('Meta keywords'), 'page_meta_keywords'),
                 'comments'         => array('bool', 0, lang('Comments'), 'comments'),
                 'comments_open'    => array('bool', 0, lang('Allow New Comments'), 'comments_allow_new_comments'),
@@ -2434,7 +2434,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang(array('string' => 'A page of type {var:1} cannot be included in the site map.', 'vars' => $record['page_type']));
             }
 
-            return '';
+            // A page only signed-in people may open is never read by a
+            // search engine, so its search switches change nothing.
+            return ws_change_page_search_refusal($values, ws_change_page_access($record, $values));
 
         case 'file':
             // A new file is a canvas saved into a folder.
@@ -2590,6 +2592,75 @@ function ws_change_system_page_types()
         'order form', 'registration confirmation', 'registration entrance',
         'affiliate sign up form', 'affiliate sign up confirmation', 'affiliate welcome',
     );
+}
+
+/**
+ * The page fields that speak only to search engines: whether the page is
+ * indexed, listed in the site map, and how a crawler reads it. Fields an
+ * install does not offer (ws_change_types() drops them) are never proposed.
+ *
+ * @return string[]
+ */
+function ws_change_page_search_fields()
+{
+    return array('noindex', 'sitemap', 'nofollow', 'canonical_url', 'noarchive', 'max_snippet');
+}
+
+/**
+ * The access type of the folder a page is in (get_access_control_type():
+ * public, guest, registration, membership or private), or would be in when
+ * the same proposal moves it. Public when the folder tree cannot be read.
+ *
+ * @param array $record ws_change_record('page', ...)
+ * @param array $values the proposed fields
+ * @return string
+ */
+function ws_change_page_access($record, $values = array())
+{
+    $folder = isset($values['folder_id']) ? (int) $values['folder_id'] : (int) ($record['page_folder'] ?? 0);
+
+    if (($folder <= 0) || !function_exists('get_access_control_type')) {
+        return 'public';
+    }
+
+    return (string) get_access_control_type($folder);
+}
+
+/**
+ * Why a proposal of a page's search engine fields is refused, or '': a page
+ * that is not open to everyone answers a crawler with the sign-in, so the
+ * search engine never reads it, whatever its switches say. Pure.
+ *
+ * @param array  $values the proposed fields
+ * @param string $access ws_change_page_access()
+ * @return string
+ */
+function ws_change_page_search_refusal($values, $access)
+{
+    if (($access === 'public') || !array_intersect(array_keys((array) $values), ws_change_page_search_fields())) {
+        return '';
+    }
+
+    return lang('This page is not open to visitors, so search engines cannot read it.');
+}
+
+/**
+ * The words a switch of the catalogue is shown with, on and off: Yes and No,
+ * but for a switch whose label would read as its opposite under them (a
+ * page's noindex is "Search engines: Open → Closed", never a negative label
+ * over No → Yes). Pure.
+ *
+ * @param string $type a kind of ws_change_types()
+ * @param string $name its field
+ * @return array array(on, off)
+ */
+function ws_change_bool_words($type, $name)
+{
+    if (($type === 'page') && ($name === 'noindex')) {
+        return array(lang('Closed'), lang('Open'));
+    }
+
+    return array(lang('Yes'), lang('No'));
 }
 
 /**
@@ -3215,7 +3286,7 @@ function ws_change_show($type, $name, $value, $limit = 300)
             return ws_money_out((int) $value);
 
         case 'bool':
-            return $value ? lang('Yes') : lang('No');
+            return ws_change_bool_words($type, $name)[$value ? 0 : 1];
 
         case 'int':
             return (string) (int) $value;
