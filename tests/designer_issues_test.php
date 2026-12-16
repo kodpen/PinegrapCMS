@@ -164,6 +164,23 @@ function test_designer_issues_defined_classes()
 	pg_assert_same(array('a', 'b', 'container', 'hero-x', 'md:flex', 'w-1/2', 'x'), $got);
 }
 
+// A class starting with a digit, as the browser writes its selector
+// (".\\32 col", ".-\\31 x"), is read whole: its escaped first letter takes
+// its number and the space that ends it. A code point past the BMP is one
+// letter.
+function test_designer_issues_defined_classes_escaped_first_letter()
+{
+	$got = designer_issues_test_eval('Object.keys(PgDesignIssues.definedClasses(['
+		. '".\\\\32 col", ".-\\\\31 x > p", ".\\\\1F600 a", ".\\\\0 z"'
+		. '])).sort()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('-1x', '2col', "\u{1F600}a", "\u{FFFD}z"), $got);
+}
+
 // Classes an element carries that no stylesheet defines: one finding per
 // element and class, each named (a custom style class whose rule is gone
 // too); state classes, the site's and the icon
