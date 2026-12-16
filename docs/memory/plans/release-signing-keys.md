@@ -10,9 +10,9 @@ priority: 7
 - A release is verified with `kp-2026a` or `kp-2026b`, both ECDSA P-256 (`platform/vendor-api-release-keys.md`). The signature is the one check that still holds when the API server or the connection is not the vendor's: whoever forges it chooses the code a site unpacks.
 
 ## What is decided?
-- Two signatures, both required: ECDSA P-384 with SHA-384 through OpenSSL, and SLH-DSA-SHA2-192s (FIPS 205) checked in plain PHP. Why two and why that one: `release-signing-keys-second-signature.md`.
-- No bridging build: RK2 drops `kp-2026a` and `kp-2026b` at once. The few beta sites move once with `download_assistant.php`, which leaves `data/update_build.json` as it was.
-- A site without OpenSSL stays refused (`signature_unverifiable`): the second signature alone never lets a release in.
+- Two signatures: ECDSA P-384 with SHA-384 through OpenSSL, and SLH-DSA-SHA2-192s (FIPS 205) checked in plain PHP. Where PHP has `openssl_verify()` both are required. Why two and why that one: `release-signing-keys-second-signature.md`.
+- No bridging build: RK2 drops `kp-2026a` and `kp-2026b` at once. The beta sites move once with `download_assistant.php`.
+- A site without `openssl_verify()` updates on the second signature alone, and System Status warns (`workflow/decisions-made-product-244.md`). Until RK5 it is refused as today.
 - Cheapest before the first signed stable release: 2026.4.10 holds no key and 2026.11.0 is the first to verify one.
 
 ## What is known of the code?
@@ -29,7 +29,7 @@ The plan's holder marks lines `free`; a line without the word waits. RK1 and RK4
 
 - RK2 (S, the owner's public keys) after RK1: the P-384 ids and PEMs in both lists, their fingerprints in `tests/vendor_update_steps_test.php` and `platform/vendor-api-release-keys.md`; the P-256 keys go.
 
-- RK5 (S, the owner's public keys) after RK2 and RK4: a key id names a pair; the signature file carries two lines and both must verify; its cap rises to 32 KB; a release whose second signature fails is refused like the first.
+- RK5 (S, the owner's public keys) after RK2 and RK4: a key id names a pair; the signature file carries two lines and both must verify; its cap rises to 32 KB; a failed second signature refuses like the first. Without `openssl_verify()`: `release-signing-keys-second-signature.md`.
 
 - RK3 (S) Close-out, by the architect: decision 7's line in `platform/vendor-api-decisions.md`, `platform/download-assistant-signature.md`, `release/release-packages.md` (`RELEASE_KEY_ID`); this plan's files deleted.
 

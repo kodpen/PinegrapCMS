@@ -4,7 +4,7 @@ description: Plan release-signing-keys: why a release carries a second, post-qua
 ---
 
 ## Why a second signature, and why from the start?
-- P-384 is the same kind of mathematics as P-256: whether the weakness the advisories name reaches it is not published. With a signature of another kind beside it, one flaw alone opens nothing: the curve covers a fault in a new verifier, the second signature covers the curve. Both must verify.
+- P-384 is the same kind of mathematics as P-256: whether the weakness the advisories name reaches it is not published. With a signature of another kind beside it, one flaw alone opens nothing: the curve covers a fault in a new verifier, the second signature covers the curve. Both must verify wherever the site's PHP can check both.
 - A change of keys is cheap now: no stable release holds a key and the beta sites move by hand (`release-signing-keys.md`). Later, every change is a release signed with the old key.
 
 ## What can a site's PHP verify?
@@ -26,6 +26,11 @@ description: Plan release-signing-keys: why a release carries a second, post-qua
 - The manifest's bytes, by both keys. The second signature is the pure form with an empty context (FIPS 205, `slh_verify`), never the pre-hash form; signing may be randomized.
 - The signature file: line 1 the base64 of the DER P-384 signature, line 2 the base64 of the 16,224 raw bytes; strict base64, blanks ignored.
 - The software keeps each public key as the PEM OpenSSL writes; the verifier takes the 48 raw bytes out of it. RK4 tests the external form with NIST's vectors, RK5 the two lines.
+
+## What does a site without OpenSSL do? (RK5)
+- Owner (2026-12-16, poll 2720): it updates on the second signature alone (`workflow/decisions-made-product-244.md`).
+- Both verifiers: with `openssl_verify()` both lines must verify; without it the second line alone. A site that has it never skips the first line, whatever the answer says.
+- System Status: the update check's line warns "Updates are verified with one signature: this server's PHP has no OpenSSL." Screen check: that line, dark and light.
 
 ## What may the product say?
 - "Updates are verified with a classical and a post-quantum signature (SLH-DSA, FIPS 205)", once RK5 has landed and a release is signed so. Never "post-quantum encryption": stored values, passkeys and connections are not.
