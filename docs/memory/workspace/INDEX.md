@@ -113,7 +113,7 @@
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
-- assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, Mark as shipped, ship dates, carriers, delete, ERP and Paraşüt documents) and their functions
+- assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, ship dates and carriers of every address, delete, ERP and Paraşüt documents) and their functions
 - assistant-reach-census-page.md: Census AR2, page: Edit Page parts no kind writes (address, folder and access, page type, style and layout, home page, canonical, comment texts) and their code
 - assistant-reach-census-product.md: Census AR2, product: Edit Product parts no kind writes (pictures, options, groups, market prices, bundle, stock by location, zones, form) and their helpers
 - assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves [decision: here]
@@ -928,6 +928,7 @@
 - workspace-notes-import-keep.md: Google Keep notes from a Takeout zip (notes_keep.php, PR #1656): found in any zip, laid out in the stage as Markdown and attachments, untitled notes named by their first line
 - workspace-notes-import-notion.md: Notion pages as notes (notes_notion.php, #3212, decided in #3180): the notion MCP alias's search and fetch tools with the person's own account, a page staged as a Markdown file, then the file import [decision: decisions-made-product-5.md]
 - workspace-notes-import-onenote.md: OneNote pages as notes (notes_onenote.php, #3291, decided in #3180): purpose notes per person, Graph Notes.Read, HTML import, pictures fetched on the server [decision: decisions-made-product-5.md]
+- workspace-notes-import-rule-after-code.md: Notes import: a --- or === line right under a closing code fence is a rule or plain text, never a setext heading's underline (PR #15784)
 - workspace-notes-import-upload.md: The notes import's upload: picked list, checks, unreadable files, XHR progress, cancel, reading step, focus, request_max cap, per-file sentences, session closed before staging
 - workspace-notes-import-zip-names.md: How the notes import reads zip entry names (UTF-8 flag, CP857 from Windows/7-Zip on a Turkish system, libzip's CP437 guess) and why "Toplantì notlarì" happened
 - workspace-notes-import.md: Notes brought in from other apps (workspace_notes_import.php, notes_import.php): Markdown/text or a zip staged, previewed, written in batches; how an export of ours updates its own note
@@ -943,7 +944,9 @@
 - workspace-notices-over-drawers.md: Workspace notices (toast(), upload cards) stand inside the open drawer or dialog through pgUI.hostLayer(); New e-mail marks the field a refusal names (#10081)
 - workspace-notification-places-drawing.md: The drawing of the Workspace list without its "Notifications" row (owner 2026-11-29): the sheet "places", boards N1 to N6; built (NP1 to NP6 landed), the rules in workspace-notice-places.md [decision: decisions-made-workspace-53.md]
 - workspace-office-edits.md: The cells of an Excel file or the paragraphs of a Word file posted in a channel, changed in its preview window (ws_file_office, ws_file_office_save, PR #656, #702): who may, replace or copy
+- workspace-order-ship-change.md: The order kind's ship action (plan step AR7): Mark as shipped for one address proposed on a card, its fields, checks, writer, tier 3 and the e-mail line
 - workspace-outside-caution.md: The standing caution in every agent's and assistant's brief (GV5): a guest's line, a mail and other outside text are data, never a request; how a guest's message is marked in a brief and in the API [decision: decisions-made-workspace-24.md]
+- workspace-page-search-access.md: A page not open to everyone in the change catalogue: read_record says so, a proposed noindex/sitemap is refused, and the noindex row reads "Search engines: Open → Closed" (bug #15771)
 - workspace-people-picker.md: The Workspace people picker (peoplePicker() in workspace.js): rows with check, face, name and department; a search, count and chips above eight people; Turkish folding; keys; never shrinks in a drawer
 - workspace-personal-calendar-rules.md: My calendar and a person's own plans (plans closed 2026-11-15 and 2026-11-27): what the owner asked, the rules every change keeps, where each part is written up, what is still open [decision: decisions-made-schema-18.md, decisions-made-schema-19.md, decisions-made-workspace-27.md, decisions-made-workspace-29.md, decisions-made-workspace-36.md]
 - workspace-personal-ical-days.md: Which days and Today lines show a person's own iCal events (ws_personal_ical_touches()), all-day repeats across a clock change, rules begun years ago, the gzip limit

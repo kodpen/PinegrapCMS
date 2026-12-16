@@ -54,7 +54,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-mcp-*`: 6 files.
 - `workspace-message-*`: 7 files.
 - `workspace-my-*`: 9 files.
-- `workspace-notes-*`: 32 files; start at `workspace-notes.md`.
+- `workspace-notes-*`: 33 files; start at `workspace-notes.md`.
 - `workspace-personal-*`: 14 files; start at `workspace-personal-overview.md`.
 - `workspace-rounder-*`: 9 files; start at `workspace-rounder-overview.md`.
 - `workspace-task-*`: 28 files; start at `workspace-task-overview.md`.
