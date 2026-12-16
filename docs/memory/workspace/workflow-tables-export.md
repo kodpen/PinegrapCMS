@@ -5,7 +5,7 @@ module: xlsx_write
 ---
 
 ## What does it do?
-- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, TBM2): Excel and CSV; while the table view's filter or sort is on, also "Excel, only what the filter shows" and "CSV, only what the filter shows". Before TBM2 it was one entry, Download as Excel (#8408).
+- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, TBM2): Excel and CSV; while the table view's filter or sort is on, also "Filtered Excel" and "Filtered CSV", which download only what the filter shows (short words: a two-line row overlapped the next in the head's menu). Before TBM2 it was one entry, Download as Excel (#8408).
 - `workspace_wtables.php?id=<n>&download=xlsx|csv`, a GET, no token (it changes nothing); the filtered entries add the screen's query (`q`, `join`, `sort`, `dir`, `ws_wtable_query_params()`), read as the rows card reads it (`ws_wtable_query_from_screen()`). A query that does not fit downloads every row, as the screen then shows every row.
 - The entries have no head key: in the document head's menu they read "Download: Excel" and so on, among the kind's own rows.
 - `ws_wtable_export_write()` (wtable_screen.php) reads the rows, applies the query, fills lookups and writes the temporary file; the screen and the API both call it.

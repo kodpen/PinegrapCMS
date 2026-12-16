@@ -2101,17 +2101,18 @@ if (!$table) {
         $menu[] = $flow_item;
     }
 
+    if ($import_rows_card !== '') {
+        $menu[] = array('label' => lang('Import'), 'icon' => 'bi-file-earmark-arrow-up', 'drawer' => 'ws-wt-import-rows');
+    }
+
     if (!empty($menu)) {
         $menu[] = array('divider' => true);
     }
 
     // Download: Excel and CSV, and while the table view's filter is on, both
-    // again keeping only what it shows.
+    // again keeping only what it shows. The divider after them ends the
+    // header's group, so the rows below do not read as downloads.
     $menu = array_merge($menu, ws_wtable_export_menu($table_url, (!$on_board && $query_on) ? '&' . http_build_query(ws_wtable_query_params($screen_query)) : ''));
-
-    if ($import_rows_card !== '') {
-        $menu[] = array('label' => lang('Import'), 'icon' => 'bi-file-earmark-arrow-up', 'drawer' => 'ws-wt-import-rows');
-    }
 
     $menu[] = array('divider' => true);
     $menu[] = array('label' => lang('Columns'), 'icon' => 'bi-layout-three-columns', 'drawer' => 'ws-wt-columns');

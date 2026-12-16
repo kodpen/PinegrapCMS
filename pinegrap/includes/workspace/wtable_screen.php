@@ -928,8 +928,8 @@ function ws_wtable_export_csv($sheet)
 function ws_wtable_export_menu($table_url, $query_qs)
 {
     $words = array(
-        'xlsx' => array(lang('Excel'), lang('Excel, only what the filter shows'), 'bi-file-earmark-spreadsheet'),
-        'csv'  => array(lang('CSV'), lang('CSV, only what the filter shows'), 'bi-filetype-csv'),
+        'xlsx' => array(lang('Excel'), lang('Filtered Excel'), 'bi-file-earmark-spreadsheet'),
+        'csv'  => array(lang('CSV'), lang('Filtered CSV'), 'bi-filetype-csv'),
     );
     $items = array(array('header' => lang('Download')));
 

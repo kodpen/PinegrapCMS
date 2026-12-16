@@ -114,8 +114,8 @@ function test_wtable_export_menu()
 	pg_assert_same(5, count($filtered));
 	pg_assert_same('workspace_wtables.php?id=4&download=xlsx&q%5B0%5D%5Bc%5D=3&sort=3', $filtered[3]['href']);
 	pg_assert_same('workspace_wtables.php?id=4&download=csv&q%5B0%5D%5Bc%5D=3&sort=3', $filtered[4]['href']);
-	pg_assert_same(lang('Excel, only what the filter shows'), $filtered[3]['label']);
-	pg_assert_same(lang('CSV, only what the filter shows'), $filtered[4]['label']);
+	pg_assert_same(lang('Filtered Excel'), $filtered[3]['label']);
+	pg_assert_same(lang('Filtered CSV'), $filtered[4]['label']);
 }
 
 function test_xlsx_date_serials()
