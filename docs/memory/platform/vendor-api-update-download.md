@@ -23,7 +23,7 @@ description: Download, backup and replace of a signed update (PR #3632): pg_vend
 - Refusal: `pg_vendor_update_refusal_message($reason, $http_status)`, one text per reason. `pg_vendor_update_security_event()` marks the log line "refused as a security event" for a complete answer that is not the pinned release (bad signature, unknown key, manifest, foreign host or status, package, not a zip, in-ZIP version); not for `signature_unverifiable`, `*_unavailable` or `not_newer`. A body past the cap counts as another size.
 
 ## Which keys?
-- `pg_vendor_release_keys()`: `kp-2026a` and `kp-2026b` since P5c (`vendor-api-release-keys.md`). A pin whose `sig_key_id` is another id is refused at the signature step as `unknown_key_id` (a security event), before any fetch.
+- `pg_vendor_release_keys()`: the P-384 keys `kp-2027a` and `kp-2027b` (`vendor-api-release-keys.md`). A pin whose `sig_key_id` is another id is refused at the signature step as `unknown_key_id` (a security event), before any fetch.
 - Nothing is offered until a release is signed: publishing adds the packages (`release/release-packages.md`), the owner signs them; until then only `download_assistant.php` updates.
 
 ## Tests?
