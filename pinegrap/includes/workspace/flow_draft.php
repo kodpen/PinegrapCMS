@@ -2095,8 +2095,10 @@ function ws_flow_auto_layout($graph, $placed, $columns = false)
         $layer[$node['id']] = 0;
     }
 
+    // An arrow that leads back (flow_returns.php) orders no box: the box
+    // it returns to keeps its column before the box it leaves.
     foreach ($graph['edges'] as $edge) {
-        if (isset($before[$edge['to']], $before[$edge['from']]) && ($edge['to'] !== $edge['from'])) {
+        if (isset($before[$edge['to']], $before[$edge['from']]) && ($edge['to'] !== $edge['from']) && !isset($edge['back'])) {
             $before[$edge['to']][] = $edge['from'];
         }
     }

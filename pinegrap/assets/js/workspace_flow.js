@@ -619,7 +619,15 @@
         });
 
         (source && source.edges || []).forEach(function (edge) {
-            graph.edges.push({ from: String(edge.from || ''), to: String(edge.to || ''), on: String(edge.on || '') });
+            var kept = { from: String(edge.from || ''), to: String(edge.to || ''), on: String(edge.on || '') };
+
+            // An arrow that leads back keeps its count (ws_flow_graph_normalize()):
+            // 0 while none is given, for the graph check to name.
+            if ((edge.back !== undefined) && (edge.back !== null) && (edge.back !== '') && (edge.back !== false)) {
+                kept.back = /^[0-9]+$/.test(String(edge.back)) ? parseInt(edge.back, 10) : 0;
+            }
+
+            graph.edges.push(kept);
         });
 
         ((source && Array.isArray(source.notes)) ? source.notes : []).forEach(function (note) {
@@ -669,7 +677,7 @@
         });
 
         state.graph.edges.forEach(function (edge) {
-            if ((into[edge.to] !== undefined) && next[edge.from] && (edge.from !== edge.to) && (next[edge.from].indexOf(edge.to) === -1)) {
+            if ((into[edge.to] !== undefined) && next[edge.from] && (edge.from !== edge.to) && !leadsBack(edge) && (next[edge.from].indexOf(edge.to) === -1)) {
                 next[edge.from].push(edge.to);
                 into[edge.to]++;
             }
@@ -691,6 +699,127 @@
         }
 
         return out.concat(nodes.filter(function (node) { return out.indexOf(node) === -1; }).sort(byPlace));
+    }
+
+    // ── Arrows that lead back ──────────────────────────────────────────
+
+    // Whether an arrow leads back to a box before it (flow_returns.php): it
+    // keeps a count, 0 while none is given. Such an arrow orders no box.
+    function leadsBack(edge) {
+        return !!edge && (edge.back !== undefined);
+    }
+
+    // The boxes reached from box `id` over arrows that lead on, never
+    // going on from `stop`; with the box itself.
+    function reachedFrom(edges, id, stop) {
+        var seen = {};
+        var queue = [id];
+
+        seen[id] = true;
+
+        while (queue.length) {
+            var at = queue.shift();
+
+            if (at === stop) {
+                continue;
+            }
+
+            edges.forEach(function (edge) {
+                if ((edge.from === at) && !leadsBack(edge) && !seen[edge.to]) {
+                    seen[edge.to] = true;
+                    queue.push(edge.to);
+                }
+            });
+        }
+
+        return seen;
+    }
+
+    // Whether an arrow from box `from` to box `to` would lead back: `to`
+    // comes before `from` (the arrows that lead on go from it to `from`).
+    function wouldLeadBack(edges, from, to) {
+        return (from !== to) && !!reachedFrom(edges, to, from)[from];
+    }
+
+    // The arrows of a graph that lead back, as ws_flow_returns() lists
+    // them: each with its place in edges, its count (0 while none is given)
+    // and the boxes it runs again, its end first (none when its end does
+    // not lead to its start). Pure.
+    function flowReturns(edges) {
+        var out = [];
+
+        (edges || []).forEach(function (edge, index) {
+            if (!leadsBack(edge)) {
+                return;
+            }
+
+            var seen = reachedFrom(edges, edge.to, edge.from);
+
+            out.push({ edge: index, from: edge.from, to: edge.to, on: edge.on, times: (+edge.back > 0) ? +edge.back : 0, boxes: seen[edge.from] ? Object.keys(seen) : [] });
+        });
+
+        return out;
+    }
+
+    // The return arrow that runs box `id` again, null for none: the first
+    // whose boxes hold it, as a run walks them (ws_flow_returns_walked()).
+    function returnOf(id, edges) {
+        return flowReturns(edges || state.graph.edges).filter(function (item) { return item.times > 0 && item.boxes.indexOf(id) !== -1; })[0] || null;
+    }
+
+    // "↺ 3" on a return arrow's pill; "↺ ?" while it has no count.
+    function backPill(edge) {
+        return '\u21ba ' + ((+edge.back > 0) ? String(+edge.back) : '?');
+    }
+
+    // An arrow that leads back in words: "then back to <box>, at most 3
+    // times", or that it still needs its count.
+    function backLine(edge) {
+        var to = nodeById(edge.to);
+        var name = to ? nameOf(to) : edge.to;
+
+        return (+edge.back > 0) ? t('fl_back_line', name, String(+edge.back)) : t('fl_back_line_none', name);
+    }
+
+    // The count of a return arrow: "At most [n] times", 1 to
+    // WS_FLOW_BACK_MAX, required. Typing folds into one undo step; the
+    // arrow's pill follows at once.
+    function backCount(edge, refocus) {
+        var input = el('input', 'pg-input pg-input-sm wsf-number wsf-back-count');
+
+        input.type = 'number';
+        input.min = '1';
+        input.max = String(BACK_MAX);
+        input.step = '1';
+        input.required = true;
+        input.value = (+edge.back > 0) ? String(+edge.back) : '';
+        input.disabled = !state.edit;
+        input.setAttribute('data-refocus', refocus);
+        input.setAttribute('aria-invalid', (+edge.back > 0) ? 'false' : 'true');
+        input.addEventListener('input', function () {
+            var value = parseInt(input.value, 10);
+
+            edge.back = (value > 0) ? Math.min(BACK_MAX, value) : 0;
+            input.setAttribute('aria-invalid', (edge.back > 0) ? 'false' : 'true');
+            changed(false);
+            drawEdges();
+        });
+
+        return input;
+    }
+
+    // The count's row: "At most", the number, "times".
+    function backCountRow(edge, refocus) {
+        var row = el('div', 'wsf-back-row');
+        var input = backCount(edge, refocus);
+        var label = el('label', 'pg-field-label mb-0', t('fl_back_at_most'));
+
+        label.htmlFor = input.id = 'wsf-f' + (++uid);
+        row.appendChild(label);
+        row.appendChild(input);
+        row.appendChild(el('span', 'small', t('fl_back_times')));
+
+        return row;
     }
 
     // Who a task box goes to, in words.
@@ -4245,6 +4374,7 @@
         var head = box.querySelector('.wsf-node-head');
         var meta = box.querySelector('.wsf-node-meta');
         var badge = head.querySelector('.wsf-run-badge');
+        var passMark = head.querySelector('.wsf-run-pass');
 
         Object.keys(STEP_STATES).forEach(function (key) {
             box.classList.remove('wsf-run-' + key);
@@ -4252,6 +4382,10 @@
 
         if (badge) {
             badge.remove();
+        }
+
+        if (passMark) {
+            passMark.remove();
         }
 
         // A value box writes no step: its value is worked out when a box
@@ -4264,8 +4398,15 @@
         var status = step ? step.status : 'none';
         var result = (step && step.result) || '';
 
+        var pass = passText(node, step);
+
         box.classList.add('wsf-run-' + (STEP_STATES[status] ? status : 'none'));
         head.appendChild(runBadge(STEP_STATES, status));
+
+        // A box an arrow leads back over: which of its passes this is.
+        if (pass) {
+            head.appendChild(el('span', 'pg-pill wsf-run-pass', pass));
+        }
 
         if (step && (step.status === 'waiting') && taskShown(step)) {
             K.clear(meta);
@@ -4275,7 +4416,16 @@
         }
 
         box.title = [box.getAttribute('data-face'), result].filter(Boolean).join('\n');
-        box.setAttribute('aria-label', box.getAttribute('aria-label') + ' ' + stepWord(status) + '.' + (result ? ' ' + result : ''));
+        box.setAttribute('aria-label', box.getAttribute('aria-label') + ' ' + stepWord(status) + '.' + (pass ? ' ' + pass + '.' : '') + (result ? ' ' + result : ''));
+    }
+
+    // The pass of a box a return arrow runs again, as the run shown left it:
+    // "2 of 5" for its second time of at most five (the first and the
+    // arrow's four returns). '' for any other box, or one not reached.
+    function passText(node, step) {
+        var back = step ? returnOf(node.id) : null;
+
+        return back ? t('fl_run_pass', String((step.pass || 0) + 1), String(back.times + 1)) : '';
     }
 
     function place(box, item) {
@@ -4343,6 +4493,18 @@
         });
     }
 
+    // What a return arrow goes round: its boxes (its two ends when its end
+    // does not lead to its start) with their data rows below.
+    function backFrame(back) {
+        var nodes = (back.boxes.length ? back.boxes : [back.from, back.to]).map(nodeById).filter(Boolean);
+        var left = Math.min.apply(null, nodes.map(function (node) { return node.x; }));
+        var top = Math.min.apply(null, nodes.map(function (node) { return node.y; }));
+        var right = Math.max.apply(null, nodes.map(function (node) { return node.x + BOX_W; }));
+        var bottom = Math.max.apply(null, nodes.map(function (node) { return node.y + BOX_H; })) + DATA_ROW.half;
+
+        return { x: left, y: top, w: right - left, h: bottom - top };
+    }
+
     function drawEdges() {
         Array.prototype.slice.call(ui.svg.querySelectorAll('.pgc-edge, .wsf-thread, .wsf-loop')).forEach(function (node) {
             node.remove();
@@ -4350,6 +4512,14 @@
 
         drawLoops();
         state.edgeMids = [];
+
+        var returns = {};
+
+        if (state.graph) {
+            flowReturns(state.graph.edges).forEach(function (item) {
+                returns[item.edge] = item;
+            });
+        }
 
         (state.graph ? state.graph.edges : []).forEach(function (edge, index) {
             var from = nodeById(edge.from);
@@ -4361,9 +4531,23 @@
                 return;
             }
 
-            var drawn = canvas.edge(index, from, to);
+            var back = returns[index] || null;
+            var drawn = canvas.edge(index, from, to, back ? { around: backFrame(back) } : undefined);
             var path = drawn.path;
             var group = drawn.group;
+
+            // A return arrow takes no "+": a box goes on an arrow that leads on.
+            if (back) {
+                group.classList.add('wsf-edge-back');
+                edgePill(group, path, (edgeNamed(from, edge.on) ? outcomeText(from, edge.on) + ' \u00b7 ' : '') + backPill(edge));
+
+                // In a run, taken once a box it leads back to ran again.
+                if (state.run && (state.run.steps || []).some(function (step) { return (step.node_id === edge.to) && ((step.pass || 0) > 0); })) {
+                    group.classList.add('wsf-edge-taken');
+                }
+
+                return;
+            }
 
             state.edgeMids[index] = { x: path.mx, y: path.my };
 
@@ -4466,6 +4650,9 @@
         delay: [['at', 'fl_delay_at', 200]],
         set_variable: [['value', 'fl_var_value', 1000]]
     };
+
+    // The most times one arrow leads back (WS_FLOW_BACK_MAX).
+    var BACK_MAX = 50;
 
     // How many tones a type's threads take turns in (.wsf-tone-<type>-<n>).
     var THREAD_TONES = { number: 3, text: 3 };
@@ -6528,7 +6715,7 @@
         });
 
         state.graph.edges.forEach(function (edge) {
-            if (!next[edge.from] || !next[edge.to] || (edge.from === edge.to)) {
+            if (!next[edge.from] || !next[edge.to] || (edge.from === edge.to) || leadsBack(edge)) {
                 return;
             }
 
@@ -6991,8 +7178,11 @@
                 ends[loop] = node.id;
             }
         });
+        // An arrow that leads back neither starts nor ends a body.
         state.graph.edges.forEach(function (edge) {
-            (next[edge.from] = next[edge.from] || []).push([edge.to, edge.on]);
+            if (!leadsBack(edge)) {
+                (next[edge.from] = next[edge.from] || []).push([edge.to, edge.on]);
+            }
         });
 
         state.graph.nodes.forEach(function (node) {
@@ -15099,10 +15289,15 @@
                 return;
             }
 
-            var row = el('li', 'wsf-link');
+            var row = el('li', 'wsf-link' + (leadsBack(edge) ? ' wsf-link-back' : ''));
 
-            row.appendChild(K.icon('bi-arrow-right'));
-            row.appendChild(nameText(nodeById(edge.to), 'wsf-link-name text-truncate'));
+            if (leadsBack(edge)) {
+                row.appendChild(K.icon('bi-arrow-counterclockwise'));
+                row.appendChild(el('span', 'wsf-link-name text-truncate', backLine(edge)));
+            } else {
+                row.appendChild(K.icon('bi-arrow-right'));
+                row.appendChild(nameText(nodeById(edge.to), 'wsf-link-name text-truncate'));
+            }
 
             var remove = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg');
 
@@ -15118,6 +15313,11 @@
             // choice then never squeezes the name out of a narrow panel.
             if (kindOf(node).out.length > 1) {
                 row.appendChild(outcomeSelect(edge));
+            }
+
+            // Its count, where the List view sets it.
+            if (leadsBack(edge)) {
+                row.appendChild(backCountRow(edge, 'link-back-' + edge.from + '-' + edge.to));
             }
 
             list.appendChild(row);
@@ -15188,7 +15388,13 @@
         var edge = state.graph.edges[index];
         var box = el('div', 'wsf-form');
 
-        box.appendChild(el('p', 'small mb-3', t('fl_arrow_text', nameOf(nodeById(edge.from)), nameOf(nodeById(edge.to)))));
+        if (leadsBack(edge)) {
+            // A return arrow: what it runs again, and how many times at most.
+            box.appendChild(el('p', 'small mb-3', t('fl_back_text', nameOf(nodeById(edge.from)), nameOf(nodeById(edge.to)))));
+            box.appendChild(el('div', 'mb-5')).appendChild(backCountRow(edge, 'back-' + edge.from + '-' + edge.to));
+        } else {
+            box.appendChild(el('p', 'small mb-3', t('fl_arrow_text', nameOf(nodeById(edge.from)), nameOf(nodeById(edge.to)))));
+        }
 
         if (nodeById(edge.from) && (kindOf(nodeById(edge.from)).out.length > 1)) {
             box.appendChild(field(onLabel(nodeById(edge.from)), outcomeSelect(edge)));
@@ -15289,6 +15495,17 @@
 
             paintMark(item, head, node);
             item.appendChild(head);
+
+            // The arrows that lead back from it, in words (the open box's
+            // arrows with their count are in its form).
+            state.graph.edges.forEach(function (edge) {
+                if (leadsBack(edge) && (edge.from === node.id) && nodeById(edge.to) && (state.run || (node.id !== open))) {
+                    var line = item.appendChild(el('p', 'small fg-secondary mb-1 wsf-outline-back'));
+
+                    line.appendChild(K.icon('bi-arrow-counterclockwise'));
+                    line.appendChild(document.createTextNode(' ' + backLine(edge)));
+                }
+            });
 
             // A run shown: how each box went, in words, in place of its
             // settings. The heading takes the focus when a control of the
@@ -15692,7 +15909,7 @@
     // each has one: outs its outcomes in order (kindOf().out).
     function freeOutcome(outs, id, edges) {
         return (outs || []).filter(function (on) {
-            return (SIDE_OUTCOMES.indexOf(on) === -1) && !edges.some(function (edge) { return (edge.from === id) && (edge.on === on); });
+            return (SIDE_OUTCOMES.indexOf(on) === -1) && !edges.some(function (edge) { return (edge.from === id) && (edge.on === on) && !leadsBack(edge); });
         })[0] || '';
     }
 
@@ -15719,7 +15936,7 @@
             var at = queue.shift();
 
             edges.forEach(function (edge) {
-                if ((edge.from === at) && (edge.to !== stop) && !seen[edge.to]) {
+                if ((edge.from === at) && (edge.to !== stop) && !seen[edge.to] && !leadsBack(edge)) {
                     seen[edge.to] = true;
                     queue.push(edge.to);
                 }
@@ -15741,9 +15958,10 @@
     function insertOnEdge(nodes, edges, index, id, out, down) {
         var edge = edges[index];
         var find = function (key) { return nodes.filter(function (node) { return node.id === key; })[0] || null; };
-        var from = edge ? find(edge.from) : null;
+        var from = (edge && !leadsBack(edge)) ? find(edge.from) : null;
         var to = edge ? find(edge.to) : null;
 
+        // A box goes on an arrow that leads on, never on one that leads back.
         if (!from || !to) {
             return null;
         }
@@ -16187,6 +16405,10 @@
         }
 
         if (selected.type === 'edge') {
+            if (leadsBack(state.graph.edges[selected.id])) {
+                return false;
+            }
+
             openAdd({ edge: selected.id }, state.edgeMids[selected.id]);
             return true;
         }
@@ -16269,7 +16491,22 @@
             return false;
         }
 
-        state.graph.edges.push({ from: from.id, to: to.id, on: on || kindOf(from).out[0] });
+        var edge = { from: from.id, to: to.id, on: on || kindOf(from).out[0] };
+
+        // An arrow to a box before it leads back: it is chosen, its count
+        // asked for on its form (required, none given yet).
+        if (wouldLeadBack(state.graph.edges, from.id, to.id)) {
+            edge.back = 0;
+            state.graph.edges.push(edge);
+            state.selected = { type: 'edge', id: state.graph.edges.length - 1 };
+            state.refocus = 'back-' + from.id + '-' + to.id;
+            changed(true);
+            announce(t('fl_connected_back', nameOf(from), nameOf(to)));
+
+            return true;
+        }
+
+        state.graph.edges.push(edge);
         changed(true);
         announce(t('fl_connected', nameOf(from), nameOf(to)));
 
@@ -18144,7 +18381,14 @@
         var box = el('div', 'wsf-run-outline');
         var meta = metaOf(node);
 
-        box.appendChild(el('p', 'mb-1')).appendChild(stepBadge(node, step));
+        var badgeLine = box.appendChild(el('p', 'mb-1'));
+        var pass = passText(node, step);
+
+        badgeLine.appendChild(stepBadge(node, step));
+
+        if (pass) {
+            badgeLine.appendChild(el('span', 'pg-pill wsf-run-pass', pass));
+        }
 
         // An untitled box's heading is already its short line.
         if (meta && (meta !== headingOf(node))) {
@@ -20191,6 +20435,12 @@
         if (!connect(from, to, on)) {
             markSelected();
             drawSettings();
+        }
+
+        // An arrow that leads back is chosen, its count's field in focus.
+        if (state.selected.type === 'edge') {
+            refocus();
+            return;
         }
 
         focusSelected();

@@ -12,7 +12,8 @@
  * which keeps what a flow's boxes are, their forms, saving and runs, and
  * hands the core what it needs through small adapters:
  *
- *  - the geometry helpers (snap, clamp, svgEl, curve, freeId, typing, bytes)
+ *  - the geometry helpers (snap, clamp, svgEl, curve, freeId, typing, bytes),
+ *    the way of an arrow that leads back round its boxes (around()),
  *    and right-angle routes (route() finds a way through the gaps between
  *    boxes, path() rounds its turns, lanes() spreads ways sharing a gap);
  *  - the pure graph logic: order() ranks boxes breadth-first from a start,
@@ -738,6 +739,38 @@
         var before = points[points.length - 2] || points[0];
 
         return { d: d, mx: mx, my: my, ex: end.x, ey: end.y, ux: Math.sign(end.x - before.x), uy: Math.sign(end.y - before.y) };
+    }
+
+    // The way of an arrow that leads back round the boxes it returns over
+    // (rect, { x, y, w, h }): out of its box by the side it leaves
+    // (start.side), round the rectangle gap units clear of it, and into
+    // its target's edge (end) along the way the arrows lead. Left to
+    // right it passes under the rectangle and comes into the target's
+    // left edge from its left; top to bottom (down) it passes beside the
+    // rectangle on its right and comes into the target's head from above.
+    // Answers the points, for path() to round.
+    function around(start, end, rect, down, gap) {
+        var g = (gap === undefined) ? 24 : gap;
+        var right = Math.max(start.x, rect.x + rect.w) + g;
+
+        if (down) {
+            var top = Math.min(end.y, rect.y) - g;
+
+            if (start.side === 'bottom') {
+                return [{ x: start.x, y: start.y }, { x: start.x, y: start.y + g }, { x: right, y: start.y + g }, { x: right, y: top }, { x: end.x, y: top }, { x: end.x, y: end.y }];
+            }
+
+            return [{ x: start.x, y: start.y }, { x: right, y: start.y }, { x: right, y: top }, { x: end.x, y: top }, { x: end.x, y: end.y }];
+        }
+
+        var bottom = Math.max(start.y, rect.y + rect.h) + g;
+        var left = Math.min(end.x, rect.x) - g;
+
+        if (start.side === 'bottom') {
+            return [{ x: start.x, y: start.y }, { x: start.x, y: bottom }, { x: left, y: bottom }, { x: left, y: end.y }, { x: end.x, y: end.y }];
+        }
+
+        return [{ x: start.x, y: start.y }, { x: right, y: start.y }, { x: right, y: bottom }, { x: left, y: bottom }, { x: left, y: end.y }, { x: end.x, y: end.y }];
     }
 
     // Ways (point lists from route(), null kept as null) whose inner legs
@@ -2359,10 +2392,15 @@
             watcher.observe(holder);
         }
 
-        // An arrow's curve, as every arrow is drawn without adapter.route.
+        // An arrow's curve, as every arrow is drawn without adapter.route;
+        // one that leads back (options.around) goes round its boxes.
         function pathOf(one) {
             var start = from(one.from, one.options.port);
             var end = into(one.to, one.options.slot || 0, one.options.slots || 1);
+
+            if (one.options.around) {
+                return path(around(start, end, one.options.around, down()), ROUTE_RADIUS);
+            }
 
             return curve(start.x, start.y, end.x, end.y, down() && (start.side === 'bottom'));
         }
@@ -2478,7 +2516,7 @@
             var routed = [];
 
             arrows.forEach(function (one) {
-                var wanted = (one.state !== 'hidden') && !((one.state === 'faint') && (shown > ROUTE_MOST));
+                var wanted = !one.options.around && (one.state !== 'hidden') && !((one.state === 'faint') && (shown > ROUTE_MOST));
 
                 if (!wanted) {
                     if (one.points !== null) {
@@ -2531,7 +2569,9 @@
         // left one, its id (an index, or a stable name) in data-edge, a wide
         // invisible path over it to press; its group is added to ui.svg.
         // options: { port, slot, slots } (spread()), dashed (a proposed
-        // arrow, drawn dashed). Its path and middle are returned.
+        // arrow, drawn dashed), around ({ x, y, w, h }: an arrow that leads
+        // back, drawn dashed round that rectangle by around(), never
+        // routed). Its path and middle are returned.
         function edge(id, source, target, options) {
             var one = { id: String(id), from: source, to: target, options: options || {}, points: null };
             var line = pathOf(one);
@@ -2543,7 +2583,7 @@
 
             group.setAttribute('data-edge', String(id));
 
-            if (one.options.dashed) {
+            if (one.options.dashed || one.options.around) {
                 group.classList.add(classes.dashed);
                 stroke.setAttribute('stroke-dasharray', '6 4');
             }
@@ -3581,6 +3621,7 @@
         clamp: clamp,
         svgEl: svgEl,
         curve: curve,
+        around: around,
         route: route,
         path: path,
         lanes: lanes,

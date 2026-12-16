@@ -8440,6 +8440,7 @@
     "Arriving early? We keep your luggage and the pool is yours.": "Erken mi geliyorsunuz? Bavullarınızı biz saklarız, havuz sizin.",
     "Arrow": "Ok",
     "Arrow added: {var:1} → {var:2}": "Ok eklendi: {var:1} → {var:2}",
+    "Arrow back added: {var:1} → {var:2}. Say how many times at most it leads back.": "Geri ok eklendi: {var:1} → {var:2}. En fazla kaç kez geri döneceğini yazın.",
     "Arrow heads": "Ok başı",
     "Arrow keys": "Ok tuşları",
     "Arrow keys: move the selected box (with Shift, further)": "Ok tuşları: seçili kutuyu taşır (Shift ile daha uzağa)",

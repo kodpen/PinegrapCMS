@@ -573,6 +573,11 @@ function test_ws_flow_tidy()
 	pg_assert_same(array('b', 'c'), array_keys($some), 'only the chosen boxes move');
 	pg_assert_same(array(0 + $sx, 700), $some['b'], 'b after a, which kept its place');
 	pg_assert_same(array(), ws_flow_tidy(null, array()), 'no graph: nothing');
+
+	// An arrow from c back to a orders nothing: the columns stay as above,
+	// where the loop it makes pushed every box to the last column.
+	$graph['edges'][] = array('from' => 'c', 'to' => 'a', 'on' => 'done', 'back' => 3);
+	pg_assert_same($all, ws_flow_tidy($graph, array()), 'an arrow that leads back orders no box');
 }
 
 // Top to bottom: the graph keeps its layout, Tidy puts each box in the row
