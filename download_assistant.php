@@ -586,25 +586,38 @@ function da_session_start()
 }
 
 /**
- * The public keys a release manifest may be signed with: key id => PEM. A
- * copy of the software's pg_vendor_release_keys(), byte for byte, because
- * this file has to work before the software exists; a test compares the two.
+ * The public keys a release manifest is signed with: key id => the pair,
+ * ecdsa (ECDSA P-384) and slh_dsa (SLH-DSA-SHA2-192s), PEM. A copy of the
+ * software's pg_vendor_release_keys(), byte for byte, because this file has
+ * to work before the software exists; a test compares the two.
  *
  * @return array
  */
 function da_release_keys()
 {
     return array(
-        'kp-2027a' => "-----BEGIN PUBLIC KEY-----\n"
-            . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEyAol1H1MYvJoT9F0vVmPQgig+h1DWsoa\n"
-            . "lUD09SHvyDq71E/Kt7TRZ4DzhdUCcOUBp7pYyc167qTZbC3LuAtFwOd2ae5MgEvZ\n"
-            . "VMzxs5RgvFgRZjX0jXaE9bp/8xJMxMAB\n"
-            . "-----END PUBLIC KEY-----\n",
-        'kp-2027b' => "-----BEGIN PUBLIC KEY-----\n"
-            . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEOCLnKlb+ZKS+9dd+XK38tbK1dGvRK25M\n"
-            . "Xj5zp6vHrYUJTaWpfydozEog3W+kab+QwzZ17JL+0h2jcpKLIz0JWHo/9XnkSU1A\n"
-            . "9cFOngMbIaf1nEUB69xkJV5ZR3K46icq\n"
-            . "-----END PUBLIC KEY-----\n",
+        'kp-2027a' => array(
+            'ecdsa'   => "-----BEGIN PUBLIC KEY-----\n"
+                . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEyAol1H1MYvJoT9F0vVmPQgig+h1DWsoa\n"
+                . "lUD09SHvyDq71E/Kt7TRZ4DzhdUCcOUBp7pYyc167qTZbC3LuAtFwOd2ae5MgEvZ\n"
+                . "VMzxs5RgvFgRZjX0jXaE9bp/8xJMxMAB\n"
+                . "-----END PUBLIC KEY-----\n",
+            'slh_dsa' => "-----BEGIN PUBLIC KEY-----\n"
+                . "MEAwCwYJYIZIAWUDBAMWAzEAKFYj2xHMzB03R9ZyF8wi6bGRSm9AdZAN0uUQLLwh\n"
+                . "ruo4m6Dw3tIm1zm1IhE42dPq\n"
+                . "-----END PUBLIC KEY-----\n",
+        ),
+        'kp-2027b' => array(
+            'ecdsa'   => "-----BEGIN PUBLIC KEY-----\n"
+                . "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEOCLnKlb+ZKS+9dd+XK38tbK1dGvRK25M\n"
+                . "Xj5zp6vHrYUJTaWpfydozEog3W+kab+QwzZ17JL+0h2jcpKLIz0JWHo/9XnkSU1A\n"
+                . "9cFOngMbIaf1nEUB69xkJV5ZR3K46icq\n"
+                . "-----END PUBLIC KEY-----\n",
+            'slh_dsa' => "-----BEGIN PUBLIC KEY-----\n"
+                . "MEAwCwYJYIZIAWUDBAMWAzEAfA6YlNyVv5RkzvRfTkWXYPAORNo3e7G8fzk+oGTy\n"
+                . "uccnba8ePX/8gx8OiHIXdRzD\n"
+                . "-----END PUBLIC KEY-----\n",
+        ),
     );
 }
 
@@ -674,7 +687,7 @@ function da_manifest_read($bytes, $kind)
 }
 
 /**
- * openssl_verify() of the manifest bytes against a signature file: its
+ * openssl_verify() of the manifest bytes against one ECDSA signature: its
  * blanks and line breaks stripped, then strict base64; SHA-256 for a P-256
  * key, SHA-384 for a P-384 key. The software's pg_vendor_update_verify().
  *
@@ -730,18 +743,82 @@ function da_signature_verify($manifest, $signature, $key, $curves = null)
 }
 
 /**
+ * The two signatures of a signature file: line 1 the base64 of the DER
+ * ECDSA P-384 signature, line 2 the base64 of the raw SLH-DSA signature;
+ * blanks inside a line and empty lines ignored. The software's
+ * pg_vendor_update_signature_lines().
+ *
+ * @param string $file
+ * @return array|null the two lines; null for any other count of lines
+ */
+function da_signature_lines($file)
+{
+    $lines = array();
+
+    foreach (preg_split('/\r\n|\r|\n/', (string) $file) as $line) {
+        $line = preg_replace('/[ \t\x0B\x0C]+/', '', $line);
+
+        if ($line !== '') {
+            $lines[] = $line;
+        }
+    }
+
+    return (count($lines) === 2) ? $lines : null;
+}
+
+/**
+ * Both signatures of a signature file against a key pair, over the same
+ * manifest bytes: line 1 with da_signature_verify() where OpenSSL can be
+ * called, line 2 always with da_slh_dsa_verify(). The software's
+ * pg_vendor_update_verify_pair().
+ *
+ * @param string     $manifest
+ * @param string     $file
+ * @param array      $pair    ecdsa and slh_dsa public keys, PEM
+ * @param bool|null  $openssl whether this server has openssl_verify(); null
+ *                            asks it
+ * @param array|null $curves  the curves this OpenSSL knows; null asks it
+ * @return array openssl_verify_result (null without OpenSSL or without two
+ *               lines) and slh_dsa_verify_result (true only when line 2
+ *               verifies)
+ */
+function da_signature_verify_pair($manifest, $file, $pair, $openssl = null, $curves = null)
+{
+    $result = array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false);
+    $lines = da_signature_lines($file);
+
+    if (($lines === null) || !is_array($pair) || !isset($pair['ecdsa'], $pair['slh_dsa'])) {
+        return $result;
+    }
+
+    if ($openssl === null) {
+        $openssl = function_exists('openssl_verify');
+    }
+
+    if ($openssl) {
+        $result['openssl_verify_result'] = da_signature_verify($manifest, $lines[0], $pair['ecdsa'], $curves);
+    }
+
+    $raw = base64_decode($lines[1], true);
+    $result['slh_dsa_verify_result'] = is_string($raw) && da_slh_dsa_verify((string) $manifest, $raw, (string) $pair['slh_dsa']);
+
+    return $result;
+}
+
+/**
  * What the published manifest and signature say about the package.
  *
  * Neither published (404 on both) is the only "unsigned". Half an answer,
  * another status, no answer or a body past its cap fail, so an attacker who
- * can drop one file cannot turn the check off. A published signature needs
- * OpenSSL: without it the package is refused, never taken as unsigned.
+ * can drop one file cannot turn the check off. Where PHP has
+ * openssl_verify() both signatures must verify under one key pair; without
+ * it the SLH-DSA signature alone, never taken as unsigned.
  *
  * @param array     $manifest  da_fetch_small() of manifest.json
  * @param array     $signature da_fetch_small() of manifest.json.sig
  * @param string    $kind      'update' or 'full'
  * @param string    $installed the installed version on an update, else ''
- * @param array     $keys      key id => PEM (da_release_keys())
+ * @param array     $keys      key id => key pair (da_release_keys())
  * @param bool|null  $openssl   null for this server
  * @param array|null $curves    the curves OpenSSL knows; null for this server
  * @return array verdict 'unsigned', 'verified' or 'failed'; reason on a
@@ -749,8 +826,8 @@ function da_signature_verify($manifest, $signature, $key, $curves = null)
  */
 function da_signature_verdict(array $manifest, array $signature, $kind, $installed, array $keys, $openssl = null, $curves = null)
 {
-    $failed = function ($reason, $version = '') {
-        return array('verdict' => 'failed', 'reason' => $reason, 'version' => $version);
+    $failed = function ($reason) {
+        return array('verdict' => 'failed', 'reason' => $reason, 'version' => '');
     };
 
     $statuses = array();
@@ -777,38 +854,49 @@ function da_signature_verdict(array $manifest, array $signature, $kind, $install
         $openssl = function_exists('openssl_verify');
     }
 
-    if (!$openssl) {
-        return $failed('openssl');
-    }
-
     $verified = false;
     $unverifiable = false;
 
-    foreach ($keys as $key) {
-        $result = da_signature_verify($manifest['body'], $signature['body'], $key, $curves);
+    foreach ($keys as $pair) {
+        $result = da_signature_verify_pair($manifest['body'], $signature['body'], $pair, $openssl, $curves);
 
-        if ($result === 1) {
+        // A server that has OpenSSL never skips the first line.
+        if ((!$openssl || ($result['openssl_verify_result'] === 1)) && ($result['slh_dsa_verify_result'] === true)) {
             $verified = true;
             break;
         }
 
-        $unverifiable = $unverifiable || ($result === 'unverifiable');
+        $unverifiable = $unverifiable || ($openssl && ($result['openssl_verify_result'] === 'unverifiable'));
     }
 
-    // No key verified, and one of them this server could not check: that
+    // No pair verified, and one of them this server could not check: that
     // is a server that cannot verify, never a forged signature.
     if (!$verified) {
         return $failed($unverifiable ? 'openssl' : 'signature');
     }
 
-    $read = da_manifest_read($manifest['body'], $kind);
+    return da_signed_manifest_verdict($manifest['body'], $kind, $installed);
+}
+
+/**
+ * What a manifest whose signatures verified says about the package.
+ *
+ * @param string $bytes     the manifest as fetched
+ * @param string $kind      'update' or 'full'
+ * @param string $installed the installed version on an update, else ''
+ * @return array verdict 'verified' with entry and version, or 'failed'
+ *               with reason 'manifest' or 'older'
+ */
+function da_signed_manifest_verdict($bytes, $kind, $installed)
+{
+    $read = da_manifest_read($bytes, $kind);
 
     if ($read === null) {
-        return $failed('manifest');
+        return array('verdict' => 'failed', 'reason' => 'manifest', 'version' => '');
     }
 
     if (($kind === 'update') && ((string) $installed !== '') && version_compare($read['version'], (string) $installed, '<')) {
-        return $failed('older', $read['version']);
+        return array('verdict' => 'failed', 'reason' => 'older', 'version' => $read['version']);
     }
 
     return array('verdict' => 'verified', 'entry' => $read['entry'], 'version' => $read['version']);
@@ -848,7 +936,7 @@ function da_signature_message($reason, $version, $installed)
         case 'half':
             return da_t('Signature check failed: kodpen.com published only one of the manifest and its signature. Nothing was unpacked.');
         case 'openssl':
-            return da_t('This package carries a signature, but the openssl PHP extension that verifies it is not available on this server. Enable it and run it again.');
+            return da_t('This package is signed with a P-384 key, which the OpenSSL of this server cannot verify. Update OpenSSL and run it again.');
         case 'signature':
             return da_t('Signature check failed: the manifest\'s signature does not verify against the release keys. Nothing was unpacked.');
         case 'manifest':
@@ -1003,7 +1091,8 @@ function da_fetch_small($url, $max_bytes)
 function da_signature_state($kind, $installed)
 {
     $manifest = da_fetch_small('https://kodpen.com/manifest.json', 65536);
-    $signature = da_fetch_small('https://kodpen.com/manifest.json.sig', 4096);
+    // Two signatures: the SLH-DSA one alone is 21,632 base64 characters.
+    $signature = da_fetch_small('https://kodpen.com/manifest.json.sig', 32768);
 
     return da_signature_verdict($manifest, $signature, $kind, $installed, da_release_keys());
 }

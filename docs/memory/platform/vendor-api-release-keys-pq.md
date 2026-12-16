@@ -5,7 +5,7 @@ description: The vendor's new release key pairs kp-2027a and kp-2027b (ECDSA P-3
 
 ## What are they?
 - Owner (2026-12-16): two key ids, each a pair, made on the vendor's side for plan `release-signing-keys` (two signatures, both required). `kp-2027a` signs releases; `kp-2027b` is the spare.
-- The P-384 PEMs are in `pg_vendor_release_keys()` and `da_release_keys()`; `kp-2026a` / `kp-2026b` are gone (`vendor-api-release-keys.md`). The SLH-DSA halves are not in the code yet: RK5 makes an id name its pair.
+- Both halves are in `pg_vendor_release_keys()` and `da_release_keys()`, an id naming its pair (`ecdsa`, `slh_dsa`); `kp-2026a` / `kp-2026b` are gone (`vendor-api-release-keys.md`, `vendor-api-update-two-signatures.md`).
 - The vendor's API verifies the same two-line signature file before it offers a release; its answer's `sig_key_id` is `kp-2027a` after the switch.
 
 ## What are the fingerprints?

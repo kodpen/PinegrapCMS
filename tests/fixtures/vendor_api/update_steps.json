@@ -17,7 +17,7 @@
         {
             "id": "signature",
             "order": 2,
-            "check": "The pinned sig_key_id names one of the embedded key pairs (an ECDSA P-384 and an SLH-DSA-SHA2-192s public key). The signature file carries two lines: line 1 the base64 of the DER P-384 signature, line 2 the base64 of the raw SLH-DSA signature, both of the manifest bytes. Where openssl_verify() exists, openssl_verify(manifest bytes, line 1, the P-384 key, OPENSSL_ALGO_SHA384) === 1 and the SLH-DSA signature (pure form, empty context) verifies; an OpenSSL without the key's curve refuses as signature_unverifiable. Without openssl_verify() the SLH-DSA signature alone must verify. Any other result refuses.",
+            "check": "openssl_verify() exists; the pinned sig_key_id names one of the embedded P-256 public keys; openssl_verify(manifest bytes, signature, that key, OPENSSL_ALGO_SHA256) === 1. Any other result (0, -1, false) refuses.",
             "on_fail": "refuse"
         },
         {
@@ -82,7 +82,6 @@
         "observed": {
             "manifest_sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
             "openssl_verify_result": 1,
-            "slh_dsa_verify_result": true,
             "manifest": {
                 "version": "2026.11.1",
                 "channel": "stable",
@@ -182,48 +181,9 @@
         },
         {
             "id": "openssl_verify_missing",
-            "note": "A site without openssl_verify() verifies the second signature alone; the first line's result is not read.",
+            "note": "A site that cannot verify refuses the update.",
             "set": {
-                "openssl_verify_exists": false,
-                "observed.openssl_verify_result": null
-            },
-            "expect": {
-                "outcome": "extract",
-                "stopped_at": null,
-                "reason": null
-            }
-        },
-        {
-            "id": "openssl_verify_missing_second_invalid",
-            "note": "Without openssl_verify(), a second signature that does not verify refuses.",
-            "set": {
-                "openssl_verify_exists": false,
-                "observed.openssl_verify_result": null,
-                "observed.slh_dsa_verify_result": false
-            },
-            "expect": {
-                "outcome": "refuse",
-                "stopped_at": "signature",
-                "reason": "signature_invalid"
-            }
-        },
-        {
-            "id": "second_signature_invalid",
-            "note": "The first signature verifies, the second does not.",
-            "set": {
-                "observed.slh_dsa_verify_result": false
-            },
-            "expect": {
-                "outcome": "refuse",
-                "stopped_at": "signature",
-                "reason": "signature_invalid"
-            }
-        },
-        {
-            "id": "curve_missing_second_valid",
-            "note": "An OpenSSL without the P-384 curve refuses, whatever the second signature says.",
-            "set": {
-                "observed.openssl_verify_result": "unverifiable"
+                "openssl_verify_exists": false
             },
             "expect": {
                 "outcome": "refuse",

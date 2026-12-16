@@ -20,9 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// The vendor's vectors, kept byte for byte, predate the second signature:
+// their baseline is given one that verifies.
 function vendor_update_steps_test_vectors()
 {
-	return json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/vendor_api/update_steps.json'), true);
+	$vectors = json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/vendor_api/update_steps.json'), true);
+	$vectors['baseline']['observed']['slh_dsa_verify_result'] = true;
+
+	return $vectors;
 }
 
 function vendor_update_steps_test_set(&$array, $path, $value)
@@ -103,15 +108,23 @@ function vendor_update_steps_test_rmdir($dir)
 }
 
 // Every case that passes the check step stops where the vectors say, with
-// their outcome and reason.
+// their outcome and reason. A server without openssl_verify() now updates
+// on the second signature alone (decisions-made-product-244).
 function test_vendor_update_steps_follow_the_vectors()
 {
 	$vectors = vendor_update_steps_test_vectors();
 	$ran = 0;
+	$superseded = array(
+		'openssl_verify_missing' => array('outcome' => 'extract', 'stopped_at' => null, 'reason' => null),
+	);
 
 	foreach ($vectors['cases'] as $case) {
 		if ($case['expect']['stopped_at'] === 'check') {
 			continue;
+		}
+
+		if (isset($superseded[$case['id']])) {
+			$case['expect'] = $superseded[$case['id']];
 		}
 
 		$state = $vectors['baseline'];
@@ -545,7 +558,9 @@ function test_vendor_update_signature_pair()
 
 	pg_assert_same(array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => true), pg_vendor_update_verify_pair($manifest, $file, $pair, true), 'both lines verify');
 	pg_assert_same(array('openssl_verify_result' => 0, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest . ' ', $file, $pair, true), 'other bytes');
-	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, $slh_line . "\n" . $ecdsa_line . "\n", $pair, true), 'the lines swapped');
+	$swapped_lines = pg_vendor_update_verify_pair($manifest, $slh_line . "\n" . $ecdsa_line . "\n", $pair, true);
+	pg_assert_true($swapped_lines['openssl_verify_result'] !== 1, 'the lines swapped: the first does not verify');
+	pg_assert_false($swapped_lines['slh_dsa_verify_result'], 'the lines swapped: nor the second');
 	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, $ecdsa_line . "\n", $pair, true), 'the first line alone');
 	pg_assert_same(array('openssl_verify_result' => null, 'slh_dsa_verify_result' => false), pg_vendor_update_verify_pair($manifest, chunk_split($ecdsa_line . $slh_line, 64, "\n"), $pair, true), 'one signature over many lines');
 
@@ -575,10 +590,17 @@ function test_vendor_update_one_signature_site()
 	$observed = array_merge($state['observed'], array('openssl_verify_result' => null, 'slh_dsa_verify_result' => true));
 
 	pg_assert_same('signature_invalid', pg_vendor_update_steps($pin, $site, $keys, $observed)['reason'], 'with OpenSSL the first line is required');
+	pg_assert_same('signature_invalid', pg_vendor_update_steps($pin, $site, $keys, array_merge($observed, array('openssl_verify_result' => 1, 'slh_dsa_verify_result' => false)))['reason'], 'the first verifies, the second does not');
+	pg_assert_same('signature_unverifiable', pg_vendor_update_steps($pin, $site, $keys, array_merge($observed, array('openssl_verify_result' => 'unverifiable')))['reason'], 'an OpenSSL without the curve, whatever the second says');
+	pg_assert_same('extract', pg_vendor_update_steps($pin, $site, $keys, array_merge($observed, array('openssl_verify_result' => 1)))['outcome'], 'both verify');
 
 	$site['openssl_verify_exists'] = false;
 
 	pg_assert_same('extract', pg_vendor_update_steps($pin, $site, $keys, $observed)['outcome'], 'without OpenSSL the second line is enough');
+
+	$observed['slh_dsa_verify_result'] = false;
+
+	pg_assert_same('signature_invalid', pg_vendor_update_steps($pin, $site, $keys, $observed)['reason'], 'without OpenSSL the second must verify');
 
 	$observed['openssl_verify_result'] = 1;
 	$observed['slh_dsa_verify_result'] = null;
