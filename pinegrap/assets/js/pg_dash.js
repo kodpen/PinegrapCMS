@@ -369,11 +369,14 @@
         return svg;
     };
 
-    // Vertical bars, one per value, as inline SVG.
-    pgDash.bars = function (values, label, tips) {
+    // Vertical bars, one per value, as inline SVG. line: a value drawn as a
+    // dashed rule across the bars (a goal's target), counted in the scale.
+    pgDash.bars = function (values, label, tips, line) {
         var width = 300;
         var height = 60;
-        var max = Math.max.apply(null, (values || []).concat([1]));
+        var marked = (typeof line === "number") && (line > 0);
+        // With a rule, room above the tallest so the rule never sits on the edge.
+        var max = Math.max.apply(null, (values || []).concat([1, marked ? line : 0])) * (marked ? 1.1 : 1);
         var step = width / Math.max((values || []).length, 1);
         var svg = svgEl("svg", {viewBox: "0 0 " + width + " " + height, preserveAspectRatio: "none", role: "img", "class": "pg-dash-bars"});
         var title = svgEl("title", {});
@@ -383,6 +386,10 @@
             var h = Math.max(1, ((value || 0) / max) * height);
             svg.appendChild(svgEl("rect", {x: (i * step + step * 0.15).toFixed(1), y: (height - h).toFixed(1), width: (step * 0.7).toFixed(1), height: h.toFixed(1), rx: 2}));
         });
+        if (marked) {
+            var y = (height - (line / max) * height).toFixed(1);
+            svg.appendChild(svgEl("line", {x1: 0, x2: width, y1: y, y2: y, "class": "pg-dash-bars-line", "vector-effect": "non-scaling-stroke"}));
+        }
         if (tips && tips.length) {
             pgDash.chartTips(svg, tips, {mark: pgDash.markBars(svg)});
         }

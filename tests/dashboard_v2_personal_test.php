@@ -269,3 +269,71 @@ function test_dashboard_v2_personal_base()
 	pg_assert_same('kept', pg_dashboard_v2_personal_base(json_encode(array('notes' => 'kept')), $default, $preset)['notes'], 'own parts without cards stay');
 	pg_assert_same($preset, pg_dashboard_v2_personal_base('', '', $preset), 'no default: the preset');
 }
+
+// A goal's last spans, oldest first, each starting where the one before ended.
+function test_dashboard_v2_goal_spans_back()
+{
+	$now = mktime(12, 0, 0, 2, 10, 2026);
+	$months = pg_dashboard_v2_goal_spans_back('month', $now, 6);
+	pg_assert_same(6, count($months));
+	pg_assert_same('2025-09-01', date('Y-m-d', $months[0]['start']), 'five months back');
+	pg_assert_same('2026-02-01', date('Y-m-d', $months[5]['start']), 'the running month last');
+	for ($i = 1; $i < 6; $i++) {
+		pg_assert_same($months[$i - 1]['end'], $months[$i]['start'], 'no gap between spans');
+	}
+	$quarters = pg_dashboard_v2_goal_spans_back('quarter', $now, 6);
+	pg_assert_same('2024-10-01', date('Y-m-d', $quarters[0]['start']), 'across years');
+	$weeks = pg_dashboard_v2_goal_spans_back('week', $now, 2);
+	pg_assert_same('2026-02-02', date('Y-m-d', $weeks[0]['start']), 'the Monday before');
+	pg_assert_same(1, count(pg_dashboard_v2_goal_spans_back('day', $now, 0)), 'at least the running span');
+}
+
+// Once a span: a reached goal is told unless this span was told already.
+function test_dashboard_v2_goal_told()
+{
+	$goal = array('name' => 'Visits', 'metric' => 'visits', 'target' => 10, 'span' => 'month');
+	pg_assert_true(pg_dashboard_v2_goal_told_due($goal, 'done', 1000));
+	pg_assert_false(pg_dashboard_v2_goal_told_due($goal, 'ahead', 1000), 'not reached');
+	pg_assert_false(pg_dashboard_v2_goal_told_due($goal + array('told' => 1000), 'done', 1000), 'told in this span');
+	pg_assert_true(pg_dashboard_v2_goal_told_due($goal + array('told' => 500), 'done', 1000), 'told in an earlier span');
+
+	$clean = pg_dashboard_v2_goals_clean(array($goal + array('told' => '1000'), $goal + array('told' => 'x')), array('visits'));
+	pg_assert_same(1000, $clean[0]['told'], 'the mark is kept');
+	pg_assert_false(isset($clean[1]['told']), 'a bad mark is dropped');
+
+	$other = array('name' => 'Forms', 'metric' => 'forms', 'target' => 3, 'span' => 'week');
+	$marked = pg_dashboard_v2_goals_told(array($goal, $other), array(0 => array($goal, 2000)));
+	pg_assert_same(2000, $marked[0]['told']);
+	pg_assert_false(isset($marked[1]['told']));
+	pg_assert_same(3000, pg_dashboard_v2_goals_told(array($goal + array('told' => 1000)), array(0 => array($goal + array('told' => 1000), 3000)))[0]['told'], 'an old mark is replaced');
+	pg_assert_same(null, pg_dashboard_v2_goals_told(array($other, $goal), array(0 => array($goal, 2000))), 'a goal moved since is not marked');
+	pg_assert_same(null, pg_dashboard_v2_goals_told(array($goal), array(4 => array($goal, 2000))), 'a goal removed since');
+}
+
+// A closed span is the count from its start less the count from the next.
+function test_dashboard_v2_goal_less_and_finish()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+
+	pg_assert_same(7, pg_dashboard_v2_goal_less('visits', 10, 3));
+	pg_assert_same(0, pg_dashboard_v2_goal_less('visits', 3, 10), 'never below zero');
+	pg_assert_same(array('amount' => 30000.0, 'orders' => 2), pg_dashboard_v2_goal_less('aov', array('amount' => 50000, 'orders' => 5), array('amount' => 20000, 'orders' => 3)));
+	pg_assert_same(150, pg_dashboard_v2_goal_finish('aov', array('amount' => 30000.0, 'orders' => 2)), 'average in whole units');
+	pg_assert_same(0, pg_dashboard_v2_goal_finish('aov', array('amount' => 0, 'orders' => 0)));
+	pg_assert_same(124, pg_dashboard_v2_goal_finish('revenue', 12350.0), 'minor units rounded to whole');
+	pg_assert_same(9, pg_dashboard_v2_goal_finish('orders', 9));
+}
+
+// The names under a goal's bars.
+function test_dashboard_v2_goal_span_name()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+
+	$words = array('day' => 'j M', 'months' => array('Oct' => 'Eki', 'Dec' => 'Ara'), 'quarter' => '{var:2} {var:1}. çeyrek');
+	$start = mktime(0, 0, 0, 10, 12, 2026);
+	pg_assert_same('12 Eki', pg_dashboard_v2_goal_span_name('week', $start, $words));
+	pg_assert_same('12 Eki', pg_dashboard_v2_goal_span_name('day', $start, $words));
+	pg_assert_same('Eki 2026', pg_dashboard_v2_goal_span_name('month', mktime(0, 0, 0, 10, 1, 2026), $words));
+	pg_assert_same('2026 4. çeyrek', pg_dashboard_v2_goal_span_name('quarter', mktime(0, 0, 0, 10, 1, 2026), $words));
+	pg_assert_same('2026', pg_dashboard_v2_goal_span_name('year', mktime(0, 0, 0, 1, 1, 2026), $words));
+}

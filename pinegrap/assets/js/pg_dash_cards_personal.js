@@ -116,15 +116,20 @@
         }
     }
 
-    function goalForm(body, data, entry, list) {
+    // The goal form: a new goal at the end of the list, or with edit
+    // ({index, goal: the card's goal, done, cancel}) that goal changed in
+    // its place.
+    function goalForm(body, data, entry, list, edit) {
         var el = pgDash.el;
         var L = data.labels;
         var form = el("form", "pg-dash-goal-form");
         var note = status();
+        // The card's form and a drawer's can stand at once.
+        var pre = edit ? "pg_dash_goal_edit_" : "pg_dash_goal_";
 
         function field(name, label, control) {
             var row = el("div", "pg-dash-goal-field");
-            var id = "pg_dash_goal_" + name;
+            var id = pre + name;
             var text = el("label", "form-label", label);
             text.setAttribute("for", id);
             control.id = id;
@@ -148,7 +153,7 @@
         function segment(choices, picked) {
             var row = el("div", "pg-dash-goal-field pg-dash-goal-span");
             var text = el("span", "form-label", L.span);
-            text.id = "pg_dash_goal_span_label";
+            text.id = pre + "span_label";
             var group = el("div", "pg-seg pg-seg-wrap pg-dash-goal-spans");
             group.setAttribute("role", "group");
             group.setAttribute("aria-labelledby", text.id);
@@ -177,10 +182,10 @@
         function narrowField() {
             var row = el("div", "pg-dash-goal-field pg-dash-goal-only");
             var text = el("label", "form-label", L.only);
-            text.setAttribute("for", "pg_dash_goal_only");
+            text.setAttribute("for", pre + "only");
             var input = el("input", "form-control form-control-sm");
             input.type = "search";
-            input.id = "pg_dash_goal_only";
+            input.id = pre + "only";
             input.autocomplete = "off";
             var found = el("ul", "pg-dash-pin-found");
             var chosen = el("div", "pg-dash-goal-only-chosen");
@@ -281,6 +286,7 @@
             row.appendChild(said);
             form.appendChild(row);
             redraw();
+            value.set = pick;
             return value;
         }
 
@@ -297,7 +303,18 @@
         target.max = "1000000000";
         target.step = "1";
         target.required = true;
-        var span = segment(data.spans || {}, "month");
+        var stored = edit ? (list[edit.index] || {}) : null;
+        var span = segment(data.spans || {}, stored ? stored.span : "month");
+
+        if (stored) {
+            name.value = stored.name || "";
+            metric.value = stored.metric;
+            metric.dispatchEvent(new Event("change"));
+            target.value = String(stored.target || "");
+            if (stored.only && edit.goal.only_name) {
+                only.set(stored.only, edit.goal.only_name);
+            }
+        }
 
         var actions = el("div", "pg-dash-goal-actions");
         var keep = el("button", "pg-button pg-button-fill pg-button-sm", L.save);
@@ -309,6 +326,10 @@
         form.appendChild(note);
 
         stop.addEventListener("click", function () {
+            if (edit) {
+                edit.cancel();
+                return;
+            }
             pgDash.reload(entry);
         });
 
@@ -335,8 +356,21 @@
                 goal.only = only.id;
             }
             var goals = list.concat([goal]);
+            if (stored) {
+                // The bell's mark stays while the goal counts the same
+                // thing to the same target; a changed goal may be told again.
+                if (stored.told && (stored.metric === goal.metric) && (stored.target === goal.target) && (stored.span === goal.span) && ((stored.only || 0) === (goal.only || 0))) {
+                    goal.told = stored.told;
+                }
+                goals = list.slice();
+                goals[edit.index] = goal;
+            }
             keep.disabled = true;
             save("goals", goals, function () {
+                if (edit) {
+                    edit.done();
+                    return;
+                }
                 pgDash.reload(entry);
             }, function (message) {
                 keep.disabled = false;
@@ -472,7 +506,13 @@
         var L = data.labels;
         var item = el("li", className);
         item.setAttribute("data-goal", String(goal.index));
-        item.appendChild(ring(goal.ring, goal.label, goal.pct, goal.tone));
+        // The ring opens the goal's drawer.
+        var open = button("pg-dash-goal-open", "", fill(L.open, goal.name) + " · " + goal.label);
+        open.appendChild(ring(goal.ring, goal.label, goal.pct, goal.tone));
+        open.addEventListener("click", function () {
+            goalDrawer(Object.assign({}, goal, {index: parseInt(item.getAttribute("data-goal"), 10)}), data, state, open);
+        });
+        item.appendChild(open);
 
         var main = el("div", "pg-dash-goal-main");
         main.appendChild(el("span", "pg-dash-goal-name", goal.name));
@@ -526,6 +566,7 @@
                 return (data.stored || [])[goal.index];
             }).filter(Boolean),
             hintId: "pg_dash_goals_hint_" + entry.id,
+            entry: entry,
             busy: false,
             queue: []
         };
@@ -685,20 +726,17 @@
         root.setAttribute("aria-labelledby", "pg_dash_goals_all_title");
 
         var header = el("div", "drawer-header");
-        var title = el("h5", "drawer-title mb-0 flex-grow-1", L.title);
+        var title = el("h2", "drawer-title pg-title-section", L.title);
         title.id = "pg_dash_goals_all_title";
         header.appendChild(title);
-        var close = el("button", "btn-close ms-auto");
-        close.type = "button";
-        close.setAttribute("data-bs-dismiss", "drawer");
-        close.setAttribute("aria-label", L.close);
-        header.appendChild(close);
+        header.appendChild(closeButton(L.close));
         root.appendChild(header);
 
         var body = el("div", "drawer-body flex-grow-1 overflow-auto");
         var list = el("ul", "pg-dash-goals-all");
         var drawerState = {
             hintId: state.hintId + "_all",
+            entry: entry,
             write: state.write,
             removed: function (item, index) {
                 item.remove();
@@ -738,6 +776,195 @@
             pgDash.reload(entry);
         });
 
+        document.body.appendChild(root);
+        pgUI.drawer.show(root);
+    }
+
+    // A drawer's close button, as every panel drawer's.
+    function closeButton(label) {
+        var close = button("pg-icon-button ms-auto", "", label);
+        close.title = label;
+        close.setAttribute("data-bs-dismiss", "drawer");
+        close.appendChild(icon("bi-x-lg"));
+        return close;
+    }
+
+    // One goal in the dashboard's drawer, opened by its ring: the ring
+    // large, the figures as value rows, the last six spans as bars with the
+    // target as a rule (read on opening), Edit and Delete at the foot. Over
+    // the list's drawer when opened from it; the card is drawn again when
+    // a change was saved.
+    function goalDrawer(goal, data, state, opener) {
+        var el = pgDash.el;
+        var L = data.labels;
+        var entry = state.entry;
+        var changed = false;
+        var old = document.getElementById("pg_dash_goal_one");
+        if (old) {
+            old.remove();
+        }
+
+        var phone = window.matchMedia("(max-width: 575.98px)").matches;
+        var root = el("dialog", "drawer pg-dash-goals-drawer pg-dash-goal-drawer " + (phone ? "drawer-bottom" : "drawer-end"));
+        root.id = "pg_dash_goal_one";
+        root.style.setProperty("--pg-drawer-width", "420px");
+        root.style.setProperty("--pg-drawer-height", "88vh");
+        root.setAttribute("aria-labelledby", "pg_dash_goal_one_title");
+
+        var header = el("div", "drawer-header");
+        var title = el("h2", "drawer-title pg-title-section", goal.name);
+        title.id = "pg_dash_goal_one_title";
+        header.appendChild(title);
+        header.appendChild(closeButton(L.close));
+        root.appendChild(header);
+
+        var body = el("div", "drawer-body pg-dash-goal-drawer-body");
+        root.appendChild(body);
+
+        function shut() {
+            pgUI.drawer.hide(root);
+        }
+
+        function view() {
+            body.textContent = "";
+            var top = el("div", "pg-dash-goal-drawer-top");
+            top.appendChild(ring(goal.ring, goal.label, goal.pct, goal.tone));
+            var tone = el("span", "pg-dash-item-note", goal.note);
+            tone.setAttribute("data-tone", goal.tone);
+            top.appendChild(tone);
+            if (goal.only) {
+                top.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.only));
+            }
+            body.appendChild(top);
+
+            var rows = el("dl", "pg-dash-goal-values");
+            [[L.reached, goal.value], [L.aim, goal.target], [L.togo, goal.left], [L.days, goal.days]].forEach(function (pair) {
+                var row = el("div", "pg-dash-goal-value");
+                row.appendChild(el("dt", "", pair[0]));
+                row.appendChild(el("dd", "", pair[1]));
+                rows.appendChild(row);
+            });
+            body.appendChild(rows);
+
+            body.appendChild(el("h3", "pg-dash-rows-title", L.history));
+            var chart = el("figure", "pg-dash-chart pg-dash-goal-history");
+            var said = status();
+            said.textContent = L.loading;
+            chart.appendChild(said);
+            body.appendChild(chart);
+
+            $.ajax({
+                contentType: "application/json",
+                url: "api.php",
+                data: JSON.stringify({action: "dashboard_goal_history", index: goal.index}),
+                type: "POST",
+                dataType: "json"
+            }).done(function (answer) {
+                if (!answer || answer.status !== "success") {
+                    said.textContent = (answer && answer.message) || L.failed;
+                    return;
+                }
+                said.textContent = "";
+                var values = answer.bars.map(function (bar) {
+                    return bar.value;
+                });
+                var tips = answer.bars.map(function (bar) {
+                    return bar.name + ": " + bar.text;
+                });
+                var label = answer.bars.map(function (bar) {
+                    return bar.name + " " + bar.text;
+                }).join(", ") + " · " + answer.line;
+                var bars = pgDash.bars(values, label, tips, answer.target);
+                answer.bars.forEach(function (bar, i) {
+                    var rect = bars.querySelectorAll("rect")[i];
+                    if (rect && bar.value >= answer.target) {
+                        rect.setAttribute("class", "is-reached");
+                    }
+                });
+                if (bars.querySelectorAll("rect").length) {
+                    bars.querySelectorAll("rect")[answer.bars.length - 1].classList.add("is-now");
+                }
+                chart.insertBefore(bars, said);
+                var names = el("ol", "pg-dash-goal-history-names");
+                names.setAttribute("aria-hidden", "true");
+                answer.bars.forEach(function (bar) {
+                    names.appendChild(el("li", "", bar.name));
+                });
+                chart.insertBefore(names, said);
+                chart.insertBefore(el("figcaption", "pg-dash-goal-history-line", answer.line), said);
+            }).fail(function () {
+                said.textContent = L.failed;
+            });
+
+            foot();
+        }
+
+        // Edit and Delete, when the dashboard is not locked.
+        function foot() {
+            var old = root.querySelector(".drawer-footer");
+            if (old) {
+                old.remove();
+            }
+            if (data.locked) {
+                return;
+            }
+            var bar = el("div", "drawer-footer");
+            var note = status("me-auto");
+            var remove = button("pg-button pg-button-danger", L["delete"]);
+            var change = button("pg-button pg-button-fill", L.edit);
+            bar.appendChild(note);
+            bar.appendChild(remove);
+            bar.appendChild(change);
+            root.appendChild(bar);
+
+            remove.addEventListener("click", function () {
+                remove.disabled = true;
+                state.write(state.stored.filter(function (_goal, i) {
+                    return i !== goal.index;
+                }), function () {
+                    changed = true;
+                    shut();
+                }, function () {
+                    remove.disabled = false;
+                    note.textContent = L.failed;
+                });
+            });
+
+            change.addEventListener("click", function () {
+                body.textContent = "";
+                bar.remove();
+                title.textContent = L.goal;
+                goalForm(body, data, entry, state.stored, {
+                    index: goal.index,
+                    goal: goal,
+                    done: function () {
+                        changed = true;
+                        shut();
+                    },
+                    cancel: function () {
+                        title.textContent = goal.name;
+                        view();
+                    }
+                });
+            });
+        }
+
+        pgUI.drawer.on(root, "hidden", function () {
+            root.remove();
+            if (changed) {
+                // The list's drawer under it holds the old goals.
+                var all = document.getElementById("pg_dash_goals_all");
+                if (all) {
+                    pgUI.drawer.hide(all);
+                } else {
+                    pgDash.reload(entry);
+                }
+            } else if (opener && opener.isConnected) {
+                opener.focus();
+            }
+        });
+
+        view();
         document.body.appendChild(root);
         pgUI.drawer.show(root);
     }

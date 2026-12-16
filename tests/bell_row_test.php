@@ -80,6 +80,7 @@ function test_bell_row_module_of_every_known_action()
 		'profile_flows'    => 'system',
 		'privacy_request'  => 'system',
 		'launch_answer'    => 'system',
+		'goal_reached'     => 'system',
 		'webhook_scope'    => 'system',
 		'tax_rate_change'  => 'system',
 		'zone_whole_country' => 'system',

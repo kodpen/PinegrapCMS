@@ -27,6 +27,9 @@
  *   dashboard_personal_save      the caller's goals or pins on the
  *                                new dashboard (includes/dashboard/v2/
  *                                personal.php)
+ *   dashboard_goal_history       one of the caller's goals over its last
+ *                                six spans (includes/dashboard/v2/cards/
+ *                                goals.php)
  *   launch_journey_save          the set-up card's purpose, a step not for
  *                                this site, Hide set-up, or Go live
  *                                (administrators)
@@ -555,6 +558,26 @@ function pg_panel_dashboard_personal_save($request, $action)
     }
 
     respond(array('status' => 'success', 'value' => $saved['value']));
+}
+
+function pg_panel_dashboard_goal_history($request, $action)
+{
+    // Every panel role reads its own goals; the session is checked here and
+    // the goal is found in the caller's own stored layout.
+    global $user;
+
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+
+    $user = validate_user();
+    session_write_close();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/run.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+
+    respond(pg_dashboard_v2_goal_history_answer($user, $request['index'] ?? null));
 }
 
 function pg_panel_launch_journey_save($request, $action)
