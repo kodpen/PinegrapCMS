@@ -14,7 +14,7 @@ description: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11
 
 ## When does a sender get the text?
 - `ws_mail_ingest()` calls `ws_mail_away_reply()` for a mail in an ongoing conversation (the box's own automatic answer stays for a new one), after the loop gate, the block list and the hourly hold let it in.
-- Due (`ws_mail_away_reply_due()`): the holder (`assignee_id`) is away today in their time zone (`user.timezone`, else the site's; `ws_mail_away_today()`), the mail's `auth` is not `fail`, and this sender has not had the same text from this box since the first day began (an out item, `user_id` 0, same `to_list` and `body_text`). A changed text can go once more.
+- Due (`ws_mail_away_reply_due()`): the holder (`assignee_id`) is away today in their time zone (`user.timezone` through `pg_timezone_canonical()`, so an old name such as US/Eastern is its zone, not UTC (#15696); else the site's; `ws_mail_away_today()`), the mail's `auth` is not `fail`, and this sender has not had the same text from this box since the first day began (an out item, `user_id` 0, same `to_list` and `body_text`). A changed text can go once more.
 - Sent to the mail's sender by `ws_mail_auto_reply_send()` (mail_status.php, shared with the box's automatic answer): the box's route, queued, `Auto-Submitted`, kept as an "Automatic answer" item under the card. Not a first answer; the status stays open. A demonstration site sends nothing.
 
 ## Who holds a conversation given to an away person?

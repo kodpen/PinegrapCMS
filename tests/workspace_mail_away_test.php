@@ -79,6 +79,17 @@ function test_workspace_mail_away_today_in_the_persons_zone()
 	pg_assert_same(gmmktime(21, 0, 0, 11, 19, 2026), ws_mail_away_day_start('2026-11-20', 'Europe/Istanbul'), 'the first day starts at their midnight');
 }
 
+function test_workspace_mail_away_today_in_an_old_zone_name()
+{
+	// A zone kept under its old name (the pick list once stored US/Eastern
+	// and Europe/Kiev) is still the person's zone, not UTC.
+	$now = gmmktime(2, 30, 0, 11, 20, 2026);
+	pg_assert_same('2026-11-19', ws_mail_away_today('US/Eastern', $now), 'US/Eastern is New York');
+	pg_assert_same(gmmktime(5, 0, 0, 11, 20, 2026), ws_mail_away_day_start('2026-11-20', 'US/Eastern'), 'the first day starts at their midnight');
+	pg_assert_same(gmmktime(22, 0, 0, 11, 19, 2026), ws_mail_away_day_start('2026-11-20', 'Europe/Kiev'), 'Europe/Kiev is Kyiv');
+	pg_assert_same('2026-11-20', ws_mail_away_today('Etc/Greenwich', $now), 'a name PHP knows outside its list');
+}
+
 function test_workspace_mail_away_reply_due()
 {
 	$away = array('start' => '2026-11-20', 'end' => '2026-11-22', 'text' => 'Away.', 'stand_in' => 0, 'plan_id' => 0);
