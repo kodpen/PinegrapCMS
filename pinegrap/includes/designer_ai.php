@@ -60,6 +60,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_details.php');
 // Several finds and replacements in one call, and a ready part placed.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
+// "Bind this list to …": a list of the page bound to a collection.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_bind.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_recipe.php');
 // The server's check of the page a proposal leaves.
@@ -2270,7 +2272,7 @@ function pg_design_ai_css_set($tree, $css)
  */
 function pg_design_ai_op_names()
 {
-    return array('update', 'set_props', 'replace', 'replace_text', 'replace_text_many', 'insert', 'remove', 'move', 'page', 'css', 'page_details', 'design_details', 'place_component');
+    return array('update', 'set_props', 'replace', 'replace_text', 'replace_text_many', 'insert', 'remove', 'move', 'page', 'css', 'page_details', 'design_details', 'place_component', 'bind_list');
 }
 
 /**
@@ -2285,12 +2287,13 @@ function pg_design_ai_op_names()
  *               (what each operation did, in words), dropped, removed
  *               (islands the operations took away), hits (what each pair
  *               of a replace_text_many changed), placed (what
- *               place_component places), place (what the Studio builds)
+ *               place_component places), place (what the Studio builds),
+ *               bound (the lists bind_list binds)
  */
 function pg_design_ai_apply_ops($tree, $ops)
 {
     $out = array('ok' => false, 'tree' => $tree, 'error' => '', 'code' => '', 'op' => -1, 'lines' => array(), 'dropped' => array(), 'removed' => array(),
-        'hits' => array(), 'placed' => array(), 'place' => array());
+        'hits' => array(), 'placed' => array(), 'place' => array(), 'bound' => array());
 
     if (!is_array($ops) || empty($ops)) {
         $out['error'] = 'ops is empty: give at least one operation.';
@@ -2343,6 +2346,9 @@ function pg_design_ai_apply_ops($tree, $ops)
             if (isset($step['place'])) {
                 $out['place'][] = $step['place'];
             }
+        } elseif ($name === 'bind_list') {
+            $out['bound'][] = $step['bound'];
+            $out['place'][] = $step['place'];
         }
 
         foreach ($step['dropped'] as $reason) {
@@ -2630,6 +2636,9 @@ function _pg_dai_op($tree, $op)
 
         case 'place_component':
             return pg_design_ai_place($tree, $index, $op);
+
+        case 'bind_list':
+            return pg_design_ai_bind_list($tree, $index, $op);
 
         // The page's or the design's details leave the tree as it is: they
         // are written by the screens' own saves when the proposal is
@@ -4296,6 +4305,12 @@ function pg_design_ai_proposal_create($args)
         return $fail('place_component belongs to a page, not to a shared component.', -1, 'design_op_invalid');
     }
 
+    // A list bound becomes a widget of the page; a shared component's own
+    // lists stay as they are drawn.
+    if (($component_id > 0) && pg_design_ai_binds_any($ops)) {
+        return $fail('bind_list belongs to a page, not to a shared component.', -1, 'design_op_invalid');
+    }
+
     $base = pg_design_ai_base_tree($request, $page);
 
     if (!$base) {
@@ -4324,6 +4339,7 @@ function pg_design_ai_proposal_create($args)
     $summary = mb_substr($summary, 0, 1000);
     $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
         'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed'],
+        'bound' => $result['bound'],
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
         'check' => pg_design_ai_check($base, $result['tree']));
@@ -4419,8 +4435,11 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'fixes'       => pg_design_ai_fix_present($steps['fixes'] ?? null),
         // A component placed and the words a replace_text_many finds: one
         // line each, the hits counted before Apply.
-        'places'      => pg_design_ai_place_present($steps['placed'] ?? array(), $steps['hits'] ?? array()),
-        // A palette block or a My library entry is built by the Studio.
+        // A list bound to a collection: the collection with each element's
+        // field, the filters, the order and the cap.
+        'places'      => array_merge(pg_design_ai_place_present($steps['placed'] ?? array(), $steps['hits'] ?? array()), pg_design_ai_bind_present($steps['bound'] ?? array())),
+        // A palette block, a My library entry and a bound list are built by
+        // the Studio.
         'studio_only' => pg_design_ai_place_in_studio(is_array($ops) ? $ops : array()),
         // The server's check of the page as the change leaves it; null on a
         // proposal made before it was kept.
@@ -4625,6 +4644,11 @@ function pg_design_ai_apply_plan($user, $row, $target)
         // save.
         if (pg_design_ai_details_kinds($ops)['design']) {
             return $fail(lang('This change has design details: open the page in the Page Design Studio and apply it there.'), 'refused');
+        }
+
+        // A bound list becomes a widget the Studio makes.
+        if (pg_design_ai_binds_any($ops)) {
+            return $fail(lang('This change binds a list to a collection: open the page in the Page Design Studio and apply it there.'), 'refused');
         }
 
         // A palette block and a My library entry are built by the Studio.
@@ -5828,7 +5852,7 @@ define('PG_DESIGN_AI_READ_MAX', 24000);
 function pg_design_ai_tool_names()
 {
     return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
-        'replace_text_many', 'find_components', 'place_component', 'read_recipe');
+        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'read_recipe');
 }
 
 /**
@@ -5961,6 +5985,23 @@ function pg_design_ai_tools($row = null)
             'variant'   => array('type' => 'string', 'description' => 'A shared component\'s variant.'),
             'fields'    => array('type' => 'object', 'description' => 'A shared component\'s open fields: label => value.'),
         ), array('page_id', 'node', 'where')),
+        $tool('find_collections', 'Find the site\'s collections a list can be bound to, with their ids, fields and records.', array(
+            'words' => array('type' => 'string', 'description' => 'Words of the name, such as "blog"; empty lists them all.'),
+        ), array()),
+        $tool('bind_list', 'Bind a list on the page to a collection: its first item is repeated for every record, its elements show the fields named. The person applies it in the Studio, where the list becomes a list widget.', array(
+            'page_id'     => $page,
+            'node'        => array('type' => 'string', 'description' => 'The element holding the list\'s items (its data-pg id).'),
+            'collection'  => array('type' => 'string', 'description' => 'The collection\'s id or name (find_collections).'),
+            'fields'      => array('type' => 'object', 'description' => 'An element of the item => the field it shows; a picture shows it as its src, a link as its text, or {"field":"form_item_view","as":"href"} to open the record.'),
+            'item'        => array('type' => 'string', 'description' => 'The item repeated, a child of node; empty for the first.'),
+            'filters'     => array('type' => 'array', 'description' => 'Which records: what the request says, such as only the news category.', 'items' => array('type' => 'object', 'properties' => (object) array(
+                'field' => array('type' => 'string'), 'operator' => array('type' => 'string', 'enum' => pg_design_ai_bind_operators()), 'value' => array('type' => 'string'),
+            ), 'required' => array('field', 'value'))),
+            'order'       => array('type' => 'object', 'description' => 'The order, such as newest first (submitted_date_and_time, desc).', 'properties' => (object) array(
+                'field' => array('type' => 'string'), 'direction' => array('type' => 'string', 'enum' => array('asc', 'desc')),
+            )),
+            'max_results' => array('type' => 'integer', 'description' => 'At most this many records.'),
+        ), array('page_id', 'node', 'collection', 'fields')),
         pg_design_ai_recipe_tool(),
     );
 
@@ -6033,6 +6074,7 @@ function pg_design_ai_ops_guide()
         'page_details' => '{"op":"page_details","title":"…"}; description, address, keywords, meta_tags, search, sitemap, noindex, nofollow.',
         'design_details' => '{"op":"design_details","name":"…"}, meta_tags.',
         'place_component' => '{"op":"place_component","block":"…","after":"ID"} (or component, library; variant, fields).',
+        'bind_list' => '{"op":"bind_list","node":"ID","collection":"Blog posts","fields":{"ID":"title"},"filters":[{"field":"category","operator":"is equal to","value":"news"}],"order":{"field":"submitted_date_and_time","direction":"desc"},"max_results":6}: the list\'s first item ("item") repeated for each record (forms.list names the collections and fields); the Studio applies it.',
         'html'      => 'In html: keep data-pg="ID" on each element you keep, none on new ones, each <pg-keep data-pg="ID"></pg-keep> (one left out is removed). No <script>, event handlers, <iframe>, <form>, <style> (use css).',
     );
 }
@@ -6472,6 +6514,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         return pg_design_ai_find_components($args);
     }
 
+    if ($name === 'find_collections') {
+        return pg_design_ai_find_collections(is_array($args) ? $args : array());
+    }
+
     // A recipe of the guide, not of a page.
     if ($name === 'read_recipe') {
         return pg_design_ai_recipe_read(is_array($args) ? $args : array());
@@ -6498,7 +6544,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'There is no shared component ' . $component_id . '; list_pages names them (system widgets are not offered).');
         }
 
-        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component', 'draw_picture'), true)) {
+        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component', 'bind_list', 'draw_picture'), true)) {
             return array('error' => $name . ' changes a whole page; a shared component takes page_set, page_replace, page_insert and page_remove. Nothing was changed.', 'nothing_changed' => true);
         }
     } else {
@@ -7968,6 +8014,17 @@ function pg_design_ai_tool_op($name, $args)
             }
 
             return $op;
+
+        case 'bind_list':
+            $op = array('op' => 'bind_list', 'node' => $node);
+
+            foreach (array('collection', 'item', 'fields', 'filters', 'order', 'max_results') as $key) {
+                if (isset($args[$key]) && ($args[$key] !== '') && ($args[$key] !== array())) {
+                    $op[$key] = $args[$key];
+                }
+            }
+
+            return $op;
     }
 
     return array('error' => 'There is no tool named ' . $name . '.');
@@ -8154,6 +8211,11 @@ function pg_design_ai_editor_config($user)
             'start_page_details_site' => lang('Write the details of each page of this design: a title and a description for search results, and what a shared link shows.'),
             'start_design_details'      => lang('Design details'),
             'start_design_details_text' => lang('Write this design\'s details: its name and the meta tags every page of it shares.'),
+            // "Bind this list to …": the person ends the sentence with the
+            // collection and what to show of it.
+            'start_bind_list'         => lang('Bind a list to a collection'),
+            'start_bind_list_text'    => lang('Bind this list to'),
+            'start_bind_list_page'    => lang('Bind the list on this page to'),
             'start_picture'           => lang('Make a picture'),
             'start_picture_selection' => lang('Make a picture for this element in the Artifact Canvas: use the attached picture and write the headline over it.'),
             'start_picture_page'      => lang('Make a picture for the main picture of this page in the Artifact Canvas: use the attached picture and write the headline over it.'),

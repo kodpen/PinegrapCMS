@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_designer_bind.php');
+
 /**
  * The recipes, in the order they are listed: name => title, when (one
  * sentence: when to read it), builder (the function giving its sections).
@@ -62,6 +64,12 @@ function pg_agent_guide_designer_subtopics() {
 			'title'   => 'Pictures that fit',
 			'when'    => 'Before placing, sizing or drawing a picture.',
 			'builder' => 'pg_agent_guide_recipe_pictures'
+		),
+		// An operation's own sub-topic (agent_guide_designer_bind.php).
+		'bind-list' => array(
+			'title'   => 'A list bound to a collection',
+			'when'    => 'Before showing a collection\'s records in a list drawn on a page.',
+			'builder' => 'pg_agent_guide_recipe_bind_list'
 		)
 	);
 

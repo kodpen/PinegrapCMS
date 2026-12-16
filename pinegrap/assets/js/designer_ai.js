@@ -446,7 +446,9 @@
         { key: 'found', icon: 'bi-bug', label: 'start_found', found: true, text: { selection: 'start_found_page', page: 'start_found_page', site: 'start_found_site' } },
         { key: 'page_details', icon: 'bi-card-text', label: 'start_page_details', text: { selection: 'start_page_details_page', page: 'start_page_details_page', site: 'start_page_details_site' } },
         { key: 'design_details', icon: 'bi-gear', label: 'start_design_details', full: true, text: { selection: 'start_design_details_text', page: 'start_design_details_text', site: 'start_design_details_text' } },
-        { key: 'picture', icon: 'bi-image', label: 'start_picture', text: { selection: 'start_picture_selection', page: 'start_picture_page', site: 'start_picture_page' } }
+        { key: 'picture', icon: 'bi-image', label: 'start_picture', text: { selection: 'start_picture_selection', page: 'start_picture_page', site: 'start_picture_page' } },
+        // "Bind this list to …": the sentence is the person's to end.
+        { key: 'bind_list', icon: 'bi-database', label: 'start_bind_list', text: { selection: 'start_bind_list_text', page: 'start_bind_list_page', site: 'start_bind_list_page' } }
     ];
 
     // The rows this person is offered.

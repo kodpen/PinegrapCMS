@@ -128,6 +128,12 @@ function pg_agent_guide_designer_sections() {
 
 	unset($ops['html']);
 
+	// An operation with a sub-topic of its own is described there; the
+	// recipes line names the sub-topics.
+	foreach (array_keys(pg_agent_guide_designer_tool_subtopics()) as $own) {
+		unset($ops[$own]);
+	}
+
 	$widgets = array();
 
 	foreach (pg_agent_guide_designer_widgets() as $job => $list) {

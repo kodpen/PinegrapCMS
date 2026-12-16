@@ -499,7 +499,7 @@ function pg_design_ai_fix_steps($fix, $ops)
  */
 function pg_design_ai_fix_tools($tools)
 {
-    $named = array('page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_details', 'replace_text_many', 'place_component');
+    $named = array('page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_details', 'replace_text_many', 'place_component', 'bind_list');
 
     foreach ($tools as &$item) {
         if (in_array($item['function']['name'] ?? '', $named, true)) {
