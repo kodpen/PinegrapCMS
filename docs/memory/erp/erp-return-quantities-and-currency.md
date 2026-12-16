@@ -8,6 +8,7 @@ description: An ERP return's currency, rate and date, and how returned quantitie
 - Dated the day it is written (or the date given); the period lock judges that date (erp-period-lock). Never before the invoice it gives back: `erp_return_date_refusal()` in `erp_invoice_return()` and `POST /erp/invoices/{id}/return` (422 on `issue_date`); before, a return dated before the sale took its VAT back in an earlier period.
 
 ## How are returned quantities tracked?
+- `erp_return_build()` judges each quantity at the four places it is stored with (`erp_quantity_round()`) before anything else, for the return screen, the API and the order card's refund alike. Before, `0,00001` passed as above zero and was stored as 0: a numbered return that gave nothing back; now it is "Choose at least one line to return." `1,99995` of 2 is 2 and empties the line (bug hunt, 2026-12-16).
 - `erp_invoice_items.returned_qty` accumulates on the parent invoice and is decremented when a return is cancelled; this stops the same goods being returned twice by two documents.
 - A return line carries its parent line as `parent_line_id` (4.50); cancel and the `returned_tax` mapping go through this id, never by product, because two lines of the same product (different price/discount) cannot be told apart by product.
 - Lines written before 4.50 (`parent_line_id = 0`) keep a product-match fallback; the migration backfills unique matches.
