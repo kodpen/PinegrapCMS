@@ -107,6 +107,7 @@ function form_reply_test_classes()
 		'get_sitemap_info.php'                           => 'site',
 		'includes/api/resources/comments.php'            => 'leaves_out',
 		'includes/dashboard/brief.php'                   => 'waiting',
+		'includes/dashboard/v2/cards/goals.php'          => 'leaves_out',
 		'includes/dashboard/v2/cards/pipeline.php'       => 'leaves_out',
 		'includes/dashboard/v2/cards/queue.php'          => 'waiting',
 		'includes/dashboard/v2/figures.php'              => 'leaves_out',

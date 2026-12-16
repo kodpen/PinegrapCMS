@@ -4933,6 +4933,29 @@
     display: block;
   }
 
+  /* "Only for" spans the form: its search, the results under it, or the
+     record picked with "Count everything" beside it. */
+  .pg-dash-goal-only {
+    grid-column: 1 / -1;
+  }
+
+  .pg-dash-goal-only .form-label {
+    display: block;
+  }
+
+  .pg-dash-goal-only-chosen {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+  }
+
+  .pg-dash-goal-only-chosen .pg-dash-item-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .pg-dash-goal-actions {
     display: flex;
     flex-wrap: wrap;

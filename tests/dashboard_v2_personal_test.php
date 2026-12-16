@@ -57,6 +57,89 @@ function test_dashboard_v2_goals_clean()
 	pg_assert_same(60, mb_strlen(pg_dashboard_v2_goals_clean(array(array('name' => str_repeat('ğ', 90), 'metric' => 'forms', 'target' => 1)), $metrics)[0]['name']));
 }
 
+// "Only for": kept as a whole id on a metric that narrows, left out on
+// one that does not, and a goal whose record is not known dropped.
+function test_dashboard_v2_goals_clean_only()
+{
+	$metrics = array('forms', 'orders', 'visits', 'members');
+	$asked = array();
+	$known = function ($kind, $id) use (&$asked) {
+		$asked[] = $kind . ':' . $id;
+		return $id !== 404;
+	};
+	$goals = pg_dashboard_v2_goals_clean(array(
+		array('name' => 'Contact form', 'metric' => 'forms', 'target' => 10, 'only' => '7'),
+		array('name' => 'Shoes', 'metric' => 'orders', 'target' => 5, 'only' => 3),
+		array('name' => 'Home', 'metric' => 'visits', 'target' => 500, 'only' => 404),
+		array('name' => 'Members', 'metric' => 'members', 'target' => 5, 'only' => 9),
+		array('name' => 'Odd', 'metric' => 'forms', 'target' => 5, 'only' => '1; DROP'),
+		array('name' => 'Minus', 'metric' => 'forms', 'target' => 5, 'only' => -2),
+	), $metrics, $known);
+
+	pg_assert_same(array('Contact form', 'Shoes', 'Members', 'Odd', 'Minus'), array_column($goals, 'name'), 'an unknown record drops its goal');
+	pg_assert_same(7, $goals[0]['only'], 'an id typed as text');
+	pg_assert_same(3, $goals[1]['only']);
+	pg_assert_same(false, isset($goals[2]['only']), 'a metric that does not narrow keeps no record');
+	pg_assert_same(false, isset($goals[3]['only']), 'not a whole id');
+	pg_assert_same(false, isset($goals[4]['only']));
+	pg_assert_same(array('form:7', 'product_group:3', 'page:404'), $asked, 'each record asked by its kind');
+
+	$read = pg_dashboard_v2_goals_clean(array(array('name' => 'Home', 'metric' => 'visits', 'target' => 1, 'only' => 404)), $metrics);
+	pg_assert_same(404, $read[0]['only'], 'read without a check, a stored record stays');
+}
+
+// The new metrics and what narrows to which record.
+function test_dashboard_v2_goal_metrics_and_narrowing()
+{
+	$metrics = pg_dashboard_v2_goal_metrics();
+	foreach (array('customers' => 'shop_summary', 'aov' => 'shop_summary', 'returns' => 'shop', 'members' => 'staff') as $key => $gate) {
+		pg_assert_same($gate, $metrics[$key]['gate'] ?? null, $key . ' behind its gate');
+	}
+	foreach (pg_dashboard_v2_goal_narrowing() as $metric => $kind) {
+		pg_assert_true(isset($metrics[$metric]), $metric . ' is a metric');
+		pg_assert_true(in_array($kind, array('form', 'product_group', 'page'), true), $kind . ' is a search type');
+	}
+}
+
+// The queries behind the new and narrowed metrics.
+function test_dashboard_v2_goal_sql()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+
+	$base = function ($expr) {
+		return 'BASE(' . $expr . ')';
+	};
+	$since = mktime(14, 30, 0, 10, 15, 2026);
+
+	$customers = pg_dashboard_v2_goal_sql('customers', $since, 0, $base);
+	pg_assert_true(strpos($customers, 'GROUP BY customer HAVING first >= ' . $since) !== false, 'a customer counts at their first order');
+	pg_assert_true(strpos($customers, "LOWER(TRIM(orders.billing_email_address))") !== false, 'keyed by the folded e-mail');
+
+	pg_assert_same('SELECT COUNT(*) FROM order_returns WHERE requested_at >= ' . $since, pg_dashboard_v2_goal_sql('returns', $since, 0, $base));
+	pg_assert_same('SELECT COUNT(*) FROM user WHERE user_role = 3 AND user_created >= ' . $since, pg_dashboard_v2_goal_sql('members', $since, 0, $base));
+
+	$aov = pg_dashboard_v2_goal_sql('aov', $since, 0, $base);
+	pg_assert_true(strpos($aov, 'SUM(BASE(orders.total))') !== false, 'totals in base');
+	pg_assert_true(strpos($aov, "status IN ('complete', 'exported')") !== false);
+	$aov_group = pg_dashboard_v2_goal_sql('aov', $since, 5, $base);
+	pg_assert_true(strpos($aov_group, 'SUM(BASE(order_items.price * order_items.quantity))') !== false, 'the group\'s lines');
+	pg_assert_true(strpos($aov_group, 'COUNT(DISTINCT orders.id)') !== false, 'over the orders holding one');
+	pg_assert_true(strpos($aov_group, 'product_group = 5') !== false);
+
+	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('revenue', $since, 0, $base), 'SUM(BASE(orders.total))') !== false);
+	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('revenue', $since, 5, $base), 'SUM(BASE(order_items.price * order_items.quantity))') !== false);
+	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('orders', $since, 5, $base), "status != 'incomplete'") !== false, 'orders count as the chip counts them');
+	pg_assert_same(null, pg_dashboard_v2_goal_sql('orders', $since, 0, $base), 'the chip counts the rest');
+	pg_assert_same(null, pg_dashboard_v2_goal_sql('subscribers', $since, 9, $base), 'a metric that does not narrow');
+	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('forms', $since, 7, $base), 'page_id = 7') !== false);
+
+	$views = pg_dashboard_v2_goal_sql('visits', $since, 12, $base);
+	pg_assert_true(strpos($views, "page_id = 12 AND (stat_date > '2026-10-15' OR (stat_date = '2026-10-15' AND stat_hour >= 14))") !== false, 'from the span\'s first hour');
+
+	pg_assert_same(125, pg_dashboard_v2_goal_average(37500, 3), 'whole units');
+	pg_assert_same(0, pg_dashboard_v2_goal_average(500, 0), 'no orders');
+}
+
 function test_dashboard_v2_pins_clean()
 {
 	$pins = pg_dashboard_v2_pins_clean(array(
