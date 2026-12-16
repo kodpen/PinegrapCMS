@@ -222,10 +222,75 @@ function test_assistant_panel_place_built_on_the_server()
 	// "+": the file goes as the Workspace sends one, with the place built
 	// the same way.
 	$attach = pg_test_function_source('pg_assistant_talk_attach');
-	pg_assert_contains("ws_handle_action('ws_attach', array(", $attach, 'the Workspace\'s upload');
-	pg_assert_contains("'place'        => 'panel',", $attach);
+	pg_assert_contains("ws_handle_action(\$way['action'], array(", $attach, 'the Workspace\'s upload or its copy of a file of the file manager');
+	pg_assert_contains("\$place = pg_assistant_panel_place(\$request['place'] ?? '');", $attach, 'the Workspace\'s talk names its own place for a file too');
+	pg_assert_contains("'place'        => \$place,", $attach);
 	pg_assert_false(strpos($attach, 'asked_place') !== false, 'no tag from the browser');
-	pg_assert_same(2, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',"), 'a line and a file');
+	pg_assert_same(3, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',"), 'a line, a file of this device and a file of the file manager');
+}
+
+function test_assistant_panel_attach_from_the_file_manager()
+{
+	// No id: the upload's form part, as before.
+	pg_assert_same(array('action' => 'ws_attach', 'file_id' => 0, 'error' => ''), pg_assistant_talk_attach_way(array()));
+	pg_assert_same('ws_attach', pg_assistant_talk_attach_way(array('file_id' => ''))['action'], 'an empty id is no id');
+
+	// An id the picker gave: the copy, by the paperclip's own path.
+	pg_assert_same(array('action' => 'ws_library_attach', 'file_id' => 42, 'error' => ''), pg_assistant_talk_attach_way(array('file_id' => '42')));
+	pg_assert_same(7, pg_assistant_talk_attach_way(array('file_id' => 7))['file_id'], 'a number as JSON sends it');
+
+	// Refused before anything is opened: an id that is no positive whole number.
+	foreach (array('-3', '4.5', '1e3', ' 9', '9 ', 'abc', '0x10', '99999999999', array(5), true, 2.0) as $asked) {
+		$way = pg_assistant_talk_attach_way(array('file_id' => $asked));
+		pg_assert_same('', $way['action'], 'refused: ' . var_export($asked, true));
+		pg_assert_same('Sorry, we could not find the file.', $way['error'], 'the file manager\'s own sentence: ' . var_export($asked, true));
+	}
+
+	// The refusal is answered before the talk is opened or made.
+	$attach = pg_test_function_source('pg_assistant_talk_attach');
+	pg_assert_true(strpos($attach, "\$way['error']") < strpos($attach, 'ws_talk_open('), 'refused before the talk is made');
+
+	// The copy goes through ws_library_send(): the picker's file checked
+	// again for this person, the same refusals and ceiling.
+	$library = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$case = substr($library, strpos($library, "case 'ws_library_attach':"), 1500);
+	pg_assert_contains("ws_library_send(\$viewer, \$channel, (int) (\$request['file_id'] ?? 0)", $case);
+	pg_assert_contains("'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',", $case, 'its line carries where it was sent from');
+
+	// "+" offers the file manager only where the picker's channel kind is
+	// open to the person (no Workspace here: closed).
+	pg_assert_false(pg_assistant_panel_library(array('id' => 7, 'role' => 3)), 'the Workspace off: the upload alone');
+	pg_assert_contains("pg_picker_kind_open('channel_file', \$user)", pg_test_function_source('pg_assistant_panel_library'));
+	pg_assert_contains("\$data['library'] = pg_assistant_panel_library(\$user);", pg_test_function_source('pg_assistant_talk_open'));
+
+	$words = pg_assistant_panel_words();
+	pg_assert_same('From this device', $words['from_device']);
+	pg_assert_same('From the file manager', $words['from_manager']);
+
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	pg_assert_contains('var library = !!data.library && !!(window.pgPicker && window.pgPicker.open);', $talk, 'where the screen printed the picker');
+	pg_assert_contains('window.pgPicker.open({kind: "channel_file", title: words.from_manager})', $talk);
+	pg_assert_contains('request.file_id = file.library;', $talk);
+	pg_assert_contains('((file && !file.library) ? sendFile(request, file) : send(request))', $talk, 'a copy goes by its id, not as a form part');
+}
+
+function test_assistant_panel_workspace_picker_and_ring()
+{
+	// The picker in the Workspace opens the other talk in place.
+	$workspace = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_contains("onPick: function (key) {\n                        self.showAssistant(key);", $workspace);
+
+	// The ring's hole is see-through: no ground laid over a pie.
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
+	$after = substr($css, strpos($css, '.pg-assistant-ring::after {'), 600);
+	pg_assert_contains('mask: radial-gradient(farthest-side, transparent', $after);
+	pg_assert_false(strpos($after, 'var(--pg-field-bg)') !== false, 'no hole painted over the fill');
+
+	// The picker's list shares the popover's floating surface, blur included.
+	pg_assert_contains(".pg-assistant-pop,\n.pg-assistant-commands,\n.pg-assistant-pick-list {", $css);
+	$backend = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$list = substr($backend, strpos($backend, '.pg-assistant-pick-list {'), 300);
+	pg_assert_false(strpos(substr($list, 0, strpos($list, '}')), 'surface-float') !== false, 'no second rule of the surface');
 }
 
 function test_assistant_panel_pick_and_assistants()

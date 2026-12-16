@@ -13913,7 +13913,15 @@
                 toggle.disabled = !channelId;
                 // No screen is behind the question here: no about line.
                 delete data.about;
-                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, { id: 'ws_assistant', place: 'workspace' });
+                // The writing box's picker opens the other assistant's talk
+                // in place, as its row in the sidebar does.
+                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, {
+                    id: 'ws_assistant',
+                    place: 'workspace',
+                    onPick: function (key) {
+                        self.showAssistant(key);
+                    }
+                });
 
                 if (self.assistantTalk) {
                     self.assistantTalk.focus();

@@ -105,22 +105,27 @@
 }
 .pg-assistant-ring {
   --p: 0;
+  position: relative;
   width: 20px;
   height: 20px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: conic-gradient(var(--pg-ring-tone, var(--pg-accent)) calc(var(--p) * 1%), var(--pg-quiet) 0);
-  position: relative;
+  background: transparent;
   cursor: pointer;
 }
-/* The ring's hole: the writing box's own ground over the middle. */
+/* A ring, not a pie: the track and the share are cut to a 4 px band, so
+   the hole is see-through and shows the writing box's own surface in both
+   themes; at 0% only the track is drawn. The mask reads only the alpha
+   of its colour. */
 .pg-assistant-ring::after {
   content: "";
   position: absolute;
-  inset: 4px;
+  inset: 0;
   border-radius: 50%;
-  background: var(--pg-field-bg);
+  background: conic-gradient(var(--pg-ring-tone, var(--pg-accent)) calc(var(--p) * 1%), var(--pg-quiet) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), var(--pg-accent) calc(100% - 3.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), var(--pg-accent) calc(100% - 3.5px));
 }
 .pg-assistant-ring.is-warning {
   --pg-ring-tone: var(--pg-warning);
@@ -132,14 +137,22 @@
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
 }
+/* The box's floating parts on the look's floating surface: its colour and
+   its blur together, so the words behind them do not show through. */
 .pg-assistant-pop,
-.pg-assistant-commands {
+.pg-assistant-commands,
+.pg-assistant-pick-list {
   z-index: 5;
-  padding: 10px 12px;
   border: 1px solid var(--pg-border-color);
   border-radius: var(--pg-radius-lg);
   background: var(--pg-surface-float);
   box-shadow: var(--pg-shadow-float);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.pg-assistant-pop,
+.pg-assistant-commands {
+  padding: 10px 12px;
 }
 .pg-assistant-foot {
   position: relative;
@@ -149,8 +162,6 @@
   right: 12px;
   bottom: calc(100% + 2px);
   width: min(18rem, calc(100% - 24px));
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
 }
 .pg-assistant-pop:focus {
   outline: 0;
