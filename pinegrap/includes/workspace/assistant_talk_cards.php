@@ -219,6 +219,10 @@ function ws_talk_work_label($tool)
         return lang('Read a report');
     }
 
+    if ($tool === 'ask_page_design') {
+        return lang('Asked for a page change');
+    }
+
     if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting'), true)) {
         return lang('Searched');
     }
@@ -458,11 +462,20 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
     $requests = array();
     $rows_of = array();
+    $designs = array();
 
-    foreach ((array) db_items("SELECT id, reply_message_id, channel_id, requested_by, status FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
+    foreach ((array) db_items("SELECT id, reply_message_id, channel_id, requested_by, status, page_id, note_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
         $requests[(int) $request['reply_message_id']] = (int) $request['id'];
         $rows_of[(int) $request['reply_message_id']] = $request;
+
+        // A page's request (the Studio's, or one a talk started): its
+        // proposals are cards under its answer (designer_ai_reach.php).
+        if (((int) $request['page_id'] > 0) && ((int) $request['note_id'] === 0)) {
+            $designs[] = (int) $request['id'];
+        }
     }
+
+    $design_cards = ($designs && function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_cards($designs) : array();
 
     // The job's leave card, "Go on" and the changes still asked under a
     // leave (assistant_talk_leave.php).
@@ -510,6 +523,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
             $card['asks'] = in_array((int) $card['id'], $asks, true) && ($card['status'] === 'pending') ? lang('This cannot be undone, so it is asked.') : '';
             $cards[] = $card;
         }
+
+        $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
 
         $lines[$index]['steps'] = ws_talk_work_rows($work[$id]);
         $lines[$index]['cards'] = $cards;

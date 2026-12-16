@@ -18,6 +18,5 @@ description: The bug hunt of the ERP quote screens (2026-12-11): five phone faul
 
 ## What was left?
 - The screen signature stores the drawing, then moves the quote to accepted and ignores the answer; a Cancel landing in between keeps a signature on a cancelled quote (the guest link has this under a lock, `erp-quote-link-accept-lock.md`).
-- The editor's totals preview prints "−0,00" for Discount with no discount (shared invoice form).
 
 Related: docs/memory/erp/erp-quotes.md, docs/memory/workflow/bug-hunt.md

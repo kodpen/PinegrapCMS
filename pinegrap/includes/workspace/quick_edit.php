@@ -265,6 +265,12 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $fields = array();
 
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
+        // A product's pictures, options and prices by market are lists the
+        // drawer has no input for: the product screen and a change set them.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices'), true)) {
+            continue;
+        }
+
         $meta = ws_quick_edit_field_meta($type, $name, $field);
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';

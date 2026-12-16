@@ -10,7 +10,7 @@ description: Per-element custom style: a User Styles rule keyed by a pgs- class,
 
 ## What does assets/js/pg_custom_style.js do?
 - `window.PgCustomStyle`, pure, carried by the designer page; it edits the text through PgUserStyles ([[user-styles-card-edits]]). `classOf`, `newClass(taken, rand)`, `find`, `body` (one declaration per line), `write(text, cls, value)`, `split(text, cls, next)`, `users(classLists, cls)`, `warnings(value)`.
-- `write` ends each declaration with `;` when the next line starts a new one (before a closing comment), keeps a list that goes on over lines, removes the rule for an empty value and refuses a brace outside strings and comments (`brace`), which would end the rule early.
+- `write` ends each declaration with `;` when the next line starts a new one (a name with digits or `_` too, `--space-2`: before, that line got none and both were dropped, #15753), before a closing comment; keeps a list that goes on over lines, removes the rule for an empty value and refuses a brace outside strings and comments (`brace`), which would end the rule early.
 - `warnings`: `important` (allowed, with a note that it beats Bootstrap classes and the theme), `brace`.
 
 ## Where is it edited?
@@ -28,4 +28,4 @@ description: Per-element custom style: a User Styles rule keyed by a pgs- class,
 - Defaults the owner may change: `pgs-` + six characters, a copy shares the rule, Export keeps the rules, `!important` allowed with a warning.
 
 ## How is it tested?
-- `tests/designer_custom_style_test.php` (Node with pg_user_styles.js; `test_designer_custom_style_at_rule_start` for the place), `_sdCustomStyleOff()` on stand-ins. The card and row are DOM work, not unit tested.
+- `tests/designer_custom_style_test.php` (Node with pg_user_styles.js), `_sdCustomStyleOff()` on stand-ins. The card and row are DOM work, not unit tested.

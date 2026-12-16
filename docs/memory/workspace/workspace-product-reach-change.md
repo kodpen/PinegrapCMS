@@ -1,0 +1,31 @@
+---
+name: workspace-product-reach-change
+description: A product change's pictures, options, compare-at price, prices by market and catalog name (product_reach.php): values, checks, tiers, writers, what is left out
+module: product_parts
+---
+
+## Which fields, and in what shape?
+- Fields of the `product` kind in `ws_change_types()`, update only (a create carrying one is refused: "set once the product is made").
+- `images` (kind images, [30, 100], `__images`): the whole list of file names, the main picture first; a site address is read as its file name; the empty list takes every picture off.
+- `options` (kind options, 20, `__options`): a list of {attribute_id, option_id} or an object attribute => option; one per attribute, written in that order.
+- `compare_at_price` (money, column `compare_at_price`): 0 takes the "was" price off (`pg_compare_at_price_value()`); offered only where `pg_compare_at_price_ready()`.
+- `market_prices` (kind market_prices, 50, `__market_prices`): an object market id => minor units; null, "" or 0 takes that market's fixed price off; only the markets named change. `ws_changes_input()` lays it over the stored prices (`ws_pr_prices_merge()`), so the stored `to` is the whole set and an undo writes it back whole. Offered only where `pg_market_prices_ready()`.
+- `address` (kind address, 255, `address_name`), labelled Catalog Name: cleaned by `pg_catalog_address_slug()` when proposed, made unique by `prepare_catalog_item_address_name()` when written; empty is refused, the same name again is no change.
+
+## What is checked, for whom?
+- `ws_pr_check()` from `ws_change_check()` (proposal and apply, so as the person who applies it): each picture a file the image picker offers that person (`pg_picker_where_for()` of kind image); each option of its attribute; a variant set member keeps its set's hold (`pg_variant_set_member_check()`, as Edit Product and PATCH /products); each market exists.
+
+## Which tier?
+- Pictures, options, catalog name 2; compare-at price and prices by market 3: `ws_change_money_kinds()` (money, market_prices) in `ws_change_tier()` and `ws_assist_change_tier()`.
+
+## How is it written?
+- `ws_change_write_product()` writes the other fields, then `ws_pr_write()`: pictures and options through `pg_product_images_write()` / `pg_product_options_write()` (`includes/fn/product_parts.php`), which PATCH /products calls too with `api_exec`; prices by market through `pg_market_prices_save()`; the rest as the screen writes them. The product.updated event, the audit line, the marketplace queue and the SEO mark stay the writer's own.
+
+## What is left out on purpose?
+- The record drawer draws no input for pictures, options or prices by market (`ws_quick_edit_fields()`); a bulk change skips them (columns starting `__`); no condition reads them (`ws_scheduled_record_types()`), a flow's change box writes them whole.
+- The card shows a list as one row ("3 pictures: a.jpg, …"); a separate count row with the names under Compare waits for the panel card builder.
+- Pinegrap AI's guide (`ws_ai_changes_guide()`) has no line describing these kinds yet; a record read shows their current values in shape.
+- Bundle, stock by location, zones, order form, subscription, gift card, customs, feed and Merchant Center switches stay the product screen's.
+
+## What guards it?
+- tests/workspace_product_reach_test.php; tests/workspace_change_limits_test.php (address against products.address_name); tests/workspace_flows_parity_test.php.

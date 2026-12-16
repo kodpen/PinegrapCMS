@@ -80,6 +80,13 @@ function test_workspace_board_import_trello_status_guess()
 	pg_assert_same('todo', ws_board_import_status_guess(2, 'To Do'), 'a later "To Do"');
 	pg_assert_same('doing', ws_board_import_status_guess(2, 'Review'), 'anything else');
 	pg_assert_same('doing', ws_board_import_status_guess(2, 'Undone things'), 'a word holding "done" is not done');
+
+	// A list named in Turkish capitals is guessed as its lower-case name.
+	pg_assert_same('done', ws_board_import_status_guess(3, 'BİTTİ'), 'BİTTİ is done');
+	pg_assert_same('done', ws_board_import_status_guess(3, 'YAPILDI'), 'YAPILDI is done');
+	pg_assert_same('done', ws_board_import_status_guess(3, 'TAMAMLANDI'), 'TAMAMLANDI is done');
+	pg_assert_same('todo', ws_board_import_status_guess(2, 'YAPILACAKLAR'), 'a later YAPILACAKLAR is to do');
+	pg_assert_same('done', ws_board_import_status_guess(2, 'FINISHED'), 'an English name in capitals keeps working');
 }
 
 function test_workspace_board_import_trello_label_tones_and_names()

@@ -18,6 +18,7 @@ module: product_bins
 
 ## What does the import read?
 - Heading `shelf` (without locations location 0, with them the default location) and `shelf:<location name>` (any location, enabled or not; matched without case). Unknown names, a second column for one location, or `shelf:` without locations stay in the unrecognised columns warning (`pg_bin_import_columns()`).
+- A location name is matched through `pg_list_search_fold()`, so `shelf:İZMİR DEPO` is the location İzmir Depo. Until the commerce bug hunt of 2026-12-16 a plain `mb_strtolower()` left such a heading in the unrecognised columns warning.
 - An empty cell clears the address, as the file's other text columns do; a cell past 40 characters leaves the row out, named in "These rows were not imported because their shelf address is longer than 40 characters". No export column yet.
 
 ## What does the API take?

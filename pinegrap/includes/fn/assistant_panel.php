@@ -807,7 +807,8 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 /**
  * assistant_talk_decide: Apply, Dismiss or Undo on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
- * Workspace card's own actions (ws_talk_decide()).
+ * Workspace card's own actions (ws_talk_decide()); Take back on a design
+ * proposal's card too (pg_design_ai_talk_decide()).
  *
  * @param array $user    validate_user()
  * @param array $request assistant, change_id, decision (apply, dismiss, undo)
@@ -823,7 +824,12 @@ function pg_assistant_talk_decide($user, $request)
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
 
-    $done = ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), is_string($request['decision'] ?? null) ? $request['decision'] : '');
+    $decision = is_string($request['decision'] ?? null) ? $request['decision'] : '';
+    // A design proposal's card (designer_ai_reach.php) names its proposal.
+    $proposal = (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_proposal_of($request['change_id'] ?? '') : 0;
+    $done = ($proposal > 0)
+        ? pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)
+        : ws_talk_decide($viewer, $talk, (int) ($request['change_id'] ?? 0), $decision);
 
     return $done['ok']
         ? array('status' => 'success', 'data' => array('card' => $done['card']))

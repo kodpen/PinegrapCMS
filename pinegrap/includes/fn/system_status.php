@@ -2109,7 +2109,7 @@ function get_system_status_checks()
     //   cone      → maintenance mode       rss      → product feeds
     //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
-    //   credit-card → payment mode
+    //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2129,6 +2129,7 @@ function get_system_status_checks()
         'CA Certificate Bundle'    => 'CA bundle',
         'CA Store'                 => 'CA store',
         'Certificate Chain'        => 'Chain',
+        'Post-Quantum Key Exchange' => 'Key exchange',
         'Password Hint'            => 'Password hint',
         'Strong Password'          => 'Strong password',
         'CAPTCHA Protection'       => 'CAPTCHA',
@@ -2426,6 +2427,28 @@ function get_system_status_checks()
                 $chain_detail
             );
         }
+    }
+
+    // ↔ Post-quantum key exchange -- whether the site's own HTTPS took the
+    // hybrid X25519MLKEM768 group offered alone, as the Certificate alert
+    // read it once a day (pg_ops_pq_key_exchange_read()); nothing is read
+    // here. Not scored, and never a warning: the web server or the service
+    // in front of it chooses the key exchange. No tile before the first
+    // reading.
+    $pq_reading = (is_array($chain_state) && isset($chain_state['cert']['pq']['outcome']) && is_array($chain_state['cert']['pq']))
+        ? $chain_state['cert']['pq']
+        : array();
+
+    if ($pq_reading) {
+        $pq_line = pg_ops_pq_key_exchange_line($pq_reading);
+
+        $output .= $makeIcon(
+            'bi-arrow-left-right',
+            $pq_line['color'],
+            'Post-Quantum Key Exchange',
+            $pq_line['content'],
+            ($pq_line['value'] !== '') ? lang($pq_line['value']) : ''
+        );
     }
 
     // 🔌 CA store — a plug, because what fails is every connection out. The

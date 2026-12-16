@@ -112,6 +112,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_agent.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tour.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/proposals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');

@@ -87,12 +87,13 @@ function ws_board_import_trello_tone($color)
  */
 function ws_board_import_status_guess($index, $name)
 {
-    $name = function_exists('mb_strtolower') ? mb_strtolower(trim((string) $name), 'UTF-8') : strtolower(trim((string) $name));
-    $name = (string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name);
-    $words = ' ' . trim($name) . ' ';
+    // The name and the words are folded alike: mb_strtolower() alone turns
+    // BİTTİ into "bi" + U+0307 + "tti" + U+0307 and YAPILDI into "yapildi",
+    // so a list named in Turkish capitals met no word.
+    $words = ' ' . ws_board_import_fold_name($name) . ' ';
 
     foreach (array('done', 'complete', 'completed', 'finished', 'closed', 'shipped', 'released', 'bitti', 'bitenler', 'biten', 'tamam', 'tamamlandı', 'tamamlanan', 'tamamlananlar', 'yapıldı', 'yapılanlar') as $word) {
-        if (strpos($words, ' ' . $word . ' ') !== false) {
+        if (strpos($words, ' ' . ws_board_import_fold_name($word) . ' ') !== false) {
             return 'done';
         }
     }
@@ -102,7 +103,7 @@ function ws_board_import_status_guess($index, $name)
     }
 
     foreach (array('to do', 'todo', 'backlog', 'ideas', 'new', 'yapılacak', 'yapılacaklar', 'fikirler', 'yeni') as $word) {
-        if (strpos($words, ' ' . $word . ' ') !== false) {
+        if (strpos($words, ' ' . ws_board_import_fold_name($word) . ' ') !== false) {
             return 'todo';
         }
     }

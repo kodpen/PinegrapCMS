@@ -1,0 +1,453 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the parts of a product a change reaches beyond its columns:
+ * its pictures (the whole list, the main one first), its options (one per
+ * attribute), its compare-at price, its prices by market and its catalog
+ * name. They are fields of the product kind of ws_change_types()
+ * (changes.php), which calls these to read, check, show and write them.
+ * Pictures and options are written as the external API's update writes them
+ * (includes/fn/product_parts.php), prices by market as the product screen
+ * saves them (pg_market_prices_save()), the catalog name cleaned as the
+ * screen cleans it (prepare_catalog_item_address_name()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Loads what the fields read and write.
+ */
+function ws_pr_load()
+{
+    foreach (array('product_parts', 'picker', 'variant_set_members', 'price_history', 'markets', 'market_prices') as $module) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+    }
+}
+
+/**
+ * The product fields written here rather than as a column. Pure.
+ *
+ * @return string[]
+ */
+function ws_pr_field_names()
+{
+    return array('images', 'options', 'compare_at_price', 'market_prices', 'address');
+}
+
+/**
+ * Pictures as a change gives them: a list (or lines) of file names, an
+ * address of this site read as its file name, each once, in order. Null when
+ * a name is longer than the column or there are too many. Pure.
+ *
+ * @param mixed  $value
+ * @param array  $limit [at most, longest]
+ * @param string $base  the site's address, ending in a slash
+ * @return string[]|null
+ */
+function ws_pr_images_value($value, $limit, $base = '')
+{
+    if (is_string($value)) {
+        $value = preg_split('/[\r\n,]+/', $value);
+    }
+
+    if (!is_array($value)) {
+        return null;
+    }
+
+    $names = array();
+
+    foreach ($value as $raw) {
+        if (!is_scalar($raw)) {
+            return null;
+        }
+
+        $name = trim((string) $raw);
+
+        if (($base !== '') && (strpos($name, $base) === 0)) {
+            $name = trim(rawurldecode(substr($name, strlen($base))));
+        }
+
+        if ($name === '') {
+            continue;
+        }
+
+        if (mb_strlen($name) > (int) $limit[1]) {
+            return null;
+        }
+
+        if (!in_array($name, $names, true)) {
+            $names[] = $name;
+        }
+    }
+
+    return (count($names) > (int) $limit[0]) ? null : $names;
+}
+
+/**
+ * Options as a change gives them: a list of {attribute_id, option_id}, or an
+ * object of attribute id => option id; one option per attribute, in order.
+ * Pure.
+ *
+ * @param mixed $value
+ * @param int   $limit the most attributes
+ * @return array[]|null
+ */
+function ws_pr_options_value($value, $limit)
+{
+    if (!is_array($value)) {
+        return null;
+    }
+
+    $pairs = array();
+    $seen = array();
+    $is_list = (array_values($value) === $value);
+
+    foreach ($value as $key => $entry) {
+        if ($is_list) {
+            if (!is_array($entry)) {
+                return null;
+            }
+
+            $attribute = $entry['attribute_id'] ?? null;
+            $option = $entry['option_id'] ?? null;
+        } else {
+            $attribute = $key;
+            $option = $entry;
+        }
+
+        if (!is_numeric($attribute) || !is_numeric($option) || ((int) $attribute < 1) || ((int) $option < 1)
+            || ((float) $attribute != (int) $attribute) || ((float) $option != (int) $option) || isset($seen[(int) $attribute])) {
+            return null;
+        }
+
+        $seen[(int) $attribute] = true;
+        $pairs[] = array('attribute_id' => (int) $attribute, 'option_id' => (int) $option);
+    }
+
+    return (count($pairs) > (int) $limit) ? null : $pairs;
+}
+
+/**
+ * Prices by market as a change gives them: an object of market id => minor
+ * units; null, empty or 0 takes the market's fixed price off. Only the
+ * markets named change (ws_pr_prices_merge()). Pure.
+ *
+ * @param mixed $value
+ * @param int   $limit the most markets
+ * @return array|null market id => minor units or null, by id
+ */
+function ws_pr_prices_value($value, $limit)
+{
+    if (!is_array($value) || empty($value) || (count($value) > (int) $limit)) {
+        return null;
+    }
+
+    $prices = array();
+
+    foreach ($value as $market => $price) {
+        if (!is_numeric($market) || ((int) $market < 1) || ((float) $market != (int) $market)) {
+            return null;
+        }
+
+        if (($price === null) || ($price === '') || ($price === 0) || ($price === '0')) {
+            $prices[(int) $market] = null;
+            continue;
+        }
+
+        if (!is_numeric($price) || ((float) $price != (int) $price) || ((int) $price < 0) || ((float) $price > 2147483647)) {
+            return null;
+        }
+
+        $prices[(int) $market] = (int) $price;
+    }
+
+    ksort($prices);
+
+    return $prices;
+}
+
+/**
+ * The whole set of prices by market a change leaves: the stored ones with
+ * the asked ones laid over them, a null taking one off. Pure.
+ *
+ * @param array $stored market id => minor units
+ * @param array $asked  market id => minor units or null
+ * @return array
+ */
+function ws_pr_prices_merge($stored, $asked)
+{
+    $out = array_map('intval', (array) $stored);
+
+    foreach ((array) $asked as $market => $price) {
+        if ($price === null) {
+            unset($out[(int) $market]);
+        } else {
+            $out[(int) $market] = (int) $price;
+        }
+    }
+
+    ksort($out);
+
+    return $out;
+}
+
+/**
+ * A catalog name as the product screen cleans it before it is made unique
+ * (pg_catalog_address_slug()); an empty one keeps the address, so it is no
+ * value. Pure.
+ *
+ * @param mixed $value
+ * @param int   $limit
+ * @return string|null
+ */
+function ws_pr_address_value($value, $limit)
+{
+    if (!is_scalar($value) || (trim((string) $value) === '') || !function_exists('pg_catalog_address_slug')) {
+        return null;
+    }
+
+    return mb_substr(pg_catalog_address_slug((string) $value), 0, (int) $limit);
+}
+
+/**
+ * A value of one of these fields in the shape it keeps, or null.
+ *
+ * @param array $field
+ * @param mixed $value
+ * @return mixed
+ */
+function ws_pr_value($field, $value)
+{
+    switch ($field[0]) {
+        case 'images':
+            $base = defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH') ? URL_SCHEME . HOSTNAME_SETTING . PATH : '';
+
+            return ws_pr_images_value($value, $field[1], $base);
+
+        case 'options':
+            return ws_pr_options_value($value, $field[1]);
+
+        case 'market_prices':
+            return ws_pr_prices_value($value, $field[1]);
+
+        case 'address':
+            return ws_pr_address_value($value, $field[1]);
+    }
+
+    return null;
+}
+
+/**
+ * A product row with what these fields read from other tables.
+ *
+ * @param array $row
+ * @return array
+ */
+function ws_pr_record($row)
+{
+    ws_pr_load();
+
+    $id = (int) $row['id'];
+    $images = array();
+
+    if (trim((string) ($row['image_name'] ?? '')) !== '') {
+        $images[] = trim((string) $row['image_name']);
+    }
+
+    foreach ((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . $id . "' ORDER BY id") as $name) {
+        if ((trim((string) $name) !== '') && !in_array(trim((string) $name), $images, true)) {
+            $images[] = trim((string) $name);
+        }
+    }
+
+    $options = array();
+
+    foreach ((array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $id . "' ORDER BY sort_order, attribute_id") as $pair) {
+        $options[] = array('attribute_id' => (int) $pair['attribute_id'], 'option_id' => (int) $pair['option_id']);
+    }
+
+    $prices = pg_market_prices_for_product($id);
+    ksort($prices);
+
+    $row['__images'] = $images;
+    $row['__options'] = $options;
+    $row['__market_prices'] = $prices;
+
+    return $row;
+}
+
+/**
+ * Why these fields of a change cannot be written for this person, or ''.
+ * Asked when it is proposed and again when it is applied.
+ *
+ * @param array      $viewer
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values field => new value
+ * @return string
+ */
+function ws_pr_check($viewer, $action, $record, $values)
+{
+    $asked = array_intersect(array_keys((array) $values), ws_pr_field_names());
+
+    if (empty($asked)) {
+        return '';
+    }
+
+    if (($action !== 'update') || !is_array($record)) {
+        return lang('Pictures, options, prices by market and the catalog name are set once the product is made.');
+    }
+
+    ws_pr_load();
+
+    // Each picture a file of the file manager this person may pick.
+    if (!empty($values['images'])) {
+        $names = array_values($values['images']);
+        $found = (array) db_values("SELECT name FROM files WHERE name IN ('" . implode("', '", array_map('e', $names)) . "')
+            AND " . pg_picker_where_for(pg_picker_kinds()['image'], $viewer));
+
+        foreach ($names as $name) {
+            if (!in_array($name, $found, true)) {
+                return lang(array('string' => '{var:1} is not a picture of the file manager you may use.', 'vars' => $name));
+            }
+        }
+    }
+
+    if (array_key_exists('options', $values)) {
+        $chosen = array();
+
+        foreach ((array) $values['options'] as $pair) {
+            $belongs = db_value("SELECT id FROM product_attribute_options
+                WHERE id = '" . (int) $pair['option_id'] . "' AND product_attribute_id = '" . (int) $pair['attribute_id'] . "' LIMIT 1");
+
+            if (!$belongs) {
+                return lang(array('string' => 'Option {var:1} does not belong to attribute {var:2}.', 'vars' => array((int) $pair['option_id'], (int) $pair['attribute_id'])));
+            }
+
+            $chosen[(int) $pair['attribute_id']] = (int) $pair['option_id'];
+        }
+
+        // A variant keeps its set's hold, as the product screen and the API's
+        // update keep it.
+        $groups = (array) db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . (int) $record['id'] . "'");
+
+        foreach (pg_variant_set_group_ids($groups) as $group_id) {
+            $fit = pg_variant_set_member_check((int) $record['id'], $chosen, pg_variant_set_shape($group_id));
+
+            if ($fit) {
+                return pg_variant_set_fit_sentence($fit);
+            }
+        }
+    }
+
+    if (array_key_exists('market_prices', $values)) {
+        $markets = pg_market_list();
+
+        foreach (array_keys((array) $values['market_prices']) as $market_id) {
+            if (!isset($markets[(int) $market_id])) {
+                return lang(array('string' => 'There is no market {var:1}.', 'vars' => (int) $market_id));
+            }
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A value of these fields as a card and a decision show it.
+ *
+ * @param array $field
+ * @param mixed $value
+ * @param int   $limit
+ * @return string
+ */
+function ws_pr_show($field, $value, $limit = 300)
+{
+    $parts = array();
+
+    switch ($field[0]) {
+        case 'images':
+            $names = array_values(array_map('strval', (array) $value));
+            $parts = $names ? array(lang(array('string' => '{var:1} pictures', 'vars' => count($names))) . ': ' . implode(', ', $names)) : array();
+            break;
+
+        case 'options':
+            foreach ((array) $value as $pair) {
+                $row = db_item("SELECT a.name, o.label FROM product_attribute_options o
+                    JOIN product_attributes a ON a.id = o.product_attribute_id
+                    WHERE o.id = '" . (int) ($pair['option_id'] ?? 0) . "' LIMIT 1");
+                $parts[] = is_array($row) ? $row['name'] . ': ' . $row['label'] : '#' . (int) ($pair['option_id'] ?? 0);
+            }
+            break;
+
+        case 'market_prices':
+            ws_pr_load();
+            $markets = pg_market_list();
+
+            foreach ((array) $value as $market_id => $price) {
+                $market = $markets[(int) $market_id] ?? array('name' => '#' . (int) $market_id, 'currency_code' => '');
+                $parts[] = $market['name'] . ': ' . trim(sprintf('%01.2f', (int) $price / 100) . ' ' . $market['currency_code']);
+            }
+            break;
+
+        default:
+            $parts = array((string) $value);
+    }
+
+    $text = trim(implode(' · ', $parts));
+
+    if ($text === '') {
+        return lang('(empty)');
+    }
+
+    return (mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text;
+}
+
+/**
+ * Writes these fields of an update, after the product's columns.
+ *
+ * @param array $record the product as it was
+ * @param array $values field => new value
+ */
+function ws_pr_write($record, $values)
+{
+    ws_pr_load();
+
+    $id = (int) $record['id'];
+
+    if (array_key_exists('images', $values)) {
+        pg_product_images_write($id, (array) $values['images']);
+    }
+
+    if (array_key_exists('options', $values)) {
+        pg_product_options_write($id, (array) $values['options']);
+    }
+
+    if (array_key_exists('compare_at_price', $values) && pg_compare_at_price_ready()) {
+        db("UPDATE products SET compare_at_price = " . pg_compare_at_price_sql(pg_compare_at_price_value((int) $values['compare_at_price'])) . " WHERE id = '" . $id . "' LIMIT 1");
+    }
+
+    // The whole set: a market the change leaves out loses its fixed price.
+    if (array_key_exists('market_prices', $values)) {
+        $asked = array_fill_keys(array_keys(pg_market_prices_for_product($id)), null);
+
+        foreach ((array) $values['market_prices'] as $market_id => $price) {
+            $asked[(int) $market_id] = (int) $price;
+        }
+
+        pg_market_prices_save($id, $asked);
+    }
+
+    // Made unique as the screen makes it; the same name again keeps it.
+    if (array_key_exists('address', $values) && ((string) $values['address'] !== (string) ($record['address_name'] ?? ''))) {
+        db("UPDATE products SET address_name = '" . e(prepare_catalog_item_address_name((string) $values['address'], $id, 'product')) . "' WHERE id = '" . $id . "' LIMIT 1");
+    }
+}

@@ -404,6 +404,13 @@
         return code ? (text + ' ' + code) : text;
     }
 
+    // A figure the totals card takes off (discount, withholding) carries its
+    // minus only in front of an amount: a document with no discount read
+    // "Discount -0,00".
+    function subtractedText(kurus, text) {
+        return (kurus !== 0) ? ('\u2212' + text) : text;
+    }
+
     /* -------------------------------------------------------------- lines */
 
     function rows() {
@@ -629,7 +636,9 @@
         Object.keys(totals).forEach(function (key) {
             var target = totalsBox.querySelector('[data-erp-total="' + key + '"]');
             if (target) {
-                target.textContent = formatMoney(totals[key]);
+                target.textContent = target.hasAttribute('data-erp-total-subtracted')
+                    ? subtractedText(totals[key], formatMoney(totals[key]))
+                    : formatMoney(totals[key]);
             }
         });
     }

@@ -275,11 +275,13 @@ function ws_search_ai_assignee_id($value, $asker_id, $people)
 
     $exact = array();
     $partial = array();
-    $folded = mb_strtolower($value);
+    // Folded as the Workspace's searches fold: mb_strtolower() alone turns
+    // İ into i and a combining dot, and I into i, so "ilker" missed İlker.
+    $folded = ws_fold($value);
 
     foreach ((array) $people as $person) {
-        $name = mb_strtolower((string) ($person['name'] ?? ''));
-        $username = mb_strtolower((string) ($person['username'] ?? ''));
+        $name = ws_fold((string) ($person['name'] ?? ''));
+        $username = ws_fold((string) ($person['username'] ?? ''));
 
         if (($name === $folded) || ($username === $folded)) {
             $exact[] = (int) $person['id'];
