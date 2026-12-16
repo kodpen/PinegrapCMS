@@ -97177,6 +97177,19 @@ const StyleDesigner = (function () {
         try { pgUI.dialog.show(el); } catch (e) {}
     }
 
+    // The Select Page window's pages that hold the typed search in their
+    // name or title. Both are folded alike: the capital İ lowered alone
+    // (JavaScript lowers it to i and a combining dot) and the dotless ı
+    // read as i, so "ile" finds "İletişim"; the spaces around the search
+    // are not part of it.
+    function _pgTabsPickRows(pages, query) {
+        var fold = function (s) { return String(s == null ? '' : s).replace(/[\u0130I\u0131]/g, 'i').toLowerCase(); };
+        var q = fold(String(query == null ? '' : query).trim());
+        return (pages || []).filter(function (sp) {
+            return !q || fold(sp.page_name).indexOf(q) !== -1 || fold(sp.page_title).indexOf(q) !== -1;
+        });
+    }
+
     function _pgTabsOpenPicker() {
         var modalEl = document.getElementById('sdPickPageModal');
         var list    = document.getElementById('sd-pick-page-list');
@@ -97192,10 +97205,7 @@ const StyleDesigner = (function () {
             // Pages already open in a tab (picked earlier, not yet saved) are hidden.
             pages = pages.filter(function (sp) { return !_pgPageByKey('p' + sp.page_id); });
             var draw = function (q) {
-                q = (q || '').toLowerCase();
-                var rows = pages.filter(function (sp) {
-                    return !q || sp.page_name.toLowerCase().indexOf(q) !== -1 || (sp.page_title || '').toLowerCase().indexOf(q) !== -1;
-                });
+                var rows = _pgTabsPickRows(pages, q);
                 if (!rows.length) {
                     list.innerHTML = '<div class="list-group-item bg-transparent fg-secondary small">' + esc(_sdT('There is no other Page Design Studio page to add.')) + '</div>';
                     return;
