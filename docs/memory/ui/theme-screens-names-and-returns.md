@@ -6,7 +6,7 @@ module: files
 
 ## Why can a theme with ".." in its name be opened again?
 - `prepare_file_name()` turns any run of dots into one (after the length limit, which can cut right after a dot), so `../x.css` is stored as `file._x.css`.
-- The design file gates (`edit_theme_file`, `edit_theme_css`, `edit_design_file`, `edit_javascript`, `editor_edit_file`) refuse a name with `pg_design_file_name_unsafe()`: empty, `.`, `..`, a slash, a backslash or NUL. They used to refuse any `..` inside the name, so a record stored earlier as `file.._x.css` opened 404 and could be neither renamed nor deleted (#5795). Saving it again stores it with one dot.
+- The design file gates (`edit_theme_file`, `edit_theme_css`, `edit_javascript`, `editor_edit_file`; `edit_design_file` until FS4) refuse a name with `pg_design_file_name_unsafe()`: empty, `.`, `..`, a slash, a backslash or NUL. They used to refuse any `..` inside the name, so a record stored earlier as `file.._x.css` opened 404 and could be neither renamed nor deleted (#5795). Saving it again stores it with one dot.
 
 ## When is the user told the stored name differs?
 - `pg_file_name_saved_as_notice($typed, $stored)` adds "Saved as …: a file name is its address…" to the notice of Edit Theme's Save and Create Theme's upload, as the File Manager does (#5694, #5798).

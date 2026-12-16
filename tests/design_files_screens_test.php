@@ -2,11 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for All Design Files (view_design_files.php) and Edit Design File
- * (edit_design_file.php): the type read from the name, the image editor
+ * Tests for All Design Files (view_design_files.php) and Upload Design File
+ * (add_design_file.php): the type read from the name, the image editor
  * configuration printed once outside the table, the Recycle Bin left out,
- * the POST branch, the blocked-name refusal, the optimize way back, the
- * dimensions label and the empty upload queue.
+ * the blocked-name refusal, the optimize way back, the dimensions label and
+ * the empty upload queue.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -60,25 +60,15 @@ function test_design_files_list_leaves_the_recycle_bin_out()
 	pg_assert_contains("&send_to=' . urlencode(PATH . SOFTWARE_DIRECTORY . '/view_design_files.php')", $source, 'optimize comes back here');
 }
 
-function test_edit_design_file_posts_on_method_and_reads_the_checked_id()
+// The quick edit's rename (the shared design file code): a blocked new name
+// is refused with the upload message, a name without a dot has no type.
+function test_design_file_form_refuses_a_blocked_name_and_reads_the_type()
 {
-	$source = design_files_screens_source('edit_design_file.php');
 	$form = design_files_screens_source('includes/forms/design_file_form.php');
 
-	pg_assert_contains("if (\$_SERVER['REQUEST_METHOD'] !== 'POST') {", $source, 'the branch follows the method, not the name');
-	pg_assert_true(strpos($source, "empty(\$_POST['name'])") === false, 'an empty name no longer draws the form');
-	pg_assert_true(strpos($source, "\$_GET['id']") === false, 'the checked $id is used everywhere');
-	pg_assert_contains('pg_design_files_bin_where()', $source, 'a file in the bin is not found');
 	pg_assert_contains('pg_upload_name_blocked($name_posted)', $form, 'a blocked new name is refused');
 	pg_assert_contains('pg_upload_blocked_message($name_posted)', $form, 'with the upload message');
 	pg_assert_contains('$file_extension = pg_file_name_extension($name);', $form, 'no dot, no type');
-	pg_assert_contains('pg_image_dimensions_label(', $source, 'one dimensions format');
-	pg_assert_contains("'webp'", substr($source, strpos($source, '$preview_types'), 200), 'WebP gets a preview');
-	pg_assert_contains("&send_to=' . urlencode(PATH . SOFTWARE_DIRECTORY . '/view_design_files.php')", $source, 'optimize comes back to the design list');
-
-	$delete = strpos($source, "if (!empty(\$_POST['delete']))");
-	$blank = strpos($source, 'pg_design_file_form_refusal($name_posted, $stored_name, $id)');
-	pg_assert_true(($delete !== false) && ($blank !== false) && ($delete < $blank), 'Delete works with an empty name box');
 }
 
 function test_add_design_file_refuses_an_empty_queue()

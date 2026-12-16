@@ -80,10 +80,8 @@ function test_audit_add_design_file_records_each_upload()
 	pg_assert_true(strpos($source, '$new_file_id = (int) mysqli_insert_id(db::$con);') !== false, 'add_design_file.php: the new id is read before the line');
 }
 
-function test_audit_edit_design_file_records_save_and_delete()
+function test_audit_design_file_quick_edit_records_its_save()
 {
-	audit_design_file_writers_test_writes('edit_design_file.php', 'DELETE FROM files', 'delete', 1);
-	audit_design_file_writers_test_writes('edit_design_file.php', 'UPDATE files', 'update', 0);
 	audit_design_file_writers_test_writes('includes/forms/design_file_form.php', 'UPDATE files', 'update', 1);
 }
 

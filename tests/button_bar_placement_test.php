@@ -26,7 +26,7 @@ function button_bar_placement_test_screens()
 		'view_pages.php', 'view_ads.php', 'view_log.php',
 		'view_regions.php', 'view_menus.php', 'view_styles.php', 'view_themes.php',
 		'view_comments.php', 'view_fields.php', 'view_calendars.php', 'view_calendar_event_locations.php',
-		'view_short_links.php', 'edit_short_link.php', 'view_containers.php', 'edit_design_file.php',
+		'view_short_links.php', 'edit_short_link.php', 'view_containers.php',
 		'includes/templates/edit_auto_dialog.php', 'includes/templates/view_auto_dialogs.php',
 		'includes/templates/view_key_codes.php', 'view_contact_groups.php', 'view_email_campaigns.php',
 		'view_email_campaign_profiles.php',

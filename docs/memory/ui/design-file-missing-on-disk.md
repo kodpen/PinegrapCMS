@@ -5,9 +5,8 @@ description: What the theme, file, design file, comment and quote signature scre
 
 ## What happens when a design file is recorded but not on the disk?
 - `edit_theme_css.php`, `edit_javascript.php`, `editor_edit_file.php` open it with an empty text box and the note "The file is recorded here but is not on the disk."; Save writes the file again and unlinks the old one only when it is there (#454).
-- `edit_design_file.php` renames the file only when the name changed and the stored file is on the disk (#454).
+- The design file rename (`pg_design_file_form_save()`, the All Design Files quick edit) renames the file only when the name changed and the stored file is on the disk (#454).
 - `edit_theme_file.php` shows the same note on the screen, renames only when the name changed and the file is there, still saves the record and adds the note as a warning in the themes list after Save (PR #474); before, Save wrote a `rename()` warning.
-- `edit_design_file.php` (GET, `$on_disk`, PR #3889): the note in place of the preview, an empty editor, no px line, image tools, Convert cards or Open/Download links (they led to a 404 and wrote PHP warnings). File Size still shows `files.size`.
 - `edit_comment.php`: name + "(not on the disk)", no thumbnail or link; Delete Attachment stays. `edit_erp_quote.php`: "The drawing of the signature is missing." (#3889). `pg_signature_display()` still draws a broken image. Saves unchanged; `tests/file_missing_on_disk_screens_test.php`.
 - The note is one existing `tr.json` string; no new keys.
 

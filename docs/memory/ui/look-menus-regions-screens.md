@@ -4,7 +4,7 @@ description: Menus, regions, ads, styles, theme and design files, the visitor an
 ---
 
 ## Which screens moved?
-- Menu and Menu Item forms, Edit Menu's Sort Items card (`view_menu_items.php`); the common, designer, login and dynamic region forms; Ad and Ad Region forms; Page Style (`custom_style_form.php`); Add and Edit Theme File; Edit Design File.
+- Menu and Menu Item forms, Edit Menu's Sort Items card (`view_menu_items.php`); the common, designer, login and dynamic region forms; Ad and Ad Region forms; Page Style (`custom_style_form.php`); Add and Edit Theme File; Edit Design File (retired in FS4).
 - Visit Details (`view_visitor.php`), Site Log, Firewall log (`view_waf_log.php`), Performance (`view_performance_log.php`), Search Console.
 - The lists (Menus, Regions, Ads, Styles, Themes, Design Files, Visitor reports) draw through the table driver and had nothing old but buttons.
 

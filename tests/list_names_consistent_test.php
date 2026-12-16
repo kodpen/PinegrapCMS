@@ -35,7 +35,7 @@ function list_names_test_cases()
 			'old' => array("lang('My Submitted Forms')"),
 		),
 		'All Design Files' => array(
-			'files' => array('view_design_files.php', 'add_design_file.php', 'edit_design_file.php', 'edit_javascript.php', 'editor_edit_file.php', 'edit_theme_css.php'),
+			'files' => array('view_design_files.php', 'add_design_file.php', 'edit_javascript.php', 'editor_edit_file.php', 'edit_theme_css.php'),
 			'old' => array("lang('Design Files')"),
 		),
 		'All Commission Profiles' => array(

@@ -9,7 +9,7 @@ module: files
 - Before (#14859): the later of two tabs wrote its older copy over the newer save without a word.
 
 ## Does a file in the Recycle Bin open?
-- No: the record gate adds `pg_design_files_bin_where()`, as Edit Design File and Edit JS do, so an old link gives "Record not found." (404) on opening and saving. Before, Save wrote over the binned file and Duplicate put a copy into the bin with no restore record.
+- No: the record gate adds `pg_design_files_bin_where()`, as Edit JS do, so an old link gives "Record not found." (404) on opening and saving. Before, Save wrote over the binned file and Duplicate put a copy into the bin with no restore record.
 
 ## What does an unreadable file show?
 - A file on the disk PHP may not read stops the screen with "{var:1} could not be read." and Go back, before the UTF-8 check. Before, it showed "The text of this file is not saved as UTF-8…", sending the designer to convert a file that is fine.

@@ -788,6 +788,10 @@ function pg_clean_up_file_list()
         // described, edited and converted in the File Manager's file window
         // (view_folders.php?file=N&window=1).
         'edit_file.php',
+        // Edit Design File, retired with 2026.11.0: a design file is
+        // renamed, moved, described, switched to a theme and opened in its
+        // code editor in the same file window.
+        'edit_design_file.php',
         // The legacy page designer, retired with 2026.11.0: a classic style
         // opens in the visual designer and a page's custom layout in
         // edit_page_layout.php.

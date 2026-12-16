@@ -115,7 +115,7 @@ $list_rows = array();
 // and the answer draws its Edit in Artifact Canvas button.
 
 foreach ($files as $file) {
-    $built = pg_design_file_list_cells($file, $quick_edit, $show_optimize_percent, REQUEST_URL);
+    $built = pg_design_file_list_cells($file, $quick_edit, $show_optimize_percent);
 
     $list_rows[] = array(
         'id' => $file['id'],

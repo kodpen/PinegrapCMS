@@ -51,7 +51,6 @@ function test_panel_id_gate_on_formerly_ungated_screens()
 	$screens = array(
 		'duplicate_folder', 'duplicate_product_group', 'edit_ad_region', 'edit_auto_dialog',
 		'edit_comment', 'edit_commission', 'edit_common_region',
-		'edit_design_file',
 		'edit_email_campaign_profile', 'edit_javascript',
 		'edit_recurring_commission_profile', 'edit_ship_date_adjustment', 'edit_submitted_form',
 		'edit_system_style', 'edit_theme_css', 'edit_theme_file', 'edit_verified_shipping_address', 'editor_edit_file',
@@ -210,8 +209,12 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 		pg_assert_true(strpos($source, "pg_request_single_values(array('code'))") < strpos($source, 'pg_file_write_whole('), $screen . ' code checked before a file is written');
 	}
 
-	// The CSS copy opens only on one of the two screens that link to the editor.
-	pg_assert_contains("!in_array(\$_POST['from'] ?? '', array('edit_theme_file', 'edit_design_file'), true)", file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php'), 'edit_theme_css from');
+	// The CSS copy opens in Edit Theme or in the file window, never in a
+	// script named by the posted value.
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	pg_assert_contains("if (((\$_POST['from'] ?? '') === 'edit_theme_file') || !empty(\$file['theme'])) {", $css, 'edit_theme_css from');
+	pg_assert_contains("\$copy_url = PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . \$new_theme_id . '&window=1';", $css, 'edit_theme_css copy in the file window');
+	pg_assert_true(strpos($css, "'/' . \$_POST['from'] . '.php") === false, 'edit_theme_css names no script from the posted value');
 
 	// A file recorded here but missing from the disk opens empty with a note,
 	// and Save replaces it through pg_file_write_whole(), which deletes the
@@ -224,19 +227,8 @@ function test_panel_id_gate_file_editors_check_name_and_type()
 		pg_assert_contains("pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$_POST['code'])", $source, $screen . ' replaces the stored file through the whole-write helper');
 	}
 
-	// The design file screen renames and deletes: only a design file under a
-	// plain name opens, and the POST acts on the record the gate checked.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_design_file.php');
-	$gate = strpos($source, "WHERE (id = '\" . \$id . \"') AND (design = '1')");
-	$not_found = strpos($source, "output_error(lang('Record not found.')");
-
-	pg_assert_true($gate !== false, 'edit_design_file reads the record as a design file');
-	pg_assert_contains("|| (\$stored_name !== basename(\$stored_name))", $source, 'edit_design_file plain name');
-	pg_assert_contains("pg_design_file_name_unsafe(\$stored_name)", $source, 'edit_design_file no path outside the folder');
-	pg_assert_true(($not_found !== false) && ($gate < $not_found), 'edit_design_file stops on "Record not found."');
-	pg_assert_true($not_found < strpos($source, 'validate_token_field();'), 'edit_design_file gate runs before the POST branch');
-	pg_assert_contains("validate_token_field();\n\n    // Delete and rename act on the record and the stored name the gate\n    // above checked.\n    \$_POST['id'] = \$id;", $source, 'edit_design_file POST uses the gated id');
-	pg_assert_contains("if ((\$name !== \$stored_name) && is_file(FILE_DIRECTORY_PATH . '/' . \$stored_name)) {\n        if (!@rename(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php'), 'edit_design_file renames only a file on the disk');
+	// The design files list's quick edit renames only a file on the disk.
+	pg_assert_contains("if ((\$name !== \$stored_name) && is_file(FILE_DIRECTORY_PATH . '/' . \$stored_name)) {\n        if (!@rename(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php'), 'the design file rename moves only a file on the disk');
 
 	// The theme screen renames only a file on the disk and says when the file
 	// is missing, on the screen and in the themes list after Save.

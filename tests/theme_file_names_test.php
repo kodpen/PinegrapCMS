@@ -59,7 +59,7 @@ function test_theme_file_names_screens()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
 
-	foreach (array('edit_theme_file.php', 'edit_theme_css.php', 'edit_design_file.php') as $screen) {
+	foreach (array('edit_theme_file.php', 'edit_theme_css.php') as $screen) {
 		$source = file_get_contents($root . $screen);
 		pg_assert_contains('pg_design_file_name_unsafe(', $source, $screen . ' gate');
 		pg_assert_false(strpos($source, "'..') !== false") !== false, $screen . ' no plain double-dot refusal');

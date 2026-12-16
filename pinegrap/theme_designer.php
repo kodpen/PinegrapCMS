@@ -57,7 +57,7 @@ if ((int) db_value("SELECT COUNT(*) FROM system_theme_css_rules WHERE file_id = 
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_theme_css.php?id=' . $id
             . ((is_string($send_to) && ($send_to != '')) ? '&send_to=' . urlencode($send_to) : '')
-            . '&from=' . ($file['theme'] ? 'edit_theme_file' : 'edit_design_file'));
+            . ($file['theme'] ? '&from=edit_theme_file' : ''));
         exit();
     }
 

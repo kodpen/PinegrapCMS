@@ -88,21 +88,15 @@ if (!$_POST) {
         $output_file_missing = '<div class="alert theme-warning">' . lang('The file is recorded here but is not on the disk.') . '</div>';
     }
 
-    $output_breadcrumb_content = '';
-    // Conditional breadcrumb parents based on the referring screen.
+    // Breadcrumb parents: Edit Theme when opened from there, else the
+    // design file's window in the File Manager.
     $pg_breadcrumb_items = array();
-    if(($_REQUEST['from'] ?? '') == 'edit_design_file'){
-        $output_breadcrumb_content =
-        '<li class="breadcrumb-item"><a class="pg-link-secondary " href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_design_files.php">' . lang('All Design Files') . '</a></li>
-        <li class="breadcrumb-item"><a class="pg-link-secondary " href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . h($_REQUEST['id']) . '">' . lang('Edit Design File') . '</a></li>';
-        $pg_breadcrumb_items[] = array('label' => lang('All Design Files'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_design_files.php');
-        $pg_breadcrumb_items[] = array('label' => lang('Edit Design File'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_design_file.php?id=' . h($_REQUEST['id']));
-    }else if(($_REQUEST['from'] ?? '') == 'edit_theme_file'){
-        $output_breadcrumb_content =
-        '<li class="breadcrumb-item"><a class="pg-link-secondary " href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_themes.php">' . lang('All Themes') . '</a></li>
-        <li class="breadcrumb-item"><a class="pg-link-secondary " href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_theme_file.php?id=' . h($_REQUEST['id']) . '">' . lang('Edit Theme') . '</a></li>';
+    if (($_REQUEST['from'] ?? '') == 'edit_theme_file') {
         $pg_breadcrumb_items[] = array('label' => lang('All Themes'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_themes.php');
-        $pg_breadcrumb_items[] = array('label' => lang('Edit Theme'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_theme_file.php?id=' . h($_REQUEST['id']));
+        $pg_breadcrumb_items[] = array('label' => lang('Edit Theme'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_theme_file.php?id=' . $id);
+    } else {
+        $pg_breadcrumb_items[] = array('label' => lang('All Design Files'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_design_files.php');
+        $pg_breadcrumb_items[] = array('label' => $file_name, 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $id . '&window=1');
     }
     $pg_breadcrumb_items[] = array('label' => lang('Edit CSS'));
 
@@ -287,21 +281,23 @@ if (!$_POST) {
         log_activity(lang(array('string'=>'a new copy of the CSS file ({var:1}) was created', 'vars'=>$file_name)), $_SESSION['sessionusername']);
 
 
-        // if the user came from a front-end page, then set from to edit_theme_file
-        // (the value names the script the copy opens in, so only the two
-        // screens that link here are kept)
-        if (!in_array($_POST['from'] ?? '', array('edit_theme_file', 'edit_design_file'), true)) {
-            $_POST['from'] = 'edit_theme_file';
-        }
-        
+        // The copy opens in Edit Theme when the editor was opened from there
+        // or the file is a theme (the front-end preview edits only themes),
+        // else in the File Manager's file window.
         include_once('liveform.class.php');
-        $liveform = new liveform($_POST['from']);
+        if ((($_POST['from'] ?? '') === 'edit_theme_file') || !empty($file['theme'])) {
+            $liveform = new liveform('edit_theme_file');
+            $copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_theme_file.php?id=' . $new_theme_id;
+        } else {
+            $liveform = new liveform('view_folder_and_files');
+            $copy_url = PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . $new_theme_id . '&window=1';
+        }
         $liveform->add_notice(lang('A new copy of the CSS file has been created.'));
 
         // Send the user to a screen that will reload the theme so that it will clear the user's cache
         // so that the user does not view an old version of the theme. Even though we are saving a new theme
         // with a new name, we still do this in case the new name was used in the past and the user has a cache of it.
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/reload_theme.php?name=' . urlencode($new_file_name) . '&send_to=' . urlencode(PATH . SOFTWARE_DIRECTORY . '/' . $_POST['from'] . '.php?id=' . $new_theme_id));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/reload_theme.php?name=' . urlencode($new_file_name) . '&send_to=' . urlencode($copy_url));
         exit();
     
     // else, save the file
@@ -350,11 +346,8 @@ if (!$_POST) {
         // log the change and add a notice that the file was modified
         log_activity(lang(array('string'=>'the css for theme file ({var:1}) was modified','vars'=>$file_name)), $_SESSION['sessionusername']);
 
-        // if the user came from the edit theme file or edit design file screens, then add notice
-        if (
-            (($_POST['from'] ?? '') == 'edit_theme_file')
-            || (($_POST['from'] ?? '') == 'edit_design_file')
-        ) {
+        // if the user came from the edit theme file screen, then add notice
+        if (($_POST['from'] ?? '') == 'edit_theme_file') {
             $liveform->remove_form('edit_theme_css');
             include_once('liveform.class.php');
             $liveform = new liveform($_POST['from']);

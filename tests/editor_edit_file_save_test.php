@@ -35,7 +35,7 @@ function test_editor_edit_file_refuses_a_stale_save()
 
 // A design file in the Recycle Bin opened from an old link: Save wrote
 // over the binned file and Duplicate put a copy into the bin with no restore
-// record. Edit Design File already leaves the bin out of its gate.
+// record.
 function test_editor_edit_file_leaves_the_recycle_bin_out()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/editor_edit_file.php');
