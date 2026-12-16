@@ -22,6 +22,11 @@ description: Plan release-signing-keys: why a release carries a second, post-qua
 - A verifier of a few hundred lines and its twin in `download_assistant.php`; verifying is a few thousand hash calls (estimate, not measured).
 - The vendor signs with both keys. One signature file carries both, a line each, so the release answer keeps its fields.
 
+## What exactly is signed, and in which form?
+- The manifest's bytes, by both keys. The second signature is the pure form with an empty context (FIPS 205, `slh_verify`), never the pre-hash form; signing may be randomized.
+- The signature file: line 1 the base64 of the DER P-384 signature, line 2 the base64 of the 16,224 raw bytes; strict base64, blanks ignored.
+- The software keeps each public key as the PEM OpenSSL writes; the verifier takes the 48 raw bytes out of it. RK4 tests the external form with NIST's vectors, RK5 the two lines.
+
 ## What may the product say?
 - "Updates are verified with a classical and a post-quantum signature (SLH-DSA, FIPS 205)", once RK5 has landed and a release is signed so. Never "post-quantum encryption": stored values, passkeys and connections are not.
 
