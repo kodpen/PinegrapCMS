@@ -290,6 +290,12 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
         return pg_reseal_json_value($entry, $stored, $old_key, $new_key);
     }
 
+    // With the key unchanged (the daily run), a value already in the
+    // authenticated form has nothing to move to.
+    if (($old_key === $new_key) && pg_sealed_value_is_sealed($stored)) {
+        return $skipped;
+    }
+
     switch (isset($entry['kind']) ? $entry['kind'] : '') {
         case 'card':
             // A value up to 16 characters is a plain number from before
@@ -366,7 +372,9 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
             // plain is not: tokens and keys are ASCII, garbage text almost
             // never is. A binary value under the old key seldom opens with
             // the new key, never to text, and is sealed again as before.
-            $plain_new = pg_ssl_keys_open($parts[0], $parts[1], $new_key);
+            // With the key unchanged the check says nothing: both opens are
+            // the same.
+            $plain_new = ($old_key === $new_key) ? null : pg_ssl_keys_open($parts[0], $parts[1], $new_key);
 
             if (($plain_new !== null) && pg_reseal_is_text($plain_new)
                 && (empty($entry['json']) || is_array(json_decode($plain_new, true)))
@@ -643,4 +651,215 @@ function pg_reseal_run($old_key, $new_key, $registry = null)
     }
 
     return array('areas' => $counts, 'seconds' => round(microtime(true) - $started, 3));
+}
+
+/**
+ * The config_text row that keeps where the daily re-seal stopped.
+ */
+if (!defined('PG_RESEAL_DAILY_STATE')) {
+    define('PG_RESEAL_DAILY_STATE', 'reseal_daily');
+}
+
+/**
+ * The most values the daily re-seal reads in one run.
+ */
+if (!defined('PG_RESEAL_DAILY_LIMIT')) {
+    define('PG_RESEAL_DAILY_LIMIT', 300);
+}
+
+/**
+ * A registry entry as the daily re-seal reads it: only the rows whose value
+ * is not yet in the authenticated form. A JSON column with sealed values
+ * inside is read whole, as its sealed values are inside the text.
+ *
+ * @param array $entry
+ * @return array
+ */
+function pg_reseal_daily_entry(array $entry)
+{
+    if (!empty($entry['fields'])) {
+        return $entry;
+    }
+
+    $entry['where'] = '(' . $entry['where'] . ") AND (" . (string) $entry['column'] . " NOT LIKE 'pgenc2:%')";
+
+    return $entry;
+}
+
+/**
+ * The daily re-seal's stored place, with its defaults.
+ *
+ * @param string $raw the config_text value
+ * @return array entry (registry index), after (the last key read in that
+ *               entry), resealed and failed (in this pass), day (the last
+ *               run, Y-m-d), finished
+ */
+function pg_reseal_daily_state($raw)
+{
+    $state = array('entry' => 0, 'after' => '', 'resealed' => 0, 'failed' => 0, 'day' => '', 'finished' => false);
+    $data = json_decode((string) $raw, true);
+
+    if (!is_array($data)) {
+        return $state;
+    }
+
+    return array(
+        'entry'    => isset($data['entry']) ? max(0, (int) $data['entry']) : 0,
+        'after'    => isset($data['after']) ? (string) $data['after'] : '',
+        'resealed' => isset($data['resealed']) ? max(0, (int) $data['resealed']) : 0,
+        'failed'   => isset($data['failed']) ? max(0, (int) $data['failed']) : 0,
+        'day'      => isset($data['day']) ? (string) $data['day'] : '',
+        'finished' => !empty($data['finished']),
+    );
+}
+
+/**
+ * Whether the daily re-seal runs today.
+ *
+ * @param array  $state pg_reseal_daily_state()
+ * @param string $today Y-m-d
+ * @return bool
+ */
+function pg_reseal_daily_due(array $state, $today)
+{
+    return empty($state['finished']) && ((string) $state['day'] !== (string) $today);
+}
+
+/**
+ * The place after one read of an entry. A full page stays on the entry
+ * after its last key; anything else moves to the next entry. Past the last
+ * entry the pass ends: when it sealed nothing again and no write failed,
+ * no place holds an older form that opens and the re-seal is finished;
+ * otherwise the next pass starts from the first entry.
+ *
+ * @param array  $state    pg_reseal_daily_state()
+ * @param int    $count    the registry's entries
+ * @param bool   $full     whether the read filled its page
+ * @param string $last_key the key of the last row read
+ * @param array  $counts   status => count of this read
+ * @return array the new state
+ */
+function pg_reseal_daily_advance(array $state, $count, $full, $last_key, array $counts)
+{
+    $state['resealed'] += isset($counts['done']) ? (int) $counts['done'] : 0;
+    $state['failed'] += isset($counts['failed']) ? (int) $counts['failed'] : 0;
+
+    if ($full) {
+        $state['after'] = (string) $last_key;
+
+        return $state;
+    }
+
+    $state['entry']++;
+    $state['after'] = '';
+
+    if ($state['entry'] < (int) $count) {
+        return $state;
+    }
+
+    $state['finished'] = ($state['resealed'] === 0) && ($state['failed'] === 0);
+    $state['entry'] = 0;
+    $state['resealed'] = 0;
+    $state['failed'] = 0;
+
+    return $state;
+}
+
+/**
+ * Once a day, seals again in the authenticated form what an older form
+ * still holds, with the key unchanged: at most PG_RESEAL_DAILY_LIMIT values
+ * a run, through the registry's entries in order, until a whole pass seals
+ * nothing again. A value that does not open is left as it is. Each write
+ * goes back only where the column still holds the value read, so a save in
+ * between wins. Where it stopped is the config_text row
+ * PG_RESEAL_DAILY_STATE; a run claims its day there first, so of two
+ * overlapping runs only one reads.
+ *
+ * @param int|null $limit null is PG_RESEAL_DAILY_LIMIT
+ * @return int the values sealed again
+ */
+function pg_reseal_daily($limit = null)
+{
+    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+
+    if (($key === '') || !function_exists('openssl_encrypt') || !pg_schema_has('config_text')) {
+        return 0;
+    }
+
+    $raw = pg_config_text(PG_RESEAL_DAILY_STATE);
+    $state = pg_reseal_daily_state($raw);
+    $today = date('Y-m-d');
+
+    if (!pg_reseal_daily_due($state, $today)) {
+        return 0;
+    }
+
+    $state['day'] = $today;
+
+    if (!pg_config_text_claim(PG_RESEAL_DAILY_STATE, $raw, json_encode($state))) {
+        return 0;
+    }
+
+    $registry = pg_reseal_registry();
+    $count = count($registry);
+    $budget = ($limit === null) ? PG_RESEAL_DAILY_LIMIT : max(1, (int) $limit);
+    $resealed = 0;
+
+    if ($state['entry'] >= $count) {
+        $state['entry'] = 0;
+        $state['after'] = '';
+    }
+
+    while (($budget > 0) && !$state['finished']) {
+        $entry = pg_reseal_daily_entry($registry[$state['entry']]);
+        $table = (string) $entry['table'];
+        $column = (string) $entry['column'];
+        $row_key = isset($entry['key']) ? (string) $entry['key'] : '';
+        $iv_column = !empty($entry['iv_column']) ? (string) $entry['iv_column'] : '';
+        $counts = array();
+        $read = 0;
+        $last_key = '';
+        $page = ($row_key !== '') ? $budget : 1;
+
+        // The card cipher stops the request on a key over 32 characters.
+        $readable = pg_schema_has($table, $column) && (($iv_column === '') || pg_schema_has($table, $iv_column))
+            && !(($entry['kind'] === 'card') && (mb_strlen($key) > 32));
+
+        if ($readable) {
+            $sql = pg_reseal_select_sql($entry, ($row_key !== '') && ($state['after'] !== '') ? $row_key . ' > ?' : '')
+                . (($row_key !== '') ? ' ORDER BY ' . $row_key : '') . ' LIMIT ' . (int) $page;
+            $rows = db_q($sql, ($row_key !== '') && ($state['after'] !== '') ? array($state['after']) : array());
+
+            if ($rows instanceof mysqli_result) {
+                while ($row = mysqli_fetch_assoc($rows)) {
+                    $read++;
+                    $last_key = isset($row['reseal_key']) ? (string) $row['reseal_key'] : '';
+
+                    foreach (pg_reseal_row($entry, $row, $key, $key, 'pg_reseal_write', 'pg_reseal_reread') as $status => $n) {
+                        $counts[$status] = (isset($counts[$status]) ? $counts[$status] : 0) + $n;
+                    }
+                }
+
+                mysqli_free_result($rows);
+            } else {
+                error_log('Pinegrap: the daily re-seal could not read ' . $table . '.' . $column);
+                $counts['failed'] = 1;
+            }
+        }
+
+        $budget -= max(1, $read);
+        $resealed += isset($counts['done']) ? (int) $counts['done'] : 0;
+        $before = $state['entry'];
+        $state = pg_reseal_daily_advance($state, $count, ($row_key !== '') && ($read >= $page), $last_key, $counts);
+
+        // A pass ends this run, so a value that does not open is read at
+        // most once a day.
+        if (($state['entry'] === 0) && ($before !== 0)) {
+            break;
+        }
+    }
+
+    pg_config_text_save(PG_RESEAL_DAILY_STATE, json_encode($state));
+
+    return $resealed;
 }
