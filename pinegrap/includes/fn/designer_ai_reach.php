@@ -125,7 +125,8 @@ function pg_design_ai_talk_proposal_of($card_id)
  * that sends it to the Studio. Decided: one quiet line, with Take back while
  * the page is as the change left it. Pure but for lang().
  *
- * @param array  $proposal   pg_design_ai_proposal_present()
+ * @param array  $proposal   pg_design_ai_proposal_present(), with design_details
+ *                           (its operations hold design details)
  * @param bool   $revertible pg_design_ai_revertible()
  * @param string $decided    the time it was decided, as the talk writes it
  * @param string $open_url   the Studio on the proposal, '' for none
@@ -153,6 +154,8 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url)
         $texts[] = (string) ($detail['line'] ?? '');
         $design = $design || ((string) ($detail['kind'] ?? '') === 'design');
     }
+
+    $design = $design || !empty($proposal['design_details']);
 
     if (!empty($proposal['whole_page'])) {
         $texts[] = lang('Rewrites the whole page');
@@ -239,6 +242,9 @@ function pg_design_ai_talk_cards($request_ids)
     foreach ((array) db_items("SELECT * FROM design_proposals
         WHERE request_id IN (" . implode(',', $ids) . ") AND " . PG_DESIGN_AI_ROWS . " ORDER BY id") as $row) {
         $present = pg_design_ai_proposal_present($row);
+        // As the apply reads them (pg_design_ai_apply_plan()): the stored
+        // operations, not only the details the card can show.
+        $present['design_details'] = pg_design_ai_details_kinds(json_decode((string) $row['ops'], true))['design'];
         $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
         $url = ((string) $present['edit_url'] !== '') ? $base . (string) $present['edit_url'] : '';
         $out[(int) $row['request_id']][] = pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url);

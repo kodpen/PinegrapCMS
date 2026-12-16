@@ -114,6 +114,10 @@ function test_designer_ai_reach_card_studio_only()
 	pg_assert_true($design['can_dismiss']);
 	pg_assert_same('Open the page in the Page Design Studio to apply it.', $design['elsewhere']);
 
+	$raw = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('design_details' => true)), false, '', 'u');
+
+	pg_assert_false($raw['can_apply'], 'design details in the operations');
+
 	$block = pg_design_ai_talk_card(designer_ai_reach_test_proposal(array('studio_only' => true)), false, '', 'u');
 
 	pg_assert_false($block['can_apply'], 'a palette block');
