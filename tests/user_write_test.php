@@ -78,7 +78,7 @@ function test_user_write_screens_use_the_module()
 	}
 
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
-	pg_assert_contains('pg_user_delete($audit_user_id)', $edit, 'the edit screen deletes through the module');
+	pg_assert_contains('pg_user_delete($audit_user_id, (int) $user[\'id\'])', $edit, 'the edit screen deletes through the module');
 
 	foreach (array('add_user.php', 'edit_user.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);

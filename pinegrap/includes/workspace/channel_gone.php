@@ -202,13 +202,18 @@ function ws_channel_gone_tell_owner($channel, $next, $actor_id, $quiet = false)
 }
 
 /**
- * The name a person is shown by, read before their account goes.
+ * The name a person is shown by, read before their account goes; '' for an
+ * account already deleted (ws_people() names one by a stand-in).
  *
  * @param int $user_id
  * @return string
  */
 function ws_channel_gone_person_name($user_id)
 {
+    if ((int) db_value("SELECT COUNT(*) FROM user WHERE user_id = '" . (int) $user_id . "'") === 0) {
+        return '';
+    }
+
     $person = ws_people(array((int) $user_id))[(int) $user_id] ?? null;
 
     return is_array($person) ? (string) $person['name'] : '';
@@ -230,7 +235,7 @@ function ws_channels_user_deleted($user_id, $actor_id = 0)
     $user_id = (int) $user_id;
     $name = ws_channel_gone_person_name($user_id);
     $channels = (array) db_items("SELECT c.* FROM ws_channels c
-            JOIN ws_channel_members m ON m.channel_id = c.id
+            JOIN ws_channel_members m ON c.id = m.channel_id
         WHERE m.user_id = '" . $user_id . "' ORDER BY c.id");
 
     foreach ($channels as $channel) {
@@ -299,7 +304,7 @@ function ws_channels_user_left_team($user_id, $actor_id = 0, $quiet = false)
     $passed = 0;
     $channels = (array) db_items("SELECT * FROM ws_channels
         WHERE owner_user_id = '" . $user_id . "' AND archived_at = 0
-            AND kind NOT IN ('direct', 'assistant', 'mailbox') ORDER BY id");
+            AND kind NOT IN ('mailbox', 'direct', 'assistant') ORDER BY id");
 
     foreach ($channels as $channel) {
         $next = ws_channel_gone_successor((int) $channel['id'], $user_id);
@@ -342,7 +347,7 @@ function ws_channels_owner_gone_pass()
     $owners = (array) db_values("SELECT DISTINCT c.owner_user_id FROM ws_channels c
             LEFT JOIN user u ON u.user_id = c.owner_user_id
             LEFT JOIN ws_profiles p ON p.user_id = c.owner_user_id
-        WHERE c.archived_at = 0 AND c.owner_user_id > 0 AND c.kind NOT IN ('direct', 'assistant', 'mailbox')
+        WHERE c.archived_at = 0 AND c.owner_user_id > 0 AND c.kind NOT IN ('mailbox', 'direct', 'assistant')
             AND (u.user_id IS NULL OR NOT (" . ws_team_condition() . "))");
 
     foreach ($owners as $owner_id) {
@@ -357,7 +362,7 @@ function ws_channels_owner_gone_pass()
         // leaving says who owns it now.
         foreach ((array) db_items("SELECT * FROM ws_channels
             WHERE owner_user_id = '" . $owner_id . "' AND archived_at = 0
-                AND kind NOT IN ('direct', 'assistant', 'mailbox') ORDER BY id") as $channel) {
+                AND kind NOT IN ('mailbox', 'direct', 'assistant') ORDER BY id") as $channel) {
             $next = ws_channel_gone_successor((int) $channel['id'], $owner_id);
 
             if ($next <= 0) {
