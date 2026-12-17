@@ -319,3 +319,17 @@ function test_workspace_agent_instructions_request_files_sentence()
 	pg_assert_true($before !== $text, 'the sentence comes out whole');
 	pg_assert_false(ws_agent_instructions_version($before) === ws_agent_instructions_version($text), 'the version changes with it');
 }
+
+// The instructions name the files_unread refusal, and their version moves.
+function test_workspace_agent_instructions_files_unread()
+{
+	$line = 'A 409 files_unread answer means you answered without reading the request\'s files: read the files it names, then answer again; if you cannot read one, say so in the answer. It is said once a request.';
+	$text = workspace_agent_instructions_test_text('poll');
+
+	pg_assert_same(1, substr_count($text, $line), 'once in the instructions');
+
+	$before = str_replace("\n" . $line, '', $text);
+
+	pg_assert_true($before !== $text, 'the line comes out whole');
+	pg_assert_false(ws_agent_instructions_version($before) === ws_agent_instructions_version($text), 'the version changes with it');
+}
