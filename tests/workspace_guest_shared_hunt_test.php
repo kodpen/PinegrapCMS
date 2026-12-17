@@ -107,3 +107,13 @@ function test_ws_guest_state_sends_only_the_faces_the_page_draws()
 	pg_assert_true(strpos($body, 'ORDER BY joined_at LIMIT 4') !== false);
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js'), '(data.staff || []).slice(0, 4)') !== false);
 }
+
+function test_a_forwarded_guest_line_is_drawn_with_a_guests_marks()
+{
+	// The panel draws a guest's words with the few marks a guest may use
+	// (messages.php); a forward of them drew tables, checklists and sums.
+	$body = workspace_guest_shared_hunt_test_function('includes/workspace/forward.php', 'ws_message_forwards_map');
+
+	pg_assert_true(strpos($body, "(\$row['source_sender_kind'] === 'guest')") !== false);
+	pg_assert_true(strpos($body, 'ws_guest_render((string) $row[\'body\'])') !== false);
+}
