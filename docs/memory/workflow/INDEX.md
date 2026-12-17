@@ -487,6 +487,7 @@
 - designer-use-round-options-panel.md: Use round UR4 (plan designer-use-round): the Options panel's DO2 to DO26 parts used in a browser at 1440, 390 and 240 px, light and dark, by keyboard; the eight faults fixed
 - designer-use-round-phone-activity-compare.md: Designer use round UR6 (#11855): "Preview on a phone", History's Activity tab and "Compare with the live page" used in a browser as a first-time person; faults found, fixed and left
 - designer-use-round-prototype-sketch.md: Use round UR3 (PR #11884): the Prototype view's Sketch tool used in a browser as a drawing board; the eight fixes, what was left and what could not be run
+- dev-machine-pull-refused.md: dev.pinegrap.com's pull stops with "local changes would be overwritten" for hundreds of files whose content is unchanged: the cause (stale sizes in the index), how to tell, the fix
 - dev-machine-testing.md: Testing on dev.pinegrap.com (the owner's PC): what may be written, the shared sign-in and page lock, the shared checkout, asking for a page as a visitor, logs and the job's heartbeat, browser traps
 - dev-machine-unrun-steps.md: After a pull on dev.pinegrap.com: the open version's schema steps do not run by themselves, how to tell which are missing, and how they are run with the owner's go-ahead
 - dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again [decision: decisions-made-product-128.md]
