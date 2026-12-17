@@ -481,7 +481,10 @@ if ($order_submitted == false) {
             } elseif ($posted_quantity != $order_item['quantity']) {
                 $query = "UPDATE order_items SET quantity = ? WHERE id = ?";
                 $result = db_q($query, array((string) $posted_quantity, (string) $order_item['id'])) or output_error('Query failed.');
-                
+
+                // The units the line no longer holds and its recipient's shipping.
+                pg_express_order_quantity_written($order_item['id'], $order_item['quantity'], $posted_quantity);
+
                 $order_items[$key]['quantity'] = $posted_quantity;
             }
         }

@@ -92,6 +92,71 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
     return false;
 }
 
+/**
+ * What follows a quantity the express order page wrote, as on the cart pages
+ * (cart_action.php, shopping_cart.php): 'drop_units' when the line went
+ * down (the File Upload answers and gift card recipients of the units above
+ * go), 'shipping' when its recipient already has an address and a method
+ * (ship_tos.complete), whose stored shipping is charged for what it holds
+ * now. Pure.
+ *
+ * @param int        $was         the quantity before the write
+ * @param int        $now         the quantity written
+ * @param int        $ship_to_id  the line's recipient, 0 for none
+ * @param int|string $complete    ship_tos.complete of that recipient
+ * @return string[]
+ */
+function pg_express_order_quantity_steps($was, $now, $ship_to_id, $complete)
+{
+    $steps = array();
+    if ((int) $now === (int) $was) {
+        return $steps;
+    }
+    if ((int) $now < (int) $was) {
+        $steps[] = 'drop_units';
+    }
+    if (((int) $ship_to_id > 0) && ((int) $complete === 1)) {
+        $steps[] = 'shipping';
+    }
+    return $steps;
+}
+
+/**
+ * Runs pg_express_order_quantity_steps() for one line after
+ * express_order.php wrote its quantity. Before, the page kept the files and
+ * gift card recipients of units the line no longer held, and drew a
+ * recipient's shipping for the old quantity, so the next "Complete Order"
+ * was refused for a total that had changed.
+ *
+ * @param int $order_item_id
+ * @param int $was
+ * @param int $now
+ * @return void
+ */
+function pg_express_order_quantity_written($order_item_id, $was, $now)
+{
+    $line = db_item(
+        "SELECT order_items.ship_to_id, ship_tos.complete
+         FROM order_items
+         LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
+         WHERE order_items.id = '" . (int) $order_item_id . "'");
+    if (!is_array($line)) {
+        return;
+    }
+    foreach (pg_express_order_quantity_steps($was, $now, $line['ship_to_id'] ?? 0, $line['complete'] ?? 0) as $step) {
+        if ($step === 'drop_units') {
+            if (function_exists('pg_pfu_quantity_lowered')) {
+                pg_pfu_quantity_lowered($order_item_id, $was, $now);
+            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
+            pg_order_item_gift_cards_trim($order_item_id, $now);
+        } elseif ($step === 'shipping') {
+            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+            update_shipping_cost_for_ship_to($line['ship_to_id']);
+        }
+    }
+}
+
 // ── Designer bindings: walk tree for express-order section markers ──────────
 // Uses the SAME convention as the catalog widget: `props._bindings.section`
 // (not a top-level `_bindings`). Values are prefixed `eo_` so they don't
@@ -679,6 +744,65 @@ function pg_eo_fill_empty_selects(&$tree, $options, $values = array())
     }
 }
 
+/**
+ * Selects the option of a select node whose value is $value: a browser
+ * ignores a `value` attribute on <select>, so a pick list the designer filled
+ * with its own options came back on its first option after a refused submit.
+ * An option without a value attribute is matched by its text, as a browser
+ * posts it; options inside an optgroup count. Nothing posted, or no option
+ * with that value, leaves the designer's own selection. Pure.
+ *
+ * @param array  $select  the select node, changed in place
+ * @param string $value   the visitor's value
+ * @return bool  whether an option was selected
+ */
+function pg_eo_select_pick(&$select, $value)
+{
+    $value = (string)$value;
+    if ($value === '' || empty($select['children']) || !is_array($select['children'])) return false;
+
+    $option_value = function ($node) {
+        foreach ((array)($node['props']['_attrs'] ?? array()) as $a) {
+            if (is_array($a) && ($a['name'] ?? '') === 'value') return (string)($a['value'] ?? '');
+        }
+        return (string)($node['props']['text'] ?? '');
+    };
+    $hit = false;
+    $find = function ($nodes) use (&$find, &$hit, $value, $option_value) {
+        foreach ((array)$nodes as $n) {
+            if ($hit || !is_array($n)) return;
+            $tag = strtolower((string)($n['props']['tag'] ?? ''));
+            if ($tag === 'option' && $option_value($n) === $value) $hit = true;
+            elseif ($tag === 'optgroup') $find($n['children'] ?? array());
+        }
+    };
+    $find($select['children']);
+    if (!$hit) return false;
+
+    $done = false;
+    $mark = function (&$nodes) use (&$mark, &$done, $value, $option_value) {
+        foreach ($nodes as $i => $n) {
+            if (!is_array($n)) continue;
+            $tag = strtolower((string)($n['props']['tag'] ?? ''));
+            if ($tag === 'optgroup' && !empty($n['children']) && is_array($n['children'])) {
+                $mark($nodes[$i]['children']);
+                continue;
+            }
+            if ($tag !== 'option') continue;
+            $attrs = array_values(array_filter((array)($n['props']['_attrs'] ?? array()), function ($a) {
+                return !(is_array($a) && ($a['name'] ?? '') === 'selected');
+            }));
+            if (!$done && $option_value($n) === $value) {
+                $attrs[] = array('name' => 'selected', 'value' => '');
+                $done = true;
+            }
+            $nodes[$i]['props']['_attrs'] = $attrs;
+        }
+    };
+    $mark($select['children']);
+    return true;
+}
+
 // A format after a token (^^__cart_total^^%%upper%%) is read, never
 // printed (pg_sw_fill_token_map()).
 function _eo_replace_tokens($html, $vars)
@@ -1144,7 +1268,8 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
                     $tree['props']['_attrs'][] = array('name' => 'checked', 'value' => '');
                 }
             } else {
-                // text/email/tel/number/etc. + select
+                // text/email/tel/number/etc. + select (a select's options carry the pick)
+                if ($tag_lc === 'select') pg_eo_select_pick($tree, $session_val);
                 $found_val = false;
                 foreach ($tree['props']['_attrs'] as $i => $a) {
                     if (is_array($a) && isset($a['name']) && $a['name'] === 'value') {
@@ -1368,6 +1493,7 @@ function _eo_prefill_input_values_in_tree(&$tree, $lf)
                 }
             } else {
                 // <input> (text/email/tel/etc.) or <select> — override `value` attr.
+                if ($tag_lc === 'select') pg_eo_select_pick($tree, $session_val);
                 $found = false;
                 foreach ($tree['props']['_attrs'] as $i => $a) {
                     if (is_array($a) && isset($a['name']) && $a['name'] === 'value') {
