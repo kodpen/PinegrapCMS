@@ -1486,7 +1486,7 @@ function pg_image_editor_single_keys()
         'token', 'action', 'mode', 'file_id', 'file_name', 'folder_id', 'version_id', 'base', 'name',
         'kind', 'object_type', 'object_id', 'column', 'from', 'to', 'target', 'upload', 'family',
         'weight', 'italic', 'search', 'svg', 'png', 'on', 'picture', 'overlay', 'colour', 'size',
-        'offset', 'table', 'language', 'stamp', 'fit', 'copy_name',
+        'offset', 'table', 'language', 'stamp', 'fit', 'copy_name', 'after',
     );
 }
 
