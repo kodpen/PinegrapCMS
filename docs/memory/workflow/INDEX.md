@@ -231,6 +231,7 @@
 - decisions-made-product-243.md: Decisions made, product part 243 (2026-12-16): the software is made ready for post-quantum; a release is verified with P-384 and SLH-DSA together; beta sites move by hand
 - decisions-made-product-244.md: Decisions made, product part 244 (2026-12-16): a site whose PHP has no OpenSSL updates on the post-quantum release signature alone, with a System Status warning
 - decisions-made-product-245.md: Decisions made, product part 245 (2026-12-16): the comments widget gets the thread look people know from social sites: replies under a comment, likes by members, an action row, own edit
+- decisions-made-product-246.md: Decisions made, product part 246 (2026-12-17): a Data table is shown on a site page by a system widget and written from a site page under four site permissions; the safe level is kept
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
@@ -464,6 +465,7 @@
 - decisions-made-workspace-73.md: Decisions made, workspace part 73 (2026-12-16): a channel gets Mark as unread, a hand-over of its ownership, a typing line and a grouped message menu
 - decisions-made-workspace-74.md: Decisions made, workspace part 74 (2026-12-16): a call's card shows on every screen and the call is notified to the person's devices; a group's call notifies without ringing
 - decisions-made-workspace-75.md: Decisions made, workspace part 75 (2026-12-16): the eleven things a reading of calls found missing are all built (busy, ringback, Call back, quiet hours, In a call, marks, devices)
+- decisions-made-workspace-76.md: Decisions made, workspace part 76 (2026-12-17): Data tables move out of the Workspace the way automation flows did: on behind the right, no switch of their own, the ws_ names kept
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form

@@ -466,6 +466,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-243.md: Is the software made ready for post-quantum cryptography? (owner, 2026-12-16, agent channel message 2707)
 - decisions-made-product-244.md: May a site without OpenSSL update? (owner, 2026-12-16, agent channel poll 2720)
 - decisions-made-product-245.md: How does a page's comment thread look and work? (owner, 2026-12-16, agent channel message 2963; polls of messages 2965 and 2966)
+- decisions-made-product-246.md: How is a Data table shown on a site? (owner, 2026-12-17, agent channel messages 3095, 3096 and 3101)
+- decisions-made-product-246.md: May a site page write a Data table? (owner, 2026-12-17, agent channel messages 3105 and 3110)
+- decisions-made-product-246.md: Is a game's score table the aim? (owner, 2026-12-17, agent channel message 3117)
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
@@ -1130,6 +1133,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-74.md: What does a group's call do? (owner, 2026-12-16, poll of agent channel message 2946)
 - decisions-made-workspace-74.md: For running sites?
 - decisions-made-workspace-75.md: Which of the things calls do not do are built? (owner, 2026-12-16, poll of agent channel message 2959)
+- decisions-made-workspace-76.md: Do Data tables stay inside the Workspace? (owner, 2026-12-17, agent channel message 3118)
 - decisions-made-workspace-8.md: How are notes grouped? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: How are notes locked? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: Why previews in a note? (owner, 2026-11-07, in chat)
