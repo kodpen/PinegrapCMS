@@ -149,6 +149,7 @@
 - calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first [decision: here]
 - calls-choices.md: Workspace calls remember the chosen microphone, camera and speaker and the mute and camera state in the browser (CN1, #11384): the key, the fallback, the Speaker or headphones select [decision: here]
 - calls-endurance.md: Workspace calls on a phone and a changing network (CL8, #11156): call buttons at phone width, window places, ICE restart, a vanished member out after 90 s, Join here
+- calls-group-ring.md: A group's Workspace call (CRE3): the `call` line each member gets when it starts, its words started/ended, read on join or opening the channel; the silent card with Join on every screen [decision: here]
 - calls-group.md: A group's Workspace call (CL3): no ring in a group, the head's Join button (n/4, full), the mesh grid of four, the speaking mark, five minutes alone
 - calls-guest.md: A guest in a Workspace call (CL5): the guest page's bar with Join (no start), the call window on the guest page, call_sync, a guest room's call on the staff's side (no ring, no decline)
 - calls-hand.md: Raise hand / Lower hand in a Workspace call, the tile's Hand raised and Weak connection marks (getStats), "You are muted" while speaking muted (CN6, #11385)
