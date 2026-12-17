@@ -19889,6 +19889,400 @@ const StyleDesigner = (function () {
         el.appendChild(box);
     }
 
+    // ── The Data widget's panel ─────────────────────────────────────────
+    // The tables the person manages (designer/data_view_tables), each open
+    // or closed to the site, with only the columns the site reads. Asked
+    // again when the panel is drawn half a minute after the last answer, so
+    // a table opened under Site access meanwhile shows up.
+    var _sdDataViewTables = { at: 0, loading: false, ready: false, tables: null };
+
+    function _sdDataViewTablesGet() {
+        var st = _sdDataViewTables;
+        if (st.loading || (st.tables && (Date.now() - st.at) < 30000)) return st;
+        st.loading = true;
+        _pgApiPost('data_view_tables', {}).then(function (res) {
+            var before = JSON.stringify([st.ready, st.tables]);
+            st.loading = false;
+            st.at = Date.now();
+            st.ready = !!(res && res.status === 'success' && res.ready);
+            st.tables = (res && res.status === 'success' && Array.isArray(res.tables)) ? res.tables : [];
+            if (JSON.stringify([st.ready, st.tables]) !== before && typeof renderProperties === 'function') renderProperties();
+        }).catch(function () {
+            st.loading = false;
+            st.at = Date.now();
+            if (!st.tables) { st.tables = []; if (typeof renderProperties === 'function') renderProperties(); }
+        });
+        return st;
+    }
+
+    function _sdDataViewTableOf(id) {
+        var list = _sdDataViewTables.tables || [];
+        id = parseInt(id, 10) || 0;
+        for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+        return null;
+    }
+
+    // A description held to what the chosen table opens to the site
+    // (pg_data_view_check() refuses the rest): the label, values, columns
+    // and filter only on open columns, a chart's values numbers (five, a
+    // donut one; none to count rows), a table's columns twelve at most,
+    // three conditions, five colours, the row limit in its range. Without
+    // the table's columns at hand (not read yet, not offered) it is left as
+    // it is. Pure; changes `cfg` in place and returns it.
+    function _sdDataViewFit(cfg, table) {
+        if (!cfg || !table || !Array.isArray(table.columns)) return cfg;
+        var cols = table.columns, byId = {}, open = [], nums = [];
+        cols.forEach(function (c) { byId[String(c.id)] = c; open.push(String(c.id)); if (c.number) nums.push(String(c.id)); });
+        var isTable = cfg.show === 'table';
+        if (!isTable) cfg.show = 'chart';
+        if (['bar', 'stacked_bar', 'line', 'area', 'donut'].indexOf(cfg.kind) === -1) cfg.kind = 'bar';
+        if (['none', 'sum', 'count', 'average'].indexOf(cfg.group) === -1) cfg.group = 'none';
+        if (['none', 'label', 'value'].indexOf(cfg.sort) === -1) cfg.sort = 'none';
+        if (cfg.dir !== 'desc') cfg.dir = 'asc';
+        var uniq = function (list, allowed, max) {
+            var out = [];
+            (Array.isArray(list) ? list : []).forEach(function (id) {
+                id = String(id);
+                if (allowed.indexOf(id) !== -1 && out.indexOf(id) === -1 && out.length < max) out.push(id);
+            });
+            return out;
+        };
+        cfg.columns = uniq(cfg.columns, open, 12);
+        if (isTable && !cfg.columns.length) cfg.columns = open.slice(0, 12);
+        cfg.values = uniq(cfg.values, nums, cfg.kind === 'donut' ? 1 : 5);
+        var label = String(cfg.label == null ? '' : cfg.label);
+        if (isTable) {
+            if (cfg.columns.indexOf(label) === -1) label = cfg.columns[0] || '';
+        } else if (open.indexOf(label) === -1) {
+            label = open.filter(function (id) { return nums.indexOf(id) === -1; })[0] || open[0] || '';
+        }
+        if (label === '') delete cfg.label; else cfg.label = label;
+        if (!isTable && cfg.group !== 'count' && !cfg.values.length) {
+            if (nums.length) cfg.values = [nums.filter(function (id) { return id !== label; })[0] || nums[0]];
+            else cfg.group = 'count';
+        }
+        if (cfg.group === 'count') cfg.values = [];
+        cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).filter(function (w) {
+            var c = w ? byId[String(w.column)] : null;
+            return c && (c.ops || []).some(function (o) { return o[0] === w.op; });
+        }).slice(0, 3).map(function (w) {
+            return { column: parseInt(w.column, 10), op: w.op, value: (w.value == null) ? '' : String(w.value) };
+        });
+        cfg.colours = (Array.isArray(cfg.colours) ? cfg.colours : []).filter(function (c) {
+            return /^#[0-9a-f]{6}$/i.test(String(c));
+        }).map(function (c) { return String(c).toLowerCase(); }).slice(0, 5);
+        var top = isTable ? 100 : 50;
+        var lim = parseInt(cfg.limit, 10);
+        cfg.limit = (lim > 0) ? Math.min(lim, top) : 0;
+        if (typeof cfg.title !== 'string') cfg.title = '';
+        cfg.title = cfg.title.replace(/[\r\n]+/g, ' ').slice(0, 120);
+        return cfg;
+    }
+
+    // The colours a chart may take: the design's own (the worn palette's
+    // main, second and accent colours) and Bootstrap's state colours, as
+    // [token name, #rrggbb].
+    function _sdDataViewColours() {
+        var six = function (v) {
+            v = String(v || '').trim().toLowerCase();
+            if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+            return /^#[0-9a-f]{6}$/.test(v) ? v : '';
+        };
+        var c = (typeof _sdThemeColors === 'function') ? _sdThemeColors() : {};
+        var pal = (typeof _sdThemeFind === 'function' && typeof _sdThemeValue === 'function') ? _sdThemeFind('palette', _sdThemeValue('palette')) : null;
+        var out = [], seen = {};
+        [[_sdT('Primary'), c.primary || '#0d6efd'], [_sdT('Secondary'), c.secondary || '#6c757d'], [_sdT('Accent'), pal && pal.accent],
+         [_sdT('Success'), '#198754'], [_sdT('Info'), '#0dcaf0'], [_sdT('Warning'), '#ffc107'], [_sdT('Danger'), '#dc3545']].forEach(function (t) {
+            var v = six(t[1]);
+            if (v && !seen[v]) { seen[v] = 1; out.push([t[0], v]); }
+        });
+        return out;
+    }
+
+    // A chart kind's small drawing on its card.
+    function _sdDataViewKindIcon(kind) {
+        var p = {
+            bar:         '<rect x="3" y="12" width="4" height="9"/><rect x="10" y="6" width="4" height="15"/><rect x="17" y="9" width="4" height="12"/>',
+            stacked_bar: '<rect x="3" y="12" width="4" height="9"/><rect x="3" y="7" width="4" height="4" opacity=".5"/><rect x="10" y="9" width="4" height="12"/><rect x="10" y="3" width="4" height="5" opacity=".5"/><rect x="17" y="14" width="4" height="7"/><rect x="17" y="8" width="4" height="5" opacity=".5"/>',
+            line:        '<polyline points="3,17 9,10 14,13 21,5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+            area:        '<polygon points="3,21 3,16 9,9 14,12 21,5 21,21" opacity=".6"/><polyline points="3,16 9,9 14,12 21,5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+            donut:       '<path d="M12 3a9 9 0 1 1-8.5 6l3.8 1.3A5 5 0 1 0 12 7z"/><path d="M11 3.1v4a5 5 0 0 0-3.7 2.3L3.8 8A9 9 0 0 1 11 3.1z" opacity=".5"/>'
+        }[kind] || '';
+        return '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">' + p + '</svg>';
+    }
+
+    // The settings card of a Data widget: the table, Chart or Table, a
+    // chart's kind, labels, values, grouping and sort or a table's columns,
+    // then the rows, the filter, the title and the colours. Every control
+    // carries data-sw-dv* and writes through _sdDataViewWrite().
+    function _sdDataViewPanel(sid, cfg) {
+        var st = _sdDataViewTablesGet();
+        var hint = function (t) { return '<div class="sd-dv-hint">' + t + '</div>'; };
+        var where = esc(_sdT('Data tables')) + ' › ' + esc(_sdT('Share')) + ' › ' + esc(_sdT('Site access'));
+        if (!st.tables) return row(_sdT('Data table'), '<span class="sd-prop-static">' + esc(_sdT('Loading...')) + '</span>');
+        if (!st.ready) return hint(esc(_sdT('Data tables are not available on this site yet, or not to you.')));
+        var curId = parseInt(cfg.table, 10) || 0;
+        var cur = _sdDataViewTableOf(curId);
+        var open = st.tables.filter(function (t) { return t.state === 'open'; });
+        var closed = st.tables.filter(function (t) { return t.state !== 'open'; });
+        var opts = '<option value="0"' + (curId ? '' : ' selected') + '>' + esc(_sdT('— Choose a table —')) + '</option>';
+        open.forEach(function (t) {
+            opts += '<option value="' + t.id + '"' + (t.id === curId ? ' selected' : '') + '>' + esc(t.name) + '</option>';
+        });
+        if (closed.length) {
+            opts += '<optgroup label="' + esc(_sdT('Closed to the site')) + '">';
+            closed.forEach(function (t) {
+                opts += '<option value="' + t.id + '" disabled' + (t.id === curId ? ' selected' : '') + '>' + esc(t.name) + '</option>';
+            });
+            opts += '</optgroup>';
+        }
+        if (curId && !cur) opts += '<option value="' + curId + '" selected disabled>' + esc(_sdT('Table #{var} (not one you manage)', String(curId))) + '</option>';
+        var body = row(_sdT('Data table'),
+            '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="table">' + opts + '</select>' +
+            ((open.length || (cur && cur.state !== 'open')) ? '' : hint(esc(_sdT('None of the tables you manage is open to the site.')) + ' ' + _sdT('A table is opened under {var}.', where))) +
+            ((cur && cur.state !== 'open') ? hint(_sdT('This table is closed to the site: visitors see nothing of it. It is opened under {var}.', where)) : '') +
+            (open.length ? hint(esc(_sdT('Only tables whose View is open to the site are offered, and only the columns they open.'))) : ''));
+        if (!cur || cur.state !== 'open') return body;
+        var cols = cur.columns, byId = {};
+        cols.forEach(function (c) { byId[c.id] = c; });
+        var isTable = cfg.show === 'table';
+        // A row whose control needs the panel's whole width (cards, check
+        // lists, segments, the filter) stands it under its label.
+        var wide = function (label, ctrl) {
+            return row(label, ctrl).replace('<div class="sd-prop-row', '<div class="sd-prop-row sd-row-stack');
+        };
+        var choose = function (key, val, pairs) {
+            return '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="' + key + '">' +
+                pairs.map(function (p) { return '<option value="' + esc(p[0]) + '"' + (String(val) === String(p[0]) ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
+                '</select>';
+        };
+        // Two values as the panel's button group: the hidden select
+        // writes (_sdSegClick() sets it and fires its change).
+        var seg = function (key, val, pairs) {
+            return '<div class="sd-seg-grp" role="group">' +
+                '<select class="sd-seg-src" hidden tabindex="-1" aria-hidden="true" data-sw-id="' + sid + '" data-sw-dv="' + key + '">' +
+                pairs.map(function (p) { return '<option value="' + p[0] + '"' + (String(val) === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
+                '</select>' +
+                pairs.map(function (p) {
+                    var on = String(val) === p[0];
+                    return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(p[1]) + '</button>';
+                }).join('') + '</div>';
+        };
+        body += wide(_sdT('Show as'), seg('show', isTable ? 'table' : 'chart', [['chart', _sdT('As a chart')], ['table', _sdT('As a table')]]));
+        if (!isTable) {
+            var kinds = [['bar', _sdT('Bar chart')], ['stacked_bar', _sdT('Stacked bar')], ['line', _sdT('Line chart')], ['area', _sdT('Area chart')], ['donut', _sdT('Donut chart')]];
+            body += wide(_sdT('Kind'), '<div class="sd-dv-kinds" role="group">' + kinds.map(function (k) {
+                var on = (cfg.kind || 'bar') === k[0];
+                return '<button type="button" class="sd-dv-kind' + (on ? ' sd-dv-on' : '') + '" data-sw-id="' + sid + '" data-sw-dv-kind="' + k[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(k[1]) + '">' +
+                    _sdDataViewKindIcon(k[0]) + '<span>' + esc(k[1]) + '</span></button>';
+            }).join('') + '</div>');
+            body += row(_sdT('Labels'), choose('label', cfg.label, cols.map(function (c) { return [c.id, c.name]; })));
+            var nums = cols.filter(function (c) { return c.number; });
+            var vals = Array.isArray(cfg.values) ? cfg.values.map(String) : [];
+            var cap = cfg.kind === 'donut' ? 1 : 5;
+            if (cfg.group !== 'count') {
+                body += wide(_sdT('Values'), nums.length
+                    ? '<div class="sd-dv-list">' + nums.map(function (c) {
+                        var on = vals.indexOf(c.id) !== -1;
+                        return '<label class="sd-dv-item"><input type="checkbox" data-sw-id="' + sid + '" data-sw-dv-value="' + esc(c.id) + '"' + (on ? ' checked' : '') +
+                            ((!on && vals.length >= cap && cap > 1) ? ' disabled' : '') + '> <span>' + esc(c.name) + '</span></label>';
+                    }).join('') + '</div>' + hint(esc(cap === 1 ? _sdT('A donut shows one value column.') : _sdT('Up to five number columns.')))
+                    : hint(esc(_sdT('This table opens no number column to the site: the chart counts rows.'))));
+            }
+            body += row(_sdT('Group'), choose('group', cfg.group || 'none', [['none', _sdT('None')], ['sum', _sdT('Sum')], ['count', _sdT('Count')], ['average', _sdT('Average')]]));
+            body += row(_sdT('Sort'), choose('sort', cfg.sort || 'none', [['none', _sdT('As in the table')], ['label', _sdT('By label')], ['value', _sdT('By value')]]));
+            if ((cfg.sort || 'none') !== 'none') body += wide(_sdT('Direction'), seg('dir', cfg.dir || 'asc', [['asc', _sdT('Ascending')], ['desc', _sdT('Descending')]]));
+        } else {
+            var picked = Array.isArray(cfg.columns) ? cfg.columns.map(String) : [];
+            var ordered = picked.filter(function (id) { return byId[id]; }).map(function (id) { return byId[id]; })
+                .concat(cols.filter(function (c) { return picked.indexOf(c.id) === -1; }));
+            body += wide(_sdT('Columns'), '<div class="sd-dv-list">' + ordered.map(function (c) {
+                var on = picked.indexOf(c.id) !== -1, at = picked.indexOf(c.id);
+                return '<div class="sd-dv-item">' +
+                    '<label><input type="checkbox" data-sw-id="' + sid + '" data-sw-dv-col="' + esc(c.id) + '"' + (on ? ' checked' : '') + ((!on && picked.length >= 12) ? ' disabled' : '') + '> <span>' + esc(c.name) + '</span></label>' +
+                    (on ? '<span class="sd-dv-moves">' +
+                        '<button type="button" class="sd-icon-btn" data-sw-id="' + sid + '" data-sw-dv-move="' + esc(c.id) + '" data-sw-dv-by="-1"' + (at === 0 ? ' disabled' : '') + ' title="' + esc(_sdT('Move up')) + '" aria-label="' + esc(_sdT('Move {var} up', c.name)) + '"><span class="bi bi-arrow-up"></span></button>' +
+                        '<button type="button" class="sd-icon-btn" data-sw-id="' + sid + '" data-sw-dv-move="' + esc(c.id) + '" data-sw-dv-by="1"' + (at === picked.length - 1 ? ' disabled' : '') + ' title="' + esc(_sdT('Move down')) + '" aria-label="' + esc(_sdT('Move {var} down', c.name)) + '"><span class="bi bi-arrow-down"></span></button>' +
+                    '</span>' : '') +
+                '</div>';
+            }).join('') + '</div>' + hint(esc(_sdT('Ticked columns are shown in this order, twelve at most.'))));
+        }
+        var top = isTable ? 100 : 50;
+        body += row(_sdT('Rows'),
+            '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="limit" min="0" max="' + top + '" value="' + (parseInt(cfg.limit, 10) || 0) + '">' +
+            hint(esc(isTable ? _sdT('Rows shown, up to 100; 0 shows 100.') : _sdT('Labels shown, up to 50; 0 lets the chart choose.'))));
+        var conds = Array.isArray(cfg.where) ? cfg.where : [];
+        var whereHtml = conds.map(function (w, i) {
+            var c = byId[String(w.column)] || cols[0];
+            var ops = (c && c.ops) || [];
+            var opOn = ops.some(function (o) { return o[0] === w.op; }) ? w.op : (ops[0] ? ops[0][0] : '');
+            var takes = opOn !== 'empty' && opOn !== 'not_empty';
+            var val = '';
+            if (takes) {
+                if (c.type === 'checkbox') {
+                    val = '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv-where="value" data-sw-dv-at="' + i + '" aria-label="' + esc(_sdT('Value')) + '">' +
+                        [['1', _sdT('Ticked')], ['0', _sdT('Not ticked')]].map(function (p) { return '<option value="' + p[0] + '"' + (String(w.value) === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select>';
+                } else if (c.type === 'status' && Array.isArray(c.choices) && c.choices.length) {
+                    val = '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv-where="value" data-sw-dv-at="' + i + '" aria-label="' + esc(_sdT('Value')) + '">' +
+                        '<option value=""></option>' + c.choices.map(function (p) { return '<option value="' + esc(p[0]) + '"' + (String(w.value) === String(p[0]) ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select>';
+                } else {
+                    val = '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv-where="value" data-sw-dv-at="' + i + '" maxlength="200" value="' + esc(w.value || '') + '" aria-label="' + esc(_sdT('Value')) + '"' +
+                        (c.type === 'date' ? ' placeholder="YYYY-MM-DD"' : (c.type === 'money' ? ' placeholder="' + esc(_sdT('In cents: 1250 for 12.50')) + '"' : '')) + '>';
+                }
+            }
+            return '<div class="sd-dv-cond">' +
+                '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv-where="column" data-sw-dv-at="' + i + '" aria-label="' + esc(_sdT('Column')) + '">' +
+                    cols.map(function (k) { return '<option value="' + esc(k.id) + '"' + (c && k.id === c.id ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</select>' +
+                '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv-where="op" data-sw-dv-at="' + i + '" aria-label="' + esc(_sdT('Comparison')) + '">' +
+                    ops.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === opOn ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
+                val +
+                '<button type="button" class="sd-icon-btn" data-sw-id="' + sid + '" data-sw-dv-where-del="' + i + '" title="' + esc(_sdT('Remove this condition')) + '" aria-label="' + esc(_sdT('Remove this condition')) + '"><span class="bi bi-x-lg"></span></button>' +
+            '</div>';
+        }).join('');
+        body += wide(_sdT('Filter'), whereHtml +
+            (conds.length < 3 ? '<button type="button" class="sd-dv-add" data-sw-id="' + sid + '" data-sw-dv-where-add="1"><span class="bi bi-plus-lg"></span> ' + esc(_sdT('Add a condition')) + '</button>' : '') +
+            hint(esc(conds.length ? _sdT('Rows that meet every condition are shown.') : _sdT('Every row is shown.'))));
+        body += row(_sdT('Title'),
+            '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="title" maxlength="120" value="' + esc(cfg.title || '') + '" placeholder="' + esc(cur.name) + '">' +
+            hint(esc(isTable ? _sdT('The table\'s caption; empty takes the table\'s name.') : _sdT('Read out to screen readers and shown over the chart.'))));
+        if (!isTable) {
+            var pickedC = Array.isArray(cfg.colours) ? cfg.colours.map(function (v) { return String(v).toLowerCase(); }) : [];
+            body += wide(_sdT('Colours'), '<div class="sd-dv-swatches" role="group">' +
+                '<button type="button" class="sd-dv-auto' + (pickedC.length ? '' : ' sd-dv-on') + '" data-sw-id="' + sid + '" data-sw-dv-colour="" aria-pressed="' + (pickedC.length ? 'false' : 'true') + '">' + esc(_sdT('Automatic')) + '</button>' +
+                _sdDataViewColours().map(function (t) {
+                    var at = pickedC.indexOf(t[1]);
+                    return '<button type="button" class="sd-dv-swatch' + (at !== -1 ? ' sd-dv-on' : '') + '" data-sw-id="' + sid + '" data-sw-dv-colour="' + t[1] + '" aria-pressed="' + (at !== -1 ? 'true' : 'false') + '" title="' + esc(t[0]) + '" aria-label="' + esc(t[0]) + '">' +
+                        '<i style="background:' + t[1] + '"></i>' + (at !== -1 ? '<b>' + (at + 1) + '</b>' : '') + '</button>';
+                }).join('') + '</div>' +
+                hint(esc(_sdT('The series take the ticked colours in the order they were ticked, five at most.'))));
+        }
+        return body;
+    }
+
+    // One write of the Data widget's settings: the change, then the
+    // description held to its table (_sdDataViewFit()); the panel and the
+    // canvas are drawn again once it is saved.
+    function _sdDataViewWrite(sid, mutate) {
+        if (!sid || typeof _sdPatchSysCfgOut !== 'function') return;
+        _sdPatchSysCfgOut(sid, function (cfg) {
+            mutate(cfg);
+            _sdDataViewFit(cfg, _sdDataViewTableOf(cfg.table));
+        }, { afterSave: function () { renderProperties(); render(); } });
+    }
+
+    // The Data widget panel's controls (_sdDataViewPanel()).
+    function _sdDataViewWire(root) {
+        var sidOf = function (el) { return parseInt(el.getAttribute('data-sw-id'), 10) || 0; };
+        root.querySelectorAll('[data-sw-dv]').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var key = el.getAttribute('data-sw-dv'), v = el.value;
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    if (key === 'table') {
+                        // Another table: its columns have other ids.
+                        cfg.table = parseInt(v, 10) || 0;
+                        delete cfg.label;
+                        cfg.values = []; cfg.columns = []; cfg.where = [];
+                        if (!cfg.table) delete cfg.table;
+                    } else if (key === 'limit') {
+                        cfg.limit = Math.max(0, parseInt(v, 10) || 0);
+                    } else {
+                        cfg[key] = v;
+                    }
+                });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-kind]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                var k = el.getAttribute('data-sw-dv-kind');
+                _sdDataViewWrite(sidOf(el), function (cfg) { cfg.kind = k; });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-value]').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var id = el.getAttribute('data-sw-dv-value'), on = el.checked;
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    var vals = (Array.isArray(cfg.values) ? cfg.values : []).map(String).filter(function (x) { return x !== id; });
+                    // A donut keeps the column ticked last.
+                    if (on) vals = (cfg.kind === 'donut') ? [id] : vals.concat([id]);
+                    cfg.values = vals;
+                });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-col]').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var id = el.getAttribute('data-sw-dv-col'), on = el.checked;
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    var list = (Array.isArray(cfg.columns) ? cfg.columns : []).map(String).filter(function (x) { return x !== id; });
+                    if (on) list.push(id);
+                    // The last column unticked shows every open column
+                    // again (a table view needs one): keep it.
+                    cfg.columns = list.length ? list : [id];
+                });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-move]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                var id = el.getAttribute('data-sw-dv-move'), by = parseInt(el.getAttribute('data-sw-dv-by'), 10) || 0;
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    var list = (Array.isArray(cfg.columns) ? cfg.columns : []).map(String);
+                    var at = list.indexOf(id), to = at + by;
+                    if (at < 0 || to < 0 || to >= list.length) return;
+                    list.splice(at, 1);
+                    list.splice(to, 0, id);
+                    cfg.columns = list;
+                });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-where]').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var part = el.getAttribute('data-sw-dv-where'), at = parseInt(el.getAttribute('data-sw-dv-at'), 10) || 0, v = el.value;
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    var list = Array.isArray(cfg.where) ? cfg.where : [];
+                    if (!list[at]) return;
+                    if (part === 'column') {
+                        // Another column takes its own first comparison.
+                        var col = (_sdDataViewTableOf(cfg.table) || { columns: [] }).columns.filter(function (c) { return c.id === v; })[0];
+                        list[at] = { column: parseInt(v, 10) || 0, op: (col && col.ops[0]) ? col.ops[0][0] : '', value: '' };
+                    } else if (part === 'op') {
+                        list[at].op = v;
+                    } else {
+                        list[at].value = String(v).slice(0, 200);
+                    }
+                    cfg.where = list;
+                });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-where-del]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                var at = parseInt(el.getAttribute('data-sw-dv-where-del'), 10) || 0;
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).filter(function (w, i) { return i !== at; });
+                });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-where-add]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    var col = (_sdDataViewTableOf(cfg.table) || { columns: [] }).columns[0];
+                    if (!col) return;
+                    cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).concat([{ column: parseInt(col.id, 10), op: col.ops[0] ? col.ops[0][0] : '', value: '' }]);
+                });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-colour]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                var c = el.getAttribute('data-sw-dv-colour');
+                _sdDataViewWrite(sidOf(el), function (cfg) {
+                    var list = (Array.isArray(cfg.colours) ? cfg.colours : []).map(function (v) { return String(v).toLowerCase(); });
+                    if (c === '') list = [];
+                    else if (list.indexOf(c) !== -1) list = list.filter(function (v) { return v !== c; });
+                    else if (list.length < 5) list.push(c);
+                    cfg.colours = list;
+                });
+            });
+        });
+    }
+
     // A listing with no record yet (a new site's blog) is drawn as published
     // with records: the card and hatched copies of it filling one line of
     // its grid (_sdMainLoopRowsOfGrid()), until the server has real ones.
@@ -44151,6 +44545,7 @@ const StyleDesigner = (function () {
             var _isAdRegion        = (_regionType === 'ad_region');
             var _isTagCloud        = (_regionType === 'tag_cloud_region');
             var _isA11yStatement   = (_regionType === 'accessibility_statement');
+            var _isDataView        = (_regionType === 'data_view');
             var _isCommentsRecent  = (_regionType === 'comments_recent');
 
             // Read both `custom_form_page_id` (current) and `form_page_id` (legacy) for back-compat.
@@ -44209,6 +44604,8 @@ const StyleDesigner = (function () {
                 _sourceInfoHtml = _sdT('The classic order form: the products of one product group, each with its check box, quantity box or donation amount, or one pick list of them with a quantity; the visitor puts many products into the cart at once. The products, their prices and the cart work as on the classic order form page; a product that cannot be ordered shows without its control.');
             } else if (_isOrderPreview) {
                 _sourceInfoHtml = _sdT('The last step of the classic checkout: the visitor reviews the recipients, items, totals and billing details of the order, picks a payment method and places the order. Every figure and payment method is the one the classic order preview page computes; a part the order does not need (a discount, the surcharge, gift cards, a payment method) is left out with its controls.');
+            } else if (_isDataView) {
+                _sourceInfoHtml = _sdT('A Data table drawn as a chart or a table, read on every visit under the table\'s site access: a visitor sees only the rows and columns it opens, and nothing of a table closed to the site. The view is placed in the part bound to the Data view section.');
             } else if (_isTagCloud) {
                 _sourceInfoHtml = _sdT('The 25 keywords used most by what a search results page searches (its catalog items, or the site\'s pages), in alphabetical order, each a link to that page searching for it. The keywords are written on the products and pages; the more often a keyword is used, the higher its weight (1 to 5), which the design shows by its size.');
             } else if (_isAdRegion) {
@@ -45405,6 +45802,11 @@ const StyleDesigner = (function () {
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Each keyword links to this page searching for it; without a page the widget draws no keyword.')) + '</div>'
                     )
                 );
+            }
+
+            // ── data_view settings (_sdDataViewPanel()) ──────────────────────
+            if (_isDataView) {
+                systemSection += sect('bi-bar-chart-line', _sdT('Data Settings'), _sdDataViewPanel(sid, _cfg));
             }
 
             // ── accessibility_statement settings ─────────────────────────────
@@ -46904,6 +47306,8 @@ const StyleDesigner = (function () {
 
     function _wireSystemWidgetProps() {
         _sdPatchSysCfgOut = _patchSysCfg;
+        // The Data widget's settings (_sdDataViewPanel()).
+        _sdDataViewWire(document.getElementById('sd-properties') || document);
         // ── This placement's own values (_swPlacementSection) ───────────────
         // Written on the selected shared_ref node: the page changes, the
         // widget's row does not.

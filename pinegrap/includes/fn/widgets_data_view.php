@@ -132,6 +132,121 @@ function pg_data_view_widget_place($drawn, $marker, $view)
 }
 
 /**
+ * The widget panel's rows of the Data tables a person manages, in the
+ * order given: id, name, state (open: its View is open to the site and at
+ * least one column the site reads; closed otherwise), the View level and,
+ * for an open table only, the columns the site reads, in the table's
+ * order. A column carries its name, kind, whether it is a number (a chart's
+ * value), the comparisons a filter takes on it with their words, and a
+ * status column its choices. Nothing of a closed column is listed. Pure but
+ * for the words.
+ *
+ * @param array[]  $tables     rows with id, name, site_view, site_rules
+ * @param callable $columns_of table id => columns (ws_wtable_columns())
+ * @return array[]
+ */
+function pg_data_view_widget_tables_shape($tables, $columns_of)
+{
+    $words = ws_wtable_where_operators();
+    $out = array();
+
+    foreach ((array) $tables as $table) {
+        if (!is_array($table) || ((int) ($table['id'] ?? 0) <= 0)) {
+            continue;
+        }
+
+        $level = pg_data_site_level($table, 'view');
+        $columns = ($level > PG_DATA_SITE_NOBODY) ? (array) call_user_func($columns_of, (int) $table['id']) : array();
+        $open = ($level > PG_DATA_SITE_NOBODY) ? pg_data_view_open_ids($table, $columns) : array();
+        $shown = array();
+
+        foreach ($columns as $id => $column) {
+            if (!in_array((string) $id, $open, true)) {
+                continue;
+            }
+
+            $type = (string) ($column['type'] ?? '');
+            $ops = array();
+
+            foreach (ws_wtable_where_type_operators($type) as $op) {
+                $ops[] = array($op, (string) ($words[$op] ?? $op));
+            }
+
+            $item = array(
+                'id'     => (string) $id,
+                'name'   => (string) ($column['name'] ?? ''),
+                'type'   => $type,
+                'number' => ws_wtable_total_type($type),
+                'ops'    => $ops,
+            );
+
+            if ($type === 'status') {
+                $item['choices'] = array();
+
+                foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
+                    if (is_array($choice) && isset($choice['key'], $choice['label'])) {
+                        $item['choices'][] = array((string) $choice['key'], (string) $choice['label']);
+                    }
+                }
+            }
+
+            $shown[] = $item;
+        }
+
+        $out[] = array(
+            'id'      => (int) $table['id'],
+            'name'    => (string) ($table['name'] ?? ''),
+            'state'   => $shown ? 'open' : 'closed',
+            'view'    => $level,
+            'columns' => $shown,
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The tables the widget panel offers a person (designer/data_view_tables):
+ * those they reach with the right to manage (ws_wtable_may() 'manage'), 200
+ * at most, each with its site access read here. ready false when Data is
+ * off for them or the step that brings site access has not run.
+ *
+ * @param array $user validate_user()
+ * @return array ready, tables (pg_data_view_widget_tables_shape())
+ */
+function pg_data_view_widget_tables($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_view.php');
+
+    if (!pg_data_user_may($user) || !pg_data_site_ready()) {
+        return array('ready' => false, 'tables' => array());
+    }
+
+    pg_data_view_load();
+    $viewer = ws_viewer($user);
+    $managed = array();
+
+    foreach (ws_wtables_reached($viewer, 'all') as $table) {
+        if (ws_wtable_may((string) ($table['access'] ?? ''), 'manage')) {
+            $managed[(int) $table['id']] = $table;
+        }
+
+        if (count($managed) >= 200) {
+            break;
+        }
+    }
+
+    if ($managed) {
+        foreach ((array) db_items("SELECT id, site_view, site_add, site_update, site_delete, site_rules FROM ws_wtables
+            WHERE id IN ('" . implode("','", array_keys($managed)) . "')") as $site) {
+            $managed[(int) $site['id']] = array_merge($managed[(int) $site['id']], $site);
+        }
+    }
+
+    return array('ready' => true, 'tables' => pg_data_view_widget_tables_shape(array_values($managed), 'ws_wtable_columns'));
+}
+
+/**
  * Render a 'data_view' system widget: its layout with the Data view in the
  * part bound as section 'data_view'. Nothing in an e-mail. A view with no
  * table chosen prints nothing; staff see a line saying so.

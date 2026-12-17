@@ -986,6 +986,14 @@ function pg_panel_designer($request, $action)
             ));
             break;
 
+        // The Data widget's panel: the Data tables the person manages, each
+        // open or closed to the site, with only the columns the site reads
+        // (pg_data_view_widget_tables()). Designers only: the content roles
+        // do not change a widget's settings.
+        case 'data_view_tables':
+            respond(array('status' => 'success') + pg_data_view_widget_tables($user));
+            break;
+
         // The canvas's read-only picture of every region of a page, as the
         // server draws it for the signed-in user (pg_layout_regions_preview()):
         // everyone who may open the page in the editor, drawn as the caller;

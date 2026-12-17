@@ -6,7 +6,7 @@ module: widgets_data_view
 
 ## Where is the kind registered?
 - `pg_sw_type_labels()` and `SW_TYPES` (label "Data", icon `bi-bar-chart-line`), the band's label map, `_swTypeDefaults()` (show chart, kind bar, group none, columns [], where [], limit 0; no table), `_SW_NO_MESSAGES`, the starter in `_buildStarterTree()`, the branch in `_expand_system_widgets()`.
-- Renderer: `_render_system_widget_data_view()` in `includes/fn/widgets_data_view.php` (loaded by `functions.php`); it loads `data_view.php` (`workspace/data-view.md`). The widget's panel is DT6 (`plans/data-on-site-widget.md`).
+- Renderer: `_render_system_widget_data_view()` in `includes/fn/widgets_data_view.php` (loaded by `functions.php`); it loads `data_view.php` (`workspace/data-view.md`). The widget's panel: `data-view-widget-panel.md`.
 - `tests/data_view_widget_test.php`.
 
 ## What does the layout hold?
@@ -31,4 +31,4 @@ module: widgets_data_view
 ## Licence
 - `widgets_data_view.php` is of the Pinegrap Artifacts family (`core/artifacts-family-licence.md`), listed in `license-editors.txt`.
 
-Related: docs/memory/workspace/data-view.md, docs/memory/plans/data-on-site-widget.md, docs/memory/designer/system-widget-change-checklist.md
+Related: docs/memory/workspace/data-view.md, docs/memory/designer/data-view-widget-panel.md, docs/memory/plans/data-on-site-widget.md, docs/memory/designer/system-widget-change-checklist.md
