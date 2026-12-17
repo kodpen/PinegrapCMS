@@ -322,3 +322,137 @@ function test_designer_issues_move_into_shared_class()
 	pg_assert_same(null, $got[3]);
 	pg_assert_same(null, $got[4]);
 }
+
+// A fake canvas element for staying(): it carries `cls`; a selector
+// matches when its last compound's classes are all on it (ancestors and
+// states are taken as true: staying() writes a state as `:is(*)`).
+function designer_issues_test_matcher($cls)
+{
+	return 'function (s) { var last = s.replace(/:is\\(\\*\\)/g, "").trim().split(/\\s*[\\s>+~]\\s*/).pop();'
+		. ' return last.split(".").filter(Boolean).every(function (c) { return ' . json_encode($cls) . '.indexOf(c) >= 0; }); }';
+}
+
+// Which inline declarations "Move into a class" moves: only those no rule
+// of the canvas would set over the element's own class, its states taken
+// as true. The cases of the decision on #15897.
+function test_designer_issues_staying_keeps_the_look()
+{
+	$btn = '[{ selector: ".btn", props: [{ name: "background-color" }, { name: "padding-top" }], after: false },'
+		. '{ selector: ".btn:hover, .btn:focus-visible", props: [{ name: "background-color" }, { name: "color" }], after: false },'
+		. '{ selector: "p", props: [{ name: "margin-top" }], after: false },'
+		. '{ selector: ".navbar-nav .nav-link.active, .navbar-nav .nav-link.show", props: [{ name: "color" }], after: false },'
+		. '{ selector: ".text-danger", props: [{ name: "color", important: true }], after: false },'
+		. '{ selector: ".btn::before", props: [{ name: "margin-top" }], after: false }]';
+	$names = 'function (r) { return [r.move.map(function (d) { return d.name; }), r.stay.map(function (d) { return d.name; })]; }';
+	$got = designer_issues_test_eval('[' .
+		// A button's background: .btn:hover (0,2,0) beats the class.
+		'PgDesignIssues.staying([{ name: "background-color", value: "#e11d48" }], ' . $btn . ', ' . designer_issues_test_matcher(array('btn', 'pgs-a')) . '),'
+		// An active nav link's colour: (0,3,0).
+		. 'PgDesignIssues.staying([{ name: "color", value: "#fff" }], ' . $btn . ', ' . designer_issues_test_matcher(array('nav-link', 'active')) . '),'
+		// A plain block's margin-top: only `p` (0,0,1) sets it.
+		. 'PgDesignIssues.staying([{ name: "margin-top", value: "2rem" }], ' . $btn . ', ' . designer_issues_test_matcher(array('lead')) . '),'
+		// Both on a button: the margin moves, the background stays.
+		. 'PgDesignIssues.staying([{ name: "background-color", value: "red" }, { name: "margin-top", value: "1rem" }], ' . $btn . ', ' . designer_issues_test_matcher(array('btn')) . '),'
+		// A utility with !important on the property: it beat the inline value already.
+		. 'PgDesignIssues.staying([{ name: "color", value: "#333" }], ' . $btn . ', ' . designer_issues_test_matcher(array('text-danger')) . '),'
+		// A sheet that cannot be read: everything stays.
+		. 'PgDesignIssues.staying([{ name: "margin-top", value: "2rem" }], null, ' . designer_issues_test_matcher(array('lead')) . ')'
+		. '].map(' . $names . ')');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array('background-color')), $got[0], 'button background stays');
+	pg_assert_same(array(array(), array('color')), $got[1], 'active nav link colour stays');
+	pg_assert_same(array(array('margin-top'), array()), $got[2], 'plain margin-top moves');
+	pg_assert_same(array(array('margin-top'), array('background-color')), $got[3], 'one moves, one stays');
+	pg_assert_same(array(array('color'), array()), $got[4], 'an !important utility does not hold it');
+	pg_assert_same(array(array(), array('margin-top')), $got[5], 'unreadable sheet: stays');
+}
+
+// A shorthand meets its longhands, a rule of one class counts only when
+// later than User Styles, an unsure selector counts as stronger, an
+// inline !important meets only !important rules.
+function test_designer_issues_staying_edges()
+{
+	$m = designer_issues_test_matcher(array('card', 'pgs-a'));
+	$names = 'function (r) { return r.stay.map(function (d) { return d.name; }); }';
+	$got = designer_issues_test_eval('[' .
+		'PgDesignIssues.staying([{ name: "border-color", value: "red" }, { name: "margin", value: "0" }, { name: "color", value: "red" }],'
+		. ' [{ selector: ".card.x, .card:hover", props: [{ name: "border-top-color" }, { name: "margin-left" }, { name: "background-color" }] }], ' . $m . '),'
+		. 'PgDesignIssues.staying([{ name: "color", value: "red" }], [{ selector: ".card", props: [{ name: "color" }], after: false }], ' . $m . '),'
+		. 'PgDesignIssues.staying([{ name: "color", value: "red" }], [{ selector: ".card", props: [{ name: "color" }], after: true }], ' . $m . '),'
+		. 'PgDesignIssues.staying([{ name: "color", value: "red" }], [{ selector: ":is(.card)", props: [{ name: "color" }] }], ' . $m . '),'
+		. 'PgDesignIssues.staying([{ name: "color", value: "red !important" }, { name: "gap", value: "1rem" }],'
+		. ' [{ selector: "div .card", props: [{ name: "color" }, { name: "row-gap" }] }], ' . $m . '),'
+		. 'PgDesignIssues.staying([{ name: "color", value: "red !important" }], [{ selector: "div .card", props: [{ name: "color", important: true }] }], ' . $m . '),'
+		. 'PgDesignIssues.staying([{ name: "color", value: "red" }], [{ selector: ".nope:hover", props: [{ name: "color" }] }], ' . $m . ')'
+		. '].map(' . $names . ')');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('border-color', 'margin'), $got[0], 'shorthands meet longhands; color is not background-color');
+	pg_assert_same(array(), $got[1], 'one class before User Styles loses');
+	pg_assert_same(array('color'), $got[2], 'one class after the class rule wins');
+	pg_assert_same(array('color'), $got[3], 'unsure selector counts as stronger');
+	pg_assert_same(array('gap'), $got[4], 'inline !important beats a normal rule');
+	pg_assert_same(array('color'), $got[5], 'inline !important meets an !important rule');
+	pg_assert_same(array(), $got[6], 'a rule that does not match');
+}
+
+// The specificity reader: [ids, classes, types], null when it cannot be
+// read for certain; selector lists split at the top level.
+function test_designer_issues_specificity()
+{
+	$got = designer_issues_test_eval('[".btn", ".btn:hover", ".navbar-nav .nav-link.active", "#a > li a[href]", "a::before", "p:first-letter",'
+		. ' "li:nth-child(2n+1)", "svg|rect", ".\\\\32 col", ":is(.a)", ".a:not(.b)", "& .x", "li:nth-child(2 of .x)", "*", "[data-x=\\"a,b\\"] .y"].map(PgDesignIssues.specificity)'
+		. '.concat([PgDesignIssues.complexSelectors(".a, .b:is(.c, .d), [x=\\",\\"]")])');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array(0, 1, 0), array(0, 2, 0), array(0, 3, 0), array(1, 1, 2), array(0, 0, 2), array(0, 0, 2),
+		array(0, 1, 1), array(0, 0, 1), array(0, 1, 0), null, null, null, null, array(0, 0, 0), array(0, 2, 0),
+		array('.a', '.b:is(.c, .d)', '[x=","]'),
+	), $got);
+}
+
+// The declarations that stay, written back as the element's style.
+function test_designer_issues_style_text()
+{
+	$got = designer_issues_test_eval('[PgDesignIssues.styleText([{ name: "color", value: "red" }, { name: "margin", value: "0 !important" }]), PgDesignIssues.styleText([])]');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('color: red; margin: 0 !important', ''), $got);
+}
+
+// The class's own base rule drops out; a User Styles rule after it, or a
+// rule of the class in @media (a size's length), counts as later; a fresh
+// class goes last, so only a later sheet is after it.
+function test_designer_issues_cascade_after()
+{
+	$rules = '[{ selector: ".btn", props: [], us: -1 }, { selector: ".x", props: [], us: 0 }, { selector: ".pgs-a", props: [], us: 1 },'
+		. ' { selector: ".y", props: [], us: 2 }, { selector: ".pgs-a", props: [], us: 3, media: true }, { selector: ".z", props: [], us: -1, late: true }]';
+	$sel = 'function (l) { return l.map(function (r) { return r.selector + (r.after ? "+" : ""); }); }';
+	$got = designer_issues_test_eval('[(' . $sel . ')(PgDesignIssues.cascadeAfter(' . $rules . ', "pgs-a")),'
+		. ' (' . $sel . ')(PgDesignIssues.cascadeAfter(' . $rules . ', "")),'
+		. ' (' . $sel . ')(PgDesignIssues.cascadeAfter([{ selector: ".x", props: [], us: 0 }, { selector: ".pgs-b", props: [], us: 1, media: true }], "pgs-b")),'
+		. ' PgDesignIssues.cascadeAfter(null, "pgs-a")]');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('.btn', '.x', '.y+', '.pgs-a+', '.z+'), $got[0]);
+	pg_assert_same(array('.btn', '.x', '.pgs-a', '.y', '.pgs-a', '.z+'), $got[1]);
+	pg_assert_same(array('.x', '.pgs-b+'), $got[2]);
+	pg_assert_same(null, $got[3]);
+}
