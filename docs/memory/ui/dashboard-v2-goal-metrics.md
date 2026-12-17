@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-goal-metrics
-description: What a My goals goal may count (twelve metrics, each behind a figure gate), how the shop and member metrics are counted, and "Only for" one form, product group or page (DG2)
+description: What a My goals goal may count (twelve metrics, each behind a figure gate), how the shop and member metrics are counted, and "Only for" one form, product group or page (#15663)
 ---
 
 ## Which metrics may a goal count?
@@ -8,7 +8,7 @@ description: What a My goals goal may count (twelve metrics, each behind a figur
 - visits, forms, comments, subscribers, files, tasks_done and orders count as the sign-in chips (`pg_dashboard_v2_chip_count()`). `files` counts only the files the person's Files card shows (`pg_dashboard_v2_files_count_sql()`).
 - The rest, and every narrowed goal, are counted by `pg_dashboard_v2_goal_sql()` (`cards/goals.php`, pure, the base-currency expression passed in), read by `pg_dashboard_v2_goal_value()`.
 
-## How are the metrics added in DG2 counted?
+## How are New customers, Average order value, Returns and New members counted?
 - New customers: customers whose first complete or exported order falls in the span, keyed as the Customers Report keys them (folded billing e-mail, else the contact; `commerce/customer-value-report.md`). Live: a GROUP BY over every complete order, nothing stored.
 - Average order value: base total of complete and exported orders over their count, in whole units (`pg_dashboard_v2_goal_average()`, 0 with no order); shown as money like Revenue.
 - Returns: return requests (`order_returns.requested_at`) made in the span, whatever became of them.
@@ -22,4 +22,4 @@ description: What a My goals goal may count (twelve metrics, each behind a figur
 ## How is the record picked?
 - The goal form shows "Only for" under What it counts when the metric narrows: a search field asking `backend_search` (the panel search, its own access rules), keeping the results of the metric's kind (`form`, `product_group`, `page`); a pick shows its name with "Count everything" to undo it. Left empty, the goal counts everything.
 
-Related: docs/memory/ui/dashboard-v2-goals-card.md, docs/memory/plans/dashboard-goals.md
+Related: docs/memory/ui/dashboard-v2-goals-card.md, docs/memory/ui/dashboard-v2-goal-drawer.md
