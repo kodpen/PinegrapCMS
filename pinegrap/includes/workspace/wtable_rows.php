@@ -1216,6 +1216,10 @@ function ws_wtable_row_delete_store($viewer, $table, $row, $input = array(), $ev
     $stored = ws_wtable_row($table_id, (int) $row['id']);
     $bin_id = is_array($stored) ? ws_wtable_row_bin_put($stored, (int) $viewer['id']) : 0;
 
+    if (ws_wtable_row_bin_copy_failed(ws_wtable_bin_ready(), $stored, $bin_id)) {
+        return ws_wtable_refusal('not_saved', '', 500);
+    }
+
     db("DELETE FROM ws_wtable_rows WHERE " . $where);
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {

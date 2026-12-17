@@ -4,7 +4,8 @@ description: The bin of workflow tables (11.0.178, #8412): a deleted row goes to
 ---
 
 ## Where does a deleted row or table go?
-- A row: `ws_wtable_row_delete()` copies it to `ws_wtable_row_bin` (`ws_wtable_row_bin_put()`, with its `ws_refs` tags as `links` JSON `{"refs":[{type,id}]}`), then deletes it from `ws_wtable_rows`. The copy is written first so a stopped request never loses the row; a copy whose row this request did not remove is dropped again. The 13 statements that read rows stay unfiltered.
+- A row: `ws_wtable_row_delete()` copies it to `ws_wtable_row_bin` (`ws_wtable_row_bin_put()`, with its `ws_refs` tags as `links` JSON `{"refs":[{type,id}]}`), then deletes it from `ws_wtable_rows`. The copy is written first so a stopped request never loses the row; a copy whose row this request did not remove is dropped again.
+- A copy that cannot be written stops the delete (`not_saved`, 500; `ws_wtable_row_bin_copy_failed()`): before, the row was deleted with no way back. The 13 statements that read rows stay unfiltered.
 - A table: `ws_wtable_delete()` sets `deleted_at`/`deleted_by` (`ws_wtable_bin_put()`). Columns, rows, shares stay; its id stays taken, so flows naming it work again after a restore.
 - Before step 11.0.178 has run (`ws_wtable_bin_ready()` false) a table delete is final and a row delete leaves no copy.
 - The rollback of a half-made table (`ws_wtable_import_create()`, `ws_wtable_starter_create()`) calls `ws_wtable_delete_final()`, a real delete that also empties the table's bin.
