@@ -45,3 +45,26 @@ function test_workspace_message_edit_takes_the_dropped_lines()
 
 	pg_assert_true(strpos($source, "ws_inbox_delete(\"message_id = '\" . (int) \$message['id'] . \"' AND kind = 'mention' AND read_at = 0 AND user_id IN (\"") !== false, 'the edit takes the unread mention lines of the people it dropped');
 }
+
+function workspace_message_edit_mentions_source()
+{
+	$reflection = new ReflectionFunction('ws_message_edit');
+	$lines = file($reflection->getFileName());
+
+	// The calls, not the comments that name them.
+	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
+}
+
+function test_workspace_message_edit_direct_keeps_the_other_persons_line()
+{
+	// A line of a direct message tells the other person whatever it says
+	// (ws_direct_notice_tokens()): taking their tag out of it drops nobody.
+	$before = ws_message_mention_people(ws_direct_notice_tokens(array(array('sigil' => '@', 'type' => 'user', 'id' => 7)), 7), false, array(), array());
+	$after = ws_message_mention_people(ws_direct_notice_tokens(array(), 7), false, array(), array());
+
+	pg_assert_same(array(), ws_message_mentions_dropped($before, $after), 'the other person of a direct message is still told');
+
+	$source = workspace_message_edit_mentions_source();
+
+	pg_assert_true(substr_count($source, 'ws_direct_notice_tokens(') >= 2, 'the edit weighs the old and the new text of a direct message as its send does');
+}

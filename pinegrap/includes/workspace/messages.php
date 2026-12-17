@@ -2606,9 +2606,16 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
         return array('ok' => true, 'error' => '', 'apps_unread' => array());
     }
 
+    // A line of a direct message tells the other person whatever it says
+    // (ws_direct_notice_tokens(), as ws_message_send() does): an edit that
+    // takes their tag out keeps their line, one that adds it tells them
+    // nothing new.
+    $direct_other = (function_exists('ws_channel_is_direct') && ws_channel_is_direct($channel))
+        ? ws_direct_other_id($channel, (int) $viewer['id']) : 0;
+
     // The old text read as it would be written now: a person it named by a
     // typed username is not told again.
-    $old_tokens = ws_tokens(ws_mentions_typed_channel((string) $message['body'], $channel));
+    $old_tokens = ws_direct_notice_tokens(ws_tokens(ws_mentions_typed_channel((string) $message['body'], $channel)), $direct_other);
 
     foreach ($old_tokens as $token) {
         $before[$token['type'] . ':' . $token['id']] = true;
@@ -2647,7 +2654,8 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
 
     // Somebody the edit no longer mentions loses the mention line they have
     // not read yet, as a delete takes it; one read stays as it was.
-    $dropped = ws_message_mentions_dropped($mentioned_before, ws_message_mention_people_of($tokens, $body, $channel));
+    $notice_tokens = ws_direct_notice_tokens($tokens, $direct_other);
+    $dropped = ws_message_mentions_dropped($mentioned_before, ws_message_mention_people_of($notice_tokens, $body, $channel));
 
     if (!empty($dropped)) {
         ws_inbox_delete("message_id = '" . (int) $message['id'] . "' AND kind = 'mention' AND read_at = 0 AND user_id IN (" . implode(',', array_map('intval', $dropped)) . ")");
@@ -2656,7 +2664,7 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
     // Only the people the edit newly mentions are told.
     $new = array();
 
-    foreach ($tokens as $token) {
+    foreach ($notice_tokens as $token) {
         if (!isset($before[$token['type'] . ':' . $token['id']])) {
             $new[] = $token;
         }
