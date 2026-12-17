@@ -1178,7 +1178,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-makes-media.md: The 'makes_media' route mark (the voice message): no tool that makes a picture, video or sound with an AI model for an OAuth connection over MCP, refused by name with makes_media_closed
 - api/api-mcp-no-tool-routes.md: Which API routes carry 'mcp' => false and are no MCP tools: the polled sync, file downloads, own-words routes, Claude's queues, the person's decisions on a card, and why
 - api/api-meta-language-timezone.md: GET /meta language and site.timezone, GET /auth/me language: which language the API's texts come in (api_text_language()) and the zone the site's days are counted in (api_meta_timezone())
-- api/api-moves-money-path.md: 'moves_money_path' => true: a route that moves money on one path only; over MCP a sign-in connection is refused that path with 403 moves_money_closed, the rest of the route stays open
+- api/api-moves-money-path.md: 'moves_money_path' => true: a route moving money on one path (ERP till, an order cancel that voids the payment); over MCP a sign-in connection gets 403 moves_money_closed there
 - api/api-oauth-consent-presets.md: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All; #1716, #10709): what each ticks, why record writes are ticked by hand
 - api/api-panel-coverage-channels.md: The API beside the panel for channels and the agent channel (compared 2026-11-15, #9764, #9761; CA2-CA16 by 2026-11-16): each covered part and its topic file
 - api/api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests
