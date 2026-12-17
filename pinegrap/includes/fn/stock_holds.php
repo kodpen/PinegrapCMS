@@ -469,6 +469,120 @@ function pg_stock_hold_release($order_id)
 }
 
 /**
+ * The order's holds after a completed line took its units: a product's held
+ * units drop by what the line took, a row taken in full goes. Units that
+ * left the stock are no longer held, so no other checkout counts them twice
+ * (once off the stock, once as held) while the rest of the completion runs.
+ * Pure.
+ *
+ * @param array $held  product_id => units the order holds
+ * @param array $taken product_id => units the line took
+ * @return array array(held => the new map, delete => product ids whose row
+ *               goes, lower => product_id => units the row drops by)
+ */
+function pg_stock_hold_after_take(array $held, array $taken)
+{
+    $delete = array();
+    $lower = array();
+
+    foreach ($taken as $product_id => $units) {
+        $product_id = (int) $product_id;
+        $units = (int) $units;
+
+        if (($units <= 0) || !isset($held[$product_id])) {
+            continue;
+        }
+
+        if ($units >= (int) $held[$product_id]) {
+            unset($held[$product_id]);
+            $delete[] = $product_id;
+        } else {
+            $held[$product_id] = (int) $held[$product_id] - $units;
+            $lower[$product_id] = $units;
+        }
+    }
+
+    return array('held' => $held, 'delete' => $delete, 'lower' => $lower);
+}
+
+/**
+ * The units an order holds, product id => units, at any location: read once
+ * by the completion, which frees them line by line as they are taken. Empty
+ * before the upgrade.
+ *
+ * @param int $order_id
+ * @return array
+ */
+function pg_stock_hold_order_held($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_stock_holds_ready()) {
+        return array();
+    }
+
+    $held = array();
+
+    foreach (db_items("SELECT product_id, quantity FROM stock_holds WHERE order_id = '" . $order_id . "'") as $row) {
+        $product_id = (int) $row['product_id'];
+        $held[$product_id] = (isset($held[$product_id]) ? $held[$product_id] : 0) + (int) $row['quantity'];
+    }
+
+    return $held;
+}
+
+/**
+ * Free the units a completed line took from its order's holds, right after
+ * the line's stock stage: a plain line its product's quantity, a bundle line
+ * each component's units as the sale stored them (order_item_components).
+ * Nothing is read or written while the order holds nothing.
+ *
+ * @param int   $order_id
+ * @param array $held     pg_stock_hold_order_held(), kept up to date here
+ * @param array $line     the completed line: order_item_id, product_id, quantity
+ * @return void
+ */
+function pg_stock_hold_taken($order_id, array &$held, array $line)
+{
+    $order_id = (int) $order_id;
+
+    if (!$held || ($order_id <= 0)) {
+        return;
+    }
+
+    $quantity = max(0, (int) $line['quantity']);
+    $order_item_id = (int) ($line['order_item_id'] ?? 0);
+    $taken = array();
+
+    $components = ($order_item_id > 0)
+        ? db_items("SELECT product_id, quantity FROM order_item_components WHERE order_item_id = '" . $order_item_id . "'")
+        : array();
+
+    if ($components) {
+        foreach ($components as $component) {
+            $product_id = (int) $component['product_id'];
+            $taken[$product_id] = (isset($taken[$product_id]) ? $taken[$product_id] : 0) + (int) $component['quantity'] * $quantity;
+        }
+    } else {
+        $taken[(int) $line['product_id']] = $quantity;
+    }
+
+    $answer = pg_stock_hold_after_take($held, $taken);
+    $held = $answer['held'];
+
+    if ($answer['delete']) {
+        db("DELETE FROM stock_holds WHERE (order_id = '" . $order_id . "') AND (product_id IN (" . implode(',', array_map('intval', $answer['delete'])) . "))");
+    }
+
+    foreach ($answer['lower'] as $product_id => $units) {
+        db(
+            "UPDATE stock_holds
+            SET quantity = IF(quantity > '" . (int) $units . "', quantity - '" . (int) $units . "', 0)
+            WHERE (order_id = '" . $order_id . "') AND (product_id = '" . (int) $product_id . "')");
+    }
+}
+
+/**
  * Remove the holds of a deleted product, so a product given the same id
  * after a MySQL 5.7 restart starts with none.
  *

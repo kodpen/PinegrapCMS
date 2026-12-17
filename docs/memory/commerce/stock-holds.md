@@ -11,7 +11,7 @@ module: stock_holds
 ## What binds it?
 - One table, `stock_holds` (`workflow/decisions-made-schema-34.md`); no column on `products`, `orders` or `order_items`. A hold is a claim, never a stock figure.
 - Architect (2026-11-20): placed in `submit_order.php` right before the payment, for `PG_STOCK_HOLD_MINUTES` (15), no setting. Each product in id order under its own `GET_LOCK` (5 s) for the read and the write only, never across a payment.
-- Released at completion (with the take), on a failed payment, on the return to the cart, with a deleted order or product, and by time; expired rows count for nothing and the daily job sweeps them.
+- Released at completion (each line's units right after its take), on a failed payment, on the return to the cart, with a deleted order or product, and by time; expired rows count for nothing and the daily job sweeps them.
 - Only the checkout's own checks (`check_inventory()`, `pg_bundle_check_inventory()`) read holds. The catalogue, product page, marketplaces, the API and the ERP read the stock as before: a held unit is still in stock.
 - Marketplace import, the counter sale, a subscription renewal and `POST /orders` place no hold and take at once; a hold never stops them.
 - Never held: untracked products and products with back orders on. A bundle holds its components, one pool with the same product bought alone; a bundle whose cached `backorder` is 0 holds every tracked component, one with back orders on too, as the cart check limits it (#12945). With stock locations the hold is at the order's location.

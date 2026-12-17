@@ -1230,6 +1230,10 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     $stock_ref = (string) ($order['order_number'] ?? $order_id);
     $preorder_today = pg_preorder_today();
 
+    // The units the order held for its payment (includes/fn/stock_holds.php),
+    // freed line by line as each line takes them.
+    $stock_held = pg_stock_hold_order_held($order_id);
+
     foreach ($lines as $product) {
         $quantity = $product['quantity'];
         $contact_group_id = $product['contact_group_id'];
@@ -1241,6 +1245,13 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
 
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $stock_left, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
+
+        // The units the line took are no longer held: kept until the end of
+        // the completion they were counted twice (off the stock and as held)
+        // while the forms, e-mails and campaigns below ran, and another
+        // checkout was refused units that were free.
+        pg_stock_hold_taken($order_id, $stock_held, $product);
+
         pg_order_complete_line_reservation($product, $contact_id, array('order_id' => $order_id, 'order_number' => $order['order_number'] ?? 0));
 
         // if contact group has not already been added to array, add it to array
