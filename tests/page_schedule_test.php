@@ -307,3 +307,38 @@ function test_page_schedule_request_plan_passed_unpublish_time_on_create()
 	pg_assert_same(array('draft' => true, 'publish_at' => 0, 'unpublish_at' => 0, 'error' => '', 'notes' => array('unpublished_now')),
 		pg_page_schedule_request_plan(array('unpublish_at' => 900), array(), false, false, 1000)['plan']);
 }
+
+// The editor sends back a stored time as its box shows it, to the minute. A
+// save read that text anew: a time in the autumn hour the clocks repeat moved
+// an hour later (PHP takes the second of the two), and seconds set through
+// the API were lost. Text that still shows the stored time keeps it.
+function test_page_schedule_parse_kept_keeps_the_stored_time()
+{
+	page_schedule_test_in_zone('Europe/Berlin', function () {
+		// 02:30 summer time, the first of the two 02:30s on 25 October 2026.
+		$first = strtotime('2026-10-25T00:30:00Z');
+		pg_assert_same('2026-10-25T02:30', pg_page_schedule_format($first));
+		pg_assert_true(pg_page_schedule_parse('2026-10-25T02:30')['time'] !== $first, 'read anew it is the later 02:30');
+
+		pg_assert_same(array('ok' => true, 'time' => $first), pg_page_schedule_parse_kept('2026-10-25T02:30', $first));
+		pg_assert_same(array('ok' => true, 'time' => $first), pg_page_schedule_parse_kept('2026-10-25 02:30:00', $first));
+
+		$seconds = strtotime('2026-12-20T08:30:45Z');
+		pg_assert_same(array('ok' => true, 'time' => $seconds), pg_page_schedule_parse_kept(pg_page_schedule_format($seconds), $seconds));
+
+		// A changed time, a clear and a time with other seconds are read as sent.
+		pg_assert_same(pg_page_schedule_parse('2026-12-20T09:31'), pg_page_schedule_parse_kept('2026-12-20T09:31', $seconds));
+		pg_assert_same(array('ok' => true, 'time' => 0), pg_page_schedule_parse_kept('', $seconds));
+		pg_assert_same(pg_page_schedule_parse('2026-12-20T09:30:10'), pg_page_schedule_parse_kept('2026-12-20T09:30:10', $seconds));
+		pg_assert_same(pg_page_schedule_parse('2026-12-20T09:30:00Z'), pg_page_schedule_parse_kept('2026-12-20T09:30:00Z', $seconds));
+		pg_assert_same(pg_page_schedule_parse('2026-12-20T09:30'), pg_page_schedule_parse_kept('2026-12-20T09:30', 0));
+		pg_assert_false(pg_page_schedule_parse_kept('2026-02-30T10:00', $seconds)['ok']);
+	});
+}
+
+// The save plan reads the sent times through pg_page_schedule_parse_kept().
+function test_page_schedule_save_plan_keeps_stored_text()
+{
+	$src = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/page_schedule.php');
+	pg_assert_contains("pg_page_schedule_parse_kept(\$page['page_' . \$column], \$times[\$column])", $src);
+}

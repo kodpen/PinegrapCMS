@@ -115,12 +115,12 @@ function test_site_search_query_mode_and_score()
 
 function test_site_search_query_live_items_sql()
 {
-	$none = pg_search_items_live_sql(array());
+	$none = pg_search_items_live_sql(array(), 0);
 	pg_assert_contains("search_items.page_id = 0 OR EXISTS", $none);
 	pg_assert_contains("folder.folder_archived = '0'", $none);
 	pg_assert_false(strpos($none, 'NOT IN') !== false, 'no bin: no NOT IN');
 
-	$sql = pg_search_items_live_sql(array(7, '9', 0, 7));
+	$sql = pg_search_items_live_sql(array(7, '9', 0, 7), 0);
 	pg_assert_contains("page.page_folder NOT IN (7,9)", $sql);
 	pg_assert_contains("search_items.folder_id NOT IN (7,9)", $sql);
 	pg_assert_same(0, strpos($sql, ' AND '));
@@ -180,8 +180,27 @@ function test_site_search_query_template_install_refreshes_index()
 // its row stayed until the next full pass.
 function test_site_search_query_live_items_need_page_search()
 {
-	pg_assert_contains("page.page_search = '1'", pg_search_items_live_sql(array()));
-	pg_assert_contains("page.page_search = '1'", pg_search_items_live_sql(array(4)));
+	pg_assert_contains("page.page_search = '1'", pg_search_items_live_sql(array(), 0));
+	pg_assert_contains("page.page_search = '1'", pg_search_items_live_sql(array(4), 0));
+}
+
+// A page taken off the site into the Drafts folder, by hand or at its
+// scheduled time, kept the row indexed under its public folder until the
+// next delta run, so visitors still found its title and text. Its row now
+// counts only when it was indexed in the Drafts folder.
+function test_site_search_query_live_items_skip_page_taken_off()
+{
+	$none = pg_search_items_live_sql(array(), 0);
+	pg_assert_false(strpos($none, 'search_items.folder_id =') !== false, 'no drafts folder: no condition');
+
+	$sql = pg_search_items_live_sql(array(7), 12);
+	pg_assert_contains("AND (page.page_folder <> '12' OR search_items.folder_id = '12')", $sql);
+	pg_assert_contains("page.page_folder NOT IN (7)", $sql);
+	pg_assert_same(substr_count($sql, '('), substr_count($sql, ')'), 'brackets balance');
+
+	$cast = pg_search_items_live_sql(array(), '12 OR 1=1');
+	pg_assert_contains("page.page_folder <> '12'", $cast);
+	pg_assert_false(strpos($cast, '1=1') !== false, 'the id is an integer');
 }
 
 // The legacy page's simple search finds pages in $pages, not in $results;

@@ -233,6 +233,35 @@ function pg_page_schedule_plan($publish_at, $unpublish_at, $draft, $home, $now)
 }
 
 /**
+ * A time sent by a save, read against the one stored (pure): the editor
+ * shows a stored time to the minute in the site's zone
+ * (pg_page_schedule_format()) and sends that text back with every save. Text
+ * that still shows the stored time keeps it as stored: read anew, it would
+ * lose its seconds, and a time in the hour the clocks repeat in autumn is
+ * read as the second of the two (an hour later). Anything else is read by
+ * pg_page_schedule_parse().
+ *
+ * @param mixed $value
+ * @param int   $stored unix time, 0 for none
+ * @return array ok, time
+ */
+function pg_page_schedule_parse_kept($value, $stored)
+{
+    $stored = (int) $stored;
+
+    if ($stored > 0 && is_string($value)) {
+        $text = str_replace(' ', 'T', trim($value));
+
+        if ($text !== '' && substr($text, 0, 16) === pg_page_schedule_format($stored)
+            && (strlen($text) === 16 || preg_match('/^:00(\.0+)?$/', substr($text, 16)))) {
+            return array('ok' => true, 'time' => $stored);
+        }
+    }
+
+    return pg_page_schedule_parse($value);
+}
+
+/**
  * The sentence for a plan's error or note, naming the page.
  *
  * @param string $code order, home, published_now, unpublished_now, publish_invalid, unpublish_invalid
@@ -294,7 +323,7 @@ function pg_page_schedule_save_plan($page_id, $page, $restricted, $draft_plan, $
 
     foreach (array('publish_at' => 'publish_invalid', 'unpublish_at' => 'unpublish_invalid') as $column => $invalid) {
         if (!array_key_exists('page_' . $column, $page)) continue;
-        $parsed = pg_page_schedule_parse($page['page_' . $column]);
+        $parsed = pg_page_schedule_parse_kept($page['page_' . $column], $times[$column]);
         if (!$parsed['ok']) {
             $out['errors'][] = pg_page_schedule_message($invalid, $name);
             continue;
