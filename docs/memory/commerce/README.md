@@ -22,6 +22,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 
 ## Clusters
 
+- `booking-deposit-*`: 6 files; start at `booking-deposits.md`.
 - `carrier-label-*`: 19 files; start at `carrier-label-overview.md`.
 - `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 9 files; start at `customer-rhythm.md`.
