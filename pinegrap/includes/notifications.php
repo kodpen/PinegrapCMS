@@ -109,6 +109,35 @@ function pg_notification_off_kinds($flows_on, $mail_on, $data_on = false)
 		$data_on ? pg_notification_data_kinds() : array());
 }
 
+// The kinds pg_notification_off_kinds() gives on this site now, from the
+// switches of flows, mail and Data. The bell's ladder and the push sender
+// both read it, so a device is woken only for a line the bell shows.
+function pg_notification_off_kinds_now()
+{
+	return pg_notification_off_kinds(function_exists('pg_flows_enabled') && pg_flows_enabled(), function_exists('ws_mail_on') && ws_mail_on(),
+		function_exists('pg_data_enabled') && pg_data_enabled());
+}
+
+// Does a Workspace inbox line of this kind get through to the bell and the
+// devices? Every kind while the Workspace is on; with it off only the kinds
+// of pg_notification_off_kinds(). Whether the line is still the person's
+// to see is asked beside it (ws_inbox_row_visible()). Pure.
+//
+// @param string   $kind         ws_inbox.kind
+// @param bool     $workspace_on WORKSPACE_ENABLED
+// @param string[] $off_kinds    pg_notification_off_kinds()
+// @return bool
+function pg_notification_ws_kind_through($kind, $workspace_on, $off_kinds)
+{
+	return $workspace_on || in_array((string) $kind, (array) $off_kinds, true);
+}
+
+// The same question with this site's switches, for the push sender.
+function pg_notification_ws_kind_through_now($kind)
+{
+	return pg_notification_ws_kind_through($kind, defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED, pg_notification_off_kinds_now());
+}
+
 // Does the bell show any Workspace line with the Workspace off: flows run,
 // mail is on or Data is on?
 function pg_notification_off_lines_on()
@@ -132,8 +161,7 @@ function pg_notification_off_line($user_id, $inbox_id)
 		return false;
 	}
 
-	$kinds = pg_notification_off_kinds(function_exists('pg_flows_enabled') && pg_flows_enabled(), function_exists('ws_mail_on') && ws_mail_on(),
-		function_exists('pg_data_enabled') && pg_data_enabled());
+	$kinds = pg_notification_off_kinds_now();
 
 	if (empty($kinds)) {
 		return false;
