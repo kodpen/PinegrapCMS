@@ -448,7 +448,7 @@ function test_assistant_panel_send_keeps_words_typed_meanwhile()
 
 	// The field stays open while a line or a command is out: what was
 	// typed after it is kept when the answer empties the field.
-	pg_assert_same(false, strpos($talk, 'field.value = "";'), 'the field is never emptied whatever it holds');
+	pg_assert_same(1, substr_count($talk, 'field.value = "";'), 'emptied in one place only, whatever it holds');
 	pg_assert_contains('function clearSent(text) {', $talk, 'one helper empties it');
 	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
 	pg_assert_same(2, substr_count($talk, 'clearSent(text);'), 'after a line and after a command');

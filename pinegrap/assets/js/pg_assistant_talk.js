@@ -1377,7 +1377,7 @@
                     return;
                 }
 
-                field.value = "";
+                clearSent(text);
                 context.set(got.context);
 
                 if (got.command === "clear") {
@@ -1599,6 +1599,14 @@
             });
         }
 
+        // Empties the field after a send, unless the person has written
+        // on meanwhile: it stays open while the request is out.
+        function clearSent(text) {
+            if (field.value.trim() === text) {
+                field.value = "";
+            }
+        }
+
         // continues: the answered request "Go on" takes up.
         function ask(text, continues) {
             var file = continues ? null : staged;
@@ -1669,7 +1677,7 @@
 
                 // "Go on" leaves what the field holds.
                 if (!continues) {
-                    field.value = "";
+                    clearSent(text);
                 }
                 if (file && (staged === file)) {
                     staged = null;
