@@ -110,6 +110,18 @@ function test_workspace_product_reach_address_value()
 	pg_assert_same(null, ws_pr_address_value(array('x'), 255), 'not a text');
 }
 
+// A catalog name another product or a product group holds is refused when
+// it is proposed: written, it would become "name[1]", which the card did not
+// show and which an Undo then reads as a later change.
+function test_workspace_product_reach_address_taken_is_refused()
+{
+	$sql = ws_pr_address_taken_sql("Mug's", 7);
+
+	pg_assert_contains("FROM products WHERE address_name = 'Mug\\'s' AND id != '7'", $sql, 'another product');
+	pg_assert_contains("FROM product_groups WHERE address_name = 'Mug\\'s'", $sql, 'a product group');
+	pg_assert_contains('ws_pr_address_taken_sql(', pg_test_function_source('ws_pr_check'), 'the check asks it');
+}
+
 function test_workspace_product_reach_writer_statements()
 {
 	$images = pg_product_images_statements(7, array('a.jpg', "b'.png"));
