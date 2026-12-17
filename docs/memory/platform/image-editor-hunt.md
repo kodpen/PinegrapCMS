@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## Which area and files?
-- `image_editor_api.php`, `pg_image_editor_api()` and its actions in `includes/fn/image_editor.php`, `image_editor_edit.php`, the loader `pg_image_editor_includes()`, the client's open and save in `assets/js/pg_image_editor.js` and `pg_image_editor_versions.js`, and what a save touches (versions, files row, derivatives, object storage, page cache). Hunted in `[iş] Bug hunt — image editor` (#PR).
+- `image_editor_api.php`, `pg_image_editor_api()` and its actions in `includes/fn/image_editor.php`, `image_editor_edit.php`, the loader `pg_image_editor_includes()`, the client's open and save in `assets/js/pg_image_editor.js` and `pg_image_editor_versions.js`, and what a save touches (versions, files row, derivatives, object storage, page cache). Hunted in `[iş] Bug hunt — image editor` (#16119).
 
 ## What was fixed?
 - A file of a Workspace channel's or note's folder: the editor's gates (`pg_image_editor_file()`, `_canvas_file()`, `_svg_file()`, `_animation_open()`, `_action_animation()`) asked only `check_edit_access()`, which staff pass for every folder.
