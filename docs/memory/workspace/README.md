@@ -24,6 +24,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - Put on a message's hover bar (`messageTools()`, a number in `tool` of `messageActions()`) only the reaction, Reply, the discussion and Make a task of it; every other action goes to More and the context menu (`workspace-channel-messages.md`, `tests/workspace_message_bar_test.php`).
 - Set up scheduled work only on the flow canvas (its "At a time" start, a gallery template): no window or form of its own makes a scheduled flow, and a kind no new box is made of goes into `ws_flow_kinds_not_offered()`, which the palette and Pinegrap AI's catalogue honour (`workspace-scheduling-one-place.md`).
 - Build a new Workspace drawer, card, line or form from look A's recipes and the kit's form parts (`pg-button`, `pg-seg`, `formParts`), never with `btn btn-…`, `nav-tabs` or `formRow()` in an added line (`ui/look-new-parts.md`, `workspace-drawer-form-parts.md`).
+- Write a system line with `ws_message_system()` in every function under `includes/workspace/` that changes who is in a channel, its agents, or its name, topic, owner, kind, group or archive state, or put the function on `ws_channel_event_lines_test_silent()` with its reason, or tests/workspace_channel_event_lines_test.php fails (`channel-event-lines-rule.md`).
 <!-- key-rules:end -->
 
 ## Clusters

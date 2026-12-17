@@ -18,6 +18,6 @@ description: The system lines an agent's change writes into a channel: added, ho
 ## What writes nothing?
 - A save that changes only the tier, the loop guard, or a prefix left under another rule: they do not change what the people of the channel meet. A remove of an agent that was not there.
 - `ws_channel_agent_line_due()`: an archived channel, a direct conversation, a talk with an assistant and a mailbox's own room get no line; a public or private channel and a discussion do.
-- A line is `ws_message_system()`: it rings nobody, is not counted as unread and wakes no agent. Test: `tests/workspace_channel_agent_lines_test.php`.
+- A line is quiet, as every channel event line (`channel-event-lines-rule.md`). Test: `tests/workspace_channel_agent_lines_test.php`.
 
-Related: docs/memory/plans/channel-event-lines.md, docs/memory/workspace/channel-agent-rights.md
+Related: docs/memory/workspace/channel-event-lines-rule.md, docs/memory/workspace/channel-agent-rights.md
