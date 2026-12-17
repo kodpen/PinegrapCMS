@@ -842,6 +842,19 @@ function pg_cloud_picker_upload_parts($user_id)
 }
 
 /**
+ * One field of the picker's request as a string; a list sent under the
+ * field's name (cloud_provider[]=x) is read as empty.
+ *
+ * @param array  $request
+ * @param string $name
+ * @return string
+ */
+function pg_cloud_picker_field($request, $name)
+{
+    return (isset($request[$name]) && is_scalar($request[$name])) ? (string) $request[$name] : '';
+}
+
+/**
  * Whether the request carries the session's form token. The picker's
  * requests answer in JSON, so a refusal is said in JSON too
  * (validate_token_field() prints a page).
@@ -953,14 +966,14 @@ function pg_cloud_picker_token_answer($user)
  */
 function pg_cloud_picker_store($user, $request)
 {
-    $provider = (string) ($request['cloud_provider'] ?? '');
+    $provider = pg_cloud_picker_field($request, 'cloud_provider');
     $choices = pg_cloud_picker_choices((int) $user['id']);
 
     if (!isset($choices['pick'][$provider])) {
         pg_cloud_picker_json(404, array('status' => 'error', 'message' => lang('This kind of connection is not available.')));
     }
 
-    $folder = (string) ($request['folder'] ?? '');
+    $folder = pg_cloud_picker_field($request, 'folder');
 
     // A folder that exists outside the Recycle Bin, and the right to it,
     // before anything is downloaded.
@@ -975,15 +988,15 @@ function pg_cloud_picker_store($user, $request)
     // print original, so no product photo processing.
     $image_profile = '';
 
-    $choice = json_decode((string) ($request['cloud_choice'] ?? ''), true);
+    $choice = json_decode(pg_cloud_picker_field($request, 'cloud_choice'), true);
 
     $fetched = pg_cloud_picker_fetch($provider, $choice, pg_cloud_picker_connection($provider, (int) $user['id']), $upload_limits['file_max']);
 
     $stored = $fetched['ok']
         ? pg_file_store_upload($fetched['path'], $fetched['name'], $fetched['size'], array(
             'folder'         => $folder,
-            'description'    => (string) ($request['description'] ?? ''),
-            'design'         => ($user['role'] <= 1) ? (string) ($request['design'] ?? '') : null,
+            'description'    => pg_cloud_picker_field($request, 'description'),
+            'design'         => ($user['role'] <= 1) ? pg_cloud_picker_field($request, 'design') : null,
             'image_profile'  => $image_profile,
             'image_settings' => $image_settings,
             'file_max'       => $upload_limits['file_max']))

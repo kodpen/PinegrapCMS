@@ -255,7 +255,7 @@ function pg_panel_cloud_pick($request, $action)
 
     validate_token();
 
-    if ((string) ($request['cloud_action'] ?? '') === 'token') {
+    if (pg_cloud_picker_field($request, 'cloud_action') === 'token') {
         pg_cloud_picker_token_answer($user);
     }
 
