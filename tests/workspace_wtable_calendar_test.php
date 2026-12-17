@@ -165,3 +165,12 @@ function test_workspace_wtable_calendar_back_qs()
 	pg_assert_same('&view=calendar', ws_wtable_grid_back_qs('view=calendar&by=x&month=2026-2'), 'nonsense dropped');
 	pg_assert_same('&after=100', ws_wtable_grid_back_qs('view=board&after=100'), 'the board is not kept');
 }
+
+// "Clear" under the bar takes the filter off and keeps the view shown (the
+// calendar's or the gallery's address), as a tag's own remove does.
+function test_workspace_wtable_calendar_clear_keeps_view()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+
+	pg_assert_contains("ws_wtable_screen_tags_html(\$filter_tags, \$table_url . \$view_qs . (\$totals_all ? '&totals=all' : '')", $screen, 'Clear keeps the view');
+}
