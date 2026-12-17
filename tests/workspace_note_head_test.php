@@ -218,3 +218,16 @@ function test_workspace_note_head_lock_reads_the_open_note_again()
 	pg_assert_contains('drawHead();', $refresh, 'and draws its head again');
 	pg_assert_contains("error.code === 'note_locked'", $refresh, 'locked behind a closed lock, the head still learns it');
 }
+
+// A channel note's Edit window closed while its Save ran: the save had
+// cleared the unsaved mark, so Close did not ask, and a save that then
+// failed (a conflict, no connection) lost the words with the window. Close
+// now waits for the running save and asks if it did not keep them.
+function test_workspace_note_head_channel_edit_close_waits_for_the_save()
+{
+	$edit = workspace_note_head_test_function(workspace_note_head_test_source('assets/js/workspace_channel_notes.js'), 'function edit(kit, hooks, card) {');
+
+	pg_assert_contains("sending = kit.api('ws_note_save', {", $edit, 'the running save is kept');
+	pg_assert_contains('sending.then(function () { pgUI.dialog.hide(win.node); });', $edit, 'Close waits for it, then tries again');
+	pg_assert_true(substr_count($edit, 'sending = null;') >= 2, 'the save is let go on success and on failure');
+}

@@ -369,6 +369,45 @@ function ws_note_stale($note, $data, $viewer_id)
 }
 
 /**
+ * The WHERE of a note's UPDATE: guarded by the revision the save read, so a
+ * change written between the stale check and the write matches no row
+ * instead of being overwritten. Pure.
+ *
+ * @param int   $note_id
+ * @param array $note           the row the save read
+ * @param bool  $revision_ready ws_note_revision_ready()
+ * @return string
+ */
+function ws_note_update_where($note_id, $note, $revision_ready)
+{
+    $where = "id = '" . (int) $note_id . "'";
+
+    if ($revision_ready && isset($note['revision'])) {
+        $where .= " AND revision = '" . (int) $note['revision'] . "'";
+    }
+
+    return $where;
+}
+
+/**
+ * What a note's UPDATE came to: 'ok', 'conflict' (guarded and no row
+ * matched: the note moved on) or 'failed' (the query failed). Pure.
+ *
+ * @param mixed $result   db()'s answer
+ * @param int   $affected the rows changed
+ * @param bool  $guarded  the WHERE held the revision
+ * @return string
+ */
+function ws_note_update_outcome($result, $affected, $guarded)
+{
+    if ($result === false) {
+        return 'failed';
+    }
+
+    return ($guarded && ((int) $affected < 1)) ? 'conflict' : 'ok';
+}
+
+/**
  * Are a note's earlier versions kept (2026.4.8, 8.111)?
  *
  * @return bool
@@ -1567,9 +1606,6 @@ function ws_note_save($viewer, $data, $owner_channel_id = 0)
             : array('ok' => false, 'error' => lang('The note could not be saved.'), 'note_id' => 0, 'conflict' => false);
     }
 
-    // The state before this save, when it is worth keeping.
-    ws_note_version_keep($viewer, $note, $sets, $app_id);
-
     $parts = array();
 
     foreach ($sets as $field => $value) {
@@ -1594,7 +1630,28 @@ function ws_note_save($viewer, $data, $owner_channel_id = 0)
     }
 
     if (!empty($parts)) {
-        db("UPDATE ws_notes SET " . implode(', ', $parts) . " WHERE id = '" . $note_id . "'");
+        // Guarded by the revision read above: a save landing between the
+        // check and this write moved it on, and this one is a conflict.
+        $guarded = ws_note_revision_ready() && isset($note['revision']);
+        $written = db("UPDATE ws_notes SET " . implode(', ', $parts) . " WHERE " . ws_note_update_where($note_id, $note, ws_note_revision_ready()));
+        $outcome = ws_note_update_outcome($written, ($written === false) ? -1 : mysqli_affected_rows(db::$con), $guarded);
+
+        if ($outcome === 'conflict') {
+            $now_row = ws_note($note_id);
+            $by = is_array($now_row) ? (int) $now_row['updated_by'] : 0;
+
+            return array('ok' => false, 'error' => ($by > 0) && ($by !== (int) $viewer['id'])
+                ? lang(array('string' => '{var:1} changed this note meanwhile.', 'vars' => ws_person_name($by)))
+                : lang('You changed this note meanwhile on another screen or device.'), 'note_id' => $note_id, 'conflict' => true);
+        }
+
+        if ($outcome === 'failed') {
+            return array('ok' => false, 'error' => lang('The note could not be saved.'), 'note_id' => $note_id, 'conflict' => false);
+        }
+
+        // The state before this save, when it is worth keeping: only once
+        // the save took its place.
+        ws_note_version_keep($viewer, $note, $sets, $app_id);
         ws_note_cards_touch($note_id);
     }
 

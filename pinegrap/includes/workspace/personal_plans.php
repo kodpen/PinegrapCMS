@@ -146,6 +146,26 @@ function ws_personal_plan($user_id, $plan_id)
 }
 
 /**
+ * The rows a reader's span query reaches: their own, those opened to the
+ * team and those naming them; or their own alone. Pure.
+ *
+ * @param int  $user_id
+ * @param bool $own
+ * @return string SQL condition in brackets
+ */
+function ws_personal_plans_reach_sql($user_id, $own)
+{
+    $user_id = (int) $user_id;
+
+    if ($own) {
+        return "(user_id = '" . $user_id . "')";
+    }
+
+    return "(user_id = '" . $user_id . "' OR visibility = 'team'
+            OR (visibility = 'people' AND id IN (SELECT plan_id FROM ws_personal_plan_people WHERE user_id = '" . $user_id . "')))";
+}
+
+/**
  * The plans the reader may see that touch a span of time (end exclusive, as
  * a plan item's).
  *
@@ -154,9 +174,12 @@ function ws_personal_plan($user_id, $plan_id)
  * @param int  $to_ts
  * @param bool $times each time of a repeating plan as its own row (with
  *                    time_day), or the plan rows alone
+ * @param bool $own   the reader's own plans alone (the API's list, the
+ *                    calendar writer): read so, the row cap is not filled
+ *                    by plans others opened to them
  * @return array[]
  */
-function ws_personal_plans_between($user_id, $from_ts, $to_ts, $times = true)
+function ws_personal_plans_between($user_id, $from_ts, $to_ts, $times = true, $own = false)
 {
     if (!ws_personal_plans_ready() || ((int) $user_id <= 0)) {
         return array();
@@ -169,11 +192,9 @@ function ws_personal_plans_between($user_id, $from_ts, $to_ts, $times = true)
     $repeating = ws_personal_plan_repeat_ready()
         ? " OR (repeat_frequency <> '' AND (repeat_until = 0 OR repeat_until > '" . (int) $from_ts . "'))" : '';
 
-    // Their own, those opened to the team, and those naming them; the gate
-    // then decides each one.
+    // The gate then decides each one.
     foreach ((array) db_items("SELECT * FROM ws_personal_plans
-        WHERE (user_id = '" . (int) $user_id . "' OR visibility = 'team'
-            OR (visibility = 'people' AND id IN (SELECT plan_id FROM ws_personal_plan_people WHERE user_id = '" . (int) $user_id . "')))
+        WHERE " . ws_personal_plans_reach_sql($user_id, $own) . "
         AND starts_at < '" . (int) $to_ts . "' AND (ends_at > '" . (int) $from_ts . "'" . $repeating . ")
         ORDER BY starts_at, id
         LIMIT 1000") as $plan) {

@@ -1024,7 +1024,7 @@ function ws_calsync_plan_bodies($state, $viewer, $since, $until, $timezone)
     $items = ws_calsync_plan_items(
         // The plan rows, not their times: ws_calsync_plan_times() lays a
         // repeating plan out itself.
-        ws_personal_plans_between((int) $viewer['id'], $since_ts, $until_ts, false),
+        ws_personal_plans_between((int) $viewer['id'], $since_ts, $until_ts, false, true),
         (int) $viewer['id'],
         ws_team_ids(),
         ws_calendar_feed_panel_url(''),

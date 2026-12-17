@@ -229,3 +229,23 @@ function test_workspace_personal_plan_drawer_keeps_a_lead_off_the_list()
 	pg_assert_contains("remindOptions.push([remindValue, s('plan_remind_minutes').replace('{1}', remindValue)]);", $source, 'the drawer adds the plan\'s own lead');
 	pg_assert_same(0, substr_count($source, "remind.value = '';"), 'and never empties a reminder it was given');
 }
+
+// The rows a span reads: a reader asking only for their own plans (the API's
+// list, the Google/Outlook writer) reads only those, so the 1000-row cap is
+// never filled by plans others opened to the team. Before, own plans past the
+// cap were left out, and the writer deleted them from the person's calendar.
+function test_workspace_personal_plans_reach_sql_own_only()
+{
+	$all = ws_personal_plans_reach_sql(7, false);
+	$own = ws_personal_plans_reach_sql(7, true);
+
+	pg_assert_contains("user_id = '7' OR visibility = 'team'", $all, 'a calendar reads the plans opened to the reader');
+	pg_assert_contains("SELECT plan_id FROM ws_personal_plan_people WHERE user_id = '7'", $all, 'and those naming them');
+	pg_assert_same("(user_id = '7')", $own, 'own only: the owner alone');
+
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
+	$sync = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
+
+	pg_assert_contains('$span[1], false, true)', $api, 'the API\'s list reads own plans only');
+	pg_assert_contains('$until_ts, false, true)', $sync, 'the calendar writer reads own plans only');
+}

@@ -195,7 +195,7 @@ function test_workspace_personal_plan_repeat_wiring()
 	pg_assert_contains("DELETE FROM ws_personal_plan_skips WHERE plan_id IN (", $module, 'skipped days go with their plan');
 
 	pg_assert_contains("A repeating plan has no roadmap.", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php'), 'a roadmap does not repeat');
-	pg_assert_contains('ws_personal_plans_between((int) $viewer[\'id\'], $span[0], $span[1], false)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php'), 'the API lists a series once');
+	pg_assert_contains('ws_personal_plans_between((int) $viewer[\'id\'], $span[0], $span[1], false, true)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php'), 'the API lists a series once');
 	pg_assert_contains("'ws_personal_plan_skips',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'get_tables()');
 }
 
