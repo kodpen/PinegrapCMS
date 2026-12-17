@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for repeating invoices (includes/erp/invoice_recurring.php): the day
- * of the month a recurrence keeps.
+ * of the month a recurrence keeps, the first date proposed and refused.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -75,4 +75,27 @@ function test_erp_invoice_recurring_source_cancelled_stops()
 	pg_assert_false(erp_invoice_recurring_source_stops('partially_paid'), 'part paid');
 	// A source no longer there keeps its copy of the lines and goes on.
 	pg_assert_false(erp_invoice_recurring_source_stops(null), 'gone');
+}
+
+// Started again after a stop, the proposal goes on from the date the stopped
+// repeat was due next, on its day: one period after the invoice, or
+// tomorrow, billed a period the stopped repeat had written already.
+function test_erp_invoice_recurring_first_default_goes_on_after_a_stop()
+{
+	pg_assert_same('2027-01-17', erp_invoice_recurring_first_default('2026-06-17', '2026-12-17', '2027-01-17', 1, 17), 'December written: January next');
+	pg_assert_same('2026-12-17', erp_invoice_recurring_first_default('2026-06-17', '2026-12-17', '2026-12-17', 1, 17), 'due today and not written: today');
+	pg_assert_same('2027-01-17', erp_invoice_recurring_first_default('2026-06-17', '2026-12-20', '2026-10-17', 1, 17), 'months that passed while stopped are not billed');
+	pg_assert_same('2027-02-28', erp_invoice_recurring_first_default('2026-01-31', '2027-02-01', '2026-12-31', 1, 31), 'the month end it kept');
+	pg_assert_same('2027-02-02', erp_invoice_recurring_first_default('2026-01-31', '2027-02-01', '0000-00-00', 1, 31), 'no stopped date: as before');
+}
+
+// A first date before the date a stopped repeat of the same invoice was due
+// next would bill again a period it wrote; on it or later is accepted.
+function test_erp_invoice_recurring_first_before_resume()
+{
+	pg_assert_true(erp_invoice_recurring_first_before_resume('2026-12-18', '2027-01-17'), 'a day after December was written');
+	pg_assert_false(erp_invoice_recurring_first_before_resume('2027-01-17', '2027-01-17'), 'the date it was due');
+	pg_assert_false(erp_invoice_recurring_first_before_resume('2027-02-01', '2027-01-17'), 'later');
+	pg_assert_false(erp_invoice_recurring_first_before_resume('2026-12-18', ''), 'never repeated');
+	pg_assert_false(erp_invoice_recurring_first_before_resume('2026-12-18', '0000-00-00'), 'no date kept');
 }

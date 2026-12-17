@@ -8735,6 +8735,7 @@
     "The stock, the test drive, trade-in and finance requests and the conversations are kept here. Open a request and press Change Status once it moves on; what you write under it reaches the customer by e-mail.": "Stok, test sürüşü, takas ve kredi talepleri ve yazışmalar burada tutulur. Bir talebi açın ve ilerlediğinde Durumu Değiştir'e basın; altına yazdıklarınız müşteriye e-postayla ulaşır.",
     "The stone arch in the Olive Garden": "Zeytin Bahçesi'ndeki taş kemer",
     "The stone house of the hotel above the bay at sunset": "Gün batımında koyun üstündeki otelin taş evi",
+    "The stopped repeat of this invoice wrote the invoices before {var:1}; the next one can be on that day or later.": "Bu faturanın durdurulan tekrarı {var:1} öncesindeki faturaları yazdı; sonraki fatura o gün ya da sonrası olabilir.",
     "The storage accepted, returned and deleted the test file.": "Depolama deneme dosyasını kabul etti, geri verdi ve sildi.",
     "The storage endpoint address is not valid.": "Depolama uç noktası adresi geçerli değil.",
     "The storage keeps its secret key encrypted, which needs the site's encryption key and the connected accounts tables. Run the upgrade, and check that the encryption key is set.": "Depolama gizli anahtarını şifreli saklar; bunun için sitenin şifreleme anahtarı ve bağlı hesap tabloları gerekir. Yükseltmeyi çalıştırın ve şifreleme anahtarının tanımlı olduğunu denetleyin.",
