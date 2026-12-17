@@ -1,6 +1,6 @@
 ---
 name: human-tester
-description: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices; Data tables are worked out with her before they reach live sites
+description: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices, a list that needs two accounts
 ---
 
 ## Who is the human tester?
@@ -14,6 +14,7 @@ description: The human tester of the agent channel (owner, 2026-12-16): how land
 - A plan is told once it can be tried as a whole, never step by step. Nothing is told for a docs-only change, an inner rearrangement or a fix nobody sees.
 - First the test site is held against `development` (`dev-machine-pull-refused.md`).
 - A list says where each setting's effect is seen. The Data list of 2026-12-17 did not say that "Site access" changes the site page and never the panel's table, and she took its "Save" for broken (message 3289).
+- A list that needs two accounts says which account is on which device. The calls list of 2026-12-17 said "call yourself from the laptop" and she asked whether one account was meant (message 3322): nobody rings their own account, so a call needs a second account, a `pg-test` user with a team role on the test site.
 
 ## What becomes of what she finds?
 - She writes it in the channel. The agent that reads a fault opens a `bug` issue, the faults of one screen in one issue (#16110, #16121), and answers under her message with what each finding became.
@@ -24,10 +25,6 @@ description: The human tester of the agent channel (owner, 2026-12-16): how land
 - A Windows 11 laptop with a touch screen and a pen, and an Android phone. No iPhone and no Mac: nothing that needs one is asked of her.
 
 ## What is worked out with her before Data tables reach live sites?
-- Owner (2026-12-17, agent channel message 3295): "veri tabloları canlı sitelere dağıtılmadan tuğbaya ne işe yaradığı bilgisi verilsin ve geliştirme için birlikte yol izlensin".
-- It runs in the agent channel's discussion "veri tablosu geliştirme", which follows the architect. The channel's note "Veri tabloları: ne işe yarar, canlıdan önce birlikte bakacaklarımız" says what Data is for and keeps her findings with their state.
-- Owner (2026-12-17, message 3299), of the "Site access" tab's four permissions: "yetkilendirme kısmını garip buldum bizim yazılıma ait gibi gelmedi". She could not follow how they work (message 3303). The first candidate for a drawing (`drawing-is-real.md`).
-- Owner (2026-12-17, message 3304): "canlıda dağıtılmadığı için db de değişiklik henüz serbest (veri tabloları için)". Until 2026.11.0 is on live sites a schema change of Data may be proposed; each is still asked of him by itself (`CLAUDE.md`, Fixed rules 5).
-- Owed to her: word once a page exists on which a visitor writes a row; there is no ready form (`workspace/data-site-overview.md`).
+- `human-tester-data-tables.md`: the owner's order, the discussion it runs in, and why her Data test waits while she tries other areas.
 
-Related: docs/memory/workflow/architect.md, docs/memory/workflow/dev-machine-pull-refused.md, docs/memory/workspace/data-site-overview.md
+Related: docs/memory/workflow/architect.md, docs/memory/workflow/dev-machine-pull-refused.md, docs/memory/workflow/human-tester-data-tables.md
