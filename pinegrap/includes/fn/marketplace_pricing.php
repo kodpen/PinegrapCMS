@@ -111,8 +111,9 @@ function mp_pricing_ending($rounding)
 }
 
 /**
- * A price at the nearest amount with the rounding's ending, a tie upwards,
- * never under zero.
+ * A price at the nearest amount with the rounding's ending, a tie upwards.
+ * Zero or less is zero: an ending never turns no price into 0,90. A price
+ * over zero never rounds down to nothing.
  *
  * @param int    $price     minor units
  * @param string $rounding
@@ -123,14 +124,14 @@ function mp_pricing_round($price, $rounding)
     $price = (int) $price;
     $ending = mp_pricing_ending($rounding);
 
-    if ($ending === null) {
+    if (($ending === null) || ($price <= 0)) {
         return max(0, $price);
     }
 
     $below = (int) floor(($price - $ending) / 100) * 100 + $ending;
     $above = $below + 100;
 
-    if ($below < 0) {
+    if ($below <= 0) {
         return $above;
     }
 
@@ -198,9 +199,10 @@ function mp_pricing_step_unit_ready()
 /**
  * The rule a product takes from an account's rows.
  *
- * The deepest category the product sits in comes first (a tie at the same
- * depth: the lower group id), then its brand, compared without case or
- * outer spaces, then the account's own row.
+ * A category comes first: per group the product sits in, the nearest ruled
+ * group from it up to the top, and of those the deepest in the tree (a tie
+ * at the same depth: the lower group id). Then its brand, compared without
+ * case or outer spaces, then the account's own row.
  *
  * @param array  $rules   marketplace_price_rules rows of one account: scope, scope_id, scope_key, ...
  * @param array  $chains  per group the product sits in, the group ids from it up to the top
@@ -229,16 +231,23 @@ function mp_pricing_pick_rule($rules, $chains, $brand)
         $best = null;
 
         foreach ((array) $chains as $chain) {
-            foreach (array_values((array) $chain) as $depth => $group_id) {
+            $chain = array_values((array) $chain);
+            $top = count($chain) - 1;
+
+            foreach ($chain as $index => $group_id) {
                 $group_id = (int) $group_id;
 
                 if (!isset($categories[$group_id])) {
                     continue;
                 }
 
-                // Depth 0 is the group the product sits in; the nearer the
-                // product, the more specific the rule.
-                if (($best === null) || ($depth < $best[0]) || (($depth === $best[0]) && ($group_id < $best[1]))) {
+                // The nearest ruled group up this chain; its depth is counted
+                // from the top of the tree, so a product filed both in a
+                // category and in its subcategory takes the subcategory's
+                // rule, whichever was created first.
+                $depth = $top - $index;
+
+                if (($best === null) || ($depth > $best[0]) || (($depth === $best[0]) && ($group_id < $best[1]))) {
                     $best = array($depth, $group_id);
                 }
 
@@ -273,7 +282,9 @@ function mp_pricing_brand_key($brand)
 
 /**
  * A rule's price: the site price with VAT plus the rule's percent of it and
- * its fixed amount, rounded to its ending, never under zero.
+ * its fixed amount, rounded to its ending, never under zero. A product with
+ * no price keeps none, so the marketplace refuses it as it would without a
+ * rule instead of selling it at the fixed amount or the ending.
  *
  * @param int   $site_price  minor units, VAT included (mp_product_price())
  * @param array $rule        percent (hundredths of a percent), fixed (minor units), rounding
@@ -283,6 +294,10 @@ function mp_pricing_rule_price($site_price, $rule)
 {
     $site_price = (int) $site_price;
     $percent = (int) ($rule['percent'] ?? 0);
+
+    if ($site_price <= 0) {
+        return 0;
+    }
 
     $price = $site_price + (int) pg_percent_of($site_price, $percent / 100) + (int) ($rule['fixed'] ?? 0);
 
@@ -301,7 +316,7 @@ function mp_pricing_rule_price($site_price, $rule)
  */
 function mp_pricing_channel_price($site_price, $rule, $floor)
 {
-    if (!is_array($rule)) {
+    if (!is_array($rule) || ((int) $site_price <= 0)) {
         return (int) $site_price;
     }
 
@@ -778,6 +793,31 @@ function mp_pricing_account_own_prices($account_id)
     }
 
     return $cache[$account_id];
+}
+
+/**
+ * Remove a removed account's rules, listing states and price log, which no
+ * screen reaches once the account is gone. Its rows in the price history
+ * (channel marketplace:<account id>) stay with the product's history.
+ *
+ * @param int $account_id
+ * @return bool  false when a statement failed
+ */
+function mp_pricing_account_forget($account_id)
+{
+    $account_id = (int) $account_id;
+
+    if (($account_id <= 0) || !mp_pricing_ready()) {
+        return true;
+    }
+
+    $ok = true;
+
+    foreach (array('marketplace_price_rules', 'marketplace_price_state', 'marketplace_price_log') as $table) {
+        $ok = (db_q("DELETE FROM " . $table . " WHERE account_id = ?", array($account_id)) !== false) && $ok;
+    }
+
+    return $ok;
 }
 
 /**

@@ -54,6 +54,23 @@ function mp_pricing_settings_hundredths($value)
 }
 
 /**
+ * Whether a typed figure reads as a number: empty, or digits with no
+ * letter among them (a percent or currency sign after it is fine), so a
+ * word typed in a box is refused instead of being stored as zero.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function mp_pricing_settings_is_figure($value)
+{
+    if (!is_scalar($value) || (trim((string) $value) === '')) {
+        return true;
+    }
+
+    return (bool) preg_match('/[0-9]/', (string) $value) && !preg_match('/\p{L}/u', (string) $value);
+}
+
+/**
  * The posted value at an index of a posted list, or ''.
  *
  * @param array  $input
@@ -94,7 +111,7 @@ function mp_pricing_settings_parse($input, $category_ids)
             return $default;
         }
 
-        if (($value < $min) || ($value > $max)) {
+        if (!mp_pricing_settings_is_figure($input[$key]) || ($value < $min) || ($value > $max)) {
             $errors[$key] = $message;
         }
 
@@ -161,15 +178,15 @@ function mp_pricing_settings_parse($input, $category_ids)
 
         $seen[$key] = true;
 
-        $percent = mp_pricing_settings_hundredths(mp_pricing_settings_list_value($input, 'pr_rule_percent', $i));
-        $fixed = mp_pricing_settings_hundredths(mp_pricing_settings_list_value($input, 'pr_rule_fixed', $i));
-        $row['percent'] = (int) $percent;
-        $row['fixed'] = (int) $fixed;
+        $typed_percent = mp_pricing_settings_list_value($input, 'pr_rule_percent', $i);
+        $typed_fixed = mp_pricing_settings_list_value($input, 'pr_rule_fixed', $i);
+        $row['percent'] = (int) mp_pricing_settings_hundredths($typed_percent);
+        $row['fixed'] = (int) mp_pricing_settings_hundredths($typed_fixed);
         $row['rounding'] = mp_pricing_rounding(mp_pricing_settings_list_value($input, 'pr_rule_rounding', $i));
 
-        if (($row['percent'] < -9000) || ($row['percent'] > 100000)) {
+        if (!mp_pricing_settings_is_figure($typed_percent) || ($row['percent'] < -9000) || ($row['percent'] > 100000)) {
             $errors[$field] = $percent_message;
-        } elseif (abs($row['fixed']) > 100000000) {
+        } elseif (!mp_pricing_settings_is_figure($typed_fixed) || (abs($row['fixed']) > 100000000)) {
             $errors[$field] = $amount_message;
         }
 
