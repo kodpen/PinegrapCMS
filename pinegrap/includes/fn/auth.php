@@ -1842,10 +1842,13 @@ function pg_post_password_signin($user_id, $username)
 {
     $row = db_item("SELECT user_role, user_email FROM user WHERE user_id = '" . (int) $user_id . "'");
 
+    $has_factor = function_exists('pg_mfa_has_factor') && pg_mfa_has_factor($user_id);
+
     $refusal = pg_post_password_signin_refusal(
-        function_exists('pg_mfa_has_factor') && pg_mfa_has_factor($user_id),
+        $has_factor,
         is_array($row) ? $row['user_role'] : 3,
-        is_array($row) && pg_email_blocked((string) $row['user_email']));
+        is_array($row) && pg_email_blocked((string) $row['user_email']),
+        !$has_factor && function_exists('pg_mfa_required_for_user') && pg_mfa_required_for_user($user_id));
 
     if ($refusal === 'blocked') {
         log_activity(pg_log_lang(array(
@@ -1864,18 +1867,22 @@ function pg_post_password_signin($user_id, $username)
 /**
  * Why a password just set through a reset link opens no session, or '' when
  * it may: an account that asks for a second factor cannot be opened by a
- * password alone ('factor'), and a member whose address is on the block list
- * is refused ('blocked'), as validate_login() refuses their password; the
- * link only sets the password, so it is no way around the list. Pure.
+ * password alone ('factor'), nor can one whose role requires a second factor
+ * it has not set up yet, which the sign-in screen sends to the setup first
+ * (pg_mfa_gate()); a member whose address is on the block list is refused
+ * ('blocked'), as validate_login() refuses their password; the link only
+ * sets the password, so it is no way around either. Pure.
  *
  * @param bool       $has_factor    pg_mfa_has_factor() of the account
  * @param int|string $role          user_role of the account
  * @param bool       $email_blocked pg_email_blocked() of its address
+ * @param bool       $factor_owed   the role requires a second factor and the
+ *                                  account has none (pg_mfa_required_for_user())
  * @return string
  */
-function pg_post_password_signin_refusal($has_factor, $role, $email_blocked)
+function pg_post_password_signin_refusal($has_factor, $role, $email_blocked, $factor_owed = false)
 {
-    if ($has_factor) {
+    if ($has_factor || $factor_owed) {
         return 'factor';
     }
 
@@ -2434,6 +2441,24 @@ function pg_auth_token_revoke_user($user_id, $respect_pin = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 
     api_devices_revoke_user($user_id);
+}
+
+/**
+ * Signs out the browsers of the given tokens, each through
+ * pg_auth_token_revoke(), so their device notifications end with them. For a
+ * group of one account's tokens picked by a condition (the sessions a
+ * passkey opened, the remembered devices a new two-step rule drops), where
+ * deleting the rows directly would leave those browsers subscribed.
+ *
+ * @param array $selectors auth_tokens.selector values
+ */
+function pg_auth_token_revoke_selectors($selectors)
+{
+    foreach ((array) $selectors as $selector) {
+        if (is_scalar($selector) && ((string) $selector !== '')) {
+            pg_auth_token_revoke((string) $selector);
+        }
+    }
 }
 
 // Probabilistic cleanup of expired rows, the same one-in-two-hundred approach
