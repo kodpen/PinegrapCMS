@@ -730,6 +730,7 @@
     "A cough or a cold that lingers": "Geçmeyen öksürük ya da soğuk algınlığı",
     "A count": "Bir sayaç",
     "A count can be at most {var:1}.": "Sayım en çok {var:1} olabilir.",
+    "A count inside a filled button takes the button's own text colour.": "Dolu bir düğmedeki sayı, düğmenin kendi yazı rengini alır.",
     "A count is a whole number of pieces.": "Sayım tam sayı adet olmalı.",
     "A count marked + is cut at {var:1} records; the JSON file is cut at the same place.": "+ işaretli sayı {var:1} kayıtta kesildi; JSON dosyası da aynı yerde kesilir.",
     "A counter, a room or a chair people are called to.": "Kişilerin çağrıldığı bir gişe, oda ya da koltuk.",
