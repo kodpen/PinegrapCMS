@@ -16,7 +16,7 @@ description: The panel's bell with the Workspace off (#9288): it shows the inbox
 - Read in the bell is read in the inbox too (`pg_notification_mark_read()`), with the Workspace on or flows running, so GET /workspace/inbox and the bell agree.
 
 ## What is not covered?
-- Device banners (`pg_push_queue_still_relevant()`, `ws_push_pending()`) still ask the Workspace switch: with it off a flow's line rings the bell but wakes no phone.
+- Device banners (`pg_push_queue_still_relevant()`, `ws_push_pending()`) still ask the Workspace switch: with it off a flow's or a table share's line rings the bell but wakes no device, until the fix of issue #16047 (#16071) lands.
 
 ## Why?
 - Architect (2026-11-13, `automation-flows-decisions.md`): a box that acts where nobody can look is not offered; Let people know is the one a shop without the Workspace needs (an order came), so it came back with the bell. `notify` left `ws_flow_kinds_workspace()` (`automation-flows-workspace-boxes.md`).

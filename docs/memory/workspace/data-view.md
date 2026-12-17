@@ -1,12 +1,12 @@
 ---
 name: data-view
-description: A Data table shown on a site page (DT4): the description's check with columns and where, the site reader and the columns it hands out, the SVG chart, the HTML table, the staff line
+description: A Data table shown on a site page (#15961): the description's check with columns and where, the site reader and the columns it hands out, the SVG chart, the HTML table, the staff line
 module: data_view
 ---
 
 ## Where is it?
 - `includes/fn/data_view.php`, not in the `functions.php` manifest: the widget's renderer (`designer/data-view-widget.md`) loads it with `require_once`; it loads `image_draw_data.php` and, when it reads, the Workspace module's functions (`includes/workspace/bootstrap.php`). No URL-called file: the view is drawn while the page is, so there is no new public endpoint and no `waf/` rule.
-- Plan: `plans/data-on-site-widget.md`. Site access it obeys: `data-site-access.md`.
+- No chart library, no picture file, no Imagick. Site access it obeys: `data-site-access.md`.
 
 ## What does the description hold?
 - `pg_data_view_check($cfg)`: the data layer's description (`ui/image-editor-data-layer.md`, `pg_image_draw_data_check()`) and `columns` (column ids in order, 12 at most, digits only) and `where` (`ws_wtable_where_list()`, 3 conditions at most, each with a column and a known comparison; all must hold). Codes: the layer's, `data_view_columns`, `data_view_where`, `data_limit`.
@@ -29,4 +29,4 @@ module: data_view
 ## Where is it tested?
 - `tests/data_view_test.php`: the check, each view level, closed columns never in the output, every fixture case as SVG, escaping, the table, 100 rows, the staff line.
 
-Related: docs/memory/plans/data-on-site-widget.md, docs/memory/workspace/data-site-access.md, docs/memory/designer/data-view-widget.md
+Related: docs/memory/workspace/data-site-overview.md, docs/memory/workspace/data-site-access.md, docs/memory/designer/data-view-widget.md
