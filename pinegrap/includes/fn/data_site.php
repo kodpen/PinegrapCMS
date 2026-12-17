@@ -321,6 +321,49 @@ function pg_data_site_rules_read($text)
 }
 
 /**
+ * The captcha provider a site page asks a visitor for on an add: the form
+ * captcha's provider (form-captcha-providers) while the CAPTCHA switch of
+ * Site Settings is on, as only then the site's pages let its script load.
+ * '' with none: the built-in question cannot be put on a page a developer
+ * writes, so the table's captcha is not offered.
+ *
+ * @return string provider key, '' when none
+ */
+function pg_data_site_captcha_provider()
+{
+    if (!defined('CAPTCHA') || !CAPTCHA || !function_exists('pg_captcha_provider')) {
+        return '';
+    }
+
+    return (string) pg_captcha_provider();
+}
+
+/**
+ * What is wrong with asking for the captcha on a save: 'captcha:add' while
+ * Add is not open to Everyone (only a visitor not signed in is asked, so
+ * the switch would guard nothing), 'captcha:provider' with no provider, as
+ * every add would then be refused. A value that is no switch is left to
+ * pg_data_site_rules_check(). Pure.
+ *
+ * @param mixed  $captcha  the rules' captcha
+ * @param array  $levels   action => level
+ * @param string $provider pg_data_site_captcha_provider()
+ * @return string[]
+ */
+function pg_data_site_captcha_check($captcha, $levels, $provider)
+{
+    if ($captcha !== true) {
+        return array();
+    }
+
+    if (!is_array($levels) || !isset($levels['add']) || ($levels['add'] !== PG_DATA_SITE_EVERYONE)) {
+        return array('captcha:add');
+    }
+
+    return ((string) $provider === '') ? array('captcha:provider') : array();
+}
+
+/**
  * What is wrong in a table's rules before they are stored: 'rules' for an
  * unknown key or rules that are not an array, a key alone where its value
  * has the wrong shape, '<key>:<column id>' for one column. Empty when the
@@ -721,6 +764,33 @@ function pg_data_rows_columns_out($open)
 }
 
 /**
+ * What start tells a page about the captcha an add needs: the provider, its
+ * site key and script, for a visitor not signed in who may add to a table
+ * whose rules ask for it; null otherwise (staff and members are not asked).
+ * Pure.
+ *
+ * @param array      $rules   pg_data_site_rules_read()
+ * @param bool       $may_add pg_data_site_may() of add
+ * @param int        $user_id 0 for a visitor not signed in
+ * @param array|null $active  pg_captcha_active()
+ * @return array|null provider, site_key, script
+ */
+function pg_data_rows_captcha_out($rules, $may_add, $user_id, $active)
+{
+    if (empty($rules['captcha']) || !$may_add || ((int) $user_id > 0) || !is_array($active)) {
+        return null;
+    }
+
+    $definition = function_exists('pg_captcha_provider_definition') ? pg_captcha_provider_definition($active['provider'] ?? '') : null;
+
+    if (($definition === null) || ((string) ($active['site_key'] ?? '') === '')) {
+        return null;
+    }
+
+    return array('provider' => (string) $active['provider'], 'site_key' => (string) $active['site_key'], 'script' => (string) $definition['script']);
+}
+
+/**
  * The query a list or mine asks for, checked against the open columns
  * only: its conditions (where, at most WS_WTABLE_WHERE_MAX), join, sort
  * column, direction and the offset of the page (from). A condition or a
@@ -1055,8 +1125,16 @@ function pg_data_rows_answer($do, $request, $now)
             $may[$action] = pg_data_site_may($table, $action, $user_id, $people[$action]);
         }
 
-        return array('status' => 200, 'body' => array('ok' => true, 'token' => $token, 'expires_at' => $now + PG_DATA_ROWS_TOKEN_TTL,
-            'may' => $may, 'columns' => pg_data_rows_columns_out($open)));
+        $body = array('ok' => true, 'token' => $token, 'expires_at' => $now + PG_DATA_ROWS_TOKEN_TTL,
+            'may' => $may, 'columns' => pg_data_rows_columns_out($open));
+        $captcha = pg_data_rows_captcha_out($rules, $may['add'], $user_id,
+            (!empty($rules['captcha']) && !(function_exists('pg_user_has_panel_access') && pg_user_has_panel_access()) && function_exists('pg_captcha_active')) ? pg_captcha_active() : null);
+
+        if ($captcha !== null) {
+            $body['captcha'] = $captcha;
+        }
+
+        return array('status' => 200, 'body' => $body);
     }
 
     $issued = pg_data_rows_token_issued(isset($request['token']) ? $request['token'] : null, $table_id, $user_id, pg_data_rows_binding($user_id, false), $key, $now);
@@ -1598,8 +1676,8 @@ function pg_data_rows_store_refusal($result)
 }
 
 /**
- * Whether a new row's spam check passes, when the table's rules ask for
- * one: the form's provider judges the token sent as captcha
+ * Whether a new row's spam check passes, when the table's rules ask a
+ * visitor not signed in for one: the form's provider judges the token sent as captcha
  * (form-captcha-providers), or, without a provider, the built-in question
  * issued in this session answers captcha.key and captcha.answer. Staff are
  * not asked. Fails closed.
@@ -1776,7 +1854,7 @@ function pg_data_rows_write($do, $request, $table, $user_id, $people, $rules, $c
     }
 
     if ($do === 'add') {
-        if (!empty($rules['captcha']) && !pg_data_rows_captcha_passes(isset($request['captcha']) ? $request['captcha'] : null)) {
+        if (!empty($rules['captcha']) && ((int) $user_id <= 0) && !pg_data_rows_captcha_passes(isset($request['captcha']) ? $request['captcha'] : null)) {
             return pg_data_rows_refused('captcha');
         }
 
@@ -1991,7 +2069,8 @@ function pg_data_site_column_kinds($columns)
  * the rules a save stores. A value that is not a number where one is asked
  * is kept as it was typed, so the checks refuse it and say so; a check of a
  * column the site does not write is dropped, as it would guard nothing. The
- * captcha and the events are not on the tab: they keep what is stored.
+ * captcha switch counts only while Add is open to Everyone (it is hidden
+ * otherwise); the events are not on the tab and keep what is stored.
  * Pure.
  *
  * @param array $post   the posted fields
@@ -2051,7 +2130,7 @@ function pg_data_site_form_read($post, $stored)
         'fixed'   => array(),
         'checks'  => array(),
         'limits'  => array(),
-        'captcha' => !empty($stored['captcha']),
+        'captcha' => !empty($post['site_captcha']) && ($levels['add'] === PG_DATA_SITE_EVERYONE),
         'events'  => array_values((array) ($stored['events'] ?? array())),
     );
 
@@ -2158,6 +2237,16 @@ function pg_data_site_problem_text($problems, $people = null)
             return lang('A check does not fit: the lowest above the highest, a length that is not a whole number, or a pattern that does not work.');
         case 'limits':
             return lang(array('string' => 'Limits are whole numbers from 0, the rows at most {var:1}.', 'vars' => PG_DATA_SITE_ROWS_MAX));
+        case 'captcha':
+            if ($first === 'captcha:add') {
+                return lang('The captcha is asked only while Add is open to Everyone.');
+            }
+
+            if ($first === 'captcha:provider') {
+                return lang('Set up a captcha provider in Site Settings before asking visitors for the captcha.');
+            }
+
+            return lang('The captcha is on or off: true or false.');
     }
 
     return lang('The site access could not be saved.');
@@ -2260,8 +2349,8 @@ function pg_data_site_api_present($table, $people)
  * the Site access tab's save stores (pg_data_site_form_read()'s shape), so
  * one check and one save serve both. The body replaces the whole access as
  * the tab's Save does: a rule left out is cleared. A value of the wrong
- * shape is passed on as it came for the checks to refuse. The captcha and
- * the events keep what is stored, as on the tab. Pure.
+ * shape is passed on as it came for the checks to refuse. The captcha is
+ * off when left out; the events keep what is stored, as on the tab. Pure.
  *
  * @param array $params the route's validated input
  * @param array $stored pg_data_site_rules_read() of the table
@@ -2324,7 +2413,7 @@ function pg_data_site_api_input($params, $stored)
             'fixed'   => $map('fixed'),
             'checks'  => $map('checks'),
             'limits'  => $params['limits'] ?? array(),
-            'captcha' => !empty($stored['captcha']),
+            'captcha' => array_key_exists('captcha', $params) ? $params['captcha'] : false,
             'events'  => array_values((array) ($stored['events'] ?? array())),
         ),
     );
@@ -2339,6 +2428,10 @@ function pg_data_site_api_input($params, $stored)
  */
 function pg_data_site_api_problem_field($problem)
 {
+    if (strtok((string) $problem, ':') === 'captcha') {
+        return 'captcha';
+    }
+
     return str_replace(':', '.', (string) $problem);
 }
 
@@ -2377,7 +2470,8 @@ function ws_wtable_site_save_check($viewer, $table, $input)
         array_map(function ($action) {
             return 'people:' . $action;
         }, pg_data_site_people_check($input['people'] ?? array())),
-        pg_data_site_rules_check($input['rules'] ?? null, pg_data_site_column_kinds(ws_wtable_columns((int) $table['id'])))
+        pg_data_site_rules_check($input['rules'] ?? null, pg_data_site_column_kinds(ws_wtable_columns((int) $table['id']))),
+        pg_data_site_captcha_check($input['rules']['captcha'] ?? false, $input['levels'] ?? array(), pg_data_site_captcha_provider())
     );
 
     if ($problems) {
@@ -2567,6 +2661,31 @@ function pg_data_site_people_named($table_id)
 }
 
 /**
+ * The captcha switch under the Add row of the Site access tab, shown while
+ * Add is open to Everyone (the screen's script turns it with the level). Its
+ * line names the site's provider; with none it is off and cannot be turned
+ * on, and the line says where one is set up. Pure but for lang().
+ *
+ * @param bool   $on       the stored rules' captcha
+ * @param int    $level    the Add level
+ * @param string $provider pg_data_site_captcha_provider()
+ * @return string HTML
+ */
+function pg_data_site_captcha_field($on, $level, $provider)
+{
+    $definition = (($provider !== '') && function_exists('pg_captcha_provider_definition')) ? pg_captcha_provider_definition($provider) : null;
+    $line = ($definition !== null)
+        ? lang(array('string' => 'Asked with {var:1}, the captcha of the site\'s forms.', 'vars' => (string) $definition['label']))
+        : lang('No captcha provider is set up: set one up in Site Settings to ask for it.');
+
+    return '<div class="w-100" data-ws-site-captcha' . (($level === PG_DATA_SITE_EVERYONE) ? '' : ' hidden') . '><div class="d-flex align-items-start gap-3 mt-2">'
+        . '<input type="checkbox" class="pg-switch" role="switch" name="site_captcha" value="1" id="ws_wt_site_captcha" aria-describedby="ws_wt_site_captcha_help"'
+        . (($on && ($definition !== null)) ? ' checked' : '') . (($definition === null) ? ' disabled' : '') . '>'
+        . '<div class="min-w-0"><label class="pg-text-2" for="ws_wt_site_captcha">' . h(lang('Ask visitors who are not signed in for the captcha')) . '</label>'
+        . '<p class="pg-field-help mb-0" id="ws_wt_site_captcha_help">' . h($line) . '</p></div></div></div>';
+}
+
+/**
  * The Site access tab of a table's Share window, for whoever manages it:
  * the closed line, the four actions with their level, price and named
  * people, the columns the site sees and writes, then Fixed values, Checks
@@ -2584,6 +2703,7 @@ function pg_data_site_people_named($table_id)
 function pg_data_site_access_pane($table, $columns, $named, $action_url, $search_url)
 {
     $rules = pg_data_site_rules_read($table['site_rules'] ?? null);
+    $provider = pg_data_site_captcha_provider();
     $levels = pg_data_site_level_labels();
     $open_read = pg_data_site_open_kinds(false);
     $open_write = pg_data_site_open_kinds(true);
@@ -2619,7 +2739,8 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
                     <label class="pg-list-row-title flex-grow-1 min-w-0" for="' . $field_id . '">' . h($label) . '</label>
                     <select class="pg-input pg-input-sm w-auto" name="site_level[' . $action . ']" id="' . $field_id . '" data-ws-site-level>' . $options . '</select>
                     <div class="pg-text-meta w-100" data-ws-site-price-line>' . h(pg_data_site_price($action, $level)) . '</div>
-                    <div class="w-100" data-ws-site-people' . (($level === PG_DATA_SITE_NAMED) ? '' : ' hidden') . '>' . $picker . '</div>
+                    <div class="w-100" data-ws-site-people' . (($level === PG_DATA_SITE_NAMED) ? '' : ' hidden') . '>' . $picker . '</div>'
+                    . (($action === 'add') ? pg_data_site_captcha_field(!empty($rules['captcha']), $level, $provider) : '') . '
                 </div>';
     }
 

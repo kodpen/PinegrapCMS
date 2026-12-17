@@ -17,7 +17,8 @@ module: data_site
 - `dts` (`PG_DATA_ROWS_SPENT_SCOPE`): an add that sets an `elapsed` value spends its token by `waf_rate_record('data_token:' . token, 'dts', 86400)`; `dts` is in `waf_rate_long_scopes()`, kept 24 h (#15977, `workspace/data-site-writes.md`).
 
 ## What else guards an add?
-- The rules' `captcha` asks the form's provider (`form-captcha-providers.md`); neither the Site access tab nor the API turns it on (`workspace/data-site-overview.md`).
-- Tests: `tests/data_rows_test.php` (the limits), `tests/data_rows_write_test.php` (the spent token).
+- The rules' `captcha` (turned on by the Site access tab or the API, `workspace/data-site-captcha.md`, #16078) asks a visitor not signed in, on an add only, for the form captcha's provider (`form-captcha-providers.md`); members and staff are not asked. `start` tells such a visitor `captcha: {provider, site_key, script}` (`pg_data_rows_captcha_out()`), and `pg_data.js` draws the widget (`workspace/data-site-script.md`).
+- `pg_data_rows_captcha_passes()` sends the body's `captcha` (the widget's answer) to siteverify; refused 422 `captcha`. It runs after an add's key is looked up, so a resend of a written add is not asked again.
+- Tests: `tests/data_rows_test.php` (the limits), `tests/data_rows_write_test.php` (the spent token, the captcha on start and add).
 
 Related: docs/memory/workspace/data-site-rows.md, docs/memory/waf/waf-counter-subjects-and-endpoints.md

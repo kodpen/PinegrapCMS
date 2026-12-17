@@ -18,10 +18,10 @@ module: data_site
 ## Whose is a row?
 - Architect (2026-12-17): a row belongs to the person who added it (`created_by`), wherever it was added. The limit "Rows a member may add" (`rows_per_member`) and the "own rows" scope count by that, so rows a team member added in the panel count too. Telling site rows apart would need a column, and none is added for it.
 - "Rows added a day" (`adds_per_day`) counts the same way (`pg_data_rows_counts()`). `created_by` survives the bin.
-- Before a save: `pg_data_site_levels_check()` (3 refused on update and delete), `pg_data_site_people_check()`; the people given with an action: `data-site-access-people.md`.
+- Before a save: `pg_data_site_levels_check()` (3 refused on update and delete), `pg_data_site_people_check()`, `pg_data_site_captcha_check()` (`data-site-captcha.md`); the people given with an action: `data-site-access-people.md`.
 
 ## What do the rules hold?
-- `pg_data_site_rules_read()` gives every key, nothing open where the text is empty or broken: `columns` (ids the site reads), `write` (ids it writes), `fixed` (id => a constant, `now` on a date, `elapsed` on a number), `checks` (id => `min`, `max`, `max_length`, `pattern`, `one_of`), `limits` (`rows_per_member`, `adds_per_day`, `rows` up to 5000; 0 no limit), `captcha`, `events` (`flows`, `webhooks`, `notifications`; all off).
+- `pg_data_site_rules_read()` gives every key, nothing open where the text is empty or broken: `columns` (ids the site reads), `write` (ids it writes), `fixed` (id => a constant, `now` on a date, `elapsed` on a number), `checks` (id => `min`, `max`, `max_length`, `pattern`, `one_of`), `limits` (`rows_per_member`, `adds_per_day`, `rows` up to 5000; 0 no limit), `captcha` (off), `events` (`flows`, `webhooks`, `notifications`; all off, set by no screen or route).
 - `pg_data_site_rules_check($rules, $columns)` lists what is wrong (`'rules'`, `'limits'`, `'write:12'`…). Read: text, number, money, date, status, checkbox, list, formula; written: the same but formula. A person, a row link, a record link, a lookup and a rollup stay closed: they are worked out with a team reader's rights. A fixed column is not also written; checks only on written columns; a pattern is a body without delimiters, matched as UTF-8.
 
 ## What goes with an account or a table?

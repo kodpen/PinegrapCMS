@@ -254,3 +254,23 @@ function test_data_rows_a_delete_keeps_the_row_when_its_bin_copy_fails()
 	pg_assert_false(ws_wtable_row_bin_copy_failed(false, array('id' => 5), 0), 'no bin before its step: a delete is final');
 	pg_assert_false(ws_wtable_row_bin_copy_failed(true, null, 0), 'no row left to copy: the delete finds nothing');
 }
+
+// The endpoint with the table's captcha on: start tells a visitor not signed
+// in which provider to draw, an add of theirs is checked, a member's is not.
+function test_data_rows_captcha_on_start_and_add()
+{
+	$rules = array('captcha' => true);
+	$active = array('provider' => 'turnstile', 'site_key' => '0x4AAA', 'secret' => 's');
+
+	pg_assert_same(array('provider' => 'turnstile', 'site_key' => '0x4AAA', 'script' => 'https://challenges.cloudflare.com/turnstile/v0/api.js'),
+		pg_data_rows_captcha_out($rules, true, 0, $active), 'a visitor who may add is told the provider, its site key and script');
+	pg_assert_same(null, pg_data_rows_captcha_out($rules, true, 7, $active), 'a member is not asked');
+	pg_assert_same(null, pg_data_rows_captcha_out($rules, false, 0, $active), 'nothing when the visitor may not add');
+	pg_assert_same(null, pg_data_rows_captcha_out(array('captcha' => false), true, 0, $active), 'nothing with the switch off');
+	pg_assert_same(null, pg_data_rows_captcha_out($rules, true, 0, null), 'nothing without a provider');
+	pg_assert_same(null, pg_data_rows_captcha_out($rules, true, 0, array('provider' => 'other', 'site_key' => 'k')), 'nothing for an unknown provider');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php');
+	pg_assert_contains("if (!empty(\$rules['captcha']) && ((int) \$user_id <= 0) && !pg_data_rows_captcha_passes(", $source, 'an add of a visitor not signed in is checked');
+	pg_assert_contains("\$body['captcha'] = \$captcha;", $source, 'start carries it');
+}
