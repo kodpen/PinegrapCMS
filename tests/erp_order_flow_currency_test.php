@@ -119,3 +119,26 @@ function test_erp_order_amount_out_in_the_charged_currency()
 		pg_assert_same($expected, (string) $run['out'], $call);
 	}
 }
+
+// The invoice and order totals that disagree, as the writer and the Site
+// API's pre-check refuse them: in the currency the order was charged in. The
+// API's check printed a dollar order's totals with the home symbol.
+function test_erp_order_invoice_total_mismatch_in_the_charged_currency()
+{
+	$cases = array(
+		"erp_order_invoice_total_mismatch(12001, 12000, array('charged_currency' => 'USD', 'charged_rate' => '35'))" => 'The invoice total (USD 12001) does not match the order total (USD 12000). The invoice was not created.',
+		"erp_order_invoice_total_mismatch(12001, 12000, array())" => 'The invoice total (TRY 12001) does not match the order total (TRY 12000). The invoice was not created.',
+	);
+
+	foreach ($cases as $call => $expected) {
+		$run = erp_order_flow_currency_test_run($call);
+
+		if ($run === null) {
+			pg_assert_true(true, 'PHP cannot be started again here');
+			return;
+		}
+
+		pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+		pg_assert_same($expected, (string) ($run['out'] ?? ''), $call);
+	}
+}

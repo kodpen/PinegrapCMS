@@ -884,6 +884,25 @@ function erp_order_amount_out($amount, $order)
 }
 
 /**
+ * The refusal of an order whose invoice would not come to what the order
+ * charged, in the currency the order was charged in, as its invoice is
+ * written (erp_order_invoice_currency()). The writer and the Site API's
+ * pre-check say the same sentence.
+ *
+ * @param int   $grand_total  The invoice's grand total (minor units)
+ * @param int   $expected     What the order charged (minor units)
+ * @param array $order        orders row: charged_currency (optional)
+ * @return string
+ */
+function erp_order_invoice_total_mismatch($grand_total, $expected, $order)
+{
+    return lang(array(
+        'string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.',
+        'vars' => array(erp_order_amount_out((int) $grand_total, $order), erp_order_amount_out((int) $expected, $order)),
+    ));
+}
+
+/**
  * The name of an order's invoicing lock, as SQL.
  *
  * GET_LOCK names belong to the whole MySQL server, so the database is part of
@@ -1056,13 +1075,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     $money = erp_order_invoice_currency($order, erp_base_currency());
 
     if ($built['totals']['grand_total'] !== $expected) {
-        return $fail(lang(array(
-            'string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.',
-            'vars' => array(
-                erp_money_out_currency($built['totals']['grand_total'], $money['currency']),
-                erp_money_out_currency($expected, $money['currency']),
-            ),
-        )));
+        return $fail(erp_order_invoice_total_mismatch($built['totals']['grand_total'], $expected, $order));
     }
 
     if ($money['error'] === 'no_rate') {
