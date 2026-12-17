@@ -37,7 +37,6 @@ module: data_site, data_view, data_tables, widgets_data_view
 - The rules' `captcha` and `events` work on the server, but neither the tab nor the API sets them: both stay off (the captcha: issue #16078).
 - A short code, counter or card formats, a page per record, joins, a JSON column; the widget inside a blog post's text.
 - The chart uses the light palette, a white card on a dark page. The panel offers only tables the person manages (issue #16077).
-- Workspace off: a table share rings the bell but wakes no device until #16071 lands (issue #16047).
 
 ## What did no real device try?
 - Screens ran on a sandbox in a desktop browser. Limits by address (its address is not counted), a captcha on an add and a lost answer's resend on a phone: unit tests only.
