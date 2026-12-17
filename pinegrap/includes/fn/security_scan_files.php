@@ -643,6 +643,8 @@ function pg_security_files_state($stored)
         'last_finished' => 0,
         'last_files' => 0,
         'last_reference' => '',
+        'reference_key' => '',
+        'last_reference_key' => '',
     );
 
     if (is_array($stored)) {
@@ -773,45 +775,129 @@ function pg_security_files_last_unjudged()
  * The places the release reference lists, as place => true, and which
  * reference it is. Only what check_directory_file_integrity() already keeps
  * is read: the dev machine's own reference when stamped for this host and
- * version, else the cached GitHub tree of this version. Nothing is fetched.
+ * version, else the cached GitHub tree of the build installed
+ * (pg_security_files_reference_pick()). Nothing is fetched.
  *
- * @return array array('source' => 'local'|'github'|'', 'places' => array)
+ * @return array array('source' => 'local'|'github'|'', 'key' => string, 'places' => array)
  */
 function pg_security_files_reference()
 {
     $base = PG_FUNCTIONS_DIR . '/data/temp/';
-    $version = defined('VERSION') ? (string) VERSION : '';
-    $none = array('source' => '', 'places' => array());
+    $read = function ($file) use ($base) {
+        return is_file($base . $file) ? json_decode((string) @file_get_contents($base . $file), true) : null;
+    };
+
+    return pg_security_files_reference_pick(
+        $read('hash_reference.json'),
+        $read('hash_reference_github.json'),
+        defined('VERSION') ? (string) VERSION : '',
+        pg_integrity_host(),
+        pg_integrity_build_ref()
+    );
+}
+
+/**
+ * The reference out of what the integrity check keeps: the dev reference
+ * stamped for this host and version, else the cached GitHub tree when it is
+ * of the build installed (pg_integrity_reference_current()). A tree of
+ * another build of the same version is no reference: after an update it
+ * would read every file the new build added as unknown.
+ *
+ * @param mixed $local Decoded hash_reference.json
+ * @param mixed $github Decoded hash_reference_github.json
+ * @param string $version
+ * @param string $host pg_integrity_host()
+ * @param string $git_ref pg_integrity_build_ref()
+ * @return array source ('local', 'github' or ''), key (the build judged by), places (place => true)
+ */
+function pg_security_files_reference_pick($local, $github, $version, $host, $git_ref)
+{
+    $version = (string) $version;
+    $none = array('source' => '', 'key' => '', 'places' => array());
 
     if ($version === '') {
         return $none;
     }
 
-    $local = is_file($base . 'hash_reference.json') ? json_decode((string) @file_get_contents($base . 'hash_reference.json'), true) : null;
-
     if (
         is_array($local) && isset($local['_generated']['version'], $local['_generated']['host'])
         && ((string) $local['_generated']['version'] === $version)
-        && (strtolower((string) $local['_generated']['host']) === pg_integrity_host())
+        && (strtolower((string) $local['_generated']['host']) === strtolower((string) $host))
     ) {
         $files = pg_integrity_reference_files($local);
 
         if (!empty($files)) {
-            return array('source' => 'local', 'places' => array_fill_keys(array_keys($files), true));
+            return array('source' => 'local', 'key' => 'local:' . $version, 'places' => array_fill_keys(array_keys($files), true));
         }
     }
 
-    $github = is_file($base . 'hash_reference_github.json') ? json_decode((string) @file_get_contents($base . 'hash_reference_github.json'), true) : null;
-
-    if (
-        is_array($github) && isset($github['version'], $github['files'])
-        && ((string) $github['version'] === $version)
-        && is_array($github['files']) && !empty($github['files'])
-    ) {
-        return array('source' => 'github', 'places' => array_fill_keys(array_keys($github['files']), true));
+    if (pg_integrity_reference_current($github, $version, $git_ref)) {
+        return array('source' => 'github', 'key' => pg_integrity_reference_key($version, $git_ref), 'places' => array_fill_keys(array_keys($github['files']), true));
     }
 
     return $none;
+}
+
+/**
+ * The open findings a reference of a new build clears: an unknown, retired
+ * or shell-marked PHP file at the root or under includes/ that the reference
+ * lists. Left open they would offer the product's own files to Quarantine.
+ *
+ * @param array $rows Rows with id, kind and place
+ * @param array $places The reference's places (place => true)
+ * @return int[]
+ */
+function pg_security_files_cleared_ids(array $rows, array $places)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $place = (string) $row['place'];
+
+        if (
+            in_array((string) $row['kind'], array('file_php_unknown', 'file_php_retired', 'file_shell_mark'), true)
+            && pg_security_place_in_reference_scope($place)
+            && isset($places[$place])
+        ) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Start a pass when none runs, or start it again when the reference turned
+ * to another build on the way, so no pass finishes judged by two lists.
+ * clear is true when the pass is judged by another build than the last
+ * finished one: its open findings that the new reference lists are closed
+ * at once (pg_security_files_cleared_ids()).
+ *
+ * @param array $state From pg_security_files_state()
+ * @param array $reference From pg_security_files_reference()
+ * @param int $now
+ * @return array state, clear (bool)
+ */
+function pg_security_files_begin(array $state, array $reference, $now)
+{
+    $key = (string) $reference['key'];
+    $restart = ((int) $state['started'] === 0)
+        || (($key !== '') && ((string) $state['reference_key'] !== '') && ((string) $state['reference_key'] !== $key));
+
+    if (!$restart) {
+        return array('state' => $state, 'clear' => false);
+    }
+
+    $state['started'] = (int) $now;
+    $state['root'] = 0;
+    $state['cursor'] = '';
+    $state['files'] = 0;
+    $state['configs'] = array();
+    $state['unread'] = array();
+    $state['reference'] = (string) $reference['source'];
+    $state['reference_key'] = $key;
+
+    return array('state' => $state, 'clear' => ($key !== '') && ($key !== (string) $state['last_reference_key']));
 }
 
 /**
@@ -1143,6 +1229,30 @@ function pg_security_finding_record(array $sighting, $now)
 }
 
 /**
+ * Close the open findings the reference of a new build lists
+ * (pg_security_files_cleared_ids()): nothing stays open from the previous
+ * build's list.
+ *
+ * @param array $places The reference's places (place => true)
+ * @return void
+ */
+function pg_security_files_clear_listed(array $places)
+{
+    $rows = db_items(
+        (string) pg_db_bind(
+            "SELECT id, kind, place FROM security_finding WHERE kind IN (?, ?, ?) AND state = ?",
+            array('file_php_unknown', 'file_php_retired', 'file_shell_mark', PG_SECURITY_STATE_OPEN),
+            'escape'
+        )
+    );
+    $ids = pg_security_files_cleared_ids(is_array($rows) ? $rows : array(), $places);
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        db_q("UPDATE security_finding SET state = '" . PG_SECURITY_STATE_GONE . "' WHERE id IN (" . implode(', ', $chunk) . ")");
+    }
+}
+
+/**
  * End a full run: what the run did not see becomes gone (a quarantined
  * finding stays quarantined, pg_security_state_unseen()), but for the places
  * under a folder it could not list, and gone rows past their 90 days are
@@ -1204,15 +1314,11 @@ function pg_security_files_run($budget)
     $deadline = microtime(true) + max(1, (int) $budget);
 
     $reference = pg_security_files_reference();
+    $begin = pg_security_files_begin($state, $reference, $now);
+    $state = $begin['state'];
 
-    if ((int) $state['started'] === 0) {
-        $state['started'] = $now;
-        $state['root'] = 0;
-        $state['cursor'] = '';
-        $state['files'] = 0;
-        $state['configs'] = array();
-        $state['unread'] = array();
-        $state['reference'] = $reference['source'];
+    if ($begin['clear']) {
+        pg_security_files_clear_listed($reference['places']);
     }
 
     // A pass that started without a reference, or lost it on the way, does
@@ -1250,7 +1356,9 @@ function pg_security_files_run($budget)
         $state['last_finished'] = $now;
         $state['last_files'] = (int) $state['files'];
         $state['last_reference'] = $has_reference ? (string) $state['reference'] : '';
+        $state['last_reference_key'] = $has_reference ? (string) $state['reference_key'] : '';
         $state['started'] = 0;
+        $state['reference_key'] = '';
         $state['root'] = 0;
         $state['cursor'] = '';
         $state['files'] = 0;

@@ -76,7 +76,7 @@ function test_build_reference_dev_reference_is_untouched()
 {
 	$local = array(
 		'_generated' => array('version' => '2026.11.0', 'host' => 'Example.com'),
-		'files' => array('index.php' => 'x'),
+		'index.php' => str_repeat('a', 64),
 	);
 	$old = _build_reference_cache('2026.11.0', 'v2026.11.0-beta.202612010900', array('index.php' => 'a'));
 

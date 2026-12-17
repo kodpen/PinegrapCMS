@@ -13,7 +13,7 @@ module: security_scan_files
 - `file_shell_mark` (critical): `pg_security_shell_marks()` (`eval(base64_decode(`, `assert($_`, ...) in a PHP file outside the reference only (a retired one included).
 
 ## Which reference does it judge by?
-- `pg_security_files_reference()` reads only what the integrity check keeps (`core/file-integrity-check.md`): the dev reference stamped for this host and version, else the cached GitHub tree of this version. It never fetches.
+- `pg_security_files_reference()` reads only what the integrity check keeps (`core/file-integrity-check.md`): the dev reference stamped for this host and version, else the cached GitHub tree of the installed build (`pg_integrity_reference_current()`, never another beta build of the same version). It never fetches. Build changes: `security-scan-build-reference.md`.
 - No reference: root and `includes/` PHP files are not judged; `file_php_unknown`, `file_php_retired`, `file_shell_mark` close only when the file is gone (`security-scan-no-reference.md`).
 
 ## How does the walk run and resume?

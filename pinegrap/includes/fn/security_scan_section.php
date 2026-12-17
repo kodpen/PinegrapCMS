@@ -582,6 +582,73 @@ function pg_security_quarantine_folder()
 }
 
 /**
+ * Why a file may not be moved to quarantine now, judged again at the click:
+ * an unknown or shell-marked PHP file at the root or under includes/ is
+ * refused when no reference of the installed build is at hand
+ * ('no_reference'), when that reference lists it ('in_reference'), or when
+ * the running request has loaded it ('loaded'). Any of these can be a file
+ * of the software itself, and moving one takes the whole site down, the
+ * panel and Restore included. '' when the move may go on.
+ *
+ * @param array $row The finding: kind and place
+ * @param array $reference From pg_security_files_reference()
+ * @param bool $loaded Whether the running request has loaded the file
+ * @return string
+ */
+function pg_security_quarantine_refusal(array $row, array $reference, $loaded)
+{
+    if (
+        !in_array((string) $row['kind'], array('file_php_unknown', 'file_shell_mark'), true)
+        || !pg_security_place_in_reference_scope((string) $row['place'])
+    ) {
+        return '';
+    }
+
+    if ((string) $reference['source'] === '') {
+        return 'no_reference';
+    }
+
+    if (isset($reference['places'][(string) $row['place']])) {
+        return 'in_reference';
+    }
+
+    return $loaded ? 'loaded' : '';
+}
+
+/**
+ * The sentence of a refusal of pg_security_quarantine_refusal().
+ *
+ * @param string $code
+ * @return string
+ */
+function pg_security_quarantine_refusal_text($code)
+{
+    switch ((string) $code) {
+        case 'no_reference':
+            return lang('The file list of the installed version is not at hand, so this file cannot be told apart from the software\'s own files. It was not moved; run the scan again later.');
+        case 'in_reference':
+            return lang('This file belongs to the installed version of the software, so it was not moved. Run a scan to update the list.');
+        case 'loaded':
+            return lang('The software is using this file right now, so moving it would take the site down. It was not moved.');
+    }
+
+    return '';
+}
+
+/**
+ * Has the running request loaded the file at this path?
+ *
+ * @param string $path
+ * @return bool
+ */
+function pg_security_path_loaded($path)
+{
+    $real = ((string) $path === '') ? false : realpath((string) $path);
+
+    return ($real !== false) && in_array($real, get_included_files(), true);
+}
+
+/**
  * Move the files of every open, quarantinable finding of one place, or move
  * one back. Returns the error sentence, '' on success.
  *
@@ -607,6 +674,12 @@ function pg_security_quarantine_move(array $row, $action)
     if ($action === 'quarantine') {
         if (!is_file($path) || is_link($path)) {
             return lang('The file is no longer at its place. Run a scan to update the list.');
+        }
+
+        $refusal = pg_security_quarantine_refusal($row, pg_security_files_reference(), pg_security_path_loaded($path));
+
+        if ($refusal !== '') {
+            return pg_security_quarantine_refusal_text($refusal);
         }
 
         if (!pg_security_place_folder_real($row['place'])) {
