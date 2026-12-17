@@ -329,9 +329,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                         ? " AND NOT EXISTS (SELECT 1 FROM user_passkeys WHERE user_passkeys.user_id = user.user_id)"
                         : ""));
 
+            // Through pg_auth_token_revoke(), so each dropped browser's
+            // device notifications end with its sign-in.
             foreach ($mfa_uncovered_ids as $mfa_uncovered_id) {
-                db("DELETE FROM auth_tokens WHERE user_id = '" . (int) $mfa_uncovered_id . "'"
-                    . (pg_auth_tokens_have_pin() ? " AND pinned = 0" : ""));
+                pg_auth_token_revoke_selectors(db_values("SELECT selector FROM auth_tokens WHERE user_id = '" . (int) $mfa_uncovered_id . "'"
+                    . (pg_auth_tokens_have_pin() ? " AND pinned = 0" : "")));
             }
         }
     }
