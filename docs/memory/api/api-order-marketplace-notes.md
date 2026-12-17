@@ -8,6 +8,7 @@ description: marketplace_notes on GET /orders/{id} (#15486): the marketplace pac
 - Each entry: `note` (the row's `last_error`, '' for none), `warned` (`name`, `quantity`, `amount`, `as` shipped or invoiced) and `dropped` (`name`, `quantity`, `amount`). Amounts in minor units.
 - `warned`: lines cancelled on the marketplace after the order was shipped or invoiced; they stay on the order and need action on the marketplace. `dropped`: lines cancelled after the import, which left the order.
 - The key is absent on every other order and on GET /orders (the list). A client tells a site that answers it by the key; without it, it shows the order as before.
+- A new note moves the order's `modified_at` (`mp_order_line_cancel_warn()`, `mp_order_note()`; a dropped line already rewrote the totals with the stamp), so GET /orders?modified_since= hands the order out again (#15905).
 
 ## Where is it built?
 - `api_order_marketplace_notes()` in `includes/api/resources/orders.php`, pure, over `mp_line_cancel_order_notes()`; called from `api_order_full()`. Amounts come from `mp_line_cancel_amount()` and `mp_line_cancel_dropped_amount()`, the same as the panel's notes (`mp_line_cancel_notes()`).

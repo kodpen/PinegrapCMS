@@ -85,6 +85,12 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
 		'includes/workspace/channel_memory.php::ws_memory_sweep'           => array('id'),
+		// A gone person's channels: the deleted one's by their memberships
+		// (the room's membership goes too, with no line); the owned ones
+		// that pass on leave the room, direct messages and talks out.
+		'includes/workspace/channel_gone.php::ws_channels_user_deleted'    => array('id'),
+		'includes/workspace/channel_gone.php::ws_channels_user_left_team'  => array('hidden'),
+		'includes/workspace/channel_gone.php::ws_channels_owner_gone_pass' => array('hidden', 'hidden'),
 		'includes/workspace/channels.php::ws_channel_name_taken'           => array('hidden'),
 		'includes/workspace/channels.php::ws_channel_place'                => array('hidden'),
 		'includes/workspace/channels.php::ws_channels_for'                 => array('hidden'),

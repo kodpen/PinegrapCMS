@@ -167,6 +167,8 @@ function handlePush(event) {
     // prefer this shape.
     return fetchPending()
         .then(function (items) {
+            tellCallRings(items);
+
             return showNotifications(items && items.length ? items : [defaultItem()]);
         })
         .catch(function () {
@@ -212,6 +214,25 @@ function fetchPending() {
         });
 
     return Promise.race([asked, deadline]);
+}
+
+// A Workspace call ringing the person: the open panel pages look at once
+// (assets/js/pg_call_ring.js) and show its card, rather than at their next
+// 20 s look. Nothing is sent but the word to look.
+function tellCallRings(items) {
+    var ringing = (items || []).some(function (item) {
+        return !!(item && item.call);
+    });
+
+    if (!ringing) {
+        return;
+    }
+
+    self.clients.matchAll({ type: 'window' }).then(function (clients) {
+        clients.forEach(function (client) {
+            client.postMessage({ pg: 'call-ring' });
+        });
+    }).catch(function () {});
 }
 
 function showNotifications(items) {

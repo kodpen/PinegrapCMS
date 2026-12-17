@@ -333,7 +333,7 @@ function test_assistant_panel_talk_lines()
 function test_assistant_panel_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the talk, its cards, then the column');
+	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, then the column');
 
 	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
@@ -440,4 +440,48 @@ function test_assistant_panel_talk_line_reply_and_reactions()
 	pg_assert_contains("'parent_id'", $send, 'a reply is sent with the line it answers');
 	pg_assert_contains("'parent_id'", pg_test_function_source('pg_assistant_talk_attach'));
 	pg_assert_contains("'reactions'", pg_test_function_source('pg_assistant_talk_open'), 'the quick reactions for the bar and the menu');
+}
+
+function test_assistant_panel_send_keeps_words_typed_meanwhile()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// The field stays open while a line or a command is out: what was
+	// typed after it is kept when the answer empties the field.
+	pg_assert_same(1, substr_count($talk, 'field.value = "";'), 'emptied in one place only, whatever it holds');
+	pg_assert_contains('function clearSent(text) {', $talk, 'one helper empties it');
+	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
+	pg_assert_same(2, substr_count($talk, 'clearSent(text);'), 'after a line and after a command');
+}
+
+function test_assistant_panel_try_again_takes_up_go_on()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// A failed "Go on" tried again takes up the same answer, never a new
+	// line "Go on" carrying the file and reply waiting in the box.
+	pg_assert_same(2, substr_count($talk, 'failedContinues = continues || 0;'), 'kept on both failures of a send');
+	pg_assert_contains('ask(text, takenUp);', $talk, 'Try again sends it as it was');
+}
+
+function test_assistant_panel_copy_a_file_line()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// A line that carries only a file copies its name, as Reply quotes it,
+	// never an empty text over what the clipboard held.
+	pg_assert_contains('var text = plainText(item) || ((item.file && item.file.name) ? item.file.name : "");', $talk, 'the file\'s name');
+}
+
+function test_assistant_panel_picker_keeps_the_draft()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// Picking the other assistant draws its talk afresh in the same holder:
+	// the words written and the file waiting go with the box, the reply
+	// (a line of the talk left) does not.
+	pg_assert_contains('drafts[opts.id || ""] = {text: field.value, staged: staged};', $talk, 'kept before the other talk is drawn');
+	pg_assert_contains('opts.onPick || function () {}', $talk, 'the holder\'s own pick still runs');
+	pg_assert_contains('cards.picker(data.assistants || [assistant], assistant, words, picture, picked)', $talk, 'the picker calls through it');
+	pg_assert_contains('var draft = drafts[opts.id || ""];', $talk, 'taken back by the new box');
 }

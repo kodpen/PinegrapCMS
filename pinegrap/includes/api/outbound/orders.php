@@ -629,10 +629,7 @@ function mp_order_cancel($account, $package, $map) {
 
 		// It left before they cancelled it. Nothing here can undo that, and
 		// pretending otherwise would take stock back that is on a van.
-		db("UPDATE marketplace_order_map
-			SET last_error = '" . e(lang('The marketplace cancelled this order after it had shipped.')) . "',
-				updated_timestamp = UNIX_TIMESTAMP()
-			WHERE id = '" . e((int)$map['id']) . "'");
+		mp_order_note($map, lang('The marketplace cancelled this order after it had shipped.'));
 
 		return;
 
@@ -643,10 +640,7 @@ function mp_order_cancel($account, $package, $map) {
 	// other way round left the order cancelled and the stock still missing.
 	if (($outcome['status'] !== 'success') && ($outcome['status'] !== 'already')) {
 
-		db("UPDATE marketplace_order_map
-			SET last_error = '" . e(mb_substr((string)$outcome['message'], 0, 500)) . "',
-				updated_timestamp = UNIX_TIMESTAMP()
-			WHERE id = '" . e((int)$map['id']) . "'");
+		mp_order_note($map, (string)$outcome['message']);
 
 		return;
 
@@ -743,7 +737,8 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	if ($block !== '') {
 
-		mp_order_line_cancel_warn($map, $held_json, $provider, $held, $result['drops'], (string)$order['currency_code'], $block);
+		mp_order_line_cancel_warn($map, $held_json, $provider, $held, $result['drops'], (string)$order['currency_code'], $block,
+			(string)$order['order_number']);
 
 		return 'warned';
 
@@ -765,7 +760,8 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	foreach ($result['drops'] as $drop) {
 
-		mp_order_line_drop($account, $order_id, (string)$order['order_number'], $drop['line'], (int)$drop['quantity']);
+		mp_order_line_drop($account, $order_id, (string)$order['order_number'], $drop['line'], (int)$drop['quantity'],
+			mp_line_cancel_rank($result['lines'], (int)$drop['index']));
 
 		log_activity(lang(array(
 			'string' => '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was imported. The line left the order and its stock came back.',
@@ -807,13 +803,34 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 }
 
+// A note on an imported order's package (the map row's last_error), which
+// View Order and GET /orders/{id} (marketplace_notes) show. The order's
+// last-change stamp moves with it, so a client walking
+// GET /orders?modified_since= reads the note that asks for action.
+function mp_order_note($map, $message) {
+
+	db_q("UPDATE marketplace_order_map SET last_error = ?, updated_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+		array(mb_substr((string)$message, 0, 500), (int)$map['id']));
+
+	if ((int)$map['order_id'] > 0) {
+
+		db_q("UPDATE orders SET " . pg_order_touch_sql() . " WHERE id = ?", array((int)$map['order_id']));
+
+	}
+
+}
+
 // Take $units of one held line off the order: the line's quantity lowered,
 // or the line removed when none is left, and the stock that sale took given
 // back. Only what it took (stock_taken), recorded by lowering it; the
 // line's stock_returned is left as it was, so Restore of a later cancel does
 // not take the dropped units again. A line with no figure (NULL, before step
 // 11.0.268) keeps none: its lowered quantity is what a later cancel gives.
-function mp_order_line_drop($account, $order_id, $order_number, $line, $units) {
+//
+// Two package lines of one product at one price are two rows: $rank, the
+// line's place among them (mp_line_cancel_rank()), and its held quantity
+// pick the row written for it (mp_line_cancel_pick_item()).
+function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $rank = 0) {
 
 	$product = mp_order_match_product($account, $line);
 
@@ -823,21 +840,24 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units) {
 
 	}
 
-	$item = db_item("SELECT order_items.id, order_items.quantity, order_items.tax, order_items.product_id,
+	$items = (array) db_items("SELECT order_items.id, order_items.quantity, order_items.tax, order_items.product_id,
 			products.inventory" . (pg_stock_taken_ready('order_items') ? ', order_items.stock_taken' : ', NULL AS stock_taken') . "
 		FROM order_items
 		INNER JOIN products ON products.id = order_items.product_id
 		WHERE (order_items.order_id = '" . e((int)$order_id) . "')
 		  AND (order_items.product_id = '" . e((int)$product['id']) . "')
 		  AND (order_items.price = '" . e((int)$line['price']) . "')" . pg_order_item_active_sql() . "
-		ORDER BY order_items.id ASC
-		LIMIT 1");
+		ORDER BY order_items.id ASC");
 
-	if (!$item) {
+	$pick = mp_line_cancel_pick_item($items, $rank, isset($line['quantity']) ? (int)$line['quantity'] : 0);
+
+	if ($pick < 0) {
 
 		return;
 
 	}
+
+	$item = $items[$pick];
 
 	$item_id = (int)$item['id'];
 
@@ -940,7 +960,7 @@ function mp_order_line_returned_restore($rows) {
 // Never in last_error: a note there takes the package out of auto-accept
 // and the shipment report, and a shipped order's number would then never
 // reach the marketplace.
-function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $currency, $block) {
+function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $currency, $block, $order_number = '') {
 
 	$warned = mp_line_cancel_warn_lines($held, $drops, $block);
 
@@ -958,15 +978,15 @@ function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $
 
 	}
 
+	// The order itself is not changed, but its marketplace_notes are: the
+	// stamp moves so GET /orders?modified_since= hands the order out again.
+	db_q("UPDATE orders SET " . pg_order_touch_sql() . " WHERE id = ?", array((int)$map['order_id']));
+
 	foreach ($warned['added'] as $drop) {
 
-		log_activity(lang(array(
-			'string' => ($block === 'invoiced')
-				? '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was invoiced. The order was not changed.'
-				: '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was shipped. The order was not changed.',
-			'vars'   => array($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
-				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), $currency))
-		)), 'system');
+		log_activity(mp_line_cancel_warn_log_text($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
+			mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), $currency),
+			$order_number, $block), 'system');
 
 	}
 

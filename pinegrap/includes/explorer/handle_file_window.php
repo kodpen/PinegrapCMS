@@ -131,6 +131,20 @@ function pg_explorer_file_save_theme($request, $user, $file, $extension, $system
     return ((string) $request['theme'] === '1') ? '1' : '0';
 }
 
+// Whether a text save would write over a file changed on the disk after the
+// window read it (the code editor in another tab, another designer): the
+// window sends the digest of the text it was given (content_digest), as the
+// code editors' forms send opened_digest. No text sent, or no digest (a
+// window opened before the field existed), is no check.
+function pg_explorer_file_content_stale($request, $path)
+{
+    if (!isset($request['content']) || !isset($request['content_digest'])) {
+        return false;
+    }
+
+    return pg_file_changed_since_opened($path, $request['content_digest']);
+}
+
 // What the old Edit File screen was: a file's name, folder, description and
 // design flag, and for a text format its contents, in one place --
 // now a window on the file manager rather than a screen of its own.
@@ -193,6 +207,10 @@ function pg_explorer_handle_file_get($type, $request, $user)
             }
         }
     }
+
+    // The digest of the text shown, sent back with Save
+    // (pg_explorer_file_content_stale()).
+    $payload['content_digest'] = ($payload['content'] !== null) ? sha1($payload['content']) : null;
 
     // A canvas of two scenes or more opens as Slides: its reader may edit
     // the file, so may already open this document in the Artifact Canvas.
@@ -336,6 +354,8 @@ function pg_explorer_handle_file_save($type, $request, $user)
 
     $saved_message = lang('The file was edited successfully.');
     $created = null;
+    // The digest of the text written, which the window's next Save sends.
+    $content_digest = null;
 
     $old_path = FILE_DIRECTORY_PATH . '/' . $file['name'];
     $new_path = FILE_DIRECTORY_PATH . '/' . $name;
@@ -352,6 +372,17 @@ function pg_explorer_handle_file_save($type, $request, $user)
     if ($audit_content) {
         pg_file_make_local($file['name']);
     }
+
+    // The text the window shows is older than the file: nothing is written,
+    // the text stays in the window, and the digest of the file as it now is
+    // goes back, so a second Save writes over the change knowingly.
+    if (pg_explorer_file_content_stale($request, $old_path)) {
+        respond(array(
+            'status' => 'error',
+            'message' => lang(array('string' => '{var:1} was changed after you opened it. Your text is kept here: save again to write it over that change.', 'vars' => $file['name'])),
+            'content_digest' => pg_file_opened_digest($old_path)));
+    }
+
     $audit_before = $audit_content ? pg_audit_fetch_file($file_id, $old_path) : pg_audit_fetch('files', $file_id);
 
     // Cell values changed in a workbook's preview, or paragraph texts
@@ -462,6 +493,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
 
         clearstatcache(true, $new_path);
         $size_sql = "size = '" . e((int) filesize($new_path)) . "',";
+        $content_digest = pg_file_opened_digest($new_path);
     }
 
     // A design CSS file's Theme switch; a system theme keeps its own.
@@ -506,5 +538,6 @@ function pg_explorer_handle_file_save($type, $request, $user)
         'request' => $type,
         'file' => pg_explorer_file_payload(pg_explorer_file_row($file_id), $user),
         'created' => $created,
+        'content_digest' => $content_digest,
         'message' => $saved_message));
 }

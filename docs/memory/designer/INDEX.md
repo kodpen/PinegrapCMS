@@ -723,6 +723,7 @@
 - designer-node-attributes.md: The attributes every designer content, semantic and grid node writes on the page and in the editor HTML: one style order, font quoting, title and tooltip, Attributes panel rules, sizing on content
 - designer-node-ids.md: The designer's node ids (sd_N): each saved tree numbers its own, the counter kept above every loaded tree, a filled-in id never repeats one of its tree, issue badges on the issue's own node (#9958)
 - designer-note-author-stamping.md: Node notes get their author stamped in pg_designer_save_page via pg_stamp_note_authors, not in save_system_style; unchanged notes keep their stamp.
+- designer-open-items-hunt.md: Bug hunt of the designer-open-items plan (Balance lines, Check for issues, component options, Assistant bind_list and move_to_variables): fixes, what read clean
 - designer-opens-row.md: The "Opens on click" row of a button's and a link's Options: the page's modals and offcanvases, the pair it writes, a hand-wired button, a missing target (#15350) [decision: here]
 - designer-option-change-panels.md: One Options panel select or switch change draws the Options panel and the node now; Layers rows, status bar, Attributes, HTML tree after the pause; badges of the redrawn element (#10013)
 - designer-options-balance-lines.md: Balance lines in Style › Text for a heading and a text element: text-wrap balance on the element's class per screen size, off as wrap above a size that balances, the hint, where it is not shown

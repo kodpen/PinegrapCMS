@@ -572,6 +572,7 @@
     "You may enable JavaScript to see this email address.": "Bu e-posta adresini görmek için JavaScript'i etkinleştirmelisiniz.",
     "You may not add files to the folder “{var:1}”, so the picture was not added.": "“{var:1}” klasörüne dosya ekleyemezsiniz, bu yüzden resim eklenmedi.",
     "You may not add files, so no picture was drawn.": "Dosya ekleyemezsiniz, bu yüzden resim çizilmedi.",
+    "You may not add files, so no video was made.": "Dosya ekleyemediğiniz için video yapılmadı.",
     "You may not add pages to this design. The sketch is kept; someone who may can build it.": "Bu tasarıma sayfa ekleme yetkiniz yok. Çizim saklandı; yetkisi olan biri oluşturabilir.",
     "You may not add pages to this folder.": "Bu klasöre sayfa ekleyemezsiniz.",
     "You may not add yourself as a watcher because you are already a watcher. <a href=\"javascript:history.go(-1);\">Go back</a>.": "Zaten bir izleyici olduğunuz için kendinizi izleyici olarak ekleyemezsiniz. <a href=\"javascript:history.go(-1);\">Geri git</a>.",

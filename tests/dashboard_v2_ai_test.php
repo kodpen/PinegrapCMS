@@ -580,7 +580,10 @@ function test_dashboard_v2_ai_talk_gate()
 
 	pg_assert_contains('ws_talk_ready()', $body, 'not before the talk\'s schema step');
 	pg_assert_contains('ws_talk_open_refusal(true, $key, !empty($viewer[\'member\']), ws_user_may_use_assistants((int) $viewer[\'id\']), ws_talk_assistant_on($key))', $body, 'the talk\'s own gate: of the team, May use assistants, switched on');
-	pg_assert_contains('pg_assistant_panel_pick($assistants, \'\')', $body, 'the assistant the column opens on');
+	// The column opens on the assistant chosen in its picker this session
+	// (assistant_talk_open); the field asks that one, or its line lands in
+	// a talk the column does not show.
+	pg_assert_contains('pg_assistant_panel_pick($assistants, pg_assistant_panel_chosen())', $body, 'the assistant the column opens on');
 	pg_assert_contains('ws_talk_last_line($viewer, $talk)', $body, 'the newest line read through the talk module');
 
 	$card = pg_test_function_source('pg_dashboard_v2_card_ai');
@@ -617,7 +620,7 @@ function test_dashboard_v2_ai_talk_asks_into_the_talk()
 	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js');
 
 	pg_assert_contains('{action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}', $card, 'Send writes into the talk with the place dashboard');
-	pg_assert_contains('openTalk(input, true);', $card, 'then opens the column on it, read again');
+	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'then opens the column on it, read again');
 	pg_assert_same(0, preg_match('/pgAskTalk|ws_sync|setTimeout|setInterval/', $card), 'the card draws no talk of its own and polls nothing');
 
 	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
@@ -627,4 +630,31 @@ function test_dashboard_v2_ai_talk_asks_into_the_talk()
 	pg_assert_same('panel', pg_assistant_panel_place('studio'), 'any other: the panel');
 	pg_assert_same('panel', pg_assistant_panel_place(null), 'none: the panel');
 	pg_assert_contains("pg_assistant_panel_place(\$request['place'] ?? '')", pg_test_function_source('pg_assistant_talk_send'), 'the send action takes it');
+}
+
+function test_dashboard_v2_ai_talk_data_file_line()
+{
+	// A file sent with no words: its name stands for them.
+	$file = dashboard_v2_ai_talk_line('', true);
+	$file['file'] = array('name' => 'price-list.pdf', 'url' => 'get_file.php?f=1');
+	pg_assert_same('You · 15:24 · price-list.pdf', dashboard_v2_ai_talk_part($file)['last'], 'the file\'s name, not a line of who and when alone');
+
+	// Words beside the file are the line, as before.
+	$both = dashboard_v2_ai_talk_line('<p>Read this</p>', true);
+	$both['file'] = array('name' => 'price-list.pdf', 'url' => 'get_file.php?f=1');
+	pg_assert_same('You · 15:24 · Read this', dashboard_v2_ai_talk_part($both)['last'], 'the words first');
+}
+
+function test_dashboard_v2_ai_talk_opens_the_asked_talk()
+{
+	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js');
+	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+
+	// The column opens on the talk the field wrote into, even when its
+	// picker chose the other assistant after the card was drawn.
+	pg_assert_contains('panel.open(from, fresh, assistant);', $card, 'the card names its assistant');
+	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'after Send');
+	pg_assert_contains('openTalk(open, false, part.assistant);', $card, 'and Open the talk');
+	pg_assert_contains('open: function (from, fresh, key) {', $panel, 'the column takes it');
+	pg_assert_contains('if (key && (key !== drawn)) {', $panel, 'another talk than the drawn one is read afresh');
 }

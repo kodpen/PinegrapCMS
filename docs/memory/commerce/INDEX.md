@@ -278,6 +278,7 @@
 - marketplace-ebay.md: eBay marketplace (Connections › eBay, Marketplace Products): its lasting rules, what the connector base gained for the next marketplace, which ebay-*.md holds what [decision: here]
 - marketplace-etsy.md: Etsy marketplace (Connections › Etsy, Marketplace Products): its lasting rules, what the connector base gained for the next marketplace, which etsy-*.md holds what, what registering asks [decision: here]
 - marketplace-global-channels.md: Global sales channels (eBay, Etsy, Amazon, TikTok Shop): shared rules, how marketplace tables fit several countries and currencies, where a new marketplace is named [decision: here]
+- marketplace-line-cancel-hunt.md: Bug hunt of marketplace line cancels (2026-12-17): the row a drop picks when two lines share a product, a warning whose units drop later, the order in the warning's log
 - marketplace-listing-recycle-bin.md: Why a product in the Recycle Bin is never listed on a marketplace: the queries that leave it out, a line queued before binning closed failed with its reason, Try again after a restore
 - marketplace-listing-view.md: Listings view of marketplace_products.php (#2066): article cards with pictures, category search by path words, one category for many articles, required attributes first
 - marketplace-listings.md: Rules for opening products on a marketplace (listings.php): product_group as article, category/attribute caching and unread attributes, SET order, Recycle Bin, stock tracking, n11 VAT.

@@ -125,12 +125,97 @@ function mp_line_cancel_compare($held, $live, $cancelled)
             if (isset($line['discount_total'])) {
                 $lines[$index]['discount_total'] = (int) $line['discount_total'] - $share;
             }
+
+            // Units warned about earlier (the order was shipped or invoiced
+            // then) that now leave the order are no longer on it.
+            if (isset($line['warned'])) {
+                $warned = (int) $line['warned'] - $drop;
+
+                if ($warned > 0) {
+                    $lines[$index]['warned'] = $warned;
+                } else {
+                    unset($lines[$index]['warned'], $lines[$index]['warned_as']);
+                }
+            }
         }
 
         $left += $quantity - $drop;
     }
 
     return array('lines' => $lines, 'drops' => $drops, 'all' => ($drops && ($left === 0)));
+}
+
+/**
+ * The place of held line $index among the order rows of its product and
+ * price: how many lines before it share its code, seller code and unit
+ * price and still hold a unit (the import wrote one row a line, in line
+ * order; a line dropped to nothing lost its row). Pure.
+ *
+ * @param array $lines the held lines after the pass's drops
+ * @param int   $index
+ * @return int
+ */
+function mp_line_cancel_rank($lines, $index)
+{
+    $lines = array_values(array_filter((array) $lines, 'is_array'));
+    $index = (int) $index;
+
+    if (!isset($lines[$index])) {
+        return 0;
+    }
+
+    $same = function ($line) {
+        return (isset($line['code']) ? (string) $line['code'] : '') . '|'
+            . (isset($line['sku']) ? (string) $line['sku'] : '') . '|'
+            . (isset($line['price']) ? (int) $line['price'] : 0);
+    };
+
+    $key = $same($lines[$index]);
+    $rank = 0;
+
+    for ($i = 0; $i < $index; $i++) {
+        if (($same($lines[$i]) === $key) && ((int) (isset($lines[$i]['quantity']) ? $lines[$i]['quantity'] : 0) > 0)) {
+            $rank++;
+        }
+    }
+
+    return $rank;
+}
+
+/**
+ * Which of the order rows of a product and price (in id order) a held line's
+ * drop takes its units off: the row at the line's place ($rank) when it
+ * holds the line's quantity, else the first row holding that quantity
+ * (a row changed on the order screen since), else the row at the line's
+ * place, or the last one. -1 when there is none. Pure.
+ *
+ * @param array $items    rows with 'quantity', in id order
+ * @param int   $rank     mp_line_cancel_rank()
+ * @param int   $quantity the units the held line holds before the drop
+ * @return int
+ */
+function mp_line_cancel_pick_item($items, $rank, $quantity)
+{
+    $items = array_values((array) $items);
+
+    if (!$items) {
+        return -1;
+    }
+
+    $rank = max(0, (int) $rank);
+    $quantity = (int) $quantity;
+
+    if (isset($items[$rank]) && ((int) $items[$rank]['quantity'] === $quantity)) {
+        return $rank;
+    }
+
+    foreach ($items as $i => $item) {
+        if ((int) $item['quantity'] === $quantity) {
+            return $i;
+        }
+    }
+
+    return min($rank, count($items) - 1);
 }
 
 /**
@@ -273,6 +358,29 @@ function mp_line_cancel_warn_lines($held, $drops, $block)
     }
 
     return array('lines' => $lines, 'added' => $added);
+}
+
+/**
+ * The Site Log line of a cancel the order could not follow: the marketplace,
+ * the units, the line, their amount, the order's number and why ($block
+ * 'invoiced' or 'shipped'). Pure but for lang().
+ *
+ * @param string $provider     the marketplace's name
+ * @param int    $units
+ * @param string $name         the line's name
+ * @param string $amount       mp_line_cancel_money() of the units
+ * @param string $order_number
+ * @param string $block
+ * @return string
+ */
+function mp_line_cancel_warn_log_text($provider, $units, $name, $amount, $order_number, $block)
+{
+    return lang(array(
+        'string' => ((string) $block === 'invoiced')
+            ? '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was invoiced. The order was not changed.'
+            : '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was shipped. The order was not changed.',
+        'vars'   => array((string) $provider, (int) $units, (string) $name, (string) $amount, (string) $order_number)
+    ));
 }
 
 /**

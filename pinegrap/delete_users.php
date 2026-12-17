@@ -75,7 +75,7 @@ if ($user_ids) {
             // administrator cannot sign in, so it does not count as another
             // one. Asked per user, after the deletions before it.
             if (($user_role != 0) || !pg_user_is_last_admin($user_id)) {
-                pg_user_delete($user_id);
+                pg_user_delete($user_id, (int) $user['id']);
 
                 $number_of_users++;
 

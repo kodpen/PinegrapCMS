@@ -1797,6 +1797,47 @@ function pg_upload_image_profile($posted, $settings)
 
 
 /**
+ * Whether a library upload may land in this folder: a positive folder id
+ * that exists and is neither the Recycle Bin nor inside it. The rule the
+ * File Manager's own upload keeps (pg_explorer_handle_upload()). A file
+ * stored with folder 0 or a deleted folder sits in no folder the File
+ * Manager lists, and one stored into the bin has no restore record; a
+ * Manager's check_edit_access() says yes to all three.
+ *
+ * @param mixed $folder  the posted folder
+ * @param bool  $exists  whether a folder row has this id
+ * @param array $bin_ids pg_recycle_bin_folder_ids(): the bin and what is in it
+ * @return bool
+ */
+function pg_upload_folder_takes_files($folder, $exists, $bin_ids)
+{
+    if (is_int($folder)) {
+        $folder_id = $folder;
+    } elseif (is_string($folder) && ctype_digit($folder)) {
+        $folder_id = (int) $folder;
+    } else {
+        return false;
+    }
+
+    return ($folder_id > 0) && $exists && !in_array($folder_id, array_map('intval', (array) $bin_ids), true);
+}
+
+/**
+ * pg_upload_folder_takes_files() for a posted folder, read from the folder
+ * table.
+ *
+ * @param mixed $folder
+ * @return bool
+ */
+function pg_upload_folder_open($folder)
+{
+    $folder_id = (is_int($folder) || (is_string($folder) && ctype_digit($folder))) ? (int) $folder : 0;
+    $exists = ($folder_id > 0) && ((int) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $folder_id . "'") > 0);
+
+    return pg_upload_folder_takes_files($folder, $exists, pg_recycle_bin_folder_ids());
+}
+
+/**
  * Stores one file that arrived for the file library: the rules every
  * library upload goes through (the panel's upload_files action), whether the
  * browser sent it or the server downloaded it from the person's cloud

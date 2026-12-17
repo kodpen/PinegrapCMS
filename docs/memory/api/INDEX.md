@@ -142,6 +142,7 @@
 - api-order-payment-state.md: payment.paid_at and payment.awaiting_payment on the API's Order (GET /orders, GET /orders/{id}, every Order answer): what each says, how a client finds the paid orders, the site without the column
 - api-order-shipment-notice.md: POST /orders/{id}/shipment's refusals (cancelled, basket) and customer_notice, what the customer hears of the call (email, flow, none, marketplace, not_requested), and why notify mails on every call
 - api-orders-create.md: POST /orders records a counter (local) sale through the counter screen's completion: lines, customer, payment, the checks before the write, dry run, Idempotency-Key, what it answers
+- api-orders-hunt.md: Bug hunt of the Site API's orders as a team device uses them (2026-12-17, #15905): guarded status move, basket saved lines, marketplace note stamp, what read clean
 - api-orders-list.md: GET /orders: status comma list, sort placed_desc, modified_since on last_modified_timestamp, cursor marks, and the writers that move the stamp (pg_order_touch_sql(), PR #2258)
 - api-panel-coverage-channels.md: The API beside the panel for channels and the agent channel (compared 2026-11-15, #9764, #9761; CA2-CA16 by 2026-11-16): each covered part and its topic file [decision: here]
 - api-panel-coverage.md: How far the external API covers what the panel manages (gap list #5239, X1-X13 landed; audit #7967), how a new write route reuses the screen's write path, and what deliberately has no endpoint

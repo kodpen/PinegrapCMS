@@ -105,3 +105,34 @@ function test_upload_files_callers_post_to_the_door()
 	pg_assert_contains("url:         'api.php?action=upload_files',", $js, 'product screens do not post to the door');
 	pg_assert_contains("form.append('action', 'upload_files');", $js);
 }
+
+// A library upload lands only in a folder that exists and is not the Recycle
+// Bin or inside it, as the File Manager's own upload refuses: a file written
+// to folder 0 or a deleted folder is in no folder the File Manager lists,
+// and one written into the bin has no restore record.
+function test_upload_folder_takes_files()
+{
+	pg_assert_true(pg_upload_folder_takes_files(4, true, array(9, 12)), 'a live folder');
+	pg_assert_true(pg_upload_folder_takes_files('4', true, array()), 'posted as text');
+	pg_assert_true(!pg_upload_folder_takes_files(0, true, array()), 'folder 0');
+	pg_assert_true(!pg_upload_folder_takes_files('', true, array()), 'no folder');
+	pg_assert_true(!pg_upload_folder_takes_files('4abc', true, array()), 'not a number');
+	pg_assert_true(!pg_upload_folder_takes_files(4, false, array()), 'a deleted folder');
+	pg_assert_true(!pg_upload_folder_takes_files(9, true, array(9, 12)), 'the Recycle Bin');
+	pg_assert_true(!pg_upload_folder_takes_files(12, true, array(9, 12)), 'a folder inside the bin');
+}
+
+// Both doors ask before a byte is stored or downloaded.
+function test_upload_doors_check_the_folder_itself()
+{
+	$src = upload_files_action_handler_source();
+
+	pg_assert_true(strpos($src, 'pg_upload_folder_open($folder)') !== false, 'upload_files does not check the folder');
+	pg_assert_true(strpos($src, 'pg_upload_folder_open($folder)') < strpos($src, 'pg_file_store_upload_batch('), 'checked before storing');
+
+	$source = upload_files_action_source('includes/fn/cloud_file_picker.php');
+	$store = substr($source, strpos($source, 'function pg_cloud_picker_store('));
+
+	pg_assert_true(strpos($store, 'pg_upload_folder_open($folder)') !== false, 'cloud_pick does not check the folder');
+	pg_assert_true(strpos($store, 'pg_upload_folder_open($folder)') < strpos($store, 'pg_cloud_picker_fetch('), 'checked before the download');
+}

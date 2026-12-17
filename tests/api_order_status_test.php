@@ -92,3 +92,32 @@ function test_api_order_status_update_route_drops_incomplete()
 	// The list's status is a comma list checked by api_orders_status_filter().
 	pg_assert_same(array('incomplete'), api_orders_status_filter('incomplete'), 'the list still filters abandoned carts');
 }
+
+// The write of POST /orders/{id}: a plain status move lands only while the
+// order still has the status it was read with, as the order list's quick
+// edit, the exports and the Workspace write it. A cancellation that came in
+// between (refunded, stock put back, the customer mailed) is never written
+// over, which would leave an exported order with its cancellation set.
+function test_api_order_update_sql_guards_a_status_move()
+{
+	$sql = api_orders_update_sql(42, array("status = 'exported'"), 'complete');
+
+	pg_assert_true(strpos($sql, "WHERE id = '42' AND status = 'complete'") !== false, 'the move lands only on the status it was read with: ' . $sql);
+	pg_assert_true(strpos($sql, "status = 'exported'") !== false, 'the new status is written');
+	pg_assert_true(strpos($sql, pg_order_touch_sql()) !== false, 'the change is stamped in the same statement');
+}
+
+function test_api_order_update_sql_notes_alone_are_not_guarded()
+{
+	$sql = api_orders_update_sql(42, array("notes = 'Call first'"), null);
+
+	pg_assert_true(strpos($sql, "WHERE id = '42' LIMIT 1") !== false, 'a note alone needs no status: ' . $sql);
+	pg_assert_true(strpos($sql, 'AND status') === false, 'no status condition for a note');
+}
+
+function test_api_order_update_sql_escapes_the_read_status()
+{
+	$sql = api_orders_update_sql(7, array("status = 'complete'"), "exported' OR '1'='1");
+
+	pg_assert_true(strpos($sql, "OR '1'='1") === false || strpos($sql, "\\'") !== false, 'the read status is escaped: ' . $sql);
+}

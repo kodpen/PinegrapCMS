@@ -236,3 +236,16 @@ function test_api_order_present_the_payment_state()
 	pg_assert_same('datetime?', api_order_schema()['payment']['paid_at']);
 	pg_assert_same('boolean?', api_order_schema()['payment']['awaiting_payment']);
 }
+
+// GET /orders/{id} lists the lines View Order lists: a line a shopper saved
+// for later in a basket (status incomplete) is in no total, so it is no item
+// of the answer either (pg_order_item_active_sql()). A placed order has none
+// left (pg_order_drop_saved_lines()).
+function test_api_order_full_leaves_saved_for_later_lines_out()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$source = pg_test_function_source('api_order_full');
+
+	pg_assert_true(strpos($source, "pg_order_item_active_sql('order_items')") !== false, 'the lines are read without the saved-for-later ones');
+}

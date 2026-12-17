@@ -6580,6 +6580,22 @@ body.toolbar {
 .pg-assistant-steps .is-refused {
   color: var(--pg-fg-3);
 }
+/* A piece drawn in the background: its spinner on the text's line, and
+   the quiet note under it ("It goes on while the tab stays open."). */
+.pg-assistant-steps li .spinner-border-sm {
+  flex: none;
+  align-self: center;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-width: 0.15em;
+}
+.pg-assistant-steps .bi-hourglass-split {
+  color: var(--pg-fg-3);
+}
+.pg-assistant-steps .pg-assistant-steps-note {
+  padding-left: 19px;
+  color: var(--pg-fg-3);
+}
 .pg-assistant-work {
   margin-top: 8px;
 }
@@ -26204,33 +26220,56 @@ a.ws-tr-file-face:focus-visible {
   display: inline-flex;
   gap: var(--ws-space-1);
 }
-.ws-call-rings {
+/* The card of a call ringing the person, on every panel screen
+   (assets/js/pg_call_ring.js): at the top right under the top bar, above a
+   drawer, a dialog and the Assistant column; full width on a phone. */
+.pg-call-rings {
   position: fixed;
-  top: calc(var(--pg-navbar-h, 3.5rem) + var(--ws-space-2));
-  right: var(--ws-space-3);
-  z-index: 1085;
+  top: calc(var(--pg-navbar-h, 3.5rem) + .5rem);
+  right: .75rem;
+  /* Above a guided tour's veil and card too (pg_tour.css, 2050 and 2060):
+     a call is answered whatever covers the screen. */
+  z-index: 2070;
   display: flex;
   flex-direction: column;
-  gap: var(--ws-space-2);
-  width: min(22rem, calc(100vw - 2rem));
+  gap: .5rem;
+  width: min(22rem, calc(100vw - 1.5rem));
 }
-.ws-call-ring,
+@media (max-width: 575.98px) {
+  .pg-call-rings {
+    top: .5rem;
+    right: .5rem;
+    left: .5rem;
+    width: auto;
+  }
+}
+.pg-call-ring,
 .ws-call {
   box-shadow: var(--pg-shadow-lg);
 }
-.ws-call-ring {
+.pg-call-ring {
   display: flex;
   flex-direction: column;
-  gap: var(--ws-space-2);
-  padding: var(--ws-space-3);
+  gap: .75rem;
+  padding: .75rem;
 }
-.ws-call-ring-text {
+.pg-call-ring-head {
   display: flex;
   align-items: center;
-  gap: var(--ws-space-2);
-  font-weight: var(--pg-weight-strong);
+  gap: .75rem;
+  min-width: 0;
 }
-.ws-call-ring-tools,
+.pg-call-ring-words {
+  min-width: 0;
+}
+.pg-call-ring-words > * {
+  overflow-wrap: anywhere;
+}
+.pg-call-ring-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+}
 .ws-call-tools {
   display: flex;
   flex-wrap: wrap;

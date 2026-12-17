@@ -250,6 +250,22 @@ function ws_talk_work_label($tool)
         return lang('Drew a picture');
     }
 
+    if ($tool === 'make_video') {
+        return lang('Started a video');
+    }
+
+    if ($tool === 'piece_drawn_video') {
+        return lang('Drew a video');
+    }
+
+    if (in_array($tool, array('piece_ended_video', 'piece_ended_picture'), true)) {
+        return lang('Not drawn: no panel tab was open.');
+    }
+
+    if (in_array($tool, array('piece_failed_video', 'piece_failed_picture'), true)) {
+        return lang('Not drawn: the panel tab could not draw it.');
+    }
+
     if ($tool === 'change_canvas') {
         return lang('Prepared changes for the canvas');
     }

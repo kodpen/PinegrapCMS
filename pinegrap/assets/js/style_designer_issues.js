@@ -410,18 +410,19 @@ StyleDesigner.definePart('issues', function (K) {
         }
         var decls = plan ? plan.move : [];
         if (!decls.length || !window.PgCustomStyle) return null;
+        // A class other elements share (a copy keeps it) is split first,
+        // or they would take this element's inline style too.
         var cls = PgCustomStyle.classOf(n.props.cssClass);
-        var fresh = !cls;
-        if (fresh) cls = K._sdNewCustomStyleClass(text);
-        if (!cls) return null;
-        var body = I.movedBody(PgCustomStyle.body(text, cls), decls);
-        if (PgCustomStyle.warnings(body).indexOf('brace') !== -1) return null;
-        var next = PgCustomStyle.write(text, cls, body);
-        if (fresh) n.props.cssClass = String(n.props.cssClass || '').split(/\s+/).filter(Boolean).concat(cls).join(' ');
+        var users = cls ? PgCustomStyle.users(K._sdCustomStyleClassLists(), cls) : 0;
+        var got = I.moveInto(text, cls, users, (!cls || users > 1) ? K._sdNewCustomStyleClass(text) : '', decls);
+        if (!got) return null;
+        if (got.cls !== cls) {
+            n.props.cssClass = String(n.props.cssClass || '').split(/\s+/).filter(function (c) { return c && c !== cls; }).concat(got.cls).join(' ');
+        }
         var kept = I.styleText(plan.stay);
         n.props._attrs = n.props._attrs.filter(function (a) { return kept || !(a && String(a.name || '').toLowerCase() === 'style'); })
             .map(function (a) { return a && String(a.name || '').toLowerCase() === 'style' ? { name: a.name, value: kept } : a; });
-        return next;
+        return got.text;
     }
 
     // The rows' fixes, one undo step a page. Other pages go first and the

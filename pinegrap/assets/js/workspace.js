@@ -12177,7 +12177,12 @@
             max: (CFG.calls && CFG.calls.max) || 4,
             background: (CFG.calls && CFG.calls.background) || null,
             soundOn: function () { return soundOn(CFG.api_url, CFG.me); },
-            openChannel: function (channelId) { app.open(channelId, 0); }
+            openChannel: function (channelId) { app.open(channelId, 0); },
+            // Does Accept open the call's conversation in place? Where the
+            // channel screen is this page's and another channel is open.
+            opensHere: function (channelId) {
+                return (CFG.mode === 'channels') && !!app.root && !(app.channel && (app.channel.id === channelId));
+            }
         };
     }
 
@@ -39558,6 +39563,13 @@
                 }, function () {
                     root.textContent = t('script_missing');
                 });
+            }
+
+            // A call's card from the bell's look, with no channel open, is
+            // answered here; a call accepted on another panel screen, which
+            // opened this tab, is joined now (workspace_calls.js).
+            if (window.PGWsCalls && CFG.calls && (CFG.mode !== 'record')) {
+                window.PGWsCalls.ringReady(callHooks());
             }
 
             // What runs where no scheduler does (repeating tasks, requests to

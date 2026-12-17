@@ -19,6 +19,11 @@ module: assistant_panel
 ## What does the picker do in the Workspace?
 - Picking another assistant calls `opts.onPick`; the Workspace passes `showAssistant(key)`: that talk opens in place and the address becomes `?assistant=<key>`. Before AT14 it passed none and the list only closed.
 
+## What does the box keep across a send or a pick?
+- After a send or a / command, the field is emptied only while it still holds the sent words (`clearSent()`): it stays open while the request is out, and words typed meanwhile stay. Before #15901 they were wiped.
+- Picking the other assistant draws its talk afresh in the same holder; the field's words and the waiting file go with it (`drafts`, by the holder's id), the reply does not.
+- Try again after a failed "Go on" takes up the same answer (`failedContinues`); before #15901 it sent "Go on" as a new line with the waiting file and reply.
+
 ## How is the ring drawn?
 - A ring, not a pie: the conic fill is on `.pg-assistant-ring::after`, cut to a 4 px band by a radial `mask`; the hole is see-through, so it shows the box's own surface in both themes. At 0% only the track (`--pg-quiet`). Colours (accent, warning, danger) and what it counts are `assistant-panel-context.md`'s.
 - Before: a pie with a `--pg-field-bg` disc on it; in dark that ground is translucent, so it read as a crescent, at 0% a dark disc.

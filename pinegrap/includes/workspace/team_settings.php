@@ -103,14 +103,19 @@ function ws_settings_people_check($viewer, $candidates, $rows)
 }
 
 /**
- * Writes the rows ws_settings_people_check() accepted.
+ * Writes the rows ws_settings_people_check() accepted. Somebody the save
+ * takes out of the team stays a member of their channels; the channels they
+ * own pass on (ws_channels_user_left_team()).
  *
  * @param array $writes
+ * @param int   $actor_id who saves
  * @return int rows written
  */
-function ws_settings_people_write($writes)
+function ws_settings_people_write($writes, $actor_id = 0)
 {
     foreach ($writes as $person_id => $write) {
+        $in_team = ws_user_in_team_now((int) $person_id);
+
         db("INSERT INTO ws_profiles (user_id, title, day_minutes, workdays, excluded, updated_at)
             VALUES ('" . (int) $person_id . "', '" . e($write['title']) . "', '" . (int) $write['day'] . "', '" . (int) $write['mask'] . "', '" . ($write['excluded'] ? 1 : 0) . "', '" . time() . "')
             ON DUPLICATE KEY UPDATE
@@ -119,6 +124,10 @@ function ws_settings_people_write($writes)
                 workdays = VALUES(workdays),
                 excluded = VALUES(excluded),
                 updated_at = VALUES(updated_at)");
+
+        if ($in_team && !ws_user_in_team_now((int) $person_id)) {
+            ws_channels_user_left_team((int) $person_id, (int) $actor_id);
+        }
     }
 
     return count($writes);

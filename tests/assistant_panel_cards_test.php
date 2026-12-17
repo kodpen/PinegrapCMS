@@ -237,7 +237,7 @@ function test_assistant_cards_on_the_lines()
 {
 	pg_assert_contains("ws_talk_extras(\$viewer, \$rows, \$changes, \$out)", pg_test_function_source('ws_talk_view_lines'));
 	pg_assert_contains(', false);', pg_test_function_source('ws_talk_last_line'), 'the dashboard card reads no cards');
-	pg_assert_contains("'work'    => ws_talk_work_running(\$open)", pg_test_function_source('pg_assistant_talk_sync'), 'the running work list comes with each read');
+	pg_assert_contains("'work'    => array_merge(ws_talk_work_running(\$open), \$pieces['rows'])", pg_test_function_source('pg_assistant_talk_sync'), 'the running work list comes with each read, the pieces\' lines after it');
 	pg_assert_contains('pg_assistant_panel_chosen()', pg_test_function_source('pg_assistant_talk_open'), 'the picker\'s choice kept for the session');
 	pg_assert_contains('pg_assistant_panel_choose($request[\'assistant\'] ?? \'\');', file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php'), 'kept by the state action, whose session stays open');
 
@@ -251,7 +251,7 @@ function test_assistant_cards_on_the_lines()
 function test_assistant_cards_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
+	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 
