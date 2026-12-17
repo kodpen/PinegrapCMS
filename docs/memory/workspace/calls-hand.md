@@ -5,8 +5,8 @@ description: Raise hand / Lower hand in a Workspace call, the tile's Hand raised
 
 ## How does a raised hand reach the others?
 - No schema: two signal kinds to nobody, `hand` and `unhand` (as the share marks, `calls-share.md`), written by the plain signal writer: each member's hand is its own, nobody lowers another's, and no lock is needed.
-- `ws_call_hands_from()` (pure): each member's newest hand/unhand mark decides; a hand counts from a member still in the call, for `WS_CALL_HAND_LIFE` (75 s). The browser renews it with the keep-alive (`keepAlive()`: share and hand marks, else a ping).
-- The live reads' call part names them: `call.hands` (member ids). `ws_call_hands()` reads the call's hand marks of the last 75 s on `idx_call`: one query more a read, only for a reader in a live call; an idle channel's cost stays (`calls-signalling.md`). The API's call route does not name the hands.
+- `ws_call_hands_from()` (pure): each member's newest hand/unhand mark decides; a hand counts from a member still in the call, for `WS_CALL_HAND_LIFE` (75 s). The browser renews it with the keep-alive (`keepAlive()`: share, hand, muted and camera marks, else a ping).
+- The live reads' call part names them: `call.hands` (member ids). `ws_call_states()` reads the call's hand, muted and camera marks of the last 75 s on `idx_call` (`calls-marks.md`): one query more a read, only for a reader in a live call; an idle channel's cost stays (`calls-signalling.md`). The API's call route does not name the hands.
 - A hand goes when its member leaves (its signals are deleted) and 75 s after a closed tab's last renewal. Marks count in the member's 300 signals a minute.
 
 ## Where are the button and the marks?

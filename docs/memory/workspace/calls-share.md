@@ -16,7 +16,7 @@ description: Screen sharing in a Workspace call (CL4 #10908, CN4 #11392): severa
 - The share ends when its sharer leaves (`ws_call_leave()` deletes the member's signals, its marks with them), when the call ends, and 75 s after a closed tab's last renewal. Marks count in the member's 300 signals a minute.
 
 ## How does the screen travel?
-- Every connection has a line for the screen from its first offer: the offerer adds a `sendrecv` video transceiver after its own tracks; the answerer takes the offer's matching line (`screenSlot()`: a video call's second video line, a voice call's only one) and sets it to `sendrecv`. A share only puts the screen's track on it (`replaceTrack()`), so no new offer is sent; a stop puts none.
+- Every connection has a line for the screen from its first offer: the offerer adds a `sendrecv` video transceiver after its own tracks; the answerer takes the offer's matching line (`screenSlot()`: the second video line in either kind, as a voice call keeps the first for a camera, `calls-marks.md`) and sets it to `sendrecv`. A share only puts the screen's track on it (`replaceTrack()`), so no new offer is sent; a stop puts none.
 - The screen line's track arrives with no stream of the member's own; the window keeps it as the member's `screen`. Changing the camera never replaces the screen line's track.
 - `getDisplayMedia({ video: true, audio: false })`: the browser lets the person choose a screen, window or tab. The browser's own "Stop sharing" ends the share as the button does. Nothing of the screen reaches the server.
 

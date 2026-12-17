@@ -124,11 +124,11 @@ function test_workspace_calls_share_the_screen_slot()
 {
 	$out = workspace_calls_share_test_node(implode("\n", array(
 		"console.log(JSON.stringify([",
-		"  C.screenSlot(['1', '2'], 'video'),",
-		"  C.screenSlot(['2', '1'], 'video'),",
-		"  C.screenSlot(['1'], 'voice'),",
-		"  C.screenSlot(['1'], 'video'),",
-		"  C.screenSlot([], 'voice'),",
+		"  C.screenSlot(['1', '2']),",
+		"  C.screenSlot(['2', '1']),",
+		"  C.screenSlot(['1', '2', '0']),",
+		"  C.screenSlot(['1']),",
+		"  C.screenSlot([]),",
 		"  C.shareState([], 10, true), C.shareState([10], 10, true), C.shareState([11], 10, true), C.shareState([10, 11], 10, true), C.shareState([], 10, false)",
 		"]));",
 	)));
@@ -141,7 +141,7 @@ function test_workspace_calls_share_the_screen_slot()
 	pg_assert_same(
 		'[2,2,1,-1,-1,{"show":true,"on":false},{"show":true,"on":true},{"show":true,"on":false},{"show":true,"on":true},{"show":false,"on":false}]',
 		$out,
-		'the screen rides the call\'s screen line (a video call\'s second video line, a voice call\'s only one); the button is pressed while this member shares, free while others do, and absent without getDisplayMedia'
+		'the screen rides the call\'s screen line (the second video line: a voice call keeps the first for a camera); the button is pressed while this member shares, free while others do, and absent without getDisplayMedia'
 	);
 }
 
@@ -152,7 +152,7 @@ function test_workspace_calls_share_the_browser_wiring()
 	pg_assert_true(strpos($js, "pc.addTransceiver('video', { direction: 'sendrecv' })") !== false, 'the offerer opens the screen\'s line with every connection, so a share needs no new offer');
 	pg_assert_true(strpos($js, "slot.direction = 'sendrecv';") !== false, 'the answerer sends on the screen\'s line too');
 	pg_assert_true(strpos($js, 'navigator.mediaDevices.getDisplayMedia(') !== false, 'the screen is asked of the browser, which lets the person choose it');
-	pg_assert_true(strpos($js, "keepAlive(mine.sharing, mine.hand).forEach(function (kind) { send(0, kind, ''); });") !== false, 'the sharer renews its share with the keep-alive');
+	pg_assert_true(strpos($js, "keepAlive(mine.sharing, mine.hand, mine.muted, cameraRenew(mine.kind, mine.cameraOff)).forEach(function (kind) { send(0, kind, ''); });") !== false, 'the sharer renews its share with the keep-alive');
 	pg_assert_true(strpos($js, 'track.onended') !== false || strpos($js, "addEventListener('ended'") !== false, 'the browser\'s own Stop sharing ends the share');
 	pg_assert_true(strpos($js, "'pg-icon-button', '', 'bi-display', t('call_share')") !== false, 'the share button is an icon button beside mute and camera (Design examples: Buttons)');
 }

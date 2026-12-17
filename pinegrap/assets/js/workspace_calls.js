@@ -11,8 +11,9 @@
  * one share each), the microphone, camera and speaker in use (remembered
  * in this browser for the next call, with whether the person was muted or
  * had the camera off), blurring or removing one's own background
- * (assets/js/workspace_call_background.js), raising a hand, hang up. A tile shows a raised hand
- * and a weak connection; the person speaking while muted is told so.
+ * (assets/js/workspace_call_background.js), raising a hand, hang up. A tile shows a raised hand,
+ * a weak connection, a muted microphone and a camera turned off; a voice
+ * call may turn a camera on. The person speaking while muted is told so.
  * Another member's shared screen is shown large in the same window (the
  * stage), the tiles beside it, or under it on a narrow screen, the other
  * shares among them as tiles a click puts on the stage. A click on a tile
@@ -300,10 +301,10 @@
         return (loudness >= SPEAKING_LEVEL) || (!!loudAt && ((now - loudAt) < SPEAKING_HOLD));
     }
 
-    // The marks the keep-alive sends: a share and a raised hand are renewed
-    // with it (the server lets them lapse otherwise), a plain ping when
-    // neither is on.
-    function keepAlive(sharing, hand) {
+    // The marks the keep-alive sends: a share, a raised hand, a muted
+    // microphone and a camera mark (cameraRenew()) are renewed with it (the
+    // server lets them lapse otherwise), a plain ping when none is on.
+    function keepAlive(sharing, hand, muted, camera) {
         var kinds = [];
 
         if (sharing) {
@@ -314,7 +315,36 @@
             kinds.push('hand');
         }
 
+        if (muted) {
+            kinds.push('mute');
+        }
+
+        if (camera) {
+            kinds.push(camera);
+        }
+
         return kinds.length ? kinds : ['ping'];
+    }
+
+    // The camera mark this member keeps renewing: only the state that is
+    // not the call's own, a camera turned off in a video call (camoff) or
+    // turned on in a voice call (camon); '' for none.
+    function cameraRenew(kind, off) {
+        if (kind === 'video') {
+            return off ? 'camoff' : '';
+        }
+
+        return off ? '' : 'camon';
+    }
+
+    // Another member's tile against the call part's marks: muted, the
+    // struck camera (a video call's camera turned off) and whether its
+    // picture shows (a voice call's only once its camera is on).
+    function tileState(kind, id, states) {
+        var has = function (list) { return ((states && states[list]) || []).map(Number).indexOf(Number(id)) >= 0; };
+        var off = (kind === 'video') && has('cameras_off');
+
+        return { muted: has('muted'), cameraOff: off, picture: (kind === 'video') ? !off : has('cameras_on') };
     }
 
     // The hand button's label and icon, raised or not.
@@ -520,13 +550,21 @@
     }
 
     // The mid of a connection's screen line, among its video lines' mids:
-    // the camera's line comes first in a video call, so the screen's is the
-    // second there and the only one in a voice call; -1 before it is there.
-    function screenSlot(mids, kind) {
+    // the camera's line comes first (a voice call keeps one for a camera
+    // turned on later), so the screen's is the second; -1 before it is
+    // there.
+    function screenSlot(mids) {
         var sorted = (mids || []).map(Number).sort(function (a, b) { return a - b; });
-        var at = (kind === 'video') ? 1 : 0;
 
-        return (sorted.length > at) ? sorted[at] : -1;
+        return (sorted.length > 1) ? sorted[1] : -1;
+    }
+
+    // The mid of a connection's camera line: its first video line; -1
+    // before it is there.
+    function cameraSlot(mids) {
+        var sorted = (mids || []).map(Number).sort(function (a, b) { return a - b; });
+
+        return sorted.length ? sorted[0] : -1;
     }
 
     // The share button against the call's sharers: shown where the browser
@@ -925,7 +963,7 @@
         var chosen = choicesLoad();
 
         // Held at once, so a second click does not start a second call.
-        call = { id: callId, channelId: channelId, kind: kind, name: name, group: !!group, memberId: 0, after: 0, peers: {}, names: {}, outgoing: !callId, since: Date.now(), aloneSince: Date.now(), devices: { audio: chosen.audio, video: chosen.video }, speaker: chosen.speaker, background: '', muted: false, cameraOff: false, size: chosen.size, pin: -1, selfHidden: false, ever: false, sending: Promise.resolve() };
+        call = { id: callId, channelId: channelId, kind: kind, name: name, group: !!group, memberId: 0, after: 0, peers: {}, names: {}, outgoing: !callId, since: Date.now(), aloneSince: Date.now(), devices: { audio: chosen.audio, video: chosen.video }, speaker: chosen.speaker, background: '', muted: false, cameraOff: kind !== 'video', size: chosen.size, pin: -1, selfHidden: false, ever: false, sending: Promise.resolve() };
         // Added only for the call's length: a beforeunload listener keeps
         // some browsers from holding the page in their back-forward cache.
         window.addEventListener('beforeunload', askBeforeLeaving);
@@ -977,9 +1015,10 @@
             }
 
             look();
-            // The keep-alive renews a share and a raised hand too.
+            // The keep-alive renews a share, a raised hand, the muted
+            // microphone and the camera's mark too.
             mine.pinger = setInterval(function () {
-                keepAlive(mine.sharing, mine.hand).forEach(function (kind) { send(0, kind, ''); });
+                keepAlive(mine.sharing, mine.hand, mine.muted, cameraRenew(mine.kind, mine.cameraOff)).forEach(function (kind) { send(0, kind, ''); });
             }, PING_EVERY);
         }).catch(function (error) {
             finish(mine, false);
@@ -1068,6 +1107,7 @@
 
         mine.sharers = (part.call.sharers || []).map(Number);
         mine.hands = part.call.hands || [];
+        mine.states = { muted: part.call.muted || [], cameras_off: part.call.cameras_off || [], cameras_on: part.call.cameras_on || [] };
 
         // The server no longer holds this member's share (it lapsed): the
         // screen stops. A read sent before the share was written is not
@@ -1121,13 +1161,22 @@
         var held = { id: id, pc: pc, queue: [], lostAt: 0, restartAt: 0, offerer: !!offer, tile: tile(mine, id) };
 
         mine.peers[id] = held;
+        // A voice call's camera, once on, rides its own line (below).
         mine.stream.getTracks().forEach(function (track) {
-            pc.addTrack(track, mine.stream);
+            if ((mine.kind === 'video') || (track.kind === 'audio')) {
+                pc.addTrack(track, mine.stream);
+            }
         });
 
-        // The screen's line, last, in every offer; the answerer finds it in
-        // the offer (signalHeard).
+        // A voice call's camera line, then the screen's line, last, in
+        // every offer, so a camera turned on or a share needs no new offer;
+        // the answerer finds them in the offer (signalHeard).
         if (offer) {
+            if (mine.kind !== 'video') {
+                held.cam = pc.addTransceiver('video', { direction: 'sendrecv', streams: [mine.stream] });
+                cameraOn(held, mine.camTrack);
+            }
+
             held.slot = pc.addTransceiver('video', { direction: 'sendrecv' });
             screenOn(held, mine.screenTrack);
         }
@@ -1141,6 +1190,16 @@
         pc.ontrack = function (event) {
             var stream = event.streams && event.streams[0];
 
+            // A voice call's camera line the answerer sends on carries no
+            // stream: its picture joins the member's sound on the tile.
+            if ((held.cam && (event.transceiver === held.cam)) || ((mine.kind !== 'video') && !stream && cameraLine(pc, event.transceiver))) {
+                if (held.tile) {
+                    pictureAdd(held.tile, event.track);
+                }
+
+                return;
+            }
+
             // The screen's line carries no stream of the member's own.
             if ((held.slot && (event.transceiver === held.slot)) || !stream) {
                 held.screen = new MediaStream([event.track]);
@@ -1149,6 +1208,17 @@
             }
 
             if (held.tile && stream && (held.tile.video.srcObject !== stream)) {
+                // A camera picture that came first stays with the sound.
+                var shown = held.tile.video.srcObject;
+
+                if (shown && shown.getVideoTracks) {
+                    shown.getVideoTracks().forEach(function (track) {
+                        if (stream.getVideoTracks().indexOf(track) < 0) {
+                            stream.addTrack(track);
+                        }
+                    });
+                }
+
                 held.tile.video.srcObject = stream;
                 listen(mine, held.tile, stream);
             }
@@ -1271,24 +1341,74 @@
         }
     }
 
-    // The answerer's screen line: the offer's, made to send too, so this
-    // member can share without a new offer.
+    // A connection's video lines that have a mid.
+    function videoLines(pc) {
+        return pc.getTransceivers().filter(function (one) {
+            return (one.mid !== null) && one.receiver && one.receiver.track && (one.receiver.track.kind === 'video');
+        });
+    }
+
+    // Is this line a connection's camera line (cameraSlot()), beside a
+    // screen line?
+    function cameraLine(pc, transceiver) {
+        var lines = videoLines(pc);
+
+        return !!transceiver && (transceiver.mid !== null) && (lines.length > 1)
+            && (Number(transceiver.mid) === cameraSlot(lines.map(function (one) { return one.mid; })));
+    }
+
+    // The answerer's screen line, and a voice call's camera line: the
+    // offer's, made to send too, so this member can share or turn the
+    // camera on without a new offer.
     function screenSlotTake(mine, held) {
+        var videos = videoLines(held.pc);
+        var mids = videos.map(function (one) { return one.mid; });
+        var line = function (mid) { return videos.filter(function (one) { return Number(one.mid) === mid; })[0]; };
+
+        if (!held.cam && (mine.kind !== 'video')) {
+            var cam = line(cameraSlot(mids));
+
+            if (cam && (screenSlot(mids) >= 0)) {
+                cam.direction = 'sendrecv';
+                held.cam = cam;
+                cameraOn(held, mine.camTrack);
+            }
+        }
+
         if (held.slot) {
             return;
         }
 
-        var videos = held.pc.getTransceivers().filter(function (one) {
-            return (one.mid !== null) && one.receiver && one.receiver.track && (one.receiver.track.kind === 'video');
-        });
-        var mid = screenSlot(videos.map(function (one) { return one.mid; }), mine.kind);
-        var slot = videos.filter(function (one) { return Number(one.mid) === mid; })[0];
+        var slot = line(screenSlot(mids));
 
         if (slot) {
             slot.direction = 'sendrecv';
             held.slot = slot;
             screenOn(held, mine.screenTrack);
         }
+    }
+
+    // Puts a voice call's camera track (or none) on one connection's
+    // camera line.
+    function cameraOn(held, track) {
+        if (held.cam && held.cam.sender) {
+            held.cam.sender.replaceTrack(track || null).catch(function () {});
+        }
+    }
+
+    // Another member's camera picture onto its tile, beside its sound.
+    function pictureAdd(held, track) {
+        var shown = held.video.srcObject;
+
+        if (shown && shown.getVideoTracks) {
+            if (shown.getVideoTracks().indexOf(track) < 0) {
+                shown.addTrack(track);
+            }
+
+            return;
+        }
+
+        held.video.srcObject = new MediaStream([track]);
     }
 
     // Puts the screen's track (or none) on one connection's screen line.
@@ -1414,7 +1534,7 @@
                 one.pin.setAttribute('aria-pressed', (one === pinned) ? 'true' : 'false');
             }
         });
-        mine.shareIcon.hidden = !pinned || ((mine.kind === 'video') && !pinned.node.classList.contains('is-camera-off'));
+        mine.shareIcon.hidden = !pinned || ((mine.kind === 'video') ? !pinned.node.classList.contains('is-camera-off') : pinned.node.classList.contains('is-camera-on'));
         mine.unpinButton.hidden = !pinned;
 
         if (held) {
@@ -1813,6 +1933,15 @@
                 choicesSave({ cameraOff: mine.cameraOff });
             });
             tools.appendChild(mine.cameraButton);
+        } else {
+            // A voice call's camera, off at first; not remembered, as the
+            // next call's kind says whether it starts with the camera.
+            mine.cameraButton = makeButton('pg-icon-button', '', 'bi-camera-video-off', t('call_camera_on'));
+            mine.cameraButton.setAttribute('aria-pressed', 'false');
+            mine.cameraButton.addEventListener('click', function () {
+                voiceCamera(mine, mine.cameraOff);
+            });
+            tools.appendChild(mine.cameraButton);
         }
 
         // Sharing one's screen, where the browser can (not on a phone).
@@ -1882,8 +2011,9 @@
     }
 
     // A member's tile: the picture (with the sound), the name, the mark of
-    // the one speaking, and the marks of a raised hand and a weak
-    // connection. Member 0 is the viewer.
+    // the one speaking, and the marks of a muted microphone, a camera
+    // turned off, a raised hand and a weak connection. Member 0 is the
+    // viewer.
     function tile(mine, id) {
         if (!mine.grid) {
             return null;
@@ -1902,11 +2032,17 @@
         node.appendChild(name);
 
         var marks = el('div', 'ws-call-tile-marks');
+        var mutedMark = mark('bi-mic-mute-fill', '');
+        var cameraMark = mark('bi-camera-video-off-fill', '');
         var handMark = mark('bi-hand-index-fill', t('call_hand_up'));
         var weakMark = mark('bi-reception-1', t('call_weak'));
 
+        mutedMark.classList.add('is-quiet');
+        cameraMark.classList.add('is-quiet');
         weakMark.classList.add('is-weak');
 
+        marks.appendChild(mutedMark);
+        marks.appendChild(cameraMark);
         marks.appendChild(handMark);
         marks.appendChild(weakMark);
         node.appendChild(marks);
@@ -1925,7 +2061,7 @@
         });
         node.appendChild(pin);
 
-        var held = { id: id, node: node, video: video, name: name, pin: pin, loudAt: 0, speaking: false, handMark: handMark, weakMark: weakMark };
+        var held = { id: id, node: node, video: video, name: name, pin: pin, loudAt: 0, speaking: false, mutedMark: mutedMark, cameraMark: cameraMark, handMark: handMark, weakMark: weakMark };
 
         // Another member's sound plays on the chosen speaker.
         if (id && mine.speaker && sinkSupported()) {
@@ -1944,16 +2080,23 @@
         var node = h().el('span', 'ws-call-tile-mark');
 
         node.hidden = true;
-        node.title = label;
+        markLabel(node, label);
         node.setAttribute('role', 'img');
-        node.setAttribute('aria-label', label);
         node.appendChild(h().icon(iconName));
 
         return node;
     }
 
-    // The tiles' raised hands (one's own as this window holds it, the
-    // others' as the call part says) and weak connections.
+    function markLabel(node, label) {
+        if (node.title !== label) {
+            node.title = label;
+            node.setAttribute('aria-label', label);
+        }
+    }
+
+    // The tiles' marks: one's own as this window holds it, the others' as
+    // the call part says (tileState()); the muted and camera marks name
+    // their member.
     function marksDraw(mine) {
         var show = function (node, on) {
             if (node && (node.hidden === on)) {
@@ -1963,14 +2106,27 @@
 
         if (mine.selfTile) {
             show(mine.selfTile.handMark, !!mine.hand);
+            show(mine.selfTile.mutedMark, !!mine.muted);
+            show(mine.selfTile.cameraMark, (mine.kind === 'video') && !!mine.cameraOff);
+            markLabel(mine.selfTile.mutedMark, t('call_muted_talk'));
+            markLabel(mine.selfTile.cameraMark, t('call_camera_off_self'));
+            mine.selfTile.node.classList.toggle('is-camera-on', (mine.kind !== 'video') && !mine.cameraOff);
         }
 
         Object.keys(mine.peers).forEach(function (id) {
             var held = mine.peers[id];
+            var state = tileState(mine.kind, id, mine.states);
+            var name = mine.names[id] || '';
 
             if (held.tile) {
                 show(held.tile.handMark, (mine.hands || []).indexOf(Number(id)) >= 0);
                 show(held.tile.weakMark, weak(held.pc.connectionState, held.loss || 0));
+                show(held.tile.mutedMark, state.muted);
+                show(held.tile.cameraMark, state.cameraOff);
+                markLabel(held.tile.mutedMark, t('call_muted_of', name));
+                markLabel(held.tile.cameraMark, t('call_camera_off_of', name));
+                held.tile.node.classList.toggle('is-camera-off', state.cameraOff);
+                held.tile.node.classList.toggle('is-camera-on', (mine.kind !== 'video') && state.picture);
             }
         });
     }
@@ -2252,6 +2408,9 @@
         mine.stream.getAudioTracks().forEach(function (track) { track.enabled = !on; });
         mine.muteButton.setAttribute('aria-pressed', on ? 'true' : 'false');
         iconSwap(mine.muteButton, on ? 'bi-mic-mute' : 'bi-mic', t(on ? 'call_unmute' : 'call_mute'));
+        // The others' tiles show it; the keep-alive renews it while muted.
+        send(0, on ? 'mute' : 'unmute', '');
+        marksDraw(mine);
     }
 
     function camera(off) {
@@ -2268,6 +2427,65 @@
         iconSwap(mine.cameraButton, off ? 'bi-camera-video-off' : 'bi-camera-video', t(off ? 'call_camera_on' : 'call_camera_off'));
         mine.node.classList.toggle('is-camera-off', off);
         mine.selfTile.node.classList.toggle('is-camera-off', off);
+        send(0, off ? 'camoff' : 'camon', '');
+        marksDraw(mine);
+    }
+
+    // Turns a voice call's camera on (asked of the browser) or off (the
+    // camera is let go). Its picture goes on every connection's camera
+    // line; the others' tiles show it from the camon mark.
+    function voiceCamera(mine, on) {
+        var done = function (off) {
+            mine.cameraOff = off;
+            mine.cameraButton.disabled = false;
+            // Pressed while the camera is on, the call's exception.
+            mine.cameraButton.setAttribute('aria-pressed', off ? 'false' : 'true');
+            mine.cameraButton.classList.toggle('is-active', !off);
+            iconSwap(mine.cameraButton, off ? 'bi-camera-video-off' : 'bi-camera-video', t(off ? 'call_camera_on' : 'call_camera_off'));
+            send(0, off ? 'camoff' : 'camon', '');
+            marksDraw(mine);
+            stageDraw(mine);
+        };
+
+        if (!on) {
+            var track = mine.camTrack;
+
+            mine.camTrack = null;
+            Object.keys(mine.peers).forEach(function (id) { cameraOn(mine.peers[id], null); });
+
+            if (track) {
+                mine.stream.removeTrack(track);
+                track.stop();
+            }
+
+            done(true);
+            return;
+        }
+
+        mine.cameraButton.disabled = true;
+        navigator.mediaDevices.getUserMedia({ video: mediaAsk('video', mine.devices, true).video }).then(function (stream) {
+            var track = stream.getVideoTracks()[0];
+
+            if ((call !== mine) || !track || mine.camTrack) {
+                stream.getTracks().forEach(function (one) { one.stop(); });
+                return;
+            }
+
+            mine.camTrack = track;
+            mine.stream.addTrack(track);
+            Object.keys(mine.peers).forEach(function (id) { cameraOn(mine.peers[id], track); });
+
+            if (mine.selfTile) {
+                mine.selfTile.video.srcObject = mine.stream;
+            }
+
+            done(false);
+        }).catch(function (error) {
+            if (call === mine) {
+                mine.cameraButton.disabled = false;
+                h().toast(t(deviceErrorKey(error)), 'danger');
+            }
+        });
     }
 
     // The microphones, cameras and speakers of the device, each a select
@@ -2702,6 +2920,9 @@
         choicesWith: choicesWith,
         speakerOf: speakerOf,
         screenSlot: screenSlot,
+        cameraSlot: cameraSlot,
+        cameraRenew: cameraRenew,
+        tileState: tileState,
         shareState: shareState,
         stageState: stageState,
         leavesPage: leavesPage,
