@@ -223,6 +223,8 @@
         var failed = false;
         var failedText = "";
         var failedSay = "";
+        // The answer a failed "Go on" took up, for Try again.
+        var failedContinues = 0;
         // The file "+" picked for the next line (a File of this device, or
         // {library: id, name} of the file manager), and the folds opened
         // (the first line's id), kept across redraws.
@@ -1221,9 +1223,11 @@
                 again.type = "button";
                 again.addEventListener("click", function () {
                     var text = failedText;
+                    var takenUp = failedContinues;
                     failed = false;
                     failedText = "";
-                    ask(text);
+                    failedContinues = 0;
+                    ask(text, takenUp);
                 });
                 trouble.appendChild(again);
                 log.appendChild(trouble);
@@ -1670,6 +1674,7 @@
                     running = false;
                     failed = true;
                     failedText = text;
+                    failedContinues = continues || 0;
                     failedSay = (answer && answer.message) || "";
                     draw(false);
                     return;
@@ -1695,6 +1700,7 @@
                 running = false;
                 failed = true;
                 failedText = text;
+                failedContinues = continues || 0;
                 failedSay = "";
                 draw(false);
             }).always(function () {
@@ -1722,6 +1728,7 @@
             if (text || staged) {
                 failed = false;
                 failedText = "";
+                failedContinues = 0;
                 ask(text);
             }
         });

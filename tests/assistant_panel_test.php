@@ -461,5 +461,5 @@ function test_assistant_panel_try_again_takes_up_go_on()
 	// A failed "Go on" tried again takes up the same answer, never a new
 	// line "Go on" carrying the file and reply waiting in the box.
 	pg_assert_same(2, substr_count($talk, 'failedContinues = continues || 0;'), 'kept on both failures of a send');
-	pg_assert_contains('ask(text, again);', $talk, 'Try again sends it as it was');
+	pg_assert_contains('ask(text, takenUp);', $talk, 'Try again sends it as it was');
 }
