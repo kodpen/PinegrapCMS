@@ -914,6 +914,68 @@ JS;
 	pg_assert_same('scale(1.05)', $got['plain'], 'a node with none moves as before');
 }
 
+// A transform does not apply to an inline box: a text link, an icon or a
+// span with a slide, scale, zoom, turn, parallax or scroll effect stood
+// still on the page. Such a node is drawn inline-block while it can move;
+// an effect with no transform, a replaced element (a picture), a node
+// bound under reduced motion and one put back by it keep their display.
+function test_designer_fx_script_moves_an_inline_box()
+{
+	$fake = _test_fx_fake_dom() . <<<'JS'
+window.pgFxEditing = false;
+window.getComputedStyle = function (el) { return { display: el.style.display || el.attrs['data-display'] || 'block', position: 'static', transform: 'none' }; };
+var link = new El({ 'data-pg-fx': 'scale', 'data-pg-fx-trigger': 'hover', 'data-display': 'inline' });
+var icon = new El({ 'data-pg-fx': 'slide-up', 'data-pg-fx-trigger': 'load', 'data-display': 'inline' });
+var floatIt = new El({ 'data-pg-fx': 'parallax', 'data-display': 'inline' });
+var faded = new El({ 'data-pg-fx': 'fade', 'data-pg-fx-trigger': 'hover', 'data-display': 'inline' });
+var blockish = new El({ 'data-pg-fx': 'scale', 'data-pg-fx-trigger': 'hover', 'data-display': 'flex' });
+var pic = new El({ 'data-pg-fx': 'scale', 'data-pg-fx-trigger': 'hover', 'data-display': 'inline' });
+pic.tagName = 'IMG';
+var own = new El({ 'data-pg-fx': 'rotate-in', 'data-pg-fx-trigger': 'hover', 'data-display': 'inline' });
+nodes.push(link, icon, floatIt, faded, blockish, pic, own);
+nodes.forEach(function (e) { e.style.display = ''; });
+JS;
+	$steps = <<<'JS'
+var out = {};
+out.bound = [link, icon, floatIt, faded, blockish, pic].map(function (e) { return e.style.display; });
+reducedNow = true;
+var late = new El({ 'data-pg-fx': 'scale', 'data-pg-fx-trigger': 'hover', 'data-display': 'inline' });
+late.style.display = '';
+nodes.push(late);
+window.pgFxBind(document);
+out.lateReduced = late.style.display;
+mmChange();
+out.still = [link.style.display, icon.style.display, own.style.display];
+timers = [];
+window.pgFx.replay(late);
+out.replay = late.style.display;
+timers.shift()(); timers.shift()();
+out.replayAfter = late.style.display;
+reducedNow = false;
+var played = new El({ 'data-pg-fx': 'scale', 'data-pg-fx-trigger': 'hover', 'data-display': 'inline' });
+played.style.display = '';
+nodes.push(played);
+window.pgFxBind(document);
+timers = [];
+window.pgFx.replay(played);
+timers.shift()(); timers.shift()();
+out.playedAfter = played.style.display;
+console.log(JSON.stringify(out));
+JS;
+	$script = $fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps;
+	$got = _test_fx_node($script);
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('inline-block', 'inline-block', 'inline-block', '', '', ''), $got['bound'], 'an inline node that moves is drawn inline-block; a fade, a box that is not inline and a picture keep theirs');
+	pg_assert_same('', $got['lateReduced'], 'nothing moves under reduced motion, so the display stays');
+	pg_assert_same(array('', '', ''), $got['still'], 'reduced motion turned on puts the display back');
+	pg_assert_same('inline-block', $got['replay'], 'Play on the canvas moves an inline node too');
+	pg_assert_same('', $got['replayAfter'], 'and gives it its display back where nothing else moves');
+	pg_assert_same('inline-block', $got['playedAfter'], 'a hover node played once keeps moving on hover');
+}
+
 // Once an entrance has played, or a hover effect has gone back, the node
 // has its own transition again: the effect's, with its delay, would stay
 // inline over the stylesheet's (a button's colour change, a Transition or
