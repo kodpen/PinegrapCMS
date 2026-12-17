@@ -79,17 +79,24 @@ function mailchimp_sync() {
         return error_response($message);
     }
 
-    $response = mailchimp_sync_products();
+    // The flag is cleared however the run ends: an error thrown half-way (the
+    // job catches it and goes on) left it set, and every later run refused to
+    // start until it was cleared by hand.
+    try {
 
-    if ($response['status'] != 'error') {
-        $response = mailchimp_sync_orders();
+        $response = mailchimp_sync_products();
+
+        if ($response['status'] != 'error') {
+            $response = mailchimp_sync_orders();
+        }
+
+        // Site opt-outs are sent whatever the products and orders did: an order
+        // MailChimp keeps refusing never holds back an unsubscribe.
+        mailchimp_sync_opt_outs();
+
+    } finally {
+        db("UPDATE config SET mailchimp_sync_running = '0'");
     }
-
-    // Site opt-outs are sent whatever the products and orders did: an order
-    // MailChimp keeps refusing never holds back an unsubscribe.
-    mailchimp_sync_opt_outs();
-
-    db("UPDATE config SET mailchimp_sync_running = '0'");
 
     if ($response['status'] == 'error') {
         return $response;
@@ -355,6 +362,15 @@ function mailchimp_sync_products() {
                 'data' => $mailchimp_product));
         }
 
+        // A group MailChimp refuses (logged and mailed by the request) is marked and passed
+        // over: left unmarked it stopped every later run there, orders and all. An edit of the
+        // group sends it again.
+        if (pg_mailchimp_row_refused($response)) {
+            db("UPDATE product_groups SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
+                WHERE id = '" . e($product_group['id']) . "'");
+            continue;
+        }
+
         if ($response['status'] == 'error') {
             return $response;
         }
@@ -417,6 +433,8 @@ function mailchimp_sync_products() {
         // this is a standalone product.
         $product_group = get_product_group_for_product(array('product' => $product));
 
+        $product_refused = false;
+
         // If the primary product group for this product is a browse group then create/update a
         // standalone product in MailChimp.  We don't want to create a standalone product, if the
         // product is in a select product group, because there will already be a variant for this
@@ -470,7 +488,10 @@ function mailchimp_sync_products() {
                     'data' => $mailchimp_product));
             }
 
-            if ($response['status'] == 'error') {
+            // A product MailChimp refuses is passed over as a group is: an edit sends it again.
+            if (pg_mailchimp_row_refused($response)) {
+                $product_refused = true;
+            } elseif ($response['status'] == 'error') {
                 return $response;
             }
         }
@@ -492,7 +513,9 @@ function mailchimp_sync_products() {
                         $mailchimp_product['id'] . '/variants/' . $existing_variant['id'],
                     'data' => $variant));
 
-                if ($response['status'] == 'error') {
+                if (pg_mailchimp_row_refused($response)) {
+                    $product_refused = true;
+                } elseif ($response['status'] == 'error') {
                     return $response;
                 }
             }
@@ -501,7 +524,9 @@ function mailchimp_sync_products() {
         db("UPDATE products SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
             WHERE id = '" . e($product['id']) . "'");
 
-        log_activity(lang(array('string'=>'Product ({var:1}) was synced with MailChimp.','vars'=>$product['name'])) );
+        if (!$product_refused) {
+            log_activity(lang(array('string'=>'Product ({var:1}) was synced with MailChimp.','vars'=>$product['name'])) );
+        }
     }
 
     $message = lang(array('string'=>'Product Groups ({var:1}) and Products ({var:2}) were synced with MailChimp.','vars'=>array( pg_format_number(count($product_groups), 0), pg_format_number(count($products), 0)) ));
@@ -539,8 +564,9 @@ function mailchimp_sync_orders() {
         $sql_limit = "LIMIT " . MAILCHIMP_SYNC_LIMIT;
     }
 
-    // Get completed orders that have not been synced with MailChimp yet and have not generated a
-    // MailChimp error in the past.
+    // Get placed orders that have not been synced with MailChimp yet and have not generated a
+    // MailChimp error in the past. A cancelled order is no purchase: it was sent as one and
+    // counted in the customer's total spent.
 
     $orders = db_items("
         SELECT
@@ -567,7 +593,7 @@ function mailchimp_sync_orders() {
         WHERE
             mailchimp_sync_timestamp = '0'
             AND mailchimp_sync_error = '0'
-            AND status != 'incomplete'
+            AND " . pg_mailchimp_order_status_sql() . "
             $sql_date_filter
         ORDER BY order_date, order_number
         $sql_limit");
@@ -678,7 +704,7 @@ function mailchimp_sync_orders() {
         // in: each is read in base, the store's currency in Mailchimp.
         $all_time = db_item("
             SELECT COUNT(*) AS number_of_orders, SUM(" . pg_order_base_sql('orders.total') . ") AS total FROM orders
-            WHERE status != 'incomplete' AND $sql_filter");
+            WHERE " . pg_mailchimp_order_status_sql() . " AND $sql_filter");
 
         $mailchimp_order['customer']['orders_count'] = (int) $all_time['number_of_orders'];
         $mailchimp_order['customer']['total_spent'] = sprintf("%01.2lf", $all_time['total'] / 100);
@@ -899,7 +925,8 @@ function mailchimp_sync_orders() {
 
             // If the primary product group is a select group, then we want to check for a product
             // group and variant for this product, instead of using a standalone product.
-            if ($product_group['display_type'] == 'select') {
+            // A product deleted since the order, or in no group, has no group (false).
+            if (is_array($product_group) && ($product_group['display_type'] == 'select')) {
 
                 // Check if the product group exists in MailChimp.
                 $mailchimp_product = array_finder($mailchimp_products, 'id', 'pg-' . $product_group['id']);
@@ -1078,7 +1105,7 @@ function mailchimp_sync_orders() {
             continue;
         }
 
-        $old_self_gift = mb_strtoupper($response['mailchimp_response']['merge_fields']['SELF_GIFT']);
+        $old_self_gift = pg_mailchimp_self_gift($response['mailchimp_response']);
 
         // If SELF_GIFT is already "B" (both), then we don't need to do anything.
         if ($old_self_gift == 'B') {
@@ -1195,9 +1222,9 @@ function mailchimp_sync_orders() {
 
 function mailchimp_request($request) {
 
-    $method = $request['method'];
+    // A request without a method is a GET without a body.
+    list($method, $data) = pg_mailchimp_request_method_data($request);
     $path = $request['path'];
-    $data = $request['data'];
 
     // If the key was passed in the request, then use it.
     if (isset($request['key'])) {

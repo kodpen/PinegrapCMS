@@ -12,6 +12,9 @@ module: mailchimp_sync
 ## What title does a product or variant get?
 - `pg_mailchimp_title()`: the short description, or the product name when it is empty. MailChimp refuses an empty title; a product without a short description stopped every sync.
 
+## Which orders are sent?
+- Placed ones only, `complete` or `exported` (`pg_mailchimp_order_status_sql()`), which the customer's `orders_count` and `total_spent` also read; a cancelled order is neither sent nor counted (`api/mailchimp-sync-hunt.md`).
+
 ## Which orders are marked synced without a post?
 - An order with no line to send (only recurring items starting after the order date): marked, since MailChimp refuses an order without lines. Left unmarked it came back every run and, with Limit Sync, took the batch's places.
 - An order whose post MailChimp refuses with 400 while it already has it (a run stopped between post and mark): a quiet `GET …/orders/<id>` finds it and it is marked synced; before, every later run stopped at it.
