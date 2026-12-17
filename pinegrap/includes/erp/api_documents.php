@@ -986,10 +986,7 @@ function erp_api_order_invoice_check($order, $field = null)
     $expected = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - (int) $built['totals']['charges_left'];
 
     if ((int) $built['totals']['grand_total'] !== $expected) {
-        api_fail_validation(lang(array(
-            'string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.',
-            'vars' => array(erp_money_out($built['totals']['grand_total']), erp_money_out($expected)),
-        )), $field);
+        api_fail_validation(erp_order_invoice_total_mismatch($built['totals']['grand_total'], $expected, $order), $field);
     }
 
     if (($refusal = erp_lock_refusal(date('Y-m-d'))) !== '') {
