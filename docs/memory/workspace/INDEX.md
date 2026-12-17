@@ -156,6 +156,7 @@
 - calls-notification.md: A Workspace call's notification (CRE1): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline [decision: here]
 - calls-overview.md: Start here for Workspace voice and video calls (CL1-CL8, then CN1-CN7 closed 2026-11-24): what is built, the rules every change keeps, what is left out, which file answers what [decision: decisions-made-workspace-40.md, decisions-made-workspace-50.md]
 - calls-popout.md: The Workspace call's Pop out (CN5, #11455): the call window moved into a Document Picture-in-Picture window above other windows and tabs, what it keeps, how it comes back
+- calls-ring-card.md: A call's card on every panel and Workspace screen (CRE2, #15882): one script, the bell's look, 5 s while a call is live, the worker's word, Decline, Accept in a new tab
 - calls-screen.md: Workspace calls of two people on the channel screen (CL2, #10522): head buttons, the ring and Decline, the call window kept across channels, ws_call_sync each second, STUN default
 - calls-server.md: Workspace calls on the server (CL1, #10499, step 11.0.243): tables, start/join/leave/end, signals read by their member only, the 2-minute end, who may, limits, read-only API [decision: decisions-made-schema-29.md]
 - calls-settings.md: The Calls card of Workspace settings (CL6, #10608): off until turned on, STUN addresses, the TURN relay with its sealed secret, member-only time-limited credentials, the browser's connection test
@@ -185,6 +186,7 @@
 - channel-agents-panel.md: "Agents in this channel" of Channel settings (PF7, #9615): one compact row an agent, its settings asked in plain words, the state pill's words, the picture; owner's look 2026-11-15 [decision: decisions-made-workspace-32.md]
 - channel-customer-hunt.md: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: five faults fixed, one issue opened (#14244), what read clean
 - channel-document-drawing.md: Drawing in words of a document written in a channel as a note: board B1 Insert's "Document" and the note window's foot, B2 "Send as Word" and "Download as Word", B3 what the Word file holds [decision: decisions-made-workspace-56.md]
+- channel-gone-person.md: The Workspace channels of a deleted, disabled or taken out account: who leaves, who owns them after, the lines, the owner notification, the upgrade pass 11.0.332
 - channel-info-agents-block.md: Channel info's one agents block over Info and Activity (#11617): where it stands, a row's two lines in each state, an opened row's facts, the head, six rows and "n more", what the read gives it [decision: here]
 - channel-info-agents-drawing.md: The drawing of Channel info's one agents block for both tabs (built in #11617): a calm two-line row that opens in place, what goes, the measures [decision: here]
 - channel-item-tags.md: A tag in a channel item asks the tagged assistant or wakes the tagged agent; outside a message body (polls, tasks, shared notes, table cells) only in agent channels, by managers [decision: decisions-made-workspace-23.md]
@@ -446,6 +448,7 @@
 - workflow-tables-screen-bar.md: A Data table's head (workspace_wtables.php?id=N, #12057, document head #12300): no Back, tile, name, row count, state, Table/Board and Filter in the slot, Share, New row, ⋯; the side cards as drawers
 - workflow-tables-screen.md: The workflow tables screen workspace_wtables.php (T1e #2966, redrawn 2026-11): server-drawn over the store, one table, rows paged, the row drawer, column options, shares
 - workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the Table/Board and Filter line, the grid with no frame, the narrow "#" column, the totals lines [decision: here]
+- workflow-tables-views-hunt.md: Bug hunt of the Data table views (tables-more TBM1–TBM6, #15892): what was fixed, what read clean, what was left
 - workflow-tables.md: Workflow tables (11.0.110, #2746): the four ws_wtable* tables column by column, ws_wtable_access(), column changes; JSON person/link cells and the privacy reader
 - working-calendar-hunt.md: Bug hunt of the working calendar (workdays.php: the week, days off, the next working day, holiday calendar addresses), 2026-12-08, #14306: two faults fixed, what read clean
 - workload-plan-hunt.md: Bug hunt of the Workspace workload plan (includes/workspace/schedule.php, 2026-12-05, #13637): four faults fixed, what read clean

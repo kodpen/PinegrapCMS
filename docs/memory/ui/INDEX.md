@@ -328,6 +328,7 @@
 - explorer-file-window-design-file.md: The File Manager file window does what Edit Design File did alone: a design CSS file's Theme switch (locked for a system theme) and the head's editor button of the file's kind
 - explorer-file-window-encoding.md: File Manager Edit File window on a text file that is not UTF-8 (Windows-1254): opens with no text and a note, saves no text; panel answers never go out as an empty JSON body (pg_panel_answer_json())
 - explorer-file-window-head.md: The File Manager file window (#file_edit_modal) under the shared document head since #12306: name renamed in place, state, Undo and Redo, slot, Save, more menu, Close asking
+- explorer-file-window-stale-save.md: The File Manager file window's text Save refuses a file changed on the disk after the window read it (content_digest), as the code editors' opened_digest does; a second Save writes over it
 - explorer-file-window-svg-convert.md: The File Manager's file window converts an SVG to PNG, JPEG or WebP with Save (copy or replace, as Edit File did), and view_folders.php?file=N&window=1 opens the window on arrival
 - explorer-folder-bin-rights.md: Who may send a folder to the File Manager's Recycle Bin: the subtree's pages need a basic user's Delete pages right, its design files a designer or administrator (pg_explorer_folder_bin_refusal())
 - explorer-grid-tiles.md: Explorer grid tiles (view_folders.php, catalog and files): the tile size scale, picture vs glyph, the missing-picture plate (PR #2200), the SEO ring's top right corner
