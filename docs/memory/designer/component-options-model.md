@@ -1,6 +1,6 @@
 ---
 name: component-options-model
-description: Options of a shared component (DSO6): props._options on its root, props._choices on a place, the first value as default, the site and canvas drawing, the save's cleaning
+description: Options of a shared component (#15679): props._options on its root, props._choices on a place, the first value as default, the site and canvas drawing, the save's cleaning
 module: component_overrides
 ---
 
@@ -12,8 +12,8 @@ module: component_overrides
 
 ## What does a place keep?
 - `props._choices` on its `shared_ref`: option id => the chosen value's index (a switch 0 or 1; `true`/`false` read as 1/0). The component's tree never changes for a place.
-- A place with no choice, or a choice past the option's values, draws the option's first value (plan screens doc: "A use with no choice takes the option's first value").
-- `pg_co_clean_choices()` keeps the shape only (valid id, index 0 to 11, at most 12); the save runs it in `pg_co_clean_tree_places()`. `pg_co_choices_kept($tree, $choices)` also drops a deleted option's choice: the editor runs it when a place picks a value, so a deleted option's choices leave a use at that use's next save.
+- A place with no choice, or a choice past the option's values, draws the option's first value.
+- `pg_co_clean_choices()` keeps the shape only (valid id, index 0 to 11, at most 12); the save runs it in `pg_co_clean_tree_places()`. `pg_co_choices_kept($tree, $choices)` also drops a deleted option's choice: the editor runs it when a place picks a value, so a deleted option's choice leaves a use when that use next picks a value; until then the save keeps it and drawing ignores it.
 
 ## How is it drawn?
 - `pg_co_apply_options($tree, $choices)`: on each option's element every value of the option is taken off, then the chosen one is put on (class names added to `cssClass`; the attribute written in `_attrs`, any case of the name replaced). A placed component inside is not entered. No option: the tree as given (JS the same object).

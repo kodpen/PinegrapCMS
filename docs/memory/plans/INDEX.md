@@ -56,8 +56,6 @@
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
-- designer-open-items-screens.md: Plan designer-open-items, its screens in words: State row for several elements, background under a state, Balance lines, Check for issues, component options, the Assistant's proposals
-- designer-open-items.md: Plan (owner 2026-12-15): the Page Design Studio's seven open items: states for several elements, background under a state, text balance, Check for issues, component options, Assistant tools
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn

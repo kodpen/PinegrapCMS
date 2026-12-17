@@ -1,6 +1,6 @@
 ---
 name: assistant-bind-list-apply
-description: How the Studio applies the Assistant's bind_list (DSO8a): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
+description: How the Studio applies the Assistant's bind_list (#15724): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
 module: designer_ai_bind
 ---
 

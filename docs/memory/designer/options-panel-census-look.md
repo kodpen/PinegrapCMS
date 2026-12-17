@@ -5,7 +5,7 @@ description: Options panel census, part 3, as built: states, transition, easing 
 
 ## Hover, focus and pressed states?
 - The "State" row, first in the Style tab's body, never in the panel's head: Normal, Hover, Focus, Pressed (DO10, `designer-options-states.md`). Color and background, Border and corner, Shadow and effect and Transform write `:hover`, `:focus-visible` and `:active` rules on the element's class; the canvas shows the state on the selected element only.
-- Not built: states for several elements at once, and Custom Background Color under a state.
+- Since: the State row for several elements at once (#15607, `designer-options-states-several.md`) and the background layers under a state (#15638, `designer-options-states-bg-layers.md`).
 
 ## Transitions, entrances and easing?
 - "Transition" in Shadow and effect: what changes, Duration and Easing, from `--pg-duration` and `--pg-ease`; nothing moves under reduced motion (DO11, `designer-options-transition.md`).
@@ -23,7 +23,7 @@ description: Options panel census, part 3, as built: states, transition, easing 
 - Rotate, Scale, Move X and Y, Skew and Origin in Shadow and effect, in every state, composed with an Interactions effect's own transform (DO12, `designer-options-transform.md`).
 
 ## Text effects?
-- Text shadow, Letter spacing, Font family from the design's two families, "Limit to lines", Gradient fill and Outline under Text's "More" (DO16, `designer-options-text.md`). Not built: Text wrap balance for headings (no step).
+- Text shadow, Letter spacing, Font family from the design's two families, "Limit to lines", Gradient fill and Outline under Text's "More" (DO16, `designer-options-text.md`). "Balance lines" (`text-wrap: balance`) under Line Height, per size (#15652, `designer-options-balance-lines.md`).
 
 ## Masks and clip shapes?
 - "Clip shape" (Circle, Ellipse, Rounded inset, Slant, Arrow) and "Mask" (a fade at one edge, a picture) under Shadow and effect's "More", shown on the canvas (DO14, `designer-options-shape.md`).

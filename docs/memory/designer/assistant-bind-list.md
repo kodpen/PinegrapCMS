@@ -1,6 +1,6 @@
 ---
 name: assistant-bind-list
-description: "Bind this list to …" in the Studio's Assistant (DSO8a): the bind_list operation, find_collections, the card's lines, the start row, how the Studio turns the list into a form list widget at Apply
+description: "Bind this list to …" in the Studio's Assistant (#15724): the bind_list operation, find_collections, the card's lines, the start row, how the Studio turns the list into a form list widget at Apply
 module: designer_ai_bind
 ---
 

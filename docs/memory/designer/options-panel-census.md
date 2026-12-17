@@ -33,4 +33,4 @@ description: Start file of the Options panel census (DO1, 2026-11-24) and what w
 - The look's `--pg-*` tokens (radius, shadow, border width, `--pg-duration`, `--pg-ease`, the two font families, line height, button and card hover) and the `--bs-*` variables of the palette and Themes panel (theme colours, radius, shadow, `--bs-breakpoint-*`): `design-theme-look-and-palette.md`. A row offers them first, so a changed look carries.
 
 ## What is still left out?
-- Text wrap balance for headings; one "Check for issues" window; a designer's own options on a component (`options-panel-census-bss.md`). None has a step.
+- Nothing. The last three were built with the Studio's other open items (`designer-open-items-built.md`): "Balance lines" (#15652, `designer-options-balance-lines.md`), "Check for issues" (#15612, #15659, `designer-check-for-issues.md`), a shared component's own options (#15679, #15698, `component-options-screen.md`).

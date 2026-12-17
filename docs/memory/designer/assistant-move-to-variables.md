@@ -1,6 +1,6 @@
 ---
 name: assistant-move-to-variables
-description: "Move values to variables" in the Studio's Assistant (DSO8b): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes the variables and the places at Apply
+description: "Move values to variables" in the Studio's Assistant (#15764): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes variables and places at Apply
 module: designer_ai_vars, agent_guide_designer_vars
 ---
 
