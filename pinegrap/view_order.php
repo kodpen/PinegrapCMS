@@ -80,8 +80,10 @@ if (isset($_POST['parasut_action'])) {
         // order's custom field when the Paraşüt settings name one for it, the
         // linked contact's tax_number otherwise. An order already shipped
         // goes on to parasut_create_shipment(), which refuses a second
-        // shipment document in its own words.
-        if (($parasut_action === 'e_irsaliye') && ((string) ($parasut_order['parasut_shipment_id'] ?? '') === '')) {
+        // shipment document in its own words; one whose last try got no
+        // answer (the unsure mark) may write the document, so it is asked.
+        if (($parasut_action === 'e_irsaliye')
+            && (((string) ($parasut_order['parasut_shipment_id'] ?? '') === '') || parasut_order_shipment_unsure($parasut_order['parasut_shipment_id']))) {
             $parasut_identity_refusal = _parasut_shipment_identity_refusal(
                 defined('PARASUT_TC_IN_FIELD') ? PARASUT_TC_IN_FIELD : 'do not use',
                 $parasut_order,
@@ -2463,16 +2465,18 @@ if (!$_POST) {
         $parasut_invoice_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
         $parasut_invoice_sent = ($parasut_invoice_id !== '') && !$parasut_invoice_unsure;
         $output_parasut_invoice_badge = parasut_order_invoice_status_badge($parasut_invoice_id, true, $parasut_exported);
-        $output_parasut_shipment_badge = '';
-        if ($parasut_shipment_id !== '') {
-            $output_parasut_shipment_badge = ' <span class="badge theme-success ms-1" title="' . lang('Parasut ID') . ': ' . h($parasut_shipment_id) . '">' . lang('Sent') . '</span>';
-        }
+        // The same for the shipment document: the unsure mark of an
+        // E-Shipment that got no answer asks for Paraşüt to be checked, and
+        // the button stays offered, since the press looks for the document
+        // there before it writes one.
+        $parasut_shipment_unsure = parasut_order_shipment_unsure($parasut_shipment_id);
+        $parasut_shipment_sent = ($parasut_shipment_id !== '') && !$parasut_shipment_unsure;
+        $output_parasut_shipment_badge = parasut_order_shipment_status_badge($parasut_shipment_id, true);
 
         // Status rows shown inside the Order Information card.
         $invoice_row_badge  = parasut_order_invoice_row_badge($parasut_invoice_id, $parasut_exported, $parasut_erp_invoice);
         $shipment_row_badge = $parasut_shipment_id !== ''
-            ? '<span class="badge theme-success">' . lang('Sent') . '</span>'
-              . ' <small class="fg-secondary">' . lang('Parasut ID') . ': ' . h($parasut_shipment_id) . '</small>'
+            ? parasut_order_shipment_status_badge($parasut_shipment_id)
             : ($has_shippable
                 ? '<span class="badge theme-secondary">' . lang('Not Sent') . '</span>'
                 : '<span class="badge badge-subtle theme-secondary fg-secondary">' . lang('No shippable items') . '</span>');
@@ -2518,9 +2522,11 @@ if (!$_POST) {
         $js_confirm_invoice  = str_replace("'", "\\'", $parasut_invoice_sent
             ? lang('This order already has a sales invoice in Paraşüt. Pressing again first asks Paraşüt for it and creates a new one only if it was deleted there. Continue?')
             : lang('This will invoice the order in Parasut. Whether it is issued as an e-invoice or an e-archive is decided from the buyer\'s tax number. Continue?'));
-        $js_confirm_shipment = str_replace("'", "\\'", ($parasut_shipment_id !== '')
+        $js_confirm_shipment = str_replace("'", "\\'", $parasut_shipment_sent
             ? lang('This order already has a shipment document in Paraşüt. Pressing again first asks Paraşüt for it and creates a new one only if it was deleted there. Continue?')
-            : lang('This will create an e-shipment document in Parasut for this order. Continue?'));
+            : ($parasut_shipment_unsure
+                ? lang('The last try to ship this order got no answer from Paraşüt. Pressing again first looks for that shipment document at Paraşüt and creates one only if none is there. Continue?')
+                : lang('This will create an e-shipment document in Parasut for this order. Continue?')));
         if ($is_mixed) {
             $js_confirm_shipment = str_replace("'", "\\'", lang('This order contains both shippable and non-shippable items. Only shippable (stock-tracked) items will be included in the e-shipment document.')) . '\n\n' . $js_confirm_shipment;
         }
@@ -2531,7 +2537,7 @@ if (!$_POST) {
         // Paraşüt holds the first, and creates one only if it was deleted there.
         $output_parasut_shipment_button = '';
         if ($has_shippable) {
-            $shipment_btn_title = ($parasut_shipment_id !== '')
+            $shipment_btn_title = $parasut_shipment_sent
                 ? h(lang('This order already has a shipment document in Paraşüt.'))
                 : ($is_mixed ? h(lang('E-Shipment (only shippable items will be included)')) : 'Paraşüt ' . h(lang('E-Shipment')));
             $shipment_mixed_icon = $is_mixed ? ' <i class="bi bi-exclamation-triangle-fill fg-warning small"></i>' : '';

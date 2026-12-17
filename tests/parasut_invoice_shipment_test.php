@@ -230,6 +230,6 @@ function test_parasut_create_shipment_judges_the_invoice_before_any_write()
 		pg_assert_true(($at !== false) && ($refused !== false) && ($refused < $at), 'judged before ' . $call);
 	}
 
-	pg_assert_contains("\$body = parasut_shipment_with_invoice(\$body, \$invoice_link['invoice_id']);", $body);
-	pg_assert_true(strpos($body, "parasut_shipment_with_invoice(\$body") < strpos($body, "_parasut_request('POST'"), 'the body names the invoice before it goes');
+	pg_assert_contains("\$body = parasut_shipment_with_invoice(parasut_order_shipment_body(\$order, \$parasut_contact_id, \$stock_movements), \$invoice_link['invoice_id']);", $body);
+	pg_assert_true(strpos($body, "parasut_shipment_with_invoice(parasut_order_shipment_body(") < strpos($body, "_parasut_request('POST'"), 'the body names the invoice before it goes');
 }

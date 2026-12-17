@@ -204,8 +204,9 @@ function test_parasut_view_order_shipment_check_passes_the_order_and_the_contact
 	// The screen skips the identity check for an order that keeps a shipment
 	// id: parasut_create_shipment() reads that document first, refuses a
 	// second one while Paraşüt holds it, and asks for the VKN/TCKN itself
-	// when it clears one deleted there.
-	pg_assert_contains("&& ((string) (\$parasut_order['parasut_shipment_id'] ?? '') === '')", $handler);
+	// when it clears one deleted there. The unsure mark of an unanswered
+	// try is no document: the press may write one, so the number is asked.
+	pg_assert_contains("&& (((string) (\$parasut_order['parasut_shipment_id'] ?? '') === '') || parasut_order_shipment_unsure(\$parasut_order['parasut_shipment_id']))", $handler);
 }
 
 // E-Shipment on an order that already holds a Paraşüt shipment id reads that
