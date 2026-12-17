@@ -271,6 +271,30 @@ function pg_course_folder_options()
 }
 
 /**
+ * The folders the course editor's select offers: the private folders, then
+ * the course's stored folder when it still exists but is no longer private
+ * (its access was changed after the course was made), named as such, so
+ * the select shows the folder the summary speaks of instead of "Choose a
+ * folder" and a save of the course is not refused for a folder it never
+ * changed. Pure but for lang().
+ *
+ * @param array       $folders   pg_course_folder_options()
+ * @param int         $keep_id   the course's stored folder, 0 for none
+ * @param string|null $keep_name its name, null for a folder that is gone
+ * @return array folder_id => label
+ */
+function pg_course_folder_choices(array $folders, $keep_id, $keep_name)
+{
+    $keep_id = (int) $keep_id;
+
+    if (($keep_id > 0) && ($keep_name !== null) && !isset($folders[$keep_id])) {
+        $folders[$keep_id] = lang(array('string' => '{var:1} (not private)', 'vars' => array((string) $keep_name)));
+    }
+
+    return $folders;
+}
+
+/**
  * The pages a course's lessons are chosen from: the pages right in the
  * private folders, with their folder, and the pages the course already
  * uses wherever they sit now, so a lesson whose page left the folder still
