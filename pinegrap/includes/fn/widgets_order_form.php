@@ -385,10 +385,10 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('checkout');
 
     $page_id = _pg_sa_page_id();
-    $row = _pg_of_page_settings($page_id, $cfg, $mode !== 'background');
+    $row = _pg_of_page_settings($page_id, $cfg, pg_preview_as_page_row_write($mode));
     // The widget's settings over the stored row: the same values once
     // written, and still read where nothing is written (no page, a
-    // background render).
+    // background render, the designer's Preview).
     $settings = array_merge($row, pg_of_page_row_changes(null, $cfg));
     $setting = function ($k) use ($settings) {
         return $settings[$k] ?? '';

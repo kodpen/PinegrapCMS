@@ -97,6 +97,20 @@ function pg_preview_as_may_write()
 }
 
 /**
+ * Whether a checkout widget drawn in $mode may write its page's own row
+ * (billing_information_pages and the like), which the live checkout reads:
+ * on a visit yes; in a background render, the SEO pass or a Preview widget
+ * no, as the Preview draws the editor's unsaved settings.
+ *
+ * @param string $mode the renderer's mode
+ * @return bool
+ */
+function pg_preview_as_page_row_write($mode)
+{
+    return $mode !== 'background' && pg_preview_as_may_write();
+}
+
+/**
  * A yes of a user row: validate_user() gives booleans, a raw row 'yes'.
  *
  * @param mixed $value

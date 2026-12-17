@@ -335,7 +335,7 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
     if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('account');
 
     $page_id = _pg_sa_page_id();
-    $row = _pg_aff_page_settings($page_id, $cfg, $mode !== 'background');
+    $row = _pg_aff_page_settings($page_id, $cfg, pg_preview_as_page_row_write($mode));
     $settings = array_merge($row, pg_aff_page_row_changes(null, $cfg));
     $terms_name = !empty($settings['terms_page_id']) ? (string)get_page_name((int)$settings['terms_page_id']) : '';
     $terms_url = ($terms_name !== '') ? (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($terms_name) : '';

@@ -189,12 +189,14 @@ function pg_bi_fit_tax_number(&$tree, $store_country)
 }
 
 // The page's billing_information_pages row, made when missing and brought
-// in line with the widget's settings.
-function _pg_bi_page_settings($page_id, $cfg)
+// in line with the widget's settings. Without $write nothing is written:
+// the widget's settings are drawn over the stored row.
+function _pg_bi_page_settings($page_id, $cfg, $write)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return array();
     $row = db_item("SELECT * FROM billing_information_pages WHERE page_id = '" . $page_id . "'");
+    if (!$write) return array_merge(is_array($row) ? $row : array(), pg_bi_page_row_changes(null, $cfg));
     $changes = pg_bi_page_row_changes(is_array($row) ? $row : null, $cfg);
     if (!is_array($row)) {
         db("INSERT IGNORE INTO billing_information_pages (page_id) VALUES ('" . $page_id . "')");
@@ -246,7 +248,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('checkout');
 
     $page_id  = _pg_sa_page_id();
-    $settings = _pg_bi_page_settings($page_id, $cfg);
+    $settings = _pg_bi_page_settings($page_id, $cfg, pg_preview_as_page_row_write($mode));
     if ($page_id > 0 && $mode !== 'background') {
         // The checkout comes back here when the billing step is needed again.
         $_SESSION['ecommerce']['billing_information_page_id'] = $page_id;
