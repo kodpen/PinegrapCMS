@@ -1,6 +1,6 @@
 ---
 name: prototype-pictures-alive
-description: How many page pictures the Prototype view keeps alive: a cap that follows the zoom (fewer when each is large, none below 15 %, at most 48), applied when a move ends; PVS3's figures
+description: How many page pictures the Prototype view keeps alive: a cap that follows the zoom (fewer when each is large, none below 15 %, at most 48), applied when a move ends; #15688's figures
 ---
 
 ## How many pictures live?

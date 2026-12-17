@@ -1,6 +1,6 @@
 ---
 name: data-tables-screen
-description: The Data screen with the Workspace off (DT11): its gate, the screen's actions the switch lets through, the channel parts left out, the problem line of a table tied to a channel
+description: The Data screen with the Workspace off (#15959): its gate, the screen's actions the switch lets through, the channel parts left out, the problem line of a table tied to a channel
 module: data_tables
 ---
 
@@ -22,4 +22,4 @@ module: data_tables
 
 ## How was it checked?
 - `tests/data_tables_screen_test.php`: every case of the screen's switch is let through or named as refused, the channel requests, the problems, the gate and the left-out parts (source).
-- PR for DT11 ran the sandbox with the Workspace on and off at 1440 and 390 px: the list, a table shared with a channel, a channel's table with a long name, the board; the refused posts.
+- #15959 ran the sandbox with the Workspace on and off at 1440 and 390 px: the list, a table shared with a channel, a channel's table with a long name, the board; the refused posts.

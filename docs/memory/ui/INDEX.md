@@ -431,6 +431,7 @@
 - image-editor-attach.md: Artifact Canvas Attach to and Detach: l.att on the follower, the target's motion under its own keys, the rest carry, circles refused; menu, More, Path tab first, layers list mark [decision: decisions-made-product-80.md]
 - image-editor-builder.md: The Artifact Canvas's Shape builder: pathfinder buttons, the drag that merges or removes overlap regions, and the model's own path booleans (flatten, Martinez-Rueda, refit)
 - image-editor-callers.md: Who opens the Artifact Canvas and how (#4609): the openImageEditor alias, data-pg-image-edit buttons, the live site's copy into content, Workspace's save.url, the redirect [decision: decisions-made-product-15.md]
+- image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055) [decision: here]
 - image-editor-canvas-save.md: How a photo's grown or trimmed canvas and an outward frame are saved (extend step), pictures from the computer as files rows, a canvas file keeping and reopening its document
 - image-editor-canvas-svg-clean.md: A kept Artifact Canvas document's svg layers, svgDefs and svgRootId cleaned by pg_svg_sanitize() when stored and when handed back (#13864): what stays, the sheet rule, where it runs
 - image-editor-clip-bar.md: A video clip's bar on the tracks (V3b): the filmstrip of several frames from a second decoder, the clip's sound as a waveform under the frames [decision: here]
@@ -695,7 +696,7 @@
 - main-menu-categories.md: Main menu rows in categories (pg_menu_categories(), pg_menu_layout()): which rows, no heading over nothing, the File Manager row with the files, retired slot 3, store row names, heading look [decision: decisions-made-files.md, decisions-made-panel.md, decisions-made-workspace-6.md]
 - main-menu-communication-icon.md: The Communication row's drawing (row 9): a speech bubble with an arrow out and an arrow in, in the Marketing violet, its hover move; the megaphone it replaced [decision: here]
 - main-menu-counts.md: Every count the main menu draws in one place: which row, red pill or quiet count, what it counts, the function, its hover sentence and the entry it opens [decision: decisions-made-panel-20.md]
-- main-menu-data-row.md: Main menu row 31, Data tables (DT12): its place under Automation flows, its gate pg_data_user_may() with the Workspace on or off, the screen it lights, its icon [decision: here]
+- main-menu-data-row.md: Main menu row 31, Data tables (#15978): its place under Automation flows, its gate pg_data_user_may() with the Workspace on or off, the screen it lights, its icon [decision: here]
 - main-menu-design-studio-row.md: Main menu row 21, Page Design Studio: its Other entry holding the old Page Styles and Ads entries in a second-level panel, the gates, how Other's screens mark it, retired slots 16 and 17 [decision: decisions-made-panel-6.md]
 - main-menu-drawer-focus.md: The phone main menu drawer (below lg) is inert while shut, Escape gives focus back to the bar button, focus leaving it shuts it; the symptoms they fixed
 - main-menu-drawer-height.md: The main menu's height (.software-sidebar): 100dvh where the browser knows it, 100vh as the fallback, so the phone drawer's foot stays on screen while the address bar shows (#13269)

@@ -873,6 +873,11 @@ function _pg_shared_tree_html($sid, $sc_tree, $depth = 0, $ancestors = array())
     // _render_tree_node emits a marker for every shared_ref it meets: the components
     // nested in this one, expanded here with this one counted as their ancestor.
     $rendered = pg_img_responsive_html(_render_tree_node($sc_tree, 0));
+    // Drawn inside a page pass (a component a widget places, a converted
+    // common region, a pop-up): its record placeholders are the design's.
+    if (pg_page_record_pass_open()) {
+        $rendered = pg_page_record_mark($rendered);
+    }
     if (strpos($rendered, '<!--pg-shared-ref:') !== false) {
         $rendered = _expand_shared_refs($rendered, $depth + 1, $ancestors + array($sid => true));
     }
@@ -5491,6 +5496,9 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
         }
         $cond = pg_sw_cond_specs($node['props']);
         if ($cond !== null && pg_sw_cond_holds_required($node)) $cond = null;
+        // Outside a widget, rows on the visit's facts that cannot be
+        // evaluated (a compared text left empty) cut the node, as inside one.
+        $cut = ($cond === false) && !pg_sw_finish_active() && pg_page_fact_unreadable($node['props']);
         foreach (pg_sw_cond_names() as $cond_name) {
             unset($node['props']['_bindings'][$cond_name]);
             if (isset($node['props']['_bindParams']) && is_array($node['props']['_bindParams'])) {
@@ -5501,6 +5509,9 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
             && !in_array($node['type'], array('root', 'loop_area', 'recipient_loop_area'), true)) {
             if ($cond === false) return '';
             return pg_sw_finish_wrap(_render_tree_node($node, $indent, $depth), $cond);
+        }
+        if ($cut && !in_array($node['type'], array('root', 'loop_area', 'recipient_loop_area'), true)) {
+            return '';
         }
         if (!pg_sw_finish_active() && pg_page_fact_spec($cond)
             && !in_array($node['type'], array('root', 'loop_area', 'recipient_loop_area'), true)) {

@@ -707,6 +707,8 @@
                 }
 
                 self.file = r.file;
+                // The version opened: a canvas's Save sends it (after).
+                self.fileVersion = Number(r.version) || 0;
                 self.opts.fileId = r.file.id;
                 self.doc.source.fileId = r.file.id;
 
@@ -2446,6 +2448,14 @@
         this.asPresentation = false;
         this.lastSaveKind = (r && r.kind) || 'png';
         this.lastSaveTo = !!to;
+
+        // A newer version came in since the canvas was opened: nothing was
+        // written; the versions part asks what to do with the work here.
+        if (r && (r.status === 'conflict') && !to && r.newest && this.saveConflict) {
+            this.setSaving(false);
+            this.saveConflict(r.newest);
+            return;
+        }
 
         if (!r || (r.status !== 'success')) {
             this.setSaving(false);

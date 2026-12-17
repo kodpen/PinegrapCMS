@@ -54,6 +54,7 @@ function pg_privacy_export_sections()
         'returns'            => lang('Returns'),
         'refunds'            => lang('Refunds'),
         'gift_cards'         => lang('Gift cards'),
+        'subscriptions'      => lang('Subscriptions'),
         'event_tickets'      => lang('Event tickets'),
         'cart_quotes'        => lang('Cart quotes'),
         'form_submissions'   => lang('Form submissions'),
@@ -93,6 +94,30 @@ function pg_privacy_export_sections()
         'workspace'          => lang('Workspace'),
         'privacy_requests'   => lang('Privacy requests'),
     );
+}
+
+/**
+ * The statement reading a person's subscriptions: by their accounts or by
+ * their orders, named columns without the stored card's reference. Pure.
+ *
+ * @param int[] $user_ids
+ * @param int[] $order_ids
+ * @return string  '' when there is nothing to look for
+ */
+function pg_privacy_export_subscriptions_sql(array $user_ids, array $order_ids)
+{
+    $where = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('user_id', array_map('intval', $user_ids)),
+        _pg_privacy_export_in('order_id', array_map('intval', $order_ids)),
+    ));
+
+    if ($where === '') {
+        return '';
+    }
+
+    return "SELECT id, user_id, product_id, order_id, order_item_id, driver, status, period, amount, currency,
+            next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at
+        FROM subscriptions WHERE " . $where . " ORDER BY id";
 }
 
 /**
@@ -955,6 +980,14 @@ function pg_privacy_export_collect(array $found)
 
     foreach ($sections['gift_cards']['rows'] as $index => $row) {
         $sections['gift_cards']['rows'][$index]['code'] = pg_privacy_export_code_hint($row['code'] ?? '');
+    }
+
+    // Subscriptions the store charges, by account or by order; the stored
+    // card's reference is a payment service secret and is not read.
+    $subscriptions_sql = pg_schema_has('subscriptions', 'card_last4') ? pg_privacy_export_subscriptions_sql($user_ids, $order_ids) : '';
+
+    if ($subscriptions_sql !== '') {
+        $sections['subscriptions'] = _pg_privacy_export_select($subscriptions_sql, array(1));
     }
 
     // Event tickets of the person's orders: what each is for, its state and

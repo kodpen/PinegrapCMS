@@ -123,6 +123,48 @@ function test_data_site_api_input()
 	pg_assert_same(null, pg_data_site_rules_text($closed['rules']), 'nothing open stores no rules');
 }
 
+// People that are no list are refused with their own sentence, not the
+// one of too many people.
+function test_data_site_api_people_not_a_list()
+{
+	$too_many = lang(array('string' => 'Name at most {var:1} people for each action.', 'vars' => PG_DATA_SITE_PEOPLE_MAX));
+	$not_list = lang('The people of this action are not a list of accounts.');
+
+	foreach (array('7', 7, array('id' => array(7)), true) as $given) {
+		$input = pg_data_site_api_input(array('view' => 'named', 'add' => 'nobody', 'update' => 'nobody', 'delete' => 'nobody',
+			'people' => array('view' => $given)), pg_data_site_rules_read(null));
+		$problems = array_map(function ($action) {
+			return 'people:' . $action;
+		}, pg_data_site_people_check($input['people']));
+
+		pg_assert_same(array('people:view'), $problems, 'refused: ' . json_encode($given));
+		pg_assert_same($not_list, pg_data_site_problem_text($problems, $input['people']), 'the sentence names a list: ' . json_encode($given));
+	}
+
+	$many = array('view' => range(1, PG_DATA_SITE_PEOPLE_MAX + 1));
+	pg_assert_same($too_many, pg_data_site_problem_text(array('people:view'), $many), 'too many people keep their sentence');
+	pg_assert_same($not_list, pg_data_site_problem_text(array('people:view'), array('view' => array('a', 0))), 'ids that are no account');
+	pg_assert_same($too_many, pg_data_site_problem_text(array('people:view')), 'without the people, the panel\'s sentence');
+	pg_assert_contains('pg_data_site_problem_text($problems, $input[\'people\']', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php'), 'the save\'s check passes the people');
+}
+
+// People given for an action at nobody, members or everyone are dropped,
+// whatever their shape: the action is neither refused nor stored.
+function test_data_site_api_people_of_an_action_not_named()
+{
+	foreach (array('nobody', 'members') as $level) {
+		$input = pg_data_site_api_input(array('view' => $level, 'add' => 'nobody', 'update' => 'nobody', 'delete' => 'nobody',
+			'people' => array('view' => array(7), 'add' => 'x')), pg_data_site_rules_read(null));
+
+		pg_assert_same(array(), $input['people'], 'no people at ' . $level);
+		pg_assert_same(array(), pg_data_site_people_check($input['people']), 'nothing refused at ' . $level);
+	}
+
+	$read = pg_data_site_form_read(array('site_level' => array('view' => '0', 'add' => '0', 'update' => '0', 'delete' => '0'),
+		'site_people' => array('view' => array('7'))), pg_data_site_rules_read(null));
+	pg_assert_same(array(), $read['people'], 'the tab drops them too');
+}
+
 // A problem of the check, as the field a refusal names.
 function test_data_site_api_problem_field()
 {

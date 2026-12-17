@@ -67,7 +67,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `legacy-bootstrap-*`: 12 files; start at `legacy-bootstrap-overview.md`.
 - `legacy-layouts-*`: 8 files.
 - `options-panel-*`: 7 files.
-- `page-revisions-*`: 6 files; start at `page-revisions.md`.
+- `page-revisions-*`: 7 files; start at `page-revisions.md`.
 - `prototype-approval-*`: 8 files; start at `prototype-approval.md`.
 - `record-write-*`: 9 files.
 - `release-bundle-*`: 10 files; start at `release-bundle.md`.

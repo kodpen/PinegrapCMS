@@ -1,6 +1,6 @@
 ---
 name: prototype-view-hunt
-description: Bug hunt of the Prototype view after the prototype-speed steps (PVS2 to PVS4, PR #15915): the three fixes and what read clean
+description: Bug hunt of the Prototype view after the speed changes #15660, #15665 and #15688 (PR #15915): the three fixes and what read clean
 ---
 
 ## What was fixed?

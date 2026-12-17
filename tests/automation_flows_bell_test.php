@@ -71,3 +71,43 @@ function test_automation_flows_bell_notify_runs()
 	pg_assert_false(in_array('notify', ws_flow_kinds_workspace(), true), 'notify runs without the Workspace');
 	pg_assert_false(ws_flow_node_needs_workspace(array('id' => 'n2', 'kind' => 'notify', 'label' => '', 'x' => 0, 'y' => 0, 'config' => array('user_ids' => array(1), 'text' => 'An order came'))), 'whatever its settings');
 }
+
+// The push sender asks the bell's ladder for a Workspace line's kind: with
+// the Workspace on every kind wakes a device; with it off a flow's line and
+// a table share's line do while flows and Data are on, a channel's stays
+// silent.
+function test_automation_flows_bell_push_gate()
+{
+	$off = pg_notification_off_kinds(true, false, true);
+
+	pg_assert_true(pg_notification_ws_kind_through('scheduled_notice', true, $off), 'Let people know, Workspace on');
+	pg_assert_true(pg_notification_ws_kind_through('wtable_shared', true, $off), 'a table shared, Workspace on');
+	pg_assert_true(pg_notification_ws_kind_through('mention', true, $off), 'a mention, Workspace on');
+	pg_assert_true(pg_notification_ws_kind_through('mention', true, array()), 'a mention, Workspace on, nothing else on');
+
+	pg_assert_true(pg_notification_ws_kind_through('scheduled_notice', false, $off), 'Let people know, Workspace off');
+	pg_assert_true(pg_notification_ws_kind_through('flow_finished', false, $off), 'a run ended, Workspace off');
+	pg_assert_true(pg_notification_ws_kind_through('wtable_shared', false, $off), 'a table shared, Workspace off');
+	pg_assert_false(pg_notification_ws_kind_through('mention', false, $off), 'a mention, Workspace off');
+	pg_assert_false(pg_notification_ws_kind_through('task_assigned', false, $off), 'a task, Workspace off');
+	pg_assert_false(pg_notification_ws_kind_through('mail_assigned', false, $off), 'mail off, its line held back');
+
+	pg_assert_false(pg_notification_ws_kind_through('scheduled_notice', false, pg_notification_off_kinds(false, false, true)), 'flows off');
+	pg_assert_false(pg_notification_ws_kind_through('wtable_shared', false, pg_notification_off_kinds(true, false, false)), 'Data off');
+
+	// The test runner has no flows, mail or Data and the Workspace off.
+	pg_assert_false(pg_notification_ws_kind_through_now('scheduled_notice'), 'nothing on in the runner');
+}
+
+// The sender reaches the gate at send time and no longer asks the Workspace
+// switch alone; the pending list holds quiet hours with the Workspace off.
+function test_automation_flows_bell_push_wiring()
+{
+	$sender = automation_flows_bell_test_php('includes/push.php', 'pg_push_queue_still_relevant');
+
+	pg_assert_contains("return ws_ready() && ws_push_still_relevant(\$user_id, \$reference_id);", $sender, 'the ws line asked at send time');
+	pg_assert_false(strpos($sender, 'WORKSPACE_ENABLED') !== false, 'no Workspace switch of its own');
+	pg_assert_contains("if (!pg_notification_ws_kind_through_now((string) \$row['kind'])) {", automation_flows_bell_test_php('includes/workspace/notify.php', 'ws_push_still_relevant'), 'the kind asked of the ladder');
+	pg_assert_contains("\$kinds = pg_notification_off_kinds_now();", automation_flows_bell_test_php('includes/notifications.php', 'pg_notification_off_line'), 'the bell reads the same kinds');
+	pg_assert_contains("WORKSPACE_ENABLED) || pg_notification_off_lines_on()) {", automation_flows_bell_test_php('includes/panel/notifications.php', 'pg_panel_push_pending'), 'quiet hours hold with the Workspace off');
+}

@@ -1,11 +1,11 @@
 ---
 name: prototype-picture-opening
-description: The Prototype view opening a large design (PVS4): the pictures' markup built in idle slices, their widgets asked for in batches of twelve, what is kept while the design is open
+description: The Prototype view opening a large design (#15660): the pictures' markup built in idle slices, their widgets asked for in batches of twelve, what is kept while the design is open
 module: designer
 ---
 
 ## Why was opening changed?
-- PVS1 (`prototype-speed-measure.md`): at 100 pages the pictures near the view took 3.7-4.4 s, the map 335 ms; building each page's document was the largest script part. The Clinic check (`prototype-picture-check-numbers.md`) had one `preview_widgets` request a tab, 23 ms each, on 40 of 41 pages.
+- #15611 (`prototype-speed-measure.md`): at 100 pages the pictures near the view took 3.7-4.4 s, the map 335 ms; building each page's document was the largest script part. The Clinic check (`prototype-picture-check-numbers.md`) had one `preview_widgets` request a tab, 23 ms each, on 40 of 41 pages.
 
 ## How are the documents built now?
 - After the map is drawn, `_sdProtoPicPrep()` builds each picture's markup (`_sdProtoPicRaw()`, the `generateHTML()` call) in `requestIdleCallback` slices (50 ms timeouts where there is none), nearest the view's centre first (`PGProtoHotspots.picPrepOrder()`), one a slice at least and more while over 8 ms of idle time is left.
@@ -22,4 +22,4 @@ module: designer
 - The pictures' documents (`pics.cache`, by frame, its key the markup, the widget request and light/dark) as before; the view's state lives as long as the editor's page.
 
 ## What was checked how?
-- `tests/proto_hotspots_test.php` (`picBatches()`, `picBatchHtml()`, `picPrepOrder()`) and `tests/designer_preview_stored_widget_test.php` (`pg_designer_preview_batch()`). Not measured again in a browser: PVS5 runs `tools/prototype_speed/measure.js` before and after.
+- `tests/proto_hotspots_test.php` (`picBatches()`, `picBatchHtml()`, `picPrepOrder()`) and `tests/designer_preview_stored_widget_test.php` (`pg_designer_preview_batch()`). Not measured in a browser on its own; the time to the pictures was never measured after it (prototype-speed-results.md).

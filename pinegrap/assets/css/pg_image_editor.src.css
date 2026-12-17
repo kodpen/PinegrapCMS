@@ -1612,6 +1612,12 @@
   gap: 8px;
 }
 
+/* A save over a newer version: three buttons stay on one line where the
+   window is wide enough (pg_image_editor_versions.js, saveConflict()). */
+.pgie-confirm-box.pgie-conflict-box {
+  width: min(520px, calc(100% - 32px));
+}
+
 /* The tools built in their own files (pg_image_editor_<tool>.js): each keeps
    its rules, its phone sizes included, under its own line below, so tools
    built side by side do not change the same lines. */

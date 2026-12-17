@@ -1,6 +1,6 @@
 ---
 name: data-site-rows
-description: data_rows.php's read side (DT7): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
+description: data_rows.php's read side (#15956): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
 ---
 
 ## What is the endpoint?
@@ -12,6 +12,7 @@ description: data_rows.php's read side (DT7): the endpoint's order of checks, th
 - `table.user.issued.signature`, signature `hash_hmac('sha256', 'data:' . payload . ':' . binding, ENCRYPTION_KEY)`, checked with `hash_equals()` by `pg_data_rows_token_issued()`, good for `PG_DATA_ROWS_TOKEN_TTL` (7200 s); a time in the future is refused. Pure: `pg_data_rows_token_make()`.
 - The binding (`pg_data_rows_binding_for()`): `member:` + `session_id()` for a signed-in member; `visitor:` + the `pg_data` cookie (`PG_DATA_ROWS_COOKIE`, 64 hex, browser session, HttpOnly, Lax) that `start` sets for a visitor not signed in. Nothing of it is read from the body: a token of another table, account, session, browser or site does not fit. Signing in or out changes the account, so the page calls `start` again.
 - `list` and `mine` need a token too; a refused one answers `token` and the page's script calls `start` again.
+- It proves the request came from a page of this site in this visitor's browser, never that a value is true: values are checked on the server.
 
 ## What does each operation give?
 - `start`: `token`, `expires_at`, `may` (view, add, update, delete for this visitor) and `columns` (id, name, type of the open ones). Refused unless one of the four actions is allowed.
@@ -23,9 +24,9 @@ description: data_rows.php's read side (DT7): the endpoint's order of checks, th
 - Formulas are worked out over all cells (`ws_wtable_rows()`), then only open cells are sent.
 
 ## Which limits guard it?
-- By address, `pg_data_rows_limits()`: `start` 30 in 300 s, read (list, mine) 120 in 300 s, write 20 in 600 s (add, update, delete). `waf_rate_exceeded(waf_ip_subject(…), 'data_rows_<kind>', …)` gated on `waf_ip_is_counted()`, logged as `rate-data-rows-<kind>` (`waf_log_event()`, `data/firewall.log`), one burst offence a minute (`waf_register_offence(…, true)`). No address is stored.
+- By address, `pg_data_rows_limits()`: `start` 30 in 300 s, read (list, mine) 120 in 300 s, write 20 in 600 s (add, update, delete). How they are counted and logged: `waf/data-rows-endpoint.md`. No address is stored.
 
 ## Where is it tested?
 - `tests/data_rows_test.php`: the token (its signature, another table, account, session, browser or site, a changed part, two hours), the binding, `sign_in` against `closed`, the open columns, a closed column in a condition or a sort, paging, mine's own rows, the limits, the cross-site check before the body, the cookie in the notice. Tried in a browser: `data-site-script.md`.
 
-Related: docs/memory/workspace/data-site-writes.md, docs/memory/workspace/data-site-access.md, docs/memory/plans/data-on-site-endpoint.md, docs/memory/platform/cookie-consent-catalogue.md
+Related: docs/memory/workspace/data-site-writes.md, docs/memory/workspace/data-site-access.md, docs/memory/workspace/data-site-overview.md, docs/memory/platform/cookie-consent-catalogue.md

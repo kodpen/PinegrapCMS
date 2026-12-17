@@ -60,6 +60,9 @@
         this.versionPreview = null;
         this.versionUrls = [];
         this.restoredFile = null;
+        // The newest version_no the canvas was opened on or last saved as
+        // (0: none known, the save goes on over whatever is newest).
+        this.fileVersion = 0;
     });
 
     // A file in the File Manager, saved through the API: the only kind with
@@ -124,6 +127,23 @@
     Editor.saveHooks.push(function (body, mode) {
         if ((mode === 'replace') || (mode === 'copy')) {
             body.base = this.versionBase;
+        }
+
+        // A canvas written over its file names the version it was made
+        // against: the server refuses it when another one is newest.
+        if ((mode === 'replace') && this.doc.artboard && this.fileVersion) {
+            body.after = this.fileVersion;
+        }
+    });
+
+    // The version a save over the file (or a new file the canvas goes on
+    // in) answered is the one the next save is made against. A copy beside
+    // it leaves the open file's version as it was.
+    Editor.keptHooks.push(function (result, mode) {
+        var file = result.file || {};
+
+        if (((mode === 'replace') || (mode === 'new')) && (file.version !== undefined)) {
+            this.fileVersion = Number(file.version) || 0;
         }
     });
 
@@ -413,7 +433,93 @@
         this.dirty = false;
         this.layersDirty = true;
         this.render();
-        this.openFile({ file: { url: r.url }, versions: r.versions, doc: r.doc, base: r.base });
+
+        if (r.version !== undefined) {
+            this.fileVersion = Number(r.version) || 0;
+        }
+
+        this.openFile({ file: { url: r.url }, versions: r.versions, doc: r.doc, base: r.base, canvas: r.canvas, template: r.template });
+    };
+
+    // A canvas's Save refused because a newer version came in since it was
+    // opened (an agent's edit, a colleague's save): the work stays on the
+    // canvas, and the person chooses. newest: { no, by, mine, when }.
+    Editor.prototype.saveConflict = function (newest) {
+        var self = this;
+
+        if (this.confirmBox) {
+            this.closeConfirm();
+        }
+
+        this.toggleVersions(false);
+
+        // The newer version is one more in the list: the count follows.
+        if (this.hasVersions()) {
+            this.loadVersions();
+        }
+
+        var line = newest.mine ? t('conflictMine') : (newest.by ? t('conflictBy').replace('{name}', newest.by) : t('conflictWhen'));
+        var save = el('button', { type: 'button', class: 'pgie-btn pgie-primary', text: t('conflictSave'), onclick: function () {
+            // Saved over the newer one, which stays among the versions.
+            self.closeConfirm();
+            self.fileVersion = Number(newest.no) || 0;
+            self.save('replace');
+        } });
+        var open = el('button', { type: 'button', class: 'pgie-btn', text: t('conflictOpen'), onclick: function () { self.openNewer(); } });
+        var cancel = el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), onclick: function () { self.closeConfirm(); } });
+
+        this.confirmBox = el('div', { class: 'pgie-confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-confirm-title', 'aria-describedby': 'pgie-confirm-text' }, [
+            el('div', { class: 'pgie-confirm-box pgie-conflict-box' }, [
+                el('h2', { id: 'pgie-confirm-title', text: t('conflictTitle') }),
+                el('p', { id: 'pgie-confirm-text', text: line.replace('{when}', newest.when || '') }),
+                el('p', { text: t('conflictKeep') }),
+                el('div', { class: 'pgie-confirm-actions' }, [save, open, cancel])
+            ])
+        ]);
+        this.confirmReturn = document.activeElement;
+        this.root.appendChild(this.confirmBox);
+        save.focus();
+    };
+
+    // "Open the newer one": with unsaved changes it asks once more, then
+    // the file's newest version opens afresh, a new history.
+    Editor.prototype.openNewer = function (sure) {
+        var self = this;
+
+        this.closeConfirm();
+
+        if (this.dirty && !sure) {
+            var go = el('button', { type: 'button', class: 'pgie-btn pgie-danger', text: t('conflictDiscard'), onclick: function () { self.openNewer(true); } });
+            var keep = el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), onclick: function () { self.closeConfirm(); } });
+
+            this.confirmBox = el('div', { class: 'pgie-confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-confirm-title' }, [
+                el('div', { class: 'pgie-confirm-box' }, [
+                    el('h2', { id: 'pgie-confirm-title', text: t('conflictOpenAsk') }),
+                    el('div', { class: 'pgie-confirm-actions' }, [keep, go])
+                ])
+            ]);
+            this.confirmReturn = document.activeElement;
+            this.root.appendChild(this.confirmBox);
+            keep.focus();
+            return;
+        }
+
+        this.setSaving(true);
+        this.request({ action: 'open', file_id: this.opts.fileId }).then(function (r) {
+            self.setSaving(false);
+
+            if (!r || (r.status !== 'success') || !r.file) {
+                self.showMessage((r && r.message) || t('loadError'), true);
+                return;
+            }
+
+            self.savedResult = null;
+            self.reopen({ url: r.file.url, versions: r.versions, doc: r.doc, base: r.base, version: r.version, canvas: r.canvas, template: r.template });
+            self.loadVersions();
+        }, function () {
+            self.setSaving(false);
+            self.showMessage(t('loadError'), true);
+        });
     };
 
     Editor.prototype.deleteVersion = function (v) {
