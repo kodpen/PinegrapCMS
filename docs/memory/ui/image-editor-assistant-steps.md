@@ -22,4 +22,4 @@ module: image_editor
 ## Tests?
 - `tests/assistant_canvas_test.php`: under Node a job of steps applied, a refused one listed, one undo step each and undone together; the editor's own tests (`image_editor_*`) for keys, layers, export and Save.
 
-Related: image-editor-assistant.md, workspace/assistant-talk-canvas.md, plans/assistant-capabilities-canvas.md
+Related: image-editor-assistant.md, workspace/assistant-talk-canvas.md, workspace/assistant-talk-overview.md

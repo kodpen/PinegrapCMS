@@ -23,6 +23,6 @@ module: designer_ai_reach
 - The card's id is `design:<proposal id>` (`pg_design_ai_talk_card_id()`); `pg_assistant_talk_decide()` sends such an id to `pg_design_ai_talk_decide()`, which checks the proposal's request is of that talk, then `pg_design_ai_ws_action()` (apply, dismiss, revert): `pg_design_ai_apply_to_page()` with the person's rights. A page open in the Studio is refused with its "held" sentence.
 
 ## What was left out?
-- "Apply all" counting these cards belongs to plan assistant-talk-apply-all.
+- "Apply all" counting these cards: each is decided on its own card (`ui/assistant-panel-cards-all.md`).
 
 Related: designer-assistant-overview.md, ../workspace/assistant-talk-server.md

@@ -31,4 +31,4 @@ module: assistant_panel
 - The person sees what goes before it goes: the chip above the field shows it, and its close button takes it off.
 
 ## Where are its states, actions, keys and tests?
-- `ui/assistant-panel-talk.md`; `tests/assistant_panel_test.php`, `tests/assistant_panel_screen_test.php`.
+- `ui/assistant-panel-talk.md`; every part of the talk: `workspace/assistant-talk-overview.md`; `tests/assistant_panel_test.php`, `tests/assistant_panel_screen_test.php`.

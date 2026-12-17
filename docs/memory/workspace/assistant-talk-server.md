@@ -26,5 +26,5 @@ description: A person's talk with an assistant on the server: the channel kind a
 - Inbox lines over the API: a key or a connection passes over a talk's lines, and the person's own session too but in a route that opened the talk's reads (`ws_api_inbox_reach_where()`, `ws_api_direct_inbox_rows()`), so they are never marked read as out of reach.
 - Files: only its person opens them; its folder "Assistant <id>" is dropped from the File Manager for everybody else. A notice's place reads "Assistant".
 
-## What is left to the later steps?
-- Asking, the answer and the place a line carries: `assistant-talk-ask.md`. The answer raises no inbox line; the bell once while the asking panel is closed comes with the panel (AT4). The screens with AT4-AT8; the API route that opens the person's reads, when one is added.
+## Where is the rest?
+- Every part and its file: `assistant-talk-overview.md`; the rules a change keeps: `assistant-talk-rules.md`. Not built: an API route that opens the person's reads.

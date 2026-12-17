@@ -27,7 +27,7 @@ priority: 6
 - APC5 (S) after APC4: Close-out, by the architect, with the share of tokens read from the cache on the test site before and after.
 
 ## What does it wait for?
-- The plan `assistant-talk` works in the same files: an APC step is given out only while no assistant-talk step is open on its files, and APC4's use screens come after AT11.
+- Nothing now: the talk's steps, which worked in the same files, have landed (`workspace/assistant-talk-overview.md`). APC4's use screens stand on "Use by person" (`workspace/assistant-use-by-person.md`).
 
 ## Open questions (asked when the step is claimed)
 - None.

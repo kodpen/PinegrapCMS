@@ -8,7 +8,7 @@ description: Decisions list, schema part 67 (2026-12-14): a person's talk with a
 
 ## Where is a person's talk with an assistant kept? (owner, 2026-12-14, agent channel poll message 2300)
 - In the Workspace's own tables. He chose "Evet, Workspace tablolarında tutulsun"; not chosen: tables of its own for the talk.
-- Asked for plan `assistant-talk` (`plans/assistant-talk.md`, step AT1), after he decided there is one talk a person and an assistant (`decisions-made-product-233.md`).
+- Asked for the assistant talk's store (`workspace/assistant-talk-server.md`), after he decided there is one talk a person and an assistant (`decisions-made-product-233.md`).
 - What the answer covers, all in one 2026.11.0 migration step with the idempotent helpers:
 - `ws_channels.kind` gains the value `assistant` (`install_modify_column()`, as `mailbox` and `direct` were added): a talk is a conversation of that kind with one member, its lines are `ws_messages` rows.
 - Two columns on `ws_channels`: which assistant the talk is with, and the size at which the talk is compressed by itself (the person's "/autocompact" value).

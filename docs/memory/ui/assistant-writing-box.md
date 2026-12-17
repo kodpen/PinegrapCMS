@@ -5,6 +5,7 @@ module: assistant_panel
 ---
 
 ## What does "+" offer?
+- Owner (2026-12-16): "+" takes a file of the site too, and the picker changes the assistant in the Workspace as in the panel (#15732).
 - Where the screen printed the picker (`window.pgPicker`) and `assistant_talk_open` says `library` (`pg_assistant_panel_library()`: `pg_picker_kind_open('channel_file')`, a Workspace member while it is on), "+" is the look's menu of two: "From this device" (the upload) and "From the file manager" (the one picker, kind `channel_file`, `picker-site-lists.md`). Elsewhere "+" opens the device's file dialog, as before.
 - The Workspace screen prints the picker in channels mode, so its talk has the menu; panel screens mostly do not print it.
 
@@ -14,10 +15,10 @@ module: assistant_panel
 - `ws_library_attach` tags a talk's line with `asked_place` as `ws_send` and `ws_attach` do. `assistant_talk_attach` takes `place` from the request (`pg_assistant_panel_place()`), so a file sent in the Workspace's talk reads "Workspace", not the panel.
 
 ## How does a sent file show in the talk?
-- `ws_talk_line()` carries `file` (name, url) and `ws_talk_view_lines()` keeps a line with a file and no words; the talk draws it under the words as a link `.pg-assistant-line-file`. Before AT14 the talk showed only the words, and a file sent alone was not drawn at all.
+- `ws_talk_line()` carries `file` (name, url) and `ws_talk_view_lines()` keeps a line with a file and no words; the talk draws it under the words as a link `.pg-assistant-line-file`. Before #15732 the talk showed only the words, and a file sent alone was not drawn at all.
 
 ## What does the picker do in the Workspace?
-- Picking another assistant calls `opts.onPick`; the Workspace passes `showAssistant(key)`: that talk opens in place and the address becomes `?assistant=<key>`. Before AT14 it passed none and the list only closed.
+- Picking another assistant calls `opts.onPick`; the Workspace passes `showAssistant(key)`: that talk opens in place and the address becomes `?assistant=<key>`. Before #15732 it passed none and the list only closed.
 
 ## What does the box keep across a send or a pick?
 - After a send or a / command, the field is emptied only while it still holds the sent words (`clearSent()`): it stays open while the request is out, and words typed meanwhile stay. Before #15901 they were wiped.

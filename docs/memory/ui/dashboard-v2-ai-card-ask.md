@@ -4,7 +4,7 @@ description: The dashboard Assistant card's field "Ask the assistant": which ass
 ---
 
 ## What is "Ask the assistant"?
-- Owner (2026-12-14, `workflow/decisions-made-product-234.md`): the card keeps its digest; its field opens the docked panel with the person's one talk. Plan `assistant-talk` AT12 replaced the box "Chat with an assistant" (a talk in a channel others read, its picker, its channel note, the browser's kept ids).
+- Owner (2026-12-14, `workflow/decisions-made-product-234.md`): the card keeps its digest; its field opens the docked panel with the person's one talk. #15595 replaced the box "Chat with an assistant" (a talk in a channel others read, its picker, its channel note, the browser's kept ids).
 - Under the job box (while Claude is off: under the proposals), a ruled section: the field "Ask the assistant" and a round Send. Send posts api.php `assistant_talk_send` with `place: "dashboard"` (`pg_assistant_panel_place()`), so the line's place line reads "Dashboard", then opens the column on that assistant's talk (`window.pgAssistantPanel.open(from, true, key)`, `ui/assistant-panel.md`), as does "Open the talk". The answer is read there, never in the card.
 - Before #15901 the field always asked Pinegrap AI while the column opened on the picker's choice: after choosing Claude the sent line was not in the talk shown.
 - Under the field: the talk's newest line, "Pinegrap AI · 15:24 · This week has…" ("You" for the person's own), its words cut to 80 characters (`PG_DASHBOARD_V2_AI_TALK_LINE`); a file sent alone shows its name, and "Open the talk", which opens the column. No talk yet: neither.

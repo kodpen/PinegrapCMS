@@ -13,6 +13,7 @@ description: What an assistant is told of the screen a talk line was asked on (t
 - The Context figure's "This screen" counts the block's text (`pg_assistant_panel_screen_tokens()`).
 
 ## How are one page's figures read? (AC2)
+- Owner (2026-12-14): asked on a page, the assistant helps about that page, such as how many visitors it got or how the site's visitors stand.
 - `GET /reports/pages?page_id=<id>` (`reports.pages`, `visitors:read`): `rows` holds that page's own address alone (records shown on it are their own rows), `days` its page views per day from `visitor_content_hourly` (records shown on it included) and `busiest_day`, the earliest of equal days. 404 for no such page. Without page_id `days` is empty and `busiest_day` null.
 - read_report's `page` report reads that route with `page_id` (required) under the asker's visitor right; a person without it gets the refusal sentence. Claude reads the same route; the block's next line names it when the screen shows a page (`ws_talk_screen_page_line()`).
 - Sources are the visits that began on the page and Google Search clicks of its row. A channel split per page is left out: the daily summary keeps one dimension a row, and counting raw `visitors` rows by landing page has no index (`visitors/` key rules).
