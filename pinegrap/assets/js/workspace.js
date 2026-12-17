@@ -4793,6 +4793,47 @@
         return words.join(' · ');
     }
 
+    // The person an open direct message's head shows after a sync: the one
+    // drawn when it opened, with "In a call", presence and status taken from
+    // the list's row of that talk (BOOT.directs). The same person back when
+    // the row is missing or names somebody else. Pure.
+    function directHeadPerson(person, directs, channelId) {
+        var rows = (directs && directs.rows) || [];
+        var row = null;
+
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i] && (Number(rows[i].id) === Number(channelId))) {
+                row = rows[i];
+                break;
+            }
+        }
+
+        var fresh = row ? (row.person || {}) : null;
+
+        if (!person || !fresh || (fresh.id !== person.id)) {
+            return person;
+        }
+
+        return Object.assign({}, person, {
+            in_call: !!fresh.in_call,
+            presence: fresh.presence || person.presence,
+            status: (fresh.status !== undefined) ? fresh.status : person.status
+        });
+    }
+
+    // Fills the line under a direct message's name: "In a call" before
+    // "Online" or the last seen, then the person's own status mark.
+    function fillDirectSeen(seen, person) {
+        clear(seen);
+        seen.appendChild(document.createTextNode(directSeenWords(person, (BOOT && BOOT.me) ? BOOT.me.id : 0, t('ps_in_call'), directSeen(person))));
+
+        var mark = personStatusMark(Object.assign({}, person, { in_call: false }));
+
+        if (mark) {
+            seen.appendChild(mark);
+        }
+    }
+
     // A person: write to them, give them work, plan their day.
     // A person's account in the panel (edit_user.php), for staff who may
     // change it: an administrator anyone, a designer or manager somebody of
@@ -15289,6 +15330,27 @@
             });
         },
 
+        // The open direct message's head after a sync: only the words and the
+        // mark under the name follow the list's row, so the lines and a
+        // half-typed reply are left as they are.
+        refreshDirectHead: function () {
+            var channel = this.channel;
+
+            if (!channel || !channel.direct || channel.direct.gone || !this.center) {
+                return;
+            }
+
+            var person = directHeadPerson(channel.direct.person, BOOT.directs, channel.id);
+            var seen = this.center.querySelector('.ws-head-direct .ws-direct-seen');
+
+            if (!seen || (person === channel.direct.person)) {
+                return;
+            }
+
+            channel.direct.person = person;
+            fillDirectSeen(seen, person);
+        },
+
         // A direct message (includes/workspace/direct.php): the head holds
         // the way back on a phone, the other person's picture and name (a
         // press opens their card) over "Online" or their last seen, search
@@ -15316,11 +15378,10 @@
 
             // Under the name: "In a call" before "Online" or the last seen,
             // then the person's own status; the name is cut, never these.
-            var seen = el('span', 'ws-direct-seen', channel.direct.gone ? '' : directSeenWords(person, (BOOT && BOOT.me) ? BOOT.me.id : 0, t('ps_in_call'), directSeen(person)));
-            var headStatus = channel.direct.gone ? null : personStatusMark(Object.assign({}, person, { in_call: false }));
+            var seen = el('span', 'ws-direct-seen');
 
-            if (headStatus) {
-                seen.appendChild(headStatus);
+            if (!channel.direct.gone) {
+                fillDirectSeen(seen, person);
             }
 
             names.appendChild(seen);
@@ -29468,6 +29529,7 @@
                     if (!self.dragging && (sideKey !== self.sideKey)) {
                         self.sideKey = sideKey;
                         self.drawSide();
+                        self.refreshDirectHead();
                     }
                 }
 
