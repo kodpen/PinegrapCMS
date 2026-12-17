@@ -451,6 +451,16 @@ function test_share_link_list_markdown_and_page_take_the_ticks_given_since()
 	pg_assert_same(array(0 => array('checked' => true)), ws_share_link_list_checks($second, array(2 => array('checked' => true))), 'numbered from the block\'s first item');
 }
 
+function test_share_link_list_markdown_reads_tags_of_its_title_as_plain_names()
+{
+	$block = array('title' => 'For <@user:2>', 'items' => array(array('index' => 0, 'checked' => false, 'text' => 'Ask <@user:2>')));
+	$plain = function ($text) {
+		return str_replace('<@user:2>', '@Ayşe', $text);
+	};
+
+	pg_assert_same("# For @Ayşe\n\n- [ ] Ask @Ayşe\n", ws_share_link_list_markdown($block, array(), $plain));
+}
+
 function test_share_link_text_shares_reach_the_screen_and_the_address()
 {
 	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');

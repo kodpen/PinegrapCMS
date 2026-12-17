@@ -250,7 +250,9 @@ function ws_share_link_table_csv($block, $grid, $plain)
  */
 function ws_share_link_list_markdown($block, $checks, $plain)
 {
-    $out = (trim((string) $block['title']) !== '') ? '# ' . trim((string) $block['title']) . "\n\n" : '';
+    // The title's tags as plain names too, as the page's heading reads them.
+    $title = trim((string) $block['title']);
+    $out = ($title !== '') ? '# ' . trim((string) call_user_func($plain, $title)) . "\n\n" : '';
 
     foreach ((array) $block['items'] as $item) {
         $state = $checks[(int) $item['index']] ?? null;
