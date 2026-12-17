@@ -41,14 +41,16 @@ function ws_wtable_query($where, $join = 'all', $sort = 0, $dir = 'asc')
 }
 
 /**
- * Does a query change which rows show or their order? Pure.
+ * Does a query change which rows show or their order? Conditions that could
+ * not be read (where is null) count, so the caller's refusal names them
+ * instead of every row being kept. Pure.
  *
  * @param array $query ws_wtable_query()
  * @return bool
  */
 function ws_wtable_query_active($query)
 {
-    return !empty($query['where']) || ((int) ($query['sort'] ?? 0) > 0) || ((string) ($query['dir'] ?? 'asc') === 'desc');
+    return (array_key_exists('where', (array) $query) && !is_array($query['where'])) || !empty($query['where']) || ((int) ($query['sort'] ?? 0) > 0) || ((string) ($query['dir'] ?? 'asc') === 'desc');
 }
 
 /**
