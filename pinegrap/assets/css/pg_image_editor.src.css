@@ -6562,6 +6562,37 @@ button.pgie-sndfile:hover {
   padding: 12px 0;
 }
 
+/* Under an answer: the steps it ran on the canvas and the quiet line
+   with its Undo. */
+.pgie-ajob {
+  margin-top: 8px;
+}
+
+.pgie-aquiet {
+  margin: 6px 0 0;
+}
+
+.pgie .pgie-alink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pgie-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.pgie .pgie-alink:hover {
+  text-decoration-thickness: 2px;
+}
+
+.pgie .pgie-alink:focus-visible {
+  outline: 2px solid var(--pgie-sel);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* On a phone held upright the sheet gives the talk more room than a
    tool's fields take. */
 @media (max-width: 599.98px) {

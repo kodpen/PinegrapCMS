@@ -1627,6 +1627,7 @@
     "Locked out": "Kapıda kalma",
     "Locked out for": "Kilit süresi",
     "Locked up to {var:1}": "{var:1} dahil kilitli",
+    "Locked {var:1}": "{var:1} kilitlendi",
     "Locked, open for now": "Kilitli, şimdilik açık",
     "Lockers": "Dolaplar",
     "Lockers open with a code you choose; empty yours when your membership ends.": "Dolaplar seçtiğiniz bir kodla açılır; üyeliğiniz bitince dolabınızı boşaltın.",

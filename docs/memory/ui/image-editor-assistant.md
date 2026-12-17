@@ -1,6 +1,6 @@
 ---
 name: image-editor-assistant
-description: The Artifact Canvas's Assistant tab (AC4): the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries
+description: The Artifact Canvas's Assistant tab: the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries
 module: image_editor
 ---
 
@@ -15,17 +15,17 @@ module: image_editor
 - Off: the tab stays and `ws_assistants_off_note()` stands in place of the box; no line is read. Not drawn in the mini bar mode or the language view.
 
 ## What is drawn in it?
-- `pgAssistantTalk.mount(holder, data, opts)` after `assistant_talk_open`, read the first time the tab opens (and again after the picker), paused while the tab or the editor is shut. opts: `place: 'canvas'`, `placeId` (the saved file's id, a function), `extra` (a function answering the outline), `here: 'canvas'` (lines asked elsewhere fold).
+- `pgAssistantTalk.mount(holder, data, opts)` after `assistant_talk_open`, read the first time the tab opens (and again after the picker), paused only while the editor is shut: behind Layers it goes on reading a running request, so the answer's steps arrive. opts: `place: 'canvas'`, `placeId` (the saved file's id, a function), `extra` (a function answering the outline), `here: 'canvas'` (lines asked elsewhere fold).
 - Above the writing box: a segment "Selection" | "Canvas" and a target line, "3 layers chosen" or the canvas's name ("Untitled canvas" before it has one). Selection is disabled while nothing is chosen; with nothing chosen the scope is Canvas (`M.assistScope()`).
 - The talk's Escape (a reply taken off) stops at the holder; any other Escape is the editor's. Keys typed in the field never reach the editor (`onKey()`'s typing test). `.pgie button` keeps off the holder's buttons, which keep the panel's look.
 
 ## What does a line from it carry?
 - Place `canvas[:<file id>]` (`pg_assistant_panel_place()` takes `canvas`; `ws_talk_place_for()` keeps the file only when the asker may open it). Its place line reads "Artifact Canvas · <file>" (`ws_talk_place_words()`).
-- `canvas`: a JSON outline from `M.assistOutline()` (model section `ASSIST`): name, size, scenes and the open one, scope, chosen, layers bottom first (id, kind, name, box rounded, text cut to 200, fill), at most 200 with `left_out`. Never a picture's bytes. The editor keeps `assistAsked` (scope, layers chosen) for the steps of the answer (AC5).
-- `M.assistAllowed(asked, op)`: with Selection an operation on a layer outside it is refused (reason `outside`); a new layer is allowed. AC5 runs it before each step.
+- `canvas`: a JSON outline from `M.assistOutline()` (model section `ASSIST`): name, size, scenes and the open one, scope, chosen, layers bottom first (id, kind, name, box rounded, text cut to 200, fill), at most 200 with `left_out`. Never a picture's bytes. The editor keeps `assistAsked` (scope, layers chosen) for the answer's steps.
+- `M.assistAllowed(asked, op)`: with Selection an operation on a layer outside it is refused (reason `outside`); a new layer is allowed.
 
-## How does the server take it?
-- Checked, kept on the request and told as a `canvas` block: `workspace/assistant-talk-canvas.md`.
+## How does the server take it, and what comes back?
+- Checked, kept on the request and told as a `canvas` block: `workspace/assistant-talk-canvas.md`. The answer's steps run on the canvas: `image-editor-assistant-steps.md`.
 
 ## Tests?
 - `tests/assistant_canvas_test.php`: the outline's limits, an oversized or misshapen one refused, the block, the place, and under Node the outline built in the browser and an operation outside the selection.

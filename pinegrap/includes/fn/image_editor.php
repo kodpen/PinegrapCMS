@@ -8775,6 +8775,28 @@ function pg_image_editor_strings_assistant()
         'assistUntitled'  => lang('Untitled canvas'),
         'assistFailed'    => lang('An error occurred.'),
         'assistLoading'   => lang('Loading...'),
+        // The rows of an answer's steps on the canvas ({name}: the layer).
+        'assistDidAdd'        => lang(array('string' => 'Added {var:1}', 'vars' => '{name}')),
+        'assistDidRemove'     => lang(array('string' => 'Removed {var:1}', 'vars' => '{name}')),
+        'assistDidText'       => lang(array('string' => 'Changed the text of {var:1}', 'vars' => '{name}')),
+        'assistDidBox'        => lang(array('string' => 'Moved {var:1}', 'vars' => '{name}')),
+        'assistDidStyle'      => lang(array('string' => 'Restyled {var:1}', 'vars' => '{name}')),
+        'assistDidOrder'      => lang(array('string' => 'Changed the order of {var:1}', 'vars' => '{name}')),
+        'assistDidName'       => lang(array('string' => 'Renamed {var:1}', 'vars' => '{name}')),
+        'assistDidLock'       => lang(array('string' => 'Locked {var:1}', 'vars' => '{name}')),
+        'assistDidUnlock'     => lang(array('string' => 'Unlocked {var:1}', 'vars' => '{name}')),
+        'assistDidBackground' => lang('Set the background'),
+        'assistDidScene'      => lang('Added a scene'),
+        'assistGone'          => lang(array('string' => 'Not done: {var:1} is no longer on the canvas.', 'vars' => '{name}')),
+        'assistOutside'       => lang(array('string' => 'Not done: {var:1} is outside the layers chosen.', 'vars' => '{name}')),
+        'assistLocked'        => lang(array('string' => 'Not done: {var:1} is locked.', 'vars' => '{name}')),
+        'assistNotText'       => lang(array('string' => 'Not done: {var:1} holds no text.', 'vars' => '{name}')),
+        'assistNoBoard'       => lang('Not done: this picture has no background or scenes to change.'),
+        'assistRefused'       => lang('Not done: the canvas could not make this change.'),
+        'assistLayer'         => lang('a layer'),
+        'assistAppliedOne'    => lang('1 change applied to the canvas'),
+        'assistApplied'       => lang(array('string' => '{var:1} changes applied to the canvas', 'vars' => '{n}')),
+        'assistUndone'        => lang('The changes were undone.'),
     );
 }
 

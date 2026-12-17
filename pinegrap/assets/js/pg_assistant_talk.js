@@ -53,7 +53,9 @@
  * or "canvas" where no panel screen is behind the talk), placeId (the
  * record of the place's own kind, or a function answering it: the canvas's
  * file), extra (a function answering more fields for the line: the
- * canvas's outline), here (the place whose lines do not fold). mount()
+ * canvas's outline), here (the place whose lines do not fold), under (a
+ * function answering a node for under an answer, or null: the steps the
+ * answer ran on the open canvas). mount()
  * returns {focus, pause, resume}: a paused
  * talk stops reading; resumed, it reads what came meanwhile.
  *
@@ -317,6 +319,15 @@
             // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
                 node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again}));
+            }
+
+            // What the holder's own place puts under an answer (the canvas:
+            // the steps the answer ran on it).
+            if (opts.under && !item.mine && !item.quiet) {
+                var own = opts.under(item);
+                if (own) {
+                    node.appendChild(own);
+                }
             }
 
             return node;

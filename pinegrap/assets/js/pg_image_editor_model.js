@@ -15675,7 +15675,256 @@
         return { ok: false, reason: 'outside' };
     }
 
-    var ASSIST = { ASSIST_LAYERS: ASSIST_LAYERS, ASSIST_TEXT: ASSIST_TEXT, assistScope: assistScope, assistOutline: assistOutline, assistAllowed: assistAllowed };
+    // The operations an answer carries to the open canvas (the server
+    // checks their shape, assistant_talk_canvas.php) and order's words as
+    // reorder()'s.
+    var ASSIST_OPS = ['add', 'remove', 'text', 'box', 'style', 'order', 'name', 'lock', 'background', 'scene'];
+    var ASSIST_ORDER = { front: 'top', back: 'bottom', forward: 'up', backward: 'down' };
+
+    function assistColor(v) {
+        return ((typeof v === 'string') && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) ? v.toLowerCase() : null;
+    }
+
+    function assistNumber(v) {
+        return ((typeof v === 'number') && isFinite(v)) ? v : null;
+    }
+
+    // The layer an operation names: by its id, else by the name the
+    // layers list shows (name(l)); null when the canvas holds neither.
+    function assistFind(doc, ref, name) {
+        var layers = doc.layers || [], i;
+
+        ref = String((ref === undefined) || (ref === null) ? '' : ref);
+
+        for (i = 0; i < layers.length; i++) {
+            if (String(layers[i].id) === ref) {
+                return layers[i];
+            }
+        }
+
+        for (i = 0; i < layers.length; i++) {
+            if (ref && (String(name ? name(layers[i]) : (layers[i].name || '')) === ref)) {
+                return layers[i];
+            }
+        }
+
+        return null;
+    }
+
+    // A text's or a shape's look from an operation's fields; how many
+    // applied (a font on a shape does not).
+    function assistStyle(l, op) {
+        var n = 0, text = (l.type === 'text'), v;
+
+        if (text && Object.prototype.hasOwnProperty.call(TEXT_FONTS, op.font)) {
+            l.font = op.font;
+            n++;
+        }
+
+        if (text && (v = assistNumber(op.size)) !== null) {
+            l.size = Math.round(clamp(v, 4, 2000));
+            n++;
+        }
+
+        if (text && (v = assistNumber(op.weight)) !== null) {
+            l.weight = TEXT_WEIGHTS.reduce(function (a, b) { return (Math.abs(b - v) < Math.abs(a - v)) ? b : a; });
+            n++;
+        }
+
+        if (text && (typeof op.italic === 'boolean')) {
+            l.italic = op.italic;
+            n++;
+        }
+
+        if (text && (['left', 'center', 'right'].indexOf(op.align) >= 0)) {
+            l.align = op.align;
+            n++;
+        }
+
+        if ((v = assistColor(op.color)) !== null) {
+            l.color = v;
+            n++;
+        }
+
+        // A text's fill is its background; a shape's is its colour, filled.
+        if ((v = assistColor(op.fill)) !== null) {
+            if (text) {
+                l.bg = v;
+            } else {
+                l.color = v;
+
+                if (l.fill === 'none') {
+                    l.fill = 'solid';
+                }
+            }
+            n++;
+        }
+
+        if ((v = assistNumber(op.opacity)) !== null) {
+            l.opacity = clamp((v > 1) ? v / 100 : v, 0, 1);
+            n++;
+        }
+
+        return n;
+    }
+
+    // One operation of the assistant run on the document as it stands now
+    // (changes doc): ok, reason when refused (unknown, gone, outside,
+    // locked, nottext, empty, nofit, noboard, full), did (what the row
+    // says) and the layer's name. request: the scope the line went with
+    // (assistAllowed()). make: text(x, y) and shape(kind), the editor's own
+    // new layers, and name(l), the layers list's name.
+    function assistApply(doc, op, request, make) {
+        var res = function (ok, reason, did, name) {
+            return { ok: ok, reason: reason, did: did, name: String(name || '') };
+        };
+        var name, l, size, v;
+
+        make = make || {};
+        name = function (layer) { return make.name ? make.name(layer) : (layer.name || String(layer.type || '')); };
+
+        if (!op || (ASSIST_OPS.indexOf(op.op) < 0)) {
+            return res(false, 'unknown', '', '');
+        }
+
+        doc.layers = doc.layers || [];
+        size = docSize(doc);
+
+        if (op.op === 'add') {
+            if (op.type === 'text') {
+                if ((typeof op.text !== 'string') || !op.text.trim()) {
+                    return res(false, 'empty', 'add', '');
+                }
+
+                l = make.text ? make.text(size.w / 2, size.h / 2) : Object.assign(textDefaults(), { type: 'text', x: size.w / 2, y: size.h / 2, w: 0, h: 0, rot: 0, opacity: 1 });
+                l.text = op.text;
+            } else if (op.type === 'shape') {
+                v = (op.shape === 'ellipse') ? 'ellipse' : 'rect';
+                l = make.shape ? make.shape(v) : { type: v, color: '#000000', fill: 'solid', stroke: 0, opacity: 1 };
+                l.w = Math.round(size.w / 4);
+                l.h = Math.round(size.h / 4);
+                l.x = Math.round((size.w - l.w) / 2);
+                l.y = Math.round((size.h - l.h) / 2);
+                l.rot = 0;
+                ['w', 'h'].forEach(function (k) {
+                    if ((assistNumber(op[k]) !== null) && (op[k] > 0)) {
+                        l[k] = op[k];
+                    }
+                });
+            } else {
+                return res(false, 'unknown', 'add', '');
+            }
+
+            ['x', 'y'].forEach(function (k) {
+                if (assistNumber(op[k]) !== null) {
+                    l[k] = op[k];
+                }
+            });
+            assistStyle(l, op);
+
+            if ((typeof op.name === 'string') && op.name.trim()) {
+                l.name = assistWords(op.name, 80);
+            }
+
+            l.id = newId(doc);
+            doc.layers.push(l);
+
+            return res(true, '', 'add', name(l));
+        }
+
+        if ((op.op === 'background') || (op.op === 'scene')) {
+            if (!doc.artboard) {
+                return res(false, 'noboard', op.op, '');
+            }
+
+            if (op.op === 'background') {
+                if (!(v = assistColor(op.color))) {
+                    return res(false, 'nofit', op.op, '');
+                }
+
+                doc.artboard.background = v;
+
+                return res(true, '', op.op, '');
+            }
+
+            if (sceneCount(doc) >= SCENE_MAX) {
+                return res(false, 'full', op.op, '');
+            }
+
+            sceneAdd(doc, false);
+            (doc.scenes || []).forEach(function (s) {
+                if ((s.id === doc.scene) && (typeof op.name === 'string')) {
+                    s.name = assistWords(op.name, 80);
+                }
+            });
+
+            return res(true, '', op.op, assistWords(op.name, 80));
+        }
+
+        l = assistFind(doc, op.layer, make.name);
+
+        if (!l) {
+            return res(false, 'gone', op.op, op.layer);
+        }
+
+        v = name(l);
+
+        if (!assistAllowed(request || {}, { layer: l.id }).ok) {
+            return res(false, 'outside', op.op, v);
+        }
+
+        if (l.locked && (op.op !== 'lock')) {
+            return res(false, 'locked', op.op, v);
+        }
+
+        if (op.op === 'remove') {
+            doc.layers = groupTidy(doc.layers.filter(function (o) { return o !== l; }));
+        } else if (op.op === 'text') {
+            if ((l.type !== 'text') || (typeof op.text !== 'string') || !op.text.trim()) {
+                return res(false, (l.type !== 'text') ? 'nottext' : 'empty', op.op, v);
+            }
+
+            l.text = op.text;
+
+            if (assistColor(op.color)) {
+                l.color = assistColor(op.color);
+            }
+        } else if (op.op === 'box') {
+            // A text's box follows its letters: only its place and angle.
+            ['x', 'y', 'rot'].concat((l.type === 'text') ? [] : ['w', 'h']).forEach(function (k) {
+                var n = assistNumber(op[k]);
+
+                if ((n !== null) && (((k !== 'w') && (k !== 'h')) || (n > 0))) {
+                    l[k] = n;
+                }
+            });
+        } else if (op.op === 'style') {
+            if (!assistStyle(l, op)) {
+                return res(false, 'nofit', op.op, v);
+            }
+        } else if (op.op === 'order') {
+            if (!ASSIST_ORDER[op.to]) {
+                return res(false, 'unknown', op.op, v);
+            }
+
+            doc.layers = reorder(doc.layers, [l.id], ASSIST_ORDER[op.to]);
+        } else if (op.op === 'name') {
+            if ((typeof op.name !== 'string') || !op.name.trim()) {
+                return res(false, 'nofit', op.op, v);
+            }
+
+            l.name = assistWords(op.name, 80);
+        } else if (op.op === 'lock') {
+            l.locked = !!op.locked;
+
+            return res(true, '', l.locked ? 'lock' : 'unlock', v);
+        }
+
+        return res(true, '', op.op, v);
+    }
+
+    var ASSIST = { ASSIST_LAYERS: ASSIST_LAYERS, ASSIST_TEXT: ASSIST_TEXT, ASSIST_OPS: ASSIST_OPS, assistScope: assistScope, assistOutline: assistOutline,
+        assistAllowed: assistAllowed, assistFind: assistFind, assistApply: assistApply };
 
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,

@@ -250,6 +250,10 @@ function ws_talk_work_label($tool)
         return lang('Drew a picture');
     }
 
+    if ($tool === 'change_canvas') {
+        return lang('Prepared changes for the canvas');
+    }
+
     if (in_array($tool, array('draw_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page'), true)) {
         return lang('Drew on a canvas');
     }
@@ -545,10 +549,12 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
     $tokens = array();
     $work = array();
+    $files = array();
 
     foreach ($answers as $id) {
         $tokens[$id] = ws_tokens($bodies[$id] ?? '');
-        $work[$id] = isset($requests[$id]) ? ws_talk_work_read($requests[$id]) : array();
+        $files[$id] = isset($requests[$id]) ? ws_talk_work_file($requests[$id]) : array('lines' => array());
+        $work[$id] = array_values((array) ($files[$id]['lines'] ?? array()));
     }
 
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
@@ -589,6 +595,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['go_on'] = (int) ($leaves[$id]['go_on'] ?? 0);
         $lines[$index]['links'] = ws_talk_link_buttons($reports, $tokens[$id], $refs, $screens, $base);
         $lines[$index]['pictures'] = (array) ($pictures[$requests[$id] ?? 0] ?? array());
+        // The operations it carries to the open canvas (assistant_talk_canvas.php).
+        $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
     }
 
     return $lines;
