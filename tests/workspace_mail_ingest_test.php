@@ -308,3 +308,24 @@ function test_workspace_mail_html_is_kept_beside_the_text()
 	pg_assert_true(($fill !== false) && ($sweep !== false) && ($fill < $sweep), 'the fill runs before the sweep deletes the .eml it reads');
 	pg_assert_contains("function ws_mail_html_fill(\$limit = 200)", $source, '200 a run');
 }
+
+function test_workspace_mail_ingest_unwinds_a_mail_whose_card_was_not_written()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
+	$body = function ($name) use ($source) {
+		$start = strpos($source, 'function ' . $name . '(');
+
+		return ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	};
+
+	$unwind = $body('ws_mail_ingest_unwind');
+	pg_assert_contains('DELETE FROM ws_mail_items', $unwind, 'the item goes, so its Message-ID does not skip the mail later');
+	pg_assert_contains('DELETE FROM ws_mail_conversations', $unwind, 'and the conversation it had just opened');
+	pg_assert_contains("'not_saved'", $unwind, 'a reader leaves the mail in the box and reads it again');
+
+	$ingest = $body('ws_mail_ingest');
+	pg_assert_contains('$opened_row ? (int) mysqli_insert_id(db::$con) : 0', $ingest, 'a failed conversation INSERT is no conversation');
+	pg_assert_same(2, substr_count($ingest, 'return ws_mail_ingest_unwind($result, $item_id,'), 'an answer and a new conversation without their card are taken back');
+	pg_assert_contains('return ws_mail_ingest_unwind($result, $item_id, 0);', $body('ws_mail_bounce_store'), 'a delivery failure without its line too');
+	pg_assert_contains('$written ? (int) mysqli_insert_id(db::$con) : 0', $body('ws_mail_message_write'), 'a failed message INSERT names no earlier row');
+}
