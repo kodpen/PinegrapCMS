@@ -18,7 +18,7 @@ description: Start file of the agent-canvas-* cluster: an agent designs on a Wor
 ## Which file holds what?
 - Drawing a canvas from SVG and reading one, who may: `agent-canvas-svg.md`.
 - The SVG taken apart into a layer per element: `agent-canvas-layers.md`; texts and pictures as their own layers: `agent-canvas-split-parts.md`.
-- Edits in place (the operations, 409 when stale, the agent's version, Undo): `agent-canvas-edit.md`.
+- Edits in place (the operations, 409 when stale, the agent's version, Undo): `agent-canvas-edit.md`, `agent-canvas-keep-after.md`.
 - Layers written one by one (text, picture, shape, icon, style, order, name, lock, the fonts route): `agent-canvas-layer-writes.md`; groups: `agent-canvas-groups.md`; keys: `agent-canvas-keys.md`; Attach to, Follow, sound: `agent-canvas-attach.md`.
 - The board's size, background and scenes: `agent-canvas-scenes.md`.
 - Templates a person marks and an agent fills: `agent-canvas-templates.md`; a .pptx, Tabler, styles: `agent-canvas-ready-content.md`; stock photos: `agent-canvas-stock-photos.md`.

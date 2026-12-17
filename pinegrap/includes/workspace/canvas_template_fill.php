@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/canvas_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 
 /**
  * The most names one fill gives.
@@ -77,7 +78,11 @@ function ws_canvas_template_fill($doc, $fill, $resolve = null)
                 return $fail('text', $name);
             }
 
+            // New words take a new box, the aligned side kept, as the
+            // edit's text operation does: a centred title stays centred in
+            // the server's picture and the editor.
             $doc['layers'][$at]['text'] = $value;
+            $doc['layers'][$at] = ws_canvas_edit_text_refit($doc['layers'][$at]);
             continue;
         }
 

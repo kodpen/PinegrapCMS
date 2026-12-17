@@ -83,6 +83,23 @@ function test_workspace_canvas_templates_summary()
 	), pg_canvas_template_summary(workspace_canvas_templates_doc()), 'only named layers, with their kinds');
 }
 
+// New words take a new box, the aligned side kept, as the edit's text
+// operation lays them out (ws_canvas_edit_text_refit()).
+function test_workspace_canvas_templates_fill_refits_text()
+{
+	$doc = workspace_canvas_templates_doc();
+	$doc['layers'][1] = array_merge($doc['layers'][1], array('align' => 'center', 'size' => 40, 'x' => 240, 'w' => 600, 'h' => 50));
+	$layer = ws_canvas_template_fill($doc, array('title' => 'A much longer summer sale title'))['doc']['layers'][1];
+	$box = ws_canvas_write_text_box(array_merge(array('lineHeight' => 1.25, 'spacing' => 0, 'bg' => '', 'pad' => 0.3), $layer));
+
+	pg_assert_same(array($box['w'], $box['h']), array($layer['w'], $layer['h']), 'the box fits the words');
+	pg_assert_true(abs(($layer['x'] + $layer['w'] / 2) - 540) < 0.02, 'a centred title stays centred');
+
+	$doc['layers'][1]['align'] = 'right';
+	$layer = ws_canvas_template_fill($doc, array('title' => 'Sale'))['doc']['layers'][1];
+	pg_assert_true(abs(($layer['x'] + $layer['w']) - 840) < 0.02, 'a right-aligned title keeps its right side');
+}
+
 function test_workspace_canvas_templates_fill()
 {
 	$done = ws_canvas_template_fill(workspace_canvas_templates_doc(), array('title' => 'Summer sale', 'photo' => 9), workspace_canvas_templates_resolver());

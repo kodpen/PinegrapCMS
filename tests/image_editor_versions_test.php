@@ -165,3 +165,14 @@ function test_image_editor_versions_model()
 	pg_assert_same(90, $node['doc']['geometry']['rot'], 'the geometry stays');
 	pg_assert_same(array(null, null, null), $node['bad'], 'no picture document, no document');
 }
+
+// A write made against a version lands only on it: a version that came in
+// meanwhile (a person's save while an agent's edit was made) stops it.
+function test_image_editor_versions_next_no_after()
+{
+	pg_assert_same(1, pg_file_versions_next_no(0), 'the first version');
+	pg_assert_same(6, pg_file_versions_next_no(5), 'any write goes over the newest');
+	pg_assert_same(6, pg_file_versions_next_no(5, 5), 'made against the newest');
+	pg_assert_same(0, pg_file_versions_next_no(6, 5), 'a save came in meanwhile');
+	pg_assert_same(0, pg_file_versions_next_no(0, 5), 'the versions are gone');
+}
