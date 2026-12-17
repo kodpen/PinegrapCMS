@@ -537,6 +537,14 @@
         return (gone.indexOf('unmade') >= 0) ? 'call_unmade' : 'call_lost';
     }
 
+    // A call that ends (call_ended) without one connection ever made,
+    // after more than half of LOST_AFTER of trying: the other side gave up
+    // on the same blocked connection a moment earlier, so it reads as one
+    // that could not be made too.
+    function unmadeKey(key, connected, tryingFor) {
+        return ((key === 'call_ended') && !connected && (tryingFor > (LOST_AFTER / 2))) ? 'call_unmade' : key;
+    }
+
     // Was a member's sound held back by the browser until the person
     // touches the page (play()'s rejection)? Then "Tap to hear" shows.
     function soundHeldBack(error) {
@@ -1234,7 +1242,9 @@
 
     // The words a call's ending says on this side (endKey()).
     function ending(mine, outcome) {
-        return endKey(outcome, mine.outgoing, mine.group, mine.ever, (Date.now() - mine.since) >= (hooks.ring || 45) * 1000);
+        var key = endKey(outcome, mine.outgoing, mine.group, mine.ever, (Date.now() - mine.since) >= (hooks.ring || 45) * 1000);
+
+        return unmadeKey(key, !!mine.connectedAt, mine.triedAt ? (Date.now() - mine.triedAt) : 0);
     }
 
     function heard(mine, part) {
@@ -1306,6 +1316,7 @@
         var held = { id: id, pc: pc, queue: [], since: Date.now(), madeAt: 0, lostAt: 0, restartAt: 0, offerer: !!offer, tile: tile(mine, id) };
 
         mine.peers[id] = held;
+        mine.triedAt = mine.triedAt || held.since;
         // A voice call's camera, once on, rides its own line (below).
         mine.stream.getTracks().forEach(function (track) {
             if ((mine.kind === 'video') || (track.kind === 'audio')) {
@@ -2985,12 +2996,15 @@
         });
     }
 
-    // "Tap to hear": the tap lets every member's sound play.
+    // "Tap to hear": the tap lets every member's sound play. It goes at
+    // once: play() may stay pending while a tile waits for a picture (a
+    // voice call's empty camera line), and a new refusal shows it again.
     function soundStart(mine) {
         if (mine.audio && (mine.audio.state === 'suspended')) {
             mine.audio.resume().catch(function () {});
         }
 
+        soundHeld(mine, false);
         Object.keys(mine.peers).forEach(function (id) {
             var held = mine.peers[id];
 
@@ -3298,6 +3312,7 @@
         pairState: pairState,
         pairsOutcome: pairsOutcome,
         soundHeldBack: soundHeldBack,
+        unmadeKey: unmadeKey,
         joinState: joinState,
         restartDue: restartDue,
         placeOutcome: placeOutcome,

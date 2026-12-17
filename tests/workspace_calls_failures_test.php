@@ -115,7 +115,11 @@ console.log(JSON.stringify({
 	hintCalled: C.hintKey({ micLostUntil: 50, calledUntil: 20, now: 10 }),
 	heldBack: C.soundHeldBack({ name: 'NotAllowedError' }),
 	aborted: C.soundHeldBack({ name: 'AbortError' }),
-	nothing: C.soundHeldBack(null)
+	nothing: C.soundHeldBack(null),
+	otherGaveUp: C.unmadeKey('call_ended', false, 28000),
+	hungUpEarly: C.unmadeKey('call_ended', false, 10000),
+	talked: C.unmadeKey('call_ended', true, 60000),
+	declined: C.unmadeKey('call_declined', false, 60000)
 }));
 JS
 	);
@@ -143,6 +147,10 @@ JS
 	pg_assert_true($result['heldBack'] === true, 'a sound the browser holds back shows "Tap to hear"');
 	pg_assert_false($result['aborted'], 'a play cut short by a new picture does not');
 	pg_assert_false($result['nothing'], 'nor no error');
+	pg_assert_same('call_unmade', $result['otherGaveUp'], 'the other side gave up on the same blocked pair a moment earlier: the same sentence here');
+	pg_assert_same('call_ended', $result['hungUpEarly'], 'hung up while still connecting: the call ended');
+	pg_assert_same('call_ended', $result['talked'], 'a call that connected ended as ever');
+	pg_assert_same('call_declined', $result['declined'], 'other endings keep their words');
 }
 
 function test_workspace_calls_failures_texts()
@@ -200,6 +208,7 @@ function test_workspace_calls_failures_browser_wiring()
 	pg_assert_true(strpos($js, 'mine.wake.release()') !== false, 'and let go when the call ends');
 	pg_assert_true(strpos($js, "if (!navigator.wakeLock || !navigator.wakeLock.request) {\n            return;\n        }") !== false, 'where the browser has none, nothing is said');
 	pg_assert_true(strpos($js, "soundPlay(mine, held.tile.video);") !== false && strpos($js, "makeButton('pg-button pg-button-fill ws-call-hear', t('call_tap_to_hear'), 'bi-volume-up')") !== false, 'a held-back sound shows a filled "Tap to hear"');
+	pg_assert_true(strpos($js, "soundHeld(mine, false);\n        Object.keys(mine.peers)") !== false, 'the tap hides "Tap to hear" at once: play() may stay pending on a tile waiting for a picture');
 	pg_assert_true(strpos($js, "askDraw({ title: t('call_unmade_title'), text: t('call_unmade_why'), relay: true });") !== false, 'a call that could not connect says why, with the relay\'s line for who may open the card');
 
 	foreach (array('backend.min.css', 'workspace_guest.css') as $sheet) {
