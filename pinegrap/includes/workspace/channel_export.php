@@ -490,7 +490,7 @@ function ws_channel_export_name($channel)
  * own (raw).
  *
  * @param int[] $ids
- * @return array id => body
+ * @return array id => row: id, sender_kind, body
  */
 function ws_channel_export_bodies($ids)
 {
@@ -498,12 +498,33 @@ function ws_channel_export_bodies($ids)
     $out = array();
 
     foreach (array_chunk($ids, WS_CHANNEL_EXPORT_PAGE) as $chunk) {
-        foreach ((array) db_items("SELECT id, body FROM ws_messages WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
-            $out[(int) $row['id']] = (string) $row['body'];
+        foreach ((array) db_items("SELECT id, sender_kind, body FROM ws_messages WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
+            $out[(int) $row['id']] = $row;
         }
     }
 
     return $out;
+}
+
+/**
+ * Where reading a channel for a range starts: just above its last message
+ * written by the range's end, so a range that ended long ago does not read
+ * every newer message page by page first.
+ *
+ * @param int $channel_id
+ * @param int $to the range's end, 0 for open
+ * @return int the id to read below; 0 for the newest, -1 when nothing was
+ *             written by the range's end
+ */
+function ws_channel_export_start($channel_id, $to)
+{
+    if ((int) $to <= 0) {
+        return 0;
+    }
+
+    $id = (int) db_value("SELECT id FROM ws_messages WHERE channel_id = '" . (int) $channel_id . "' AND created_at <= '" . (int) $to . "' ORDER BY id DESC LIMIT 1");
+
+    return ($id > 0) ? $id + 1 : -1;
 }
 
 /**
@@ -519,7 +540,11 @@ function ws_channel_export_bodies($ids)
 function ws_channel_export_rows($channel_id, $from, $to, $room)
 {
     $rows = array();
-    $before = 0;
+    $before = ws_channel_export_start($channel_id, $to);
+
+    if ($before < 0) {
+        return $rows;
+    }
 
     while (true) {
         $page = ws_messages_page($channel_id, $before, WS_CHANNEL_EXPORT_PAGE);
@@ -569,14 +594,16 @@ function ws_channel_export_rows($channel_id, $from, $to, $room)
  * @param callable $read function ($before, $limit): rows newest first, below
  *                       the id $before (0 for the newest), as
  *                       ws_channel_file_rows() reads them
- * @param int      $from 0 for open
- * @param int      $to   0 for open
+ * @param int      $from  0 for open
+ * @param int      $to    0 for open
+ * @param int      $start the id the first read starts below
+ *                        (ws_channel_export_start()), 0 for the newest
  * @return array[]
  */
-function ws_channel_export_file_rows($read, $from, $to)
+function ws_channel_export_file_rows($read, $from, $to, $start = 0)
 {
     $rows = array();
-    $before = 0;
+    $before = max(0, (int) $start);
 
     while (true) {
         $page = (array) call_user_func($read, $before, WS_CHANNEL_EXPORT_PAGE);
@@ -608,6 +635,30 @@ function ws_channel_export_file_rows($read, $from, $to)
 }
 
 /**
+ * The text of a message the export writes, as the screen draws it: an MCP
+ * agent's answer is kept in the name of the person who asked, with a first
+ * line telling who answered through which tool, and drawn under the agent
+ * (ws_mcp_agent_answer_view(): the payload's sender is then an
+ * application); the text after that line is the answer. Pure.
+ *
+ * @param array $row     ws_messages row: sender_kind, body
+ * @param array $payload its payload: sender_kind
+ * @return string
+ */
+function ws_channel_export_row_body($row, $payload)
+{
+    $body = (string) ($row['body'] ?? '');
+
+    if (((string) ($row['sender_kind'] ?? '') !== 'user') || ((string) ($payload['sender_kind'] ?? '') !== 'app')) {
+        return $body;
+    }
+
+    $cut = strpos($body, "\n");
+
+    return ($cut === false) ? $body : substr($body, $cut + 1);
+}
+
+/**
  * Rows as the reader sees them, each payload with its stored text.
  *
  * @param array   $viewer
@@ -619,14 +670,14 @@ function ws_channel_export_payloads($viewer, $rows)
     $out = array();
 
     foreach (array_chunk((array) $rows, WS_CHANNEL_EXPORT_PAGE) as $chunk) {
-        $bodies = array();
+        $by_id = array();
 
         foreach ($chunk as $row) {
-            $bodies[(int) $row['id']] = (string) $row['body'];
+            $by_id[(int) $row['id']] = $row;
         }
 
         foreach (ws_message_payloads($viewer, $chunk) as $payload) {
-            $payload['body'] = $bodies[(int) $payload['id']] ?? '';
+            $payload['body'] = isset($by_id[(int) $payload['id']]) ? ws_channel_export_row_body($by_id[(int) $payload['id']], $payload) : '';
             $out[] = $payload;
         }
     }
@@ -806,12 +857,13 @@ function ws_channel_export_collect($viewer, $channel, $range)
     $bodies = ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions));
 
     foreach ($decisions as $index => $decision) {
-        $decisions[$index]['body'] = $bodies[(int) $decision['id']] ?? '';
+        $decisions[$index]['body'] = isset($bodies[(int) $decision['id']]) ? ws_channel_export_row_body($bodies[(int) $decision['id']], $decision) : '';
     }
 
-    $files = ws_channel_export_keep(ws_channel_export_payloads($viewer, ws_channel_export_file_rows(function ($before, $limit) use ($channel) {
+    $start = ws_channel_export_start((int) $channel['id'], $range['to']);
+    $files = ($start < 0) ? array() : ws_channel_export_keep(ws_channel_export_payloads($viewer, ws_channel_export_file_rows(function ($before, $limit) use ($channel) {
         return ws_channel_file_rows((int) $channel['id'], $before, $limit);
-    }, $range['from'], $range['to'])), $range['from'], $range['to']);
+    }, $range['from'], $range['to'], $start)), $range['from'], $range['to']);
 
     // Every tag of the export resolved once, for this reader.
     $texts = array();

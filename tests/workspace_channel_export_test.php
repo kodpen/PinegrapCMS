@@ -254,3 +254,37 @@ function test_workspace_channel_export_file_rows_read_past_one_page()
 	$rows = ws_channel_export_file_rows($read, $start + 10 * 3600, $start + 20 * 3600);
 	pg_assert_same(range(20, 10), array_column($rows, 'id'), 'an old range keeps its files');
 }
+
+// A range that ended long ago starts reading at its end: the newer files are
+// not read page by page first.
+function test_workspace_channel_export_file_rows_start_at_the_range_end()
+{
+	$start = mktime(0, 0, 0, 1, 1, 2026);
+	$asked = array();
+	$read = function ($before, $limit) use ($start, &$asked) {
+		$asked[] = $before;
+		$rows = array();
+
+		for ($id = (($before > 0) ? $before - 1 : 700); ($id >= 1) && (count($rows) < $limit); $id--) {
+			$rows[] = array('id' => $id, 'created_at' => $start + $id * 3600);
+		}
+
+		return $rows;
+	};
+
+	$rows = ws_channel_export_file_rows($read, $start + 10 * 3600, $start + 20 * 3600, 21);
+	pg_assert_same(range(20, 10), array_column($rows, 'id'), 'the range kept');
+	pg_assert_same(array(21), $asked, 'one read, from the end of the range');
+}
+
+// An MCP agent's answer is kept with a first line telling who answered
+// through which tool; the screen draws the text after it under the agent's
+// name, and so does the export.
+function test_workspace_channel_export_agent_answer_body()
+{
+	$row = array('sender_kind' => 'user', 'body' => "Answered by `search` for Ayşe\nThe stock is 12.");
+
+	pg_assert_same('The stock is 12.', ws_channel_export_row_body($row, array('sender_kind' => 'app')), 'the answer drawn under the agent');
+	pg_assert_same($row['body'], ws_channel_export_row_body($row, array('sender_kind' => 'user')), 'a person\'s message as stored');
+	pg_assert_same('Hi', ws_channel_export_row_body(array('sender_kind' => 'app', 'body' => 'Hi'), array('sender_kind' => 'app')), 'an application\'s own message as stored');
+}

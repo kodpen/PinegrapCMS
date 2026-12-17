@@ -390,6 +390,9 @@ function test_workspace_notes_io_file_name_windows_accepts()
 	pg_assert_same('nul (3)', ws_note_export_name('nul', 3, $taken), 'in any case');
 	pg_assert_same('COM1 (4)', ws_note_export_name('COM1', 4, $taken), 'a numbered port too');
 	pg_assert_same('Console', ws_note_export_name('Console', 5, $taken), 'a longer word is a plain name');
+	pg_assert_same('aux.backup (7)', ws_note_export_name('aux.backup', 7, $taken), 'a device name before a dot is the device too');
+	pg_assert_same('LPT1.old.v2 (8)', ws_note_export_name('LPT1.old.v2', 8, $taken), 'before the first dot of several');
+	pg_assert_same('con-list', ws_note_export_name('con-list', 9, $taken), 'a device name inside a longer word is a plain name');
 
 	$cut = ws_note_export_name(str_repeat('a', 79) . '. b', 6, $taken);
 
