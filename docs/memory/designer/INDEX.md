@@ -220,6 +220,7 @@
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
 - data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
+- data-view-widget-panel.md: The Data widget's panel (DT6): the tables it offers (only those the person manages, closed ones shown closed), its controls, how each write is held to the table's open columns
 - data-view-widget.md: The Data system widget (kind data_view, DT5): where it is registered, its layout's bound part, who it reads for, the staff line, the page cache, the canvas view and its sample
 - describe-start.md: The "Describe it" start of the New design window (SB2): its row and disabled state, the brief's fields, their checks and the browser twin, where the brief is kept, what "Plan my site" does
 - design-asset-path-placeholders.md: {path} and {software_directory} in a design: filled in a linked CSS/JS row before the page's address check and on the canvas; what is saved keeps them
