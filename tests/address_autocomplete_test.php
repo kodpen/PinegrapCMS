@@ -140,6 +140,66 @@ function test_address_autocomplete_boxes_tr()
 	pg_assert_same('Ankara', $tr_city_only['city'], 'no district: the city');
 }
 
+// Turkey: a district that is the province (İl) is no İlçe. Mapbox names the
+// province as the place of some addresses; Photon's city tag is free text
+// ("ISTANBUL" beside the state "İstanbul"). The city box keeps what was typed.
+function test_address_autocomplete_boxes_tr_province_as_district()
+{
+	$boxes = pg_addr_boxes(array('street' => 'Moda Caddesi 12', 'district' => 'İstanbul', 'city' => 'İstanbul', 'state' => 'İstanbul', 'country' => 'TR'));
+	pg_assert_same('', $boxes['city'], 'the İl is not written as the İlçe');
+	pg_assert_same('İstanbul', $boxes['state']);
+
+	$boxes = pg_addr_boxes(array('street' => 'Moda Caddesi 12', 'district' => 'ISTANBUL', 'state' => 'İstanbul', 'country' => 'TR'));
+	pg_assert_same('', $boxes['city'], 'case and dotted I ignored');
+
+	$mapbox = pg_addr_mapbox_address(array('context' => array(
+		'address' => array('address_number' => '100', 'street_name' => 'Bağdat Caddesi'),
+		'place'   => array('name' => 'İstanbul'),
+		'region'  => array('name' => 'İstanbul', 'region_code' => '34'),
+		'country' => array('country_code' => 'TR'),
+	)));
+	pg_assert_same('', pg_addr_boxes($mapbox)['city'], 'Mapbox place that is the region');
+
+	$photon = pg_addr_photon_address(array('type' => 'house', 'street' => 'Moda Caddesi', 'housenumber' => '12', 'county' => 'Kadıköy', 'city' => 'ISTANBUL', 'state' => 'İstanbul', 'countrycode' => 'TR'));
+	pg_assert_same('Kadıköy', $photon['district']);
+	pg_assert_same('Moda Caddesi 12, Kadıköy, İstanbul, TR', pg_addr_label($photon), 'the province named once');
+
+	$photon = pg_addr_photon_address(array('type' => 'house', 'street' => 'Moda Caddesi', 'housenumber' => '12', 'city' => 'istanbul', 'state' => 'İstanbul', 'countrycode' => 'TR'));
+	pg_assert_same('', $photon['district'], 'a city that is the province is no district');
+	pg_assert_same('', pg_addr_boxes($photon)['city']);
+}
+
+// A field of the wrong type in one suggestion drops that suggestion only:
+// the endpoint turns every warning into an error, and a cast of an array
+// ended the whole answer as "no suggestions".
+function test_address_autocomplete_wrong_field_types()
+{
+	$google = pg_addr_google_places_items(array('suggestions' => array(
+		array('placePrediction' => array('placeId' => array('x'), 'text' => array('text' => 'A'))),
+		array('placePrediction' => array('placeId' => 'ChIJ7cv00DwsDogRAMDACa2m4K8', 'text' => 'Moda')),
+		array('placePrediction' => array('placeId' => 'ChIJ7cv00DwsDogRAMDACa2m4K8', 'text' => array('text' => array('Moda')))),
+		array('placePrediction' => array('placeId' => 'ChIJ7cv00DwsDogRAMDACa2m4K9', 'text' => array('text' => 'Moda Caddesi'))),
+	)));
+	pg_assert_same(1, count($google));
+	pg_assert_same('Moda Caddesi', $google[0]['label']);
+
+	$address = pg_addr_google_places_address(array('addressComponents' => array(
+		array('longText' => array('x'), 'shortText' => 'x', 'types' => array('route')),
+		array('longText' => 'Ankara', 'shortText' => array('x'), 'types' => array('administrative_area_level_1')),
+		array('longText' => 'Türkiye', 'shortText' => 'TR', 'types' => array('country')),
+	)));
+	pg_assert_same('', $address['street']);
+	pg_assert_same('Ankara', $address['state']);
+	pg_assert_same('', $address['state_code']);
+
+	$mapbox = pg_addr_mapbox_items(array('features' => array(
+		array('properties' => array('feature_type' => 'street', 'name' => array('x'), 'context' => array('country' => array('country_code' => 'DE')))),
+		array('properties' => array('full_address' => array('x'), 'context' => array('street' => array('name' => 'Hauptstraße'), 'country' => array('country_code' => 'DE')))),
+	)));
+	pg_assert_same(1, count($mapbox));
+	pg_assert_same('Hauptstraße, DE', $mapbox[0]['label']);
+}
+
 // A Turkish pick keeps its neighbourhood (mahalle): each provider's field.
 function test_address_autocomplete_neighbourhood_by_provider()
 {
@@ -436,7 +496,8 @@ function addr_test_fill_run($controls, $boxes, $prefix = '')
 	$script = 'var document = { readyState: "complete", documentElement: { lang: "" }, querySelectorAll: function () { return []; } };' . "\n"
 		. 'function control(name, c) {' . "\n"
 		. '    var el = { name: name, tagName: "INPUT", value: "", events: [], dispatchEvent: function (e) { this.events.push(e.type); } };' . "\n"
-		. '    if (c !== null && typeof c === "object") { el.tagName = "SELECT"; el.value = c.value;' . "\n"
+		. '    if (c !== null && typeof c === "object" && "maxLength" in c) { el.value = c.value; el.maxLength = c.maxLength; }' . "\n"
+		. '    else if (c !== null && typeof c === "object") { el.tagName = "SELECT"; el.value = c.value;' . "\n"
 		. '        el.options = Object.keys(c.options).map(function (v) { return { value: v, text: c.options[v] }; }); } else { el.value = c; }' . "\n"
 		. '    return el;' . "\n"
 		. '}' . "\n"
@@ -463,6 +524,31 @@ function addr_test_fill_run($controls, $boxes, $prefix = '')
 	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
 
 	return json_decode(implode("\n", $out), true);
+}
+
+// A box's maxlength holds only what the visitor types; a value the script
+// sets past it was posted whole and cut to the column's 50 characters on
+// save, out of the visitor's sight. The fill cuts it as the box does, so
+// what is seen is what is kept.
+function test_address_autocomplete_fill_keeps_the_box_maxlength()
+{
+	$street = 'Profesör Doktor Ahmet Taner Kışlalı Caddesi Uzun Sokak 12';
+	$boxes = array('address_1' => $street, 'address_2' => '', 'city' => 'Çankaya', 'state' => '', 'state_code' => '', 'zip_code' => '06810', 'country' => 'TR');
+	$controls = array(
+		'address_1' => array('value' => '', 'maxLength' => 50),
+		'city'      => array('value' => '', 'maxLength' => -1),
+		'zip_code'  => '',
+	);
+
+	$result = addr_test_fill_run($controls, $boxes);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(mb_substr($street, 0, 50, 'UTF-8'), $result['values']['address_1']);
+	pg_assert_same('Çankaya', $result['values']['city'], 'no maxlength (-1): whole');
+	pg_assert_same('06810', $result['values']['zip_code']);
 }
 
 // The panel's verified address form picks its state from a list of state

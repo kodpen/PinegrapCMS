@@ -84,8 +84,8 @@ function pg_addr_google_places_items($data)
             continue;
         }
 
-        $id = isset($prediction['placeId']) ? (string) $prediction['placeId'] : '';
-        $label = isset($prediction['text']['text']) ? trim((string) $prediction['text']['text']) : '';
+        $id = isset($prediction['placeId']) ? pg_addr_string($prediction['placeId']) : '';
+        $label = isset($prediction['text']['text']) ? pg_addr_string($prediction['text']['text']) : '';
 
         if (!pg_addr_google_places_id_valid($id) || ($label === '')) {
             continue;
@@ -162,8 +162,8 @@ function pg_addr_google_places_address($data)
             foreach ($component['types'] as $type) {
                 if (is_string($type) && !isset($parts[$type])) {
                     $parts[$type] = array(
-                        'long'  => isset($component['longText']) ? trim((string) $component['longText']) : '',
-                        'short' => isset($component['shortText']) ? trim((string) $component['shortText']) : '',
+                        'long'  => isset($component['longText']) ? pg_addr_string($component['longText']) : '',
+                        'short' => isset($component['shortText']) ? pg_addr_string($component['shortText']) : '',
                     );
                 }
             }

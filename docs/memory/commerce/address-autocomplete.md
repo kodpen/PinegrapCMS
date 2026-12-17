@@ -7,7 +7,7 @@ module: address_autocomplete
 ## What is built, and where?
 - `includes/fn/address_autocomplete.php`: the layer (`pg_addr_*`); drivers in `includes/geo/autocomplete/<key>.php` with `pg_addr_<key>_suggest($text, $country, $lang, $app, $session)` and, when a suggestion has no address yet, `pg_addr_<key>_fill($id, $lang, $app, $session)` (Google only).
 - Every driver answers one shape, `pg_addr_empty()`: street, street_2, city, neighbourhood, district, state, state_code, postcode, country (ISO). Turkey: `district` is the İlçe (Google `administrative_area_level_2`, Mapbox `place`, Photon `county`); `neighbourhood` (mahalle): `address-autocomplete-mahalle.md`.
-- `pg_addr_boxes()` turns it into form boxes (`address_1`, `address_2`, `city`, `state`, `state_code`, `zip_code`, `country`) by `address-labels-by-country.md`: a Turkish address writes the İlçe into the city box; with no district, a city that is the İl leaves it as typed. House number before the street only in `pg_addr_street_line()`'s list (US, GB, FR…).
+- `pg_addr_boxes()` turns it into form boxes (`address_1`, `address_2`, `city`, `state`, `state_code`, `zip_code`, `country`) by `address-labels-by-country.md`: a Turkish address writes the İlçe into the city box; a district or city that is the İl (folded) leaves it as typed. House number before the street only in `pg_addr_street_line()`'s list (US, GB, FR…).
 - Layer, endpoint, card: PR #5087; form hook: SF1b.
 
 ## How does the browser ask?

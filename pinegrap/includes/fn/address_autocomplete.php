@@ -233,6 +233,18 @@ function pg_addr_empty()
 }
 
 /**
+ * A provider's field as a trimmed string: '' when it is missing or not a
+ * scalar, so one malformed field drops a value, not the whole answer.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_addr_string($value)
+{
+    return is_scalar($value) ? trim((string) $value) : '';
+}
+
+/**
  * The first non-empty value.
  *
  * @param array $values
@@ -374,11 +386,19 @@ function pg_addr_boxes($address)
     $country = strtoupper((string) $address['country']);
     $city = (string) $address['city'];
 
-    // Turkey: with no district, a city that is the province (Google's
-    // locality "İstanbul") is no İlçe; the box keeps what was typed.
+    // Turkey: a district or city that is the province (Google's locality
+    // "İstanbul", a Mapbox place that is the region) is no İlçe: no
+    // province has a district of its own name. The box keeps what was typed.
     if ($country === 'TR') {
-        $city = ((string) $address['district'] !== '') ? (string) $address['district']
-            : ((pg_addr_fold($city) === pg_addr_fold($address['state'])) ? '' : $city);
+        $state = pg_addr_fold($address['state']);
+        $district = (string) $address['district'];
+
+        if (($state !== '') && (pg_addr_fold($district) === $state)) {
+            $district = '';
+        }
+
+        $city = ($district !== '') ? $district : ((pg_addr_fold($city) === $state) ? '' : $city);
+        $address['district'] = $district;
     }
 
     $address_1 = (string) $address['street'];
@@ -717,6 +737,9 @@ function pg_addr_throttled()
  * state of an address picked before is not kept; a box the answer leaves
  * empty keeps what
  * was typed, and the second address line is filled only while it is empty.
+ * A value longer than its box's maxlength is cut as the box would cut it:
+ * set by a script it would be posted whole and cut by the column on save,
+ * unseen.
  * The list is an ARIA combobox: arrow keys, Enter, Escape.
  *
  * @return string
@@ -744,7 +767,7 @@ fetch(C.url,{method:"POST",body:b,credentials:"same-origin",headers:{"X-Requeste
 .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.ok)done(j);}).catch(function(){});}
 function norm(s){return String(s||"").replace(/[İIı]/g,"i").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();}
 function fire(el,type){el.dispatchEvent(new Event(type,{bubbles:true}));}
-function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;el.value=v;fire(el,"input");fire(el,"change");}
+function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;v=String(v);if(el.maxLength>0&&v.length>el.maxLength)v=v.slice(0,el.maxLength).replace(/\s+$/,"");el.value=v;fire(el,"input");fire(el,"change");}
 function pick(sel,code,name){var i,k,o,c=norm(code),m=norm(name);
 for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
 function fill(f,p,b){var e=f.elements,c=e[p+"country"];
