@@ -2524,6 +2524,42 @@ function pg_chat_site_rate_limited()
     return false;
 }
 
+// New site chats a signed-out visitor may start from one address (its
+// waf_ip_subject(), the /64 for IPv6) in PG_CHAT_SITE_NEW_WINDOW seconds.
+define('PG_CHAT_SITE_NEW_LIMIT', 10);
+define('PG_CHAT_SITE_NEW_WINDOW', 3600);
+
+// Whether this visitor's address has started more new chats than the limit
+// allows; counts this one. Fails open like every firewall counter, works with
+// the firewall off, and skips an address that is not counted (a trusted
+// proxy, a private address) so one shared hop never holds every visitor.
+function pg_chat_site_new_throttled()
+{
+    if (!function_exists('waf_rate_exceeded') || !function_exists('waf_client_ip') || !function_exists('waf_ip_subject')) {
+        return false;
+    }
+
+    $ip = (string) waf_client_ip();
+
+    if (($ip === '') || (function_exists('waf_ip_is_counted') && !waf_ip_is_counted($ip))) {
+        return false;
+    }
+
+    if (!waf_rate_exceeded(waf_ip_subject($ip), 'chat_site_new', PG_CHAT_SITE_NEW_LIMIT, PG_CHAT_SITE_NEW_WINDOW)) {
+        return false;
+    }
+
+    if (function_exists('waf_log_event') && isset(db::$con) && db::$con) {
+        waf_log_event('rate', 'rate-chat-site-new', 'rate', 5, 'chat', PG_CHAT_SITE_NEW_LIMIT . '/' . (int) round(PG_CHAT_SITE_NEW_WINDOW / 60) . 'min');
+    }
+
+    if (function_exists('waf_text_log')) {
+        waf_text_log('DENY', $ip, array('status' => 429, 'rule' => 'rate-chat-site-new'));
+    }
+
+    return true;
+}
+
 // Visitor sent a message. The conversation row is created on the FIRST
 // message (same empty-conversation rule as the backend). When the operator
 // is offline, ONCE PER CONVERSATION only: system message + bell
@@ -2576,6 +2612,13 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
 
         if (!$operator) {
             return array('status' => 'error', 'message' => lang('Chat is not available right now.'));
+        }
+
+        // Each new chat rings the operator (bell, and a mail while nobody is
+        // online); a visitor who drops the cookie gets a fresh session and
+        // past the session's own limit, so new chats are counted per address.
+        if (!$identity['member'] && pg_chat_site_new_throttled()) {
+            return array('status' => 'error', 'message' => lang('Too many chats were started from your connection. Please try again later.'));
         }
 
         $ip_address = function_exists('waf_client_ip') ? waf_client_ip() : (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '');
