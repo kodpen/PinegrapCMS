@@ -10,12 +10,12 @@ module: data_site
 - Refusals beside DT7's: 404 `not_found` (no row, another table's, one outside the scope: alike), 409 `changed_meanwhile` with `revision`, 409 `limit`, 422 `captcha`, 422 `invalid` with `column`.
 
 ## Which columns are written?
-- `pg_data_rows_write_columns()`: the rules' `write` ids the table still has, of a kind in `pg_data_site_open_kinds(true)`, and not in `fixed`. A cell of any other column, the table's or not, is refused naming it (`pg_data_rows_cells_given()`).
+- `pg_data_rows_write_columns()`: the rules' `write` ids the table still has, of a kind in `pg_data_site_open_kinds(true)`, and not in `fixed`. Any other column's cell, the table's or not, is refused naming it (`pg_data_rows_cells_given()`).
 - `fixed` is set by the server on an add only (`pg_data_rows_fixed_cells()`): a constant; `now` today's date (`H:i` on a column with a time); `elapsed` the seconds since the token was issued.
-- Every value then passes the store's own cell, key, link and person checks and its 5,000 rows (`ws_wtable_row_create_cells_check()`, `ws_wtable_row_update_cells_check()`), then the rules' `checks` (`pg_data_rows_checks_refusal()`: min/max on numbers and money, max_length in characters, pattern as UTF-8, one_of compared as text, a list cell item by item: `pg_data_rows_one_of()`).
+- Every value passes the store's cell, key, link and person checks and its 5,000 rows (`ws_wtable_row_create_cells_check()`, `ws_wtable_row_update_cells_check()`), then the rules' `checks` (`pg_data_rows_checks_refusal()`: min/max on numbers and money, max_length in characters, pattern as UTF-8, one_of compared as text, a list cell item by item: `pg_data_rows_one_of()`).
 
 ## Which limits hold for an add?
-- `pg_data_rows_limits_refusal()`: the rules' `rows` (never above 5,000); for a signed-in member `rows_per_member` and `adds_per_day` (rows made in the last 24 h, the bin's too: deleting frees no add). 0 or missing is no limit. A visitor not signed in has `created_by` 0 and is limited by address and the table.
+- `pg_data_rows_limits_refusal()`: the rules' `rows` (never above 5,000); for a signed-in member `rows_per_member` and `adds_per_day` (rows made in 24 h, the bin's too: deleting frees none). 0 or missing is no limit. A visitor not signed in has `created_by` 0 and is limited by address and the table.
 - `captcha` on: the active provider checks the token sent as `captcha`; without one, `captcha.key` and `captcha.answer` answer the built-in question (`pg_form_captcha_check()`). Not staff; fails closed; add only.
 
 ## How is an elapsed token taken once?
