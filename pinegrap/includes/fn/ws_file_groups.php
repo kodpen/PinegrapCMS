@@ -641,6 +641,87 @@ function ws_file_group_rows($message)
 }
 
 /**
+ * The files an agent is told to read: a recorder's voice message left out,
+ * as the brief gives it as its transcript (ws_voice_brief_lines(),
+ * ws_voice_request_heard_line()), never as a file to read. Pure.
+ *
+ * @param array[] $files ws_file_group_files()
+ * @return array[]
+ */
+function ws_file_group_readable($files)
+{
+    return array_values(array_filter((array) $files, function ($file) {
+        return !function_exists('ws_voice_is_recording') || !ws_voice_is_recording((string) $file['name']);
+    }));
+}
+
+/**
+ * The two marks of a request's files in its ai_state: read (the agent's key
+ * fetched one of them while it held the request) and warned (its first
+ * answer was refused for it). Pure.
+ *
+ * @param string|null $ai_state ws_ai_requests.ai_state
+ * @return array read, warned
+ */
+function ws_agent_files_marks($ai_state)
+{
+    $state = json_decode((string) $ai_state, true);
+    $state = is_array($state) ? $state : array();
+
+    return array('read' => !empty($state['files_read']), 'warned' => !empty($state['files_warned']));
+}
+
+/**
+ * The ai_state with one mark set (files_read or files_warned); the rest of
+ * the state is kept. Pure.
+ *
+ * @param string|null $ai_state
+ * @param string      $mark read | warned
+ * @return string
+ */
+function ws_agent_files_state($ai_state, $mark)
+{
+    $state = json_decode((string) $ai_state, true);
+    $state = is_array($state) ? $state : array();
+    $state[($mark === 'warned') ? 'files_warned' : 'files_read'] = true;
+
+    return json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * Why an agent's answer is refused because it never read the request's
+ * files, '' when it passes. Only the first answer is refused: once warned,
+ * an agent that cannot read a file says so in its answer. A request without
+ * a file to read, or one whose file was fetched, passes. The same for an
+ * answer with text and for no_answer. Pure.
+ *
+ * @param array[]     $files    ws_file_group_readable() of the request's files
+ * @param string|null $ai_state ws_ai_requests.ai_state
+ * @return string
+ */
+function ws_agent_files_refusal($files, $ai_state)
+{
+    $files = (array) $files;
+    $marks = ws_agent_files_marks($ai_state);
+
+    if (empty($files) || $marks['read'] || $marks['warned']) {
+        return '';
+    }
+
+    $named = array();
+
+    foreach ($files as $file) {
+        $id = (int) $file['message_id'];
+        $named[] = str_replace(array("\r", "\n"), ' ', (string) $file['name']) . ' (' . (string) $file['kind'] . ', message ' . $id . '; GET /workspace/messages/' . $id . '/file/content)';
+    }
+
+    return lang(array(
+        'string' => 'You answered without reading the request\'s files. Read them before you answer: the request may be about what is in them, and the words alone do not say. Not read: {var:1}. Then answer again; when you cannot read a file, say so in your answer and name the file. This is said once.',
+        'vars'   => implode('; ', $named),
+    ));
+}
+
+/**
  * The lines of a brief that list the files the request's message carries,
  * each with its message and the call that reads it; none without a file.
  * They open with the order to read the files before the answer, as the
@@ -656,11 +737,7 @@ function ws_file_group_rows($message)
  */
 function ws_file_group_brief_lines($files, $routes = true)
 {
-    // A voice message is given as its transcript (ws_voice_brief_lines(),
-    // ws_voice_request_heard_line()), never as a file to read.
-    $files = array_values(array_filter((array) $files, function ($file) {
-        return !function_exists('ws_voice_is_recording') || !ws_voice_is_recording((string) $file['name']);
-    }));
+    $files = ws_file_group_readable($files);
 
     if (empty($files)) {
         return array();

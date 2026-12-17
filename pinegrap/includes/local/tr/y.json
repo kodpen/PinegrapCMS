@@ -223,6 +223,7 @@
     "You already have {var:1} messages waiting to be posted.": "Gönderilmeyi bekleyen {var:1} mesajınız zaten var.",
     "You already have {var:1} requests waiting. Please wait for those to be answered.": "Bekleyen {var:1} isteğiniz var. Lütfen önce onların yanıtlanmasını bekleyin.",
     "You and the people you choose see this plan. Only you can change it.": "Bu planı siz ve seçtiğiniz kişiler görür. Yalnızca siz değiştirebilirsiniz.",
+    "You answered without reading the request's files. Read them before you answer: the request may be about what is in them, and the words alone do not say. Not read: {var:1}. Then answer again; when you cannot read a file, say so in your answer and name the file. This is said once.": "İsteğin dosyalarını okumadan yanıt verdiniz. Yanıtlamadan önce onları okuyun: istek içlerindekiyle ilgili olabilir ve sözler tek başına bunu söylemez. Okunmayanlar: {var:1}. Sonra yeniden yanıtlayın; bir dosyayı okuyamadığınızda bunu yanıtınızda söyleyin ve dosyayı adlandırın. Bu bir kez söylenir.",
     "You approved the page {var:1} of {var:2} on {var:3}.": "{var:2} tasarımının {var:1} sayfasını {var:3} tarihinde onayladınız.",
     "You approved this on {var:1}.": "Bunu {var:1} tarihinde onayladınız.",
     "You approved this page on {date}": "Bu sayfayı {date} tarihinde onayladınız",

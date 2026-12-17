@@ -184,3 +184,68 @@ function test_ws_file_group_held_line_says_files_arrive()
 	pg_assert_true($sent['held']);
 	pg_assert_same('bi-pencil', ws_edit_hold_state($state, $row, 1000, array('file_id' => 0, 'edited_at' => 0, 'created_at' => 990))['icon'], 'words alone: being edited');
 }
+
+// An agent's first answer is refused while the request's files are unread;
+// it passes once one is read, or on the second try.
+function test_ws_agent_files_refusal()
+{
+	$files = array(array('message_id' => 50, 'file_id' => 95, 'name' => 'plan.pdf', 'kind' => 'pdf'));
+
+	pg_assert_same('', ws_agent_files_refusal(array(), null), 'no file: passes');
+
+	$refused = ws_agent_files_refusal($files, null);
+	pg_assert_contains('Read them before you answer', $refused, 'unread, first time: refused');
+	pg_assert_contains('plan.pdf (pdf, message 50; GET /workspace/messages/50/file/content)', $refused, 'it names the file and the route');
+	pg_assert_contains('when you cannot read a file, say so in your answer', $refused);
+	pg_assert_same($refused, ws_agent_files_refusal($files, '{"progress":"reading","progress_at":5}'), 'other state does not count as read');
+
+	$read = ws_agent_files_state('{"progress":"reading","progress_at":5}', 'read');
+	pg_assert_same('', ws_agent_files_refusal($files, $read), 'after a fetch: passes');
+	pg_assert_same('reading', json_decode($read, true)['progress'], 'the rest of the state is kept');
+
+	$warned = ws_agent_files_state(null, 'warned');
+	pg_assert_same('', ws_agent_files_refusal($files, $warned), 'the second answer passes, unread');
+	pg_assert_same(array('read' => false, 'warned' => true), ws_agent_files_marks($warned));
+
+	// A file of the answered message, given with the request's own: named too.
+	$both = ws_agent_files_refusal(array_merge($files, array(array('message_id' => 44, 'file_id' => 80, 'name' => 'old.xlsx', 'kind' => 'file'))), '');
+	pg_assert_contains('message 44; GET /workspace/messages/44/file/content', $both, 'every file named');
+
+	// A voice message is no file to read.
+	if (!function_exists('ws_voice_is_recording')) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
+	}
+
+	pg_assert_same('', ws_agent_files_refusal(ws_file_group_readable(array(array('message_id' => 60, 'file_id' => 97, 'name' => 'voice-20261216-101500.weba', 'kind' => 'audio'))), null), 'a voice request passes');
+}
+
+// The answer route refuses with 409 files_unread for text and no_answer
+// alike, writes the warned mark once and not on a dry run; both file routes
+// mark the read; the route's description names the code.
+function test_ws_agent_files_unread_wiring()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
+	$answer = substr($source, strpos($source, 'function ws_api_agent_request_answer('));
+	$answer = substr($answer, 0, strpos($answer, "\nfunction ", 10));
+
+	$refusal = strpos($answer, 'ws_agent_files_refusal(ws_agent_request_readable_files($row)');
+	pg_assert_true($refusal !== false, 'the answer route asks');
+	pg_assert_true($refusal < strpos($answer, "if (empty(\$params['no_answer']))"), 'before the text and no_answer branches part');
+	pg_assert_true($refusal > strpos($answer, "ws_api_agent_task_answer("), 'a task run and a flow job are left alone');
+	pg_assert_contains("api_fail(409, 'files_unread', \$unread)", $answer);
+	pg_assert_contains("if (!api_dry_run_requested()) {\n            ws_agent_files_mark_write((int) \$row['id'], 'warned');", $answer, 'marked once, never by a dry run');
+	pg_assert_contains("edited (claim again) or files_unread (read files)", $source, "the route and its MCP tool name it");
+	pg_assert_contains("409 files_unread means: read the files it names, then answer again.", $source, "its details say what to do");
+
+	$fail = substr($source, strpos($source, 'function ws_api_agent_request_fail('));
+	$fail = substr($fail, 0, strpos($fail, "\nfunction ", 10));
+	pg_assert_true(strpos($fail, 'files_unread') === false, 'fail is untouched');
+
+	$resources = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
+	foreach (array('ws_api_files_get', 'ws_api_files_content') as $route) {
+		$body = substr($resources, strpos($resources, 'function ' . $route . '('));
+		$body = substr($body, 0, strpos($body, "\nfunction ", 10));
+		pg_assert_contains('ws_agent_files_read_mark(', $body, $route . ' marks the read');
+	}
+}

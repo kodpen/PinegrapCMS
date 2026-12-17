@@ -26,6 +26,7 @@ module: ws_file_groups
 - Why: an agent asked "let us work this plan out" with a PDF said no written plan existed; the old "The request carries a file:" read as a remark (#15838, PR #15849).
 - `$routes` false (Pinegrap AI, which has no tool that opens a file) gives names, no routes, and "You cannot open a file here: say so…". Claude gets the routes.
 - A recorder's voice message is left out: the brief gives its transcript (`workspace-voice-heard-line.md`, also the instructions' step 2 sentence).
+- An answer that never fetched them is refused once: `agent-files-unread-refusal.md`.
 - `GET /workspace/channels/{id}/context` gives `files` on each message and on `thread.message` (as `message.files`, `[]` for none): a file shared before the request is seen.
 
 ## Where are the tests?

@@ -2777,6 +2777,11 @@ function ws_api_files_get($params)
     $message = $found['message'];
     $path = $found['path'];
 
+    // An agent read its request's file (api_agent_requests.php).
+    if (function_exists('ws_agent_files_read_mark')) {
+        ws_agent_files_read_mark($message);
+    }
+
     $type = ws_file_type($message['file_name']);
 
     if (!empty($params['size'])) {
@@ -2814,6 +2819,11 @@ function ws_api_files_content($params)
 
     if (!is_string($bytes)) {
         api_fail_not_found(lang('File'));
+    }
+
+    // An agent read its request's file (api_agent_requests.php).
+    if (function_exists('ws_agent_files_read_mark')) {
+        ws_agent_files_read_mark($found['message']);
     }
 
     api_ok(array(
