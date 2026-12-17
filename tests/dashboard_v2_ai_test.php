@@ -620,7 +620,7 @@ function test_dashboard_v2_ai_talk_asks_into_the_talk()
 	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js');
 
 	pg_assert_contains('{action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}', $card, 'Send writes into the talk with the place dashboard');
-	pg_assert_contains('openTalk(input, true);', $card, 'then opens the column on it, read again');
+	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'then opens the column on it, read again');
 	pg_assert_same(0, preg_match('/pgAskTalk|ws_sync|setTimeout|setInterval/', $card), 'the card draws no talk of its own and polls nothing');
 
 	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
@@ -656,5 +656,5 @@ function test_dashboard_v2_ai_talk_opens_the_asked_talk()
 	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'after Send');
 	pg_assert_contains('openTalk(open, false, part.assistant);', $card, 'and Open the talk');
 	pg_assert_contains('open: function (from, fresh, key) {', $panel, 'the column takes it');
-	pg_assert_contains('if (key && (key !== chosen)) {', $panel, 'another talk than the drawn one is read afresh');
+	pg_assert_contains('if (key && (key !== drawn)) {', $panel, 'another talk than the drawn one is read afresh');
 }
