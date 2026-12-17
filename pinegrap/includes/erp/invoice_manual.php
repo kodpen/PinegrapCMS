@@ -442,24 +442,26 @@ function erp_invoice_due_before_issue($issue_date, $due_date)
 }
 
 /**
- * The due date a rewritten draft keeps when its date was changed.
+ * The due date a rewritten draft keeps when its date or account was changed.
  *
  * The form shows the stored due date back, so a due date worked out from
- * the payment term would stay on the old date. When the stored due date is
- * the one the term gives the stored date and the box still holds it, it
- * moves with the new date; a due date someone typed stays.
+ * the payment term would stay on the old date, or on the old account's
+ * term. When the stored due date is the one the stored account's term gives
+ * the stored date and the box still holds it, it follows the posted date and
+ * account; a due date someone typed stays.
  *
  * @param string $issue_date         The date posted now
  * @param string $due_date           The due date posted now
  * @param string $stored_issue_date  The draft's stored date
  * @param string $stored_due_date    The draft's stored due date
- * @param string $stored_term_due    The term's due date for the stored date
- * @param string $term_due           The term's due date for the posted date
+ * @param string $stored_term_due    The stored account's term for the stored date
+ * @param string $term_due           The posted account's term for the posted date
  * @return string
  */
 function erp_invoice_due_date_redated($issue_date, $due_date, $stored_issue_date, $stored_due_date, $stored_term_due, $term_due)
 {
-    if (((string) $issue_date !== (string) $stored_issue_date)
+    // A new date or a new account both show as a new term due date.
+    if ((((string) $issue_date !== (string) $stored_issue_date) || ((string) $term_due !== (string) $stored_term_due))
         && ((string) $due_date === (string) $stored_due_date)
         && ((string) $stored_due_date === (string) $stored_term_due)) {
         return (string) $term_due;
