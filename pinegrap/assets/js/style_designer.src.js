@@ -16001,7 +16001,8 @@ const StyleDesigner = (function () {
         // Reply, share and like answer one comment; the thread's controls, small
         // forms and sections have no place in one; a button sends only the
         // form it is in.
-        var rowOnly = ['comment_reply', 'comment_share', 'comment_open_replies', 'comment_like'].indexOf(b.action) !== -1 || b.section === 'comment_reply_place';
+        var rowOnly = ['comment_reply', 'comment_share', 'comment_open_replies', 'comment_like', 'comment_edit_own', 'comment_delete_own'].indexOf(b.action) !== -1 ||
+            b.section === 'comment_reply_place';
         var threadOnly = ['comment_reply_cancel', 'comment_watch', 'comment_unwatch', 'comment_close', 'comment_reopen',
             'comment_watch_form', 'comment_allow_new_form'].indexOf(b.action) !== -1 ||
             b.section === 'comment_watchers' || b.section === 'comment_pagination';
@@ -16023,7 +16024,8 @@ const StyleDesigner = (function () {
         if (b.action === 'comment_submit' && !isButton) {
             return _sdT('Off — only a button sends the comment');
         }
-        if (['comment_reply', 'comment_reply_cancel', 'comment_share', 'comment_open_replies', 'comment_like'].indexOf(b.action) !== -1 && !isButton && !isLink) {
+        if (['comment_reply', 'comment_reply_cancel', 'comment_share', 'comment_open_replies', 'comment_like', 'comment_edit_own',
+            'comment_delete_own'].indexOf(b.action) !== -1 && !isButton && !isLink) {
             return _sdT('Off — only a link or a button');
         }
         // Likes follow the widget's Likes switch (pg_comment_likes_switch());
@@ -16032,6 +16034,12 @@ const StyleDesigner = (function () {
             b.text === '__comment_like_count') {
             if (cfg.shows === 'questions') return _sdT('Off — questions take no likes');
             if (!(cfg.likes === true || cfg.likes === '1' || cfg.likes === 1)) return _sdT('Off — Likes is off in the widget');
+        }
+        // The writer's own Edit and Delete follow the widget's switch
+        // (pg_comment_own_switch()); questions keep their words.
+        if (b.action === 'comment_edit_own' || b.action === 'comment_delete_own' || b.eo_visible_if === 'comment_is_mine') {
+            if (cfg.shows === 'questions') return _sdT('Off — questions keep their words');
+            if (!(cfg.own_edit === true || cfg.own_edit === '1' || cfg.own_edit === 1)) return _sdT('Off — Writers edit their comments is off in the widget');
         }
         // Closed replies and the reply box under the comment follow the
         // widget's Display options (pg_comments_widget_options()).
@@ -16139,7 +16147,8 @@ const StyleDesigner = (function () {
         if (mode === 'recent') {
             return {
                 actions: ['comment_form', 'comment_submit', 'comment_reply', 'comment_reply_cancel', 'comment_watch_form', 'comment_watch',
-                    'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen', 'comment_open_replies', 'comment_like'],
+                    'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen', 'comment_open_replies', 'comment_like',
+                    'comment_edit_own', 'comment_delete_own'],
                 values: ['comment_message', 'comment_name', 'comment_name_type', 'comment_file', 'comment_watcher'],
                 sections: ['comment_captcha', 'comment_rating_input', 'comment_publish', 'comment_watchers', 'comment_pagination', 'comment_reply_place'],
                 tokens: ['__comments_title', '__comments_label', '__comments_label_plural', '__comments_intro', '__comments_closed_message',
@@ -16153,7 +16162,7 @@ const StyleDesigner = (function () {
                     'name_is_chosen', 'name_is_fixed', 'rating_on', 'files_on', 'watching_on', 'is_replying', 'is_watching', 'not_watching',
                     'can_manage_watchers', 'is_email', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_file',
                     'comment_has_image', 'comment_is_verified', 'comment_has_seller_reply', 'is_item_thread', 'is_review_thread',
-                    'comment_has_closed_replies', 'comment_has_likes', 'comment_liked_by_me']
+                    'comment_has_closed_replies', 'comment_has_likes', 'comment_liked_by_me', 'comment_is_edited', 'comment_is_mine']
             };
         }
         return {
@@ -16662,6 +16671,9 @@ const StyleDesigner = (function () {
         var likes = (cfg.likes === true || cfg.likes === '1' || cfg.likes === 1) && cfg.shows !== 'questions';
         // The time as the widget's Time option says it.
         var ago = (cfg.time === 'ago');
+        // The writer's own Edit and Delete, while the widget's switch is on:
+        // the pending sample is the member's own, edited.
+        var own = (cfg.own_edit === true || cfg.own_edit === '1' || cfg.own_edit === 1) && cfg.shows !== 'questions' && !staff;
         var day = _sdDateSample(false);
         var flags = function (over) {
             var f = {
@@ -16670,7 +16682,7 @@ const StyleDesigner = (function () {
                 comment_has_quote: false, comment_has_replies: false, comment_has_rating: false,
                 comment_has_file: false, comment_has_image: false, comment_has_badge: false, comment_has_seller_reply: false,
                 comment_is_verified: verified, comment_can_edit: staff, comment_has_closed_replies: false,
-                comment_has_likes: false, comment_liked_by_me: false
+                comment_has_likes: false, comment_liked_by_me: false, comment_is_edited: false, comment_is_mine: false
             };
             Object.keys(over).forEach(function (k) { f[k] = over[k]; });
             return f;
@@ -16695,7 +16707,7 @@ const StyleDesigner = (function () {
             },
             {
                 key: 'pending',
-                flags: flags({ comment_is_pending: true, comment_is_own_pending: !staff }),
+                flags: flags({ comment_is_pending: true, comment_is_own_pending: !staff, comment_is_edited: own, comment_is_mine: own }),
                 values: {
                     __comment_time: ago ? _sdT('{var:1} min', ['5']) : day,
                     __comment_name: _sdT('Emily Turner'),
@@ -16742,7 +16754,8 @@ const StyleDesigner = (function () {
                 comment_has_quote: false, comment_has_replies: false, comment_has_rating: false,
                 comment_has_file: false, comment_has_image: false, comment_has_badge: false, comment_has_seller_reply: false,
                 comment_is_verified: false, comment_can_edit: staff, comment_on_record: false, comment_on_page: false,
-                comment_has_closed_replies: false, comment_has_likes: false, comment_liked_by_me: false
+                comment_has_closed_replies: false, comment_has_likes: false, comment_liked_by_me: false,
+                comment_is_edited: false, comment_is_mine: false
             };
             Object.keys(over).forEach(function (k) { f[k] = over[k]; });
             if (waiting) f.comment_is_pending = true;
@@ -43280,7 +43293,17 @@ const StyleDesigner = (function () {
                         ((cfg.likes === true || cfg.likes === '1' || cfg.likes === 1) ? ' checked' : '') + '>' +
                     '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                 '</label>' +
-                hint(_sdT('Signed-in members like comments; a visitor is asked to sign in. Every comments widget on a page must have it on.'))))
+                hint(_sdT('Signed-in members like comments; a visitor is asked to sign in. Every comments widget on a page must have it on.')))) +
+            // The writer's own Edit and Delete (pg_comment_own_switch());
+            // questions keep their words.
+            (shows === 'questions' ? '' :
+            row(_sdT('Writers edit their comments'),
+                '<label class="sd-prop-switch">' +
+                    '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="own_edit" data-sw-cfg-kind="bool"' +
+                        ((cfg.own_edit === true || cfg.own_edit === '1' || cfg.own_edit === 1) ? ' checked' : '') + '>' +
+                    '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                '</label>' +
+                hint(_sdT('A signed-in member edits and deletes their own comment while the thread takes comments. Not reviews or questions.'))))
         );
     }
 
@@ -56129,7 +56152,9 @@ const StyleDesigner = (function () {
             ['comment_has_replies',      _sdT('Row: has replies')],
             ['comment_has_closed_replies', _sdT('Row: some replies wait behind "View more replies"')],
             ['comment_has_likes',        _sdT('Row: members liked it')],
-            ['comment_liked_by_me',      _sdT('Row: the member signed in liked it')]
+            ['comment_liked_by_me',      _sdT('Row: the member signed in liked it')],
+            ['comment_is_edited',        _sdT('Row: its writer edited it ("Edited")')],
+            ['comment_is_mine',          _sdT('Row: the visitor wrote it and may edit or delete it')]
         ],
         // A list of recent comments: the flags of pg_comments_recent_flags()
         // and the row flags it fills; every other one of the thread is off
@@ -56247,6 +56272,8 @@ const StyleDesigner = (function () {
                 aOpts.push(['comment_share',        _sdT('Share the comment (loop_area)')]);
                 aOpts.push(['comment_open_replies', _sdT('View the closed replies (loop_area)')]);
                 aOpts.push(['comment_like',         _sdT('Like the comment (loop_area)')]);
+                aOpts.push(['comment_edit_own',     _sdT('Edit one\'s own comment (loop_area)')]);
+                aOpts.push(['comment_delete_own',   _sdT('Delete one\'s own comment (loop_area)')]);
             }
             // A list of recent comments shares a comment; it has no form.
             if (region === 'comments_recent') {

@@ -168,3 +168,80 @@ function test_comment_own_the_delete_takes_the_likes_the_file_and_the_counters()
 	pg_assert_contains('pg_comment_refresh_record_info(', $module, "the record's counters");
 	pg_assert_contains('AND (created_user_id = ?)', $module, 'only the writer\'s own row is written');
 }
+
+function comment_own_test_row_tree()
+{
+	$link = function ($text, $action) {
+		return array('type' => 'content', 'props' => array('contentType' => 'link', 'text' => $text, 'href' => '#', 'cssClass' => '', '_bindings' => array('action' => $action)), 'children' => array());
+	};
+	$button = function ($text, $action) {
+		return array('type' => 'semantic', 'props' => array('tag' => 'button', 'text' => $text, '_bindings' => array('action' => $action)), 'children' => array());
+	};
+
+	return array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array(
+			$link('Edit', 'comment_edit_own'),
+			$button('Delete', 'comment_delete_own'),
+			array('type' => 'semantic', 'props' => array('tag' => 'span', 'text' => 'Edit span', '_bindings' => array('action' => 'comment_edit_own')), 'children' => array()),
+		)),
+	));
+}
+
+function test_comment_own_the_widget_wires_edit_and_delete_inside_a_comment()
+{
+	$tree = comment_own_test_row_tree();
+	pg_comments_apply_row_bindings($tree, array('own_on' => true));
+	$wrap = $tree['children'][0]['children'][0];
+	pg_assert_same(array('eo_visible_if' => 'pg_comment_own_ok'), $wrap['props']['_bindings'], 'drawn only on a comment the visitor may change');
+	$html = _render_tree_node($tree, 0, 0);
+	pg_assert_contains('<a href="^^pg_comment_own_edit_url^^" rel="nofollow" data-pg-comment-edit="^^__comment_id^^" data-pg-comment-own-url="^^pg_comment_own_edit_url^^">Edit</a>', $html, 'the edit link');
+	pg_assert_contains('<button type="button" data-pg-comment-delete="^^__comment_id^^" data-pg-comment-own-url="^^pg_comment_own_delete_url^^">Delete</button>', $html, 'the delete button');
+	pg_assert_false(strpos($html, 'Edit span'), 'neither a link nor a button');
+
+	$off = comment_own_test_row_tree();
+	pg_comments_apply_row_bindings($off, array('own_on' => false));
+	$off_html = _render_tree_node($off, 0, 0);
+	pg_assert_false(strpos($off_html, '>Edit<') || strpos($off_html, '>Delete<'), 'nothing while the switch is off');
+
+	$thread = comment_own_test_row_tree();
+	pg_comments_apply_control_bindings($thread, array('own_on' => true));
+	$thread_html = _render_tree_node($thread, 0, 0);
+	pg_assert_false(strpos($thread_html, '>Edit<') || strpos($thread_html, '>Delete<'), 'outside a comment they answer none');
+}
+
+function test_comment_own_the_form_in_place_of_the_words()
+{
+	$data = array(
+		'action_url' => '/software/comment_own.php',
+		'hidden_html' => '<input type="hidden" name="token" value="t">',
+		'comment_id' => '12',
+		'message' => "Mine </textarea><script>x</script> & ^^__comment_id^^",
+		'message_html' => '<p>Mine</p>',
+		'cancel_url' => '/blog?a="1"#c-12',
+		'comment_url' => '/blog?comment=12#c-12',
+		'held' => false,
+	);
+	$edit = pg_comments_own_form_html('edit', $data);
+	pg_assert_contains('<form method="post" action="/software/comment_own.php" class="pg-comment-own-form" data-pg-comment-own-form="12" data-pg-comment-url="/blog?comment=12#c-12">', $edit, 'the form names the comment');
+	pg_assert_contains('<input type="hidden" name="token" value="t"><input type="hidden" name="comment_id" value="12"><input type="hidden" name="action" value="edit">', $edit, 'token, id, action');
+	pg_assert_contains('>Mine &lt;/textarea&gt;&lt;script&gt;x&lt;/script&gt; &amp; ^^__comment_id^^</textarea>', $edit, 'the words escaped');
+	pg_assert_contains('href="/blog?a=&quot;1&quot;#c-12"', $edit, 'Cancel goes back to the comment');
+	pg_assert_false(strpos($edit, 'approval'), 'no approval line on a page that publishes at once');
+	pg_assert_contains('waits for approval again', pg_comments_own_form_html('edit', array('held' => true) + $data), 'told before saving');
+
+	$delete = pg_comments_own_form_html('delete', $data);
+	pg_assert_contains('<input type="hidden" name="action" value="delete">', $delete, 'the delete');
+	pg_assert_contains('<div class="mb-2"><p>Mine</p></div><p class="mb-2">Delete this comment?</p>', $delete, 'the words, then the one question');
+	pg_assert_false(strpos($delete, 'textarea'), 'no box');
+}
+
+function test_comment_own_the_widget_asks_the_rule_for_each_row()
+{
+	$source = comment_own_test_source('includes/fn/widgets_comments.php');
+
+	pg_assert_contains("\$own_ok = (\$own_user > 0) && (pg_comment_own_refusal(array(", $source, 'the one rule, per row');
+	pg_assert_contains("'own' => \$own_ok", $source, 'its answer is the comment_is_mine flag');
+	pg_assert_contains("'edited' => pg_comment_own_edited(\$entry['row'])", $source, 'the Edited mark');
+	pg_assert_contains("\$read_options['edited'] = true;", $source, 'who changed it last is read');
+	pg_assert_contains("&& !\$as['sample']", $source, 'never the sample account of a Preview');
+}

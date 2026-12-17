@@ -2095,7 +2095,7 @@ var software = {
         // post that is refused or fails is sent the plain way, whose answer
         // says why. A comment that holds the moved comment form is not drawn
         // again, so a reply being written stays.
-        var redraw_comment = function(id, url) {
+        var redraw_comment = function(id, url, focus) {
             var row = document.getElementById('c-' + id);
 
             if (!url || !row || !window.DOMParser || row.querySelector('form[data-pg-comment-form]')) {
@@ -2133,9 +2133,9 @@ var software = {
 
                 now.parentNode.replaceChild(node, now);
 
-                var control = node.querySelector('[data-pg-comment-like]');
+                var control = node.querySelector(focus || '[data-pg-comment-like]');
 
-                if (focused && control) {
+                if ((focus || focused) && control) {
                     control.focus();
                 }
             })['catch'](function() {});
@@ -2197,6 +2197,86 @@ var software = {
             if (!like_comment(form)) {
                 HTMLFormElement.prototype.submit.call(form[0]);
             }
+        });
+
+        // The writer's own Edit and Delete (comment_own.php). Edit and Delete
+        // lead to the thread with the comment's edit form, or its "Delete
+        // this comment?", in place of its words: the script draws that
+        // comment from there in place. The form is posted in place too: an
+        // edit draws the comment again from its own address, a delete takes
+        // it off the page; Cancel draws it as it was. A post that is refused
+        // or fails is sent the plain way, whose answer says why.
+        software_$(document).on('click', '[data-pg-comment-edit], [data-pg-comment-delete]', function(event) {
+            var control = software_$(this);
+            var edit = control.is('[data-pg-comment-edit]');
+            var id = String(parseInt(control.attr(edit ? 'data-pg-comment-edit' : 'data-pg-comment-delete'), 10) || 0);
+            var url = control.attr('data-pg-comment-own-url') || '';
+
+            if ((id === '0') || !url || !window.fetch || !window.DOMParser) {
+                return;
+            }
+
+            event.preventDefault();
+            redraw_comment(id, url, edit ? 'form[data-pg-comment-own-form] textarea' : 'form[data-pg-comment-own-form] button[type="submit"]');
+        });
+
+        software_$(document).on('click', 'form[data-pg-comment-own-form] a[data-pg-comment-own-cancel]', function(event) {
+            var form = software_$(this).closest('form');
+            var url = form.attr('data-pg-comment-url') || '';
+
+            if (!url || !window.fetch || !window.DOMParser) {
+                return;
+            }
+
+            event.preventDefault();
+            redraw_comment(String(parseInt(form.attr('data-pg-comment-own-form'), 10) || 0), url, '[data-pg-comment-edit], [data-pg-comment-delete]');
+        });
+
+        software_$(document).on('submit', 'form[data-pg-comment-own-form]', function(event) {
+            var form = software_$(this);
+            var id = String(parseInt(form.attr('data-pg-comment-own-form'), 10) || 0);
+
+            if ((id === '0') || !window.fetch || !window.FormData) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (form.attr('aria-busy') === 'true') {
+                return;
+            }
+
+            form.attr('aria-busy', 'true').find(submits).prop('disabled', true);
+
+            window.fetch(form.attr('action') || '', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                body: new FormData(form[0])
+            }).then(function(response) {
+                return response.json().then(function(data) {
+                    if (!response.ok || !data || data.error) {
+                        throw new Error('refused');
+                    }
+
+                    return data;
+                });
+            }).then(function(data) {
+                var row = document.getElementById('c-' + id);
+
+                if (data.deleted === true) {
+                    if (row) {
+                        row.parentNode.removeChild(row);
+                    }
+
+                    return;
+                }
+
+                redraw_comment(id, form.attr('data-pg-comment-url') || '', '[data-pg-comment-edit]');
+            })['catch'](function() {
+                form.removeAttr('aria-busy');
+                HTMLFormElement.prototype.submit.call(form[0]);
+            });
         });
 
         // The small forms, found by the ids and the class the server writes

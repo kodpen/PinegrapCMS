@@ -2401,6 +2401,9 @@ function _pg_comments_first_int($rows)
  *
  * - 'likes': true adds comments.like_count after those (0 AS like_count
  *   before 11.0.330, pg_comment_likes_ready()). The block never asks.
+ * - 'edited': true adds comments.last_modified_user_id and
+ *   comments.last_modified_timestamp after those, for the "Edited" mark
+ *   (pg_comment_own_edited()). The block never asks.
  *
  * A failed query ends on the db helpers' error page.
  *
@@ -2493,6 +2496,12 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
             comments.like_count"
             : ",
             0 AS like_count";
+    }
+
+    if (!empty($options['edited'])) {
+        $parent .= ",
+            comments.last_modified_user_id,
+            comments.last_modified_timestamp";
     }
 
     $rows = call_user_func($fetch,
