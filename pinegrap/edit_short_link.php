@@ -107,7 +107,22 @@ if (!$_POST) {
     $short_link_qr = $short_link_is_pattern ? '' : pg_qr_svg($short_link_qr_url, 160, $short_link_qr_options);
     $output_short_link_qr_card = '';
 
-    if ($short_link_qr !== '') {
+    if (!$short_link_is_pattern && ($short_link_qr === '')) {
+        // A long name with letters outside ASCII can percent-encode past what
+        // a QR code holds: the card stays and says so, with the address to
+        // copy instead of an image.
+        $output_short_link_qr_card =
+            '
+                                <div class="card mb-7">
+                                <div class="card-header bg-reset border-0 pg-title-section">
+                                    <span>' . h(lang('QR Code')) . '</span>
+                                </div>
+                                <div class="card-body">
+                                    <p class="small fg-secondary mb-3">' . h(lang('This address is too long for a QR code. Use a shorter name to get one.')) . '</p>
+                                    <p class="small mb-0 text-break">' . h($short_link_qr_text) . '</p>
+                                </div>
+                                </div>';
+    } elseif ($short_link_qr !== '') {
         $short_link_qr_file = pg_ascii_file_name((string) $short_link['name']);
 
         $output_short_link_qr_card =
