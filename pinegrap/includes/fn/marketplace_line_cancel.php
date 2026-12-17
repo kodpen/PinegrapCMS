@@ -125,6 +125,18 @@ function mp_line_cancel_compare($held, $live, $cancelled)
             if (isset($line['discount_total'])) {
                 $lines[$index]['discount_total'] = (int) $line['discount_total'] - $share;
             }
+
+            // Units warned about earlier (the order was shipped or invoiced
+            // then) that now leave the order are no longer on it.
+            if (isset($line['warned'])) {
+                $warned = (int) $line['warned'] - $drop;
+
+                if ($warned > 0) {
+                    $lines[$index]['warned'] = $warned;
+                } else {
+                    unset($lines[$index]['warned'], $lines[$index]['warned_as']);
+                }
+            }
         }
 
         $left += $quantity - $drop;

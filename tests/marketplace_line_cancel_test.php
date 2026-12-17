@@ -352,3 +352,25 @@ function test_mp_line_cancel_a_drop_finds_its_own_row_when_two_lines_share_a_pro
 	$mixed = array(_mp_line_cancel_line('B', 2), _mp_line_cancel_line('A', 1, 900), _mp_line_cancel_line('A', 3));
 	pg_assert_same(0, mp_line_cancel_rank($mixed, 2));
 }
+
+// A line warned about while the order was invoiced drops once the invoice is
+// cancelled. Its warning goes with the units that drop: before, the line kept
+// 'warned' and the order screen said the units were both still on the order
+// and taken off it.
+function test_mp_line_cancel_a_warned_line_that_drops_later_loses_its_warning()
+{
+	$held = array(_mp_line_cancel_line('A', 1), _mp_line_cancel_line('B', 2));
+	$live = array(_mp_line_cancel_line('A', 1), _mp_line_cancel_line('B', 1));
+	$cancelled = array(_mp_line_cancel_line('B', 1));
+
+	$first = mp_line_cancel_compare($held, $live, $cancelled);
+	$warned = mp_line_cancel_warn_lines($held, $first['drops'], 'invoiced')['lines'];
+
+	$later = mp_line_cancel_compare($warned, $live, $cancelled);
+
+	pg_assert_same(1, $later['lines'][1]['quantity']);
+	pg_assert_same(1, $later['lines'][1]['dropped']);
+	pg_assert_same(array(), mp_line_cancel_warned($later['lines']), 'no warning is left');
+	pg_assert_false(isset($later['lines'][1]['warned_as']));
+	pg_assert_same(array('dropped'), array_column(mp_line_cancel_notes($later['lines'], 'TRY'), 'kind'));
+}
