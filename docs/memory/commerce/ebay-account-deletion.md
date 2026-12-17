@@ -14,7 +14,8 @@ module: ebay
 - GET `challenge_code` (1 to 512 characters): 200 JSON `challengeResponse`, the hex SHA-256 of code, token and address in that order (`pg_ebay_challenge_response()`); no code is 400.
 - Other than GET and POST: 405. Body over 16 KB: 413.
 - POST: `X-EBAY-SIGNATURE` is base64 JSON with `alg`, `kid`, `signature`, `digest` (`pg_ebay_signature_header()`). The key comes from `GET /commerce/notification/v1/public_key/{kid}` with an application token (client credentials, scope `api_scope`), production first then sandbox, cached an hour in the service row `ebay_notification_keys` (10 keys, a day at most).
-- A bad header, a key eBay says it does not know (404) or a signature that fails: 412, as eBay's guide asks, and a WAF offence (`waf_register_offence()`, blocks in block mode). eBay could not be asked for the key: 500, so eBay sends the notice again. A valid notice: 204, whatever it is about.
+- A bad header, a key eBay says it does not know or a signature that fails: 412, as eBay's guide asks, and a WAF offence (`waf_register_offence()`, blocks in block mode). eBay could not be asked for the key: 500, so eBay sends the notice again. A valid notice: 204, whatever it is about.
+- "Does not know" (`pg_ebay_key_unknown()`): an environment with an application answered 404 and none failed (no token, no answer, another status). Before the eBay bug hunt a 404 from one environment while the other's token failed was 412 and an offence against eBay's own servers (`ebay-hunt.md`).
 - `pg_ebay_signature_valid()` checks the raw body first, then the body re-encoded without escaped slashes; SHA1 by default, SHA256 when the key says so.
 
 ## What is recorded?
