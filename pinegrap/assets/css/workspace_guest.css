@@ -1435,6 +1435,19 @@ div.pg-guest-poll-option {
   display: none;
 }
 
+/* "Calling {name}…" wraps rather than losing its verb. */
+.ws-call-name.is-calling {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The quiet line under the call's head: a person away, a call missed
+   while busy. */
+.ws-call-hint {
+  margin: 0;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+}
+
 /* Another member's shared screen: the stage, as on the staff's screen. */
 .ws-call-body {
   position: relative;

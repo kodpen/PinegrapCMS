@@ -26553,6 +26553,16 @@ a.ws-tr-file-face:focus-visible {
 .ws-call-notice[hidden] {
   display: none;
 }
+/* "Calling {name}…" wraps rather than losing its verb. */
+.ws-call-name.is-calling {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The quiet line under the call's head: a person away, a call missed
+   while busy. */
+.ws-call-hint {
+  margin: 0;
+}
 .ws-call-tile-name > .bi,
 .ws-call-share-name > .bi {
   margin-inline-end: var(--ws-space-1);

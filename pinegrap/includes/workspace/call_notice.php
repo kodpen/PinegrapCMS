@@ -110,15 +110,30 @@ function ws_call_notice_send($call, $channel, $line_id)
     $written = 0;
 
     foreach ($group ? ws_call_notice_group_to($call, $notify) : ws_call_notice_to($call, array_keys($notify), time()) as $user_id) {
-        $written += (ws_notify($user_id, 'call', array(
-            'channel_id' => (int) $channel['id'],
-            'message_id' => (int) $line_id,
-            'actor_id'   => (int) $call['started_by'],
-            'chat_wait'  => $group,
-        )) > 0) ? 1 : 0;
+        $written += ws_call_notice_send_to($user_id, $call, $line_id, $group) ? 1 : 0;
     }
 
     return $written;
+}
+
+/**
+ * Writes one person the `call` line of a call; also the missed call's line
+ * of a busy person (ws_call_start_busy()).
+ *
+ * @param int   $user_id
+ * @param array $call      the ws_calls row
+ * @param int   $line_id   the call's started line
+ * @param bool  $chat_wait a group's line waits the chat's minute
+ * @return bool written
+ */
+function ws_call_notice_send_to($user_id, $call, $line_id, $chat_wait)
+{
+    return ws_notify((int) $user_id, 'call', array(
+        'channel_id' => (int) $call['channel_id'],
+        'message_id' => (int) $line_id,
+        'actor_id'   => (int) $call['started_by'],
+        'chat_wait'  => (bool) $chat_wait,
+    )) > 0;
 }
 
 /**

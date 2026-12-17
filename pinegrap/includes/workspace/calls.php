@@ -897,6 +897,11 @@ function ws_call_start($party, $channel, $kind)
         return ws_call_join($party, $channel, (int) $live['id']);
     }
 
+    // A conversation of two rings its other person; one live in a call of
+    // another channel is busy (ws_call_start_busy()).
+    $rung = ws_channel_is_guest($channel) ? 0 : ws_call_rung_person(ws_call_channel_member_ids($channel['id']), (int) $party['id']);
+    $busy = $rung ? ws_call_busy_place(ws_call_places_of($rung), (int) $channel['id']) : null;
+
     db_q("INSERT INTO ws_calls (channel_id, started_by, kind, state, started_at, ended_at) VALUES (?, ?, ?, 'live', ?, 0)",
         array((int) $channel['id'], (int) $party['id'], (string) $kind, $now));
     $call_id = (int) mysqli_insert_id(db::$con);
@@ -911,10 +916,112 @@ function ws_call_start($party, $channel, $kind)
     ws_calls_stamp_set();
     $line_id = ws_call_line_post_started(array('channel_id' => (int) $channel['id'], 'kind' => (string) $kind, 'started_by' => (int) $party['id']));
 
+    if ($busy) {
+        return ws_call_start_busy(ws_call($call_id), $line_id, $rung, $busy);
+    }
+
     // The person it rings is told on every device (call_notice.php).
     ws_call_notice_send(ws_call($call_id), $channel, $line_id);
 
-    return array('ok' => true, 'error' => '', 'call_id' => $call_id, 'member_id' => $member_id);
+    // The caller's window says when the person was not at the Workspace
+    // lately: only their devices were reached.
+    return array('ok' => true, 'error' => '', 'call_id' => $call_id, 'member_id' => $member_id, 'away' => $rung && !ws_seen_recently($rung));
+}
+
+/**
+ * The person a call rings is live in another call: the call ends at once
+ * (its missed line written), the person gets the missed call's notice, and
+ * their call window a called mark (a signal only the server writes, never in
+ * ws_call_signal_kinds()); nothing rings and their call goes on. The caller
+ * reads the busy sentence at once.
+ *
+ * @param array $call    the new ws_calls row
+ * @param int   $line_id its started line
+ * @param int   $rung    the busy person's user id
+ * @param array $place   their live place (ws_call_busy_place())
+ * @return array ok false, error, code busy
+ */
+function ws_call_start_busy($call, $line_id, $rung, $place)
+{
+    // Ended first: the notice, and the banner sent with it at once, read
+    // as a missed call.
+    ws_call_end_row($call);
+    ws_call_notice_send_to($rung, $call, $line_id, false);
+
+    db_q("INSERT INTO ws_call_signals (call_id, from_member_id, to_member_id, kind, body, created_at) VALUES (?, 0, ?, 'called', ?, ?)",
+        array((int) $place['call_id'], (int) $place['id'], (string) ws_person_name($call['started_by']), time()));
+
+    return array('ok' => false, 'error' => lang(array('string' => '{var:1} is in another call.', 'vars' => (string) ws_person_name($rung))), 'code' => 'busy');
+}
+
+/**
+ * The person a new call rings: the other one of a conversation of exactly
+ * two people, 0 in a group or where the starter is not one of the two. Pure.
+ *
+ * @param int[] $member_ids user ids with a membership row in the channel
+ * @param int   $starter_id
+ * @return int
+ */
+function ws_call_rung_person($member_ids, $starter_id)
+{
+    $ids = array_values(array_unique(array_map('intval', (array) $member_ids)));
+
+    if ((count($ids) !== 2) || !in_array((int) $starter_id, $ids, true)) {
+        return 0;
+    }
+
+    return ($ids[0] === (int) $starter_id) ? $ids[1] : $ids[0];
+}
+
+/**
+ * The live place that makes a person busy: one in a call of another
+ * channel than this one, null when there is none. Pure.
+ *
+ * @param array[]|null $places id, call_id, channel_id (ws_call_places_of())
+ * @param int          $channel_id
+ * @return array|null
+ */
+function ws_call_busy_place($places, $channel_id)
+{
+    foreach ((array) $places as $place) {
+        if ((int) $place['channel_id'] !== (int) $channel_id) {
+            return $place;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * A person's live places in live calls (guests' left out).
+ *
+ * @param int $user_id
+ * @return array[] id, call_id, channel_id
+ */
+function ws_call_places_of($user_id)
+{
+    return (array) db_items("SELECT m.id, m.call_id, c.channel_id FROM ws_call_members m
+        INNER JOIN ws_calls c ON c.id = m.call_id AND c.state = 'live'
+        WHERE m.user_id = '" . (int) $user_id . "' AND m.guest_id = 0 AND m.left_at = 0
+        ORDER BY m.id LIMIT 5");
+}
+
+/**
+ * The user ids of a channel's people, three at most: enough to tell a
+ * conversation of two from a group.
+ *
+ * @param int $channel_id
+ * @return int[]
+ */
+function ws_call_channel_member_ids($channel_id)
+{
+    $ids = array();
+
+    foreach ((array) db_items("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel_id . "' LIMIT 3") as $row) {
+        $ids[] = (int) $row['user_id'];
+    }
+
+    return $ids;
 }
 
 /**
@@ -1489,6 +1596,7 @@ function ws_call_rings_for($viewer)
 
     $now = time();
     $rings = array();
+    $quiet = null;
 
     // A guest room's call rings nobody: its guest joins from the guest
     // page, and the team from the room's head, as in a group.
@@ -1497,6 +1605,15 @@ function ws_call_rings_for($viewer)
         INNER JOIN ws_channels ch ON ch.id = c.channel_id AND ch.kind <> 'guest'
         WHERE c.state = 'live' AND c.started_by <> '" . (int) $viewer['id'] . "' AND c.started_at > '" . ($now - WS_CALL_RING) . "'
         ORDER BY c.id LIMIT 5") as $call) {
+        // Inside the person's quiet hours no card and no tone show: the
+        // call rings out on the caller's side, and its notice waits for
+        // the range's end (ws_notify()). Asked once, only with a call.
+        $quiet = ($quiet === null) ? (ws_quiet_hours_delay((int) $viewer['id'], $now) > 0) : $quiet;
+
+        if ($quiet) {
+            break;
+        }
+
         $members = ws_call_members_live($call['id']);
         $live_users = ws_call_live_users($members);
         $people = ws_call_channel_people($call['channel_id']);
@@ -1605,6 +1722,11 @@ function ws_call_js_strings()
         'call_open'       => lang('Open the conversation'),
         'call_ended'      => lang('The call ended.'),
         'call_unanswered' => lang('The call was not answered.'),
+        'call_calling_to' => ws_js_template('Calling {var:1}…', 1),
+        'call_away'       => ws_js_template('{var:1} is not at the Workspace now. Their devices were notified.', 1),
+        'call_declined'   => ws_js_template('{var:1} declined the call.', 1),
+        'call_no_answer'  => ws_js_template('{var:1} did not answer.', 1),
+        'call_called_you' => ws_js_template('{var:1} called you', 1),
         'call_lost'       => lang('The connection was lost.'),
         'call_busy'       => lang('You are already in a call.'),
         'call_denied'     => lang('Microphone or camera permission was denied.'),

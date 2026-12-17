@@ -85,7 +85,8 @@ function test_workspace_call_notice_wiring()
 	pg_assert_true(strpos($decline, 'ws_call_notice_read(') < strpos($decline, 'ws_call_end_row($call'), 'declined: read before the call ends');
 
 	$send = pg_test_function_source('ws_call_notice_send');
-	pg_assert_contains("ws_notify(\$user_id, 'call', array(", $send);
+	pg_assert_contains('ws_call_notice_send_to($user_id, $call, $line_id, $group)', $send);
+	pg_assert_contains("ws_notify((int) \$user_id, 'call', array(", pg_test_function_source('ws_call_notice_send_to'));
 	pg_assert_contains('ws_channel_is_guest($channel)', $send, 'a guest room rings nobody');
 	pg_assert_false(strpos($send, 'quiet') !== false, 'the devices are woken');
 	pg_assert_false(strpos($send, 'notify_level') !== false || strpos($send, 'ws_channel_notify') !== false, 'the conversation\'s level is not asked');
@@ -156,7 +157,8 @@ function test_workspace_call_notice_group_wiring()
 	$send = pg_test_function_source('ws_call_notice_send');
 
 	pg_assert_contains('ws_call_notice_group_to($call, $notify)', $send);
-	pg_assert_contains("'chat_wait'  => \$group,", $send, 'the chat\'s wait for a group only');
+	pg_assert_contains('ws_call_notice_send_to($user_id, $call, $line_id, $group)', $send, 'the chat\'s wait for a group only');
+	pg_assert_contains("'chat_wait'  => (bool) \$chat_wait,", pg_test_function_source('ws_call_notice_send_to'));
 	pg_assert_contains("!empty(\$data['chat_wait'])", pg_test_function_source('ws_notify'));
 	pg_assert_false(strpos(pg_test_function_source('ws_call_join'), 'ws_call_notice_send') !== false, 'joining writes no line');
 }
