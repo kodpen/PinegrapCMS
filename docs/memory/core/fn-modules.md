@@ -343,7 +343,7 @@ description: Generated from the module field of the memory files: each includes/
 - `list_view_export`: [[list-view-excel-export]], [[list-view-export-action]], [[list-view-export-core]], [[list-view-export-hunt]], [[list-view-export-printed]], [[list-view-export-values-commerce]], [[list-view-export-values-rest]]
 - `listen`: [[listen-script]]
 - `local_order`: [[erp-counter-sale-completion]]
-- `look_examples`: [[look-design-examples]], [[look-design-examples-patterns]], [[look-mail-patterns]], [[look-rounder-tokens]]
+- `look_examples`: [[look-design-examples]], [[look-design-examples-patterns]], [[look-design-examples-talk]], [[look-mail-patterns]], [[look-rounder-tokens]]
 - `look_list`: [[look-list-title-settings-tile]]
 - `mail`: [[auto-campaign-group-opt-out]], [[helper-fixes-2026-11]], [[mail-merge-values-once]], [[mail-route-other-types]], [[mail-transport-failure]], [[phpmailer-embedding]], [[single-email-address-boxes]]
 - `mail_accounts`: [[mail-one-account]]
