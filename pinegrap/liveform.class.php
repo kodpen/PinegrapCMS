@@ -23,6 +23,31 @@ class liveform {
     // Set per output_field() call: the field's look comes from its wrapper.
     var $error_style_off = false;
 
+    // Fields whose value lives only in the request that posted it: the
+    // session (a record kept on the server) holds '' for them, and a form
+    // drawn later draws them empty. The card security code is never stored.
+    private static $request_only_fields = array('card_verification_number');
+
+    // This request's values of the request-only fields, by form, index, field.
+    private static $request_values = array();
+
+    // Whether the field's value is kept for this request only.
+    static function is_request_only($field) {
+        return in_array((string) $field, self::$request_only_fields, true);
+    }
+
+    // Drops the request-only values; the next request starts without them.
+    static function forget_request_values() {
+        self::$request_values = array();
+    }
+
+    // Keeps a request-only value for this request and '' in the session.
+    private function keep_request_value($field, $value) {
+        // A one-value field: an array (?name[]=x) holds no usable code.
+        self::$request_values[$this->form][$this->index][$field] = is_array($value) ? '' : (string) $value;
+        $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = '';
+    }
+
     // Modern PHP constructor — PHP 4-style `function liveform()` was the only
     // initializer for years, but PHP 8 dropped support for class-name
     // constructors entirely. Without this, `new liveform('catalog_detail')`
@@ -372,13 +397,15 @@ class liveform {
         // the inline red border drew a second frame inside it.
         $this->error_style_off = in_array('form-ghost', preg_split('/\s+/', (string) $class), true);
 
+        // A request-only field is drawn empty, even in the request that
+        // posted it: its value never goes into the page.
         switch ($type) {
             case 'text' :
             case 'email' :
             case 'url':
             case 'tel':
             case 'number':
-                if ($this->field_in_session($field) == true) {
+                if (!self::is_request_only($field) && ($this->field_in_session($field) == true)) {
                     $value = $this->get_field_value($field);
                     
                     // if value is an array, then this field was previously a multi-selection field, so we will use the first value in the array
@@ -577,7 +604,7 @@ class liveform {
                 break;
 
             case 'textarea':
-                if ($this->field_in_session($field) == true) {
+                if (!self::is_request_only($field) && ($this->field_in_session($field) == true)) {
                     $value = $this->get_field_value($field);
                     
                     // if value is an array, then this field was previously a multi-selection field, so we will use the first value in the array
@@ -617,7 +644,7 @@ class liveform {
                 break;
 
             case 'password':
-                if ($this->field_in_session($field) == true) {
+                if (!self::is_request_only($field) && ($this->field_in_session($field) == true)) {
                     $value = $this->get_field_value($field);
                     
                     // if value is an array, then this field was previously a multi-selection field, so we will use the first value in the array
@@ -647,7 +674,7 @@ class liveform {
                 break;
                 
             case 'hidden':
-                if ($this->field_in_session($field) == true) {
+                if (!self::is_request_only($field) && ($this->field_in_session($field) == true)) {
                     $value = $this->get_field_value($field);
                     
                     // if value is an array, then this field was previously a multi-selection field, so we will use the first value in the array
@@ -790,6 +817,11 @@ class liveform {
                 continue;
             }
 
+            if (self::is_request_only($field)) {
+                $this->keep_request_value($field, (($trim && is_string($value)) ? trim($value) : $value));
+                continue;
+            }
+
             // if value for field is an array (i.e. check boxes or pick list with multiple answers)
             if (is_array($value) == true) {
                 foreach ($value as $key => $value_2) {
@@ -834,6 +866,11 @@ class liveform {
 
     function assign_field_value($field, $value)
     {
+        if (self::is_request_only($field)) {
+            $this->keep_request_value($field, $value);
+            return;
+        }
+
         // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
         // so that credit card number does not appear in session file unencrypted
         if (
@@ -856,7 +893,13 @@ class liveform {
 
         // If the 3rd argument was not passed, then assume that we should set
         // the value attribute to the value that was passed in the 2nd argument.
-        if ($argument_3 === null) {
+        if (($argument_3 === null) && self::is_request_only($field)) {
+            $this->keep_request_value($field, $argument_2);
+
+        } elseif (($argument_2 === 'value') && self::is_request_only($field)) {
+            $this->keep_request_value($field, $argument_3);
+
+        } elseif ($argument_3 === null) {
             
             $value = $argument_2;
 
@@ -885,12 +928,28 @@ class liveform {
 
     function set_field($field, $attributes) {
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field] = $attributes;
+
+        if (self::is_request_only($field) && is_array($attributes) && array_key_exists('value', $attributes)) {
+            $this->keep_request_value($field, $attributes['value']);
+        }
+    }
+
+    // A request-only field's value posted in this request, or null.
+    private function request_value($field) {
+        if (isset(self::$request_values[$this->form][$this->index][$field])) {
+            return self::$request_values[$this->form][$this->index][$field];
+        }
+
+        return null;
     }
 
     function get($field, $attribute = '') {
 
         // If an attribute was not passed, then return the field value.
-        if ($attribute === '') {
+        if ((($attribute === '') || ($attribute === 'value')) && self::is_request_only($field)) {
+            return $this->request_value($field);
+
+        } elseif ($attribute === '') {
             if(isset($_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'])){
                 $value = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'];
 
@@ -923,6 +982,10 @@ class liveform {
 
     function get_field_value($field)
     {
+        if (self::is_request_only($field)) {
+            return $this->request_value($field);
+        }
+
         if(isset($_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'])){
             
             $value = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'];
