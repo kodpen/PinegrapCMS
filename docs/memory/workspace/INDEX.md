@@ -154,7 +154,7 @@
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
 - calendar-feed-hunt.md: Bug hunt of the calendar subscription address and the calendars it reads (2026-12-16): plan items read for the person, not the site; what read clean
 - calendar-sync-hunt.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
-- calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first [decision: here]
+- calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first [decision: decisions-made-workspace-78.md]
 - calls-call-back.md: Call back and Call again on a missed or declined Workspace call (#15955), the line tied to its call by ws_refs, Voice call and Video call on a person's card, People and the Direct messages list [decision: here]
 - calls-caller-side.md: The caller's side of a Workspace call of two (#15931): ringback, "Calling {name}…", the away line, a sentence for each ending, busy in another call, the ring held in quiet hours [decision: here]
 - calls-choices.md: Workspace calls remember the chosen microphone, camera and speaker and the mute and camera state in the browser (CN1, #11384): the key, the fallback, the Speaker or headphones select [decision: here]
