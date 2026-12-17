@@ -194,6 +194,28 @@ function ws_label_names_same($a, $b)
 }
 
 /**
+ * Whether one of the given names is this name by ws_label_names_same(). Pure.
+ *
+ * @param string $name
+ * @param mixed  $names string[] the other labels' names
+ * @return bool
+ */
+function ws_label_name_in_use($name, $names)
+{
+    if (!is_array($names)) {
+        return false;
+    }
+
+    foreach ($names as $other) {
+        if (ws_label_names_same((string) $other, (string) $name)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The first tone none of the given labels uses, or the first tone when all
  * are taken: what a new label starts with. Pure.
  *
@@ -273,10 +295,8 @@ function ws_label_fields_check($data, $label, $taken, $active, $limit)
             return $fail('name_too_long', 'name');
         }
 
-        foreach ((array) $taken as $other) {
-            if (ws_label_names_same((string) $other, $name)) {
-                return $fail('name_taken', 'name');
-            }
+        if (ws_label_name_in_use($name, (array) $taken)) {
+            return $fail('name_taken', 'name');
         }
 
         $sets['name'] = $name;
@@ -491,10 +511,16 @@ function ws_label_save($viewer, $data, $label = null, $channel_id = 0)
     if ($label === null) {
         $position = (int) db_value("SELECT MAX(position) FROM ws_labels WHERE channel_id = '" . (int) $check['channel_id'] . "'") + 1;
 
-        db("INSERT INTO ws_labels (channel_id, name, tone, position, archived_at, created_by, created_at)
+        $inserted = db("INSERT INTO ws_labels (channel_id, name, tone, position, archived_at, created_by, created_at)
             VALUES ('" . (int) $check['channel_id'] . "', '" . e($sets['name']) . "', '" . e($sets['tone']) . "', '" . $position . "', 0, '" . (int) $viewer['id'] . "', '" . time() . "')");
+        $new_id = ($inserted === false) ? 0 : (int) mysqli_insert_id(db::$con);
 
-        $new_id = (int) mysqli_insert_id(db::$con);
+        // A refused insert has no id: a caller that took it as saved would
+        // put label 0 on tasks (a board import) or answer a missing label.
+        if ($new_id <= 0) {
+            return array('ok' => false, 'status' => 500, 'error' => 'save_failed', 'field' => '') + $check + array('id' => 0);
+        }
+
         ws_board_changed_announce($check['channel_id'], 'label', 'created', $new_id, $viewer['id']);
 
         return $check + array('id' => $new_id);
@@ -507,7 +533,10 @@ function ws_label_save($viewer, $data, $label = null, $channel_id = 0)
     }
 
     if (!empty($parts)) {
-        db("UPDATE ws_labels SET " . implode(', ', $parts) . " WHERE id = '" . (int) $label['id'] . "'");
+        if (db("UPDATE ws_labels SET " . implode(', ', $parts) . " WHERE id = '" . (int) $label['id'] . "'") === false) {
+            return array('ok' => false, 'status' => 500, 'error' => 'save_failed', 'field' => '') + $check + array('id' => (int) $label['id']);
+        }
+
         ws_board_changed_announce($label['channel_id'], 'label', 'updated', $label['id'], $viewer['id']);
     }
 
@@ -548,16 +577,21 @@ function ws_label_archive($viewer, $label, $archive = true, $write = true)
             return $fail(409, 'limit_reached');
         }
 
-        $taken = (int) db_value("SELECT COUNT(*) FROM ws_labels WHERE channel_id = '" . $channel_id . "' AND archived_at = 0
-            AND id <> '" . (int) $label['id'] . "' AND LOWER(name) = LOWER('" . e($label['name']) . "')");
+        // The same name rule as a label made or renamed: the column's lower case leaves
+        // İade and iade two names, so both could be offered side by side.
+        $taken = (array) db_values("SELECT name FROM ws_labels WHERE channel_id = '" . $channel_id . "' AND archived_at = 0
+            AND id <> '" . (int) $label['id'] . "'");
 
-        if ($taken > 0) {
+        if (ws_label_name_in_use((string) $label['name'], $taken)) {
             return $fail(409, 'name_taken');
         }
     }
 
     if ($write && ($archive !== $archived)) {
-        db("UPDATE ws_labels SET archived_at = '" . ($archive ? time() : 0) . "' WHERE id = '" . (int) $label['id'] . "'");
+        if (db("UPDATE ws_labels SET archived_at = '" . ($archive ? time() : 0) . "' WHERE id = '" . (int) $label['id'] . "'") === false) {
+            return $fail(500, 'save_failed');
+        }
+
         ws_board_changed_announce($channel_id, 'label', $archive ? 'archived' : 'restored', $label['id'], $viewer['id']);
     }
 

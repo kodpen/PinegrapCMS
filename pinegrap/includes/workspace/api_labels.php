@@ -151,6 +151,10 @@ function ws_api_label_refuse($check)
             api_fail(503, 'service_unavailable', $message);
             break;
 
+        case 500:
+            api_fail(500, 'server_error', $message);
+            break;
+
         case 409:
             api_fail(409, (string) $check['error'], $message, $field);
             break;
@@ -267,7 +271,11 @@ function ws_api_labels_update($params)
 
     api_dry_run_stop('updated', 'workspace_label', array('id' => (int) $label['id'], 'fields' => array_keys($check['sets'])));
 
-    ws_label_save($viewer, $data, $label);
+    $saved = ws_label_save($viewer, $data, $label);
+
+    if (!$saved['ok']) {
+        ws_api_label_refuse($saved);
+    }
 
     api_ok(ws_label_present(ws_label($label['id']), $viewer));
 }
@@ -285,7 +293,11 @@ function ws_api_labels_archive($params)
 
     api_dry_run_stop($archive ? 'archived' : 'restored', 'workspace_label', array('id' => (int) $label['id']));
 
-    ws_label_archive($viewer, $label, $archive);
+    $done = ws_label_archive($viewer, $label, $archive);
+
+    if (!$done['ok']) {
+        ws_api_label_refuse($done);
+    }
 
     api_ok(ws_label_present(ws_label($label['id']), $viewer));
 }
