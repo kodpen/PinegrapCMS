@@ -19,16 +19,16 @@ module: marketplace_pricing
 
 ## What is the floor?
 - `mp_pricing_floor()`: the lowest price with VAT at which net (price less VAT) less commission and fee (their percent of the price plus fixed), shipping and cost leaves `min_margin` (hundredths of a percent of the net, 10% by default) on the account's row.
-- Cost: `erp_product_costs.avg_cost`, only with Accounting on; no cost, no worked-out floor. Commission: `marketplace_product_map.commission` when above 0, else the account's typed `erp_cost_rates` marketplace rate (percent and fixed), read through `erp_order_profit_rates()`.
+- Cost: `erp_product_costs.avg_cost`, only with Accounting on; no cost, no worked-out floor. Commission: `marketplace_product_map.commission` when over 0, else the account's typed `erp_cost_rates` marketplace rate (percent and fixed), read through `erp_order_profit_rates()`.
 - No payment fee (the marketplace collects the money, as in `erp_order_profit_compute()`); no shipping figure exists for a marketplace sale, so the account rate's fixed part stands for its per-sale deductions.
 - `marketplace_price_state.own_floor` (typed on the listing) only raises it (`mp_pricing_floor_final()`). Tax off: the VAT taken out is the product's own rate, else the zone's.
 
 ## What does the price history get?
-- After a batch is handed over, a row per product whose channel price changed: channel `marketplace:<account id>`, source `rule`, or `panel` for an own price (`mp_sync_record_channel_prices()` in `sync.php`, `mp_pricing_history_record()`). Only for an account with `push_price` and at least one rule or own price; refused or deferred products are left out.
+- After a batch is handed over, a row per product whose channel price changed: channel `marketplace:<account id>`, source `rule`, or `panel` for an own price (`mp_sync_record_channel_prices()` in `sync.php`, `mp_pricing_history_record()`). Only for an account with `push_price` and a rule or own price; refused or deferred products are left out.
 - Source `repricer`: the robot's price (`marketplace-repricer-robot.md`).
 
 ## Where is the buybox read?
-- `commerce/marketplace-buybox-read.md`: the connector ability, the hourly pass and the stored read.
+- `commerce/marketplace-buybox-read.md`: connector ability, hourly pass, stored read.
 
 ## Which tables are there?
 - `marketplace_price_rules` (unique `account_id, scope, scope_id, scope_key`; `robot`, `step` default 100, `min_margin` default 1000, `grow_cap` default 1000 read on the account row), `marketplace_price_state` (primary `account_id, product_id`, the listing; key `account_id, buybox_at`), `marketplace_price_log` (keys `account_id, product_id, at`; `account_id, at`; `at`). All NOT NULL with defaults; money minor units.
