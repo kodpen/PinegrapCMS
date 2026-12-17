@@ -39,6 +39,7 @@
 - audiences-recompute.md: How a contact group filled by rules is recomputed: pages of contact ids, the rule-row diff, the hour and 20-second budget of the general job, the announce once a pass, Refresh now (audience_refresh) [decision: decisions-made-product-25.md]
 - audiences-rules.md: Contact groups filled by rules: the 11.0.155 columns, the condition catalogue, the one rule shape, the pure SQL builder pg_audience_sql() and what each condition family reads
 - audit-cut-openings.md: How audit_log masks the secrets in a compacted value's opening (a cut JSON text): pg_audit_mask_starts(), JSON text past 64 KB, the 11.0.38 remask of lines written before #905 [decision: here]
+- audit-log-screens-hunt.md: Bug hunt of the Audit trail screen (view_audit_log.php), its list, changes fold, CSV and view exports and GET /audit-log, 2026-12-17: faults fixed, what read clean, what was left
 - audit-trail-contacts.md: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which panel, API, import, İYS, Workspace, storefront, job, merge paths write a line, the label, erasure [decision: here]
 - audit-trail-diff.md: How pg_audit_diff() decides a field changed: values as strings, NULL and '' equal when both sides hold the field
 - audit-trail-file-content.md: How a save that writes a file's content gets an audit line even when the size stays the same (content_sha1 on both sides)
@@ -351,6 +352,7 @@
 - volunteer-overview.md: Start file of the volunteer cluster: what volunteer shifts are, which decisions bind them, which memory file holds each part, how a new part is added
 - volunteer-programmes.md: Contacts › Volunteers (VS2): the programmes list, a programme's Set-up rows, applications from its form with Approve, the Volunteers tab and the profile drawer; who sees what
 - volunteer-report.md: A volunteer programme's Report tab (VS7): periods, places filled of needed and late cancels by week, approved hours by role and volunteer, active and left volunteers, the Excel workbook
+- volunteer-role-trainings.md: A volunteer role's "Trainings needed" are course ids; reads cut them to the courses that still exist, so a deleted course is asked of nobody (#16090)
 - volunteer-self-move.md: A volunteer's own "Pause my volunteering" and "Leave the programme" (VS8b, G3) and the coordinator's Pause and Mark as left: coming sign-ups given up as a cancel, one coordinator e-mail [decision: decisions-made-product-170.md]
 - volunteer-self-view-hunt.md: Bug hunt of a volunteer's own shifts page (2026-12-10): volunteer_page_view.php and the actions it posts to; four faults fixed, what read clean
 - volunteer-shift-rules.md: Pure rules of volunteer shifts: who fits a role on a shift, the waitlist pass, the cancel cut-off, the unfilled call's pick, show-up rate, hours sums, document notices, the signed link's token [decision: decisions-made-product-170.md]

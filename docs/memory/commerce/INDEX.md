@@ -209,9 +209,10 @@
 - etsy-orders.md: Etsy orders by the scheduled pull (getShopReceipts) in the receipt's currency, a receipt without an address imported with a notice, a parcel reported with tracking code and carrier [decision: decisions-made-product-208.md]
 - etsy-stock-price.md: Etsy stock and price through the queue: inventories read in bulk, one call a listing with its whole products array, price in the shop's currency, paced by limit headers
 - eu-vat-check.md: EU VAT ids checked against VIES: the clean function and patterns per member state, the REST request, answer mapping, a day's cache, the reverse-charge decision; where it is wired [decision: decisions-made-product-19.md, decisions-made-product-26.md]
-- eu-vat-checkout.md: The EU VAT check at checkout: when it runs, what each VIES answer does to tax_exempt and the three orders.vat_* columns, where the customer, the order screen, the API and the ERP invoice show it
+- eu-vat-checkout.md: The EU VAT check at checkout: when it runs, what each VIES answer does to tax_exempt and the three orders.vat_* columns, where the customer, the order screen, the API and the ERP invoice show it [decision: here]
 - eu-vat-customer-views.md: Where the customer sees the EU VAT check and the reverse charge: checkout notices, the Order Preview, the Order Receipt page and e-mails, the designer widgets (#13245)
 - eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096 [decision: here]
+- eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096) [decision: here]
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, name search, counts, undo
@@ -323,6 +324,7 @@
 - membership-expired-activation.md: An expired membership is still activated; the confirmation screen and the staff notice say it ended (pg_membership_ended(), the rule shared with the contact's Ended pill) [decision: here]
 - memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left [decision: here]
 - merchant-center-issues.md: Google Merchant Center product issues: when they are read, how the summary merges contexts, the System Status row
+- merchant-center-push-hunt.md: Bug hunt of the Google Merchant Center per-product push (2026-12-17): back orders pushed as out of stock and account refusals written per product fixed; what read clean; what is left
 - merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source [decision: here]
 - merchant-center.md: Google Merchant Center via the Merchant API (PR #3213): feed.php as a fetched data source, cached product issues on System Status, state in config.product_feeds
 - minimum-order.md: A contact group's minimum order value (WS4): the one setting, the highest of a customer's groups, guests, the amount compared, the refusal at submit and the cart's warning

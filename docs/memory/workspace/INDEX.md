@@ -253,6 +253,7 @@
 - data-site-access-tab.md: The Share window's Site access tab of a Data table (#15980): who sees it, what it holds, the user picker's right, the site_save action and its checks
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: decisions-made-schema-75.md]
 - data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16057, issue #16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend [decision: here]
+- data-site-captcha.md: The captcha of a Data table's add from the site (#16078): when the Site access tab and the API may turn it on, the provider it needs, what start tells a page, pg_data.js captcha(element)
 - data-site-overview.md: Start file of Data on a site page: a table's Site access, the Data widget, data_rows.php, pg_data.js, Data with the Workspace off; decisions, rules, files, what was left out [decision: decisions-made-product-246.md, decisions-made-schema-75.md, decisions-made-workspace-76.md]
 - data-site-rows.md: data_rows.php's read side (#15956): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
 - data-site-script-hunt.md: Bug hunt (2026-12-17) of pg_data.js on a site page against data_rows.php on a sandbox: the scenarios run, what was fixed, what read clean
