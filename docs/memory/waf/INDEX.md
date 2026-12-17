@@ -11,7 +11,7 @@
 - geo-db-audience-country.md: The location database is fetched for a page or shared component carrying an audience condition on the visitor's country (#13781): the cheap tree check and when the general job reads it.
 - security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, risky PHP settings, PHP security fixes, public System Info page; places, severities [decision: decisions-made-product-205.md]
 - security-scan-api.md: GET /security-scan and its MCP tool security_scan_read: is the site at risk, the findings and the last run of the Security Scan, read only under system:read
-- security-scan-build-reference.md: Security Scan after an update to another build of one version - reference of the installed build only, Quarantine guard for product files, stale findings closed (#15868)
+- security-scan-build-reference.md: Security Scan after another build of one version - reference chosen by the files on disk, Quarantine guard for any build's files, stale findings closed (#15868, #15883)
 - security-scan-card.md: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the ops alert security_finding, told once for a new critical or high finding [decision: decisions-made-product-231.md]
 - security-scan-file-scan.md: Security Scan file scan - the six file rules, what each reads, the release reference, the resumable walk, the server-config baseline, the job and its state row.
 - security-scan-findings.md: Security Scan findings - the security_finding table (11.0.277), the pure finding model, fingerprint, severities, states and which moves a scan or a person may make.
