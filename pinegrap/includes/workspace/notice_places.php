@@ -127,6 +127,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'mail_remind'        => '',
         'mail_unsent'        => '',
         'mention'            => '',
+        'owner'              => '',
         'question_asked'     => '',
         'removed'            => '',
         'scheduled_message'  => '',

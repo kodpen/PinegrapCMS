@@ -1665,6 +1665,8 @@
     "{var:1} is not valid base64.": "{var:1} geçerli bir base64 değil.",
     "{var:1} is not writeable so a short link cannot be added.": "{var:1} yazılabilir olmadığından kısa bağlantı eklenemedi.",
     "{var:1} is not writeable so your request could not be completed.": "{var:1} yazılabilir olmadığından isteğiniz tamamlanamadı.",
+    "{var:1} is now the owner of this channel.": "{var:1} artık bu kanalın sahibi.",
+    "{var:1} is now the owner of this discussion.": "{var:1} artık bu tartışmanın sahibi.",
     "{var:1} is on": "{var:1} açık",
     "{var:1} is on leave.": "{var:1} izinde.",
     "{var:1} is on leave; an answer is expected after {var:2}.": "{var:1} izinde; yanıt {var:2} sonrasında bekleniyor.",

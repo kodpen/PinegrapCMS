@@ -271,6 +271,8 @@
     "You are not logged in.": "Giriş yapmadın.",
     "You are not signed in, so {var:1} cannot be connected to an account. Please sign in, then connect {var:1} from your account page.": "Oturumunuz açık değil, bu yüzden {var:1} bir hesaba bağlanamaz. Lütfen giriş yapın, ardından {var:1} hesabınızı hesap sayfanızdan bağlayın.",
     "You are not signed in. Sign in and try again.": "Oturumunuz açık değil. Giriş yapıp yeniden deneyin.",
+    "You are now the owner of a channel": "Artık bir kanalın sahibisiniz",
+    "You are now the owner of {var:1}": "Artık {var:1} kanalının sahibisiniz",
     "You are offline": "Çevrimdışısınız",
     "You are on the latest version ({var:1}).": "En güncel sürümdesin ({var:1}).",
     "You are on the waitlist. We will e-mail you when a place opens.": "Bekleme listesindesiniz. Yer açılınca size e-posta göndereceğiz.",

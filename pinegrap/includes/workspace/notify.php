@@ -37,6 +37,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  * @param int    $user_id
  * @param string $kind     mention | assigned | completed | invited | note | note_shared | note_updated | note_answer
  *                         | removed (somebody else removed one from a channel: channels.php)
+ *                         | owner (a channel passed to one when its owner went out: channels.php)
  *                         | unblocked (a task waited for is done: task_links.php)
  *                         | agent_answer (an MCP agent answered what one asked it: mcp_agent.php)
  *                         | approval_requested | approval_decided | approval_reminder | ack_reminder
@@ -589,6 +590,17 @@ function ws_inbox_describe($viewer, $row)
                 'body'  => $channel ? (string) $channel['topic'] : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'],
                 'icon'  => 'bi-hash',
+                'who'   => $actor,
+                'place' => $place,
+            );
+
+        // A channel passed to the person when its owner went out of it.
+        case 'owner':
+            return array(
+                'title' => lang(array('string' => 'You are now the owner of {var:1}', 'vars' => $channel_name)),
+                'body'  => $channel ? (string) $channel['topic'] : '',
+                'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'],
+                'icon'  => 'bi-person-check',
                 'who'   => $actor,
                 'place' => $place,
             );
@@ -1609,6 +1621,10 @@ function ws_bell_title($kind, $who, $place)
 
         case 'removed':
             $title = lang(array('string' => '{var:1} removed you from a channel', 'vars' => $who));
+            break;
+
+        case 'owner':
+            $title = lang('You are now the owner of a channel');
             break;
 
         case 'agent_answer':

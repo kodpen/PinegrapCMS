@@ -442,6 +442,63 @@ function ws_channel_leave_line($channel, $concluded, $actor_id, $user_id)
 }
 
 /**
+ * What follows the owner going out of a channel: the channel passes to the
+ * member who has been in it longest ('owner'), or, with nobody left, a
+ * channel other than a public one is archived ('archive'). Somebody else
+ * going out changes neither (''). Pure.
+ *
+ * @param array $channel the channel as it was before
+ * @param int   $user_id who went out
+ * @param int   $next    the member in it longest after them, 0 for nobody
+ * @return string owner | archive | ''
+ */
+function ws_channel_leave_outcome($channel, $user_id, $next)
+{
+    if ((int) ($channel['owner_user_id'] ?? 0) !== (int) $user_id) {
+        return '';
+    }
+
+    if ((int) $next > 0) {
+        return 'owner';
+    }
+
+    return ((string) ($channel['kind'] ?? '') !== 'public') ? 'archive' : '';
+}
+
+/**
+ * The line written after the leave line for what followed it
+ * (ws_channel_leave_outcome()): the new owner, or the archiving of a
+ * channel nobody is left in. A discussion nobody is left in is concluded
+ * instead and says so by its conclude line; a direct conversation, a talk
+ * with an assistant and a channel archived before get none. Pure.
+ *
+ * @param array  $channel the channel as it was before
+ * @param string $outcome ws_channel_leave_outcome()
+ * @param int    $next    the new owner
+ * @return string the line, '' for none
+ */
+function ws_channel_leave_after_line($channel, $outcome, $next)
+{
+    $kind = (string) ($channel['kind'] ?? '');
+
+    if (in_array($kind, array('direct', 'assistant', 'mailbox'), true) || ((int) ($channel['archived_at'] ?? 0) > 0)) {
+        return '';
+    }
+
+    if (($outcome === 'owner') && ((int) $next > 0)) {
+        return ($kind === 'thread')
+            ? lang(array('string' => '{var:1} is now the owner of this discussion.', 'vars' => '<@user:' . (int) $next . '>'))
+            : lang(array('string' => '{var:1} is now the owner of this channel.', 'vars' => '<@user:' . (int) $next . '>'));
+    }
+
+    if (($outcome === 'archive') && ($kind !== 'thread')) {
+        return lang('Nobody is left in this channel, so it was archived.');
+    }
+
+    return '';
+}
+
+/**
  * The line a saved department writes in its channel for the people it
  * brought in, one line for them all. Pure.
  *
@@ -994,15 +1051,16 @@ function ws_channel_leave($viewer, $channel, $user_id = 0)
     ws_inbox_reach_lost($channel, array($user_id));
     ws_highlights_reach_lost($channel, array($user_id));
 
-    if ((int) $channel['owner_user_id'] === $user_id) {
-        $next = (int) db_value("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at LIMIT 1");
+    $next = ((int) $channel['owner_user_id'] === $user_id)
+        ? (int) db_value("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at LIMIT 1")
+        : 0;
+    $outcome = ws_channel_leave_outcome($channel, $user_id, $next);
 
-        if ($next > 0) {
-            db("UPDATE ws_channels SET owner_user_id = '" . $next . "' WHERE id = '" . (int) $channel['id'] . "'");
-            db("UPDATE ws_channel_members SET role = 'owner' WHERE channel_id = '" . (int) $channel['id'] . "' AND user_id = '" . $next . "'");
-        } elseif ($channel['kind'] !== 'public') {
-            db("UPDATE ws_channels SET archived_at = '" . time() . "' WHERE id = '" . (int) $channel['id'] . "'");
-        }
+    if ($outcome === 'owner') {
+        db("UPDATE ws_channels SET owner_user_id = '" . $next . "' WHERE id = '" . (int) $channel['id'] . "'");
+        db("UPDATE ws_channel_members SET role = 'owner' WHERE channel_id = '" . (int) $channel['id'] . "' AND user_id = '" . $next . "'");
+    } elseif ($outcome === 'archive') {
+        db("UPDATE ws_channels SET archived_at = '" . time() . "' WHERE id = '" . (int) $channel['id'] . "'");
     }
 
     // A concluded discussion is kept as it was (threads.php): no line.
@@ -1013,6 +1071,20 @@ function ws_channel_leave($viewer, $channel, $user_id = 0)
 
     if ($line !== '') {
         ws_message_system($channel['id'], $line);
+    }
+
+    // What followed the leave is said after it: the new owner, or the
+    // archiving of a channel nobody is left in. A discussion says it by its
+    // conclude line below.
+    $after = ws_channel_leave_after_line($channel, $outcome, $next);
+
+    if ($after !== '') {
+        ws_message_system($channel['id'], $after);
+    }
+
+    // The new owner hears it, unless they did it themselves.
+    if (($outcome === 'owner') && ($next !== (int) $viewer['id']) && !in_array((string) $channel['kind'], array('direct', 'assistant'), true)) {
+        ws_notify($next, 'owner', array('channel_id' => $channel['id'], 'actor_id' => $viewer['id']));
     }
 
     // Somebody removed by another hears it, in every kind of channel; the
