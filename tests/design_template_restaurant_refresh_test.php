@@ -81,7 +81,7 @@ function test_restaurant_refresh_product_reviews()
 	$w = _test_rt_asm_tpl()['widgets']['product_reviews'];
 	pg_assert_same('product', $w['page']);
 	pg_assert_same('ecommerce', $w['requires'], 'only with the shop');
-	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false),
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
 		pg_comments_widget_options($w['config']), 'newest first, one answer deep');
 	$json = json_encode($w['tree']);
 	pg_assert_contains('"comment_rating_input"', $json, 'the stars to give');

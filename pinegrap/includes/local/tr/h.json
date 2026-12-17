@@ -1299,6 +1299,8 @@
     "How linked": "Nasıl bağlandı",
     "How long": "Ne kadar",
     "How long a chosen time is kept for the visitor while the details are typed.": "Ziyaretçi bilgilerini yazarken seçtiği saatin onun için ne kadar süre ayrılacağı.",
+    "How long ago": "Ne kadar önce",
+    "How long ago: \"now\", \"5 min\", \"2 h\", \"3 d\"; from a week on, the date. The full date shows on hover.": "Ne kadar önce: \"şimdi\", \"5 dk\", \"2 sa\", \"3 g\"; bir haftadan sonra tarih. Tam tarih üzerine gelince görünür.",
     "How long can I watch a course I bought?": "Satın aldığım bir kursu ne kadar süre izleyebilirim?",
     "How long does a film take?": "Bir film ne kadar sürer?",
     "How long does a project take?": "Bir proje ne kadar sürer?",

@@ -73,17 +73,17 @@ function test_comment_likes_a_member_never_likes_their_own_comment()
 
 function test_comment_likes_the_switch_is_read_from_the_widget_row()
 {
-	pg_assert_true(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => true)), 'true');
+	pg_assert_true(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => true, 'time' => 'date')), 'true');
 	pg_assert_true(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => '1')), 'stored as text');
 	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments')), 'a widget stored before the switch draws as today');
-	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => false)), 'off');
+	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => false, 'time' => 'date')), 'off');
 	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => 'yes')), 'anything else');
 	pg_assert_false(pg_comment_likes_switch(null), 'no config');
 }
 
 function test_comment_likes_a_page_is_on_only_when_every_thread_widget_it_draws_has_the_switch()
 {
-	$on = array('regionType' => 'comments', 'likes' => true);
+	$on = array('regionType' => 'comments', 'likes' => true, 'time' => 'date');
 	$off = array('regionType' => 'comments');
 
 	pg_assert_true(pg_comment_likes_page_decision(array($on), 0, 'standard'), 'one widget, switch on');

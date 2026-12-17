@@ -1078,7 +1078,7 @@ Object.keys(out).forEach(function (k) {
 });
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
+	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
 	if ($res === null) {
 		return;
 	}
@@ -1142,7 +1142,7 @@ out.parent = list[0].values.__comment_parent_name;
 out.names = list.map(function (s) { return s.values.__comment_name; });
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
+	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
 	if ($res === null) {
 		return;
 	}
@@ -2505,7 +2505,7 @@ process.stdout.write(JSON.stringify(out));
 JS;
 
 	$res = comments_widget_designer_test_node(array('_swKindOf', '_sdCommentsThreadFlags', '_sdCommentsRecentFlags', '_sdCommentsRecentFacts', '_sdCommentsCanvasStates',
-		'_sdCommentsPageThread', '_sdCommentsProductViewPage', '_sdCommentsStateThread', '_sdCommentsCanvasFacts', '_sdCommentsStateFlags', '_sdCommentSamples', '_sdCommentsPageToken',
+		'_sdCommentsPageThread', '_sdCommentsProductViewPage', '_sdCommentsStateThread', '_sdCommentsCanvasFacts', '_sdCommentsStateFlags', '_sdDateSample', '_sdCommentSamples', '_sdCommentsPageToken',
 		'_sdCommentsPageThreadText'), $script);
 	if ($res === null) {
 		return;
