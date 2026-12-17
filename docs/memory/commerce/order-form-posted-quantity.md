@@ -20,3 +20,9 @@ branch now reads the quantity the same way (posted quantity through
 `pg_order_form_posted_quantity()`, else `pg_product_default_quantity()`),
 so `quantity=0` or a NULL `products.default_quantity` no longer writes a
 donation line of price 0 (bug #7744).
+
+## What does the drop-down layout do with a donation of price 0?
+
+It refuses it ("Sorry, … is not currently available." on `product_id`):
+the layout has no amount box, so the line would be of amount 0. The price
+is read after `pg_market_cart_sync()` ([[order-form-hunt]]).
