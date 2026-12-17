@@ -124,7 +124,7 @@ if (isset($_POST['ws_day_hours'], $_POST['ws_default_task_hours'])) {
 }
 
 if ($ws_people['writes']) {
-    ws_settings_people_write($ws_people['writes']);
+    ws_settings_people_write($ws_people['writes'], (int) $ws_viewer['id']);
 
     // Somebody taken out of the team or brought back: the rooms of the
     // mailboxes kept in no channel follow (mail_room.php), so a person whose
