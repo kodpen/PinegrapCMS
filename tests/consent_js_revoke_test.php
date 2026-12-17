@@ -20,8 +20,10 @@ if (!defined('PG_TEST_RUNNER')) {
 // Runs the script with the given cookies and held scripts (category per
 // script), presses one of the notice's buttons (none for null) and returns
 // the cookies left, whether the page reloaded, the categories of the held
-// scripts it started and the close button's label and title; null when Node
-// cannot run. The button 'fab' presses the corner button.
+// scripts it started, the type each started script got and the close
+// button's label and title; null when Node cannot run. The button 'fab'
+// presses the corner button. A held script is its category, or an array of
+// extra attributes with the category under 'data-pg-consent'.
 function consent_js_revoke_test_run($cookies, $button, $held = array())
 {
 	if (!function_exists('exec')) {
@@ -53,11 +55,13 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. '    el({ "data-pg-cc-category": "analytics", "data-pg-cc-revoke": ' . json_encode(implode(' ', $revoke['analytics'])) . ' }),' . "\n"
 		. '    el({ "data-pg-cc-category": "marketing", "data-pg-cc-revoke": ' . json_encode(implode(' ', $revoke['marketing'])) . ' })' . "\n"
 		. '];' . "\n"
-		. 'var started = [];' . "\n"
-		. 'var held = ' . json_encode(array_values($held)) . '.map(function (category) {' . "\n"
-		. '    var node = el({ type: "text/plain", "data-pg-consent": category, "data-pg-src": "/held.js" });' . "\n"
+		. 'var started = [], types = [];' . "\n"
+		. 'var held = ' . json_encode(array_values($held)) . '.map(function (given) {' . "\n"
+		. '    var attrs = { type: "text/plain", "data-pg-src": "/held.js" }, extra = (typeof given === "string") ? { "data-pg-consent": given } : given;' . "\n"
+		. '    Object.keys(extra).forEach(function (n) { attrs[n] = extra[n]; });' . "\n"
+		. '    var category = attrs["data-pg-consent"], node = el(attrs);' . "\n"
 		. '    node.attributes = Object.keys(node.attrs).map(function (n) { return { name: n, value: node.attrs[n] }; });' . "\n"
-		. '    node.parentNode = { replaceChild: function () { node.live = true; started.push(category); } };' . "\n"
+		. '    node.parentNode = { replaceChild: function (live) { node.live = true; started.push(category); types.push(live.attrs.hasOwnProperty("type") ? live.attrs.type : null); } };' . "\n"
 		. '    return node;' . "\n"
 		. '});' . "\n"
 		. 'var fab = el(), card = el(), intro = el(), prefs = el(), onclick = null;' . "\n"
@@ -83,7 +87,7 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. 'function CustomEvent() {}' . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js') . "\n"
 		. (($button === null) ? '' : (($button === 'fab') ? 'onclick({ target: fab });' : 'onclick({ target: el({ "data-pg-cc": ' . json_encode($button) . ' }) });') . "\n")
-		. 'console.log(JSON.stringify({ cookies: jar, reloaded: reloaded, started: started, close: [x.attrs["aria-label"], x.attrs.title] }));';
+		. 'console.log(JSON.stringify({ cookies: jar, reloaded: reloaded, started: started, types: types, close: [x.attrs["aria-label"], x.attrs.title] }));';
 
 	$file = @tempnam(sys_get_temp_dir(), 'pgcc');
 
@@ -207,4 +211,23 @@ function test_consent_js_close_label_follows_the_answer()
 	$result = consent_js_revoke_test_run(array('pg_consent' => '1.a1'), null);
 
 	pg_assert_same(array('ask', 'ask'), $result['close'], 'a new question: closing refuses it');
+}
+
+// A script held for consent keeps the type it was written with: a module
+// (type="module", kept as data-pg-type by pg_consent_hold_marked()) starts as
+// a module. Before, the type was dropped and a module started as a classic
+// script, where its import statements are a syntax error.
+function test_consent_js_started_script_keeps_its_type()
+{
+	$result = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), null, array(
+		array('data-pg-consent' => 'marketing', 'data-pg-type' => 'module'),
+		'analytics',
+	));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('marketing', 'analytics'), $result['started'], 'both started');
+	pg_assert_same(array('module', null), $result['types'], 'the module stays a module, a classic script gets no type');
 }
