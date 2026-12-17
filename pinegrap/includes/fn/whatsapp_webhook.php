@@ -362,11 +362,16 @@ function pg_whatsapp_template_change($event)
         return array('action' => 'delete', 'set' => array());
     }
 
+    // REINSTATED is an event, not a state: Meta lifted a pause and the
+    // template is APPROVED again. Stored as the event, it would read as not
+    // approved to every sender until the next six-hourly refresh.
+    $status = ($event['event'] === 'REINSTATED') ? 'APPROVED' : (string) $event['event'];
+
     // The reason belongs to a refusal or a pause; any other state clears it.
-    $keeps_reason = in_array($event['event'], array('REJECTED', 'PAUSED', 'DISABLED', 'FLAGGED'), true);
+    $keeps_reason = in_array($status, array('REJECTED', 'PAUSED', 'DISABLED', 'FLAGGED'), true);
 
     return array('action' => 'update', 'set' => array(
-        'status' => (string) $event['event'],
+        'status' => $status,
         'reason' => $keeps_reason ? (string) $event['reason'] : '',
     ));
 }
