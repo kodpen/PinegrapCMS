@@ -908,7 +908,7 @@ function pg_image_editor_workspace_closed($row, $user)
                 WHERE s.note_id = '" . (int) $note['id'] . "' AND (s.user_id = '" . $me . "' OR m.user_id IS NOT NULL) LIMIT 1");
         }
 
-        return pg_ws_note_file_verdict($role, $reader, $team) === 'refuse';
+        return (pg_ws_note_file_verdict($role, $reader, $team) === 'refuse') || pg_image_editor_note_locked($folder, $me);
     }
 
     $id = (int) $channel['channel_id'];
@@ -920,7 +920,21 @@ function pg_image_editor_workspace_closed($row, $user)
     $audit = ($id > 0) && $team && !$in && ($role < 3) && !empty($_SESSION['software']['ws_audit'][$id])
         && !db_value("SELECT 1 FROM ws_channel_members m JOIN user u ON u.user_id = m.user_id WHERE m.channel_id = '" . $id . "' AND u.user_role < 3 LIMIT 1");
 
-    return pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, (int) $channel['deleted_at'] > 0) === 'refuse';
+    return (pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, (int) $channel['deleted_at'] > 0) === 'refuse')
+        || (!$legacy && pg_image_editor_note_locked($folder, $me));
+}
+
+// Whether the folder is a note's behind this person's closed notes lock, as
+// get_file.php asks it after the readers' verdict.
+function pg_image_editor_note_locked($folder, $user_id)
+{
+    if (((int) $folder <= 0) || !pg_schema_has('ws_note_locks') || !pg_schema_has('ws_notes', 'folder_id')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    return ws_note_lock_folder_closed((int) $folder, (int) $user_id);
 }
 
 /**
