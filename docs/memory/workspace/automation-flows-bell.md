@@ -16,7 +16,7 @@ description: The bell with the Workspace off (#9288): the inbox lines flows, mai
 - Read in the bell is read in the inbox too (`pg_notification_mark_read()`), with the Workspace on or flows running, so GET /workspace/inbox and the bell agree.
 
 ## Does such a line wake a device?
-- Yes (#16047): the sender asks the bell's kinds, `ws_push_still_relevant()` → `pg_notification_ws_kind_through_now()` (`pg_notification_off_kinds_now()`, the list `pg_notification_off_line()` reads); before, `pg_push_queue_still_relevant()` dropped every `ws` row with the Workspace off. A channel's line stays silent; quiet hours hold (`pg_panel_push_pending()`), the "still relevant" check too.
+- Yes (#16047, PR #16071): the sender asks the bell's kinds, `ws_push_still_relevant()` → `pg_notification_ws_kind_through_now()` (`pg_notification_off_kinds_now()`, the list `pg_notification_off_line()` reads); before, `pg_push_queue_still_relevant()` dropped every `ws` row with the Workspace off. A channel's line stays silent; quiet hours hold (`pg_panel_push_pending()`), the "still relevant" check too.
 - The banner's tap opens the bell row's url (the run, Data's Shared with me; nothing for Let people know). The switch: the bell's foot, "Notifications on this device".
 
 ## Why?
