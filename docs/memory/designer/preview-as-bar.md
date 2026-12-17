@@ -10,7 +10,9 @@ module: designer
 - The page is pushed down by the bar's height (`--pg-pva-h` on `html`, padding-top); Bootstrap's `.fixed-top` and `.sticky-top` move under it. "Hotspots" stays at the lower left.
 
 ## When does it show?
-- From the answer's `setups` (sid => {case, record, source, cases}, `pg_designer_preview_widgets()`): "Record" when a widget has a record source, "Case" when the widgets have more than "Typical", "Visitor" when the page's tree has an audience condition (`_sdPvAsAudience()`). None: no bar, no part loaded, the Preview as before.
+- From the answer's `setups` (sid => {case, record, source, cases, visitor}, `pg_designer_preview_widgets()`): "Record" when a widget has a record source, "Case" when the widgets have more than "Typical", "Visitor" when the page's tree has an audience condition (`_sdPvAsAudience()`). None: no bar, no part loaded, the Preview as before.
+- "Visitor" also shows when a Data view's table shows only to signed-in members or named people (`setups[sid].visitor`, `pg_data_view_widget_offers_visitor()`): "Signed out" and "Signed in" alone, the visit rows only with an audience condition (#16077).
+- The "Case" menu's label is `_sdT('Situation')` (Turkish "Durum"): the shared "Case" is the typography row's letter case, "Harf Durumu" (#16077).
 - Access rules are not known to the editor yet: `page.access_rules` is sent false and "Member of a group" is not drawn.
 
 ## What does the choice send?

@@ -19821,14 +19821,28 @@ const StyleDesigner = (function () {
 
     // ── The Data view on the canvas ──────────────────────────────────────
     // The part bound as section 'data_view' holds what the server draws for
-    // the widget's description (api.php designer/preview_widgets, drawn with
-    // an empty layout so only the view comes back): the chart or the table
-    // of the chosen Data table as the editor may read it, or the muted line
-    // saying why it is not shown. Until a table is chosen, or while the
-    // answer is on its way, a sample chart stands there. Canvas-only DOM,
-    // inert, never in the tree JSON.
+    // the widget's description (api.php designer/preview_widgets with
+    // `canvas`, drawn with an empty layout so only the view comes back): the
+    // chart or the table of the chosen Data table drawn for the person
+    // designing when they read the table, with a line saying who sees it on
+    // the site, or the muted line saying why it is not shown. Until a table
+    // is chosen, or while the answer is on its way, a sample chart stands
+    // there. Canvas-only DOM, inert, never in the tree JSON. The answers are
+    // asked again with the panel's table list and when the window gets the
+    // focus back, so Site access saved in another tab or a new row shows.
     var _sdDataViewCache = {};    // sid -> { key, html, pending }
     var _sdDataViewTimers = {};
+
+    function _sdDataViewStale() {
+        Object.keys(_sdDataViewCache).forEach(function (sid) {
+            var entry = _sdDataViewCache[sid];
+            if (entry && entry.key && !entry.pending) _sdDataViewFetch(parseInt(sid, 10), entry.key, entry.key);
+        });
+    }
+
+    window.addEventListener('focus', function () {
+        if (Object.keys(_sdDataViewCache).length) _sdDataViewStale();
+    });
 
     function _sdDataViewFetch(sid, cfgJson, key) {
         var entry = _sdDataViewCache[sid] || (_sdDataViewCache[sid] = { key: '', html: '' });
@@ -19838,13 +19852,16 @@ const StyleDesigner = (function () {
             var page = (typeof _pgActivePage === 'function') ? _pgActivePage() : null;
             _pgApiPost('preview_widgets', {
                 page_id: (page && page.page_id) ? parseInt(page.page_id, 10) : 0,
+                canvas: true,
                 widgets: [{ id: sid, tree_json: JSON.stringify({ type: 'root', props: {}, children: [] }), system_region_config: cfgJson }]
             }).then(function (res) {
                 if (entry.pending !== key) return;
                 entry.key = key;
-                entry.html = (res && res.status === 'success' && res.html && typeof res.html[sid] === 'string') ? res.html[sid] : '';
+                var html = (res && res.status === 'success' && res.html && typeof res.html[sid] === 'string') ? res.html[sid] : '';
+                var same = html === entry.html;
+                entry.html = html;
                 entry.pending = null;
-                if (typeof renderCanvas === 'function') renderCanvas();
+                if (!same && typeof renderCanvas === 'function') renderCanvas();
             }).catch(function () {
                 if (entry.pending === key) { entry.key = key; entry.html = ''; entry.pending = null; }
             });
@@ -19902,16 +19919,18 @@ const StyleDesigner = (function () {
     }
 
     // ── The Data widget's panel ─────────────────────────────────────────
-    // The tables the person manages (designer/data_view_tables), each open
+    // The tables the person reads (designer/data_view_tables), each open
     // or closed to the site, with only the columns the site reads. Asked
     // again when the panel is drawn half a minute after the last answer, so
-    // a table opened under Site access meanwhile shows up.
+    // a table opened under Site access meanwhile shows up; the canvas's
+    // views are asked again with it.
     var _sdDataViewTables = { at: 0, loading: false, ready: false, tables: null };
 
     function _sdDataViewTablesGet() {
         var st = _sdDataViewTables;
         if (st.loading || (st.tables && (Date.now() - st.at) < 30000)) return st;
         st.loading = true;
+        if (st.tables) _sdDataViewStale();
         _pgApiPost('data_view_tables', {}).then(function (res) {
             var before = JSON.stringify([st.ready, st.tables]);
             st.loading = false;
@@ -20058,10 +20077,10 @@ const StyleDesigner = (function () {
             });
             opts += '</optgroup>';
         }
-        if (curId && !cur) opts += '<option value="' + curId + '" selected disabled>' + esc(_sdT('Table #{var} (not one you manage)', String(curId))) + '</option>';
+        if (curId && !cur) opts += '<option value="' + curId + '" selected disabled>' + esc(_sdT('Table #{var} (not one you read)', String(curId))) + '</option>';
         var body = row(_sdT('Data table'),
             '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="table">' + opts + '</select>' +
-            ((open.length || (cur && cur.state !== 'open')) ? '' : hint(esc(_sdT('None of the tables you manage is open to the site.')) + ' ' + _sdT('A table is opened under {var}.', where))) +
+            ((open.length || (cur && cur.state !== 'open')) ? '' : hint(esc(_sdT('None of the tables you read is open to the site.')) + ' ' + _sdT('A table is opened under {var}.', where))) +
             ((cur && cur.state !== 'open') ? hint(_sdT('This table is closed to the site: visitors see nothing of it. It is opened under {var}.', where)) : '') +
             (open.length ? hint(esc(_sdT('Only tables whose View is open to the site are offered, and only the columns they open.'))) : ''));
         if (!cur || cur.state !== 'open') return body;
@@ -92759,7 +92778,7 @@ const StyleDesigner = (function () {
         if (!_sdLivePreviewOpen()) return;
         var offers = !!setups && Object.keys(setups).some(function (sid) {
             var s = setups[sid] || {};
-            return !!s.source || (Array.isArray(s.cases) && s.cases.length > 1);
+            return !!s.source || !!s.visitor || (Array.isArray(s.cases) && s.cases.length > 1);
         });
         if (!offers && setups && _sdPvAsAudience()) offers = true;
         var check = _sdPvAs.check && !!setups;

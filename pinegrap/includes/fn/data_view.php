@@ -243,14 +243,19 @@ function pg_data_view_table($table_id)
  * @param mixed      $cfg     the stored description
  * @param int        $user_id the signed-in account, 0 when signed out
  * @param array|null $reader  pg_data_view_reader() (tests give their own)
+ * @param bool       $designing drawn on the canvas for a person who reads
+ *                              the table in the Workspace: the View level
+ *                              (above Nobody) is not asked of $user_id;
+ *                              the open columns still are
  * @return array state ('' shown; gone, description, closed, refused), data
  *               (the checked description), name, columns {id: {name, type,
  *               a money column's decimals}},
- *               rows [{cells}], cut
+ *               rows [{cells}], cut, level (the View level), people (a
+ *               refused view's named people)
  */
-function pg_data_view_rows($table, $cfg, $user_id, $reader = null)
+function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = false)
 {
-    $out = array('state' => '', 'data' => null, 'name' => '', 'columns' => array(), 'rows' => array(), 'cut' => 0);
+    $out = array('state' => '', 'data' => null, 'name' => '', 'columns' => array(), 'rows' => array(), 'cut' => 0, 'level' => 0, 'people' => array());
     $state = function ($state) use ($out) {
         return array('state' => $state) + $out;
     };
@@ -271,15 +276,18 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null)
         return $state('gone');
     }
 
-    if (pg_data_site_level($table, 'view') === PG_DATA_SITE_NOBODY) {
-        return $state('closed');
+    $level = pg_data_site_level($table, 'view');
+    $out['level'] = $level;
+
+    if ($level === PG_DATA_SITE_NOBODY) {
+        return array('level' => $level) + $state('closed');
     }
 
     $reader = is_array($reader) ? $reader : pg_data_view_reader();
-    $people = (pg_data_site_level($table, 'view') === PG_DATA_SITE_NAMED) ? (array) $reader['people']((int) $table['id'], 'view') : array();
+    $people = (!$designing && ($level === PG_DATA_SITE_NAMED)) ? (array) $reader['people']((int) $table['id'], 'view') : array();
 
-    if (!pg_data_site_may($table, 'view', $user_id, $people)) {
-        return $state('refused');
+    if (!$designing && !pg_data_site_may($table, 'view', $user_id, $people)) {
+        return array('people' => $people, 'level' => $level) + $state('refused');
     }
 
     $all = (array) $reader['columns']((int) $table['id']);
@@ -340,6 +348,46 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null)
 }
 
 /**
+ * The page's colours for a chart drawn on the data layer's light palette:
+ * each palette colour (ground, words, grid, baseline, the automatic series
+ * and an area's wash of them) => the CSS value from the design's Bootstrap
+ * tokens, its palette colour as the fallback, so a chart follows a dark
+ * page, a dark section (data-bs-theme) and the site's dark mode. A colour
+ * chosen under "Colours" is no palette colour and keeps its own. Pure.
+ *
+ * @return array #rrggbb => CSS colour
+ */
+function pg_data_view_paint()
+{
+    $guide = pg_image_draw_data_guide();
+    $p = $guide['palettes']['light'];
+    $mix = (int) $guide['marks']['areaMix'];
+    $ground = 'var(--bs-body-bg, ' . $p['background'] . ')';
+    $paint = array(
+        $p['background'] => $ground,
+        $p['ink']        => 'var(--bs-body-color, ' . $p['ink'] . ')',
+        $p['ink2']       => 'var(--bs-secondary-color, ' . $p['ink2'] . ')',
+        $p['ink3']       => 'var(--bs-tertiary-color, ' . $p['ink3'] . ')',
+        $p['grid']       => 'var(--bs-border-color-translucent, ' . $p['grid'] . ')',
+        $p['baseline']   => 'var(--bs-border-color, ' . $p['baseline'] . ')',
+        $p['other']      => 'var(--bs-secondary-color, ' . $p['other'] . ')',
+    );
+    $tokens = array('primary', 'success', 'warning', 'danger', 'info');
+
+    foreach ($p['series'] as $i => $hex) {
+        $token = 'var(--bs-' . $tokens[$i % count($tokens)] . ', ' . $hex . ')';
+        $paint[$hex] = $token;
+        $wash = pg_image_draw_data_wash($hex, $p['background']);
+
+        if (!isset($paint[$wash])) {
+            $paint[$wash] = 'color-mix(in srgb, ' . $token . ' ' . $mix . '%, ' . $ground . ')';
+        }
+    }
+
+    return $paint;
+}
+
+/**
  * Marks as SVG text (pg_image_draw_data_marks()): a filled outline as a
  * polygon, a line as a round-capped polyline, a text at its baseline with
  * its anchor; role img with a title. No font is named: the words take the
@@ -351,15 +399,21 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null)
  * @param float  $h
  * @param string $title
  * @param string $id    the title's id, unique on the page
+ * @param array  $paint pg_data_view_paint(): a colour found in it is also
+ *                      written as a style over the attribute
  * @return string
  */
-function pg_data_view_svg($marks, $w, $h, $title, $id)
+function pg_data_view_svg($marks, $w, $h, $title, $id, $paint = array())
 {
     $num = function ($n) {
         return pg_image_draw_data_js_number(pg_image_draw_data_round(is_numeric($n) ? (float) $n : 0));
     };
-    $colour = function ($c) {
-        return (is_string($c) && preg_match('/^#[0-9a-fA-F]{6}$/D', $c)) ? strtolower($c) : 'none';
+    $colour = function ($c, $prop = 'fill') use ($paint) {
+        $hex = (is_string($c) && preg_match('/^#[0-9a-fA-F]{6}$/D', $c)) ? strtolower($c) : 'none';
+        $css = (is_array($paint) && isset($paint[$hex]) && is_string($paint[$hex])) ? $paint[$hex] : '';
+
+        // The attribute stays for a browser that drops the style.
+        return $hex . (($css !== '') ? '" style="' . $prop . ':' . h($css) : '');
     };
     $points = function ($pts) use ($num) {
         $out = array();
@@ -381,7 +435,7 @@ function pg_data_view_svg($marks, $w, $h, $title, $id)
                 break;
 
             case 'line':
-                $svg .= '<polyline points="' . $points($mark['pts'] ?? array()) . '" fill="none" stroke="' . $colour($mark['stroke'] ?? '') . '" stroke-width="' . $num($mark['width'] ?? 1)
+                $svg .= '<polyline points="' . $points($mark['pts'] ?? array()) . '" fill="none" stroke="' . $colour($mark['stroke'] ?? '', 'stroke') . '" stroke-width="' . $num($mark['width'] ?? 1)
                     . '" stroke-linecap="round" stroke-linejoin="round"/>';
                 break;
 
@@ -520,22 +574,55 @@ function pg_data_view_table_html($read)
 
 /**
  * The one muted line staff see where a visitor sees nothing, saying why;
- * '' for a view that is shown.
+ * '' for a view that is shown. A refused view names who sees it, and in a
+ * Preview drawn signed out, when the operator would see it, the bar's
+ * "Visitor" > "Signed in" that shows it.
  *
  * @param string $state pg_data_view_rows()'s state, or off
+ * @param int    $level the table's View level (PG_DATA_SITE_*)
+ * @param bool   $hint  name "Visitor" > "Signed in"
  * @return string
  */
-function pg_data_view_staff_line($state)
+function pg_data_view_staff_line($state, $level = 0, $hint = false)
 {
     $why = array(
         'off'         => lang('Data tables are not on at this site.'),
         'gone'        => lang('The Data table this view shows is not there.'),
         'description' => lang('This Data view cannot be read: choose its table and columns again.'),
         'closed'      => lang('This Data table is not open to the site: open its Site access, and the columns this view shows.'),
-        'refused'     => lang('Visitors who may view this Data table see it here.'),
+        'refused'     => ((int) $level === PG_DATA_SITE_NAMED) ? lang('Only the people named under Site access see this Data table.')
+            : (((int) $level === PG_DATA_SITE_MEMBERS) ? lang('Only signed-in members see this Data table.') : lang('Visitors who may view this Data table see it here.')),
     );
 
-    return isset($why[$state]) ? '<p class="text-body-secondary small mb-0">' . h($why[$state]) . '</p>' . "\n" : '';
+    if (!isset($why[$state])) {
+        return '';
+    }
+
+    $line = $why[$state];
+
+    if ($hint && ($state === 'refused')) {
+        $line .= ' ' . lang('Choose Visitor › Signed in in the bar above to see it.');
+    }
+
+    return '<p class="text-body-secondary small mb-0">' . h($line) . '</p>' . "\n";
+}
+
+/**
+ * The muted line under a view drawn on the canvas for the person
+ * designing: who sees it on the site. '' for a level that shows nobody.
+ *
+ * @param int $level the table's View level (PG_DATA_SITE_*)
+ * @return string
+ */
+function pg_data_view_audience_line($level)
+{
+    $who = array(
+        PG_DATA_SITE_EVERYONE => lang('On the site: everyone'),
+        PG_DATA_SITE_MEMBERS  => lang('On the site: every signed-in member'),
+        PG_DATA_SITE_NAMED    => lang('On the site: the people named under Site access'),
+    );
+
+    return isset($who[(int) $level]) ? '<p class="text-body-secondary small mt-2 mb-0">' . h($who[(int) $level]) . '</p>' . "\n" : '';
 }
 
 /**
@@ -548,9 +635,12 @@ function pg_data_view_staff_line($state)
  * @param bool       $staff   whether the viewer may edit the page
  * @param array|null $reader  pg_data_view_reader() (tests give their own)
  * @param array|null $table   the table (tests give their own; else read)
+ * @param array      $options designing (pg_data_view_rows()), operator:
+ *                            the account behind a Preview drawn signed out,
+ *                            0 none
  * @return string
  */
-function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null)
+function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null, $options = array())
 {
     static $count = 0;
 
@@ -562,25 +652,45 @@ function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null
         $table = pg_data_view_table(is_array($cfg) && isset($cfg['table']) && is_numeric($cfg['table']) ? (int) $cfg['table'] : 0);
     }
 
-    $read = pg_data_view_rows($table, $cfg, $user_id, $reader);
+    $options = is_array($options) ? $options : array();
+    $designing = $staff && !empty($options['designing']);
+    $read = pg_data_view_rows($table, $cfg, $user_id, $reader, $designing);
 
     if ($read['state'] !== '') {
-        return $staff ? pg_data_view_staff_line($read['state']) : '';
+        if (!$staff) {
+            return '';
+        }
+
+        $operator = (int) ($options['operator'] ?? 0);
+        $hint = ($read['state'] === 'refused') && ($operator > 0) && pg_data_site_may($table, 'view', $operator, $read['people']);
+
+        return pg_data_view_staff_line($read['state'], $read['level'], $hint);
     }
 
     $d = $read['data'];
+    $under = $designing ? pg_data_view_audience_line($read['level']) : '';
 
     if ($d['show'] === 'table') {
-        return '<div class="pg-data-view">' . pg_data_view_table_html($read) . '</div>' . "\n";
+        return '<div class="pg-data-view">' . pg_data_view_table_html($read) . $under . '</div>' . "\n";
     }
 
     $words = array('empty' => lang('No rows to show.'), 'refused' => lang('You cannot read this table.'), 'more' => lang('%d more rows'), 'count' => lang('Count'), 'other' => lang('Other'));
     $layer = $d;
     unset($layer['columns'], $layer['where']);
     $drawn = pg_image_draw_data_layer_marks($layer, PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, array('columns' => $read['columns'], 'rows' => $read['rows']), $words);
+    $marks = (array) $drawn['marks'];
+    $ground = pg_image_draw_data_guide()['palettes']['light']['background'];
+
+    // The palette's ground under the whole chart is left out: the chart
+    // stands on the page's own background, not on a white card.
+    if (isset($marks[0]['t'], $marks[0]['fill']) && ($marks[0]['t'] === 'poly') && (strtolower((string) $marks[0]['fill']) === $ground)) {
+        array_shift($marks);
+    }
+
     $count++;
 
     return '<figure class="pg-data-view mb-0">'
-        . pg_data_view_svg($drawn['marks'], PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, ($d['title'] !== '') ? $d['title'] : $read['name'], 'pg-data-view-' . $count)
+        . pg_data_view_svg($marks, PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, ($d['title'] !== '') ? $d['title'] : $read['name'], 'pg-data-view-' . $count, pg_data_view_paint())
+        . ($under !== '' ? '<figcaption>' . $under . '</figcaption>' : '')
         . '</figure>' . "\n";
 }

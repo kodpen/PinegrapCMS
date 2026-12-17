@@ -116,3 +116,43 @@ function test_data_view_cell_keeps_the_column_decimals()
 	);
 	pg_assert_contains('>1.500</td>', pg_data_view_table_html($read), 'the table writes a money cell by its column decimals');
 }
+
+function test_data_view_widget_lists_the_tables_the_person_reads()
+{
+	$rows = array(
+		array('id' => 4, 'name' => 'Owned', 'access' => 'owner'),
+		array('id' => 5, 'name' => 'Edited', 'access' => 'edit'),
+		array('id' => 6, 'name' => 'Read', 'access' => 'view'),
+		array('id' => 7, 'name' => 'None', 'access' => ''),
+		array('id' => 0, 'name' => 'Broken', 'access' => 'owner'),
+	);
+	pg_assert_same(array(4, 5, 6), array_keys(pg_data_view_widget_readable($rows)), 'every table the person reads, in order; none they do not');
+	pg_assert_same(array(), pg_data_view_widget_readable(null), 'nothing');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	pg_assert_contains('pg_data_view_widget_read_tables($user)), 0, 200)', $src, 'the panel lists by the rule the canvas draws by');
+	pg_assert_contains("'designing' => isset(\$read[\$table_id])", $src, 'the canvas draws only a table the person reads');
+
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	pg_assert_contains("if (\$pv_canvas) pg_data_view_widget_designer(\$user);", $panel, 'the canvas sets the person designing');
+	pg_assert_contains("if (\$pv_canvas) pg_data_view_widget_designer(false);", $panel, 'and clears it');
+	pg_assert_same(null, pg_data_view_widget_designer(), 'no one is designing outside that request');
+
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	pg_assert_contains("if (\$type === 'data_view' && pg_data_view_widget_offers_visitor(\$cfg)) {", $designer, 'the Preview\'s setups offer "Visitor" for a Data view of members or named people');
+	pg_assert_false(pg_data_view_widget_offers_visitor(array('table' => 0)), 'not without a table');
+}
+
+function test_data_view_widget_canvas_asks_again()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('canvas: true,', $js, 'the canvas asks as the person designing');
+	pg_assert_contains("window.addEventListener('focus', function () {\n        if (Object.keys(_sdDataViewCache).length) _sdDataViewStale();", $js, 'asked again when the window gets the focus back');
+	pg_assert_contains("if (st.tables) _sdDataViewStale();", $js, 'and with the panel\'s table list');
+	pg_assert_contains('!!s.visitor ||', $js, 'a Data view\'s visitor offer loads the bar');
+
+	$bar = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_previewas.js');
+	pg_assert_contains('visitor: S.audience || dataVisitor()', $bar, '"Visitor" for a Data view of members or named people');
+	pg_assert_true(strpos($bar, "_sdT('Case')") === false, 'the bar\'s case menu has a text of its own');
+	pg_assert_same('Durum', pg_lang_map('tr')['Situation'] ?? null, 'whose Turkish is Durum');
+}

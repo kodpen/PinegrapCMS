@@ -71,6 +71,26 @@ function pg_data_view_widget_personal($table, $user_id)
 }
 
 /**
+ * A description written in the page's language: one without a format of
+ * its own (en | tr) takes Turkish on a Turkish page, English on any other,
+ * so its figures and dates read as the page does. Pure.
+ *
+ * @param array  $description
+ * @param string $language    lang(array('info' => true))
+ * @return array
+ */
+function pg_data_view_widget_format($description, $language)
+{
+    $description = is_array($description) ? $description : array();
+
+    if (!in_array($description['format'] ?? '', array('en', 'tr'), true)) {
+        $description['format'] = (strtolower((string) $language) === 'tr') ? 'tr' : 'en';
+    }
+
+    return $description;
+}
+
+/**
  * The widget's layout with its view's place marked: the children of the
  * first part bound as section 'data_view' become one marker. false when no
  * part is bound. Pure.
@@ -206,10 +226,69 @@ function pg_data_view_widget_tables_shape($tables, $columns_of)
 }
 
 /**
+ * The tables of a reached list the person reads (their access gives the
+ * right to read), by id, in the order given. Pure.
+ *
+ * @param array[] $tables ws_wtables_reached() rows with access
+ * @return array[] table id => row
+ */
+function pg_data_view_widget_readable($tables)
+{
+    $read = array();
+
+    foreach ((array) $tables as $table) {
+        if (is_array($table) && ((int) ($table['id'] ?? 0) > 0) && ws_wtable_may((string) ($table['access'] ?? ''), 'read')) {
+            $read[(int) $table['id']] = $table;
+        }
+    }
+
+    return $read;
+}
+
+/**
+ * The Data tables a person reads in the Workspace (ws_wtables_reached()
+ * with the right to read), by id, each with its site access. The one rule
+ * of the widget's panel list, of the view drawn on the canvas for the
+ * person designing and of the Preview's visitor offer, so a table that can
+ * be chosen can be drawn. Kept per account for the request. Empty when
+ * Data is off for them or the step that brings site access has not run.
+ *
+ * @param array $user validate_user()
+ * @return array[] table id => ws_wtables row with access, site_* columns
+ */
+function pg_data_view_widget_read_tables($user)
+{
+    static $kept = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_view.php');
+    $uid = is_array($user) ? (int) ($user['id'] ?? 0) : 0;
+
+    if (($uid <= 0) || !pg_data_user_may($user) || !pg_data_site_ready()) {
+        return array();
+    }
+
+    if (isset($kept[$uid])) {
+        return $kept[$uid];
+    }
+
+    pg_data_view_load();
+    $read = pg_data_view_widget_readable(ws_wtables_reached(ws_viewer($user), 'all'));
+
+    if ($read) {
+        foreach ((array) db_items("SELECT id, site_view, site_add, site_update, site_delete, site_rules FROM ws_wtables
+            WHERE id IN ('" . implode("','", array_keys($read)) . "')") as $site) {
+            $read[(int) $site['id']] = array_merge($read[(int) $site['id']], $site);
+        }
+    }
+
+    return $kept[$uid] = $read;
+}
+
+/**
  * The tables the widget panel offers a person (designer/data_view_tables):
- * those they reach with the right to manage (ws_wtable_may() 'manage'), 200
- * at most, each with its site access read here. ready false when Data is
- * off for them or the step that brings site access has not run.
+ * those they read (pg_data_view_widget_read_tables()), 200 at most. ready
+ * false when Data is off for them or the step that brings site access has
+ * not run.
  *
  * @param array $user validate_user()
  * @return array ready, tables (pg_data_view_widget_tables_shape())
@@ -222,28 +301,50 @@ function pg_data_view_widget_tables($user)
         return array('ready' => false, 'tables' => array());
     }
 
-    pg_data_view_load();
-    $viewer = ws_viewer($user);
-    $managed = array();
+    $read = array_slice(array_values(pg_data_view_widget_read_tables($user)), 0, 200);
 
-    foreach (ws_wtables_reached($viewer, 'all') as $table) {
-        if (ws_wtable_may((string) ($table['access'] ?? ''), 'manage')) {
-            $managed[(int) $table['id']] = $table;
-        }
+    return array('ready' => true, 'tables' => pg_data_view_widget_tables_shape($read, 'ws_wtable_columns'));
+}
 
-        if (count($managed) >= 200) {
-            break;
-        }
+/**
+ * The account the canvas draws Data views for: set by designer/
+ * preview_widgets when the canvas asks (never by the Preview), cleared
+ * after. A view is then drawn for that person when they read its table
+ * (pg_data_view_widget_read_tables()), whatever its View level above
+ * Nobody: the columns the site reads and no other.
+ *
+ * @param array|false|null $user validate_user() to set, false to clear,
+ *                               null to read
+ * @return array|null
+ */
+function pg_data_view_widget_designer($user = null)
+{
+    static $designer = null;
+
+    if ($user === false) {
+        $designer = null;
+    } elseif (is_array($user)) {
+        $designer = $user;
     }
 
-    if ($managed) {
-        foreach ((array) db_items("SELECT id, site_view, site_add, site_update, site_delete, site_rules FROM ws_wtables
-            WHERE id IN ('" . implode("','", array_keys($managed)) . "')") as $site) {
-            $managed[(int) $site['id']] = array_merge($managed[(int) $site['id']], $site);
-        }
-    }
+    return $designer;
+}
 
-    return array('ready' => true, 'tables' => pg_data_view_widget_tables_shape(array_values($managed), 'ws_wtable_columns'));
+/**
+ * Whether the Preview offers "Visitor" for a Data view: its table shows
+ * only to signed-in members or named people, so "Signed in" (read as the
+ * operator) can draw what "Signed out" does not.
+ *
+ * @param mixed $cfg the widget's settings
+ * @return bool
+ */
+function pg_data_view_widget_offers_visitor($cfg)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_view.php');
+    $table_id = (is_array($cfg) && isset($cfg['table']) && is_numeric($cfg['table'])) ? (int) $cfg['table'] : 0;
+    $table = ($table_id > 0) ? pg_data_view_table($table_id) : null;
+
+    return is_array($table) && in_array(pg_data_site_level($table, 'view'), array(PG_DATA_SITE_NAMED, PG_DATA_SITE_MEMBERS), true);
 }
 
 /**
@@ -283,6 +384,7 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
         }
     }
 
+    $description = pg_data_view_widget_format($description, (string) lang(array('info' => true)));
     $viewer = pg_data_view_widget_viewer(
         pg_preview_as_viewer(),
         (defined('USER_ID') && is_scalar(USER_ID)) ? (int) USER_ID : 0,
@@ -301,7 +403,18 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
             pg_page_cache_personal('data_view');
         }
 
-        $view = pg_data_view_html($description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array());
+        $designer = $viewer['staff'] ? pg_data_view_widget_designer() : null;
+        $read = $designer ? pg_data_view_widget_read_tables($designer) : array();
+        $operator = (defined('USER_ID') && is_scalar(USER_ID)) ? (int) USER_ID : 0;
+        $options = array(
+            // The canvas: drawn for the person designing when they read
+            // the table; its rows and open columns they already read.
+            'designing' => isset($read[$table_id]),
+            // A Preview drawn signed out names the bar's "Visitor" >
+            // "Signed in" when the operator would see the view.
+            'operator'  => (pg_preview_as_viewer()['preview'] ?? false) && !$designer && ($viewer['user_id'] === 0) ? $operator : 0,
+        );
+        $view = pg_data_view_html($description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array(), $options);
     }
 
     // No form posts to this widget: its Messages block, if a layout

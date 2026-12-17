@@ -11558,6 +11558,11 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
                 'source' => pg_preview_as_record_source($type),
                 'cases'  => pg_preview_as_kind_cases($type),
             );
+            // A Data view of a table for members or named people offers
+            // "Visitor" ("Signed out" / "Signed in").
+            if ($type === 'data_view' && pg_data_view_widget_offers_visitor($cfg)) {
+                $setups[(int)$sid]['visitor'] = true;
+            }
 
             $html = pg_preview_as_while($setup, function () use ($sid) {
                 ob_start();

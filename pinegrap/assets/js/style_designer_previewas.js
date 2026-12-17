@@ -133,8 +133,16 @@ StyleDesigner.definePart('previewas', function (K) {
         return CASES.filter(function (c) { return have[c]; });
     }
 
+    // "Visitor" shows for a page with an audience condition, and for one
+    // holding a Data view whose table shows only to signed-in members or
+    // named people (its setup's `visitor`): there "Signed out" and
+    // "Signed in" alone, the visit rows only with an audience condition.
+    function dataVisitor() {
+        return Object.keys(S.setups).some(function (sid) { return !!(S.setups[sid] || {}).visitor; });
+    }
+
     function offer() {
-        return { record: recordSids().length > 0, visitor: S.audience, case: pageCases().length > 1 };
+        return { record: recordSids().length > 0, visitor: S.audience || dataVisitor(), case: pageCases().length > 1 };
     }
 
     function shown() {

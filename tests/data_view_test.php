@@ -337,3 +337,87 @@ function test_data_view_a_visitor_sees_nothing_staff_see_why()
 	pg_assert_contains('text-body-secondary', pg_data_view_html($cfg, 0, true, data_view_test_reader(), $closed), 'staff see the line');
 	pg_assert_same('', pg_data_view_staff_line(''), 'nothing to say when it is shown');
 }
+
+function test_data_view_drawn_for_the_person_designing()
+{
+	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11, 14, 15, 12));
+
+	foreach (array('2' => 'On the site: every signed-in member', '1' => 'On the site: the people named under Site access', '3' => 'On the site: everyone') as $level => $line) {
+		$table = data_view_test_table(array('site_view' => $level));
+		$read = pg_data_view_rows($table, $cfg, 0, data_view_test_reader(array(9)), true);
+		pg_assert_same('', $read['state'], 'level ' . $level . ': drawn for the person designing');
+		pg_assert_same(array('11', '12'), array_map('strval', array_keys($read['columns'])), 'level ' . $level . ': only the open columns');
+
+		$html = pg_data_view_html($cfg, 0, true, data_view_test_reader(array(9)), $table, array('designing' => true));
+		pg_assert_contains('North', $html, 'level ' . $level . ': the rows the site reads');
+		pg_assert_contains(h(lang($line)), $html, 'level ' . $level . ': the line under it says who sees it');
+		pg_assert_true(strpos($html, 'hidden-') === false && strpos($html, 'Secret note') === false && strpos($html, 'Owner') === false, 'level ' . $level . ': a closed column never in the output');
+	}
+
+	$members = data_view_test_table(array('site_view' => '2'));
+	pg_assert_same('refused', pg_data_view_rows($members, $cfg, 0, data_view_test_reader(), false)['state'], 'a person who does not read the table is still refused');
+	pg_assert_contains(h(lang('Only signed-in members see this Data table.')), pg_data_view_html($cfg, 0, true, data_view_test_reader(), $members), 'and sees the staff line');
+	pg_assert_same('', pg_data_view_html($cfg, 0, false, data_view_test_reader(), $members, array('designing' => true)), 'designing is never taken from a visitor');
+	pg_assert_same('closed', pg_data_view_rows(data_view_test_table(array('site_view' => '0')), $cfg, 0, data_view_test_reader(), true)['state'], 'a closed table stays closed on the canvas');
+	pg_assert_same('closed', pg_data_view_rows(data_view_test_table(array('site_view' => '2', 'site_rules' => null)), $cfg, 0, data_view_test_reader(), true)['state'], 'and a table with no open column');
+	pg_assert_true(strpos(pg_data_view_html(array('table' => 7, 'label' => 11, 'values' => array(12)), 0, true, data_view_test_reader(), $members, array('designing' => true)), '<figcaption>') !== false, 'a chart carries the line in its caption');
+}
+
+function test_data_view_staff_line_names_the_level()
+{
+	pg_assert_contains(h(lang('Only signed-in members see this Data table.')), pg_data_view_staff_line('refused', PG_DATA_SITE_MEMBERS), 'members');
+	pg_assert_contains(h(lang('Only the people named under Site access see this Data table.')), pg_data_view_staff_line('refused', PG_DATA_SITE_NAMED), 'named people');
+	pg_assert_contains(h(lang('Choose Visitor › Signed in in the bar above to see it.')), pg_data_view_staff_line('refused', PG_DATA_SITE_MEMBERS, true), 'the hint');
+	pg_assert_true(strpos(pg_data_view_staff_line('closed', PG_DATA_SITE_NOBODY, true), h(lang('Choose Visitor › Signed in in the bar above to see it.'))) === false, 'no hint on a closed table');
+
+	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11));
+	$hint = h(lang('Choose Visitor › Signed in in the bar above to see it.'));
+	pg_assert_contains($hint, pg_data_view_html($cfg, 0, true, data_view_test_reader(), data_view_test_table(array('site_view' => '2')), array('operator' => 5)), 'a Preview signed out: the operator, a member, would see it');
+	pg_assert_contains($hint, pg_data_view_html($cfg, 0, true, data_view_test_reader(array(5)), data_view_test_table(array('site_view' => '1')), array('operator' => 5)), 'a named operator would see it');
+	pg_assert_true(strpos(pg_data_view_html($cfg, 0, true, data_view_test_reader(array(9)), data_view_test_table(array('site_view' => '1')), array('operator' => 5)), $hint) === false, 'an operator not named gets no hint');
+	pg_assert_true(strpos(pg_data_view_html($cfg, 0, true, data_view_test_reader(), data_view_test_table(array('site_view' => '2'))), $hint) === false, 'no operator, no hint');
+}
+
+function test_data_view_chart_takes_the_page_colours()
+{
+	$cfg = array('table' => 7, 'label' => 11, 'values' => array(12, 13), 'kind' => 'area');
+	$html = pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table());
+	$light = pg_image_draw_data_guide()['palettes']['light'];
+
+	pg_assert_contains('style="fill:var(--bs-body-color, ' . $light['ink'] . ')"', $html, 'the words take the body colour');
+	pg_assert_contains('var(--bs-border-color', $html, 'the grid and baseline the border colours');
+	pg_assert_contains('stroke:var(--bs-primary, ' . $light['series'][0] . ')', $html, 'the first series the primary colour');
+	pg_assert_contains('stroke:var(--bs-success, ' . $light['series'][1] . ')', $html, 'the second the success colour');
+	pg_assert_contains('color-mix(in srgb, var(--bs-primary', $html, 'an area\'s wash is mixed from the token and the ground');
+	pg_assert_true(strpos($html, '<polygon points="0,0 ' . PG_DATA_VIEW_CHART_W) === false, 'the ground rectangle is left out');
+
+	$chosen = pg_data_view_html(array('colours' => array('#123456', '#abcdef')) + $cfg, 0, false, data_view_test_reader(), data_view_test_table());
+	pg_assert_contains('stroke="#123456"', $chosen, '"Colours" keeps choosing the series colours');
+	pg_assert_true(strpos($chosen, 'var(--bs-primary') === false, 'and no token stands over them');
+
+	$paint = pg_data_view_paint();
+	foreach ($paint as $hex => $css) {
+		pg_assert_true(preg_match('/^#[0-9a-f]{6}$/', $hex) === 1, $hex . ': a palette colour');
+		pg_assert_true(strpos($css, '"') === false && strpos($css, ';') === false, $hex . ': a plain CSS value');
+	}
+}
+
+function test_data_view_takes_the_page_language_form()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11, 12, 16));
+
+	pg_assert_same('tr', pg_data_view_widget_format($cfg, 'tr')['format'], 'a Turkish page writes the Turkish form');
+	pg_assert_same('en', pg_data_view_widget_format($cfg, 'de')['format'], 'any other language the English one');
+	pg_assert_same('en', pg_data_view_widget_format(array('format' => 'en') + $cfg, 'tr')['format'], 'a description\'s own format stays');
+
+	$tr = pg_data_view_html(pg_data_view_widget_format($cfg, 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
+	$en = pg_data_view_html(pg_data_view_widget_format($cfg, 'en'), 0, false, data_view_test_reader(), data_view_test_table());
+	pg_assert_contains('15.250', $tr, 'tr: a figure');
+	pg_assert_contains('01.12.2026', $tr, 'tr: a date');
+	pg_assert_contains('15,250', $en, 'en: a figure');
+	pg_assert_contains('Dec 1, 2026', $en, 'en: a date');
+
+	$chart = pg_data_view_html(pg_data_view_widget_format(array('table' => 7, 'label' => 11, 'values' => array(12)), 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
+	pg_assert_true(preg_match('/>\d{1,3}\.\d{3}</', $chart) === 1, 'tr: a chart\'s axis');
+}

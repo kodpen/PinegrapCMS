@@ -1076,18 +1076,23 @@ function pg_panel_designer($request, $action)
             }
             $pv_marks = !empty($request['marks']);
             $pv_setups = array();
+            // The canvas (never the Preview) draws a Data view for the
+            // person designing when they read its table in the Workspace.
+            $pv_canvas = !empty($request['canvas']);
             if ($pv_marks) pg_designer_audit_render(true);
+            if ($pv_canvas) pg_data_view_widget_designer($user);
             try {
                 $pv_html = pg_designer_preview_widgets(
                     $pv['page_id'],
                     $pv_widgets,
                     $pv['comment_settings'],
-                    (isset($request['preview_as']) && is_array($request['preview_as'])) ? $request['preview_as'] : null,
+                    (!$pv_canvas && isset($request['preview_as']) && is_array($request['preview_as'])) ? $request['preview_as'] : null,
                     $user,
                     $pv_setups
                 );
             } finally {
                 if ($pv_marks) pg_designer_audit_render(false);
+                if ($pv_canvas) pg_data_view_widget_designer(false);
             }
             respond(array(
                 'status' => 'success',
