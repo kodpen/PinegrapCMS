@@ -8,7 +8,7 @@ module: widgets_order_form
 - Kind `order_form` (`includes/fn/widgets_order_form.php`), the first type of the owner's order in [[system-widget-page-types]] (5a, #2367). A product group's products go into the cart at once. It posts the classic names (`product_<id>`, `donation_<id>`, `recurring_payment_period_<id>`, `recurring_number_of_payments_<id>`, `recurring_start_date_<id>`, `product_id`, `quantity`, `ship_to`, `add_name`, `submit_add`, `submit_skip`, hidden `page_id`, `require_cookies`) to `order_form.php`; its checks, the items it adds and its redirects are unchanged.
 
 ## Where are the page's settings?
-- In the page's `order_form_pages` row: the handler finds the page by it (no page type check). A designed page gets one at render (`INSERT IGNORE`, not in a background render).
+- In the page's `order_form_pages` row: the handler finds the page by it (no page type check). A designed page gets one at a visit (`INSERT IGNORE`; `pg_preview_as_page_row_write()`: not in a background render or the designer's Preview, which draw the widget's settings over the stored row).
 - Settings `product_group_id`, `product_layout`, `add_button_label`, `add_button_next_page_id`, `skip_button_label`, `skip_button_next_page_id` are written only when the widget has the key; a group or next page of 0 means "the page's own" (`pg_of_page_row_changes()`). A converted classic page keeps its row as stored.
 
 ## How are the controls named?

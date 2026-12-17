@@ -444,12 +444,14 @@ function _pg_sa_page_id()
 }
 
 // The page's shipping_address_and_arrival_pages row, made when missing and
-// brought in line with the widget's settings.
-function _pg_sa_page_settings($page_id, $cfg)
+// brought in line with the widget's settings. Without $write nothing is
+// written: the widget's settings are drawn over the stored row.
+function _pg_sa_page_settings($page_id, $cfg, $write)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return array();
     $row = db_item("SELECT * FROM shipping_address_and_arrival_pages WHERE page_id = '" . $page_id . "'");
+    if (!$write) return array_merge(is_array($row) ? $row : array(), pg_sa_page_row_changes(null, $cfg));
     if (!is_array($row)) {
         db("INSERT IGNORE INTO shipping_address_and_arrival_pages (page_id) VALUES ('" . $page_id . "')");
         $row = db_item("SELECT * FROM shipping_address_and_arrival_pages WHERE page_id = '" . $page_id . "'");
@@ -734,7 +736,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('checkout');
 
     $page_id  = _pg_sa_page_id();
-    $settings = _pg_sa_page_settings($page_id, $cfg);
+    $settings = _pg_sa_page_settings($page_id, $cfg, pg_preview_as_page_row_write($mode));
     if ($page_id > 0 && $mode !== 'background') {
         // The billing step comes back here when the visitor goes back.
         $_SESSION['ecommerce']['shipping_address_and_arrival_page_id'] = $page_id;

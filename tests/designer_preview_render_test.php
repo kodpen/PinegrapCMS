@@ -661,6 +661,44 @@ function test_preview_render_express_order_keeps_its_page_row()
 	pg_assert_contains('if ($_eo_page_id > 0 && $_eo_write) {', substr($head, $open, 60), 'the row is written on a visit only');
 }
 
+// The checkout widgets mirror their settings into the page's own row
+// (billing_information_pages, shipping_address_and_arrival_pages,
+// affiliate_sign_up_form_pages, order_form_pages), which the live checkout
+// reads. A visit writes it; a background render or a Preview widget never
+// does, as the Preview draws the editor's unsaved settings.
+function test_preview_render_page_row_write()
+{
+	pg_assert_true(pg_preview_as_page_row_write('preview'), 'a visit writes the row');
+	pg_assert_false(pg_preview_as_page_row_write('background'), 'a background render does not');
+	$inside = pg_preview_as_while(pg_preview_as_setup('billing_information', array()), function () {
+		return pg_preview_as_page_row_write('preview');
+	});
+	pg_assert_false($inside, 'a Preview widget does not');
+	pg_assert_true(pg_preview_as_page_row_write('preview'), 'restored');
+}
+
+// Each checkout widget asks pg_preview_as_page_row_write() before it writes
+// its page row, and draws the widget's settings over the stored row when it
+// may not write.
+function test_preview_render_checkout_widgets_keep_their_page_rows()
+{
+	$files = array(
+		'widgets_billing_information.php' => '_pg_bi_page_settings',
+		'widgets_shipping_address.php'    => '_pg_sa_page_settings',
+		'widgets_affiliate_sign_up.php'   => '_pg_aff_page_settings',
+		'widgets_order_form.php'          => '_pg_of_page_settings',
+	);
+	foreach ($files as $file => $fn) {
+		$source = designer_preview_render_test_source('includes/fn/' . $file);
+		pg_assert_contains($fn . '($page_id, $cfg, pg_preview_as_page_row_write($mode))', $source, $file . ' asks before it writes');
+		$start = (int) strpos($source, 'function ' . $fn . '(');
+		$body  = substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
+		pg_assert_contains('function ' . $fn . '($page_id, $cfg, $write)', $body, $fn . ' takes the answer');
+		$guard = (int) strpos($body, 'if (!$write)');
+		pg_assert_true($guard > 0 && $guard < (int) strpos($body, 'INSERT IGNORE INTO'), $fn . ' writes nothing without it');
+	}
+}
+
 // A comments widget on a record page shows the thread of the record the
 // page's record widget draws: that widget's own chosen record and case
 // count, not only the page's.
