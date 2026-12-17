@@ -12,7 +12,7 @@ module: list_view_export
 
 ## What does the browser send?
 - `exportView()` posts a hidden multipart form (api.php reads multipart fields as the request) into a hidden iframe, so the list stays: `action=list_table_export`, `token`, `list`, `params` (JSON, the filters included), `search`, `sort`, `columns` (JSON, the shown keys in their shown order, `exportColumns()`), `selection` (the payload as JSON, or empty) and `title` (the table's `aria-label`, the sheet's name).
-- It drops the `pg_download` cookie, says "Preparing the Excel file…" in the foot's status and the live region, then polls the cookie every 400 ms: `pg_download_marker_hook()` sets it on the attachment answer, and the wait ends with "The Excel file is ready.".
+- It drops the `pg_download` cookie, says "Preparing the Excel file…" in the foot's status and live region, then polls the cookie every 400 ms (`pg_download_marker_hook()` sets it on the attachment); the wait ends with "The Excel file is ready.".
 - A refusal is JSON loaded in the frame: its `message` goes to the foot's status line, as a failed batch does. An empty answer (a PHP fatal) or an HTML page fails too (`exportFrameAnswer()`, #15319). The frame and form are removed a second after the end.
 
 ## What does the action do?
@@ -27,7 +27,7 @@ module: list_view_export
 
 ## What is sent and logged?
 - The workbook is written to `data/temp/view_*` (`pg_list_view_export_temp_path()`) and sent as `<list>-<YYYY-MM-DD>.xlsx` (`pg_list_view_export_file_name()`) by `pg_list_view_export_send()`, then deleted.
-- One Site Log line through `log_activity()` (in `pg_list_view_export_send()`): "exported the {list} list to Excel ({n} rows)".
-- Tests: `tests/list_view_export_action_test.php` (request, selection, scope, limit, walk of one batch, button, action row).
+- One Site Log line through `log_activity()` (in `pg_list_view_export_send()`): "exported the {list} list to Excel ({n} rows)". A source's `exported` callable (rows, search) runs first (the audit trail's `export` line).
+- Tests: `tests/list_view_export_action_test.php`.
 
 Related: docs/memory/ui/list-view-export-core.md, docs/memory/ui/list-table-driver.md, docs/memory/ui/loading-curtain.md

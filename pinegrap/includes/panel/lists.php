@@ -228,6 +228,12 @@ function pg_panel_list_table_export($request, $action)
         respond(array('status' => 'error', 'message' => lang('The Excel file could not be written.')));
     }
 
+    // A list that records its exports elsewhere too (the audit trail writes
+    // its own line) is told once the file is whole.
+    if (isset($source['exported']) && is_callable($source['exported'])) {
+        call_user_func($source['exported'], $written, $asked['search']);
+    }
+
     pg_list_view_export_send($path, $source['list'], $written);
 }
 

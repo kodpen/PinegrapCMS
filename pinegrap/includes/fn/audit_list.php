@@ -277,7 +277,8 @@ function pg_audit_list_row(array $line, array $live, array $query, $role = null)
         $record .= ' <a href="' . h($open) . '" class="pg-link-secondary d-inline-flex align-items-center justify-content-center p-1" style="min-width:1.5rem;min-height:1.5rem" title="' . h(lang('Open it')) . '" aria-label="' . h(lang('Open it')) . '"><i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a>';
     }
 
-    $fields = count(pg_audit_view_changes($line['before_json'], $line['after_json']));
+    $field_names = array_column(pg_audit_view_changes($line['before_json'], $line['after_json']), 'field');
+    $fields = count($field_names);
     $changes = ($fields > 0)
         ? '<details class="pg-audit-changes" data-pg-audit-line="' . (int) $line['id'] . '"><summary class="small">' . h(lang(array('string' => '{var:1} fields', 'vars' => array($fields)))) . '</summary><div class="pg-audit-changes-body"></div></details>'
         : '';
@@ -291,7 +292,9 @@ function pg_audit_list_row(array $line, array $live, array $query, $role = null)
         'who' => pg_list_cell($who, ''),
         'action' => pg_list_cell('<a href="' . h(pg_audit_list_link($query, array('action' => (string) $line['action']))) . '" class="pg-link-body-emphasis">' . h(pg_audit_view_label('action', $line['action'])) . '</a>', 'text-nowrap'),
         'record' => pg_list_cell('<div class="pg-audit-record">' . $record . '</div>', ''),
-        'changes' => pg_list_cell($changes, ''),
+        // "Export this view to Excel" names the changed fields; the fold's
+        // text would only give their count.
+        'changes' => pg_list_cell_export(pg_list_cell($changes, ''), 'text', implode(', ', $field_names)),
         'ip' => pg_list_cell(h($line['ip']) . $request, 'small text-nowrap'),
     ));
 }
@@ -337,7 +340,7 @@ function pg_audit_list_source($user, $params)
     $condition = pg_audit_view_condition($filters);
     $query = pg_audit_view_query($filters);
 
-    return pg_list_table_source(array(
+    $source = pg_list_table_source(array(
         'list' => 'view_audit_log',
         'columns' => pg_audit_list_columns(),
         'from' => 'audit_log',
@@ -360,6 +363,35 @@ function pg_audit_list_source($user, $params)
         },
         'params_out' => array('filters' => (object) $query),
     ));
+
+    // A view exported to Excel (list_table_export) is a line in the trail,
+    // as the screen's CSV export is.
+    $source['exported'] = function ($count, $search) use ($query) {
+        pg_audit('export', 'audit', 0, array(), pg_audit_list_export_after($query, $search, $count), lang('Audit trail'));
+    };
+
+    return $source;
+}
+
+/**
+ * The after side of the trail's line for "Export this view to Excel": the
+ * format, the rows written, the screen's filters and the search box's text.
+ *
+ * @param array  $query  pg_audit_view_query() of the filters
+ * @param string $search the search box's text
+ * @param int    $count  the rows written
+ * @return array
+ */
+function pg_audit_list_export_after(array $query, $search, $count)
+{
+    $after = array('format' => 'xlsx', 'rows' => (int) $count) + $query;
+    $search = trim((string) $search);
+
+    if ($search !== '') {
+        $after['search'] = mb_substr($search, 0, 250, 'UTF-8');
+    }
+
+    return $after;
 }
 
 /**
