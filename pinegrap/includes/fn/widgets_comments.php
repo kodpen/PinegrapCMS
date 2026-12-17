@@ -5661,7 +5661,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // format, or how long ago in the visitor's words.
     $time_words = pg_comments_widget_time_words();
     $time_date = function ($timestamp) {
-        return get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date'));
+        return get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
     };
 
     // The member's own likes of the comments drawn. A member likes; a
@@ -5727,7 +5727,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
                         ? pg_comments_widget_short_time(time() - $created, $time_date($created), $time_words)
                         : $time_date($created)) : '',
                     'pg_comment_time_iso' => ($created > 0) ? date('c', $created) : '',
-                    'pg_comment_time_title' => ($settings['show_date'] && ($created > 0)) ? get_absolute_time(array('timestamp' => $created)) : '',
+                    'pg_comment_time_title' => ($settings['show_date'] && ($created > 0)) ? get_absolute_time(array('timestamp' => $created, 'size' => 'long', 'format' => 'plain_text')) : '',
                     'pg_comment_time_stamp' => ($created > 0) ? (string) $created : '',
                     'pg_comment_time_date' => ($settings['show_date'] && ($created > 0)) ? $time_date($created) : '',
                     // Internal: what the like control's form sends, and

@@ -2701,3 +2701,15 @@ JS;
 	pg_assert_contains('data-title="Comment settings for topic"', $res['on'], 'a named page is named');
 	pg_assert_false(strpos($res['block'], 'data-sd-cmt-on') !== false, 'the fixed block keeps its section as it was');
 }
+
+// The Time option: a choice in Display, and the card's time follows it (the
+// date unless the widget says "How long ago").
+function test_comments_widget_designer_time_option()
+{
+	$js = comments_widget_designer_test_source('assets/js/style_designer.src.js');
+	pg_assert_contains("row(_sdT('Time'), choice('time',", $js, 'a Time choice');
+	pg_assert_contains("[['date', _sdT('Date')], ['ago', _sdT('How long ago')]], word('time', ['date', 'ago'], 'date')", $js, 'date by default, or how long ago');
+	$value = comments_widget_designer_test_js_function($js, '_displayValueForBinding');
+	pg_assert_contains("if (!_timeCfg || _timeCfg.time !== 'ago') return _sdDateSample(false);", $value, 'the card reads the date unless the widget says how long ago');
+	pg_assert_contains("b.text === '__comment_time'", $js, 'faded with the page\'s show-date setting');
+}

@@ -20326,6 +20326,11 @@ const StyleDesigner = (function () {
             // A comments widget's words the page's comment settings hold.
             var _cmtWords = _sdCommentsPageToken(fieldName);
             if (_cmtWords !== null) return _cmtWords;
+            // The card's time as the widget's Time option says it.
+            if (fieldName === '__comment_time') {
+                var _timeCfg = node ? _sdSystemWidgetCfgOf(node) : null;
+                if (!_timeCfg || _timeCfg.time !== 'ago') return _sdDateSample(false);
+            }
             // HTML-emit slots first: these produce markup, and every map
             // below would only ever return a plain string for them.
             if (fieldName && _sdIsHtmlPreviewToken(fieldName)) {
