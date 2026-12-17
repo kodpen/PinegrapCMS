@@ -140,6 +140,33 @@ StyleDesigner.definePart('variables', function (K) {
         return out;
     }
 
+    // The own variables an Apply of "Move values to variables" made (`made`,
+    // their keys) that a step back over it takes out again: those still in
+    // the model that no element reads (`used`, token => places). A variable
+    // the design had before the Apply is never in `made`; one an element
+    // took into use since stays.
+    function _sdVarsUndoPick(made, custom, used) {
+        return (made || []).filter(function (key, i, all) {
+            if (all.indexOf(key) !== i) return false;
+            if (!(custom || []).some(function (c) { return c && c.key === key; })) return false;
+            return !(used || {})[_sdVarsToken(key, true)];
+        });
+    }
+
+    // The rows a step forward over that Apply puts back with their keys and
+    // names: a row whose key the model holds again is left out, and so is
+    // any past the 24 own variables a design keeps.
+    function _sdVarsRedoRows(rows, custom) {
+        var n = (custom || []).length, seen = {};
+        return (rows || []).filter(function (r) {
+            if (!r || !r.key || seen[r.key] || n >= 24) return false;
+            if ((custom || []).some(function (c) { return c && c.key === r.key; })) return false;
+            seen[r.key] = true;
+            n++;
+            return true;
+        });
+    }
+
     // ── end of the pure helpers ──────────────────────────────────────────
 
     // Asks the server for the state of a model (null: the stored one, or
@@ -969,13 +996,16 @@ StyleDesigner.definePart('variables', function (K) {
     // row's value taken by a built-in variable (a colour's light value), or
     // a new own colour or size made with it, in one change of the model,
     // which gives a design without variables its stylesheet as a binding
-    // does. Answers the token each row now reads, '' for one that cannot be
-    // made (a 25th own variable, a value the model refuses).
+    // does. Answers { tokens, made }: the token each row now reads ('' for
+    // one that cannot be made: a 25th own variable, a value the model
+    // refuses) and the keys of the own variables it made, which a step back
+    // over the Apply takes out again (forget()).
     function adopt(host, rows) {
         return ready(host).then(function (res) {
-            if (!res) return rows.map(function () { return ''; });
+            if (!res) return { tokens: (rows || []).map(function () { return ''; }), made: [] };
             var m = copyModel();
             m.custom = m.custom || [];
+            var made = [];
             var out = (rows || []).map(function (r) {
                 var row = S.list.rows.filter(function (vr) { return vr.key === r.variable; })[0];
                 if (!r.custom) {
@@ -988,15 +1018,54 @@ StyleDesigner.definePart('variables', function (K) {
                 var key = r.variable, i = 2;
                 while (m.custom.some(function (x) { return x.key === key; })) key = r.variable + '-' + i++;
                 m.custom.push(r.kind === 'color' ? { key: key, name: r.name, kind: 'color', light: r.value, dark: r.value } : { key: key, name: r.name, kind: 'size', value: r.value });
+                made.push(key);
                 return tokenOf(key, true);
             });
             H.setModel(m);
             S.model = m;
             if (shown()) draw();
             change(m, shown());
-            return out;
+            return { tokens: out, made: made };
         });
     }
 
-    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve, adopt: adopt };
+    // A step back over that Apply: the own variables it made (`keys`) that
+    // nothing reads any more leave the model. Answers the rows taken out,
+    // as they were, for bring().
+    function forget(host, keys) {
+        return ready(host).then(function (res) {
+            if (!res) return [];
+            var m = copyModel();
+            var pick = _sdVarsUndoPick(keys, m.custom, host.usage ? host.usage() : {});
+            if (!pick.length) return [];
+            var gone = m.custom.filter(function (c) { return c && pick.indexOf(c.key) !== -1; });
+            m.custom = m.custom.filter(function (c) { return !c || pick.indexOf(c.key) === -1; });
+            H.setModel(m);
+            S.model = m;
+            if (shown()) draw();
+            change(m, shown());
+            return gone;
+        });
+    }
+
+    // A step forward again: the rows forget() took out come back with the
+    // same keys and names, so the elements the step puts back read them.
+    // Answers the keys put back.
+    function bring(host, rows) {
+        return ready(host).then(function (res) {
+            if (!res) return [];
+            var m = copyModel();
+            m.custom = m.custom || [];
+            var back = _sdVarsRedoRows(rows, m.custom);
+            if (!back.length) return [];
+            back.forEach(function (r) { m.custom.push(JSON.parse(JSON.stringify(r))); });
+            H.setModel(m);
+            S.model = m;
+            if (shown()) draw();
+            change(m, shown());
+            return back.map(function (r) { return r.key; });
+        });
+    }
+
+    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve, adopt: adopt, forget: forget, bring: bring };
 });

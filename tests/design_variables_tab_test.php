@@ -185,3 +185,74 @@ function test_design_variables_tab_late_answer()
 	}
 	pg_assert_same(array('A', 'B'), $out);
 }
+
+// Undo of "Move values to variables" takes out only the own variables that
+// Apply made and nothing reads: one the design had before is not in the
+// made list, one an element took into use since stays.
+function test_design_variables_tab_undo_pick()
+{
+	$out = design_variables_tab_test_run(
+		"var custom = [{ key: 'old-blue' }, { key: 'test-blue' }, { key: 'card-text' }, { key: 'in-use' }];"
+		. " out = [ _sdVarsUndoPick(['test-blue', 'card-text', 'in-use'], custom, { 'c-in-use': 1, 'c-old-blue': 3 }),"
+		. " _sdVarsUndoPick(['test-blue', 'test-blue', 'gone-already'], custom, {}),"
+		. " _sdVarsUndoPick([], custom, {}), _sdVarsUndoPick(null, null, null) ];"
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(array('test-blue', 'card-text'), array('test-blue'), array(), array()), $out);
+}
+
+// Redo puts the rows back with their keys, but never a key the model holds
+// again, a row twice, or past 24 own variables.
+function test_design_variables_tab_redo_rows()
+{
+	$out = design_variables_tab_test_run(
+		"var full = []; for (var i = 0; i < 23; i++) full.push({ key: 'k' + i });"
+		. " out = [ _sdVarsRedoRows([{ key: 'a' }, { key: 'b' }, { key: 'a' }], [{ key: 'b' }]).map(function (r) { return r.key; }),"
+		. " _sdVarsRedoRows([{ key: 'x' }, { key: 'y' }], full).map(function (r) { return r.key; }),"
+		. " _sdVarsRedoRows(null, []).length ];"
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(array('a'), array('x'), 0), $out);
+}
+
+// Apply, Undo, Redo through the part: adopt() names the own variable it
+// made, forget() takes it out when nothing reads it and keeps the built-in
+// value and the variable the design had, bring() puts it back by its name.
+function test_design_variables_tab_undo_redo_flow()
+{
+	$part = design_variables_tab_test_source();
+	$prefix = "var parts = {}; var StyleDesigner = { definePart: function (n, f) { parts[n] = f; } };\n"
+		. "setTimeout = function () { return 0; }; clearTimeout = function () {};\n"
+		. $part;
+	$code = "var K = { _sdT: _sdT, esc: function (s) { return String(s); }, sdToast: function () {}, _sdTipsOff: function () { return true; },\n"
+		. "  _pgApiPost: function (sub, body) { return Promise.resolve({ status: 'success', model: body.model || { values: {}, custom: [] }, list: { groups: [], rows: [] }, css: '', contrast: [] }); } };\n"
+		. "var P = parts.variables(K); var used = {};\n"
+		. "var model = { values: {}, custom: [{ key: 'old', name: 'Old', kind: 'color', light: '#000000', dark: '#000000' }] };\n"
+		. "var host = { look: function () { return ''; }, palette: function () { return ''; }, model: function () { return model; },\n"
+		. "  setModel: function (m) { model = m; }, tryCss: function () {}, el: null, usage: function () { return used; } };\n"
+		. "var keys = function () { return model.custom.map(function (c) { return c.key + ':' + c.name; }); };\n"
+		. "(async function () {\n"
+		. "  var got = await P.adopt(host, [{ kind: 'color', value: '#123456', variable: 'test-blue', name: 'Test blue', custom: true }]);\n"
+		. "  var applied = keys();\n"
+		. "  used = { 'c-old': 0 };\n"
+		. "  var gone = await P.forget(host, got.made); var undone = keys();\n"
+		. "  await P.bring(host, gone); var redone = keys();\n"
+		. "  used = { 'c-test-blue': 2 };\n"
+		. "  await P.forget(host, got.made); var kept = keys();\n"
+		. "  out = [got.tokens, got.made, applied, undone, redone, kept];\n"
+		. "  console.log(JSON.stringify(out));\n"
+		. "})();";
+	$out = design_variables_tab_test_node($prefix, $code);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(
+		array('c-test-blue'), array('test-blue'),
+		array('old:Old', 'test-blue:Test blue'), array('old:Old'),
+		array('old:Old', 'test-blue:Test blue'), array('old:Old', 'test-blue:Test blue'),
+	), $out);
+}

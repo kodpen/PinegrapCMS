@@ -24,7 +24,7 @@ description: The Page Design Studio's seven open items as built (2026-12-15 to 1
 ## What did they leave out?
 - With several elements selected, the state rows of Transition, Transform, the effects and the text are not drawn, nor the states' lines in "Only what I changed" (`designer-options-states-several.md`). Under a state a lone picture has the plain Position row (`designer-options-states-bg-layers.md`).
 - Balance lines has no changed dot and no line in "Only what I changed".
-- bind_list takes no filter by a dynamic value (`assistant-bind-list.md`); the variables move_to_variables writes stay when its Apply is undone (`assistant-move-to-variables.md`).
+- bind_list takes no filter by a dynamic value (`assistant-bind-list.md`). Undo of a move_to_variables Apply puts back no built-in variable's value it set; the own variables it made are taken out since #16076 (`assistant-move-to-variables.md`).
 - A deleted component option's stored choice leaves a place when that place next picks a value, not at every save; drawing ignores it meanwhile (`component-options-screen.md`).
 
 Related: docs/memory/designer/options-panel-census.md, docs/memory/designer/designer-options-states.md, docs/memory/designer/designer-assistant-overview.md
