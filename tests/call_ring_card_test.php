@@ -95,7 +95,7 @@ JS
 	pg_assert_true($got['frame_never'], 'and on a screen with no channel open');
 	pg_assert_same(5000, $got['live'], 'the page looks every 5 s while a call is live');
 	pg_assert_same(0, $got['idle'], 'and has no look of its own otherwise');
-	pg_assert_same(array('call_id' => 7, 'channel_id' => 4, 'kind' => 'video', 'caller' => 'Ayşe'), $got['read'], 'the mark hands the ring over within a minute');
+	pg_assert_same(array('call_id' => 7, 'channel_id' => 4, 'kind' => 'video', 'caller' => 'Ayşe', 'group' => false, 'channel' => ''), $got['read'], 'the mark hands the ring over within a minute');
 	pg_assert_same(null, $got['old'], 'a mark older than a minute is nothing');
 	pg_assert_same(null, $got['future'], 'nor one from the future');
 	pg_assert_same(null, $got['junk'], 'nor an unreadable one');
@@ -195,4 +195,57 @@ function test_call_ring_card_wiring()
 
 	pg_assert_contains('.pg-call-rings {', $css);
 	pg_assert_false(strpos($css, '.ws-call-ring') !== false, 'the old card\'s rules are gone');
+}
+
+// A group's card: shown once a call in this browser, silent, with Join and
+// a close cross; its Join hands the channel's name over as Accept does.
+function test_call_ring_card_group_parts()
+{
+	$got = call_ring_card_test_run(<<<'JS'
+var one = R.seenWrite(null, 7, 100000);
+var two = R.seenWrite(one, 8, 200000);
+var again = R.seenWrite(two, 7, 300000);
+var many = null;
+for (var i = 1; i <= 25; i++) { many = R.seenWrite(many, i, 100000 + i); }
+console.log(JSON.stringify({
+	one: R.seenRead(one, 100000),
+	two: R.seenRead(two, 200000),
+	later: R.seenRead(two, 100000 + 600001),
+	again: JSON.parse(again).length,
+	many: JSON.parse(many).length,
+	junk: R.seenRead('{', 100000),
+	not_list: R.seenRead('{"id":7}', 100000),
+	mark: R.markRead(R.markWrite({ call_id: 9, channel_id: 4, kind: 'voice', caller: 'Ada', group: true, channel: '#team' }, 100000), 100000)
+}));
+JS
+	);
+
+	if ($got === false) {
+		pg_assert_true(true, 'node is not installed: the card\'s parts are checked in CI');
+		return;
+	}
+
+	pg_assert_same(array(7 => true), $got['one'], 'a shown group call is remembered');
+	pg_assert_same(array(7 => true, 8 => true), $got['two']);
+	pg_assert_same(array(8 => true), $got['later'], 'for ten minutes');
+	pg_assert_same(2, $got['again'], 'one entry a call');
+	pg_assert_same(20, $got['many'], 'twenty at most');
+	pg_assert_same(array(), $got['junk'], 'an unreadable list is none');
+	pg_assert_same(array(), $got['not_list']);
+	pg_assert_same(array('call_id' => 9, 'channel_id' => 4, 'kind' => 'voice', 'caller' => 'Ada', 'group' => true, 'channel' => '#team'), $got['mark'], 'Join elsewhere hands the group call over');
+
+	$ring = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_call_ring.js');
+	$group = substr($ring, strpos($ring, 'function groupCard('), 2000);
+
+	pg_assert_contains("lang('Join')", $group, 'the card joins');
+	pg_assert_contains("lang('Close')", $group, 'and closes');
+	pg_assert_false(strpos($group, "lang('Decline')") !== false, 'no Decline');
+	pg_assert_contains("if (!ring.group) {\n                toneStart();", $ring, 'no tones for a group');
+	pg_assert_contains('host.showing(ring.channel_id)', $ring, 'not on the channel screen of its channel');
+
+	$calls = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+
+	pg_assert_contains('!!ring.group);', $calls, 'Join opens a group\'s window');
+	pg_assert_contains('showing: function (channelId) {', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	pg_assert_contains(".pg-call-ring-close {", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
 }

@@ -613,8 +613,10 @@
 
     // The card that rings the person is the panel's, on every screen
     // (assets/js/pg_call_ring.js, PGCallRing): this script takes its Accept
-    // (joined here, the conversation opened where the channel screen is),
-    // sends its Decline and says whether a call is on.
+    // and a group card's Join (joined here, the conversation opened where
+    // the channel screen is), sends its Decline, says whether a call is on
+    // and whether a channel is the one open (a group card is not shown
+    // there: the head has Join).
     function ringPart() {
         return {
             accept: function (ring) {
@@ -622,7 +624,10 @@
                     hooks.openChannel(ring.channel_id);
                 }
 
-                begin(ring.channel_id, ring.kind, ring.call_id, ring.caller, false);
+                ringJoin(ring);
+            },
+            showing: function (channelId) {
+                return !!(hooks.showing && hooks.showing(channelId));
             },
             api: function (action, data) {
                 return h().api(action, data);
@@ -667,8 +672,14 @@
         var ring = window.PGCallRing.claim();
 
         if (ring && supported() && !call) {
-            begin(ring.channel_id, ring.kind, ring.call_id, ring.caller, false);
+            ringJoin(ring);
         }
+    }
+
+    // Joins the call of an accepted ring or a group card's Join: a group's
+    // window carries the channel's name.
+    function ringJoin(ring) {
+        begin(ring.channel_id, ring.kind, ring.call_id, ring.group ? (String(ring.channel || '').replace(/^#/, '') || ring.caller) : ring.caller, !!ring.group);
     }
 
     // ── The call ──

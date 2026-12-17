@@ -17,6 +17,13 @@
  * site and at once when the panel's worker (sw.js) says a pushed line is a
  * call. The channel's look speaks for the screen while it runs.
  *
+ * A group's new call (a ring with group true) brings a silent card: "{name}
+ * started a voice call", the channel's name, a close cross and Join, which
+ * works as Accept does; no tones and no Decline. It shows once a call in
+ * this browser (the call is kept under SEEN_KEY), not on the channel screen
+ * of that channel, whose head has its own Join, and goes when closed, when
+ * the person joins, when the call ends or is full, and after the 45 s.
+ *
  * Decline asks the site (ws_call_decline) from any screen. Accept is the
  * Workspace's where its script took the card (PGCallRing.attach(): it joins
  * in place); on any other screen it opens the Workspace in a new tab, so the
@@ -52,10 +59,16 @@
     // The longest a call rings (WS_CALL_RING, milliseconds).
     var RING_FOR = 45000;
 
+    // The browser's key of the group calls whose card was shown, and how
+    // long one is remembered (milliseconds): longer than its card lives.
+    var SEEN_KEY = 'pg_call_seen';
+    var SEEN_FOR = 600000;
+
     // The cards shown (call id => node), the calls answered here, the
     // Workspace's part when its script is on the page, the time the channel
     // screen's look last spoke, the tone.
     var shown = {};
+    var groups = {};
     var ends = {};
     var answered = {};
     var host = null;
@@ -110,15 +123,88 @@
         return Math.min(RING_FOR, Math.max(0, left * 1000));
     }
 
-    // The mark Accept leaves for the Workspace's tab.
+    // The mark Accept (or a group card's Join) leaves for the Workspace's
+    // tab.
     function markWrite(ring, now) {
         return JSON.stringify({
             call_id: parseInt(ring.call_id, 10) || 0,
             channel_id: parseInt(ring.channel_id, 10) || 0,
             kind: (ring.kind === 'video') ? 'video' : 'voice',
             caller: String(ring.caller || ''),
+            group: !!ring.group,
+            channel: String(ring.channel || ''),
             at: now
         });
+    }
+
+    // The group calls whose card this browser showed, still remembered
+    // (call id => true): kept SEEN_FOR, unreadable kept as none.
+    function seenRead(raw, now) {
+        var list = null;
+        var seen = {};
+
+        try {
+            list = JSON.parse(String(raw || ''));
+        } catch (error) {
+            return seen;
+        }
+
+        if (!Array.isArray(list)) {
+            return seen;
+        }
+
+        list.forEach(function (item) {
+            var id = item ? parseInt(item.id, 10) : 0;
+            var age = now - (item ? parseInt(item.at, 10) || 0 : 0);
+
+            if ((id > 0) && (age >= 0) && (age <= SEEN_FOR)) {
+                seen[id] = true;
+            }
+        });
+
+        return seen;
+    }
+
+    // The list with one more call shown, the ones past SEEN_FOR left out,
+    // at most twenty.
+    function seenWrite(raw, callId, now) {
+        var list = [];
+
+        try {
+            list = JSON.parse(String(raw || ''));
+        } catch (error) {
+            list = [];
+        }
+
+        if (!Array.isArray(list)) {
+            list = [];
+        }
+
+        list = list.filter(function (item) {
+            var age = now - (item ? parseInt(item.at, 10) || 0 : 0);
+
+            return item && (parseInt(item.id, 10) > 0) && (parseInt(item.id, 10) !== callId) && (age >= 0) && (age <= SEEN_FOR);
+        });
+        list.push({ id: parseInt(callId, 10) || 0, at: now });
+
+        return JSON.stringify(list.slice(-20));
+    }
+
+    // Was this group call's card shown in this browser already?
+    function seenHere(callId) {
+        try {
+            return !!seenRead(window.localStorage.getItem(SEEN_KEY), Date.now())[callId];
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function seenKeep(callId) {
+        try {
+            window.localStorage.setItem(SEEN_KEY, seenWrite(window.localStorage.getItem(SEEN_KEY), callId, Date.now()));
+        } catch (error) {
+            // Not kept: the card may show again on the next screen.
+        }
     }
 
     // The ring a mark hands over, or null: a mark unreadable, of no call,
@@ -146,7 +232,9 @@
             call_id: parseInt(mark.call_id, 10),
             channel_id: parseInt(mark.channel_id, 10),
             kind: (mark.kind === 'video') ? 'video' : 'voice',
-            caller: String(mark.caller || '')
+            caller: String(mark.caller || ''),
+            group: mark.group === true,
+            channel: String(mark.channel || '')
         };
     }
 
@@ -306,6 +394,7 @@
         var node = shown[callId];
 
         delete shown[callId];
+        delete groups[callId];
         clearTimeout(ends[callId]);
         delete ends[callId];
 
@@ -313,7 +402,8 @@
             node.remove();
         }
 
-        if (!Object.keys(shown).length) {
+        // A group's card is silent: the tone stops with the last ringing card.
+        if (!Object.keys(shown).some(function (id) { return !groups[id]; })) {
             toneStop();
         }
     }
@@ -356,7 +446,56 @@
         window.open(workspaceUrl(ring.channel_id), '_blank', 'noopener');
     }
 
+    // A group's new call: who started it, the channel, a close cross and
+    // Join; silent, no Decline.
+    function groupCard(ring) {
+        var node = el('div', 'pg-card pg-call-ring');
+        var head = el('div', 'pg-call-ring-head');
+        var words = el('div', 'pg-call-ring-words');
+        var title = String(ring.title || ring.caller || '');
+        var body = String(ring.body || '');
+        var tile = el('span', 'pg-icon-tile pg-tone-teal');
+        var close = el('button', 'pg-icon-button pg-icon-button-sm pg-call-ring-close');
+
+        node.setAttribute('role', 'dialog');
+        node.setAttribute('aria-label', title + (body ? ', ' + body : ''));
+        tile.appendChild(icon(ring.kind === 'video' ? 'bi-camera-video' : 'bi-telephone'));
+        head.appendChild(tile);
+        words.appendChild(el('div', 'pg-title-status', title));
+        words.appendChild(el('div', 'pg-text-meta', body));
+        head.appendChild(words);
+        close.type = 'button';
+        close.setAttribute('aria-label', lang('Close'));
+        close.title = lang('Close');
+        close.appendChild(icon('bi-x-lg'));
+        head.appendChild(close);
+        node.appendChild(head);
+
+        var tools = el('div', 'pg-call-ring-tools');
+        var join = button('pg-button pg-button-fill pg-button-sm', lang('Join'), ring.kind === 'video' ? 'bi-camera-video' : 'bi-telephone');
+
+        close.addEventListener('click', function () {
+            answered[ring.call_id] = true;
+            drop(ring.call_id);
+        });
+
+        join.addEventListener('click', function () {
+            answered[ring.call_id] = true;
+            drop(ring.call_id);
+            accept(ring);
+        });
+
+        tools.appendChild(join);
+        node.appendChild(tools);
+
+        return node;
+    }
+
     function card(ring) {
+        if (ring.group) {
+            return groupCard(ring);
+        }
+
         var node = el('div', 'pg-card pg-call-ring');
         var head = el('div', 'pg-call-ring-head');
         var words = el('div', 'pg-call-ring-words');
@@ -425,12 +564,26 @@
                 return;
             }
 
+            // A group's card shows once a call in this browser, and not on
+            // the channel screen of its channel, whose head has Join.
+            if (ring.group) {
+                if (seenHere(ring.call_id) || (host && host.showing && host.showing(ring.channel_id))) {
+                    return;
+                }
+
+                seenKeep(ring.call_id);
+                groups[ring.call_id] = true;
+            }
+
             shown[ring.call_id] = card(ring);
             ends[ring.call_id] = setTimeout(function () {
                 drop(ring.call_id);
             }, ringLasts(ring));
             place().appendChild(shown[ring.call_id]);
-            toneStart();
+
+            if (!ring.group) {
+                toneStart();
+            }
         });
     }
 
@@ -504,6 +657,8 @@
         nextLook: nextLook,
         markWrite: markWrite,
         markRead: markRead,
+        seenRead: seenRead,
+        seenWrite: seenWrite,
         ringLasts: ringLasts,
         workspaceUrl: workspaceUrl
     };

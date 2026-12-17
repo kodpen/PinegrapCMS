@@ -1409,16 +1409,18 @@ function ws_channel_set_notify($viewer, $channel, $notify)
 /**
  * The WHERE condition of the reader's unread notification lines in a channel
  * up to a message: every kind but a call's, and the lines that name no
- * message. A call's line is read only by accepting or declining it, and a
- * missed call's stays unread (call_notice.php). Ids are bare integers: a
- * quoted id makes MySQL 8 compare as text ('9' > '157'). Pure.
+ * message. A call's line in a conversation of two is read only by accepting
+ * or declining it, and a missed call's stays unread; a group's call line is
+ * read by opening the channel too ($group, call_notice.php). Ids are bare
+ * integers: a quoted id makes MySQL 8 compare as text ('9' > '157'). Pure.
  *
- * @param int $channel_id
- * @param int $user_id
- * @param int $message_id read up to this message; 0 or less reads only the lines with no message
+ * @param int  $channel_id
+ * @param int  $user_id
+ * @param int  $message_id read up to this message; 0 or less reads only the lines with no message
+ * @param bool $group      the channel has three people or more
  * @return string empty when there is no channel or no reader
  */
-function ws_channel_notices_condition($channel_id, $user_id, $message_id)
+function ws_channel_notices_condition($channel_id, $user_id, $message_id, $group = false)
 {
     $channel_id = (int) $channel_id;
     $user_id = (int) $user_id;
@@ -1428,7 +1430,7 @@ function ws_channel_notices_condition($channel_id, $user_id, $message_id)
         return '';
     }
 
-    return "user_id = " . $user_id . " AND channel_id = " . $channel_id . " AND read_at = 0 AND kind <> 'call' AND (message_id = 0 OR message_id <= " . $message_id . ")";
+    return "user_id = " . $user_id . " AND channel_id = " . $channel_id . " AND read_at = 0" . ($group ? '' : " AND kind <> 'call'") . " AND (message_id = 0 OR message_id <= " . $message_id . ")";
 }
 
 /**
@@ -1442,7 +1444,8 @@ function ws_channel_notices_condition($channel_id, $user_id, $message_id)
  */
 function ws_channel_notices_read($channel_id, $user_id, $message_id)
 {
-    $where = ws_channel_notices_condition($channel_id, $user_id, $message_id);
+    $group = function_exists('ws_call_channel_people') && (ws_call_channel_people($channel_id) > 2);
+    $where = ws_channel_notices_condition($channel_id, $user_id, $message_id, $group);
 
     if ($where === '') {
         return;
