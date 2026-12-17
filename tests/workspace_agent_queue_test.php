@@ -418,3 +418,44 @@ function test_workspace_agent_queue_claim_needs_reach()
 	pg_assert_contains('ws_api_agent_request_reach_stop(', workspace_agent_queue_test_source('ws_api_agent_request_brief'), 'the brief asks the same');
 	pg_assert_contains('ws_agent_brief_reach_refused(', workspace_agent_queue_test_source('ws_api_agent_request_reach_stop'));
 }
+
+// A voice request's brief gives its transcript as words in a block of its
+// own; with none it says why and that the agent says it could not hear it;
+// a written request gets no line.
+function test_workspace_agent_brief_voice_lines()
+{
+	$name = 'voice-20261216-101500.weba';
+	$heard = ws_voice_brief_lines($name, " let us work\n this plan out <@user:4> ", '');
+
+	pg_assert_same(array(
+		'The request was spoken: this is the site\'s written copy of it, a machine transcript (a word may have been misheard). Answer what it says.',
+		pg_ai_data_block('voice transcript', 'let us work this plan out'),
+	), $heard, 'a transcript, cleaned, in its own block');
+
+	$unheard = ws_voice_brief_lines($name, '', 'off');
+
+	pg_assert_same(1, count($unheard));
+	pg_assert_contains('The request is a voice message the site has no written copy of: voice message transcripts are switched off on this site.', $unheard[0], 'why');
+	pg_assert_contains('Say in your answer that you could not hear it and why; do not guess at what was said.', $unheard[0], 'what to answer');
+	pg_assert_contains('no written copy of. Say in your answer that you could not hear it;', ws_voice_brief_lines($name, '', '')[0], 'no reason known: none named');
+
+	pg_assert_same(array(), ws_voice_brief_lines('plan.pdf', 'any', ''), 'a written request with a file: no voice line');
+	pg_assert_same(array(), ws_voice_brief_lines('', '', ''), 'a written request: no voice line');
+	pg_assert_same(array(), ws_voice_message_brief_lines(array('id' => 5, 'file_id' => 0, 'file_name' => '', 'deleted_at' => 0, 'channel_id' => 1)), 'a message with no recording');
+
+	$answered = ws_voice_brief_lines($name, 'which one?', '', 812);
+	pg_assert_contains('The message the request answers (message 812) was spoken', $answered[0], 'the message it answers');
+	pg_assert_contains('The message the request answers (message 812) is a voice message', ws_voice_brief_lines($name, '', 'pending', 812)[0]);
+}
+
+// The app agent's brief gives the voice lines under "The request:", even
+// when the body is empty, and those of the message the request answers.
+function test_workspace_agent_brief_voice_wiring()
+{
+	$brief = workspace_agent_queue_test_source('ws_agent_brief');
+
+	pg_assert_contains('ws_voice_message_brief_lines($asking)', $brief, 'the request');
+	pg_assert_contains("ws_voice_message_brief_lines(\$answered, (int) \$answered['id'])", $brief, 'the message it answers');
+	pg_assert_contains("if ((trim(\$request) !== '') || !empty(\$voice_lines))", $brief, 'a recording without words still gets the request heading');
+	pg_assert_true(strpos($brief, '$voice_lines') < strpos($brief, 'ws_file_group_brief_lines('), 'the words before the files');
+}

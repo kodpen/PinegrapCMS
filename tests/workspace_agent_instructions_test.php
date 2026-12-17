@@ -302,3 +302,20 @@ function test_workspace_agent_instructions_tier_lines()
 	pg_assert_false(strpos($text, 'stays a proposal a person decides.') !== false, 'no promise that every change is a proposal');
 	pg_assert_contains('then the site applies it at once', implode("\n", ws_agent_instructions_make_lines()), 'the make lines name the exception');
 }
+
+// Step 2 says once that a brief's files and voice message are part of the
+// request, read before the answer; the version moves with the sentence.
+function test_workspace_agent_instructions_request_files_sentence()
+{
+	$sentence = 'When the brief lists files or a voice message, they are part of the request: read them before you answer.';
+	$step = implode("\n", ws_agent_instructions_request_lines());
+	$text = workspace_agent_instructions_test_text('poll');
+
+	pg_assert_contains($sentence, $step, 'step 2 says it');
+	pg_assert_same(1, substr_count($text, $sentence), 'once in the instructions');
+
+	$before = str_replace(' ' . $sentence, '', $text);
+
+	pg_assert_true($before !== $text, 'the sentence comes out whole');
+	pg_assert_false(ws_agent_instructions_version($before) === ws_agent_instructions_version($text), 'the version changes with it');
+}

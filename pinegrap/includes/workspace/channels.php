@@ -1234,6 +1234,73 @@ function ws_channel_mark_read($channel_id, $user_id, $message_id)
 }
 
 /**
+ * The read mark "Mark as unread" leaves: the message before the chosen one,
+ * so that it and every message after it count as unread again. Unlike
+ * ws_channel_mark_read() the mark may move back. A channel, a discussion, a
+ * direct message and a guest's room have it; a talk with an assistant and a
+ * mailbox's room do not, nor a system line or a message of an earlier
+ * version (at or under the floor), which no unread count would show.
+ *
+ * @param array      $channel    the channel row
+ * @param array|null $membership the person's ws_channel_members row; null when not in the channel
+ * @param array|null $message    the chosen message row
+ * @param int        $floor      ws_channel_floor() of the channel
+ * @return int|string the new last_read_id, or why it cannot be set
+ */
+function ws_channel_unread_mark($channel, $membership, $message, $floor = 0)
+{
+    if (in_array((string) ($channel['kind'] ?? ''), array('assistant', 'mailbox'), true)) {
+        return lang('Messages here cannot be marked as unread.');
+    }
+
+    if (!is_array($membership)) {
+        return lang('Only the people in a channel keep a read mark in it.');
+    }
+
+    if (!is_array($message) || ((int) $message['channel_id'] !== (int) $channel['id']) || ((int) $message['id'] <= (int) $floor)) {
+        return lang('That message could not be found.');
+    }
+
+    if (((string) $message['kind'] === 'system') || ((string) ($message['sender_kind'] ?? '') === 'system')) {
+        return lang('Messages here cannot be marked as unread.');
+    }
+
+    return (int) $message['id'] - 1;
+}
+
+/**
+ * Whether the person may mark a message of the channel as unread, and the
+ * mark it would leave; read by the panel's action and the Site API's route
+ * before either writes. The caller has checked that the channel can be read.
+ *
+ * @param array $viewer     ws_viewer()
+ * @param array $channel
+ * @param int   $message_id
+ * @return array ok, and mark or error
+ */
+function ws_channel_unread_check($viewer, $channel, $message_id)
+{
+    $mark = ws_channel_unread_mark($channel, ws_channel_membership($channel['id'], $viewer['id']), ws_message((int) $message_id), ws_channel_floor($channel['id']));
+
+    return is_string($mark) ? array('ok' => false, 'error' => $mark) : array('ok' => true, 'mark' => $mark);
+}
+
+/**
+ * Sets the person's own read mark in a channel, back as well as forward
+ * ("Mark as unread", ws_channel_unread_check()). Nobody else's mark, no
+ * notification line and no read receipt changes.
+ *
+ * @param int $channel_id
+ * @param int $user_id
+ * @param int $mark
+ */
+function ws_channel_mark_unread($channel_id, $user_id, $mark)
+{
+    db("UPDATE ws_channel_members SET last_read_id = " . max(0, (int) $mark) . "
+        WHERE channel_id = '" . (int) $channel_id . "' AND user_id = '" . (int) $user_id . "'");
+}
+
+/**
  * Which channels "Mark all as read" reads, and up to which message: a
  * membership row whose channel's newest message is past the reader's mark,
  * and a channel the reader holds an unread notification line in, joined or

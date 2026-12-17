@@ -1135,6 +1135,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-74.md: For running sites?
 - decisions-made-workspace-75.md: Which of the things calls do not do are built? (owner, 2026-12-16, poll of agent channel message 2959)
 - decisions-made-workspace-76.md: Do Data tables stay inside the Workspace? (owner, 2026-12-17, agent channel message 3118)
+- decisions-made-workspace-77.md: What does the site do when an agent answers without reading the request's file? (owner, 2026-12-17, poll of agent channel message 3084)
 - decisions-made-workspace-8.md: How are notes grouped? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: How are notes locked? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: Why previews in a note? (owner, 2026-11-07, in chat)
@@ -1749,6 +1750,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it
 - release/released-vs-open-version.md: Released versions are closed, the unreleased one open: where the status is, how the upgrade loop compares, no new number while one is open, schema the open version gave up is taken out
 - release/rerun-upgrade-steps.md: How to re-run an open version's upgrade steps on a dev DB (config.version rollback by SQL, the Repair Software card, from a browser tab or a script) and what the package repair card does.
+- release/source-archives.md: What GitHub's "Source code" ZIP/tar.gz of a release holds, and the export-ignore list that sets it
 - ui/admin-screen-toolbar.md: Panel screen basics (frame, notices, fields, width, icons, help), the one-toolbar principle with view_folders.php as reference, slot order, classes and the pg_screen_toolbar() helper.
 - ui/advanced-filters-panel.md: The Advanced Filters panel's parts (OL2b): 48 px head with the count pill and Close, a body that alone scrolls with a 6 px bar, a foot with Clear and Update, 300 px right column from 1280 px
 - ui/ai-write-decisions.md: Why "Write with AI" is built the way it is (decided 2026-10-19/20): one endpoint, the models, daily cap, brand voice, the panel, labelling and the marks, translation, alt text on the browser's model
@@ -2153,6 +2155,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info
 - workspace/channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (CEL5)
 - workspace/claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable
+- workspace/data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it
 - workspace/direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team
 - workspace/direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, no typing line, no "AI Chat", only its two people's own session over the API, no talk of three, no agent yet
 - workspace/direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept

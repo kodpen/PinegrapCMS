@@ -293,6 +293,7 @@ function db($sql)
 function db_item($sql) { throw new Exception('unexpected db_item: ' . $sql); }
 function db_value($sql) { throw new Exception('unexpected db_value: ' . $sql); }
 
+require $pg_dir . '/includes/fn/data_tables.php';
 require $pg_dir . '/includes/workspace/calc.php';
 require $pg_dir . '/includes/workspace/wtables.php';
 require $pg_dir . '/includes/workspace/wtable_rows.php';

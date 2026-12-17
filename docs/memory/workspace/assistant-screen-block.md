@@ -8,7 +8,7 @@ description: What an assistant is told of the screen a talk line was asked on (t
 - Panel record screen: `Screen:` and `Record: <#kind:id> (Kind) "label"`, read with the asker's rights; the kind alone when they may no longer open it.
 - List or report screen: `Shows:` (the records search_records finds, or the report read_report reads) and `Filters:`, taken from the line the column appends in brackets after the person's words while the about line is open (`ws_talk_screen_filters()`: every part after the name must read "Label: Value").
 - Studio: `Screen: Studio`, `Address:` (the page's public address) and `Language:` (`pg_tr_source_language()`); `Page:` only when the request is not a Studio design request, whose own line names the page already. The chosen element's label (its layer name) is in the design brief's selected-element sentence (`pg_design_ai_node_label()`).
-- Canvas: `Screen: Artifact Canvas` and its file. Workspace and Dashboard: the screen's name only.
+- Canvas: `Screen: Artifact Canvas` and its file; a line from the canvas's Assistant tab also carries a `canvas` block (`assistant-talk-canvas.md`). Workspace and Dashboard: the screen's name only.
 - With the about line closed the tag names the screen only, and so does the block. Never a screen's HTML, an unsaved value or the address bar's query.
 - The Context figure's "This screen" counts the block's text (`pg_assistant_panel_screen_tokens()`).
 

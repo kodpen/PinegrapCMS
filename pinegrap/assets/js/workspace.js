@@ -14900,7 +14900,14 @@
             self.editingScheduled = null;
             self.labels = [];
 
-            api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0 }).then(function (data) {
+            // A jump to a message of the channel whose mark "Mark as unread"
+            // holds keeps it: the server reads nothing. Any other opening
+            // lets it go.
+            var keepUnread = !!(self.heldUnread && messageId && !eraId && self.channel && (self.channel.id === channelId));
+
+            self.heldUnread = keepUnread;
+
+            api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0, keep_unread: keepUnread ? 1 : 0 }).then(function (data) {
                 // A discussion asked for as a channel: its channel, with the
                 // discussion beside it.
                 if (data.thread_of) {
@@ -14947,7 +14954,7 @@
                 // sync. (An earlier version of its conversation marks nothing
                 // read.)
                 (BOOT.channels || []).forEach(function (item) {
-                    if (item.id === channelId && !self.era) {
+                    if (item.id === channelId && !self.era && !keepUnread) {
                         item.unread = 0;
                         item.mentions = 0;
                         BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));
@@ -14956,7 +14963,7 @@
                 });
 
                 // A direct message's row in the list the same way.
-                if (BOOT.directs && !self.era) {
+                if (BOOT.directs && !self.era && !keepUnread) {
                     (BOOT.directs.rows || []).forEach(function (row) {
                         if (row.id === channelId) {
                             BOOT.directs.unread = Math.max(0, (BOOT.directs.unread || 0) - (row.unread || 0));
@@ -15437,6 +15444,10 @@
                 } });
             }
 
+            if (self.unreadOffered(message)) {
+                items.push({ icon: 'bi-envelope', label: t('mark_unread'), action: function () { self.markUnread(message); } });
+            }
+
             if (own && (message.can_edit || message.can_delete)) {
                 items.push('-');
             }
@@ -15450,6 +15461,47 @@
             }
 
             return items;
+        },
+
+        // "Mark as unread" is offered on any message but a system line, to
+        // a person in the channel (a reader who has not joined keeps no
+        // mark), never in an earlier version or a talk with an assistant.
+        unreadOffered: function (message) {
+            var self = this;
+
+            return !!(self.channel && self.channel.joined && !self.channel.assistant_talk && !self.era
+                && !message.past && !message.deleted && (message.kind !== 'system') && (message.sender_kind !== 'system'));
+        },
+
+        // The person's read mark goes to the message before this one
+        // (ws_channel_unread_check()): the "New" line is drawn over it at
+        // once, and the screen holds the mark - nothing is read again until
+        // the channel is left and opened again, or written in. The list's
+        // row follows with the sync asked right after.
+        markUnread: function (message) {
+            var self = this;
+            var channelId = self.channel.id;
+
+            api('ws_channel_unread', { channel_id: channelId, message_id: message.id }).then(function (data) {
+                // Another channel opened meanwhile: its own mark stands.
+                if (!self.channel || (self.channel.id !== channelId)) {
+                    return;
+                }
+
+                var scrolled = self.pane ? self.pane.scrollTop : 0;
+
+                self.heldUnread = true;
+                self.readMark = data.read_mark;
+                self.readMarkUpto = self.lastId;
+                self.newRead = {};
+                self.drawMessages();
+
+                if (self.pane) {
+                    self.pane.scrollTop = scrolled;
+                }
+
+                (self.isThread ? self.main : self).sync();
+            }).catch(fail);
         },
 
         drawCenter: function () {
@@ -18337,6 +18389,10 @@
                 items.push({ icon: 'bi-chat-quote', label: t('mr_copy'), action: function () {
                     copyText('<#message:' + message.id + '>');
                 } });
+            }
+
+            if (self.unreadOffered(message)) {
+                items.push({ icon: 'bi-envelope', label: t('mark_unread'), action: function () { self.markUnread(message); } });
             }
 
             if (!message.deleted && message.kind !== 'system') {
@@ -25270,6 +25326,10 @@
                 playMotion(self.sendButton, 'ws-pop');
             }
 
+            // Writing in the channel reads it (ws_send marks it read): a mark
+            // held by "Mark as unread" is let go.
+            self.heldUnread = false;
+
             api('ws_send', data).then(function (result) {
                 self.busy = false;
 
@@ -29162,7 +29222,7 @@
                 since_id: self.lastId,
                 since_ts: self.sinceTs,
                 era_id: self.era ? self.era.id : 0,
-                read: (document.hasFocus() && !self.era) ? 1 : 0,
+                read: (document.hasFocus() && !self.era && !self.heldUnread) ? 1 : 0,
                 counts: (counts && !self.isThread) ? 1 : 0,
                 // The count on My Tasks in the list, read with the counts.
                 due: (counts && !self.isThread) ? 1 : 0,
@@ -29524,7 +29584,13 @@
             waiting: null,
             waitBox: null,
             followNode: null,
-            peopleAgents: null
+            peopleAgents: null,
+            // The discussion's own read mark for its "New" line, and whether
+            // "Mark as unread" holds it (markUnread()).
+            readMark: 0,
+            readMarkUpto: 0,
+            newRead: {},
+            heldUnread: false
         };
 
         Object.keys(fresh).forEach(function (key) { view[key] = fresh[key]; });
@@ -29711,6 +29777,12 @@
             self.editingScheduled = null;
             self.selecting = null;
             self.labels = [];
+
+            // A discussion opened again lets a held mark go (markUnread()).
+            self.heldUnread = false;
+            self.readMark = 0;
+            self.readMarkUpto = 0;
+            self.newRead = {};
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
                 self.channel = data.channel;

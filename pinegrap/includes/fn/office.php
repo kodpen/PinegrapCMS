@@ -2167,6 +2167,243 @@ function pg_office_docx_wrapped($parent, $name)
 }
 
 /**
+ * The sheet a document is drawn on when its section says nothing usable, in
+ * twentieths of a point: a Letter page with the preview's own margins (816
+ * by 72/96 CSS pixels).
+ *
+ * @return int[] width, height, top, right, bottom, left
+ */
+function pg_office_docx_page_default()
+{
+    return array('width' => 12240, 'height' => 15840, 'top' => 1080, 'right' => 1440, 'bottom' => 1080, 'left' => 1440);
+}
+
+/**
+ * The direct child element of a node by its local name, or null.
+ *
+ * @param DOMNode $node
+ * @param string  $local
+ * @return DOMElement|null
+ */
+function pg_office_docx_own($node, $local)
+{
+    foreach ($node->childNodes as $child) {
+        if (($child instanceof DOMElement) && ($child->localName === $local)) {
+            return $child;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * A section's page (w:sectPr: w:pgSz, w:pgMar) in twentieths of a point.
+ * A size that is missing or senseless (under 2 in or over 24 in) gives the
+ * default sheet; landscape with a portrait pair swaps them, as Word reads
+ * it; a margin missing, negative or over a third of its side keeps the
+ * default one. Pure.
+ *
+ * @param DOMElement|null $section
+ * @return int[] width, height, top, right, bottom, left
+ */
+function pg_office_docx_section_page($section)
+{
+    $page = pg_office_docx_page_default();
+    $size = ($section !== null) ? pg_office_docx_own($section, 'pgSz') : null;
+
+    if ($size === null) {
+        return $page;
+    }
+
+    $width = (int) pg_office_attr($size, 'w');
+    $height = (int) pg_office_attr($size, 'h');
+    $fits = function ($value) {
+        return ($value >= 2880) && ($value <= 34560);
+    };
+
+    if (!$fits($width) || !$fits($height)) {
+        return $page;
+    }
+
+    if ((strtolower(pg_office_attr($size, 'orient')) === 'landscape') && ($width < $height)) {
+        list($width, $height) = array($height, $width);
+    }
+
+    $page['width'] = $width;
+    $page['height'] = $height;
+    $margins = pg_office_docx_own($section, 'pgMar');
+
+    if ($margins === null) {
+        return $page;
+    }
+
+    $read = function ($names, $side) use ($margins) {
+        foreach ($names as $name) {
+            $value = pg_office_attr($margins, $name);
+
+            if ($value !== '') {
+                $value = (int) $value;
+
+                return (($value >= 0) && ($value <= $side / 3)) ? $value : null;
+            }
+        }
+
+        return null;
+    };
+    $gutter = max(0, (int) pg_office_attr($margins, 'gutter'));
+    $sides = array(
+        'top'    => $read(array('top'), $height),
+        'bottom' => $read(array('bottom'), $height),
+        'left'   => $read(array('left', 'start'), $width),
+        'right'  => $read(array('right', 'end'), $width),
+    );
+
+    foreach ($sides as $name => $value) {
+        if ($value !== null) {
+            $page[$name] = $value;
+        }
+    }
+
+    // The gutter is bound on the left, as Word draws it without gutterAtTop.
+    if (($sides['left'] !== null) && ($page['left'] + $gutter <= $width / 3)) {
+        $page['left'] += $gutter;
+    }
+
+    return $page;
+}
+
+/**
+ * The pages of a body's sections in order: one a paragraph whose w:pPr holds
+ * a w:sectPr (the paragraphs of the body and of its content controls, never
+ * of a table), the last one the body's own w:sectPr. Pure.
+ *
+ * @param DOMElement $body
+ * @return array[] pg_office_docx_section_page() of each section
+ */
+function pg_office_docx_sections($body)
+{
+    $pages = array();
+
+    foreach (pg_office_docx_wrapped($body, 'p') as $paragraph) {
+        if (pg_office_docx_section_break($paragraph)) {
+            $properties = pg_office_docx_own($paragraph, 'pPr');
+            $pages[] = pg_office_docx_section_page(pg_office_docx_own($properties, 'sectPr'));
+        }
+    }
+
+    $pages[] = pg_office_docx_section_page(pg_office_docx_own($body, 'sectPr'));
+
+    return $pages;
+}
+
+/**
+ * Whether a paragraph ends a section (its own w:pPr holds a w:sectPr).
+ *
+ * @param DOMElement $paragraph
+ * @return bool
+ */
+function pg_office_docx_section_break($paragraph)
+{
+    $properties = pg_office_docx_own($paragraph, 'pPr');
+
+    return ($properties !== null) && (pg_office_docx_own($properties, 'sectPr') !== null);
+}
+
+/**
+ * Whether the sections differ enough to be drawn as sheets of their own:
+ * one section, or several alike, are drawn as the one sheet. Pure.
+ *
+ * @param array[] $pages pg_office_docx_sections()
+ * @return bool
+ */
+function pg_office_docx_sheets_differ($pages)
+{
+    foreach ($pages as $page) {
+        if ($page !== $pages[0]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The opening tag of one section's sheet: its width and margins in CSS
+ * pixels (1440 twentieths of a point to 96 px), which the viewer sets as the
+ * sheet's custom properties. Pure.
+ *
+ * @param int[] $page pg_office_docx_section_page()
+ * @return string
+ */
+function pg_office_docx_sheet_open($page)
+{
+    $px = array();
+
+    foreach (array('width', 'top', 'right', 'bottom', 'left') as $name) {
+        $px[] = (int) round($page[$name] / 15);
+    }
+
+    return '<div class="office-section" data-page="' . implode(' ', $px) . '">';
+}
+
+/**
+ * A table's width and its columns' shares from w:tblW and w:tblGrid: the
+ * columns as percentages of the table, the table as a percentage of the
+ * text's width, never over 100. Empty when the grid gives no widths. Pure.
+ *
+ * @param DOMElement $table
+ * @param int        $text the text's width in twentieths of a point, 0 inside a cell
+ * @return array width (percent, 0 when left to the content), columns (percents)
+ */
+function pg_office_docx_table_shares($table, $text)
+{
+    $grid = pg_office_docx_own($table, 'tblGrid');
+    $columns = array();
+
+    if ($grid !== null) {
+        foreach ($grid->childNodes as $column) {
+            if (($column instanceof DOMElement) && ($column->localName === 'gridCol')) {
+                $columns[] = max(0, (int) pg_office_attr($column, 'w'));
+            }
+        }
+    }
+
+    $sum = array_sum($columns);
+
+    if (empty($columns) || in_array(0, $columns, true)) {
+        return array('width' => 0, 'columns' => array());
+    }
+
+    $shares = array();
+
+    foreach ($columns as $column) {
+        $shares[] = round($column * 100 / $sum, 2);
+    }
+
+    $width = 0;
+
+    if ($text > 0) {
+        $properties = pg_office_docx_own($table, 'tblPr');
+        $own = ($properties !== null) ? pg_office_docx_own($properties, 'tblW') : null;
+        $type = ($own !== null) ? pg_office_attr($own, 'type') : '';
+        $value = ($own !== null) ? pg_office_attr($own, 'w') : '';
+        $twips = $sum;
+
+        if ((($type === 'dxa') || ($type === '')) && ((int) $value > 0)) {
+            $twips = (int) $value;
+        } elseif ($type === 'pct') {
+            // Fiftieths of a percent, or a percentage written as such.
+            $percent = (substr($value, -1) === '%') ? (float) $value : ((int) $value / 50);
+            $twips = ($percent > 0) ? $text * $percent / 100 : $sum;
+        }
+
+        $width = min(100, round($twips * 100 / $text, 2));
+    }
+
+    return array('width' => $width, 'columns' => $shares);
+}
+
+/**
  * The blocks of a container (the body, a table cell): paragraphs, lists
  * and tables, written to $html until the size limit is met.
  *
@@ -2249,6 +2486,7 @@ function pg_office_docx_blocks(&$state, $container, &$html)
                     }
 
                     $html .= ($inner === '') ? '&nbsp;' : $inner;
+                    pg_office_docx_sheet_next($state, $child, $html, $close_list);
                     break;
                 }
 
@@ -2258,11 +2496,27 @@ function pg_office_docx_blocks(&$state, $container, &$html)
                 $style = ($props['align'] !== '') ? ' style="text-align:' . $props['align'] . '"' : '';
 
                 $html .= '<' . $tag . $dir . $style . $mark . '>' . (($inner === '') ? '&nbsp;' : $inner) . '</' . $tag . '>';
+                pg_office_docx_sheet_next($state, $child, $html, $close_list);
                 break;
 
             case 'tbl':
                 $close_list();
-                $html .= '<table class="office-table">';
+                $shares = pg_office_docx_table_shares($child, empty($state['cells']) ? pg_office_docx_text_twips($state) : 0);
+
+                if (empty($shares['columns'])) {
+                    $html .= '<table class="office-table">';
+                } else {
+                    // A table held inside its sheet: its own box scrolls when
+                    // its cells still cannot fit.
+                    $html .= '<div class="office-table-box"><table class="office-table office-table-sized"'
+                        . (($shares['width'] > 0) ? ' style="width:' . $shares['width'] . '%"' : '') . '><colgroup>';
+
+                    foreach ($shares['columns'] as $share) {
+                        $html .= '<col style="width:' . $share . '%">';
+                    }
+
+                    $html .= '</colgroup>';
+                }
 
                 foreach (pg_office_docx_wrapped($child, 'tr') as $row) {
                     // The limit holds inside a table too, between rows: each
@@ -2290,14 +2544,16 @@ function pg_office_docx_blocks(&$state, $container, &$html)
                         }
 
                         $inner = '';
+                        $state['cells'] = (isset($state['cells']) ? $state['cells'] : 0) + 1;
                         pg_office_docx_blocks($state, $cell, $inner);
+                        $state['cells']--;
                         $html .= '<td' . (($span > 1) ? ' colspan="' . $span . '"' : '') . '>' . $inner . '</td>';
                     }
 
                     $html .= '</tr>';
                 }
 
-                $html .= '</table>';
+                $html .= empty($shares['columns']) ? '</table>' : '</table></div>';
                 break;
 
             case 'sdt':
@@ -2316,6 +2572,46 @@ function pg_office_docx_blocks(&$state, $container, &$html)
     }
 
     $close_list();
+}
+
+/**
+ * The width of the text on the sheet being drawn, in twentieths of a point.
+ *
+ * @param array $state
+ * @return int
+ */
+function pg_office_docx_text_twips($state)
+{
+    $pages = isset($state['pages']) ? $state['pages'] : array(pg_office_docx_page_default());
+    $page = isset($pages[$state['sheet'] ?? 0]) ? $pages[$state['sheet'] ?? 0] : end($pages);
+
+    return max(1440, $page['width'] - $page['left'] - $page['right']);
+}
+
+/**
+ * After a body paragraph that ends a section: the next section's sheet,
+ * when the document is drawn as several (pg_office_docx_sheets_differ()).
+ * An open list is closed first, so each sheet holds whole markup.
+ *
+ * @param array      $state
+ * @param DOMElement $paragraph
+ * @param string     $html
+ * @param callable   $close_list
+ */
+function pg_office_docx_sheet_next(&$state, $paragraph, &$html, $close_list)
+{
+    if (!empty($state['cells']) || !isset($state['pages']) || !pg_office_docx_section_break($paragraph)) {
+        return;
+    }
+
+    $state['sheet']++;
+
+    if (empty($state['sheets']) || !isset($state['pages'][$state['sheet']])) {
+        return;
+    }
+
+    $close_list();
+    $html .= '</div>' . pg_office_docx_sheet_open($state['pages'][$state['sheet']]);
 }
 
 /**
@@ -2444,8 +2740,24 @@ function pg_office_docx_read($path, $edit = false)
         }
     }
 
+    // Each section's page; several that differ are drawn as sheets of their
+    // own, one or several alike as the one sheet, whose markup stays as it
+    // was. The size limit counts all sheets together.
     foreach ($document->getElementsByTagNameNS('*', 'body') as $body) {
+        $state['pages'] = pg_office_docx_sections($body);
+        $state['sheet'] = 0;
+        $state['sheets'] = pg_office_docx_sheets_differ($state['pages']);
+
+        if ($state['sheets']) {
+            $html = pg_office_docx_sheet_open($state['pages'][0]);
+        }
+
         pg_office_docx_blocks($state, $body, $html);
+
+        if ($state['sheets']) {
+            $html .= '</div>';
+        }
+
         break;
     }
 

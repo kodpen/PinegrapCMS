@@ -1445,15 +1445,33 @@ function ws_agent_brief($agent, $row, $scopes)
         }
     }
 
-    if (trim($request) !== '') {
+    // The asking message, when the request is one (not a wake or a task).
+    $asking = (!$wake && !$task_run && ((int) $row['message_id'] > 0)) ? ws_message($row['message_id']) : null;
+    // A recording is given as its transcript (voice.php): its body, read
+    // above, is empty when it was sent without words. The message it
+    // answers likewise, when that one is a recording.
+    $voice_lines = function_exists('ws_voice_message_brief_lines') ? ws_voice_message_brief_lines($asking) : array();
+    $answered = ($asking && ((int) $asking['deleted_at'] === 0) && ((int) $asking['parent_id'] > 0)) ? ws_message($asking['parent_id']) : null;
+    $answered_lines = ($answered && function_exists('ws_voice_message_brief_lines')) ? ws_voice_message_brief_lines($answered, (int) $answered['id']) : array();
+
+    if ((trim($request) !== '') || !empty($voice_lines)) {
         $lines[] = '';
         $lines[] = $wake ? 'The note your wake carries:' : 'The request:';
-        $lines[] = pg_ai_data_block('request', $request);
+
+        if (trim($request) !== '') {
+            $lines[] = pg_ai_data_block('request', $request);
+        }
+
+        $lines = array_merge($lines, $voice_lines);
+    }
+
+    if (!empty($answered_lines)) {
+        $lines[] = '';
+        $lines = array_merge($lines, $answered_lines);
     }
 
     // The files the asking message carries, every file sent with it
     // (ws_file_groups.php).
-    $asking = (!$wake && !$task_run && ((int) $row['message_id'] > 0)) ? ws_message($row['message_id']) : null;
     $file_lines = ($asking && ((int) $asking['deleted_at'] === 0)) ? ws_file_group_brief_lines(ws_file_group_files($asking, ws_file_group_rows($asking))) : array();
 
     if (!empty($file_lines)) {

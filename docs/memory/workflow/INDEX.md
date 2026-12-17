@@ -467,6 +467,7 @@
 - decisions-made-workspace-74.md: Decisions made, workspace part 74 (2026-12-16): a call's card shows on every screen and the call is notified to the person's devices; a group's call notifies without ringing
 - decisions-made-workspace-75.md: Decisions made, workspace part 75 (2026-12-16): the eleven things a reading of calls found missing are all built (busy, ringback, Call back, quiet hours, In a call, marks, devices)
 - decisions-made-workspace-76.md: Decisions made, workspace part 76 (2026-12-17): Data tables move out of the Workspace the way automation flows did: on behind the right, no switch of their own, the ws_ names kept
+- decisions-made-workspace-77.md: Decisions made, workspace part 77 (2026-12-17): an application agent's first answer is refused while the files its request carries are unread (409 files_unread); the second passes
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form

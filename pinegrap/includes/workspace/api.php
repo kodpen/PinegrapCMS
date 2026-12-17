@@ -1177,6 +1177,23 @@ function ws_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.channels.unread',
+            'method'      => 'POST',
+            'path'        => '/workspace/channels/{id}/unread',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_channels_unread',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceChannel',
+            'summary'     => 'Mark a channel unread from a message',
+            'description' => 'Marks a channel unread from a message on, as Mark as unread in a message\'s menu does: the person\'s read mark goes back to the message before it, so it and every message after it count as unread. Nobody else\'s mark, no notification and no read receipt changes. A system line or a message of an earlier version is refused with 422. Only a device session may (403 forbidden for an application key); anybody not in the channel gets 409 not_member. id may also be a discussion\'s or a direct message\'s.',
+            'details'     => 'An application key is refused since an integration marking a channel unread is not its owner doing it. Only the people in the channel keep a mark there; a talk with an assistant has none. The unread count leaves the person\'s own messages out as always. POST /workspace/channels/{id}/read moves the mark forward again.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'A message of this channel: it and every message after it count as unread.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.channels.notify',
             'method'      => 'POST',
             'path'        => '/workspace/channels/{id}/notify',

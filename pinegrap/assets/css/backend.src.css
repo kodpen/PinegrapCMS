@@ -27784,12 +27784,51 @@ button.ws-file-name {
     padding: 24px 16px;
   }
 }
+/* A document whose sections differ in size or direction (a landscape part
+   among portrait pages) is drawn one sheet a section: the paper becomes the
+   stack, still the one box typed in, and each sheet takes the paper's look,
+   as wide at most as its section's page and padded by its margins (custom
+   properties set per sheet). What cannot fit scrolls the document area
+   sideways, never the page. */
+.office-paper.office-paper-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.office-paper-stack > .office-section {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--office-page-width, 816px);
+  padding: var(--office-page-margin, 72px 96px);
+  background: var(--pg-bg-body);
+  border-radius: .25rem;
+  box-shadow: 0 0 0 1px var(--pg-border-color-translucent), 0 .25rem .75rem color-mix(in srgb, var(--pg-fg-body) 10%, transparent);
+}
+@container office-doc (max-width: 600px) {
+  .office-paper.office-paper-stack {
+    padding: 0;
+  }
+  .office-paper-stack > .office-section {
+    padding: 24px 16px;
+  }
+}
 @media (max-width: 599.98px) {
   .office-doc-paged {
     padding: .5rem 0;
   }
-  .office-paper {
+  .office-paper,
+  .office-paper-stack > .office-section {
     border-radius: 0;
+  }
+  .office-paper.office-paper-stack {
+    gap: .5rem;
   }
 }
 .office-doc h1, .office-doc h2, .office-doc h3, .office-doc h4, .office-doc h5, .office-doc h6 {
@@ -27843,6 +27882,31 @@ button.ws-file-name {
 }
 .office-doc .office-table td p:last-child {
   margin-bottom: 0;
+}
+/* A table of the file whose grid gives its widths: its columns take their
+   shares, the table at most its sheet's text width. One whose cells still
+   cannot fit scrolls inside its own box, the edge it hides shaded. */
+.office-doc .office-table-box {
+  max-width: 100%;
+  margin: .6rem 0;
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--pg-bg-body) 30%, transparent) left center / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--pg-bg-body) 30%, transparent) right center / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--pg-fg-body) 18%, transparent), transparent) left center / .75rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--pg-fg-body) 18%, transparent), transparent) right center / .75rem 100% no-repeat scroll;
+}
+.office-doc .office-table-box:has(> table[hidden]) {
+  display: none;
+}
+.office-doc .office-table-box > .office-table {
+  margin: 0;
+}
+.office-doc .office-table-sized {
+  max-width: none;
+}
+.office-doc .office-table-sized td {
+  overflow-wrap: break-word;
 }
 /* A table put in on the page is drawn as the writer saves it: its columns
    share the text's width. */

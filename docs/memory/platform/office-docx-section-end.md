@@ -12,7 +12,7 @@ module: office_docx_paragraphs
 - Deletes are checked after the adds, so the anchor no longer refuses as `delete_section`: the break lives on in the added paragraph. The preview's `edit.keeps` still marks it `section`, as read from the file.
 
 ## What did it fix?
-- #14872: the break stayed on the anchor, so a line added at a section's end (a cover page ending in a next-page break, a landscape section) opened in Word at the top of the next section, often on the next page. The sheet draws no section breaks, so nothing showed it before Word.
+- #14872: the break stayed on the anchor, so a line added at a section's end (a cover page ending in a next-page break, a landscape section) opened in Word at the top of the next section, often on the next page. The preview then drew no section breaks, so nothing showed it before Word; now a section that differs is a sheet of its own and an added paragraph is drawn on its section's sheet at once (`office-docx-sheets.md`).
 
 ## What width do tables and pictures take there?
 - The section they stay in: `pg_office_docx_table_text_width()` counts the paragraph's own break (`office-docx-text-width.md`). #14047 had taken the next section, as the break then stayed on the paragraph.

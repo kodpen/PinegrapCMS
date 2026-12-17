@@ -136,7 +136,7 @@ function test_workspace_notice_reset_on_opening_stays_on_the_opened_row()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("(BOOT.channels || []).forEach(function (item) {
-                    if (item.id === channelId && !self.era) {
+                    if (item.id === channelId && !self.era && !keepUnread) {
                         item.unread = 0;
                         item.mentions = 0;
                         BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));

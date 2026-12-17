@@ -83,7 +83,7 @@ function test_workspace_message_discussion_line_texts()
 }
 
 // A direct message's bar: the reaction and Reply; More holds Copy text,
-// and Edit and Delete on one's own, nothing else.
+// Mark as unread, and Edit and Delete on one's own, nothing else.
 function test_workspace_message_bar_in_a_direct_message()
 {
 	$body = workspace_message_bar_test_method('directActions');
@@ -92,7 +92,7 @@ function test_workspace_message_bar_in_a_direct_message()
 	preg_match_all("/\\bt\\('([a-z0-9_]+)'\\)/", $body, $keys);
 	$found = array_values(array_unique($keys[1]));
 	sort($found);
-	pg_assert_same(array('copy_text', 'delete', 'edit', 'reply'), $found);
+	pg_assert_same(array('copy_text', 'delete', 'edit', 'mark_unread', 'reply'), $found);
 	pg_assert_contains("label: t('reply'), tool: 1,", $body, 'Reply is on the bar');
 	pg_assert_same(1, substr_count($body, 'tool: '), 'nothing else is');
 	pg_assert_contains('if (own && message.can_edit) {', $body);

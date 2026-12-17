@@ -197,6 +197,14 @@ function test_office_document_page_source()
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('max-width: 816px;', $css, 'the sheet is a page wide at most');
+
+	// A document of sections that differ: one sheet a section inside the one
+	// typed box, each sheet's width and margins as custom properties.
+	pg_assert_contains("paper.classList.add('office-paper-stack');", $body, 'the paper is the stack of sheets');
+	pg_assert_contains("sheet.style.setProperty('--office-page-width'", $body, 'a sheet\'s width is a custom property');
+	pg_assert_contains('docParts(paper).forEach(', $body, 'the parts of every sheet are shut when not paragraphs');
+	pg_assert_contains('max-width: var(--office-page-width, 816px);', $css, 'a sheet is its section\'s page wide at most');
+	pg_assert_contains('.office-table-box', $css, 'a table that cannot fit scrolls in its own box');
 	pg_assert_same(false, strpos($css, '.office-para-editor'), 'the box\'s rules are gone');
 }
 
