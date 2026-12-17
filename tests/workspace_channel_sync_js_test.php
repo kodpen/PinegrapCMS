@@ -53,6 +53,8 @@ var self = new Proxy(known, { get: function (target, name) {
 	return function () { called.push(String(name)); return null; };
 } });
 sync.call(self, false, true);
+// Only what the answer does is counted, not what asking for it reads.
+called = [];
 ' . $switch . '
 answer({ messages: [{ id: 99, mine: false, kind: "message" }], changed: [], now: 123, channels: ["after"], groups: [], threads: [], notices: 0 });
 setTimeout(function () {

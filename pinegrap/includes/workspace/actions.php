@@ -2806,6 +2806,15 @@ function ws_handle_action($action, $request)
                         $out['call'] = $call_part;
                     }
 
+                    // Who else is writing here, after the reader's own mark
+                    // as their browser sent it; one file check while nobody
+                    // writes (typing.php).
+                    $typing = ws_typing_sync($viewer, $channel, isset($request['typing']) ? (int) $request['typing'] : null);
+
+                    if ($typing !== null) {
+                        $out['typing'] = $typing;
+                    }
+
                     // Applications' answers to the reader's own / commands
                     // here, after the last one the window has (app_answers.php).
                     if (isset($request['answer_after']) && function_exists('ws_app_answers_for')) {
@@ -2993,6 +3002,9 @@ function ws_handle_action($action, $request)
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
             }
+
+            // Sending ends the writer's typing line at once (typing.php).
+            ws_typing_mark((int) $channel['id'], (int) $viewer['id'], '', false);
 
             // Requests to Claude, an MCP agent or Pinegrap AI are queued here
             // and carried on by the screen's next call (ws_claude_kick,

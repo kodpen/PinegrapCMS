@@ -20968,6 +20968,25 @@ a.ws-chip-message:hover,
   position: relative;
   padding: .5rem 1rem .75rem;
 }
+/* Who else is writing here (workspace.js drawTyping()): one quiet line over
+   the writing box's top edge, standing over the pane's foot rather than
+   taking room, so the messages never move; clear of the jump button. */
+.ws-typing-line {
+  position: absolute;
+  bottom: calc(100% - .5rem);
+  left: 1.5rem;
+  right: 4.5rem;
+  z-index: 3;
+  overflow: hidden;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.ws-typing-line:empty {
+  display: none;
+}
 /* Back down to the newest line: a round 40 px button at the column's lower
    right over the writing box, the count of new lines as its badge. */
 .ws-jump-end {

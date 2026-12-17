@@ -1043,6 +1043,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
         $strings = array_merge($strings, ws_direct_js_strings());
     }
 
+    // The typing line above the writing box (includes/workspace/typing.php).
+    $strings = array_merge($strings, ws_typing_js_strings());
+
     if (function_exists('ws_talk_side_js_strings')) {
         $strings = array_merge($strings, ws_talk_side_js_strings());
     }
