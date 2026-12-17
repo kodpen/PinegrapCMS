@@ -411,6 +411,24 @@ function erp_edoc_account_diff($erp, $card)
 }
 
 /**
+ * Why a side's value is not written over the other side in a field-by-field
+ * alignment, or ''. A side that holds nothing has nothing to give: taking
+ * it over would wipe the other side's value (an account's tax number, a
+ * card's e-mail address) under a button that reads as "use this value".
+ * The switches (taxpayer type, status, kind) always hold a value.
+ *
+ * @param string $field
+ * @param mixed  $value  The value the chosen side holds
+ * @return string
+ */
+function erp_edoc_account_empty_source_refusal($field, $value)
+{
+    return erp_edoc_account_blank($field, $value)
+        ? lang('This side holds nothing here; an empty value is not written over the other side.')
+        : '';
+}
+
+/**
  * Why a value cannot be written to the ERP account card, or ''. The card's
  * own form holds the same checks (includes/erp/account_form.php).
  *
@@ -1722,7 +1740,8 @@ function erp_edoc_account_align($id, $choices, $user_id = 0)
     $errors = array();
 
     foreach ($to_erp as $field => $value) {
-        $refusal = erp_edoc_account_erp_refusal($field, $value, $after);
+        $refusal = erp_edoc_account_empty_source_refusal($field, $value);
+        $refusal = ($refusal !== '') ? $refusal : erp_edoc_account_erp_refusal($field, $value, $after);
 
         if ($refusal !== '') {
             $errors[] = $labels[$field] . ': ' . $refusal;
@@ -1730,7 +1749,8 @@ function erp_edoc_account_align($id, $choices, $user_id = 0)
     }
 
     foreach ($to_provider as $field => $value) {
-        $refusal = erp_edoc_account_provider_refusal($field, $value, $erp);
+        $refusal = erp_edoc_account_empty_source_refusal($field, $value);
+        $refusal = ($refusal !== '') ? $refusal : erp_edoc_account_provider_refusal($field, $value, $erp);
 
         if ($refusal !== '') {
             $errors[] = $labels[$field] . ': ' . $refusal;

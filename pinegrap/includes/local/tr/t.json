@@ -11804,6 +11804,7 @@
     "This short link is in the recycle bin. Restore it in the file manager before changing it.": "Bu kısa bağlantı Geri Dönüşüm Kutusu'nda. Değiştirmeden önce Dosya Yöneticisi'nden geri yükleyin.",
     "This short link will be moved to the Recycle Bin.": "Bu kısa bağlantı Geri Dönüşüm Kutusuna taşınacak.",
     "This show could not be found. It may have been moved or called off.": "Bu konser bulunamadı. Tarihi değişmiş ya da iptal edilmiş olabilir.",
+    "This side holds nothing here; an empty value is not written over the other side.": "Bu tarafta değer yok; boş bir değer diğer tarafın üzerine yazılmaz.",
     "This sign-in could not be verified, because this browser did not come back with the session the sign-in started in. This happens when the browser blocks or clears this site's cookies, when the sign-in finished in another browser or app, or when the return address was opened again (from the history, a bookmark or a copied link: each one works once). Please start the sign-in again from this site.": "Bu giriş doğrulanamadı, çünkü tarayıcı girişin başladığı oturumla geri dönmedi. Bu durum tarayıcı bu sitenin çerezlerini engellediğinde ya da sildiğinde, giriş başka bir tarayıcıda veya uygulamada tamamlandığında ya da dönüş adresi yeniden açıldığında (geçmişten, yer iminden ya da kopyalanan bir bağlantıdan: her biri yalnız bir kez çalışır) olur. Lütfen girişi bu sitede yeniden başlatın.",
     "This sign-in is not available.": "Bu giriş yolu kullanılamıyor.",
     "This site": "Bu site",
