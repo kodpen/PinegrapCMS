@@ -192,3 +192,22 @@ function test_amazon_push_defers_after_a_rate_limit()
 	pg_assert_same(array(1), $late['data']['deferred'], 'past the budget: waits');
 	pg_assert_same(0, count($calls));
 }
+
+function test_amazon_push_without_a_connection_waits()
+{
+	$calls = array();
+	$slept = array();
+	$call = function ($region, $path, $max_body = 1048576, $method = 'GET', $body = null) use (&$calls) {
+		$calls[] = $path;
+
+		return array('ok' => false, 'status' => -1, 'data' => array(), 'error' => 'Connect an Amazon account on Connections first.', 'headers' => array());
+	};
+
+	$result = mp_amazon_push_stock_price(amazon_stock_account(), array(amazon_stock_row(1, 'A'), amazon_stock_row(2, 'B')),
+		$call, 1.0, amazon_stock_sleep($slept), 30);
+
+	pg_assert_false($result['ok'], 'no connection or no token fails the batch, never each SKU');
+	pg_assert_true($result['retry']);
+	pg_assert_same(30, $result['data']['retry_after']);
+	pg_assert_same(1, count($calls), 'no call after the first one without a token');
+}

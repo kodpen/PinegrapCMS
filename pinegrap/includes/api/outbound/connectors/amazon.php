@@ -542,9 +542,9 @@ function mp_amazon_listing_put($call, $target, $sku, $body) {
 
 		// Amazon answers 400 with the submission's issues as well as a plain
 		// error; the issues are its verdict.
-		if (!$answer['ok'] && (pg_amazon_retry($answer) || !isset($answer['data']['issues']))) {
+		if (!$answer['ok'] && (pg_amazon_waits($answer) || !isset($answer['data']['issues']))) {
 
-			return array('ok' => false, 'error' => pg_amazon_error_text($answer), 'retry' => pg_amazon_retry($answer));
+			return array('ok' => false, 'error' => pg_amazon_error_text($answer), 'retry' => pg_amazon_waits($answer));
 
 		}
 
@@ -1016,7 +1016,9 @@ function mp_amazon_push_stock_price($account, $rows, $call = null, $rate = null,
 
 		$stop = max($stop, (int)$pace['stop']);
 
-		if (!$answer['ok'] && pg_amazon_retry($answer)) {
+		// No connection or no token says nothing of the SKU: the batch
+		// waits rather than refusing each of its rows.
+		if (!$answer['ok'] && pg_amazon_waits($answer)) {
 
 			$failure = $answer;
 
@@ -1306,7 +1308,7 @@ function mp_amazon_ship_package($account, $package, $tracking_url, $call = null,
 
 		// No connection or no token (-1) waits as well: the shop connects
 		// again and the parcel goes on the next pass.
-		return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer) || ((int)$answer['status'] === -1));
+		return mp_error(pg_amazon_error_text($answer), pg_amazon_waits($answer));
 
 	}
 

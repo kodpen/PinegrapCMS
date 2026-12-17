@@ -131,6 +131,8 @@ function test_amazon_offer_price_in_the_marketplace_currency()
 	pg_assert_same(0.6, pg_amazon_offer_price(19.99, 0.03, 'EUR'), 'half away from zero to the cent');
 	pg_assert_same(3298, pg_amazon_offer_price(19.99, 165, 'JPY'), 'the yen has no decimals');
 	pg_assert_same(3299, pg_amazon_offer_price(19.99, 165.03, 'JPY'), 'half a yen goes up');
+	pg_assert_same(12, pg_amazon_offer_price(1, 12.495, 'JPY'), '12.495 yen is 12, never rounded to the cent first and then up');
+	pg_assert_same(13, pg_amazon_offer_price(1, 12.5, 'JPY'));
 	pg_assert_same(null, pg_amazon_offer_price(0, 1, 'EUR'));
 	pg_assert_same(null, pg_amazon_offer_price(10, 0, 'EUR'));
 }
@@ -443,6 +445,22 @@ function test_amazon_listing_status_reads_each_sku()
 		return array('ok' => false, 'status' => 500, 'data' => array(), 'error' => 'down');
 	};
 	$result = mp_amazon_listing_status(amazon_listings_account(), array('A'), $failing);
+	pg_assert_false($result['ok']);
+	pg_assert_true($result['retry']);
+}
+
+// A token that could not be had between the search and the listing (status
+// -1) gives the article back to the queue; it is no verdict on the item.
+function test_amazon_create_listings_without_a_token_waits()
+{
+	$calls = array();
+	$call = amazon_listings_call(array(
+		AMAZON_LISTINGS_SEARCH_EAN => array(200, 'catalog-search.json'),
+		AMAZON_LISTINGS_PREVIEW    => array(-1, 'unauthorized.json'),
+	), $calls);
+
+	$result = mp_amazon_create_listings(amazon_listings_account(), array(amazon_listings_item('KOFFER-55-BLAU', '4006381333931')), $call, 1.0);
+
 	pg_assert_false($result['ok']);
 	pg_assert_true($result['retry']);
 }
