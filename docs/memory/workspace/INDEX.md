@@ -245,6 +245,7 @@
 - direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept [decision: here]
 - direct-messages.md: Direct messages on the server: the channel kind direct (step 11.0.294), who may talk, the pair's row, the read/post/manage gates, the action classes, what never reads one, files and notices [decision: here]
 - discussion-agents-panel.md: A discussion's drawers: "People in the discussion" only shows; "Edit discussion" holds name, Bring people in, its agents; the menu; the head's faces [decision: decisions-made-workspace-38.md, decisions-made-workspace-43.md]
+- discussion-edit-hunt.md: Bug hunt of a discussion's "People in the discussion", "Edit discussion" and the people picker (DED1 #15616, DED2 #15645): the four faults fixed, what read clean
 - discussion-leave-by-application.md: Who may leave a Workspace discussion over the API: an application key as well as a device session, by POST /workspace/threads/{id}/leave or the member route [decision: here]
 - discussion-leave-hunt.md: Bug hunt of leaving a Workspace discussion and of channel membership: the last one out concludes a discussion by every door (ws_thread_conclude_left()), what read clean
 - discussion-panel-tab-return.md: A discussion open beside a channel keeps looking for new messages after the browser tab was hidden: panelLooks() wakes the panel with the channel on visibilitychange and focus (#15521)

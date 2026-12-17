@@ -579,7 +579,7 @@ description: Generated from the module field of the memory files: each includes/
 - `software_languages`: [[lang-pack-german]], [[language-first-day]], [[software-language-setting]], [[software-languages]]
 - `speculation`: [[speculation-prefetch]], [[speculation-prefetch-left-out]]
 - `state_list_edit`: [[list-table-quick-edit-states]]
-- `stock_holds`: [[stock-holds]], [[stock-holds-placing]], [[stock-holds-record]], [[stock-holds-shown]]
+- `stock_holds`: [[stock-holds]], [[stock-holds-hunt]], [[stock-holds-placing]], [[stock-holds-record]], [[stock-holds-shown]]
 - `stock_location_screens`: [[stock-locations-screens]]
 - `stock_locations`: [[stock-locations-model]]
 - `stock_moves`: [[stock-locations-moves]]
