@@ -162,7 +162,7 @@ function test_automation_flows_screen_gate_and_answers()
 
 	$gate = automation_flows_screen_test_php('includes/workspace/screen.php', 'ws_screen_gate');
 
-	pg_assert_contains('if (!ws_enabled() && !($flows && pg_flows_enabled()) && !($mail && ws_mail_on()) && !($talks && ws_direct_on())) {', $gate, 'the Flows screen opens with the Workspace off');
+	pg_assert_contains('if (!ws_enabled() && !($flows && pg_flows_enabled()) && !($mail && ws_mail_on()) && !($talks && ws_direct_on()) && !($data && pg_data_enabled())) {', $gate, 'the Flows screen opens with the Workspace off');
 	pg_assert_true(strpos($gate, 'if (!ws_ready()) {') < strpos($gate, '!ws_enabled()'), 'a site not yet updated is told so first');
 	pg_assert_true(strpos($gate, "\$viewer['member']") > strpos($gate, '!ws_enabled()'), 'the team\'s rights decide after the switch');
 

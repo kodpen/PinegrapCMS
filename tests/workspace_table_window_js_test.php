@@ -158,7 +158,7 @@ function test_workspace_table_window_js_paperclip_files_only()
 	}
 
 	pg_assert_true(strpos($screen, "'label' => lang('Show in the channel')") !== false, 'the table screen\'s menu offers Show in the channel');
-	pg_assert_true(strpos($screen, "if (ws_wtable_card_post_check(\$viewer, \$table)['ok']) {") !== false, 'only where a card may be posted');
+	pg_assert_true(strpos($screen, "if (\$workspace_on && ws_wtable_card_post_check(\$viewer, \$table)['ok']) {") !== false, 'only where a card may be posted');
 	pg_assert_true(strpos($screen, "case 'card_post':\n            // A channel's table that has no card posts one in its channel\n            // (wtable_card.php); the screen stays on the table.\n            \$result = ws_wtable_card_post(\$viewer, \$table);") !== false, 'and posts it through ws_wtable_card_post()');
 }
 

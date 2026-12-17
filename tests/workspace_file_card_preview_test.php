@@ -145,7 +145,7 @@ function test_workspace_file_card_preview_reads_the_sheet_shown()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 	pg_assert_contains("ws_wtable_import_message_read(\$viewer, \$message_id, (int) \$field('sheet')", $screen, 'the import\'s own route reads a channel\'s file');
 	pg_assert_contains("\$append ? 0 : \$read['channel_id']", $screen, 'a new table is kept for that channel');
-	pg_assert_contains("ws_wtable_import_create(\$viewer, \$field('name'), \$plan, \$kept['rows'], \$kept['channel'])", $screen, 'and made there');
+	pg_assert_contains("ws_wtable_import_create(\$viewer, \$field('name'), \$plan, \$kept['rows'], \$workspace_on ? \$kept['channel'] : 0)", $screen, 'and made there');
 }
 
 function test_workspace_file_card_preview_card_and_row_draw()
