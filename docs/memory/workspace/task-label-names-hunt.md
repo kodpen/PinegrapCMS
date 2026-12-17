@@ -1,6 +1,6 @@
 ---
 name: task-label-names-hunt
-description: Bug hunt of task label names: a name is taken case not counted by the general and the Turkish rule (ws_label_names_same(), also used for task field names), what read clean, what was left
+description: Task label names: taken case not counted by the general and the Turkish rule (ws_label_names_same(), task field names too, bringing a label back); a refused label write answers save_failed
 ---
 
 ## When is a label's name taken?
@@ -12,7 +12,13 @@ description: Bug hunt of task label names: a name is taken case not counted by t
 
 ## What read clean, and what was left?
 - Read clean: `ws_label_name_clean()`, the limits, `ws_task_labels_pick()`, the tone checks.
-- Left: bringing an archived label back compares with SQL `LOWER()` (the column's collation).
+
+## Does bringing a label back from the archive follow the rule?
+- Yes: `ws_label_archive()` reads the place's active names and asks `ws_label_name_in_use()` (409 `name_taken`). Before, it compared with SQL `LOWER()`, so an archived "İade" came back beside an active "iade" (a pair saved before the rule above); fixed in #16010.
+
+## What does a label write the database refused answer?
+- `ws_label_save()` and `ws_label_archive()` read the query's `false` and answer `save_failed` (status 500, "The label could not be saved."); the API answers 500 `server_error`.
+- Before, a refused insert gave id 0 and was answered as saved: a board import put label 0 on its tasks, and `PATCH /workspace/labels/{id}` and the archive route never read the result.
 
 ## Do task field names follow the same rule?
 - Yes: `ws_task_field_rules()` in `task_fields.php` compares a new or renamed field's name with the channel's other fields through `ws_label_names_same()` (409 `name_taken`). A field "İade" is refused beside "iade", "IŞIK" beside "Işık"; kır and kir stay two fields, and a field may change the case of its own name.
