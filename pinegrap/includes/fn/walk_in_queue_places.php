@@ -445,7 +445,10 @@ function pg_waiting_desk_input($post, $services)
 
 /**
  * The public number page of a place (queue.php); the QR poster's link
- * carries from=qr, so a number taken through it is known as such.
+ * carries from=qr, so a number taken through it is known as such. The
+ * address is printed and leaves the request, so it is built on the
+ * configured host (HOSTNAME_SETTING), never on the Host header the panel
+ * happened to be opened with.
  *
  * @param int    $place_id
  * @param string $from     'qr' for the poster, '' for the site
@@ -453,7 +456,7 @@ function pg_waiting_desk_input($post, $services)
  */
 function pg_waiting_place_url($place_id, $from = '')
 {
-    return URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/queue.php?place=' . (int) $place_id . (($from === 'qr') ? '&from=qr' : '');
+    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/queue.php?place=' . (int) $place_id . (($from === 'qr') ? '&from=qr' : '');
 }
 
 /**
