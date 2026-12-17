@@ -733,6 +733,40 @@ function pg_sw_lists_fill_row($html, $map)
     return ($out === null) ? strtr($html, $map) : $out;
 }
 
+// $html (a list row's template) with every token that opens an href,
+// action, formaction, src or poster value replaced by '#' when its value in
+// $map (escaped) starts with a scheme that runs script, as
+// pg_sw_apply_tokens() refuses it in a record template: a row's value and a
+// record's value standing in the row are a visitor's text. A picture's src
+// keeps an inline image. Any other token, and the same value as text, stay.
+function pg_sw_lists_guard_addresses($html, $map)
+{
+    if (strpos($html, '^^') === false || !preg_match_all('/\b(?:href|action|formaction|src|poster)\s*=\s*["\']?(\^\^[^\^]+?\^\^(?:%%.*?%%)?)/i', $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        return $html;
+    }
+    $out = '';
+    $pos = 0;
+    foreach ($m as $hit) {
+        $token = $hit[1][0];
+        $at    = $hit[1][1];
+        if (isset($map[$token])) {
+            $value = (string)$map[$token];
+        } elseif (preg_match('/^(\^\^[^\^]+?\^\^)%%(.*)%%$/s', $token, $t) && isset($map[$t[1]])) {
+            $value = pg_sw_fill_value((string)$map[$t[1]], unhtmlspecialchars($t[2]));
+        } else {
+            continue;
+        }
+        if (!pg_sw_address_runs_script($value)) continue;
+        if (pg_sw_address_is_inline_image($value)) {
+            $open = strrpos(substr($html, 0, $at), '<');
+            if ($open !== false && preg_match('/^<img\b[^>]*\ssrc\s*=\s*["\']?$/i', substr($html, $open, $at - $open))) continue;
+        }
+        $out .= substr($html, $pos, $at - $pos) . '#';
+        $pos  = $at + strlen($token);
+    }
+    return $out . substr($html, $pos);
+}
+
 // The pass half (stage 2 of pg_sw_finish_widget_html()): every list span
 // of $nonce drawn from $published (pg_sw_list_take()), level by level, at
 // most four levels of lists in lists. Each row is the template filled in
@@ -818,7 +852,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                     $url = pg_sw_page_link_row_value($map[$text], $nonce, $row);
                     if ($url !== '') $map[$text] = $url;
                 }
-                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row($t['html'], $map));
+                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($t['html'], $map), $map));
                 $out   .= pg_sw_uniquify_row_ids(pg_sw_uniquify_row_ids($filled, $t['n'], $i + 1), $sid, $copy + 1);
             }
         }
