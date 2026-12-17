@@ -138,3 +138,71 @@ function test_workspace_channel_lines_ring_nobody_count_nothing_wake_no_agent()
 
 	pg_assert_contains("msg.deleted_at = 0 AND msg.sender_kind <> 'system'", $channels, 'the unread count leaves system lines out');
 }
+
+// The owner going out passes the channel to the member in it longest; with
+// nobody left a channel other than a public one is archived; somebody else
+// going out changes neither.
+function test_workspace_channel_leave_outcome()
+{
+	$private = array('kind' => 'private', 'owner_user_id' => 4, 'archived_at' => 0);
+	$public = array('kind' => 'public', 'owner_user_id' => 4, 'archived_at' => 0);
+
+	pg_assert_same('owner', ws_channel_leave_outcome($private, 4, 7));
+	pg_assert_same('owner', ws_channel_leave_outcome($public, 4, 7));
+	pg_assert_same('archive', ws_channel_leave_outcome($private, 4, 0));
+	pg_assert_same('', ws_channel_leave_outcome($public, 4, 0), 'a public channel keeps its owner as written');
+	pg_assert_same('', ws_channel_leave_outcome($private, 9, 7), 'not the owner');
+}
+
+// The line after the leave line: the new owner, or the archiving; a
+// discussion says its end by its conclude line.
+function test_workspace_channel_leave_after_line()
+{
+	$private = array('kind' => 'private', 'owner_user_id' => 4, 'archived_at' => 0);
+
+	pg_assert_same('<@user:7> is now the owner of this channel.', ws_channel_leave_after_line($private, 'owner', 7));
+	pg_assert_same('<@user:7> is now the owner of this discussion.', ws_channel_leave_after_line(array('kind' => 'thread', 'archived_at' => 0), 'owner', 7));
+	pg_assert_same('Nobody is left in this channel, so it was archived.', ws_channel_leave_after_line($private, 'archive', 0));
+	pg_assert_same('Nobody is left in this channel, so it was archived.', ws_channel_leave_after_line(array('kind' => 'guest', 'archived_at' => 0), 'archive', 0));
+	pg_assert_same('', ws_channel_leave_after_line(array('kind' => 'thread', 'archived_at' => 0), 'archive', 0), 'a discussion is concluded instead');
+	pg_assert_same('', ws_channel_leave_after_line(array('kind' => 'direct', 'archived_at' => 0), 'owner', 7));
+	pg_assert_same('', ws_channel_leave_after_line(array('kind' => 'private', 'archived_at' => 1700000000), 'owner', 7), 'an archived channel says only that');
+	pg_assert_same('', ws_channel_leave_after_line($private, '', 0));
+
+	$leave = workspace_join_leave_lines_test_body('channels.php', 'ws_channel_leave');
+	$left = strpos($leave, 'ws_message_system($channel[\'id\'], $line);');
+	$after = strpos($leave, 'ws_message_system($channel[\'id\'], $after);');
+
+	pg_assert_true(($left !== false) && ($after !== false) && ($left < $after), 'the leave line first, then what followed');
+}
+
+// The new owner gets the owner notification, never when they did it
+// themselves; it is drawn as invited is.
+function test_workspace_channel_owner_notification()
+{
+	$leave = workspace_join_leave_lines_test_body('channels.php', 'ws_channel_leave');
+	$notify = strpos($leave, "ws_notify(\$next, 'owner'");
+
+	pg_assert_true($notify !== false, 'the new owner is told');
+	pg_assert_true(strpos($leave, "if ((\$outcome === 'owner') && (\$next !== (int) \$viewer['id'])") < $notify, 'never the actor');
+
+	pg_assert_same(array('title' => 'You are now the owner of a channel', 'place' => '#sales'), ws_bell_title('owner', 'Ada', array('thread' => false, 'name' => '#sales')));
+	pg_assert_same('', ws_notice_tool_kinds()['owner'] ?? null, 'the bell alone, as invited');
+	pg_assert_false(ws_inbox_kind_outlives_reach('owner'));
+	pg_assert_contains("case 'owner':", workspace_join_leave_lines_test_body('notify.php', 'ws_inbox_describe'));
+}
+
+// The last person leaving a discussion concludes it with the line a
+// person's Conclude writes, with the date it is kept until.
+function test_workspace_channel_last_out_of_a_discussion_concludes_with_its_line()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/threads.php');
+
+	pg_assert_same('<@user:4> concluded the discussion. It is kept until ' . date('d.m.Y', 1767225600) . ', then deleted; its decisions and tasks stay in the channel.', ws_thread_conclude_line(4, 1767225600));
+
+	$left = workspace_join_leave_lines_test_body('threads.php', 'ws_thread_conclude_left');
+
+	pg_assert_contains('return ws_thread_conclude($channel, $thread, (int) $user_id', $left);
+	pg_assert_contains('ws_thread_conclude_line((int) $user_id, $purge)', $left);
+	pg_assert_contains('ws_thread_conclude_line((int) $viewer[\'id\'], $purge)', workspace_join_leave_lines_test_body('threads.php', 'ws_thread_close'));
+}

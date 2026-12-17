@@ -46,7 +46,8 @@ function test_ws_thread_cache_forget_moves_the_generation()
 // request see the discussion as it is now.
 function test_ws_thread_cache_writes_forget()
 {
-	$writers = array('ws_thread_start', 'ws_thread_conclude_left', 'ws_thread_conclude', 'ws_thread_assistant_asked', 'ws_thread_follow_set', 'ws_threads_purge');
+	// ws_thread_conclude_left() writes through ws_thread_conclude().
+	$writers = array('ws_thread_start', 'ws_thread_conclude', 'ws_thread_assistant_asked', 'ws_thread_follow_set', 'ws_threads_purge');
 
 	foreach ($writers as $function) {
 		$source = ws_thread_cache_test_source($function);

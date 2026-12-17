@@ -99,7 +99,11 @@ function test_ws_threads_last_one_out_concludes_by_every_door()
 	$conclude = ws_threads_test_source('ws_thread_conclude_left');
 
 	pg_assert_true(strpos($conclude, 'ws_thread_left_concludes(') !== false, 'the decision is the pure one');
-	pg_assert_true(strpos($conclude, 'purge_at') !== false && strpos($conclude, 'closed_at = 0') !== false, 'it sets the purge, once');
+	pg_assert_true(strpos($conclude, 'ws_thread_conclude($channel, $thread') !== false, 'it concludes as a person\'s Conclude does');
+
+	$write = ws_threads_test_source('ws_thread_conclude');
+
+	pg_assert_true(strpos($write, 'purge_at') !== false && strpos($write, 'closed_at = 0') !== false, 'it sets the purge, once');
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 	$start = strpos($api, 'function ws_api_channel_members_remove(');
 	$end = ($start === false) ? false : strpos($api, "\n}\n", $start);

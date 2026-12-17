@@ -382,15 +382,25 @@ function ws_thread_conclude_left($channel, $thread, $user_id)
         return false;
     }
 
-    $now = time();
+    // The line a person's Conclude writes, naming who left last and the
+    // date it is kept until.
+    return ws_thread_conclude($channel, $thread, (int) $user_id, function ($purge) use ($user_id) {
+        return ws_thread_conclude_line((int) $user_id, $purge);
+    });
+}
 
-    db("UPDATE ws_threads SET closed_at = '" . $now . "', closed_by = '" . (int) $user_id . "',
-            purge_at = '" . strtotime('+' . WS_THREAD_KEEP_DAYS . ' days', $now) . "'
-        WHERE channel_id = '" . (int) $channel['id'] . "' AND closed_at = 0");
-    db("UPDATE ws_channels SET archived_at = '" . $now . "' WHERE id = '" . (int) $channel['id'] . "'");
-    ws_thread_forget();
-
-    return true;
+/**
+ * The line a person concluding a discussion writes, by its Conclude or by
+ * leaving it last. Pure.
+ *
+ * @param int $user_id who concluded it
+ * @param int $purge   when it is deleted
+ * @return string
+ */
+function ws_thread_conclude_line($user_id, $purge)
+{
+    return lang(array('string' => '{var:1} concluded the discussion. It is kept until {var:2}, then deleted; its decisions and tasks stay in the channel.', 'vars' => array(
+        '<@user:' . (int) $user_id . '>', date('d.m.Y', (int) $purge))));
 }
 
 /**
@@ -432,8 +442,7 @@ function ws_thread_close($viewer, $channel)
     $thread = ws_thread($channel['id']);
 
     ws_thread_conclude($channel, $thread, (int) $viewer['id'], function ($purge) use ($viewer) {
-        return lang(array('string' => '{var:1} concluded the discussion. It is kept until {var:2}, then deleted; its decisions and tasks stay in the channel.', 'vars' => array(
-            '<@user:' . (int) $viewer['id'] . '>', date('d.m.Y', $purge))));
+        return ws_thread_conclude_line((int) $viewer['id'], $purge);
     });
 
     return array('ok' => true, 'error' => '');
