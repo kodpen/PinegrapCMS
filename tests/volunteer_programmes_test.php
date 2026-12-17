@@ -154,3 +154,20 @@ function test_volunteer_message_fills_the_names_or_takes_the_standard_text()
 	pg_assert_same('Welcome to Food bank', $message['subject']);
 	pg_assert_true(strpos($message['body'], 'Ada') !== false, 'the standard text names the volunteer');
 }
+
+function test_volunteer_roles_live_drops_deleted_courses_from_trainings()
+{
+	$roles = array(
+		'driver' => array('name' => 'Driver', 'skills' => array('driving'), 'trainings' => array(12, 99, '13'), 'documents' => array()),
+		'packer' => array('name' => 'Packer', 'skills' => array(), 'trainings' => array(99), 'documents' => array()),
+		'helper' => array('name' => 'Helper', 'skills' => array(), 'documents' => array()),
+	);
+	$live = pg_volunteer_roles_live($roles, array(12, 13, 14));
+
+	pg_assert_same(array(12, 13), $live['driver']['trainings'], 'course 99 was deleted');
+	pg_assert_same(array(), $live['packer']['trainings'], 'only a deleted course: no training needed');
+	pg_assert_same('Driver', $live['driver']['name']);
+	pg_assert_same(array('driving'), $live['driver']['skills']);
+	pg_assert_false(isset($live['helper']['trainings']), 'a role without trainings is left as it is');
+	pg_assert_same(array(), pg_volunteer_fit_reasons(array('state' => 'active', 'trainings' => array()), $live['packer'], array('id' => 1, 'start' => '2026-12-20 09:00:00', 'end' => '2026-12-20 12:00:00')), 'nobody is asked for a deleted course');
+}
