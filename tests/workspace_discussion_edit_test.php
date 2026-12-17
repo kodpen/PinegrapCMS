@@ -170,6 +170,7 @@ function test_workspace_discussion_edit_menu()
 	pg_assert_true(strpos($menu, "t('th_rename')") === false, 'Rename left the menu');
 	pg_assert_true(strpos($menu, "label: t('th_edit')") !== false, 'Edit discussion is in the menu');
 	pg_assert_true(strpos($menu, "label: t('th_edit')") < strpos($menu, "label: t('th_add_people')"), 'Edit discussion comes first');
+	pg_assert_true(strpos($menu, "self.editParts().people ? { icon: 'bi-person-plus', label: t('th_add_people')") !== false, 'Bring people in only while somebody is left to bring in');
 	pg_assert_same('', workspace_discussion_edit_test_view('rename'), 'the rename dialog is deleted');
 	pg_assert_true(strpos($strings, "'th_rename'") === false && strpos($strings, "'th_rename_title'") === false, 'the strings only it used are deleted');
 	pg_assert_true(strpos($strings, "'th_edit'") !== false, 'Edit discussion has its string');

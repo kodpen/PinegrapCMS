@@ -30108,10 +30108,12 @@
             more.addEventListener('click', function (event) {
                 var place = more.getBoundingClientRect();
 
+                // "Bring people in" only while Edit discussion would draw its
+                // people part: somebody who reads the channel is left out.
                 event.stopPropagation();
                 ctxMenu(Math.max(8, place.right - 240), place.bottom + 4, [
                     self.editParts().any ? { icon: 'bi-sliders', label: t('th_edit'), action: function () { self.editDiscussion(''); } } : null,
-                    (channel.can_post && !thread.closed) ? { icon: 'bi-person-plus', label: t('th_add_people'), action: function () { self.editDiscussion('people'); } } : null,
+                    self.editParts().people ? { icon: 'bi-person-plus', label: t('th_add_people'), action: function () { self.editDiscussion('people'); } } : null,
                     '-',
                     (thread.mine && !thread.closed) ? { icon: 'bi-check2-circle', label: t('th_conclude'), action: function () { self.conclude(); } } : null,
                     thread.mine ? { icon: 'bi-box-arrow-right', label: t('th_leave'), danger: true, action: function () { self.leave(); } } : null
