@@ -10,3 +10,14 @@ pinegrap/includes/local/*/*.json text eol=lf
 # Vendor API test vectors are compared byte for byte with the vendor's copies
 # (docs/memory/plans/kodpen-vendor-api-client-steps.md, P1): keep LF everywhere.
 tests/fixtures/vendor_api/*.json text eol=lf
+
+# GitHub's "Source code" archives of a release (and any `git archive`) leave
+# out the development files. The list is the same as the paths the release
+# branch drops and the beta packages leave out (BETA_EXCLUDES in
+# .github/release/build_packages.php), so the release packages stay the same.
+# Keep the two lists equal: a path here that a package keeps fails its build.
+/CLAUDE.md export-ignore
+/.claude export-ignore
+/docs export-ignore
+/tools export-ignore
+/tests export-ignore
