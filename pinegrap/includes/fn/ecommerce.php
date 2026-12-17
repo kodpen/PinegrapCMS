@@ -5719,7 +5719,9 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                 billing_country,
 
-                tax_exempt
+                tax_exempt" . (function_exists('pg_vat_order_ready') && pg_vat_order_ready() ? ",
+
+                vat_id" : "") . "
 
              FROM orders
 
@@ -5731,6 +5733,11 @@ function update_order_item_taxes($ship_to_addresses = array())
     $billing_state = isset($row['billing_state']) ? $row['billing_state'] : '';
     $billing_country = isset($row['billing_country']) ? $row['billing_country'] : '';
     $tax_exempt = isset($row['tax_exempt']) ? $row['tax_exempt'] : '';
+    // The tax-exempt box exempts the whole order; the reverse charge of a VAT
+    // id VIES confirmed is decided per line (pg_vat_reverse_charge_lines()).
+    $tax_mode = function_exists('pg_vat_order_tax_mode')
+        ? pg_vat_order_tax_mode($tax_exempt, (string) ($row['vat_id'] ?? ''))
+        : ($tax_exempt ? 'exempt' : 'taxed');
 
     // The rate each line is charged at goes with its tax (order_items.tax_rate,
     // 11.0.59): the order's invoice prints it and takes the line's tax at it
@@ -5748,8 +5755,8 @@ function update_order_item_taxes($ship_to_addresses = array())
             : '';
     };
 
-    // if order is tax-exempt, clear tax from all order items
-    if ($tax_exempt) {
+    // if order is tax-exempt by the box, clear tax from all order items
+    if ($tax_mode === 'exempt') {
         $query = "UPDATE order_items
 
                  SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('') . "
@@ -5858,12 +5865,19 @@ function update_order_item_taxes($ship_to_addresses = array())
                 $lines[(int) $order_item['id']] = array(
                     'amount' => (int) $order_item['price'] * $line_quantity,
                     'country' => $line_country,
+                    'ship_to_id' => (int) $ship_to['ship_to_id'],
                     'rate' => pg_tax_class_line_rate(pg_tax_switched_on(), $order_item['taxable'], $order_item['tax_rate'], $zone_rate, $list_country, (string) ($order_item['tax_class'] ?? 'standard'), $today),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
                 );
             }
+        }
+
+        // Under the reverse charge a line delivered outside the seller's
+        // country, or without a recipient, is charged no tax.
+        if ($tax_mode === 'reverse_charge') {
+            $lines = pg_vat_reverse_charge_lines($lines, $tax_mode, function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '');
         }
 
         // tax is left at zero. It held the unit amount and is no longer

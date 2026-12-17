@@ -1828,5 +1828,11 @@ function erp_order_invoice_notes($order)
         return '';
     }
 
+    // Shown while at least one line is without VAT by the reverse charge.
+    if (!isset($order['vat_lines']) && ((int) ($order['id'] ?? 0) > 0)
+        && (trim((string) ($order['vat_id'] ?? '')) !== '') && function_exists('pg_vat_order_lines')) {
+        $order['vat_lines'] = pg_vat_order_lines((int) $order['id']);
+    }
+
     return pg_vat_order_note($order);
 }

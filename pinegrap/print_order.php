@@ -122,8 +122,16 @@ $po_number = $row['po_number'];
 $payment_method = $row['payment_method'];
 $ip_address = $row['ip_address'];
 $contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
-// The reverse charge of a VAT id VIES confirmed at checkout ('' for none).
-$order_vat_note = pg_vat_order_note($row);
+// The reverse charge of a VAT id VIES confirmed at checkout ('' for none,
+// and for an order whose every line was delivered in the seller's country).
+$order_vat_row = $row;
+
+if (trim((string) ($row['vat_id'] ?? '')) !== '') {
+    $order_vat_row['vat_lines'] = pg_vat_order_lines($id);
+}
+
+$order_vat_note = pg_vat_order_note($order_vat_row);
+$order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
 $contact_tax_office = (string) ($row['contact_tax_office'] ?? '');
 
 // Read before $row is reused by the later queries. An order put on the
@@ -312,7 +320,7 @@ if ($row['opt_in']) {
 } else {
     $opt_in = lang('No');
 }
-if ($row['tax_exempt']) {
+if ($order_tax_exempt_shown) {
     $tax_exempt = lang('Yes');
 } else {
     $tax_exempt = lang('No');

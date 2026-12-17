@@ -81,7 +81,7 @@ function pg_vat_checkout_outcome(array $check, array $decision)
             'vat_checked_at' => (int) ($check['checked_at'] ?? 0),
             'vat_request_id' => substr((string) ($check['request_id'] ?? ''), 0, 32),
         );
-        $outcome['notice'] = lang('VAT id verified: the order is invoiced without VAT under the reverse charge.');
+        $outcome['notice'] = lang('VAT id verified: the order is invoiced without VAT under the reverse charge, except goods delivered in the country of the seller, which are charged VAT.');
 
         return $outcome;
     }
@@ -289,10 +289,13 @@ function pg_vat_order_write($order_id, array $fields)
 /**
  * The line an order with a VIES-confirmed VAT id carries on its screen and
  * printout: the reverse charge, the id, when VIES confirmed it and, when VIES
- * gave one, the consultation number. '' for an order without a confirmed id
- * or one that is not tax-exempt.
+ * gave one, the consultation number. '' for an order without a confirmed id,
+ * one that is not tax-exempt, or one whose every line is taxed as delivered
+ * in the seller's country; a mixed order's note says which part is taxed.
  *
- * @param array $order a row of orders (vat_id, vat_checked_at, vat_request_id)
+ * @param array $order a row of orders (vat_id, vat_checked_at, vat_request_id),
+ *                     and vat_lines (pg_vat_order_lines()) when read; without
+ *                     it every line is taken as reverse-charged
  * @return string plain text, not escaped
  */
 function pg_vat_order_note(array $order)
@@ -301,6 +304,13 @@ function pg_vat_order_note(array $order)
 
     // An order charged VAT carries no reverse charge, whatever id it kept.
     if (($vat_id === '') || (array_key_exists('tax_exempt', $order) && ((string) $order['tax_exempt'] !== '1'))) {
+        return '';
+    }
+
+    // Nor does one whose every line was delivered in the seller's country.
+    $lines = isset($order['vat_lines']) && is_array($order['vat_lines']) ? $order['vat_lines'] : null;
+
+    if (($lines !== null) && ((int) ($lines['exempt'] ?? 0) === 0)) {
         return '';
     }
 
@@ -314,6 +324,10 @@ function pg_vat_order_note(array $order)
 
     if ($request_id !== '') {
         $note .= ' ' . lang(array('string' => 'VIES consultation number: {var:1}.', 'vars' => array($request_id)));
+    }
+
+    if (($lines !== null) && ((int) ($lines['taxed'] ?? 0) > 0)) {
+        $note .= ' ' . lang('Goods delivered in the country of the seller are charged VAT.');
     }
 
     return $note;
@@ -335,7 +349,8 @@ function pg_vat_order_note(array $order)
 function pg_vat_customer_billing(array $order, $exempt_offered)
 {
     $note = pg_vat_order_note($order);
-    $flag = !empty($order['tax_exempt']);
+    // The flag a confirmed id set is the reverse charge, shown by its note.
+    $flag = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', $order['vat_id'] ?? '') === 'exempt';
 
     return array(
         'tax_exempt' => ($note !== '') || ($exempt_offered && $flag),
@@ -358,10 +373,140 @@ function pg_vat_order_columns($order_id)
         return array();
     }
 
-    return (array) db_item(
+    $columns = (array) db_item(
         "SELECT vat_id, vat_checked_at, vat_request_id
         FROM orders
         WHERE id = '" . $order_id . "'");
+
+    if (trim((string) ($columns['vat_id'] ?? '')) !== '') {
+        $columns['vat_lines'] = pg_vat_order_lines($order_id);
+    }
+
+    return $columns;
+}
+
+/**
+ * How an order's tax is taken: 'exempt' for the tax-exempt box (every line
+ * without VAT), 'reverse_charge' for a VAT id VIES confirmed (orders.vat_id
+ * set with the flag: decided per line, pg_vat_line_reverse_charged()),
+ * 'taxed' otherwise. Pure.
+ *
+ * @param mixed  $tax_exempt orders.tax_exempt
+ * @param string $vat_id     orders.vat_id, '' without the column
+ * @return string
+ */
+function pg_vat_order_tax_mode($tax_exempt, $vat_id)
+{
+    if (empty($tax_exempt)) {
+        return 'taxed';
+    }
+
+    return (trim((string) $vat_id) === '') ? 'exempt' : 'reverse_charge';
+}
+
+/**
+ * The lines of an order as their taxes are taken (update_order_item_taxes()):
+ * with the box every line is charged no tax and taxed in no member state;
+ * with the reverse charge only the lines pg_vat_line_reverse_charged() names;
+ * an ordinary order is left as it is. Pure.
+ *
+ * @param array  $lines        id => amount, rate, country (ISO code the line
+ *                             is taxed on), ship_to_id, alone
+ * @param string $mode         pg_vat_order_tax_mode()
+ * @param string $site_country ISO code of the seller
+ * @return array the lines
+ */
+function pg_vat_reverse_charge_lines(array $lines, $mode, $site_country)
+{
+    if (($mode !== 'exempt') && ($mode !== 'reverse_charge')) {
+        return $lines;
+    }
+
+    foreach ($lines as $id => $line) {
+        if (($mode === 'exempt')
+            || pg_vat_line_reverse_charged((int) ($line['ship_to_id'] ?? 0), (string) ($line['country'] ?? ''), $site_country)) {
+            $lines[$id]['rate'] = 0;
+            $lines[$id]['country'] = '';
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * How many lines of a placed order the reverse charge left without VAT and
+ * how many were taxed as delivered in the seller's country. With
+ * order_items.tax_country a line taxed in a member state is taxed and one
+ * with '' or NULL (taxed before the column, or before the rule was per line)
+ * is not; without the column the recipient decides. Pure.
+ *
+ * @param array  $lines           rows: ship_to_id, ship_country, tax_country
+ * @param string $site_country    ISO code of the seller
+ * @param bool   $with_country    the rows carry tax_country
+ * @param string $billing_country ISO code, for a line without a recipient
+ * @return array{exempt:int,taxed:int}
+ */
+function pg_vat_line_split(array $lines, $site_country, $with_country, $billing_country = '')
+{
+    $split = array('exempt' => 0, 'taxed' => 0);
+
+    foreach ($lines as $line) {
+        if ($with_country) {
+            $taxed = trim((string) ($line['tax_country'] ?? '')) !== '';
+        } else {
+            $ship_to_id = (int) ($line['ship_to_id'] ?? 0);
+            $country = ($ship_to_id > 0) ? (string) ($line['ship_country'] ?? '') : (string) $billing_country;
+            $taxed = !pg_vat_line_reverse_charged($ship_to_id, $country, $site_country);
+        }
+
+        $split[$taxed ? 'taxed' : 'exempt']++;
+    }
+
+    return $split;
+}
+
+/**
+ * pg_vat_line_split() of an order's active lines, read from the database.
+ *
+ * @param int $order_id
+ * @return array{exempt:int,taxed:int}
+ */
+function pg_vat_order_lines($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id < 1) {
+        return array('exempt' => 0, 'taxed' => 0);
+    }
+
+    $with_country = pg_schema_has('order_items', 'tax_country');
+    $rows = (array) db_items(
+        "SELECT order_items.ship_to_id, ship_tos.country AS ship_country" . ($with_country ? ", order_items.tax_country" : "") . "
+        FROM order_items
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
+        WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql());
+
+    return pg_vat_line_split(
+        $rows,
+        function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '',
+        $with_country,
+        (string) db_value("SELECT billing_country FROM orders WHERE id = '" . $order_id . "'")
+    );
+}
+
+/**
+ * Whether an order's screen and printout show it as tax-exempt: the box, or
+ * the reverse charge when at least one line is without VAT by it
+ * (pg_vat_order_note() not empty).
+ *
+ * @param array $order tax_exempt, vat_id and vat_lines when read
+ * @return bool
+ */
+function pg_vat_order_tax_exempt_shown(array $order)
+{
+    $mode = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', $order['vat_id'] ?? '');
+
+    return ($mode === 'exempt') || (($mode === 'reverse_charge') && (pg_vat_order_note($order) !== ''));
 }
 
 /**
