@@ -4,7 +4,8 @@ description: GB2 (#14228) a task's own checklist item by item in the API and MCP
 ---
 
 ## What does a task answer about its checklist?
-- `GET /workspace/tasks/{id}` (`WorkspaceTaskDetail`) carries `items[]` (`WorkspaceTaskChecklistItem`): `item` (index from 0 in the description), `text`, `checked`, `by` {id, name} and `at` of the last tick or clear (null when nobody touched it), `task_id` of the sub-task made of it.
+- `GET /workspace/tasks/{id}` (`WorkspaceTaskDetail`) carries `items[]` (`WorkspaceTaskChecklistItem`): `item` (index from 0 in the description), `text`, `checked`, `by` {id, name} and `at` of the last tick or clear (null when nobody touched it), `task_id` of the sub-task made of it, `follows` (true while that sub-task is not cancelled: the item is locked and takes no tick; false for a plain item and a cancelled sub-task's) and `subtask_status` (null without a sub-task).
+- `follows` and `subtask_status` (#15487) let a team device client tell a locked item from an untied one without reading each sub-task, since a task's `children` gives ids only; a client that sees no `follows` key offers the tick and shows the site's refusal.
 - A tick in `ws_task_checks` overrides how the line was written (`- [x]`); an item made a sub-task is checked while the sub-task is `done` and shows no `by`; while it is `cancelled` the item counts by its own tick, with `by`/`at`, and keeps `task_id` (#15341).
 - `checklist_message_id`: the channel message whose list the task also carries, null when none or the owner cannot read its channel; its lines are ticked with `POST /workspace/messages/{id}/checks`, not here.
 - The task list keeps only the counts `checklist_done` / `checklist_total`.
