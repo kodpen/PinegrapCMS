@@ -49,14 +49,23 @@
  *   variable (a push, tools/pre_push.sh, php-checks.yml) a branch that adds
  *   markup gets one note naming the need, never a failure. The body is never
  *   printed.
+ * - no commit message of the branch, and no pull request body (PG_PR_BODY,
+ *   --screen-only), holds an @ word outside a code span or a fenced block:
+ *   the repository is public and GitHub mentions the account of that name
+ *   (docs/memory/workflow/pr-text-at-words.md). An e-mail address (a letter
+ *   or digit before the @) and an @ followed by a space are no mention.
+ *   --text=<file> checks any text (a PR body, an issue, a comment) the same
+ *   way before it is sent, without a branch.
  * A merge train (merge-train/*), development and main skip the author,
- * changelog, memory list, bundle, retired file, size, growth and screen checks: they carry the commits of other branches,
+ * changelog, memory list, bundle, retired file, size, growth, @ word and
+ * screen checks: they carry the commits of other branches,
  * Dependabot's among them; --identity-exempt does the same for a pull
  * request Dependabot opened. The trailer and config.php checks apply to every
  * branch.
  *
  * Usage:  php tools/check_pr.php <base> <head> [--branch=<name>]
  *             [--identity-exempt] [--screen-only]
+ *         php tools/check_pr.php --text=<file>   (- reads standard input)
  *         The branch's commits are those in <head> that <base> does not
  *         reach; its changes are those since their merge base.
  *         --screen-only runs the screen check alone.
@@ -77,6 +86,77 @@ define('PG_CHECK_PR_IDENTITY', 'Erdal Güral <erdaltyy@gmail.com>');
 define('PG_CHECK_PR_GITHUB', 'GitHub <noreply@github.com>');
 define('PG_CHECK_PR_SIZE_LIMIT', 1000);
 define('PG_CHECK_PR_GROWTH_LIMIT', 50);
+
+// The @ words of a text that GitHub would read as mentions, each once, in
+// the order they first appear: an @ followed by a letter, outside a fenced
+// block, a code span and an HTML comment. An @ after a letter, a digit or an
+// underscore (an e-mail address) and an @ followed by a space are none. A
+// team (@org/team) or a scoped package name keeps its slash part.
+function check_pr_at_words($text)
+{
+	$kept = array();
+	$fence = null;
+
+	foreach (explode("\n", str_replace(array("\r\n", "\r"), "\n", (string) $text)) as $line) {
+		if ($fence !== null) {
+			if (preg_match('/^ {0,3}(`{3,}|~{3,})[ \t]*$/', $line, $match) && ($match[1][0] === $fence[0]) && (strlen($match[1]) >= strlen($fence))) {
+				$fence = null;
+			}
+
+			$kept[] = '';
+			continue;
+		}
+
+		// A backtick fence's info string holds no backtick: "```a```" is a code span.
+		if (preg_match('/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/', $line, $match)) {
+			$fence = $match[1];
+			$kept[] = '';
+			continue;
+		}
+
+		$kept[] = $line;
+	}
+
+	$rest = (string) preg_replace('/<!--.*?(-->|$)/s', ' ', implode("\n", $kept));
+	$plain = '';
+	$offset = 0;
+
+	// A run of backticks opens a code span that the next run of the same
+	// length closes; a run that is never closed is plain text.
+	while (preg_match('/`+/', $rest, $open, PREG_OFFSET_CAPTURE, $offset)) {
+		$run = $open[0][0];
+		$start = (int) $open[0][1];
+		$plain .= substr($rest, $offset, $start - $offset);
+
+		if (preg_match('/(?<!`)' . $run . '(?!`)/', $rest, $close, PREG_OFFSET_CAPTURE, $start + strlen($run))) {
+			$plain .= ' ';
+			$offset = (int) $close[0][1] + strlen($run);
+		} else {
+			$plain .= $run;
+			$offset = $start + strlen($run);
+		}
+	}
+
+	$plain .= substr($rest, $offset);
+
+	// Bytes 0x80-0xFF before the @ are part of a non-ASCII letter.
+	preg_match_all('#(?<![A-Za-z0-9_\x80-\xFF])@[A-Za-z][A-Za-z0-9-]*(?:/[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*)?#', $plain, $matches);
+
+	return array_values(array_unique($matches[0]));
+}
+
+// The message for @ words found in a text ($where names it) with how it is
+// undone ($undo), or '' when there are none.
+function check_pr_at_words_problem(array $words, $where, $undo)
+{
+	if ($words === array()) {
+		return '';
+	}
+
+	return $where . ' holds ' . implode(', ', $words) . ' outside a code span: GitHub mentions the account of that name; '
+		. $undo . ', each word in backticks (`' . $words[0] . '`); php tools/check_pr.php --text=<file> checks a text before it is sent '
+		. '(docs/memory/workflow/pr-text-at-words.md)';
+}
 
 // The records `git log --format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e`
 // printed, as a list of array('id', 'author', 'committer', 'message'), each
@@ -612,6 +692,7 @@ $positional = array();
 $branch = '';
 $identity_exempt = false;
 $screen_only = false;
+$text_file = null;
 
 foreach (array_slice($argv, 1) as $argument) {
 	if (strpos($argument, '--branch=') === 0) {
@@ -620,6 +701,8 @@ foreach (array_slice($argv, 1) as $argument) {
 		$identity_exempt = true;
 	} elseif ($argument === '--screen-only') {
 		$screen_only = true;
+	} elseif (strpos($argument, '--text=') === 0) {
+		$text_file = substr($argument, 7);
 	} elseif (($argument !== '') && ($argument[0] !== '-')) {
 		$positional[] = $argument;
 	} else {
@@ -628,8 +711,29 @@ foreach (array_slice($argv, 1) as $argument) {
 	}
 }
 
+// A text about to be sent (a PR body, an issue, a comment): its @ words.
+if ($text_file !== null) {
+	$text = ($text_file === '-') ? stream_get_contents(STDIN) : (is_file($text_file) ? file_get_contents($text_file) : false);
+
+	if ($text === false) {
+		fwrite(STDERR, "Cannot read $text_file\n");
+		exit(1);
+	}
+
+	$problem = check_pr_at_words_problem(check_pr_at_words($text), 'the text', 'correct it before it is sent');
+
+	if ($problem !== '') {
+		fwrite(STDOUT, 'FAILED: ' . $problem . "\n");
+		exit(1);
+	}
+
+	fwrite(STDOUT, "No @ word outside a code span.\n");
+	exit(0);
+}
+
 if (count($positional) !== 2) {
-	fwrite(STDERR, "Usage: php tools/check_pr.php <base> <head> [--branch=<name>] [--identity-exempt] [--screen-only]\n");
+	fwrite(STDERR, "Usage: php tools/check_pr.php <base> <head> [--branch=<name>] [--identity-exempt] [--screen-only]\n"
+		. "       php tools/check_pr.php --text=<file>\n");
 	exit(1);
 }
 
@@ -670,6 +774,14 @@ if (($body !== false) && !$exempt && !$identity_exempt) {
 	$paths = check_pr_screen_paths(check_pr_parse_numstat($numstat));
 	$markup = ($paths === array()) ? array() : check_pr_markup_lines($diff);
 	$problem = check_pr_screen_problem(check_pr_screen_section($body), $paths, $markup);
+
+	if ($problem !== '') {
+		$fail($problem);
+		$failed = true;
+	}
+
+	// Only the @ words are named, never the rest of the body.
+	$problem = check_pr_at_words_problem(check_pr_at_words($body), 'the PR body', 'correct the body at once (GitHub unsubscribes the account when the mention is gone)');
 
 	if ($problem !== '') {
 		$fail($problem);
@@ -719,6 +831,15 @@ $commits = check_pr_parse_log($log);
 foreach ($commits as $commit) {
 	foreach (check_pr_commit_problems($commit, $check_identity) as $problem) {
 		$fail('commit ' . substr($commit['id'], 0, 10) . ' ' . $problem . ' (CLAUDE.md, Fixed rules 2)');
+		$failed = true;
+	}
+
+	// A branch that carries other branches' commits has had them checked there.
+	$problem = ($exempt || $identity_exempt) ? '' : check_pr_at_words_problem(check_pr_at_words($commit['message']), 'commit ' . substr($commit['id'], 0, 10) . ' message',
+		'reword the commit before it is pushed (git commit --amend, or git rebase for an older one)');
+
+	if ($problem !== '') {
+		$fail($problem);
 		$failed = true;
 	}
 }

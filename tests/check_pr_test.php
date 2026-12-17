@@ -5,7 +5,8 @@
  * Tests for the branch guards of tools/check_pr.php: reading git's log and
  * numstat output, the trailer and author checks, the branches that skip
  * them, the files no branch may change, the product-line count and the
- * "Screen check" section of a pull request's body.
+ * "Screen check" section of a pull request's body and the @ words of a
+ * commit message or a text about to be sent.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -452,4 +453,46 @@ function test_check_pr_screen_note()
 		array('pinegrap/backend/y.php', "echo '<b>';"),
 	));
 	pg_assert_same('Screen check: this branch adds markup (3 line(s), first in pinegrap/backend/x.php): the PR body needs a filled "## Screen check" before the PR is ready (docs/memory/workflow/screen-step-opens-screen.md).', $note);
+}
+
+// An @ followed by a letter mentions an account wherever the text is plain:
+// a quoted sentence, a table cell, a list item; each word is named once.
+function test_check_pr_at_words_found_in_plain_text()
+{
+	pg_assert_same(array('@helper'), check_pr_at_words('The panel says "Ask @helper to sort the list."'));
+	pg_assert_same(array('@agent', '@sample'), check_pr_at_words("| Handle | Text |\n|---|---|\n| @agent | ok |\n| x | hi @sample and @agent |"));
+	pg_assert_same(array('@first'), check_pr_at_words("- (@first) said it"));
+	pg_assert_same(array('@org/team', '@types/node'), check_pr_at_words("Tell @org/team; the package @types/node."));
+	pg_assert_same(array('@name'), check_pr_at_words("Ölçü@name is a word, and so is @name."), 'a non-ASCII letter before the @ is a letter');
+}
+
+// A code span, a fenced block and an HTML comment are no mention.
+function test_check_pr_at_words_code_is_skipped()
+{
+	pg_assert_same(array(), check_pr_at_words('Ask `@helper` or ``a ` @two`` to sort.'));
+	pg_assert_same(array(), check_pr_at_words("Text\n```js\nconst a = '@helper';\n```\n~~~\n@other\n~~~\n"));
+	pg_assert_same(array('@after'), check_pr_at_words("````\n```\n@inside\n````\n@after"), 'a shorter fence does not close a longer one');
+	pg_assert_same(array(), check_pr_at_words("```\n@open"), 'an unclosed fence hides the rest');
+	pg_assert_same(array(), check_pr_at_words("<!-- @hidden -->\n"));
+	pg_assert_same(array('@loose'), check_pr_at_words('A lone ` then @loose'), 'an unclosed backtick is plain text');
+	pg_assert_same(array(), check_pr_at_words('```@inline``` is a code span'));
+}
+
+// An e-mail address and an @ followed by a space or a digit are no mention.
+function test_check_pr_at_words_not_mentions()
+{
+	pg_assert_same(array(), check_pr_at_words('Commit author Erdal Güral <erdaltyy@gmail.com>, user_x@host.'));
+	pg_assert_same(array(), check_pr_at_words('Type @ picker to open it; 2 @ 3 each; @2x image.'));
+	pg_assert_same(array(), check_pr_at_words(''));
+}
+
+function test_check_pr_at_words_problem()
+{
+	pg_assert_same('', check_pr_at_words_problem(array(), 'the PR body', 'correct it'));
+
+	$message = check_pr_at_words_problem(array('@helper', '@agent'), 'the PR body', 'correct the body at once');
+	pg_assert_true(strpos($message, 'the PR body holds @helper, @agent outside a code span') === 0);
+	pg_assert_true(strpos($message, 'correct the body at once, each word in backticks (`@helper`)') !== false);
+	pg_assert_true(strpos($message, 'php tools/check_pr.php --text=<file>') !== false);
+	pg_assert_true(strpos($message, 'pr-text-at-words.md') !== false);
 }
