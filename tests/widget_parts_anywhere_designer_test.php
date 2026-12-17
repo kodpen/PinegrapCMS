@@ -269,3 +269,49 @@ function test_widget_parts_anywhere_designer_loop_tail_part()
 		pg_assert_same($c[2], pg_sw_default_loop_tails($tree, 'catalog_item_view', array()), 'server agrees on case ' . $i);
 	}
 }
+
+// An element standing in a list row of the widget (a crumb, a related
+// product's card) is not offered as a part: outside its widget it stands
+// after the main loop, where no row fills its values, and moving it out
+// took it off the list. The list itself, and an element of the record, are.
+function test_widget_parts_anywhere_designer_row_element_not_offered()
+{
+	$code = '';
+	foreach (array('var SD_PART_KINDS = ', 'function _sdListIsSourced(', 'function _sdListsAbove(', 'function _sdPartOffered(') as $m) {
+		$part = _wpad_member($m);
+		if (!pg_assert_true($part !== '', 'the designer source has ' . trim($m, ' (='))) {
+			return;
+		}
+		$code .= $part . "\n";
+	}
+	$card = _wpad_el('a', array(_wpad_el('span', array(), array('_bindings' => array('text' => '__related_name')))));
+	$list = array('type' => 'loop_area', 'props' => array('source' => 'product.related'), 'children' => array(_wpad_el('div', array($card))));
+	$price = _wpad_el('span', array(), array('_bindings' => array('text' => '__price')));
+	$box = _wpad_el('div', array($list));
+	$main = array('type' => 'loop_area', 'props' => array(), 'children' => array($price, $box));
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array($main));
+	// Paths of child indexes from the widget's root.
+	$cases = array(
+		array(array(0, 0), 7),          // the price, a value of the record
+		array(array(0, 1), 7),          // the box holding the list
+		array(array(0, 1, 0), 7),       // the list itself
+		array(array(0, 1, 0, 0), 0),    // a row's column
+		array(array(0, 1, 0, 0, 0), 0), // the card in the row
+		array(array(0, 1, 0, 0, 0, 0), 0),
+	);
+	$js = 'var widget = ' . json_encode($tree) . ";\n"
+		. 'var _sharedCache = { 7: { tree: widget } };' . "\n"
+		. 'function _isInsideSystemWidget(n) { return n === widget ? 0 : 7; }' . "\n"
+		. 'function _sdPartKindOf(sid) { return "catalog_item_view"; }' . "\n"
+		. 'function _sdAnyParent(node) { var hit = null; (function walk(p) { (p.children || []).forEach(function (c) { if (c === node) hit = p; else walk(c); }); })(widget); return hit ? { parent: hit, sid: 7 } : null; }' . "\n"
+		. $code
+		. 'var cases = ' . json_encode(array_map(function ($c) { return $c[0]; }, $cases)) . ";\n"
+		. 'console.log(JSON.stringify(cases.map(function (path) { var n = widget; path.forEach(function (i) { n = n.children[i]; }); return _sdPartOffered(n); })));';
+	$res = _wpad_node($js);
+	if ($res === null) {
+		return;
+	}
+	foreach ($cases as $i => $c) {
+		pg_assert_same($c[1], isset($res[$i]) ? $res[$i] : null, 'offered as a part, case ' . $i);
+	}
+}
