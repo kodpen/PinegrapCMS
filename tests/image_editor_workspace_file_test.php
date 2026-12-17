@@ -61,3 +61,37 @@ function test_image_editor_file_gates_ask_workspace()
 		pg_assert_contains('pg_image_editor_workspace_closed(', $body, $name . '() asks whether a conversation\'s file is closed');
 	}
 }
+
+function test_image_editor_closed_folders_of()
+{
+	pg_assert_true(function_exists('pg_image_editor_closed_folders_of'), 'pg_image_editor_closed_folders_of() exists');
+
+	if (!function_exists('pg_image_editor_closed_folders_of')) {
+		return;
+	}
+
+	$rows = array(
+		array('folder_id' => '1', 'folder_parent' => '0'),
+		array('folder_id' => '5', 'folder_parent' => '0'),
+		array('folder_id' => '6', 'folder_parent' => '5'),
+		array('folder_id' => '7', 'folder_parent' => '6'),
+		array('folder_id' => '8', 'folder_parent' => '1'),
+		array('folder_id' => '9', 'folder_parent' => '0'));
+
+	pg_assert_same(array(9), pg_image_editor_closed_folders_of(array(9), 0, $rows), 'no Workspace folder: the bin alone');
+	pg_assert_same(array(9, 5, 6, 7), pg_image_editor_closed_folders_of(array('9'), 5, $rows), 'the Workspace folder and every folder below it');
+	pg_assert_same(array(5, 6, 7), pg_image_editor_closed_folders_of(array(), 5, $rows), 'without a bin');
+}
+
+function test_image_editor_lists_leave_out_the_workspace()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+
+	foreach (array('pg_image_editor_action_sticker_files', 'pg_image_editor_action_sound_files', 'pg_image_editor_action_video_files') as $name) {
+		$start = strpos($source, "\nfunction " . $name . '(');
+		$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 10);
+		$body = ($start === false) ? '' : substr($source, $start, ($end === false) ? null : $end - $start);
+
+		pg_assert_contains('pg_image_editor_closed_folder_ids()', $body, $name . '() leaves the closed folders out');
+	}
+}

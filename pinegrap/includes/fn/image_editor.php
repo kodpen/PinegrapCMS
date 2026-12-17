@@ -2147,6 +2147,62 @@ function pg_image_editor_sticker_where($search, $folders, $bin, $erp_ready = nul
 }
 
 /**
+ * The folders whose files the editor's lists of Files leave out: the
+ * Recycle Bin's, and the Workspace folder with every folder below it, whose
+ * files belong to the conversation they were posted in (the File Manager's
+ * lists and the picker close it too). Without it a member of staff saw the
+ * names of every private channel's and note's pictures, sounds and videos.
+ *
+ * @return int[]
+ */
+function pg_image_editor_closed_folder_ids()
+{
+    $workspace = pg_schema_has('config', 'ws_folder_id') ? (int) db_value("SELECT ws_folder_id FROM config") : 0;
+
+    return pg_image_editor_closed_folders_of(pg_recycle_bin_folder_ids(), $workspace, ($workspace > 0) ? db_items("SELECT folder_id, folder_parent FROM folder") : array());
+}
+
+/**
+ * pg_image_editor_closed_folder_ids() from its parts: the bin's ids, the
+ * Workspace folder's id (0 for none) and the folder rows (folder_id,
+ * folder_parent). Pure.
+ *
+ * @return int[]
+ */
+function pg_image_editor_closed_folders_of($bin, $workspace, $rows)
+{
+    $ids = array_map('intval', (array) $bin);
+
+    if ((int) $workspace <= 0) {
+        return $ids;
+    }
+
+    $children = array();
+
+    foreach ((array) $rows as $row) {
+        $children[(int) $row['folder_parent']][] = (int) $row['folder_id'];
+    }
+
+    $stack = array((int) $workspace);
+
+    while ($stack) {
+        $folder = array_pop($stack);
+
+        if (in_array($folder, $ids, true)) {
+            continue;
+        }
+
+        $ids[] = $folder;
+
+        foreach (isset($children[$folder]) ? $children[$folder] : array() as $child) {
+            $stack[] = $child;
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * Action sticker_files: the newest pictures in Files, or those whose name
  * holds the search, for the sticker panel's "Picture from Files" and, with
  * svg, SVG files too for Import in the top bar. Read only; a role-3 user
@@ -2161,7 +2217,7 @@ function pg_image_editor_action_sticker_files($request, $user)
     $search = (isset($request['search']) && is_string($request['search'])) ? trim(mb_substr($request['search'], 0, 100)) : '';
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
     $svg = !empty($request['svg']);
-    $where = pg_image_editor_sticker_where($search, $folders, pg_recycle_bin_folder_ids(), null, $svg);
+    $where = pg_image_editor_sticker_where($search, $folders, pg_image_editor_closed_folder_ids(), null, $svg);
     $rows = ($where === null) ? array() : db_items(
         "SELECT id, name, type, folder, image_width, image_height
         FROM files
@@ -5515,7 +5571,7 @@ function pg_image_editor_action_sound_files($request, $user)
 {
     $search = (isset($request['search']) && is_string($request['search'])) ? trim(mb_substr($request['search'], 0, 100)) : '';
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
-    $where = pg_image_editor_sound_where($search, $folders, pg_recycle_bin_folder_ids());
+    $where = pg_image_editor_sound_where($search, $folders, pg_image_editor_closed_folder_ids());
     $rows = ($where === null) ? array() : db_items(
         "SELECT id, name, type, folder, size
         FROM files
@@ -7125,9 +7181,16 @@ function pg_image_editor_action_content($request, $user)
         $content = update_image_in_content((string) db_value("SELECT `$field` FROM `$table` WHERE `$key` = '" . e($id) . "'"), $from, $name);
     }
 
+    // Recorded as the object's own screen records a change: the audit trail
+    // of a product or a page's header and footer, and the activity log.
+    $before = pg_audit_fetch($table, $id);
+
     if (!db_q("UPDATE `$table` SET `$field` = ? WHERE `$key` = ?", array($content, $id))) {
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
+
+    pg_audit_record('update', $table, $id, $before);
+    log_activity(lang(array('string' => 'picture ({var:1}) was put in place of ({var:2}) from the Artifact Canvas', 'vars' => array($name, $from))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
 
     return array(array('status' => 'success'), 200);
 }
@@ -7460,7 +7523,7 @@ function pg_image_editor_action_video_files($request, $user)
 {
     $search = (isset($request['search']) && is_string($request['search'])) ? trim(mb_substr($request['search'], 0, 100)) : '';
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
-    $where = pg_image_editor_sound_where($search, $folders, pg_recycle_bin_folder_ids(), null, pg_image_editor_clip_types());
+    $where = pg_image_editor_sound_where($search, $folders, pg_image_editor_closed_folder_ids(), null, pg_image_editor_clip_types());
     $rows = ($where === null) ? array() : db_items(
         "SELECT id, name, type, folder, size, timestamp
         FROM files
