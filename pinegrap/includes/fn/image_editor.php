@@ -963,6 +963,8 @@ function pg_image_editor_open($request, $user)
         'versions' => $state['count'],
         'doc'      => $state['doc'],
         'base'     => $state['base'],
+        // The newest version_no: a canvas's Save sends it back (after).
+        'version'  => pg_file_versions_newest_no((int) $file['row']['id']),
         // A canvas file: doc is its document, opened as a blank board.
         'canvas'   => (bool) $canvas,
         // Whether it is one of the site's canvas templates (Save as template).
@@ -2343,6 +2345,15 @@ function pg_image_editor_strings_versions()
         'versionEndPreview' => lang('Back to editing'),
         'versionsNone'      => lang('No versions yet. The first save keeps the original.'),
         'versionsError'     => lang('The versions could not be loaded.'),
+        'conflictTitle'     => lang('This canvas was changed after you opened it.'),
+        'conflictBy'        => lang('{name} saved a newer version on {when}.'),
+        'conflictMine'      => lang('You saved a newer version on {when}, in another window.'),
+        'conflictWhen'      => lang('A newer version was saved on {when}.'),
+        'conflictKeep'      => lang('Both stay in the canvas\'s versions, so either can be put back. To keep yours as a file of its own, use Save as a copy.'),
+        'conflictSave'      => lang('Save mine as the newest'),
+        'conflictOpen'      => lang('Open the newer one'),
+        'conflictOpenAsk'   => lang('Your changes are not saved. Open the newer one anyway?'),
+        'conflictDiscard'   => lang('Discard changes and open'),
         'versionRestoredMsg' => lang('Version {n} restored.'),
         'versionsKeep'      => lang('The original and the last 10 saves are kept.'));
 }
@@ -2496,6 +2507,12 @@ function pg_file_versions_newest($file_id)
     $row = db_item("SELECT * FROM file_versions WHERE file_id = '" . (int) $file_id . "' ORDER BY version_no DESC LIMIT 1");
 
     return $row ? $row : null;
+}
+
+// The newest version_no of a file, 0 when it has none (or no table yet).
+function pg_file_versions_newest_no($file_id)
+{
+    return pg_file_versions_ready() ? (int) db_value("SELECT MAX(version_no) FROM file_versions WHERE file_id = '" . (int) $file_id . "'") : 0;
 }
 
 function pg_file_versions_path($row)
@@ -2993,7 +3010,8 @@ function pg_image_editor_action_restore($request, $user)
         'url'      => $record[0]['url'],
         'versions' => $state['count'],
         'doc'      => $state['doc'],
-        'base'     => $state['base']), 200);
+        'base'     => $state['base'],
+        'version'  => pg_file_versions_newest_no($file_id)), 200);
 }
 
 /**
@@ -3645,6 +3663,7 @@ function pg_image_editor_pptx_open($file_id, $user)
         'versions' => 0,
         'doc'      => $doc,
         'base'     => 0,
+        'version'  => pg_file_versions_newest_no((int) $file['row']['id']),
         'canvas'   => true,
         'template' => false), 200);
 }
@@ -3700,6 +3719,23 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
         }
 
         $row = $file['row'];
+
+        // A replace made against an older version than the newest (an
+        // agent's edit or a colleague's save came in since the editor
+        // opened it): nothing is written, the editor asks what to do.
+        if (($mode === 'replace') && pg_file_versions_ready()) {
+            $after = isset($request['after']) ? (int) $request['after'] : 0;
+            $newest = ($after > 0) ? pg_file_versions_newest((int) $row['id']) : null;
+
+            if ($newest && pg_image_editor_canvas_stale($after, (int) $newest['version_no'])) {
+                $by = (int) $newest['user_id'];
+
+                return pg_image_editor_canvas_conflict($newest, (int) $user['id'],
+                    ($by > 0) ? (string) db_value("SELECT user_username FROM user WHERE user_id = '" . $by . "' LIMIT 1") : '',
+                    get_absolute_time(array('timestamp' => (int) $newest['created_at'], 'format' => 'plain_text')));
+            }
+        }
+
         $kind = pg_image_editor_canvas_kind($asked, $mode, (string) $row['name']);
 
         // A presentation is written over a .pptx only, a picture over a PNG.
@@ -3777,9 +3813,55 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
             && ($mode === 'replace')) {
             pg_file_versions_prune((int) $record[0]['id']);
         }
+
+        // The written file's newest version: the editor's next Save sends it.
+        $record[0]['version'] = pg_file_versions_newest_no((int) $record[0]['id']);
     }
 
     return $record;
+}
+
+/**
+ * Whether a canvas's replace made against version $after would write over
+ * a newer one: the same rule an agent's keep follows
+ * (pg_file_versions_next_no()). No version sent (0, an editor loaded before
+ * the editor sent one) is never stale. Pure.
+ *
+ * @param int $after  the version the editor opened or last saved
+ * @param int $newest the newest version_no of the file
+ * @return bool
+ */
+function pg_image_editor_canvas_stale($after, $newest)
+{
+    return ((int) $newest > 0) && (pg_file_versions_next_no((int) $newest, (int) $after) === 0);
+}
+
+/**
+ * The answer to a canvas's replace refused as stale: HTTP 409, status
+ * conflict, the newest version (no, who saved it, when) for the editor's
+ * question. by is '' when the asker saved it (another window) or nobody is
+ * named on the row. Pure.
+ *
+ * @param array  $newest    the file_versions row
+ * @param int    $viewer_id the asker
+ * @param string $name      the user name of the row's user_id
+ * @param string $when      its created_at as text
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_canvas_conflict($newest, $viewer_id, $name, $when)
+{
+    $by = (int) $newest['user_id'];
+    $mine = ($by > 0) && ($by === (int) $viewer_id);
+
+    return array(array(
+        'status'  => 'conflict',
+        'code'    => 'conflict',
+        'message' => lang('This canvas was changed after you opened it.'),
+        'newest'  => array(
+            'no'   => (int) $newest['version_no'],
+            'by'   => $mine ? '' : (string) $name,
+            'mine' => $mine,
+            'when' => (string) $when)), 409);
 }
 
 /**
