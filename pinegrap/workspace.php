@@ -50,7 +50,11 @@ if (isset($_GET['direct'])) {
         output_error(h($ws_direct['error']));
     }
 
-    go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $ws_direct['channel_id']);
+    // A call asked from a person's card or People keeps its kind: the
+    // conversation starts it once open (ws_call_address_kind()).
+    $ws_direct_call = ws_call_address_kind($_GET);
+
+    go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $ws_direct['channel_id'] . (($ws_direct_call !== '') ? '&call=' . $ws_direct_call : ''));
 }
 
 // A team that has never used the workspace starts with one channel everybody

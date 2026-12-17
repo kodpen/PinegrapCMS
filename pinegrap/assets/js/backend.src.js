@@ -5015,7 +5015,7 @@ function get_notifications(keep_place) {
 function pg_bell_words() {
     return {
         module: { shop: lang('Shop'), erp: lang('Accounting'), content: lang('Content'), team: lang('Team'), system: lang('System') },
-        button: { reply: lang('Reply'), show: lang('Show'), join: lang('Join'), approve: lang('Approve') },
+        button: { reply: lang('Reply'), show: lang('Show'), join: lang('Join'), approve: lang('Approve'), call_back: lang('Call back') },
         act: { approve: lang('Approve'), retry: lang('Try again'), done: lang('Mark as done') },
         day: { today: lang('Today'), yesterday: lang('Yesterday'), earlier: lang('Earlier') }
     };
@@ -5079,6 +5079,9 @@ function pg_bell_row(row, draw) {
     var fold_head = parseInt(row.fold_head, 10) || 0;
     var fold_count = parseInt(row.fold_count, 10) || 1;
     var join = /^https?:\/\//i.test(String(row.join || '')) ? String(row.join) : '';
+    // A missed call's Call back: the conversation, opened to call again
+    // (ws_call_notice_back_url()); an address of the panel's own only.
+    var call_back = /^[a-z][a-z0-9+.-]*:|^\/\/|\\/i.test(String(row.call_back || '')) ? '' : String(row.call_back || '');
     var job = words.button[row.button] ? String(row.button) : '';
     var unread = (row.readed != 1);
     var ask = (parseInt(row.ask, 10) === 1);
@@ -5149,7 +5152,14 @@ function pg_bell_row(row, draw) {
     // A button only when the row asks for something: an answer, an approval,
     // a meeting to join, an action in place, or an unread warning to look
     // at. Every other row opens from its title.
-    if ((act !== '') || (job === 'reply') || (job === 'approve') || (job === 'join') || ((job === 'show') && unread && ((row.type === 'warning') || (row.type === 'error')))) {
+    if (call_back !== '') {
+        // Filled, as the one thing a missed call asks for.
+        button = '<button type="button" class="pg-button pg-button-sm pg-button-fill pg-bell-act notification-go no-popover" data-url="' + h(call_back) + '" aria-describedby="' + title_id + '">' + h(words.button.call_back) + '</button>';
+
+        if (draw) {
+            draw.fill = false;
+        }
+    } else if ((act !== '') || (job === 'reply') || (job === 'approve') || (job === 'join') || ((job === 'show') && unread && ((row.type === 'warning') || (row.type === 'error')))) {
         var look = 'pg-button pg-button-sm pg-button-quiet';
 
         if (draw && draw.fill && ask && unread) {

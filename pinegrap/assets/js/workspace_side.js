@@ -1712,6 +1712,20 @@
                     item.appendChild(countBadge(row.unread, false));
                 }
 
+                // "⋯" with Voice call and Video call, where the channel
+                // screen offers them for this person (hooks.directMenu()).
+                if ((typeof hooks.directMenu === 'function') && hooks.directMenu(row, null)) {
+                    var directTools = el('span', 'ws-side-row-tools');
+
+                    directTools.appendChild(rowShortcut('ws-side-row-menu', 'bi-three-dots', t('more'), function (anchor) {
+                        var rect = anchor.getBoundingClientRect();
+
+                        hooks.directMenu(row, { x: rect.left, y: rect.bottom });
+                    }));
+                    item.classList.add('ws-side-has-tools');
+                    item.appendChild(directTools);
+                }
+
                 if (typeof hooks.openChannel === 'function') {
                     inPlace(item, function () { hooks.openChannel(row.id); });
                 }

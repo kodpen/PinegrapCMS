@@ -106,6 +106,12 @@
     // The open channel's head: its Join button, shown while a call is on.
     var head = null;
 
+    // A call asked from outside the conversation's head (Call back, a
+    // person's card, People, the Direct messages list): started by the
+    // head once that conversation opens, within PENDING_HOLD.
+    var pending = null;
+    var PENDING_HOLD = 30000;
+
     // ── Pure parts (tests/workspace_calls_screen_test.php) ──
 
     // Calls need a secure context (getUserMedia) and WebRTC.
@@ -136,6 +142,23 @@
     // (ws_call_party_check()).
     function startsCalls(channel, view) {
         return callable(channel, view) && !!view.post;
+    }
+
+    // Does a person's card, their row on People or their direct message's
+    // row offer Voice call and Video call? Where the head would: calls on,
+    // the person on the team, not oneself, not an agent or a guest, and a
+    // direct message the reader may write in.
+    function personCalls(person, me, on) {
+        if (!on || !person || !(person.id > 0) || (person.id === me)) {
+            return false;
+        }
+
+        return !person.guest && !person.gone && !person.agent && !person.app && !person.read_only;
+    }
+
+    // Is the call asked (ask()) this conversation's to start now?
+    function pendingFor(asked, channelId, now) {
+        return !!asked && (asked.channelId === channelId) && (now <= asked.until);
     }
 
     // Is a channel's call a group's? More than two members, or a guest
@@ -755,9 +778,56 @@
         });
         box.appendChild(join);
 
-        head = { channelId: channel.id, join: join, starts: starts, state: joinState(null, 0, 0) };
+        head = { channelId: channel.id, join: join, starts: starts, state: joinState(null, 0, 0), start: function (kind) {
+            begin(channel.id, (kind === 'video') ? 'video' : 'voice', 0, callName(channel), group);
+        } };
+
+        // A call asked before this conversation opened starts once its
+        // head is in the page; where it cannot be started here it is
+        // dropped.
+        if (pending && (pending.channelId === channel.id)) {
+            var asked = pending;
+            var mine = head;
+
+            pending = null;
+
+            if (starts.length && pendingFor(asked, channel.id, Date.now())) {
+                setTimeout(function () {
+                    if ((head === mine) && !call && !mine.starts[0].hidden) {
+                        mine.start(asked.kind);
+                    }
+                }, 0);
+            }
+        }
 
         return box;
+    }
+
+    // Starts a call of this kind in a conversation: at once where its head
+    // is the one drawn, else once it opens (the caller opens it).
+    function ask(channelId, kind, given) {
+        hooks = given || hooks;
+        channelId = parseInt(channelId, 10) || 0;
+
+        if (call) {
+            h().toast(t('call_busy'), 'warning');
+            return;
+        }
+
+        if (!supported()) {
+            h().toast(t('call_unsupported'), 'warning');
+            return;
+        }
+
+        if (head && (head.channelId === channelId) && head.join.isConnected && head.start) {
+            if (head.starts.length && !head.starts[0].hidden) {
+                head.start(kind);
+            }
+
+            return;
+        }
+
+        pending = { channelId: channelId, kind: (kind === 'video') ? 'video' : 'voice', until: Date.now() + PENDING_HOLD };
     }
 
     // The Join button alone, for a page that joins a running call and never
@@ -2604,7 +2674,10 @@
         rings: rings,
         ringReady: ringReady,
         channelCall: channelCall,
+        ask: ask,
         busy: function () { return !!call; },
+        personCalls: personCalls,
+        pendingFor: pendingFor,
         // The pure parts, for the tests.
         callable: callable,
         isGroup: isGroup,

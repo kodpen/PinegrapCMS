@@ -7213,6 +7213,13 @@
                 directMessage(person.id);
             });
             actions.appendChild(message);
+
+            // Voice call and Video call beside Message.
+            var cardCalls = personCallTools(person);
+
+            if (cardCalls) {
+                actions.appendChild(cardCalls);
+            }
         }
 
         var account = personEditUrl(card);
@@ -12420,6 +12427,34 @@
                     row.appendChild(join);
                 }
 
+                // A missed call: Call back, a call of the same kind in its
+                // conversation.
+                var backTo = parseInt((String(item.call_back || '').match(/[?&]channel=(\d+)/) || [])[1] || 0, 10);
+
+                if (backTo && window.PGWsCalls && CFG.calls) {
+                    var back = el('span', 'pg-button pg-button-fill pg-button-sm align-self-start mt-1', t('call_back'));
+                    var callBack = function (event) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        api('ws_inbox_read', { ids: [item.id] }).catch(function () {});
+                        hideOffcanvas(node);
+                        callIn(backTo, item.call_kind);
+                    };
+
+                    back.insertBefore(icon((item.call_kind === 'video') ? 'bi-camera-video' : 'bi-telephone', 'me-1'), back.firstChild);
+                    back.tabIndex = 0;
+                    back.setAttribute('role', 'button');
+                    back.addEventListener('click', callBack);
+                    // Inside the row's link: the keys stop here, so the link
+                    // does not open as well.
+                    back.addEventListener('keydown', function (pressed) {
+                        if (pressed.key === 'Enter' || pressed.key === ' ') {
+                            callBack(pressed);
+                        }
+                    });
+                    row.appendChild(back);
+                }
+
                 row.addEventListener('click', function () {
                     api('ws_inbox_read', { ids: [item.id] }).catch(function () {});
                 });
@@ -12563,6 +12598,67 @@
         };
     }
 
+    // A call of this kind in a conversation the screen knows (Call back,
+    // the Direct messages list's menu): started there, opened in place where
+    // this page is the channel screen, else by address (?call=).
+    function callIn(channelId, kind) {
+        if (!window.PGWsCalls || !CFG.calls) {
+            return;
+        }
+
+        if (window.PGWsCalls.busy()) {
+            toast(t('call_busy'), 'warning');
+            return;
+        }
+
+        if ((CFG.mode !== 'channels') || !app.root) {
+            window.location.href = CFG.urls.workspace + '?channel=' + parseInt(channelId, 10) + '&call=' + ((kind === 'video') ? 'video' : 'voice');
+            return;
+        }
+
+        window.PGWsCalls.ask(channelId, kind, callHooks());
+
+        if (!(app.channel && (app.channel.id === channelId))) {
+            app.open(channelId, 0);
+        }
+    }
+
+    // A call with a person from their card or their row on People: their
+    // direct message, found or made as Message does (?direct=N), starts it.
+    function callPerson(personId, kind) {
+        if (window.PGWsCalls && window.PGWsCalls.busy()) {
+            toast(t('call_busy'), 'warning');
+            return;
+        }
+
+        window.location.href = CFG.urls.workspace + '?direct=' + parseInt(personId, 10) + '&call=' + ((kind === 'video') ? 'video' : 'voice');
+    }
+
+    // Voice call and Video call for a person, as the head's two buttons;
+    // null where the head would not offer them (PGWsCalls.personCalls()).
+    function personCallTools(person) {
+        if (!window.PGWsCalls || !CFG.calls || !CFG.direct || !CFG.urls.workspace || !window.PGWsCalls.supported()
+            || !window.PGWsCalls.personCalls(person, BOOT.me.id, true)) {
+            return null;
+        }
+
+        var box = el('span', 'ws-person-calls');
+
+        [['voice', 'bi-telephone', 'call_voice'], ['video', 'bi-camera-video', 'call_video']].forEach(function (one) {
+            var node = button('pg-icon-button pg-icon-button-sm', '', one[1], t(one[2]));
+
+            node.setAttribute('aria-label', t(one[2]));
+            node.addEventListener('click', function (event) {
+                event.stopPropagation();
+                agentCardClose();
+                callPerson(person.id, one[0]);
+            });
+            box.appendChild(node);
+        });
+
+        return box;
+    }
+
     // ═══════════════════════════════════════════════════════════════════
     // Channels screen
     // ═══════════════════════════════════════════════════════════════════
@@ -12619,6 +12715,19 @@
 
             var query = params();
             var target = parseInt(query.channel || CFG.open_channel || 0, 10);
+
+            // A call asked by address (Call back in the bell, a person's
+            // card): started once the conversation opens, then taken out of
+            // the address so a reload does not call again.
+            if (query.call) {
+                if (target && window.PGWsCalls && CFG.calls) {
+                    window.PGWsCalls.ask(target, query.call, callHooks());
+                }
+
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', window.location.href.replace(/([?&])call=[^&#]*&?/, '$1').replace(/[?&](#|$)/, '$1'));
+                }
+            }
 
             // Straight into the first pinned channel; without one, or when it
             // is asked for, the overview. A talk of the chat's asked for
@@ -12832,6 +12941,25 @@
                 pin: function (channel, pinned) { self.pinChannel(channel, pinned); },
                 // The row's "⋯": the channel's right-click menu under it.
                 channelMenu: function (channel, x, y) { ctxMenu(x, y, self.channelActions(channel)); },
+                // A direct message's "⋯": Voice call and Video call, where
+                // its head would offer them. Without at: is there one?
+                directMenu: function (row, at) {
+                    var person = (row && row.person) ? Object.assign({ read_only: !!row.read_only }, row.person) : null;
+
+                    if (!window.PGWsCalls || !CFG.calls || !window.PGWsCalls.supported() || !window.PGWsCalls.personCalls(person, BOOT.me.id, true)) {
+                        return false;
+                    }
+
+                    if (at) {
+                        ctxMenu(at.x, at.y, [
+                            { header: person.name || '' },
+                            { icon: 'bi-telephone', label: t('call_voice'), action: function () { callIn(row.id, 'voice'); } },
+                            { icon: 'bi-camera-video', label: t('call_video'), action: function () { callIn(row.id, 'video'); } }
+                        ]);
+                    }
+
+                    return true;
+                },
                 joinChannel: function (channel) {
                     api('ws_channel_join', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                 },
@@ -16948,6 +17076,13 @@
                     name.appendChild(mark);
                 }
 
+                // Voice call and Video call, where the head would offer them.
+                var rowCalls = personCallTools(member);
+
+                if (rowCalls) {
+                    row.appendChild(rowCalls);
+                }
+
                 // Online or not is the dot on the face; said in words too.
                 name.appendChild(el('span', 'visually-hidden', ' (' + t('presence_' + member.presence) + ')'));
                 onContext(row, function () { return personMenu(member); });
@@ -17881,6 +18016,16 @@
 
                 if (message.canvas_binding) {
                     line.appendChild(self.canvasBindingUndo(message));
+                }
+
+                // A missed or declined call: Call back for the one called,
+                // Call again for the caller, a call of the same kind here.
+                if (message.call_back && window.PGWsCalls && CFG.calls) {
+                    var back = button('pg-button pg-button-fill pg-button-sm ws-call-back', t(message.call_back.again ? 'call_again' : 'call_back'),
+                        (message.call_back.kind === 'video') ? 'bi-camera-video' : 'bi-telephone');
+
+                    back.addEventListener('click', function () { callIn(message.channel_id, message.call_back.kind); });
+                    line.appendChild(back);
                 }
 
                 // A flow run started from the composer: its flag, following
@@ -30700,6 +30845,12 @@
                 }
 
                 row.appendChild(text);
+
+                var rowCalls = personCallTools(member);
+
+                if (rowCalls) {
+                    row.appendChild(rowCalls);
+                }
             });
 
             peopleSection.appendChild(people);

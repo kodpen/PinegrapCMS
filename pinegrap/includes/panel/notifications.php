@@ -232,6 +232,8 @@ function pg_panel_get_notifications($request, $action)
             'group' => ((($notification['action'] ?? '') === 'workspace') ? 'workspace' : 'site'),
             'glyph' => $display['glyph'],
             'join' => $display['join'],
+            // A missed call's Call back: the conversation, opened to call.
+            'call_back' => $display['call_back'],
             'fold' => $display['fold'],
             // Drawn as the dashboard's Next up row: the module's tag, the
             // day heading it stands under and the one button's job.

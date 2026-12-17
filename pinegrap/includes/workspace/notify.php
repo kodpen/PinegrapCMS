@@ -1684,6 +1684,8 @@ function ws_bell_describe($inbox_id, $user_id)
         'kind'  => $kind,
         'icon'  => (string) ($described['icon'] ?? ''),
         'join'  => (string) ($described['join'] ?? ''),
+        // A missed call's Call back (ws_call_notice_back_url()).
+        'call_back' => (string) ($described['call_back'] ?? ''),
         'fold'  => ws_bell_fold_key($kind, ($kind === 'flow_finished') ? ws_inbox_flow_run((int) $row['id']) : null),
     );
 }

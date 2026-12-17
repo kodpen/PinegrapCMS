@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The ws_refs type that ties a missed or declined call's line to its call.
+define('WS_CALL_LINE_REF', 'call_line');
+
 /**
  * A call's length as the line shows it: 0:42, 12:05, 1:02:09. Pure.
  *
@@ -209,6 +212,96 @@ function ws_call_line_post_ended($call, $ended_at, $declined_by = 0)
     }
 
     $length = (int) $ended_at - (int) $call['started_at'];
+    $line_id = ws_message_system((int) $channel['id'], ws_call_line_ended_text($line, (string) $call['kind'], $length, $words, $other));
 
-    return ws_message_system((int) $channel['id'], ws_call_line_ended_text($line, (string) $call['kind'], $length, $words, $other));
+    // A missed or declined line offers to call again (ws_call_back_lines_map()):
+    // tied to its call by a ws_refs row, no column.
+    if (($line !== 'ended') && ($line_id > 0)) {
+        db("INSERT INTO ws_refs (source_type, source_id, channel_id, ref_type, ref_id, created_at)
+            VALUES ('message', '" . (int) $line_id . "', '" . (int) $channel['id'] . "', '" . WS_CALL_LINE_REF . "', '" . (int) $call['id'] . "', '" . time() . "')");
+    }
+
+    return $line_id;
+}
+
+/**
+ * What a missed or declined call's line offers its reader: "Call back" to
+ * the person who was called, "Call again" to the caller, both a call of
+ * the same kind in that conversation; null where the reader may not start
+ * one there or calls are off. Pure.
+ *
+ * @param array|null $call      the ws_calls row the line belongs to
+ * @param int        $viewer_id
+ * @param bool       $calls_on  ws_calls_on()
+ * @param bool       $can_post  the reader may write in the conversation
+ * @return array|null kind (voice | video), again (the reader started the call)
+ */
+function ws_call_back_offer($call, $viewer_id, $calls_on, $can_post)
+{
+    if (!$calls_on || !$can_post || !is_array($call) || ((int) $viewer_id <= 0)) {
+        return null;
+    }
+
+    return array(
+        'kind'  => ((string) ($call['kind'] ?? '') === 'video') ? 'video' : 'voice',
+        'again' => ((int) ($call['started_by'] ?? 0) === (int) $viewer_id),
+    );
+}
+
+/**
+ * The offers of the missed and declined call lines among these messages
+ * (ws_call_back_offer(), the reader's right to write asked by the message's
+ * payload): one query of ws_refs, one of ws_calls, none while calls are off.
+ *
+ * @param array $viewer
+ * @param int[] $ids message ids
+ * @return array message id => offer
+ */
+function ws_call_back_lines_map($viewer, $ids)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $ids)));
+
+    if (empty($ids) || !ws_calls_on()) {
+        return array();
+    }
+
+    $links = (array) db_items("SELECT source_id, ref_id FROM ws_refs
+        WHERE source_type = 'message' AND ref_type = '" . WS_CALL_LINE_REF . "' AND source_id IN (" . implode(',', $ids) . ")");
+
+    if (empty($links)) {
+        return array();
+    }
+
+    $calls = array();
+
+    foreach ((array) db_items("SELECT id, started_by, kind FROM ws_calls WHERE id IN (" . implode(',', array_unique(array_map('intval', array_column($links, 'ref_id')))) . ")") as $call) {
+        $calls[(int) $call['id']] = $call;
+    }
+
+    $out = array();
+
+    foreach ($links as $link) {
+        $offer = ws_call_back_offer($calls[(int) $link['ref_id']] ?? null, (int) $viewer['id'], true, true);
+
+        if ($offer) {
+            $out[(int) $link['source_id']] = $offer;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The call a Workspace address asks to start once its conversation opens
+ * (?call=voice or ?call=video beside ?channel=N or ?direct=N), '' for none.
+ * Pure.
+ *
+ * @param array $get the query
+ * @return string voice | video | ''
+ */
+function ws_call_address_kind($get)
+{
+    $kind = is_string($get['call'] ?? null) ? $get['call'] : '';
+
+    return in_array($kind, array('voice', 'video'), true) ? $kind : '';
 }

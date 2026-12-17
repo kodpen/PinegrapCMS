@@ -256,6 +256,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // An application's binding of a table to a canvas, with Undo
         // (canvas_binding_lines.php).
         'canvas_bindings' => function_exists('ws_canvas_binding_lines_map') ? ws_canvas_binding_lines_map($viewer, $ids) : array(),
+        // Call back or Call again on a missed or declined call's line
+        // (call_lines.php).
+        'call_backs' => function_exists('ws_call_back_lines_map') ? ws_call_back_lines_map($viewer, $ids) : array(),
         // The other messages an answer answers, and the copies a forward
         // carries (forward.php).
         'quotes'     => function_exists('ws_message_quotes_map') ? ws_message_quotes_map($viewer, $ids) : array(),
@@ -509,6 +512,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'scheduled'   => $deleted ? null : ($extra['scheduled'][$id] ?? null),
         'flow_run'    => $deleted ? null : ($extra['flow_runs'][$id] ?? null),
         'canvas_binding' => $deleted ? null : ($extra['canvas_bindings'][$id] ?? null),
+        'call_back'   => ($deleted || !$can_post) ? null : ($extra['call_backs'][$id] ?? null),
         'conclude_offer' => ($deleted || $past) ? null : ($extra['offers'][$id] ?? null),
         'quotes'      => $deleted ? array() : ($extra['quotes'][$id] ?? array()),
         'forwards'    => $deleted ? array() : ($extra['forwards'][$id] ?? array()),

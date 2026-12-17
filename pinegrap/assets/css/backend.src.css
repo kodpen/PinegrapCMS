@@ -15918,6 +15918,17 @@ b.ws-agent-card-anchor:focus-visible {
   gap: .5rem;
   margin-top: .75rem;
 }
+/* Voice call and Video call beside a person's Message, and at the end of
+   their row on People. */
+.ws-person-calls {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.ws-info-person > .ws-person-calls {
+  margin-left: auto;
+}
 /* A person's own status (person_status_screen.php): the mark beside a name
    is the kind's icon in its tone; the card's line sits under the title; the
    composer's lines sit over the box. The Status dialog's kinds are the
@@ -18778,6 +18789,11 @@ button.pg-pill:disabled {
 }
 .ws-msg-system .ws-chip {
   font-size: .78rem;
+}
+/* Call back or Call again after a missed or declined call's line. */
+.ws-msg-system .ws-call-back {
+  margin-left: .5rem;
+  vertical-align: middle;
 }
 .ws-flow-run-card {
   display: flex;
