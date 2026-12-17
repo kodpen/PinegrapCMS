@@ -119,6 +119,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_tag_cloud.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_reviews.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_google_reviews.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_accessibility.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_billing_information.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_preview.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_form.php');
