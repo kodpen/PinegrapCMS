@@ -52,7 +52,6 @@
 - cryptography-strengthening-own-side.md: Plan cryptography-strengthening (owner 2026-12-16): what of post-quantum is the software's own to do and what is the server's or a standard's; step CS5, the key exchange line of System Status
 - cryptography-strengthening-sealed.md: Plan cryptography-strengthening, steps CS6-CS8, written from census CS3: every value sealed at rest moves to the authenticated form (AES-256-GCM) the gateway secrets already have
 - cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
-- dashboard-goals.md: Plan (owner 2026-12-15): the new dashboard's My goals card past three goals and two spans: more goals, a ring that follows the card's size, more to count, a goal's history; the steps
 - data-on-site-access.md: Plan data-on-site, steps DT1 to DT3 in detail: what a table's site access stores, who may view, add, update and delete, the row's owner, the Site access tab, the API
 - data-on-site-endpoint.md: Plan data-on-site, steps DT7 to DT9 in detail: the endpoint data_rows.php, its token, how a row is listed, added, updated and deleted from a site page, the limits, the page's script
 - data-on-site-move.md: Plan data-on-site, steps DT10 to DT13 in detail: Data tables out of the Workspace as automation flows were: the gate, the screen and its actions, main menu slot 31, the API module alone
