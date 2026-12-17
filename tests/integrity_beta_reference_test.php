@@ -38,8 +38,12 @@ function _integrity_beta_folder($files)
 
 function _integrity_beta_remove($folder)
 {
-	foreach (array('includes/a.php', 'index.php') as $path) {
-		@unlink($folder . '/' . $path);
+	foreach (glob($folder . '/includes/*') as $path) {
+		@unlink($path);
+	}
+
+	foreach (glob($folder . '/*.php') as $path) {
+		@unlink($path);
 	}
 
 	@rmdir($folder . '/includes');
@@ -115,7 +119,7 @@ function test_integrity_beta_reference_stable_files_keep_the_stable_tag()
 	$reference = pg_integrity_github_reference('2026.11.0', array(), '', $folder, $get);
 
 	pg_assert_same('v2026.11.0', $reference['tag'], 'the stable tag');
-	pg_assert_same(1, count($asked), 'no beta asked when the files are the release');
+	pg_assert_same(array(), $reference['other_builds'], 'the beta lists no other file');
 
 	_integrity_beta_remove($folder);
 }
@@ -152,9 +156,9 @@ function test_integrity_beta_reference_nothing_tagged_or_no_answer()
 	_integrity_beta_remove($folder);
 }
 
-function test_integrity_beta_reference_build_file_or_no_folder_asks_as_before()
+function test_integrity_beta_reference_build_file_names_the_build_its_files_are()
 {
-	$folder = _integrity_beta_folder(array('index.php' => 'one', 'includes/a.php' => 'a1'));
+	$folder = _integrity_beta_folder(array('index.php' => 'two', 'includes/a.php' => 'a2'));
 	$asked = array();
 	$get = _integrity_beta_github(array(
 		'v2026.11.0-beta.202612010900' => array('index.php' => 'one', 'includes/a.php' => 'a1'),
@@ -170,6 +174,101 @@ function test_integrity_beta_reference_build_file_or_no_folder_asks_as_before()
 	pg_assert_same(1, count($asked), 'one question');
 
 	_integrity_beta_remove($folder);
+}
+
+// The files of a newer build put in place by hand: the build file still
+// names the build before them.
+function test_integrity_beta_reference_stale_build_file_takes_the_build_on_disk()
+{
+	$old = array('index.php' => 'one', 'includes/a.php' => 'a1');
+	$new = array('index.php' => 'two', 'includes/a.php' => 'a2', 'includes/added.php' => 'n');
+	$folder = _integrity_beta_folder($new);
+	$asked = array();
+	$get = _integrity_beta_github(array(
+		'v2026.11.0-beta.202612130434' => $old,
+		'v2026.11.0-beta.202612162344' => $new,
+	), $asked);
+
+	$reference = pg_integrity_github_reference('2026.11.0', array(), 'v2026.11.0-beta.202612130434', $folder, $get);
+
+	pg_assert_same('v2026.11.0-beta.202612162344', $reference['tag'], 'the build the files are');
+	pg_assert_same('2026.11.0@v2026.11.0-beta.202612130434', $reference['key'], 'kept under the key the record asks for');
+	pg_assert_true(pg_integrity_reference_current($reference, '2026.11.0', 'v2026.11.0-beta.202612130434'), 'the integrity check and the scan take it');
+	pg_assert_same(0, pg_integrity_tree_mismatches($reference['files'], $folder, array()), 'every file matches');
+	pg_assert_true(isset($reference['files']['includes/added.php']), 'the added file is listed');
+
+	_integrity_beta_remove($folder);
+}
+
+// The newer build only added files: the older tree matches every file it
+// lists, the newer one lists more.
+function test_integrity_beta_reference_stale_build_file_newer_build_only_added_files()
+{
+	$old = array('index.php' => 'one', 'includes/a.php' => 'a1');
+	$new = array('index.php' => 'one', 'includes/a.php' => 'a1', 'includes/added.php' => 'n');
+	$folder = _integrity_beta_folder($new);
+	$asked = array();
+	$get = _integrity_beta_github(array(
+		'v2026.11.0-beta.202612130434' => $old,
+		'v2026.11.0-beta.202612162344' => $new,
+	), $asked);
+
+	pg_assert_same('v2026.11.0-beta.202612162344', pg_integrity_github_reference('2026.11.0', array(), 'v2026.11.0-beta.202612130434', $folder, $get)['tag'], 'the build that lists the added files');
+
+	_integrity_beta_remove($folder);
+}
+
+function test_integrity_beta_reference_changed_file_is_still_reported()
+{
+	$old = array('index.php' => 'one', 'includes/a.php' => 'a1');
+	$new = array('index.php' => 'two', 'includes/a.php' => 'a2');
+	$folder = _integrity_beta_folder($old);
+	file_put_contents($folder . '/includes/a.php', 'tampered');
+	$asked = array();
+	$get = _integrity_beta_github(array(
+		'v2026.11.0-beta.202612130434' => $old,
+		'v2026.11.0-beta.202612162344' => $new,
+	), $asked);
+
+	foreach (array('v2026.11.0-beta.202612130434', '') as $git_ref) {
+		$reference = pg_integrity_github_reference('2026.11.0', array(), $git_ref, $folder, $get);
+
+		pg_assert_same('v2026.11.0-beta.202612130434', $reference['tag'], 'the build closest to the files (' . $git_ref . ')');
+		pg_assert_same(1, pg_integrity_tree_mismatches($reference['files'], $folder, array()), 'the changed file is reported (' . $git_ref . ')');
+	}
+
+	_integrity_beta_remove($folder);
+}
+
+// Every build of the version is known to the reference, so a file of an
+// earlier build left on disk is never taken for a stranger's.
+function test_integrity_beta_reference_keeps_the_files_of_the_other_builds()
+{
+	$old = array('index.php' => 'one', 'includes/a.php' => 'a1', 'includes/retired.php' => 'r');
+	$new = array('index.php' => 'two', 'includes/a.php' => 'a2');
+	$folder = _integrity_beta_folder($new);
+	$asked = array();
+	$get = _integrity_beta_github(array(
+		'v2026.11.0-beta.202612130434' => $old,
+		'v2026.11.0-beta.202612162344' => $new,
+	), $asked);
+
+	$reference = pg_integrity_github_reference('2026.11.0', array(), 'v2026.11.0-beta.202612162344', $folder, $get);
+
+	pg_assert_same('v2026.11.0-beta.202612162344', $reference['tag'], 'the build on record, its files on disk');
+	pg_assert_same(array('includes/retired.php'), $reference['other_builds'], 'what only another build lists');
+
+	_integrity_beta_remove($folder);
+}
+
+// The integrity check asks again, inside the hourly limit, when a cache
+// it took no longer matches the files.
+function test_integrity_beta_reference_refetch_when_disk_moved_on()
+{
+	pg_assert_true(pg_integrity_reference_refetch(3, true, false), 'differences, may ask, not just fetched');
+	pg_assert_false(pg_integrity_reference_refetch(0, true, false), 'nothing differs');
+	pg_assert_false(pg_integrity_reference_refetch(3, false, false), 'asked within the hour');
+	pg_assert_false(pg_integrity_reference_refetch(3, true, true), 'fetched in this request');
 }
 
 function test_integrity_beta_tags_newest_first()
