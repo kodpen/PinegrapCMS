@@ -73522,7 +73522,7 @@ const StyleDesigner = (function () {
         'pid', 'pmin', 'pmax', 'sort', 'stock', 'q', 'search', 'calendar_id',
         'recurrence_number', 'folder_id', 'comments', 'comment', 'comments_page', 'reply_to',
         'order_id', 'oid', 'cancelled', 'token', 'password', 'add_watcher', 'connect_to_contact',
-        'comment_replies'
+        'comment_replies', 'comment_edit', 'comment_delete'
     ];
     // Twin of pg_sw_list_offset(): records a list skips, 0 to 100000. Reads
     // the value as PHP's (int) does: true is 1, a list or an object is 0,
