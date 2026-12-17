@@ -200,6 +200,14 @@ function test_maintenance_scan_fix_confirm_effects()
 	pg_assert_contains('pg-button pg-button-danger', $html, 'the danger button');
 	pg_assert_contains('pg-button pg-button-quiet', $html, 'Cancel quiet');
 	pg_assert_contains('maxlength="255"', $html, 'the note field');
+	pg_assert_contains('data-pg-lines="' . PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES . '"', $html, 'the confirm names a few lines');
+	pg_assert_contains('data-pg-more="+', $html, 'and counts the rest');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$ask = substr($js, (int) strpos($js, 'function fixAsk()'), 4000);
+
+	pg_assert_contains('reds.slice(0, room)', $ask, 'only the first red lines are drawn');
+	pg_assert_contains("counted(dialog.getAttribute('data-pg-more'), reds.length - room)", $ask, 'the rest is counted');
 
 	pg_assert_same(array(), pg_maintenance_scan_fix_effects(array('fix' => array('action' => 'server_config_repair'), 'place' => '')), 'a safe fix moves no file');
 	pg_assert_same('go', pg_maintenance_scan_fix_effects(maintenance_scan_fix_test_line_of($lines, 'security:file_php_unknown:shell.php'))[0]['kind'], 'a quarantined file is a red line');

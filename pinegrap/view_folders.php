@@ -2383,19 +2383,19 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      name) is said under it; Cancel makes nothing. -->
 <dialog class="dialog pg-dialog-centered" id="new_file_modal" aria-labelledby="new_file_title" aria-describedby="new_file_folder">
     <form id="new_file_form" novalidate>
-        <div class="d-flex align-items-start gap-3 p-5 pb-0">
+        <div class="dialog-header align-items-start gap-3">
             <span class="pg-icon-tile pg-icon-tile-lg pg-tone-content" aria-hidden="true"><span class="bi bi-file-earmark-plus" id="new_file_icon"></span></span>
             <div class="min-w-0">
-                <div class="pg-title-section" id="new_file_title"></div>
-                <p class="pg-card-sub text-break" id="new_file_folder"></p>
+                <h5 class="dialog-title" id="new_file_title"></h5>
+                <p class="pg-card-sub text-break mb-0" id="new_file_folder"></p>
             </div>
         </div>
-        <div class="p-5">
+        <div class="dialog-body">
             <label class="pg-field-label" for="new_file_name" id="new_file_label"><?php echo lang('File name'); ?></label>
             <span class="pg-input"><input type="text" id="new_file_name" autocomplete="off" spellcheck="false" maxlength="95" aria-describedby="new_file_error" autofocus><span id="new_file_ext" class="pg-input-end"></span></span>
             <div id="new_file_error" class="pg-field-help pg-field-error" aria-live="polite" hidden></div>
         </div>
-        <div class="border-top p-5 d-flex justify-content-end gap-3">
+        <div class="dialog-footer">
             <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
             <button type="submit" class="pg-button pg-button-fill" id="new_file_create"><?php echo lang('Create'); ?></button>
         </div>
@@ -2408,14 +2408,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      answered; Close without saving throws the changes away; Cancel, Escape
      and the close button go back to the file. -->
 <dialog class="dialog pg-dialog-centered" id="file_close_modal" aria-labelledby="file_close_title">
-    <div class="d-flex align-items-start gap-3 p-5">
+    <div class="dialog-header align-items-start gap-3">
         <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-exclamation-triangle"></span></span>
-        <div class="min-w-0 flex-grow-1">
-            <div class="pg-title-section text-break" id="file_close_title"></div>
-        </div>
+        <h5 class="dialog-title min-w-0 flex-grow-1 text-break" id="file_close_title"></h5>
         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
     </div>
-    <div class="border-top p-5 d-flex flex-wrap justify-content-end gap-3">
+    <div class="dialog-body">
+        <p class="pg-card-sub mb-0"><?php echo lang('Close without saving throws the changes away.'); ?></p>
+    </div>
+    <div class="dialog-footer flex-wrap">
         <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
         <button type="button" class="pg-button" id="file_close_discard"><?php echo lang('Close without saving'); ?></button>
         <button type="button" class="pg-button pg-button-fill" id="file_close_save"><?php echo lang('Save and close'); ?></button>
