@@ -83,6 +83,9 @@ function test_workspace_product_reach_prices_value()
 {
 	pg_assert_same(array(3 => 1250, 4 => null, 5 => null, 6 => null), ws_pr_prices_value(array('6' => '', '3' => 1250, '4' => null, '5' => 0), 50), 'minor units, none taking the price off');
 	pg_assert_same(null, ws_pr_prices_value(array('3' => -1), 50), 'negative');
+	// Any zero takes the price off, as the writer does (pg_market_prices_changes()),
+	// so the card never shows a price of 0.00 that the write would remove.
+	pg_assert_same(array(3 => null, 4 => null, 5 => null), ws_pr_prices_value(array('3' => 0.0, '4' => '0.00', '5' => '00'), 50), 'every zero is none');
 	pg_assert_same(null, ws_pr_prices_value(array('3' => 12.5), 50), 'not whole minor units');
 	pg_assert_same(null, ws_pr_prices_value(array('x' => 100), 50), 'a market is its id');
 	pg_assert_same(null, ws_pr_prices_value(array('3' => 2147483648), 50), 'wider than the column');
