@@ -68,3 +68,13 @@ function test_workspace_message_edit_direct_keeps_the_other_persons_line()
 
 	pg_assert_true(substr_count($source, 'ws_direct_notice_tokens(') >= 2, 'the edit weighs the old and the new text of a direct message as its send does');
 }
+
+function test_workspace_message_edit_by_an_agent_rings_as_its_send()
+{
+	// An agent's edit is the application's words, as its message was: the
+	// people it newly mentions are told with no person as the writer, its
+	// owner among them.
+	$source = workspace_message_edit_mentions_source();
+
+	pg_assert_true(preg_match('~ws_message_notify_mentions\(\$viewer, \$channel, \$message\[\'id\'\], \$new, \(int\) \$as_app,~', $source) === 1, 'the edit rings by the application that wrote it');
+}

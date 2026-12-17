@@ -2670,8 +2670,10 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
         }
     }
 
-    // @herkes rings the room only when the edit adds it.
-    ws_message_notify_mentions($viewer, $channel, $message['id'], $new, 0, ws_message_everyone($body) && !ws_message_everyone($message['body']));
+    // @herkes rings the room only when the edit adds it. An agent's edit is
+    // its application's words, as its message was: nobody is named as the
+    // writer, and the application's owner is told too.
+    ws_message_notify_mentions($viewer, $channel, $message['id'], $new, (int) $as_app, ws_message_everyone($body) && !ws_message_everyone($message['body']));
 
     // So are the applications it mentions for the first time.
     $apps = ws_message_tell_apps($channel, $message['id'], $new, true);
