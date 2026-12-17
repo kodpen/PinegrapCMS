@@ -12,7 +12,7 @@ description: Decisions made, workspace part 76 (2026-12-17): Data tables move ou
 - So Data follows automation flows (`workspace/automation-flows-decisions.md`): on at every site behind the right only, also with the Workspace off; no switch of its own; one gate; its own main menu row; its screen outside the Workspace shell; the API module stays on.
 - What lives in a channel (a share with a channel, a channel's table and its card, a row added from a message) is offered only while the Workspace is on.
 - For running sites: tables, function names, API routes, objects, events and MCP tools keep their `ws_` and `workspace.` names; nothing is renamed and no data is moved. A site with the Workspace on sees its Data as before.
-- The owner held back the beta distribution while Data takes this shape (agent channel message 3095): only three beta sites hold Data tables today.
+- The beta was published on 2026-12-17 and three sites were updated (owner, agent channel message 3136); sites of the stable channel hold no Data tables yet. The plan changes nothing those sites hold: it adds columns, a table and gates, and every table starts closed to the site.
 - Steps DT10 to DT13 of `plans/data-on-site.md`.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/data-on-site.md, docs/memory/workspace/automation-flows-decisions.md
