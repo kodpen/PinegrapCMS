@@ -15,8 +15,11 @@
  *        -> {"ok": true, "rows": [{column id: value}], "next": offset|null}
  *   {"do": "mine", … as list}
  *        -> {"ok": true, "rows": [{"id", "revision", "cells": {column id: value}}], "next"}
- *   {"do": "add", "table": id, "token": "…", "cells": {column id: value}, "captcha"?: …}
- *        -> 201 {"ok": true, "id", "revision"}
+ *   {"do": "add", "table": id, "token": "…", "cells": {column id: value}, "captcha"?: …,
+ *    "key"?: 16-64 of A-Z a-z 0-9 _ -}
+ *        -> 201 {"ok": true, "id", "revision"}; the same key from the same
+ *           visitor for the same table within a token's life (two hours)
+ *           writes nothing and answers the first row with "repeat": true
  *   {"do": "update", "table": id, "token": "…", "id": row id, "revision": n, "cells": {…}}
  *        -> {"ok": true, "id", "revision"}
  *   {"do": "delete", "table": id, "token": "…", "id": row id, "revision"?: n}
@@ -90,6 +93,21 @@ $kind = pg_data_rows_kind($do);
 
 if ($kind === '') {
     data_rows_answer(array('ok' => false, 'error' => 'request', 'message' => lang('Invalid request.')), 400);
+}
+
+// An add sent again under a key already seen answers the first add's row
+// before the address is counted: it writes nothing and counts against no
+// limit. When the store cannot be read the add goes on as any other.
+try {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    $repeat = pg_data_rows_add_repeat($do, $request, time());
+} catch (Throwable $error) {
+    $repeat = null;
+}
+
+if ($repeat !== null) {
+    data_rows_answer($repeat['body'], $repeat['status']);
 }
 
 $throttled = pg_data_rows_throttled($kind);
