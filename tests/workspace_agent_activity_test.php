@@ -171,6 +171,34 @@ function test_workspace_ai_usage_tokens_cached()
 	))), 'never more cached than sent');
 }
 
+function test_workspace_ai_usage_tokens_openai_shape_with_anthropic_keys()
+{
+	// An OpenAI-compatible gateway in front of Claude (a custom address,
+	// OpenRouter) answers prompt_tokens, which already holds the cached
+	// part, and Anthropic's cache keys beside it: nothing is added twice.
+	pg_assert_same(array('in' => 3250, 'out' => 90, 'cache_read' => 3000, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'prompt_tokens' => 3250, 'completion_tokens' => 90, 'total_tokens' => 3340,
+		'cache_read_input_tokens' => 3000, 'cache_creation_input_tokens' => 200,
+		'prompt_tokens_details' => array('cached_tokens' => 3000),
+	))), 'prompt_tokens is the whole input');
+	pg_assert_same(array('in' => 1000, 'out' => 5, 'cache_read' => 800, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'prompt_tokens' => 1000, 'completion_tokens' => 5, 'cache_read_input_tokens' => 800, 'cache_creation_input_tokens' => 0,
+	))), 'the cache key read when no details came');
+}
+
+function test_workspace_ai_usage_tokens_deepseek_and_gemini_held()
+{
+	// DeepSeek: prompt_tokens = prompt_cache_hit_tokens + prompt_cache_miss_tokens.
+	pg_assert_same(array('in' => 1200, 'out' => 30, 'cache_read' => 1024, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array(
+		'prompt_tokens' => 1200, 'completion_tokens' => 30, 'prompt_cache_hit_tokens' => 1024, 'prompt_cache_miss_tokens' => 176,
+	))), 'DeepSeek: the cache hit is read');
+
+	// Gemini's own shape: a cached figure above the input is held to it.
+	pg_assert_same(array('in' => 100, 'out' => 1, 'cache_read' => 100, 'cache_written' => 0), ws_ai_usage_tokens(array('usageMetadata' => array(
+		'promptTokenCount' => 100, 'candidatesTokenCount' => 1, 'cachedContentTokenCount' => 4096,
+	))), 'Gemini: never more cached than sent');
+}
+
 function test_workspace_ai_tokens_periods()
 {
 	$periods = ws_ai_tokens_periods(array(

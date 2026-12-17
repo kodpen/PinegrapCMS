@@ -7,11 +7,12 @@ description: How an assistant answer's usage is read for each provider (OpenAI, 
 - `in` (everything sent, the cached part included), `out`, `cache_read` (input the provider read from its prompt cache) and `cache_written` (input Anthropic wrote to it), all ints, never below 0. Pure; `includes/workspace/agent_activity.php`; tests `tests/workspace_agent_activity_test.php`.
 
 ## How is each provider's usage read?
-- OpenAI chat completions (also Gemini's OpenAI endpoint): `prompt_tokens` / `completion_tokens`; `prompt_tokens` already holds `prompt_tokens_details.cached_tokens`.
+- OpenAI chat completions (also Gemini's OpenAI endpoint): `prompt_tokens` / `completion_tokens`; `prompt_tokens` already holds `prompt_tokens_details.cached_tokens`. Without details: DeepSeek's `prompt_cache_hit_tokens`, then `cache_read_input_tokens`.
+- `prompt_tokens` present means this shape even when Anthropic's cache keys come beside it (a custom address or OpenRouter in front of Claude): they are never added to it. Before the bug hunt PR (2026-12-17) they were, and such a request showed its cached input twice in Tokens.
 - Responses shape: `input_tokens` / `output_tokens`, with `input_tokens_details.cached_tokens` inside `input_tokens`.
 - Anthropic (kept as it came by `ws_model_anthropic_answer()`): `input_tokens` is only what came after the last cache mark, so `cache_read_input_tokens` and `cache_creation_input_tokens` are added to give `in`. Seen when either key is present.
 - Gemini's own shape (`usageMetadata` at the top, no `usage`): `promptTokenCount` holds `cachedContentTokenCount`; `out` is `candidatesTokenCount` + `thoughtsTokenCount`.
-- A cached figure above the input is held to it. Field names checked against each provider's documentation on 2026-12-15.
+- A cached figure above the input is held to it (Gemini's own shape too). Field names checked against each provider's documentation on 2026-12-15.
 
 ## Where are the cached tokens kept?
 - `tokens_cached` INT UNSIGNED NOT NULL DEFAULT 0 in `ws_ai_requests` and `ws_assist_jobs`, step 11.0.327 (`upgrade_2026_11_0_ws_ai_tokens_cached()`); rows that exist read 0. Owner decision: `workflow/decisions-made-schema-70.md`.

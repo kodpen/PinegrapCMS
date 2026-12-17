@@ -203,7 +203,9 @@ function ws_agent_activity_counts_text($counts)
  *
  * - OpenAI shape (chat completions, also Gemini's OpenAI endpoint):
  *   prompt_tokens and completion_tokens; prompt_tokens already holds
- *   prompt_tokens_details.cached_tokens, the part read from the cache.
+ *   prompt_tokens_details.cached_tokens, the part read from the cache
+ *   (DeepSeek: prompt_cache_hit_tokens; a gateway in front of Claude:
+ *   cache_read_input_tokens, never added to prompt_tokens).
  * - Responses shape: input_tokens and output_tokens, with
  *   input_tokens_details.cached_tokens inside input_tokens.
  * - Anthropic shape: input_tokens holds only what came after the last cache
@@ -231,7 +233,7 @@ function ws_ai_usage_tokens($json)
         return array(
             'in'            => $number($meta['promptTokenCount'] ?? 0),
             'out'           => $number($meta['candidatesTokenCount'] ?? 0) + $number($meta['thoughtsTokenCount'] ?? 0),
-            'cache_read'    => $number($meta['cachedContentTokenCount'] ?? 0),
+            'cache_read'    => min($number($meta['cachedContentTokenCount'] ?? 0), $number($meta['promptTokenCount'] ?? 0)),
             'cache_written' => 0,
         );
     }
@@ -250,7 +252,12 @@ function ws_ai_usage_tokens($json)
     $in = $read(array('prompt_tokens', 'input_tokens'));
     $out = $read(array('completion_tokens', 'output_tokens'));
 
-    if (array_key_exists('cache_read_input_tokens', $usage) || array_key_exists('cache_creation_input_tokens', $usage)) {
+    // Anthropic's own shape: input_tokens is only what followed the last
+    // cache mark. An OpenAI-compatible gateway in front of Claude sends the
+    // same keys beside prompt_tokens, which already holds them all.
+    $openai = isset($usage['prompt_tokens']) && is_numeric($usage['prompt_tokens']);
+
+    if (!$openai && (array_key_exists('cache_read_input_tokens', $usage) || array_key_exists('cache_creation_input_tokens', $usage))) {
         $cache_read = $read(array('cache_read_input_tokens'));
         $cache_written = $read(array('cache_creation_input_tokens'));
 
@@ -264,6 +271,12 @@ function ws_ai_usage_tokens($json)
             $cache_read = $number($usage[$details]['cached_tokens']);
             break;
         }
+    }
+
+    // DeepSeek's own name (prompt_tokens holds it), then Anthropic's key
+    // as a gateway passes it on.
+    if ($cache_read === 0) {
+        $cache_read = $read(array('prompt_cache_hit_tokens', 'cache_read_input_tokens'));
     }
 
     return array('in' => $in, 'out' => $out, 'cache_read' => min($cache_read, $in), 'cache_written' => 0);
