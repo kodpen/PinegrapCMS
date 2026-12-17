@@ -84679,7 +84679,7 @@ const StyleDesigner = (function () {
         // the page_clicks read of each selected page by id, the arrows
         // carrying a note; the map read and the tabs it was asked with.
         visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
-        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, prep: {}, ahead: {}, ask: [] } };
+        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, capSoon: false, prep: {}, ahead: {}, ask: [] } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
     // widget requests among them, and at most this many alive at any zoom
@@ -90563,7 +90563,18 @@ const StyleDesigner = (function () {
         var P = _sdProto.pics;
         clearTimeout(P.refill);
         if (_sdProtoMoving()) return;
-        _sdProtoPicCap();
+        // The core reads the view before it writes the layer's transform:
+        // the cap measures the boxes once the call that moved the view has
+        // returned (a zoom to a frame dropped the pictures nearest it by
+        // the old view's centre), once for all of that call's reads.
+        var gen = P.gen;
+        if (!P.capSoon) {
+            P.capSoon = true;
+            Promise.resolve().then(function () {
+                P.capSoon = false;
+                if (gen === P.gen && _sdProto.open && !_sdProtoMoving()) _sdProtoPicCap();
+            });
+        }
         P.refill = setTimeout(function () {
             var ui = _sdProto.ui;
             if (!ui || !_sdProto.open) return;

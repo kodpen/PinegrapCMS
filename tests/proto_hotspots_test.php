@@ -1383,7 +1383,7 @@ function test_proto_hotspots_view_pictures_alive_by_zoom()
 	pg_assert_contains('window.PGProtoHotspots.picAlive(', $bodies['_sdProtoPicMax'], 'the cap is read from the zoom');
 	pg_assert_contains('if (ids.length <= max || !_sdProto.ui) return;', $bodies['_sdProtoPicCap'], 'the cap drops past the zoom\'s count');
 	pg_assert_contains('order.slice(max)', $bodies['_sdProtoPicCap'], 'the farthest past it go back to their sketch');
-	pg_assert_contains("if (_sdProtoMoving()) return;\n        _sdProtoPicCap();", $bodies['_sdProtoPicSoon'], 'when the move ends the cap applies at once');
+	pg_assert_contains("_sdProtoPicCap();\n            });", $bodies['_sdProtoPicSoon'], 'when the move ends the cap applies at once, after the view is written');
 	pg_assert_contains('P.live, _sdProtoPicMax());', $bodies['_sdProtoPicSoon'], 'the refill asks for no more than the cap');
 	pg_assert_contains('if (_sdProtoMoving() || !_sdProtoPicMax()) return;', $bodies['_sdProtoPicPump'], 'far away no picture starts');
 }
@@ -1442,6 +1442,20 @@ function test_proto_hotspots_view_failed_widgets_not_cached()
 	pg_assert_contains('var show = function (doc, keep) {', $make, 'show() is told whether to keep the document');
 	pg_assert_contains('if (keep !== false) P.cache[item.id] = { key: key, doc: doc };', $make, 'only a kept document goes into the cache');
 	pg_assert_contains("show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);", $make, 'a failed widget answer is not kept');
+}
+
+// The core reads the view before it writes the layer's transform, so the
+// cap after a zoom to a frame or Fit measured the boxes where the old view
+// put them and dropped the pictures nearest the new view: it runs once the
+// call that moved the view has returned, once for all its reads.
+function test_proto_hotspots_view_cap_after_the_view_is_written()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$soon = proto_hotspots_test_fn_body($source, '_sdProtoPicSoon');
+
+	pg_assert_false(strpos($soon, "\n        _sdProtoPicCap();\n") !== false, 'no cap in the middle of the core\'s apply()');
+	pg_assert_contains('Promise.resolve().then(function () {', $soon, 'the cap waits for the transform');
+	pg_assert_contains('if (gen === P.gen && _sdProto.open && !_sdProtoMoving()) _sdProtoPicCap();', $soon, 'not after a redraw, a close or a new gesture');
 }
 
 // While the view moves the pictures stand still: no picture starts loading,
