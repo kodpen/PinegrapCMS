@@ -229,8 +229,8 @@ function test_erp_edoc_parasut_deleted_service_poll_set()
 // Cancel of an e-Invoice handed to GİB stays refused from the row, whether
 // or not a status question has seen its e-document and whether or not its
 // conversion job window has passed: the row cannot tell an e-Invoice GİB
-// holds from a conversion that failed, and cancel_invoice() reads any 404
-// (also a switched company's) as a deleted record. A status question first
+// holds from a conversion that failed, and cancel_invoice() reads the
+// record's own 404 (also a switched company's) as a deleted record. A status question first
 // turns a failed conversion into a draft ('created'), which is cancelled.
 function test_erp_edoc_parasut_deleted_sent_einvoice_stays_refused()
 {
