@@ -64,9 +64,10 @@ function submit_order($type) {
     // example, a customer might open an additional browser window and submit blank shipping
     // or billing info and then come back to the original window and try to complete the order.
 
-    if (pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+    if (($type == 'order preview') || pg_payment_is_return_mode($_GET['mode'] ?? '')) {
 
-        // Check for an incomplete recipient.
+        // Check for an incomplete recipient: its shipping cost was not worked
+        // out for the address it holds now.
         $incomplete_recipient_id = db("
             SELECT id FROM ship_tos
             WHERE
@@ -98,10 +99,11 @@ function submit_order($type) {
             }
         }
 
-        // Check if billing info is complete.
-        $billing_complete = db("
+        // Check if billing info is complete (on a payment's return only, as
+        // before).
+        $billing_complete = pg_payment_is_return_mode($_GET['mode'] ?? '') ? db("
             SELECT billing_complete FROM orders
-            WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
+            WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'") : 1;
         
         // If billing info is not complete, show error.
         if (!$billing_complete) {

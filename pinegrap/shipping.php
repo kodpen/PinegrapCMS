@@ -82,6 +82,25 @@ function update_shipping_cost_for_ship_to($ship_to_id) {
     $zone_secondary_weight_rate = $row['zone_secondary_weight_rate'];
     $zone_item_rate = $row['zone_item_rate'];
 
+    // A recipient with no line left in the cart (every line saved for later)
+    // ships nothing, so it carries no base rate into the order's total. Only
+    // a count of 0 empties the cost: a failed query is no empty cart.
+    $active_lines = db_value(
+        "SELECT COUNT(*)
+        FROM order_items
+        WHERE (ship_to_id = '" . e($ship_to_id) . "')" . pg_order_item_active_sql());
+
+    if ((string) $active_lines === '0') {
+        db("
+            UPDATE ship_tos
+            SET
+                shipping_cost = '0',
+                original_shipping_cost = '0',
+                offer_id = '0'
+            WHERE id = '" . e($ship_to_id) . "'");
+        return;
+    }
+
     // Get all order items for this ship to that do not have free shipping enabled
     // in order to calculate costs for each item.
     $order_items = db_items(
