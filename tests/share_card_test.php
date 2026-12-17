@@ -557,3 +557,12 @@ function test_share_card_logo_in_the_object_store()
 	@unlink($directory . '/7.png');
 	@rmdir($directory);
 }
+
+function test_share_card_target_staff_preview()
+{
+	// A record that is not live, drawn for staff who may edit it, prints no
+	// share tags: its title must not take the page's own card entry.
+	pg_assert_same(null, pg_share_card_target(array('staff' => true) + share_card_test_facts()), 'no card in a staff preview of a hidden record');
+	pg_assert_same(null, pg_share_card_target(array('staff' => true, 'record' => 9) + share_card_test_facts()));
+	pg_assert_same(array('kind' => 'page', 'id' => 4), pg_share_card_target(array('staff' => false) + share_card_test_facts()));
+}

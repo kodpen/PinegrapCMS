@@ -305,7 +305,9 @@ function pg_share_card_reason_text($reason)
 
 /**
  * Which item a page's card is for, when it gets one: never in an e-mail,
- * with the switch off, beside a custom og:image tag, or on an answer that
+ * with the switch off, beside a custom og:image tag, in a staff preview of
+ * a record that is not live (its head prints no share tags, and its title
+ * would replace the page's own entry in the order), or on an answer that
  * is not 200; a record or product the page shows; else the page itself,
  * only at its own address (a product group, a filtered list, a page number
  * or a query keep the default picture, as their titles change with the
@@ -314,12 +316,12 @@ function pg_share_card_reason_text($reason)
  * @param array $facts on, email, custom_image, page_id, page_type, own (the
  *                     address is the page's own), status, record, product
  *                     (ids, 0 for none), item (the page shows an item of its
- *                     own)
+ *                     own), staff (a staff preview of a hidden record)
  * @return array|null kind, id
  */
 function pg_share_card_target($facts)
 {
-    if (empty($facts['on']) || !empty($facts['email']) || !empty($facts['custom_image'])
+    if (empty($facts['on']) || !empty($facts['email']) || !empty($facts['custom_image']) || !empty($facts['staff'])
         || ((int) ($facts['status'] ?? 200) !== 200) || (($facts['page_type'] ?? '') === 'error')) {
         return null;
     }
