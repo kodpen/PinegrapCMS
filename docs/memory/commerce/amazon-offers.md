@@ -15,12 +15,12 @@ module: amazon
 ## What is in the offer? (`pg_amazon_offer_body()`)
 - `requirements` LISTING_OFFER_ONLY; `productType` the catalogue product's type in the marketplace, else the article's paired type.
 - Attributes: `condition_type` new_new, `merchant_suggested_asin`, `purchasable_offer` with the marketplace's currency and `our_price[0].schedule[0].value_with_tax`, `fulfillment_availability` channel DEFAULT with the article's quantity (never below 0).
-- Price: `pg_amazon_offer_price()`, the checkout's tax-inclusive price in hundredths times `mp_amazon_rate()`, rounded half away from zero; whole yen for JPY. The rate is `1 / pg_currency_rate()` of today (`pg_amazon_market_rate()`): the table holds base units per unit of the currency. Before #12695 it was used unturned: prices about 38 times too high from a TRY shop on amazon.de (eBay, Etsy: #12687).
+- Price: `pg_amazon_offer_price()`, the checkout's tax-inclusive price in hundredths times `mp_amazon_rate()`, rounded half away from zero once; whole yen for JPY, rounded from the exact product. The rate is `1 / pg_currency_rate()` of today (`pg_amazon_market_rate()`): the table holds base units per unit of the currency. Before #12695 it was used unturned: prices 38 times too high from a TRY shop on amazon.de.
 
 ## What is refused, and where does it show?
 - The whole article, before any call (the article's row): no marketplace, a seller id of the wrong shape, no rate, an item with no price, or no item with a barcode Amazon can be searched by (the first reason given).
 - One item (its mapping, by the verdict in `data['results']`): no barcode, a barcode that is no GTIN, a SKU over 40, several catalogue matches, a preview or submission whose `status` is not VALID/ACCEPTED or that carries an ERROR issue (`pg_amazon_submission_verdict()`, up to three messages). A WARNING never refuses. A refused preview sends nothing.
-- No answer, 429 or 5xx on any call gives the whole article back to the queue; every call reads or replaces.
+- No answer, no token (-1), 429 or 5xx on a listing call gives the whole article back to the queue (`pg_amazon_waits()`).
 - The base's mandatory check still asks the paired type's required attributes on the Listings view before an offer goes, though an offer does not send them.
 
 ## How are state and issues read back?
@@ -28,4 +28,4 @@ module: amazon
 - The create verdict carries no `content_id`, so the job's listing state pass reads the ASIN once Amazon has processed the submission.
 
 ## What is not verified?
-- Built in AZ3 from Amazon's documentation; fixtures `catalog-search.json`, `listing-*.json`; tests `tests/amazon_listings_test.php`. A 429 on a listing call retries the article. Whether a 400 of putListingsItem carries `issues`, and whether amazon.co.jp needs JAN rather than EAN, show on the owner's first try.
+- Built in AZ3 from Amazon's documentation; fixtures `catalog-search.json`, `listing-*.json`; tests `tests/amazon_listings_test.php`. Whether a 400 of putListingsItem carries `issues`, and whether amazon.co.jp needs JAN rather than EAN, show on the owner's first try.

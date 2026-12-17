@@ -20,7 +20,7 @@ module: amazon
 
 ## How is it paced?
 - `pg_amazon_request()` asks for the answer's headers. `pg_amazon_pace()`: `x-amzn-ratelimit-limit` (calls a second) spaces the next call by its inverse, a fifth of a second without the header; a limit slower than a call every two seconds stops the batch that long; a 429 stops it for `retry-after`, else 60 s.
-- Stopped, no answer or 5xx: that SKU and the rest are deferred (`data['deferred']`, `retry_after` as above, 30 s for a fault). Nothing pushed and nothing refused: the batch fails as retryable. Past `PG_AMAZON_PUSH_BUDGET` (20 s) the rest is deferred.
+- Stopped, no answer, no connection or token (-1, `pg_amazon_waits()`) or 5xx: that SKU and the rest are deferred (`data['deferred']`, `retry_after` as above, 30 s for a fault). Nothing pushed and nothing refused: the batch fails as retryable. Past `PG_AMAZON_PUSH_BUDGET` (20 s) the rest is deferred.
 
 ## What is not verified?
 - Built in AZ5 (`marketplace-amazon.md`) from Amazon's documentation; fixtures `listing-accepted.json`, `listing-preview-invalid.json`, `quota-exceeded.json`; tests `tests/amazon_stock_price_test.php`. Whether patchListingsItem takes productType PRODUCT on every marketplace, and whether replacing `purchasable_offer` keeps a minimum price set in Seller Central, show on the owner's first try.
