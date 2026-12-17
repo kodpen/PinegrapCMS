@@ -470,6 +470,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-246.md: May a site page write a Data table? (owner, 2026-12-17, agent channel messages 3105 and 3110)
 - decisions-made-product-246.md: Is a game's score table the aim? (owner, 2026-12-17, agent channel message 3117)
 - decisions-made-product-247.md: Does the connector form wait for Anthropic's answer on the URL pattern? (owner, 2026-12-17)
+- decisions-made-product-248.md: What did the form do with the pattern? (seen 2026-12-17)
+- decisions-made-product-248.md: What follows? (owner, 2026-12-17)
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
