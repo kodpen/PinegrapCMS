@@ -14,7 +14,7 @@ description: Task label names: taken case not counted by the general and the Tur
 - Read clean: `ws_label_name_clean()`, the limits, `ws_task_labels_pick()`, the tone checks.
 
 ## Does bringing a label back from the archive follow the rule?
-- Yes: `ws_label_archive()` reads the place's active names and asks `ws_label_name_in_use()` (409 `name_taken`). Before, it compared with SQL `LOWER()`, so an archived "İade" came back beside an active "iade" (a pair saved before the rule above).
+- Yes: `ws_label_archive()` reads the place's active names and asks `ws_label_name_in_use()` (409 `name_taken`). Before, it compared with SQL `LOWER()`, so an archived "İade" came back beside an active "iade" (a pair saved before the rule above); fixed in #16010.
 
 ## What does a label write the database refused answer?
 - `ws_label_save()` and `ws_label_archive()` read the query's `false` and answer `save_failed` (status 500, "The label could not be saved."); the API answers 500 `server_error`.
