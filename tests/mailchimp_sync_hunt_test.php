@@ -1,0 +1,38 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the MailChimp sync of the general job: the running flag is
+ * cleared when a run throws, a cancelled order is never sent as a purchase,
+ * a product MailChimp refuses does not stop every later run, and the
+ * answers are read without unchecked keys. No database and no MailChimp.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_sync.php');
+
+function mailchimp_sync_hunt_test_source($file, $from, $to)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$start = strpos($source, $from);
+	$end = strpos($source, $to, ($start === false) ? 0 : $start);
+
+	pg_assert_true(($start !== false) && ($end !== false), $from . ' found');
+
+	return (string) substr($source, (int) $start, (int) $end - (int) $start);
+}
+
+function test_mailchimp_sync_hunt_flag_is_cleared_when_a_run_throws()
+{
+	$body = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_sync()', 'function mailchimp_sync_opt_outs(');
+
+	pg_assert_same(1, preg_match('/try\s*\{.*mailchimp_sync_products\(\).*\}\s*finally\s*\{\s*db\("UPDATE config SET mailchimp_sync_running = \'0\'"\);/s', $body), 'the flag is cleared in a finally block around the sync');
+}

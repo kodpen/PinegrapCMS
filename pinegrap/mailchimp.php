@@ -79,17 +79,24 @@ function mailchimp_sync() {
         return error_response($message);
     }
 
-    $response = mailchimp_sync_products();
+    // The flag is cleared however the run ends: an error thrown half-way (the
+    // job catches it and goes on) left it set, and every later run refused to
+    // start until it was cleared by hand.
+    try {
 
-    if ($response['status'] != 'error') {
-        $response = mailchimp_sync_orders();
+        $response = mailchimp_sync_products();
+
+        if ($response['status'] != 'error') {
+            $response = mailchimp_sync_orders();
+        }
+
+        // Site opt-outs are sent whatever the products and orders did: an order
+        // MailChimp keeps refusing never holds back an unsubscribe.
+        mailchimp_sync_opt_outs();
+
+    } finally {
+        db("UPDATE config SET mailchimp_sync_running = '0'");
     }
-
-    // Site opt-outs are sent whatever the products and orders did: an order
-    // MailChimp keeps refusing never holds back an unsubscribe.
-    mailchimp_sync_opt_outs();
-
-    db("UPDATE config SET mailchimp_sync_running = '0'");
 
     if ($response['status'] == 'error') {
         return $response;
