@@ -66,6 +66,25 @@ function test_short_link_redirects_name_from_address_strips_the_base_path_after_
 	pg_assert_same('blog', pg_short_link_name_from_address(" \thttps://example.com/site/blog", '/site/'), 'a space and a tab before a full address');
 }
 
+// The router cuts a language prefix the site serves off the address before
+// it looks a name up (/en/old asks for "old"), so a name that starts with one
+// could never be reached: it is saved without it, as a destination is read.
+function test_short_link_redirects_name_from_address_drops_a_language_prefix_as_the_router_does()
+{
+	$prefixes = array('en' => 'en', 'pt-br' => 'pt-BR');
+
+	pg_assert_same('old/post', pg_short_link_name_from_address('/en/old/post/', '/', $prefixes), 'path from the root');
+	pg_assert_same('post', pg_short_link_name_from_address('https://old.example.com/pt-br/post', '/', $prefixes), 'full address');
+	pg_assert_same('old', pg_short_link_name_from_address('en/old', '/', $prefixes), 'a name typed below the site');
+	pg_assert_same('old', pg_short_link_name_from_address('/site/en/old', '/site/', $prefixes), 'under the base path');
+	pg_assert_same('*', pg_short_link_name_from_address('/en/*', '/', $prefixes), 'a pattern');
+	pg_assert_same('', pg_short_link_name_from_address('/en/', '/', $prefixes), 'the home page in another language has no name');
+	pg_assert_same('de/old', pg_short_link_name_from_address('/de/old', '/', $prefixes), 'a language the site does not serve');
+	pg_assert_same('EN/old', pg_short_link_name_from_address('/EN/old', '/', $prefixes), 'capitals: the router matches lower case only');
+	pg_assert_same('entry/old', pg_short_link_name_from_address('/entry/old', '/', $prefixes), 'a longer first segment');
+	pg_assert_same('en/old', pg_short_link_name_from_address('/en/old', '/', array()), 'no languages');
+}
+
 function test_short_link_redirects_name_rule()
 {
 	pg_assert_same('', pg_short_link_name_problem('ürün/eski-sayfa.html'), 'Turkish letters and a file name');
