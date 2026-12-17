@@ -101,6 +101,8 @@ function pg_page_record_publish($entity, $values)
 function pg_page_record_begin()
 {
     $slot = &_pg_page_record_slot();
+    $depth = &_pg_page_record_depth();
+    $depth++;
     $prev = $slot;
     $slot = null;
     return $prev;
@@ -109,7 +111,50 @@ function pg_page_record_begin()
 function pg_page_record_end($prev)
 {
     $slot = &_pg_page_record_slot();
+    $depth = &_pg_page_record_depth();
+    if ($depth > 0) $depth--;
     $slot = $prev;
+}
+
+// How many page passes are open (pg_page_record_begin() not yet ended).
+function &_pg_page_record_depth()
+{
+    static $depth = 0;
+    return $depth;
+}
+
+// Whether a page pass is drawing now: its record placeholders are marked
+// (pg_page_record_mark()) and only marked ones are filled.
+function pg_page_record_pass_open()
+{
+    return _pg_page_record_depth() > 0;
+}
+
+// The mark of this request's record placeholders: twelve random hex
+// characters, the same for the whole request. Text a visitor wrote (a
+// comment, a form answer) is drawn into the page before the placeholders
+// are filled; a {pg-rv:...} typed there carries no mark, so it stays the
+// visitor's own text and never prints a value of the record the page's
+// design did not show.
+function pg_page_record_nonce()
+{
+    static $nonce = null;
+    if ($nonce === null) $nonce = bin2hex(random_bytes(6));
+    return $nonce;
+}
+
+// $html with every record placeholder marked with $nonce
+// (pg_page_record_nonce() when null): {pg-rv:TOKEN} becomes
+// {pg-rv.NONCE:TOKEN}. Run on what the page's design drew (the stored body,
+// a shared component's tree) before any widget adds its output. Pure for a
+// given $nonce.
+function pg_page_record_mark($html, $nonce = null)
+{
+    $html = (string)$html;
+    if (strpos($html, '{pg-r') === false) return $html;
+    if ($nonce === null) $nonce = pg_page_record_nonce();
+    if (!preg_match('/^[0-9a-f]{12}$/', (string)$nonce)) return $html;
+    return preg_replace('/\{pg-r([vu]):(__record__[a-z0-9_]+)\}/', '{pg-r$1.' . $nonce . ':$2}', $html);
 }
 
 // The record tokens with the published record's values: every token is
@@ -176,11 +221,14 @@ function pg_page_record_bind_props($props, $rich = false)
 // $html with every record value placeholder filled from $values
 // (pg_page_record_values()), escaped once: a text as it is, an address only
 // when it is an http(s) or site address, else empty. A placeholder of a
-// token not in $values is emptied.
-function pg_page_record_fill($html, $values)
+// token not in $values is emptied. With $nonce only the placeholders marked
+// with it are filled (pg_page_record_mark()); an unmarked one is text a
+// visitor typed and stays as it is.
+function pg_page_record_fill($html, $values, $nonce = null)
 {
     if (strpos($html, '{pg-r') === false) return $html;
-    if (!preg_match_all('/\{pg-r([vu]):(__record__[a-z0-9_]+)\}/', $html, $m, PREG_SET_ORDER)) return $html;
+    $mark = ($nonce === null) ? '' : '\.' . preg_quote((string)$nonce, '/');
+    if (!preg_match_all('/\{pg-r([vu])' . $mark . ':(__record__[a-z0-9_]+)\}/', $html, $m, PREG_SET_ORDER)) return $html;
     $map = array();
     foreach ($m as $hit) {
         $value = isset($values[$hit[2]]) ? (string)$values[$hit[2]] : '';
@@ -203,6 +251,29 @@ function pg_page_fact_spec($cond)
         if (!in_array($token, $facts, true) && !pg_page_record_field_token($token) && (pg_audience_token_kind($token) === '')) return false;
     }
     return true;
+}
+
+// Whether a node outside a widget is drawn nowhere: its conditions cannot
+// be evaluated (pg_sw_cond_specs() false: a compared text left empty, an
+// operator or a join it does not know, a later row without the first) and
+// every row it names reads a fact of the visit, the page's record or the
+// audience. Such a node is meant for some visitors only, so it fails closed
+// as it does inside a widget, instead of showing to everyone. A node whose
+// rows name any other value draws as before.
+function pg_page_fact_unreadable($props)
+{
+    if (pg_sw_cond_specs($props) !== false) return false;
+    $facts = array_merge(pg_page_fact_tokens(), pg_page_record_tokens());
+    $named = false;
+    foreach (pg_sw_cond_names() as $name) {
+        $raw = isset($props['_bindings'][$name]) ? $props['_bindings'][$name] : null;
+        if ($raw === null || $raw === '' || $raw === false) continue;
+        if (!is_string($raw)) return false;
+        $token = strtolower(preg_replace('/[^a-z0-9_\-]/i', '', $raw));
+        if (!in_array($token, $facts, true) && !pg_page_record_field_token($token) && (pg_audience_token_kind($token) === '')) return false;
+        $named = true;
+    }
+    return $named;
 }
 
 // $html between the markers of $cond. The span's id is drawn from its
@@ -311,5 +382,5 @@ function pg_page_facts_apply($html, $email = false)
     if (strpos($html, '<!--pg-pf:') !== false) {
         $html = pg_page_facts_resolve($html, pg_page_fact_values($email) + pg_audience_values_for($html, $background));
     }
-    return pg_page_record_fill($html, pg_page_record_values());
+    return pg_page_record_fill($html, pg_page_record_values(), pg_page_record_pass_open() ? pg_page_record_nonce() : null);
 }

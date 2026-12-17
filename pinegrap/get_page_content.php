@@ -579,6 +579,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // The record the page opens, published by its widget (page_facts.php),
     // kept until the pass ends.
     $pg_pr_prev = pg_page_record_begin();
+    // What is drawn so far is the page's design (the body, the style, the
+    // shared components): its record placeholders are marked as the ones to
+    // fill; text a widget prints from here on is not the design's.
+    $content = pg_page_record_mark($content);
     if (strpos($content, '<!--pg-system-widget:') !== false) {
         // The drawn page's id wins over a dynamic property of that name: a
         // widget whose data is the page's own (its comment thread) reads it

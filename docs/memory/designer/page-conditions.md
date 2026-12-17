@@ -23,16 +23,15 @@ module: page_facts
 - An e-mail, the search index and the SEO score are drawn for no visit: signed out, empty cart (`pg_page_fact_values()`).
 
 ## What fails closed?
-- A span whose SPEC cannot be read, names another value, an unknown operator or misses a needed compared text is cut; an open marker without its close is dropped and its node shows.
+- A span whose SPEC cannot be read or names another value or operator is cut; an open marker without its close is dropped, its node shown.
+- Fact rows that cannot be evaluated (empty compared text): drawn nowhere (`pg_page_fact_unreadable()`, [[display-conditions-hunt]]).
 
 ## What does the editor offer?
-- Bind Data's "Show only when a value…" rows (`_sdConditionRows()`) on any element outside a widget, in a section "Show by the visit"; the list is `SD_PAGE_FACTS` (= `pg_page_fact_tokens()`, `tests/page_facts_test.php`) and, when the page holds a detail widget, the record's (`_sdPageRecordOptions()`: found, then "Record: <value>" of the kinds present). A hand-written row on another value is listed and the note says the element always shows. The canvas names the condition with the chip and keeps drawing the element.
+- Bind Data's "Show only when a value…" rows (`_sdConditionRows()`) on an element outside a widget, section "Show by the visit"; the list is `SD_PAGE_FACTS` (= `pg_page_fact_tokens()`, `tests/page_facts_test.php`) and, when the page holds a detail widget, the record's (`_sdPageRecordOptions()`: found, then "Record: <value>" of the kinds present). A hand-written row on another value is listed; the note says the element always shows. The canvas shows the chip and the element.
 
 ## What about the visitor's audience?
-- Country, device, returning, UTM, member, group and experiment variant are page facts too, with their own cache rule ([[audience-conditions]]).
+- Country, device, returning, UTM, member, group, experiment: page facts too, own cache rule ([[audience-conditions]]).
 
-## What is left?
-- Facts inside a widget's tree; a canvas state for the facts.
-
-## Tests?
+## What is left? Tests?
+- Facts inside a widget tree; a canvas state for facts.
 - `tests/page_facts_test.php`, `tests/page_record_common_region_test.php`.
