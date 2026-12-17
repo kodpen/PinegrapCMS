@@ -1184,12 +1184,14 @@ function pg_sw_part_catalog_cross_sell($cfg = array())
 }
 
 // The stylesheet a page needs for the parts in a widget's output $html
-// (pg_carousel_layout.css: the comment stars side by side), once a
+// (pg_carousel_layout.css: the comment stars side by side, the starter's
+// pressed Like), once a
 // request; '' when $html holds none. Live pages only: an e-mail draws the
 // stars as characters (pg_sw_parts_mail_stars()).
 function pg_sw_parts_css($html)
 {
-    return (strpos((string)$html, 'pg-comment-stars') !== false) ? _pg_widget_layout_css_once() : '';
+    $html = (string)$html;
+    return ((strpos($html, 'pg-comment-stars') !== false) || (strpos($html, 'pg-comment-like') !== false)) ? _pg_widget_layout_css_once() : '';
 }
 
 // The look of the parts in an e-mail, where the stylesheet may be dropped:

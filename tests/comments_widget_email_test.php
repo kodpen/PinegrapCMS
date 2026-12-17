@@ -634,6 +634,7 @@ function test_comments_widget_email_draw_data_file_and_stars()
 	pg_assert_contains("\u{2605}\u{2605}\u{2605}\u{2605}\u{2606}", $res['html'], 'the stars');
 	pg_assert_false(strpos($res['html'], '<svg'), 'no drawing');
 	pg_assert_false(strpos($res['html'], '/site/'), 'no relative link');
+	pg_assert_false(strpos($res['html'], 'data:image'), 'no picture: mail clients refuse a data: address');
 }
 
 // Strips and draws a tree as the e-mail branch does, inside an e-mail's render
@@ -727,20 +728,20 @@ function test_comments_widget_email_draw_without_the_comment()
 	$url = $data['rows'][0]['values']['__comment_url'];
 
 	foreach (array('is_signed_in', 'is_signed_out', 'comments_open', 'can_comment', 'is_staff', 'featured_view', 'no_comments') as $flag) {
-		$tree = pg_comments_default_tree();
+		$tree = pg_comments_classic_tree();
 		$tree['children'][0]['children'][1]['props']['_bindings'] = array('eo_visible_if' => $flag);
 		list($html) = comments_widget_email_test_drawn($tree, $data);
 		pg_assert_false(strpos($html, ' id="c-12"'), 'a list shown only when ' . $flag . ' has no comment in an e-mail');
 		pg_assert_false(pg_comments_email_drew($html, 12, $url), 'not drawn: ' . $flag);
 	}
 
-	$tree = pg_comments_default_tree();
+	$tree = pg_comments_classic_tree();
 	$tree['children'][0]['children'][1]['props']['_bindings'] = array('eo_visible_if' => 'has_comments');
 	list($html) = comments_widget_email_test_drawn($tree, $data);
 	pg_assert_true(pg_comments_email_drew($html, 12, $url), 'a list shown with comments is drawn');
 
 	// The comment's actions without the share link: no link to the comment.
-	$no_link = pg_comments_default_tree();
+	$no_link = pg_comments_classic_tree();
 	$card = &$no_link['children'][0]['children'][1]['children'][0]['children'][0]['children'][1]['children'][0]['children'];
 	$actions = count($card) - 1;
 	pg_assert_same('comment_share', $card[$actions]['children'][1]['props']['_bindings']['action'], 'the share link is where the starter has it');
@@ -751,7 +752,7 @@ function test_comments_widget_email_draw_without_the_comment()
 	pg_assert_false(pg_comments_email_drew($html, 12, $url), 'but without its link it does not count as drawn');
 
 	// A share control drawn as a button goes with the other buttons.
-	$button = pg_comments_default_tree();
+	$button = pg_comments_classic_tree();
 	$card = &$button['children'][0]['children'][1]['children'][0]['children'][0]['children'][1]['children'][0]['children'];
 	$card[count($card) - 1]['children'][1] = array('type' => 'semantic', 'props' => array('tag' => 'button', 'text' => 'Share', '_bindings' => array('action' => 'comment_share')), 'children' => array());
 	unset($card);
@@ -764,7 +765,7 @@ function test_comments_widget_email_draw_without_the_comment()
 // or with the card's Share link taken out first ($share false).
 function comments_widget_email_test_card($node, $share = true)
 {
-	$tree = pg_comments_default_tree();
+	$tree = pg_comments_classic_tree();
 	$body = &$tree['children'][0]['children'][1]['children'][0]['children'][0]['children'][1]['children'][0]['children'];
 
 	if (!$share) {
@@ -783,7 +784,7 @@ function comments_widget_email_test_card($node, $share = true)
 // The default tree with the comment list moved into a box with $props.
 function comments_widget_email_test_list_in($props)
 {
-	$tree = pg_comments_default_tree();
+	$tree = pg_comments_classic_tree();
 	$tree['children'][0]['children'][1] = array('type' => 'semantic', 'props' => $props, 'children' => array($tree['children'][0]['children'][1]));
 
 	return $tree;
@@ -810,11 +811,11 @@ function test_comments_widget_email_draws_comment_twin()
 		return $n('semantic', array('tag' => 'div', '_bindings' => $bindings), array(($child === null) ? $share : $child));
 	};
 	$markup = '<a href="^^__comment_url^^">it</a>';
-	$no_loop = pg_comments_default_tree();
+	$no_loop = pg_comments_classic_tree();
 	array_splice($no_loop['children'][0]['children'], 1, 1);
-	$empty_loop = pg_comments_default_tree();
+	$empty_loop = pg_comments_classic_tree();
 	$empty_loop['children'][0]['children'][1]['children'][0]['children'] = array();
-	$loop_flag = pg_comments_default_tree();
+	$loop_flag = pg_comments_classic_tree();
 	$loop_flag['children'][0]['children'][1]['children'][0]['props']['_bindings'] = array('eo_visible_if' => 'is_signed_in');
 
 	$cases = array(

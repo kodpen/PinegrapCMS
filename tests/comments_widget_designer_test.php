@@ -1083,7 +1083,7 @@ Object.keys(out).forEach(function (k) {
 });
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
+	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdAvatarSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
 	if ($res === null) {
 		return;
 	}
@@ -1147,7 +1147,7 @@ out.parent = list[0].values.__comment_parent_name;
 out.names = list.map(function (s) { return s.values.__comment_name; });
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
+	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdAvatarSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
 	if ($res === null) {
 		return;
 	}
@@ -1902,11 +1902,13 @@ out.back = back;
 out.again = _swTypeDefaults(JSON.parse(JSON.stringify(back)), 'comments_recent');
 out.thread = _swTypeDefaults({}, 'comments');
 out.kept = _swTypeDefaults({ recent_show: 'mine', recent_limit: '20', recent_page_ids: [4] }, 'comments_recent');
+out.stored = _swTypeDefaults({ regionType: 'comments', order: 'newest', layout: 'flat' }, 'comments');
+out.look = _sdCommentsNewLookOptions();
 out.names = [_swNameKind(out.recent), _swNameKind(out.thread), _swNameKind({}), _swNameKind({ regionType: 'blog_list' })];
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_swKindOf', '_swTypeDefaults', '_swNameKind'), $script);
+	$res = comments_widget_designer_test_node(array('_swKindOf', '_sdCommentsNewLookOptions', '_swTypeDefaults', '_swNameKind'), $script);
 	if ($res === null) {
 		return;
 	}
@@ -1922,6 +1924,16 @@ JS;
 	pg_assert_same('mine', $res['kept']['recent_show'], 'a chosen value survives');
 	pg_assert_same(array(4), $res['kept']['recent_page_ids'], 'the sources too');
 	pg_assert_same(array('comments_recent', 'comments', 'form_list_view', 'form_list_view'), $res['names'], 'the kind a name is made from');
+
+	// A new thread starts with the thread look's options, the PHP twin's.
+	pg_assert_same(pg_comments_widget_new_look_options(), $res['look'], 'the editor\'s new look options are the server\'s');
+	foreach (pg_comments_widget_new_look_options() as $key => $value) {
+		pg_assert_same($value, $res['thread'][$key], 'a new thread: ' . $key);
+	}
+	pg_assert_false(array_key_exists('own_edit', $res['thread']), 'writers\' edits stay off until chosen');
+	pg_assert_same('flat', $res['stored']['layout'], 'a stored widget keeps its options');
+	pg_assert_false(array_key_exists('look', $res['stored']), 'and gets no look');
+	pg_assert_false(array_key_exists('likes', $res['stored']), 'nor likes');
 }
 
 // "Make a copy for this page" and Change type through the copy keep the
@@ -1955,7 +1967,7 @@ _swForkForThisPage(6, {});
 process.stdout.write(JSON.stringify(made));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_swKindOf', '_swTypeDefaults', '_swNameKind', '_swForkForThisPage'), $script);
+	$res = comments_widget_designer_test_node(array('_swKindOf', '_sdCommentsNewLookOptions', '_swTypeDefaults', '_swNameKind', '_swForkForThisPage'), $script);
 	if ($res === null) {
 		return;
 	}
@@ -2717,4 +2729,32 @@ function test_comments_widget_designer_time_option()
 	$value = comments_widget_designer_test_js_function($js, '_displayValueForBinding');
 	pg_assert_contains("if (!_timeCfg || _timeCfg.time !== 'ago') return _sdDateSample(false);", $value, 'the card reads the date unless the widget says how long ago');
 	pg_assert_contains("b.text === '__comment_time'", $js, 'faded with the page\'s show-date setting');
+}
+
+// "Switch to the new layout": offered while the widget has another layout
+// and does not show questions; it puts the starter in the cache, writes the
+// thread look's options, and its undo step writes the old ones back.
+function test_comments_widget_designer_switch_to_new_layout()
+{
+	$js = comments_widget_designer_test_source('assets/js/style_designer.src.js');
+	$sect = comments_widget_designer_test_js_function($js, '_sdCommentsDisplaySect');
+	pg_assert_contains("(cfg.look !== 'thread' && shows !== 'questions')", $sect, 'offered on a widget with another layout, not for questions');
+	pg_assert_contains('id="sd-cmt-new-look"', $sect, 'the button');
+	pg_assert_contains("_sdT('Switch to the new layout')", $sect, 'named');
+
+	$switch = comments_widget_designer_test_js_function($js, '_sdCommentsSwitchLook');
+	pg_assert_contains('_sdReadOnlyNudge()', $switch, 'a page a colleague holds refuses it');
+	pg_assert_contains('window.pgConfirm(', $switch, 'asked first');
+	pg_assert_contains("_sdT('Undo brings it back.')", str_replace("The present layout of this widget is replaced on every page that shows it, and its replies, reply box, time and likes take the new layout\\'s options. ", '', $switch), 'the question names Undo');
+	pg_assert_contains("cached.tree = _buildStarterTree('comments');", $switch, 'the starter layout');
+	pg_assert_contains('_sharedDirty[sid] = true;', $switch, 'saved with the page');
+	pg_assert_contains('.cfgStep = { sid: sid, before: before, after: after };', $switch, 'the undo step carries the options');
+	pg_assert_true(strpos($switch, 'saveState();') < strpos($switch, '.cfgStep ='), 'on the step saveState() took');
+
+	$undo = comments_widget_designer_test_js_function($js, 'undo');
+	pg_assert_contains('_sdCommentsCfgStep(prev.cfgStep.sid, prev.cfgStep.before);', $undo, 'undo writes the options back');
+	$redo = comments_widget_designer_test_js_function($js, 'redo');
+	pg_assert_contains('_sdCommentsCfgStep(nxt.cfgStep.sid, nxt.cfgStep.after);', $redo, 'redo writes them again');
+	$step = comments_widget_designer_test_js_function($js, '_sdCommentsCfgStep');
+	pg_assert_contains('if (values[k] === undefined) delete cfg[k];', $step, 'a key the widget lacked is taken out again');
 }

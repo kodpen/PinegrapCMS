@@ -7032,6 +7032,11 @@ const StyleDesigner = (function () {
         _restoreShared(prev.shared);
         nodeIdCounter = _sdIdFloor();
         _restoreAssetFields(prev.assets);
+        // A step that also wrote a widget's options writes them back.
+        if (prev.cfgStep) {
+            redoStack[redoStack.length - 1].cfgStep = prev.cfgStep;
+            _sdCommentsCfgStep(prev.cfgStep.sid, prev.cfgStep.before);
+        }
         if (coVarOut) { _sdCoVar = null; redoStack = []; }
         _sdStepReselect(keep);
         updateUndoRedoState();
@@ -7052,6 +7057,10 @@ const StyleDesigner = (function () {
         _restoreShared(nxt.shared);
         nodeIdCounter = _sdIdFloor();
         _restoreAssetFields(nxt.assets);
+        if (nxt.cfgStep) {
+            undoStack[undoStack.length - 1].cfgStep = nxt.cfgStep;
+            _sdCommentsCfgStep(nxt.cfgStep.sid, nxt.cfgStep.after);
+        }
         _sdStepReselect(keep);
         updateUndoRedoState();
     }
@@ -16378,7 +16387,8 @@ const StyleDesigner = (function () {
     // line for line: what a comment e-mail leaves out of the widget's tree.
     // A semantic form, input, select, textarea or button, a button component
     // drawn as a button or an input, a node shown only while the form
-    // answers a comment and the control that stops answering.
+    // answers a comment, the control that stops answering and the writer's
+    // picture.
     function _sdCommentsEmailDrops(node) {
         if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
         var type = (typeof node.type === 'string') ? node.type : '';
@@ -16393,6 +16403,7 @@ const StyleDesigner = (function () {
             if (element === 'button' || element === 'input') return true;
         }
         if (b.eo_visible_if === 'is_replying') return true;
+        if (b.src === '__comment_avatar_url') return true;
         return b.action === 'comment_reply_cancel';
     }
 
@@ -16698,6 +16709,7 @@ const StyleDesigner = (function () {
                     __comment_like_count: likes ? '3' : '',
                     __comment_time: ago ? _sdT('{var:1} h', ['1']) : day,
                     __comment_name: _sdT('Michael Brooks'),
+                    __comment_avatar_url: function () { return _sdAvatarSample(_sdT('Michael Brooks'), true); },
                     __comment_date: _sdT('1 hour ago'),
                     __comment_parent_name: _sdT('Jane Cooper'),
                     __comment_quote: _sdT('Has anyone tried this with the new version?'),
@@ -16711,6 +16723,7 @@ const StyleDesigner = (function () {
                 values: {
                     __comment_time: ago ? _sdT('{var:1} min', ['5']) : day,
                     __comment_name: _sdT('Emily Turner'),
+                    __comment_avatar_url: function () { return _sdAvatarSample(_sdT('Emily Turner'), true); },
                     __comment_status: staff ? _sdT('Not Published') : _sdT('Your {var:1} is awaiting approval', label.toLowerCase()),
                     __comment_message_html: function () { return esc(_sdT('I will try this tonight.')); }
                 }
@@ -16723,6 +16736,7 @@ const StyleDesigner = (function () {
                     __comment_like_count: likes ? '12' : '',
                     __comment_time: ago ? _sdT('{var:1} d', ['3']) : day,
                     __comment_name: _sdT('Daniel Ross'),
+                    __comment_avatar_url: function () { return _sdAvatarSample(_sdT('Daniel Ross'), true); },
                     __comment_rating: '4',
                     __comment_file_name: 'photo.jpg',
                     __comment_file_size: '120 KB',
@@ -19810,9 +19824,11 @@ const StyleDesigner = (function () {
     // circle (the sample account's Alex Morgan), sized by the <img> — not the grey 300×200 "Image" card, which
     // looked nothing like the round avatar the page shows.
     var _SD_AVATAR_TOKENS = { '__user_avatar_url': 1, 'avatar_url': 1 };
-    function _sdAvatarSample() {
-        var name = String(_sdT('Alex Morgan')).trim().split(/\s+/);
-        var initials = ((name[0] || '').charAt(0) + (name.length > 1 ? name[name.length - 1].charAt(0) : '')).toLocaleUpperCase();
+    // `name` and `oneLetter`: a comment's picture, the first letter of the
+    // name shown (pg_comments_avatar_url()).
+    function _sdAvatarSample(name, oneLetter) {
+        name = String(name || _sdT('Alex Morgan')).trim().split(/\s+/);
+        var initials = ((name[0] || '').charAt(0) + (!oneLetter && name.length > 1 ? name[name.length - 1].charAt(0) : '')).toLocaleUpperCase();
         var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'>" +
                   "<circle cx='32' cy='32' r='32' fill='#4f6bed'/>" +
                   "<text x='32' y='32' dy='.35em' text-anchor='middle' font-family='system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif'" +
@@ -20324,6 +20340,7 @@ const StyleDesigner = (function () {
             return _rec ? '[' + _rec.label + ']' : '';
         }
         if (prop === 'src' && _SD_AVATAR_TOKENS[fieldName]) return _sdAvatarSample();
+        if (prop === 'src' && fieldName === '__comment_avatar_url') return _sdAvatarSample(_sdT('Jane Cooper'), true);
         if (prop === 'src' || prop === 'poster') return _sdImgPlaceholderForToken(fieldName);
         if (prop === 'href') return '#';
         // A field of a referenced record ('__ref', SW_REF_TOKEN).
@@ -43247,9 +43264,20 @@ const StyleDesigner = (function () {
         // under them (pg_product_question_widget_shows()); the replies and
         // featured choices do not apply there.
         var shows = word('shows', ['comments', 'questions'], 'comments');
+        // A widget designed before the thread look is offered its layout
+        // (_sdCommentsSwitchLook()); a product's questions keep theirs.
+        var newLook = (cfg.look !== 'thread' && shows !== 'questions')
+            ? '<div class="sd-prop-row">' +
+                  '<button type="button" class="btn btn-sm btn-outline theme-secondary w-100" id="sd-cmt-new-look" data-sw-id="' + sid + '">' +
+                      '<span class="bi bi-chat-square-heart me-1"></span>' + esc(_sdT('Switch to the new layout')) +
+                  '</button>' +
+                  hint(_sdT('Replies under their comment, likes, a line of actions and a short time, as on social sites.')) +
+              '</div>'
+            : '';
         return sect('bi-sliders', _sdT('Display'),
             '<div style="font-size:.7rem;color:#6c757d;line-height:1.4;margin-bottom:6px">' +
                 esc(_sdT('Shared: every page that shows this widget uses these options.')) + '</div>' +
+            newLook +
             row(_sdT('Shows'), choice('shows',
                 [['comments', _sdT('Comments and reviews')], ['questions', _sdT('Product questions')]], shows) +
                 hint(_sdT('Product questions: on a product page, visitors ask and staff answer; a second widget beside the reviews.'))) +
@@ -46782,8 +46810,13 @@ const StyleDesigner = (function () {
     // elsewhere at use time; that's not part of the design phase.
     // Pending config writes per shared widget id (see _patchSysCfg).
     var _patchSysCfgChain = {};
+    // The config writer of the widget panel (_patchSysCfg() inside
+    // _wireSystemWidgetProps()), for a step written outside the panel's
+    // handlers (_sdCommentsCfgStep()); set each time the panel is wired.
+    var _sdPatchSysCfgOut = null;
 
     function _wireSystemWidgetProps() {
+        _sdPatchSysCfgOut = _patchSysCfg;
         // ── This placement's own values (_swPlacementSection) ───────────────
         // Written on the selected shared_ref node: the page changes, the
         // widget's row does not.
@@ -48048,6 +48081,11 @@ const StyleDesigner = (function () {
         var cmtStateEl = document.getElementById('sd-cmt-canvas-state');
         if (cmtStateEl) {
             cmtStateEl.addEventListener('change', function () { _sdSetCommentsCanvasState(this.value, null); });
+        }
+        // A comments widget designed before takes the thread look.
+        var cmtLookEl = document.getElementById('sd-cmt-new-look');
+        if (cmtLookEl) {
+            cmtLookEl.addEventListener('click', function () { _sdCommentsSwitchLook(parseInt(this.dataset.swId, 10)); });
         }
         // A Comments widget placement goes back to the fixed comments block.
         var cmtBackEl = document.getElementById('sd-cmt-back-to-block');
@@ -50928,6 +50966,7 @@ const StyleDesigner = (function () {
         { label: _sdT('Comment links (href)'), tokens: [
             ['__comment_file_url',          _sdT('Attachment address')],
             ['__comment_edit_url',          _sdT('Edit the comment (staff only)')],
+            ['__comment_avatar_url',        _sdT('Picture: the member\'s photo, else the first letter of the name')],
             ['__comment_url',               _sdT('Link to the comment (opens the page that holds it)')],
             ['__comment_reply_url',         _sdT('Answer the comment (fills the form; empty when the visitor may not answer)')],
             ['__comment_parent_url',        _sdT('Link to the comment it answers')],
@@ -54589,6 +54628,11 @@ const StyleDesigner = (function () {
         p._attrs = [{ name: 'role', value: 'img' }, { name: 'aria-label', value: _sdT('Rated {var:1} out of 5').replace('{var:1}', '{{__comment_rating}}') }];
         return [_sdPartEl('span', 'pg-comment-stars', _sdT('Stars'), p, stars)];
     }
+
+    // The like count's drawing in the comments starter: the one
+    // _pg_comments_like_svg() draws.
+    /* @pg-site-output */
+    var _SD_COMMENT_LIKE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" class="bi bi-hand-thumbs-up-fill text-primary me-1" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.956 1.745C7.021.81 7.908.087 8.864.325l.261.066c.463.116.874.456 1.012.965.22.816.533 2.511.062 4.51a10 10 0 0 1 .443-.051c.713-.065 1.669-.072 2.516.21.518.173.994.681 1.2 1.273.184.532.16 1.162-.234 1.733q.086.18.138.363c.077.27.113.567.113.856s-.036.586-.113.856c-.039.135-.09.273-.16.404.169.387.107.819-.003 1.148a3.2 3.2 0 0 1-.488.901c.054.152.076.312.076.465 0 .305-.089.625-.253.912C13.1 15.522 12.437 16 11.5 16H8c-.605 0-1.07-.081-1.466-.218a4.8 4.8 0 0 1-.97-.484l-.048-.03c-.504-.307-.999-.609-2.068-.722C2.682 14.464 2 13.846 2 13V9c0-.85.685-1.432 1.357-1.615.849-.232 1.574-.787 2.132-1.41.56-.627.914-1.28 1.039-1.639.199-.575.356-1.539.428-2.59z"/></svg>';
 
     // The star at `place`, filled or empty (pg_sw_part_comment_star()): the
     // drawing _pg_comments_star_svg() draws, shown by the rating.
@@ -72551,6 +72595,13 @@ const StyleDesigner = (function () {
     // kind" and "switch this widget to that kind" — one list of defaults,
     // not two that drift. Only keys the config does not already have are
     // written, so a customised value survives a switch and back.
+    // The options of the comments starter's thread look, which a new widget
+    // starts with and "Switch to the new layout" writes: the PHP twin
+    // pg_comments_widget_new_look_options().
+    function _sdCommentsNewLookOptions() {
+        return { look: 'thread', layout: 'threaded', max_depth: 2, reply_box: 'under', replies_shown: 3, time: 'ago', likes: true };
+    }
+
     function _swTypeDefaults(cfg, newType) {
         cfg.regionType = newType;
         if (newType === 'comments_recent') {
@@ -72639,7 +72690,14 @@ const StyleDesigner = (function () {
             // The display options, with the defaults of the PHP twin
             // pg_comments_widget_options(): the order, the featured mode,
             // flat or threaded replies with their depth cap, and how many
-            // top-level comments a page holds (0 = all).
+            // top-level comments a page holds (0 = all). A new widget (none
+            // of them set yet) starts with the thread look's options, those
+            // of its starter layout (_sdCommentsNewLookOptions()).
+            if (cfg.order === undefined && cfg.featured === undefined && cfg.layout === undefined &&
+                cfg.max_depth === undefined && cfg.per_page === undefined) {
+                var _look = _sdCommentsNewLookOptions();
+                Object.keys(_look).forEach(function (k) { if (cfg[k] === undefined) cfg[k] = _look[k]; });
+            }
             if (cfg.order === undefined) cfg.order = 'oldest';
             if (cfg.featured === undefined) cfg.featured = 'first';
             if (cfg.layout === undefined) cfg.layout = 'flat';
@@ -73159,6 +73217,52 @@ const StyleDesigner = (function () {
             };
             decide(false);
         });
+    }
+
+    // "Switch to the new layout": the widget's layout becomes the starter's
+    // thread look and its options those of a new widget
+    // (_sdCommentsNewLookOptions()), on every page that places it, once the
+    // operator agrees. One undo step brings both back: the layout from the
+    // history, the options as the step's cfgStep (_sdCommentsCfgStep()).
+    function _sdCommentsSwitchLook(sid) {
+        var cached = sid ? _sharedCache[sid] : null;
+        if (!cached || !cached.tree) return;
+        if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        var msg = _sdT('The present layout of this widget is replaced on every page that shows it, and its replies, reply box, time and likes take the new layout\'s options. Undo brings it back.');
+        var go = function () {
+            var cfg = {};
+            try { cfg = JSON.parse(cached.system_region_config || '{}') || {}; } catch (e) { cfg = {}; }
+            var after = _sdCommentsNewLookOptions();
+            var before = {};
+            Object.keys(after).forEach(function (k) { before[k] = cfg[k]; });
+            saveState();
+            if (undoStack.length) undoStack[undoStack.length - 1].cfgStep = { sid: sid, before: before, after: after };
+            if (!_sharedSnapshots[sid]) _sharedSnapshots[sid] = _sdSharedTreeJSON(cached.tree);
+            cached.tree = _buildStarterTree('comments');
+            _sharedDirty[sid] = true;
+            _sdCommentsCfgStep(sid, after);
+            render();
+            renderProperties();
+            sdToast(_sdT('The widget has the new layout; save the page to keep it.'), 'success');
+        };
+        if (typeof window.pgConfirm !== 'function') {
+            if (window.confirm(msg)) go();
+            return;
+        }
+        window.pgConfirm({ title: _sdT('Switch to the new layout'), message: msg,
+                           confirmText: _sdT('Switch'), cancelText: _sdT('Cancel') })
+            .then(function (ok) { if (ok) go(); });
+    }
+
+    // Writes a comments widget's options as an undo or redo step left them:
+    // a key whose value is undefined is taken out.
+    function _sdCommentsCfgStep(sid, values) {
+        if (!_sdPatchSysCfgOut) return;
+        _sdPatchSysCfgOut(sid, function (cfg) {
+            Object.keys(values).forEach(function (k) {
+                if (values[k] === undefined) delete cfg[k]; else cfg[k] = values[k];
+            });
+        }, { silent: true, afterSave: function () { render(); renderProperties(); } });
     }
 
     // A placement of the Comments widget becomes the fixed comments block
@@ -81145,7 +81249,9 @@ const StyleDesigner = (function () {
             }
 
             case 'comments': {
-                // The page's comments and the form that adds one. Mirrors
+                // The page's comments and the form that adds one, in the
+                // thread look: a picture beside a rounded box, a line of
+                // actions under it, replies set in. Mirrors
                 // pg_comments_default_tree() in widgets_comments.php node for
                 // node; tests/comments_widget_test.php compares the bindings
                 // of the two in document order, so the layout stays one
@@ -81168,19 +81274,28 @@ const StyleDesigner = (function () {
                         ]),
                         createNode('semantic', { tag: 'div', customName: _sdT('Comment List') }, [
                             createNode('loop_area', {}, [
-                                createNode('semantic', { tag: 'div', cssClass: 'd-flex mb-3', customName: _sdT('Comment') }, [
-                                    createNode('semantic', { tag: 'div', cssClass: 'flex-shrink-0 border-start border-2 ms-2 me-3', customName: _sdT('Reply Indent'),
+                                createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 mb-3', customName: _sdT('Comment') }, [
+                                    createNode('semantic', { tag: 'div', cssClass: 'flex-shrink-0 ms-4', customName: _sdT('Reply Indent'),
                                         _bindings: { eo_visible_if: 'comment_is_reply' } }),
-                                    createNode('semantic', { tag: 'div', cssClass: 'card flex-grow-1', customName: _sdT('Comment Card') }, [
-                                        createNode('semantic', { tag: 'div', cssClass: 'card-body', customName: _sdT('Comment Body') }, [
-                                            createNode('semantic', { tag: 'div', cssClass: 'small text-danger mb-2', text: _sdT('Awaiting approval'),
+                                    createNode('semantic', { tag: 'div', cssClass: 'flex-shrink-0', customName: _sdT('Picture') }, [
+                                        createNode('content', { contentType: 'image', src: '', alt: '', loading: 'lazy', cssClass: 'rounded-circle object-fit-cover',
+                                            width: '40', height: '40', customName: _sdT('Picture'),
+                                            _bindings: { src: '__comment_avatar_url', eo_visible_if: 'comment_is_root' } }),
+                                        createNode('content', { contentType: 'image', src: '', alt: '', loading: 'lazy', cssClass: 'rounded-circle object-fit-cover',
+                                            width: '32', height: '32', customName: _sdT('Picture'),
+                                            _bindings: { src: '__comment_avatar_url', eo_visible_if: 'comment_is_reply' } })
+                                    ]),
+                                    createNode('semantic', { tag: 'div', cssClass: 'flex-grow-1 text-break', customName: _sdT('Comment Main') }, [
+                                        createNode('semantic', { tag: 'div', cssClass: 'd-inline-block mw-100 position-relative bg-body-tertiary rounded-4 px-3 py-2',
+                                            customName: _sdT('Comment Bubble') }, [
+                                            createNode('semantic', { tag: 'div', cssClass: 'small text-danger mb-1', text: _sdT('Awaiting approval'),
                                                 customName: _sdT('Comment Status'), _bindings: { text: '__comment_status', eo_visible_if: 'comment_is_pending' } }),
-                                            createNode('semantic', { tag: 'div', cssClass: 'text-warning mb-1', customName: _sdT('Stars'),
+                                            createNode('semantic', { tag: 'div', cssClass: 'text-warning small', customName: _sdT('Stars'),
                                                 _bindings: { eo_visible_if: 'comment_has_rating' } }, _sdPartCommentStars()),
-                                            createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap align-items-center gap-1', customName: _sdT('Name Line') }, [
+                                            createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap align-items-center gap-1 small', customName: _sdT('Name Line') }, [
                                                 createNode('semantic', { tag: 'span', cssClass: 'fw-semibold', text: _sdT('Jane Cooper'),
                                                     _bindings: { text: '__comment_name' } }),
-                                                createNode('semantic', { tag: 'span', cssClass: 'small text-body-secondary', text: 'jane',
+                                                createNode('semantic', { tag: 'span', cssClass: 'text-body-secondary', text: 'jane',
                                                     _bindings: { text: '__comment_staff_name', eo_visible_if: 'is_staff' } }),
                                                 createNode('semantic', { tag: 'span', cssClass: 'badge rounded-pill text-bg-secondary', text: _sdT('Badge'),
                                                     _bindings: { text: '__comment_badge', eo_visible_if: 'comment_has_badge' } }),
@@ -81189,44 +81304,64 @@ const StyleDesigner = (function () {
                                                 createNode('semantic', { tag: 'span', cssClass: 'badge rounded-pill text-bg-primary', text: _sdT('Featured'),
                                                     _bindings: { eo_visible_if: 'comment_is_featured' } })
                                             ]),
-                                            createNode('semantic', { tag: 'div', cssClass: 'small text-body-secondary pg-hide-if-empty', text: _sdT('2 days ago'),
-                                                _bindings: { text: '__comment_date' } }),
-                                            createNode('semantic', { tag: 'div', cssClass: 'border-start border-3 ps-3 my-2 small text-body-secondary', customName: _sdT('Quote'),
+                                            createNode('semantic', { tag: 'div', cssClass: 'border-start border-3 ps-2 my-1 small text-body-secondary', customName: _sdT('Quote'),
                                                 _bindings: { eo_visible_if: 'comment_has_quote' } }, [
                                                 createNode('content', { contentType: 'link', text: _sdT('Jane Cooper'), href: '#', cssClass: 'fw-semibold link-secondary',
                                                     _bindings: { href: '__comment_parent_url', text: '__comment_parent_name' } }),
                                                 createNode('semantic', { tag: 'div', cssClass: 'pg-hide-if-empty', text: _sdT('Quoted text'),
                                                     _bindings: { text: '__comment_quote' } })
                                             ]),
-                                            createNode('semantic', { tag: 'div', cssClass: 'mt-2', customName: _sdT('Message'), text: _sdT('Comment text'),
+                                            createNode('semantic', { tag: 'div', customName: _sdT('Message'), text: _sdT('Comment text'),
                                                 _bindings: { text: '__comment_message_html' } }),
-                                            createNode('semantic', { tag: 'div', cssClass: 'mt-3', customName: _sdT('Photo'),
+                                            createNode('semantic', { tag: 'div', cssClass: 'mt-2', customName: _sdT('Photo'),
                                                 _bindings: { eo_visible_if: 'comment_has_image' } }, [
                                                 createNode('content', { contentType: 'image', src: '', alt: _sdT('Photo'), loading: 'lazy', cssClass: 'img-thumbnail',
                                                     maxWidth: '160px', maxHeight: '160px', _bindings: { src: '__comment_file_url' } })
                                             ]),
-                                            createNode('semantic', { tag: 'div', cssClass: 'small mt-3 d-flex align-items-center gap-2', customName: _sdT('Attachment'),
+                                            createNode('semantic', { tag: 'div', cssClass: 'small mt-2 d-flex align-items-center gap-2', customName: _sdT('Attachment'),
                                                 _bindings: { eo_visible_if: 'comment_has_file' } }, [
                                                 createNode('content', { contentType: 'link', text: 'file.pdf', href: '#', cssClass: '', target: '_blank', rel: 'noopener',
                                                     _bindings: { href: '__comment_file_url', text: '__comment_file_name' } }),
                                                 createNode('semantic', { tag: 'span', cssClass: 'text-body-secondary', text: '12 KB',
                                                     _bindings: { text: '__comment_file_size' } })
                                             ]),
-                                            createNode('semantic', { tag: 'div', cssClass: 'border-start border-3 ps-3 mt-3', customName: _sdT('Store Reply'),
-                                                _bindings: { eo_visible_if: 'comment_has_seller_reply' } }, [
-                                                createNode('semantic', { tag: 'div', cssClass: 'small fw-semibold', text: _sdT('Reply from the store') }),
-                                                createNode('semantic', { tag: 'div', cssClass: 'small text-body-secondary pg-hide-if-empty',
-                                                    _bindings: { text: '__comment_seller_reply_date' } }),
-                                                createNode('semantic', { tag: 'div', cssClass: 'mt-1', text: _sdT('Reply text'),
-                                                    _bindings: { text: '__comment_seller_reply_html' } })
-                                            ]),
-                                            createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap gap-3 mt-3 small', customName: _sdT('Comment Actions') }, [
-                                                createNode('content', { contentType: 'link', text: _sdT('Reply'), href: '#', cssClass: 'btn btn-link btn-sm p-0',
-                                                    _bindings: { action: 'comment_reply' } }),
-                                                createNode('content', { contentType: 'link', text: _sdT('Share'), href: '#', cssClass: 'btn btn-link btn-sm p-0 link-secondary',
-                                                    _bindings: { action: 'comment_share' } })
+                                            createNode('semantic', { tag: 'span', cssClass: 'position-absolute top-100 end-0 translate-middle-y me-2 badge rounded-pill bg-body text-body-secondary border shadow-sm fw-normal',
+                                                customName: _sdT('Like Count'), _bindings: { eo_visible_if: 'comment_has_likes' } }, [
+                                                createNode('content', { contentType: 'svg', html: _SD_COMMENT_LIKE_SVG, customName: _sdT('Like Icon') }),
+                                                createNode('semantic', { tag: 'span', text: '12', _bindings: { text: '__comment_like_count' } })
                                             ])
-                                        ])
+                                        ]),
+                                        createNode('semantic', { tag: 'div', cssClass: 'border-start border-3 ps-3 mt-2 small', customName: _sdT('Store Reply'),
+                                            _bindings: { eo_visible_if: 'comment_has_seller_reply' } }, [
+                                            createNode('semantic', { tag: 'div', cssClass: 'fw-semibold', text: _sdT('Reply from the store') }),
+                                            createNode('semantic', { tag: 'div', cssClass: 'text-body-secondary pg-hide-if-empty',
+                                                _bindings: { text: '__comment_seller_reply_date' } }),
+                                            createNode('semantic', { tag: 'div', cssClass: 'mt-1', text: _sdT('Reply text'),
+                                                _bindings: { text: '__comment_seller_reply_html' } })
+                                        ]),
+                                        createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap align-items-center column-gap-3 row-gap-1 small mt-1 ps-3', customName: _sdT('Comment Actions') }, [
+                                            createNode('content', { contentType: 'link', text: _sdT('Like'), href: '#', cssClass: 'btn btn-link btn-sm p-0 fw-semibold link-secondary text-decoration-none pg-comment-like',
+                                                _bindings: { action: 'comment_like' } }),
+                                            createNode('content', { contentType: 'link', text: _sdT('Reply'), href: '#', cssClass: 'btn btn-link btn-sm p-0 fw-semibold link-secondary text-decoration-none',
+                                                _bindings: { action: 'comment_reply' } }),
+                                            createNode('content', { contentType: 'link', text: _sdT('Share'), href: '#', cssClass: 'btn btn-link btn-sm p-0 fw-semibold link-secondary text-decoration-none',
+                                                _bindings: { action: 'comment_share' } }),
+                                            createNode('semantic', { tag: 'span', cssClass: 'text-body-secondary', text: _sdT('{var:1} h', ['2']), customName: _sdT('Time'),
+                                                _bindings: { text: '__comment_time' } }),
+                                            createNode('semantic', { tag: 'span', cssClass: 'text-body-secondary', text: _sdT('Edited'),
+                                                _bindings: { eo_visible_if: 'comment_is_edited' } }),
+                                            createNode('content', { contentType: 'link', text: _sdT('Edit'), href: '#', cssClass: 'btn btn-link btn-sm p-0 fw-semibold link-secondary text-decoration-none',
+                                                _bindings: { action: 'comment_edit_own' } }),
+                                            createNode('content', { contentType: 'link', text: _sdT('Delete'), href: '#', cssClass: 'btn btn-link btn-sm p-0 fw-semibold link-secondary text-decoration-none',
+                                                _bindings: { action: 'comment_delete_own' } })
+                                        ]),
+                                        createNode('semantic', { tag: 'a', cssClass: 'd-inline-block small fw-semibold link-secondary text-decoration-none mt-1 ps-3', href: '#',
+                                            text: _sdT('View {var:1} more replies'), _sentence: true, customName: _sdT('View Replies'),
+                                            _bindings: { action: 'comment_open_replies' } }, [
+                                            createNode('semantic', { tag: 'span', text: '3', _bindings: { text: '__comment_closed_replies' } })
+                                        ]),
+                                        createNode('semantic', { tag: 'div', cssClass: 'mt-2', customName: _sdT('Reply Box Place'),
+                                            _bindings: { section: 'comment_reply_place' } })
                                     ])
                                 ])
                             ]),

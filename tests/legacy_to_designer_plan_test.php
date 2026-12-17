@@ -92,8 +92,8 @@ function test_ltdp_widget_config_and_label_of_plain_regions()
 	$t = pg_ltd_part_targets(pg_di_root(array(_ltdp_region('login', ''), _ltdp_region('cart', 'Ignored'), _ltdp_region('comments_block', ''))));
 	pg_assert_same(array('regionType' => 'login_region', 'show_register_link' => true), pg_ltd_widget_config($t['widgets'][0]));
 	pg_assert_same(array('regionType' => 'cart_link'), pg_ltd_widget_config($t['widgets'][1]), 'a cart region carries no setting');
-	pg_assert_same(array('regionType' => 'comments', 'order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0),
-		pg_ltd_widget_config($t['widgets'][2]));
+	pg_assert_same(array('regionType' => 'comments', 'order' => 'oldest', 'featured' => 'first', 'per_page' => 0) + pg_comments_widget_new_look_options(),
+		pg_ltd_widget_config($t['widgets'][2]), 'a comments block: the new widget\'s thread look');
 	$opts = pg_comments_widget_options(pg_ltd_widget_config($t['widgets'][2]));
 	foreach (pg_ltd_widget_config($t['widgets'][2]) as $k => $v) if ($k !== 'regionType') pg_assert_same($opts[$k], $v, 'the widget\'s own default ' . $k);
 	pg_assert_same('Ignored', pg_ltd_widget_target_label($t['widgets'][1]));

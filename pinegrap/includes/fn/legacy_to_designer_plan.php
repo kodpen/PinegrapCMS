@@ -336,7 +336,9 @@ function pg_ltd_widget_config($target)
     if ($kind === 'login_region') {
         $cfg['show_register_link'] = true;
     } elseif ($kind === 'comments') {
-        $cfg += array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0);
+        // The new widget's look: the starter layout's options
+        // (pg_comments_widget_new_look_options()).
+        $cfg += array('order' => 'oldest', 'featured' => 'first', 'per_page' => 0) + pg_comments_widget_new_look_options();
     }
     return $cfg;
 }

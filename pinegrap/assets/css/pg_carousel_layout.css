@@ -189,6 +189,10 @@ button.pg-civ-out-of-stock {
 /* Each star is its own node, so the markup has white space between them;
    a flex box keeps them touching, as the one-line drawing did. */
 .pg-comment-stars{display:inline-flex}
+/* The starter layout's Like, once the member liked the comment
+   (pg-comment-liked, set by the widget and the script): the colour of a
+   link, over the link-secondary it is drawn in. */
+.pg-comment-like.pg-comment-liked{color:var(--bs-primary)!important}
 
 /* ── Products bought together (the catalog detail view's cross-sell part) */
 /* Square pictures, cropped; the grey box without a picture keeps the same
