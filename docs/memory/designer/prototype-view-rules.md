@@ -24,6 +24,9 @@ description: What a later change to the designer's Prototype view must keep (K1 
 ## What did the plan prototype-next add (PX1 to PX6)?
 - Zoom to a frame (designer/prototype-zoom.md), a links panel row dragged onto a frame (prototype-row-drag.md), the amber count as a button (prototype-badge-list.md), Ctrl+F (prototype-search.md), the shortest click path (prototype-shortest-path.md), the viewer's missed click and Play's start (prototype-viewer-missed-click.md). Each kept K1 to K9; none needed a schema change or an endpoint.
 
+## What did the speed work change (#15660, #15665, #15688)?
+- Opening, moving and the pictures alive on large designs, measured by #15611 (designer/prototype-speed-results.md). Each kept K1 to K9 and needed no schema change; #15660 added the sub action `preview_widgets_batch` beside `preview_widgets`.
+
 ## What was left out?
 - Flows using the new core parts (Tidy up, the checks, routing): only on a later yes of the owner.
 - A stored screenshot of a page: a picture is the real page (`workflow/decisions-made-product-35.md`).
