@@ -112,6 +112,10 @@ if (!$_POST) {
         <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('There are no movements in this till yet.') . '</td></tr>';
     }
 
+    // The period lock holds the opening figure once it covers a movement of
+    // the till: the field is drawn read only with the lock's sentence.
+    $opening_lock_note = erp_till_opening_lock_note(erp_lock_date(), empty($movements) ? '' : (string) $movements[0]['doc_date']);
+
     $balance = (int) $till['balance'];
     $kind_labels = array('cash' => lang('Cash'), 'bank' => lang('Bank'), 'pos' => lang('Card terminal'), 'credit_card' => lang('Credit card'));
 
@@ -147,7 +151,7 @@ if (!$_POST) {
     <div class="row">
         <!-- The form column; what is read sits beside it, as on the other ERP edit screens. -->
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . erp_till_form_cards($liveform, !empty($movements)) . '
+            ' . erp_till_form_cards($liveform, !empty($movements), true, $opening_lock_note) . '
         </div>
 
         <!--
@@ -272,6 +276,15 @@ if (!$_POST) {
     }
     if (($refusal = erp_till_iban_refusal($liveform->get_field_value('iban'))) !== '') {
         $liveform->mark_error('iban', $refusal);
+    }
+
+    // Every balance of the till's book rests on the opening figure: while the
+    // period lock covers a movement of the till, another figure is refused.
+    // The same figure passes, so the rest of the form can still be saved.
+    $first_movement_date = (string) db_value("SELECT MIN(doc_date) FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
+    $stored_opening = (int) db_value("SELECT opening_balance FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
+    if (($refusal = erp_till_opening_lock_refusal(erp_lock_date(), $first_movement_date, $stored_opening, erp_kurus($liveform->get_field_value('opening_balance')))) !== '') {
+        $liveform->mark_error('opening_balance', $refusal);
     }
 
     $kinds = array('cash', 'bank', 'pos', 'credit_card');

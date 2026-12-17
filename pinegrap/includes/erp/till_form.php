@@ -23,10 +23,23 @@ if (!defined('PG_ERP_ENTRY')) {
  * @param bool     $with_status      false leaves the Status field out: the
  *                                   create screen draws it in its status
  *                                   column (erp_till_form_status_card()).
+ * @param string   $opening_lock_note  erp_till_opening_lock_note(): when set,
+ *                                   the period lock holds the opening figure,
+ *                                   so the field is read only with this
+ *                                   sentence under it.
  * @return string  HTML
  */
-function erp_till_form_cards($liveform, $currency_locked = false, $with_status = true)
+function erp_till_form_cards($liveform, $currency_locked = false, $with_status = true, $opening_lock_note = '')
 {
+    $opening_attributes = array(
+        'type' => 'text', 'id' => 'opening_balance', 'name' => 'opening_balance',
+        'class' => 'form-ghost text-end', 'maxlength' => '15',
+        'inputmode' => 'decimal', 'autocomplete' => 'off');
+    if ($opening_lock_note !== '') {
+        $opening_attributes['readonly'] = 'readonly';
+        $opening_attributes['aria-describedby'] = 'opening_balance_lock_note';
+    }
+
     $kind_options = array();
     $kind_options[lang('Cash')] = 'cash';
     $kind_options[lang('Bank')] = 'bank';
@@ -76,12 +89,10 @@ function erp_till_form_cards($liveform, $currency_locked = false, $with_status =
                     <label for="opening_balance" class="form-label">' . lang('Opening Balance') . '</label>
                     <label class="form-control form-adorn form-adorn-end">
                         <span class="form-adorn-text" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
-                        ' . $liveform->output_field(array(
-                            'type' => 'text', 'id' => 'opening_balance', 'name' => 'opening_balance',
-                            'class' => 'form-ghost text-end', 'maxlength' => '15',
-                            'inputmode' => 'decimal', 'autocomplete' => 'off')) . '
+                        ' . $liveform->output_field($opening_attributes) . '
                     </label>
-                    <div class="form-text">' . lang('What was in it before the first movement was recorded here.') . '</div>
+                    <div class="form-text">' . lang('What was in it before the first movement was recorded here.') . '</div>' . (($opening_lock_note !== '') ? '
+                    <div class="form-text" id="opening_balance_lock_note">' . h($opening_lock_note) . '</div>' : '') . '
                 </div>
             </div>
             ' . erp_currency_form_row($liveform, $currency_locked, lang('The currency the till or bank account holds. Every movement through it is in this currency.')) . '
@@ -201,4 +212,54 @@ function erp_till_opening_refusal($value)
     }
 
     return lang('Enter the opening balance as a number.');
+}
+
+/**
+ * Why a till's opening figure is held by the period lock, or ''.
+ *
+ * Every balance of the till's book rests on the opening figure, so once a
+ * movement of the till lies on or before the lock date the figure is part
+ * of what was filed and must not change. A till whose first movement is
+ * after the lock, or that has none, keeps a free opening figure.
+ *
+ * @param string $lock_date            Y-m-d, or '' / 0000-00-00 for no lock.
+ * @param string $first_movement_date  Y-m-d of the till's earliest movement, or ''.
+ * @return string
+ */
+function erp_till_opening_lock_note($lock_date, $first_movement_date)
+{
+    $lock_date = (string) $lock_date;
+    $first_movement_date = (string) $first_movement_date;
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $lock_date) || ($lock_date <= '0000-00-00')
+        || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $first_movement_date)
+        || ($first_movement_date > $lock_date)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'The books are locked up to {var:1} and this till has movements in the locked period, so its opening balance cannot change. Enter the difference as a receipt or a payment dated after the lock, or ask whoever keeps the books to move the lock.',
+        'vars' => array(prepare_form_data_for_output($lock_date, 'date', false)),
+    ));
+}
+
+/**
+ * Why a new opening figure is refused under the period lock, or ''.
+ *
+ * The same figure saved again passes, so the name, type, IBAN and status of
+ * a held till can still be saved. No correction movement is written.
+ *
+ * @param string $lock_date
+ * @param string $first_movement_date
+ * @param int    $stored_opening  Minor units, as stored.
+ * @param int    $sent_opening    Minor units, as posted (erp_kurus()).
+ * @return string
+ */
+function erp_till_opening_lock_refusal($lock_date, $first_movement_date, $stored_opening, $sent_opening)
+{
+    if ((int) $stored_opening === (int) $sent_opening) {
+        return '';
+    }
+
+    return erp_till_opening_lock_note($lock_date, $first_movement_date);
 }
