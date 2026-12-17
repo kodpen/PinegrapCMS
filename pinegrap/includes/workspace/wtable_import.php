@@ -631,6 +631,30 @@ function ws_wtable_import_utf8($value)
 }
 
 /**
+ * A file's bytes as UTF-8 text when they start with a UTF-16 byte order
+ * mark (FF FE little-endian, FE FF big-endian), the mark left out; null
+ * for any other bytes. Pure.
+ *
+ * @param string $bytes
+ * @return string|null
+ */
+function ws_wtable_import_utf16($bytes)
+{
+    $bytes = (string) $bytes;
+    $mark = substr($bytes, 0, 2);
+
+    if (($mark !== "\xFF\xFE") && ($mark !== "\xFE\xFF")) {
+        return null;
+    }
+
+    // NULs are dropped: no value holds one, and a UTF-32 file (FF FE 00 00)
+    // read as UTF-16 leaves one after every character.
+    $text = (string) @mb_convert_encoding(substr($bytes, 2), 'UTF-8', ($mark === "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE');
+
+    return str_replace("\0", '', $text);
+}
+
+/**
  * A CSV or spreadsheet file as a table of trimmed values, blank lines
  * dropped: a spreadsheet through the product import's reader, a CSV with
  * the separator its first line uses most, values not in UTF-8 read as the
@@ -640,7 +664,8 @@ function ws_wtable_import_utf8($value)
  * The one reader of a table file: the bulk product drafts read through it
  * too (ws_bulk_file_table()), capped at a product card's rows.
  *
- * A .tsv is read as a CSV: its first line's tabs name the separator.
+ * A .tsv is read as a CSV: its first line's tabs name the separator. A
+ * CSV in UTF-16 is read from a UTF-8 copy (ws_wtable_import_utf16()).
  *
  * @param string $path
  * @param string $file_name the name the person's machine gave it
@@ -672,9 +697,30 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
         }
     }
 
+    // A CSV saved as UTF-16 (Excel's "Unicode Text", many exporters) is
+    // read from a UTF-8 copy: fgetcsv() and the encoding check would take
+    // its bytes for Windows-1254 and fill every value with NULs.
+    $copy = $spreadsheet;
+
+    if (!$spreadsheet && (($head = @file_get_contents($csv, false, null, 0, 2)) !== false)
+        && (ws_wtable_import_utf16($head) !== null)) {
+        $text = ws_wtable_import_utf16((string) @file_get_contents($csv));
+        $csv = (string) @tempnam(sys_get_temp_dir(), 'pg_wtcsv_');
+
+        if (($text === null) || ($csv === '') || (@file_put_contents($csv, $text) !== strlen($text))) {
+            ($csv !== '') && @unlink($csv);
+
+            return $fail(lang('The file could not be read.'));
+        }
+
+        $copy = true;
+    }
+
     $handle = @fopen($csv, 'rb');
 
     if (!$handle) {
+        $copy && @unlink($csv);
+
         return $fail(lang('The file could not be read.'));
     }
 
@@ -719,7 +765,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     fclose($handle);
 
-    if ($spreadsheet) {
+    if ($copy) {
         @unlink($csv);
     }
 
