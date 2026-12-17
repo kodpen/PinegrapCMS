@@ -64,3 +64,21 @@ function test_workspace_palette_people_order()
 
 	pg_assert_contains('ws_palette_people_order(', pg_test_function_source('ws_palette_people'), 'the @ search sorts through it');
 }
+
+// A / search finds a command whatever case it is typed in, as the writing
+// box runs it: "/INVITE" and "/Invite" find /invite, "/IZIN" finds /izin
+// (a capital I lower-cases to a dotless ı in Turkish), "/ozet" finds /özet.
+function test_workspace_palette_commands_match_any_case()
+{
+	$titles = function ($query) {
+		return array_map(function ($row) { return $row['title']; }, ws_palette_commands($query, null));
+	};
+
+	pg_assert_contains('/invite', $titles('INVITE'), 'capitals');
+	pg_assert_contains('/invite', $titles('Invite'), 'a capital first letter, as a phone types it');
+	pg_assert_contains('/izin', $titles('IZIN'), 'a capital I is an i here');
+	pg_assert_contains('/izin', $titles('İzin'), 'a dotted capital İ');
+	pg_assert_contains('/görev', $titles('gör'), 'the name as typed');
+	pg_assert_same(array('/görev'), array_values(array_filter($titles('gö'), function ($title) { return strpos($title, '/g') === 0; })), 'one line a command, the name as typed');
+	pg_assert_same(array(), $titles('zzq'), 'nothing that no name starts with');
+}
