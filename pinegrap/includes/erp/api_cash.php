@@ -210,9 +210,9 @@ function erp_api_cash_transfers_create($params)
         api_fail_validation($refusal, (erp_receipt_rate_refusal_field($amount, $rate) === 'amount') ? 'amount' : 'exchange_rate');
     }
 
-    // A cash till pays only what it holds; erp_post_transfer() asks again
-    // under the till's row lock.
-    if (($refusal = erp_till_outflow_row_refusal($from, $amount)) !== '') {
+    // A cash till pays only what it held on the date and every day after;
+    // erp_post_transfer() asks again under the till's row lock.
+    if (($refusal = erp_till_outflow_refusal((int) $from['id'], $amount, $date)) !== '') {
         api_fail_validation($refusal, 'amount');
     }
 

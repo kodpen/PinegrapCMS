@@ -332,23 +332,119 @@ function erp_till_future_date_refusal($date, $today = null)
 }
 
 /**
- * erp_till_outflow_row_refusal() for a till by its id.
+ * A day of the till's book as the panel writes dates, for a refusal.
+ *
+ * @param string $date  Y-m-d
+ * @return string
+ */
+function erp_till_day_label($date)
+{
+    $date = (string) $date;
+
+    return function_exists('prepare_form_data_for_output') ? (string) prepare_form_data_for_output($date, 'date') : $date;
+}
+
+/**
+ * Why a cash till cannot pay an amount out on a date, or ''.
+ *
+ * The till's book is read by date, so a till that never goes below zero
+ * must hold the outflow at the end of its own day and of every later day:
+ * a payment dated before the receipt that covers it left the book negative
+ * between the two. A day is the unit; the book keeps no order inside one.
+ * When the till holds enough on the last day but not on one the outflow
+ * crosses, the first such day is named, so money in the drawer today does
+ * not read as the reason it was refused. Kinds other than cash pass, as in
+ * erp_till_outflow_row_refusal().
+ *
+ * @param string $kind    erp_cash_accounts.kind ('' for a missing till)
+ * @param int    $amount  minor units leaving the till
+ * @param string $date    Y-m-d, the outflow's date
+ * @param int    $before  minor units: the opening figure plus every movement
+ *                        dated before $date
+ * @param array  $days    Y-m-d => net minor units of the movements already
+ *                        dated on that day, for $date and every later day
+ * @return string
+ */
+function erp_till_dated_outflow_refusal($kind, $amount, $date, $before, $days)
+{
+    if ((string) $kind !== 'cash') {
+        return '';
+    }
+
+    $days = is_array($days) ? $days : array();
+
+    if (!array_key_exists((string) $date, $days)) {
+        $days[(string) $date] = 0;
+    }
+
+    ksort($days, SORT_STRING);
+
+    $held = (int) $before - (int) $amount;
+    $first_short = '';
+
+    foreach ($days as $day => $net) {
+        if (strcmp((string) $day, (string) $date) < 0) {
+            continue;
+        }
+
+        $held += (int) $net;
+
+        if (($held < 0) && ($first_short === '')) {
+            $first_short = (string) $day;
+        }
+    }
+
+    if ($first_short === '') {
+        return '';
+    }
+
+    // $held is now the last day's balance after the outflow.
+    if ($held < 0) {
+        return lang('Not enough balance in the till.');
+    }
+
+    return lang(array(
+        'string' => 'The till did not hold enough on {var:1}.',
+        'vars' => array(erp_till_day_label($first_short)),
+    ));
+}
+
+/**
+ * Why a till cannot pay an amount out on a date, by its id, or ''.
  *
  * The row is read locked: inside the caller's transaction the lock holds to
  * the commit, so two outflows at once cannot both pass on the same balance;
- * outside one (a rehearsal) it is a plain read. The balance is the cached
- * one, which erp_cash_refresh_balance() rewrites in the same transaction as
- * every movement, and the figure the Cash and Bank screen shows.
+ * outside one (a rehearsal) it is a plain read. The balance on each day is
+ * the opening figure plus the movements up to that day, judged by
+ * erp_till_dated_outflow_refusal().
  *
- * @param int $cash_account_id
- * @param int $amount  minor units leaving the till
+ * @param int    $cash_account_id
+ * @param int    $amount  minor units leaving the till
+ * @param string $date    Y-m-d, the outflow's date; today when empty
  * @return string
  */
-function erp_till_outflow_refusal($cash_account_id, $amount)
+function erp_till_outflow_refusal($cash_account_id, $amount, $date = '')
 {
-    $till = db_item("SELECT kind, balance FROM erp_cash_accounts WHERE id = '" . (int) $cash_account_id . "' LIMIT 1 FOR UPDATE");
+    $cash_account_id = (int) $cash_account_id;
+    $date = ((string) $date !== '') ? (string) $date : date('Y-m-d');
+    $till = db_item("SELECT kind, opening_balance FROM erp_cash_accounts WHERE id = '" . $cash_account_id . "' LIMIT 1 FOR UPDATE");
 
-    return erp_till_outflow_row_refusal($till, $amount);
+    if (!is_array($till) || ((string) $till['kind'] !== 'cash')) {
+        return '';
+    }
+
+    $day = escape($date);
+    $before = (int) $till['opening_balance'] + (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)
+        FROM erp_cash_transactions WHERE cash_account_id = '" . $cash_account_id . "' AND doc_date < '" . $day . "'");
+
+    $days = array();
+    foreach ((array) db_items("SELECT doc_date, SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END) AS net
+            FROM erp_cash_transactions WHERE cash_account_id = '" . $cash_account_id . "' AND doc_date >= '" . $day . "'
+            GROUP BY doc_date") as $row) {
+        $days[(string) $row['doc_date']] = (int) $row['net'];
+    }
+
+    return erp_till_dated_outflow_refusal('cash', $amount, $date, $before, $days);
 }
 
 /**
@@ -529,7 +625,7 @@ function erp_post_receipt_check($data)
     // cheque module's postings skip this: the given-cheques till is below
     // zero by design between the giving and the bank's payment.
     if (!$is_collection && empty($data['allow_below_zero'])) {
-        return erp_till_outflow_refusal($cash_account_id, $amount);
+        return erp_till_outflow_refusal($cash_account_id, $amount, (string) ($data['doc_date'] ?? ''));
     }
 
     return '';
@@ -621,7 +717,7 @@ function erp_post_receipt($data)
     // Asked again under the till's row lock: another payment may have taken
     // the money since erp_post_receipt_check() read the balance.
     if (!$is_collection && empty($data['allow_below_zero'])
-        && (($refusal = erp_till_outflow_refusal($cash_account_id, $amount)) !== '')) {
+        && (($refusal = erp_till_outflow_refusal($cash_account_id, $amount, (string) ($data['doc_date'] ?? ''))) !== '')) {
         erp_tx_rollback();
         return $fail($refusal);
     }
@@ -847,7 +943,7 @@ function erp_post_transfer($data)
     // A cash till pays only what it holds, read under its row lock; the
     // cheque module's own transfers skip this (erp_post_receipt_check()).
     if (empty($data['allow_below_zero'])
-        && (($refusal = erp_till_outflow_refusal($from_id, $amount)) !== '')) {
+        && (($refusal = erp_till_outflow_refusal($from_id, $amount, (string) ($data['doc_date'] ?? ''))) !== '')) {
         erp_tx_rollback();
         return $fail($refusal);
     }

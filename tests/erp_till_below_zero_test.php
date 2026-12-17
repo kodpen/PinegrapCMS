@@ -9,6 +9,8 @@
  * nothing until money comes in; bank, POS and credit card tills may run
  * below zero. The cheque module's own postings skip the check, because the
  * given-cheques till is below zero between the giving and the bank's payment.
+ * A back-dated outflow is held against what the till held on its own date
+ * and on every later day (erp_till_dated_outflow_refusal()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -65,16 +67,81 @@ function test_erp_till_below_zero_reads_the_till_locked()
 {
 	$body = erp_till_below_zero_test_body('includes/erp/cash.php', 'erp_till_outflow_refusal');
 
-	pg_assert_contains('SELECT kind, balance FROM erp_cash_accounts', $body, 'kind and balance are read');
+	pg_assert_contains('FROM erp_cash_accounts', $body, 'the till row is read');
 	pg_assert_contains('FOR UPDATE', $body, 'with the row locked');
-	pg_assert_contains('erp_till_outflow_row_refusal(', $body, 'and judged by the pure rule');
+	pg_assert_contains('erp_till_dated_outflow_refusal(', $body, 'and judged by the dated rule');
+	pg_assert_contains('doc_date >=', $body, 'the days from the movement\'s date on are read');
+}
+
+// The issue's steps: the till held 0 until a receipt of 1,000 on 15 December;
+// a payment of 800 dated 5 December is refused on its own date, although
+// the till holds 1,000 today.
+function test_erp_till_below_zero_back_dated_outflow_is_held_on_its_date()
+{
+	$refused = lang(array('string' => 'The till did not hold enough on {var:1}.', 'vars' => array(erp_till_day_label('2026-12-05'))));
+
+	pg_assert_same($refused, erp_till_dated_outflow_refusal('cash', 80000, '2026-12-05', 0, array('2026-12-15' => 100000)), 'the payment before the receipt is refused');
+	pg_assert_same('', erp_till_dated_outflow_refusal('cash', 80000, '2026-12-15', 0, array('2026-12-15' => 100000)), 'the same payment on the receipt\'s day passes');
+	pg_assert_same('', erp_till_dated_outflow_refusal('cash', 80000, '2026-12-16', 100000, array()), 'and after it');
+}
+
+// Covered on its own date, but a later payment already spent the money: the
+// first day the outflow would cross is named.
+function test_erp_till_below_zero_covered_on_its_date_but_not_later()
+{
+	$days = array('2026-12-03' => 100000, '2026-12-08' => -90000, '2026-12-12' => 50000);
+	$refused = lang(array('string' => 'The till did not hold enough on {var:1}.', 'vars' => array(erp_till_day_label('2026-12-08'))));
+
+	pg_assert_same($refused, erp_till_dated_outflow_refusal('cash', 20000, '2026-12-03', 0, $days), 'the later day is named');
+	pg_assert_same('', erp_till_dated_outflow_refusal('cash', 10000, '2026-12-03', 0, $days), 'an amount every day covers passes');
+	pg_assert_same('', erp_till_dated_outflow_refusal('cash', 20000, '2026-12-12', 10000, array('2026-12-12' => 50000)), 'dated after the low day it passes');
+}
+
+// Emptying the till to exactly zero on a day is allowed; a cent more is not.
+function test_erp_till_below_zero_dated_outflow_may_empty_the_till()
+{
+	$days = array('2026-12-05' => 30000, '2026-12-09' => -30000, '2026-12-10' => 40000);
+
+	pg_assert_same('', erp_till_dated_outflow_refusal('cash', 10000, '2026-12-05', 10000, $days), 'zero on 9 December is allowed');
+	pg_assert_contains(erp_till_day_label('2026-12-09'), erp_till_dated_outflow_refusal('cash', 10001, '2026-12-05', 10000, $days), 'one more is refused on 9 December');
+	pg_assert_same('', erp_till_dated_outflow_refusal('cash', 50000, '2026-12-20', 50000, array()), 'a day with no movements holds the balance before it');
+}
+
+// When the till does not hold enough today either, the plain sentence stays.
+function test_erp_till_below_zero_dated_outflow_short_today()
+{
+	$refused = lang('Not enough balance in the till.');
+
+	pg_assert_same($refused, erp_till_dated_outflow_refusal('cash', 80000, '2026-12-05', 0, array('2026-12-15' => 50000)), 'short on every day');
+	pg_assert_same($refused, erp_till_dated_outflow_refusal('cash', 100, '2026-12-17', -428800, array()), 'a till already below zero');
+	pg_assert_same($refused, erp_till_dated_outflow_refusal('cash', '71201', '2026-12-17', '71200', array('2026-12-17' => '0')), 'database strings are compared as numbers');
+}
+
+// Bank, POS and card tills may run below zero on any day.
+function test_erp_till_below_zero_dated_outflow_bank_tills_stay_free()
+{
+	foreach (array('bank', 'pos', 'credit_card') as $kind) {
+		pg_assert_same('', erp_till_dated_outflow_refusal($kind, 80000, '2026-12-05', 0, array('2026-12-15' => 100000)), $kind . ' may go below zero on a past day');
+	}
+
+	pg_assert_same('', erp_till_dated_outflow_refusal('', 80000, '2026-12-05', 0, array()), 'a missing till is refused by the till checks, not here');
+}
+
+// Every door passes the movement's date to the check.
+function test_erp_till_below_zero_doors_pass_the_movement_date()
+{
+	pg_assert_contains("erp_till_outflow_refusal(\$cash_account_id, \$amount, (string) (\$data['doc_date'] ?? ''))", erp_till_below_zero_test_body('includes/erp/cash.php', 'erp_post_receipt_check'), 'a payment');
+	pg_assert_contains("erp_till_outflow_refusal(\$cash_account_id, \$amount, (string) (\$data['doc_date'] ?? ''))", erp_till_below_zero_test_body('includes/erp/cash.php', 'erp_post_receipt'), 'a payment under the lock');
+	pg_assert_contains("erp_till_outflow_refusal(\$from_id, \$amount, (string) (\$data['doc_date'] ?? ''))", erp_till_below_zero_test_body('includes/erp/cash.php', 'erp_post_transfer'), 'a transfer');
+	pg_assert_contains('$paid_date)', erp_till_below_zero_test_body('includes/erp/expenses.php', 'erp_expense_payment_refusal'), 'an expense payment');
+	pg_assert_contains('erp_till_outflow_refusal((int) $from[\'id\'], $amount, $date)', erp_till_below_zero_test_body('includes/erp/api_cash.php', 'erp_api_cash_transfers_create'), 'an API transfer and its dry run');
 }
 
 function test_erp_till_below_zero_transfer_is_checked_inside_its_transaction()
 {
 	$body = erp_till_below_zero_test_body('includes/erp/cash.php', 'erp_post_transfer');
 	$begin = strpos($body, 'erp_tx_begin()');
-	$check = strpos($body, 'erp_till_outflow_refusal($from_id, $amount)');
+	$check = strpos($body, 'erp_till_outflow_refusal($from_id, $amount,');
 	$write = strpos($body, "erp_cash_post(\$shared + array('cash_account_id' => \$from_id");
 
 	pg_assert_true($check !== false, 'the from-till balance is checked');
@@ -85,13 +152,13 @@ function test_erp_till_below_zero_transfer_is_checked_inside_its_transaction()
 function test_erp_till_below_zero_payment_is_checked_before_and_inside_its_transaction()
 {
 	$check = erp_till_below_zero_test_body('includes/erp/cash.php', 'erp_post_receipt_check');
-	pg_assert_contains('erp_till_outflow_refusal($cash_account_id, $amount)', $check, 'a rehearsal meets the refusal');
+	pg_assert_contains('erp_till_outflow_refusal($cash_account_id, $amount,', $check, 'a rehearsal meets the refusal');
 	pg_assert_contains('!$is_collection', $check, 'only money going out is checked');
 	pg_assert_contains("empty(\$data['allow_below_zero'])", $check, 'the cheque module may skip it');
 
 	$post = erp_till_below_zero_test_body('includes/erp/cash.php', 'erp_post_receipt');
 	$begin = strpos($post, 'erp_tx_begin()');
-	$again = strpos($post, 'erp_till_outflow_refusal($cash_account_id, $amount)');
+	$again = strpos($post, 'erp_till_outflow_refusal($cash_account_id, $amount,');
 	$write = strpos($post, '$cash_id = erp_cash_post(');
 
 	pg_assert_true(($again !== false) && ($again > $begin) && ($again < $write), 'asked again under the lock before the movement');
@@ -100,7 +167,7 @@ function test_erp_till_below_zero_payment_is_checked_before_and_inside_its_trans
 function test_erp_till_below_zero_expense_payment_is_checked()
 {
 	$refusal = erp_till_below_zero_test_body('includes/erp/expenses.php', 'erp_expense_payment_refusal');
-	pg_assert_contains("erp_till_outflow_refusal((int) (\$payment['cash_account_id'] ?? 0), (int) (\$expense['total_amount'] ?? 0))", $refusal, 'the payment is held against the till balance');
+	pg_assert_contains("erp_till_outflow_refusal((int) (\$payment['cash_account_id'] ?? 0), (int) (\$expense['total_amount'] ?? 0), \$paid_date)", $refusal, 'the payment is held against the till balance');
 
 	// Paying on the spot names the amount the payment will take.
 	$save = erp_till_below_zero_test_body('includes/erp/expenses.php', 'erp_expense_save_check');
@@ -128,7 +195,7 @@ function test_erp_till_below_zero_cheque_postings_skip_the_check()
 function test_erp_till_below_zero_api_gives_the_same_refusal()
 {
 	$transfer = erp_till_below_zero_test_body('includes/erp/api_cash.php', 'erp_api_cash_transfers_create');
-	$check = strpos($transfer, 'erp_till_outflow_row_refusal($from, $amount)');
+	$check = strpos($transfer, 'erp_till_outflow_refusal((int) $from[\'id\'], $amount, $date)');
 	$stop = strpos($transfer, 'api_dry_run_stop(');
 
 	pg_assert_true(($check !== false) && ($check < $stop), 'a transfer is checked before the dry run stops');
