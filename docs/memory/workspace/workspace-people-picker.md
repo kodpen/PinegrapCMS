@@ -19,6 +19,7 @@ description: The Workspace people picker (peoplePicker() in workspace.js): rows 
 
 ## Which keys?
 - With a search: Tab reaches the search; Down and Up walk the rows (a 2 px accent ring inside the row, `aria-activedescendant`); Enter turns the walked row, Space too once the arrows are used (before that it types a space); Esc clears a typed search and does not close the drawer then.
+- A chip's cross pressed from the keyboard hands the focus to the cross now in its place, the one before it, or the search (`chipOut()`); the chips are drawn again on each turn, and the focus fell to the page body before.
 - Without: one row takes Tab, Down and Up move between rows, Space or Enter turns one.
 - A read-only task turns rows and chips off with its fields (`.ws-pp-row, .ws-pp-chip button`).
 
