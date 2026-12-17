@@ -278,6 +278,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_site_link.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/reviews.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_likes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_own.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_questions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/wishlist.php');

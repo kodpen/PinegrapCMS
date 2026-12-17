@@ -273,6 +273,9 @@ function pg_comments_page_override($row, $override)
  * - time: 'date' (default: ^^__comment_time^^ is the date) or 'ago' (how
  *   long ago, "5 min", "2 h", "3 d", the date from a week on;
  *   pg_comments_widget_short_time()), which the browser keeps fresh.
+ * - own_edit: false (default) or true: a signed-in member edits and deletes
+ *   the comments they wrote (comment_own.php); read by
+ *   pg_comment_own_switch().
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -315,6 +318,7 @@ function pg_comments_widget_options($cfg)
         'long_thread' => $word('long_thread', array('pages', 'more'), 'pages'),
         'likes' => pg_comment_likes_switch($cfg),
         'time' => $word('time', array('date', 'ago'), 'date'),
+        'own_edit' => pg_comment_own_switch($cfg),
     );
 }
 

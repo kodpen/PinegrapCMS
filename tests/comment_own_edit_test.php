@@ -100,8 +100,8 @@ function test_comment_own_the_switch_is_read_from_the_widget_row()
 
 function test_comment_own_a_page_is_on_only_when_every_thread_widget_has_the_switch()
 {
-	$on = array('type' => 'comments', 'own_edit' => true);
-	$off = array('type' => 'comments');
+	$on = array('regionType' => 'comments', 'own_edit' => true);
+	$off = array('regionType' => 'comments');
 
 	pg_assert_same(true, pg_comment_likes_page_decision(array($on), 0, 'standard', 'pg_comment_own_switch'), 'one widget, on');
 	pg_assert_same(false, pg_comment_likes_page_decision(array($on, $off), 0, 'standard', 'pg_comment_own_switch'), 'a second without it');

@@ -169,16 +169,16 @@ function comments_widget_test_column($entries, $key)
 function test_comments_widget_options_defaults_and_clamps()
 {
 	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0,
-		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date');
+		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false);
 	pg_assert_same($defaults, pg_comments_widget_options(array()), 'defaults');
 	pg_assert_same($defaults, pg_comments_widget_options('x'), 'not an array');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 1, 'featured' => true, 'layout' => array('threaded'))), 'enums that are not strings');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 'random', 'featured' => 'pinned', 'layout' => 'tree')), 'unknown words');
 
 	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true, 'time' => 'ago'));
+		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => '1'));
 	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true, 'time' => 'ago'), $kept, 'every option kept');
+		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => true), $kept, 'every option kept');
 	pg_assert_same($defaults, pg_comments_widget_options(array('time' => 'relative')), 'time: an unknown word');
 	pg_assert_same($defaults, pg_comments_widget_options(array('time' => true)), 'time: not a word');
 
