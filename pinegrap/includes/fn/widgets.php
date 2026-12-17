@@ -92,6 +92,7 @@ function pg_sw_type_labels()
         'google_reviews'      => lang('Google Reviews'),
         'accessibility_statement' => lang('Accessibility Statement'),
         'booking'             => lang('Booking'),
+        'data_view'           => lang('Data'),
     );
 }
 

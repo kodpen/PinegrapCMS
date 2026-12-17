@@ -1,0 +1,86 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Data system widget (includes/fn/widgets_data_view.php): who
+ * a view is read for and who sees its staff line, which page the cache may
+ * keep, where the view is placed in the layout, and the places the kind is
+ * registered in.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function test_data_view_widget_viewer()
+{
+	$visit = array('preview' => false, 'signed_in' => true, 'id' => 7, 'role' => 3);
+	pg_assert_same(array('user_id' => 7, 'staff' => false), pg_data_view_widget_viewer($visit, 0, true), 'a signed-in member reads as themselves, no staff line');
+	pg_assert_same(array('user_id' => 7, 'staff' => true), pg_data_view_widget_viewer(array('role' => 2) + $visit, 0, true), 'a Manager sees the staff line');
+	pg_assert_same(array('user_id' => 7, 'staff' => true), pg_data_view_widget_viewer(array('role' => 1) + $visit, 0, true), 'a Designer too');
+	pg_assert_same(array('user_id' => 7, 'staff' => false), pg_data_view_widget_viewer(array('role' => 2) + $visit, 0, false), 'not in a background render');
+	pg_assert_same(array('user_id' => 0, 'staff' => false), pg_data_view_widget_viewer(array('preview' => false, 'signed_in' => false, 'id' => 0, 'role' => null), 0, false), 'a signed-out visitor');
+	pg_assert_same(array('user_id' => 0, 'staff' => true), pg_data_view_widget_viewer(array('preview' => true, 'signed_in' => false, 'id' => 0), 9, false), 'a Preview as signed out reads as nobody, with the staff line');
+	pg_assert_same(array('user_id' => 9, 'staff' => true), pg_data_view_widget_viewer(array('preview' => true, 'signed_in' => true, 'id' => 0), 9, false), 'a Preview as signed in reads as its operator');
+	pg_assert_same(array('user_id' => 0, 'staff' => false), pg_data_view_widget_viewer(null, 5, true), 'no viewer');
+}
+
+function test_data_view_widget_personal()
+{
+	$table = function ($view) {
+		return array('id' => 3, 'site_view' => $view, 'site_add' => 0, 'site_update' => 0, 'site_delete' => 0, 'site_rules' => null);
+	};
+	pg_assert_false(pg_data_view_widget_personal($table(PG_DATA_SITE_EVERYONE), 7), 'a view open to everyone stays cacheable');
+	pg_assert_true(pg_data_view_widget_personal($table(PG_DATA_SITE_MEMBERS), 7), 'a members view read by a member is personal');
+	pg_assert_true(pg_data_view_widget_personal($table(PG_DATA_SITE_NAMED), 7), 'a named view read by a member is personal');
+	pg_assert_false(pg_data_view_widget_personal($table(PG_DATA_SITE_MEMBERS), 0), 'an anonymous visitor\'s page stays cacheable');
+	pg_assert_false(pg_data_view_widget_personal($table(PG_DATA_SITE_NOBODY), 7), 'a closed table');
+	pg_assert_false(pg_data_view_widget_personal(null, 7), 'no table');
+}
+
+function test_data_view_widget_place()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'h2', 'text' => 'Sales'), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'div', '_bindings' => array('section' => 'data_view')), 'children' => array(
+			array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'old'), 'children' => array()),
+		)),
+	));
+	pg_assert_true(pg_data_view_widget_mark($tree, '<!--m-->'), 'the bound part is found');
+	pg_assert_same('<!--m-->', $tree['children'][1]['children'][0]['props']['html'], 'its children become the marker');
+	pg_assert_same(1, count($tree['children'][1]['children']), 'and only the marker');
+	$plain = array('type' => 'root', 'children' => array(array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array())));
+	pg_assert_false(pg_data_view_widget_mark($plain, '<!--m-->'), 'no bound part');
+
+	pg_assert_same('<h2>S</h2><div><svg/></div>', pg_data_view_widget_place('<h2>S</h2><div><!--m--></div>', '<!--m-->', '<svg/>'), 'the view in its part');
+	pg_assert_same('<h2>S</h2><svg/>', pg_data_view_widget_place('<h2>S</h2>', '<!--m-->', '<svg/>'), 'after the layout without a part');
+	pg_assert_same('', pg_data_view_widget_place('<h2>S</h2><div><!--m--></div>', '<!--m-->', ''), 'a view that prints nothing prints no layout either');
+	pg_assert_same('', pg_data_view_widget_place('<h2>S</h2>', '<!--m-->', "\n"), 'nor does a blank one');
+}
+
+function test_data_view_widget_renders_starter_layout()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'pg-data-view-place', '_bindings' => array('section' => 'data_view')), 'children' => array()),
+	));
+	$html = _render_system_widget_data_view(json_encode($tree), 41, array('regionType' => 'data_view', 'show' => 'chart'));
+	pg_assert_same('', $html, 'no table chosen: a visitor gets nothing');
+}
+
+function test_data_view_widget_registered()
+{
+	pg_assert_true(isset(pg_sw_type_labels()['data_view']), 'panel label');
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	pg_assert_contains('_render_system_widget_data_view(', $designer, 'dispatched by _expand_system_widgets()');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("{ type: 'data_view'", $js, 'in SW_TYPES');
+	pg_assert_contains("case 'data_view': {", $js, 'has a starter tree');
+	pg_assert_contains("newType === 'data_view'", $js, 'has its defaults');
+	pg_assert_contains('google_reviews: 1, data_view: 1 };', $js, 'draws no Messages block');
+	pg_assert_contains('_sdAppendDataView(doc, inner, sid, cached, _sysCfg);', $js, 'the canvas draws the view or its sample');
+}

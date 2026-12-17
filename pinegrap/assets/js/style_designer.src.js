@@ -15428,6 +15428,7 @@ const StyleDesigner = (function () {
                     google_reviews:       _sdT('Google Reviews'),
                     accessibility_statement: _sdT('Accessibility Statement'),
                     booking:              _sdT('Booking'),
+                    data_view:            _sdT('Data'),
                     // Legacy aliases — normalized to form_list_view downstream
                     form_list:            _sdT('Form List View'),
                     submitted_forms_list: _sdT('Form List View'),
@@ -15520,6 +15521,8 @@ const StyleDesigner = (function () {
                 _sysWidgetRenderTreeRoot = _prevRoot;
                 // Real records after the card being designed (canvas only).
                 _sdAppendGhosts(doc, inner, sid, cached, _sysCfg);
+                // A Data view as the site draws it, or its sample.
+                _sdAppendDataView(doc, inner, sid, cached, _sysCfg);
                 if (_isSysWidget && _sdCfTrying[sid]) _sdCfTryRun(wrapper, inner, cached.tree, sid);
                 else if (_isSysWidget && _bandKind === 'custom_form' && _sdCfHasShownRule(cached.tree)) {
                     _sdPartCall('formtry', 'fade', [inner, cached.tree]).catch(function () {});
@@ -19802,6 +19805,88 @@ const StyleDesigner = (function () {
             band.appendChild(note);
             band.title = band.textContent;
         }
+    }
+
+    // ── The Data view on the canvas ──────────────────────────────────────
+    // The part bound as section 'data_view' holds what the server draws for
+    // the widget's description (api.php designer/preview_widgets, drawn with
+    // an empty layout so only the view comes back): the chart or the table
+    // of the chosen Data table as the editor may read it, or the muted line
+    // saying why it is not shown. Until a table is chosen, or while the
+    // answer is on its way, a sample chart stands there. Canvas-only DOM,
+    // inert, never in the tree JSON.
+    var _sdDataViewCache = {};    // sid -> { key, html, pending }
+    var _sdDataViewTimers = {};
+
+    function _sdDataViewFetch(sid, cfgJson, key) {
+        var entry = _sdDataViewCache[sid] || (_sdDataViewCache[sid] = { key: '', html: '' });
+        entry.pending = key;
+        clearTimeout(_sdDataViewTimers[sid]);
+        _sdDataViewTimers[sid] = setTimeout(function () {
+            var page = (typeof _pgActivePage === 'function') ? _pgActivePage() : null;
+            _pgApiPost('preview_widgets', {
+                page_id: (page && page.page_id) ? parseInt(page.page_id, 10) : 0,
+                widgets: [{ id: sid, tree_json: JSON.stringify({ type: 'root', props: {}, children: [] }), system_region_config: cfgJson }]
+            }).then(function (res) {
+                if (entry.pending !== key) return;
+                entry.key = key;
+                entry.html = (res && res.status === 'success' && res.html && typeof res.html[sid] === 'string') ? res.html[sid] : '';
+                entry.pending = null;
+                if (typeof renderCanvas === 'function') renderCanvas();
+            }).catch(function () {
+                if (entry.pending === key) { entry.key = key; entry.html = ''; entry.pending = null; }
+            });
+        }, 400);
+    }
+
+    /* @pg-site-output */
+    function _sdDataViewSample(doc) {
+        var bars = [[40, 120], [130, 70], [220, 150], [310, 100]];
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" class="d-block w-100 h-auto" aria-hidden="true">';
+        bars.forEach(function (b) {
+            svg += '<rect x="' + b[0] + '" y="' + (190 - b[1]) + '" width="60" height="' + b[1] + '" rx="3" fill="#0d6efd" fill-opacity=".35"/>';
+        });
+        svg += '<line x1="20" y1="190" x2="390" y2="190" stroke="#6c757d" stroke-width="1"/></svg>';
+        var fig = doc.createElement('figure');
+        fig.className = 'pg-data-view mb-0';
+        fig.innerHTML = svg + '<figcaption class="text-body-secondary small mt-2">' +
+            esc(_sdT('Sample chart: the chosen Data table is drawn here as the site shows it.')) + '</figcaption>';
+        return fig;
+    }
+
+    function _sdAppendDataView(doc, inner, sid, cached, cfg) {
+        if (!cfg || cfg.regionType !== 'data_view' || !cached || !cached.tree) return;
+        var place = null;
+        (function walk(n) {
+            if (place || !n) return;
+            if (n.props && n.props._bindings && n.props._bindings.section === 'data_view') { place = n; return; }
+            (n.children || []).forEach(walk);
+        })(cached.tree);
+        var el = place ? inner.querySelector('[data-sd-id="' + place._id + '"]') : null;
+        if (!el) el = inner;
+        var table = parseInt(cfg.table, 10) || 0;
+        var html = '';
+        if (table > 0 && sid > 0) {
+            var cfgJson = cached.system_region_config || JSON.stringify(cfg);
+            var key = cfgJson;
+            var entry = _sdDataViewCache[sid];
+            if (!entry || (entry.key !== key && entry.pending !== key)) _sdDataViewFetch(sid, cfgJson, key);
+            entry = _sdDataViewCache[sid];
+            html = (entry && entry.key === key) ? String(entry.html || '') : '';
+        }
+        var box = doc.createElement('div');
+        box.className = 'sd-ghost sd-data-view-ghost';
+        box.setAttribute('aria-hidden', 'true');
+        box.setAttribute('inert', '');
+        if (html.trim() !== '') {
+            var tpl = doc.createElement('template');
+            tpl.innerHTML = html;
+            tpl.content.querySelectorAll('script').forEach(function (s) { s.remove(); });
+            box.appendChild(tpl.content);
+        } else {
+            box.appendChild(_sdDataViewSample(doc));
+        }
+        el.appendChild(box);
     }
 
     // A listing with no record yet (a new site's blog) is drawn as published
@@ -72483,7 +72568,8 @@ const StyleDesigner = (function () {
         { type: 'tag_cloud_region',  label: _sdT('Tag Cloud'),         slug: _sdT('tag-cloud'),         icon: 'bi-tags' },
         { type: 'google_reviews',    label: _sdT('Google Reviews'),    slug: _sdT('google-reviews'),    icon: 'bi-google' },
         { type: 'accessibility_statement', label: _sdT('Accessibility Statement'), slug: _sdT('accessibility-statement'), icon: 'bi-universal-access' },
-        { type: 'booking',           label: _sdT('Booking'),           slug: _sdT('booking'),           icon: 'bi-calendar-check' }
+        { type: 'booking',           label: _sdT('Booking'),           slug: _sdT('booking'),           icon: 'bi-calendar-check' },
+        { type: 'data_view',         label: _sdT('Data'),              slug: _sdT('data'),              icon: 'bi-bar-chart-line' }
     ];
     // The account widgets (widgets_account.php), and those of them that show
     // one screen - their loop_area is not used.
@@ -72672,6 +72758,15 @@ const StyleDesigner = (function () {
         } else if (newType === 'tag_cloud_region') {
             // An open search results page of this design, so a new widget shows keywords at once.
             if (cfg.search_page_name === undefined) cfg.search_page_name = _sdTagCloudDefaultPage();
+        } else if (newType === 'data_view') {
+            // A Data view's description (pg_data_view_check()): a bar chart
+            // until its panel names a table and its columns.
+            if (cfg.show === undefined) cfg.show = 'chart';
+            if (cfg.kind === undefined) cfg.kind = 'bar';
+            if (cfg.group === undefined) cfg.group = 'none';
+            if (cfg.columns === undefined) cfg.columns = [];
+            if (cfg.where === undefined) cfg.where = [];
+            if (cfg.limit === undefined) cfg.limit = 0;
         } else if (newType === 'ad_region') {
             // The site's first ad region, so a new widget shows ads at once.
             if (cfg.ad_region_name === undefined) cfg.ad_region_name = ((regionData && regionData.ad_regions) || [])[0] || '';
@@ -80415,6 +80510,16 @@ const StyleDesigner = (function () {
                 ]);
             }
 
+            case 'data_view': {
+                // One part where the chart or the table is placed. Mirrors
+                // _render_system_widget_data_view(): the server draws the
+                // view into the part bound as section 'data_view'.
+                return createNode('root', {}, [
+                    createNode('semantic', { tag: 'div', cssClass: 'pg-data-view-place', customName: _sdT('Data view'),
+                        _bindings: { section: 'data_view' } })
+                ]);
+            }
+
             case 'google_reviews': {
                 // The business's Google rating, then up to five reviews as
                 // cards, then the link to the place and Google's attribution,
@@ -81560,7 +81665,7 @@ const StyleDesigner = (function () {
     // "PHP Messages" box in the middle of the header that the page never shows.
     // An e-mail shows no alerts either (_render_system_widget_account_email()).
     // A list of recent comments takes no form either (_render_system_widget_comments_recent()).
-    var _SW_NO_MESSAGES = { accessibility_statement: 1, cart_link: 1, login_region: 1, language_switcher: 1, account_invoices: 1, account_email: 1, comments_recent: 1, menu_region: 1, menu_sequence_region: 1, ad_region: 1, tag_cloud_region: 1, google_reviews: 1 };
+    var _SW_NO_MESSAGES = { accessibility_statement: 1, cart_link: 1, login_region: 1, language_switcher: 1, account_invoices: 1, account_email: 1, comments_recent: 1, menu_region: 1, menu_sequence_region: 1, ad_region: 1, tag_cloud_region: 1, google_reviews: 1, data_view: 1 };
 
     // Removes every Messages block from a tree; true when there was one.
     function _sdDropMessagesNodes(n) {

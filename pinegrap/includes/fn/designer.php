@@ -1327,6 +1327,13 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 return _render_system_widget_accessibility_statement($tree_json, $sid, $cfg, $mode);
             }
 
+            // 'data_view' — a Data table as a chart or a table, read under its
+            // site access (widgets_data_view.php). No layout is needed: the
+            // view follows it when no part is bound.
+            if ($region_type === 'data_view') {
+                return _render_system_widget_data_view($tree_json, $sid, $cfg, $mode);
+            }
+
             // 'billing_information' — the third step of the classic checkout,
             // posting to billing_information.php (widgets_billing_information.php).
             if ($region_type === 'billing_information') {
