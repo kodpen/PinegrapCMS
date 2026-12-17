@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/share_links.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/share_links_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/blocks.php');
@@ -118,6 +119,17 @@ function test_share_link_state_of_a_discussion_follows_its_channel()
 	pg_assert_same('open', ws_share_link_state(share_links_test_link(), 2000, $thread, share_links_test_channel(), share_links_test_message(), false, true));
 	pg_assert_same('closed', ws_share_link_state(share_links_test_link(), 2000, $thread, share_links_test_channel(array('archived_at' => 9)), share_links_test_message(), false, true));
 	pg_assert_same('closed', ws_share_link_state(share_links_test_link(), 2000, $thread, null, share_links_test_message(), false, true));
+}
+
+function test_share_link_state_closed_once_the_agent_switch_is_off()
+{
+	$link = share_links_test_link();
+	$message = share_links_test_message();
+	$thread = share_links_test_channel(array('kind' => 'thread', 'agent_channel' => 0));
+
+	pg_assert_same('closed', ws_share_link_state($link, 2000, share_links_test_channel(array('agent_channel' => 0)), null, $message, false, true), 'switched off');
+	pg_assert_same('closed', ws_share_link_state($link, 2000, $thread, share_links_test_channel(array('agent_channel' => 0)), $message, false, true), 'its discussion');
+	pg_assert_same('open', ws_share_link_state($link, 2000, share_links_test_channel(), null, $message, false, true), 'switched on again');
 }
 
 function test_share_link_item_is_the_file_the_message_carries()

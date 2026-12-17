@@ -143,8 +143,11 @@ function ws_share_link_token_shape($token)
 }
 
 /**
- * Is the item's channel closed to a link: gone or archived, or a discussion
- * whose channel is? Pure.
+ * Is the item's channel closed to a link: gone or archived, no longer an
+ * agent channel, or a discussion whose channel is any of these? A channel
+ * whose agent switch was turned off lists no links in its Sharing and draws
+ * no marks, so a link left open there could not be seen or taken back from
+ * the panel; it opens again when the switch is turned back on. Pure.
  *
  * @param array|null $channel ws_channels row
  * @param array|null $parent  the channel of a discussion, null otherwise
@@ -156,7 +159,11 @@ function ws_share_link_channel_closed($channel, $parent)
         return true;
     }
 
-    return ((string) $channel['kind'] === 'thread') && ((int) ($parent['archived_at'] ?? 1) > 0);
+    if ((string) $channel['kind'] !== 'thread') {
+        return !ws_agent_channel_is($channel);
+    }
+
+    return !is_array($parent) || ((int) $parent['archived_at'] > 0) || !ws_agent_channel_is($parent);
 }
 
 /**
