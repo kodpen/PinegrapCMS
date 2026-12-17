@@ -3259,6 +3259,20 @@ function ws_message_mark_check($viewer, $message, $kind)
 }
 
 /**
+ * Whether marking a message with $kind changes it: a message marked again
+ * with the mark it carries (or unmarked again) does not, so its marker and
+ * the time of its mark stay. Pure.
+ *
+ * @param array  $message ws_messages (kind)
+ * @param string $kind    decision | note | message
+ * @return bool
+ */
+function ws_message_mark_changes($message, $kind)
+{
+    return (string) ($message['kind'] ?? '') !== (string) $kind;
+}
+
+/**
  * The application that wrote a message, 0 when a person (or the system)
  * did: a poll or an approval an agent asked is settled in its name.
  *
@@ -3289,6 +3303,13 @@ function ws_message_mark($viewer, $message, $kind, $app_id = 0)
     $check = ws_message_mark_check($viewer, $message, $kind);
 
     if (!$check['ok']) {
+        return $check;
+    }
+
+    // The same mark again writes nothing: an agent marking a person's
+    // decision again would take the mark over (no longer an owner decision)
+    // and move it up the brief's decisions by its new time.
+    if (!ws_message_mark_changes($message, $kind)) {
         return $check;
     }
 

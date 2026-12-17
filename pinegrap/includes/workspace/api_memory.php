@@ -63,7 +63,7 @@ function ws_memory_api_routes()
             'returns'     => 'WorkspaceMessage',
             'summary'     => 'Mark a message as a decision or a note, or take the mark off',
             'description' => 'Marks a message of a person or of an application (an agent\'s agreement too) in a channel the owner of the application may post in, the way Mark as decision in the message menu does: kind decision or note; message takes the mark off. Its decision line goes into the brief of every agent asked in the channel, and GET /workspace/decisions lists it with marked_by and marked_by_kind (user or app). A decision that records a change to a record keeps its mark against the User role (403).',
-            'details'     => 'marked_by_kind:' . $who,
+            'details'     => 'marked_by_kind:' . $who . ' A message already carrying the mark asked for is answered as it stands: its marked_by, marked_by_kind and marked_at stay.',
             'params'      => array(
                 $id,
                 array('name' => 'kind', 'in' => 'body', 'type' => 'enum', 'values' => array('decision', 'note', 'message'), 'required' => true),
@@ -624,7 +624,7 @@ function ws_api_messages_mark($params)
         'message_id' => (int) $message['id'],
         'channel_id' => (int) $message['channel_id'],
         'kind'       => $kind,
-        'changes'    => ($kind !== (string) $message['kind']),
+        'changes'    => ws_message_mark_changes($message, $kind),
     ));
 
     $result = ws_message_mark($viewer, $message, $kind, $app_id);
