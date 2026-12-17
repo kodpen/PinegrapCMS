@@ -472,3 +472,16 @@ function test_assistant_panel_copy_a_file_line()
 	// never an empty text over what the clipboard held.
 	pg_assert_contains('var text = plainText(item) || ((item.file && item.file.name) ? item.file.name : "");', $talk, 'the file\'s name');
 }
+
+function test_assistant_panel_picker_keeps_the_draft()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// Picking the other assistant draws its talk afresh in the same holder:
+	// the words written and the file waiting go with the box, the reply
+	// (a line of the talk left) does not.
+	pg_assert_contains('drafts[opts.id || ""] = {text: field.value, staged: staged};', $talk, 'kept before the other talk is drawn');
+	pg_assert_contains('opts.onPick || function () {}', $talk, 'the holder\'s own pick still runs');
+	pg_assert_contains('cards.picker(data.assistants || [assistant], assistant, words, picture, picked)', $talk, 'the picker calls through it');
+	pg_assert_contains('var draft = drafts[opts.id || ""];', $talk, 'taken back by the new box');
+}
