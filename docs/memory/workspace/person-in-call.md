@@ -5,7 +5,7 @@ module: person_status
 ---
 
 ## What is it?
-- A colleague live in a Workspace call shows "In a call" wherever their own status shows. Owner (2026-12-16): one of the eleven call comforts (`workflow/decisions-made-workspace-75.md`), plan call-comforts step CLC3.
+- A colleague live in a Workspace call shows "In a call" wherever their own status shows. Owner (2026-12-16): one of the eleven call comforts (`workflow/decisions-made-workspace-75.md`, `calls-comforts.md`), built by #15828.
 - Read from the calls' members, never stored, no column; it never changes the status the person set (`person-status.md`). Only whether: never whom with, nor in which channel.
 
 ## Where is it read?

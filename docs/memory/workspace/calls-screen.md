@@ -10,7 +10,7 @@ description: Workspace calls of two people on the channel screen (CL2, #10522): 
 
 ## How does the other person hear it?
 - Where a mention sounds: the channel screen's 4 s look (`ws_sync`) carries `rings` from `ws_call_rings_for()` (calls.php), asked only while the stamp says a call is live (`calls-signalling.md`).
-- A call rings (`ws_call_rings()`, pure) in a channel of exactly two members, while its starter waits alone in it, for `WS_CALL_RING` (45 s). The card, on every panel screen since CRE2, is `calls-ring-card.md`; two short tones every 2 s while the person's sound switch is on (`workspace-channel-sound.md`).
+- A call rings (`ws_call_rings()`, pure) in a channel of exactly two members, while its starter waits alone in it, for `WS_CALL_RING` (45 s). The card, on every panel screen since #15882, is `calls-ring-card.md`; two short tones every 2 s while the person's sound switch is on (`workspace-channel-sound.md`).
 - Decline (`ws_call_decline`) ends the call (`ws_call_may_decline()`: only the person rung, while the caller is alone); the caller reads "{name} declined the call.", after 45 s with nobody "{name} did not answer." (`calls-caller-side.md`).
 - Nothing rings in a hidden tab; the person's devices get the call's notification (`calls-notification.md`).
 

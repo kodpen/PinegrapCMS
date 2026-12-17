@@ -8,6 +8,7 @@ description: A guest in a Workspace call (CL5): the guest page's bar with Join (
 - No Voice call or Video call button anywhere on the page: a guest never starts a call (the server refuses it too, `calls-server.md`). No ring: the bar shows at the page's next look (4 s, 15 s in a hidden tab).
 - No bar for a guest who only reads (shared to read only), while calls are off (`calls` is null in the page's config), or where the browser has no WebRTC.
 - Join asks the browser for the microphone (and the camera in a video call): no install, no account. The window is the Workspace's own (`calls-screen.md`, `calls-group.md`, `calls-share-stage.md`): tiles, mute, camera, share screen, devices, Hang up; its name is the room's title as plain text (no "Open the conversation").
+- The call comforts reach the guest page too: the muted and camera marks, joining with the voice when there is no camera, the screen kept awake, "Tap to hear" and the could-not-be-made dialog, never its relay line (`calls-marks.md`, `calls-failures.md`).
 - The guest is named in the call by the name the room knows (`ws_guests.name`, `ws_call_member_names()`); its own tile reads "You".
 - Under 576px the card-size window sits at the top under the head, the full width less 1rem, so the writing box stays free; the stage still covers the view under 992px.
 

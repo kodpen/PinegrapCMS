@@ -1,11 +1,11 @@
 ---
 name: calls-group
-description: A group's Workspace call (CL3): no ring in a group, the head's Join button (n/4, full), the mesh grid of four, the speaking mark, five minutes alone
+description: A group's Workspace call (CL3, #10757): no ring in a group but a notification and a silent card, the head's Join button (n/4, full), the mesh grid of four, the speaking mark, five minutes alone
 ---
 
 ## Where does a group's call start and how do others come in?
 - The call buttons are in every channel of two members or more the viewer is a member of (`callable()` in `assets/js/workspace_calls.js`); a channel of one has none.
-- A group (more than two members, `isGroup()`) rings nobody: `ws_call_rings()` stays for conversations of two, so a channel of fifty is never rung at once.
+- A group (more than two members, `isGroup()`) rings nobody: `ws_call_rings()` stays for conversations of two, so a channel of fifty is never rung at once. Its members get a notification and a silent card with Join instead (`calls-group-ring.md`).
 - While a call is on in the open channel, the channel's 4 s look (`ws_sync`'s `call` part) drives the head (`PGWsCalls.channelCall()`): the two start buttons give way to "Join the call (n/4)"; at four it reads "This call is full." and is disabled. Nothing is shown to one already in it.
 - The server's limit stays the rule: `WS_CALL_MAX_MEMBERS` (4) in `ws_call_join_check()`; a fifth whose Join raced the look reads the same "This call is full." as a toast. The screen config carries `calls.max`.
 

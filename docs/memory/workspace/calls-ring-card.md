@@ -1,6 +1,6 @@
 ---
 name: calls-ring-card
-description: A call's card on every panel and Workspace screen (CRE2, #15882): one script, the bell's look, 5 s while a call is live, the worker's word, Decline, Accept in a new tab
+description: A call's card on every panel and Workspace screen (#15882): one script, the bell's look, 5 s while a call is live, the worker's word, Decline, Accept in a new tab
 ---
 
 ## Where does the card show?
