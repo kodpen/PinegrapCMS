@@ -12182,6 +12182,10 @@
             // channel screen is this page's and another channel is open.
             opensHere: function (channelId) {
                 return (CFG.mode === 'channels') && !!app.root && !(app.channel && (app.channel.id === channelId));
+            },
+            // Is this channel the one open on the channel screen?
+            showing: function (channelId) {
+                return (CFG.mode === 'channels') && !!app.root && !!(app.channel && (app.channel.id === channelId));
             }
         };
     }

@@ -113,3 +113,81 @@ function test_workspace_call_notice_places_and_api()
 	pg_assert_same('string?', ws_api_inbox_schema()['call_state'] ?? null);
 	pg_assert_contains("'call_state'        => isset(\$described['call_state'])", pg_test_function_source('ws_api_inbox_present'));
 }
+
+// A group's call rings nobody: each member but the starter is told it
+// started, save those who set the channel's notifications to nothing.
+function test_workspace_call_notice_group_tells_each_member()
+{
+	$call = workspace_call_notice_test_call();
+
+	pg_assert_same(array(5, 7), ws_call_notice_group_to($call, array(2 => 'all', 5 => 'mentions', 7 => 'all')), 'every member but the starter');
+	pg_assert_same(array(5), ws_call_notice_group_to($call, array(2 => 'all', 5 => 'all', 7 => 'none')), 'not where the channel says nothing');
+	pg_assert_same(array(), ws_call_notice_group_to($call, array(2 => 'all', 5 => 'all')), 'a conversation of two is rung, not told');
+	pg_assert_same(array(), ws_call_notice_group_to(workspace_call_notice_test_call(array('state' => 'ended')), array(2 => 'all', 5 => 'all', 7 => 'all')), 'an ended call');
+	pg_assert_same(array(), ws_call_notice_group_to(null, array(2 => 'all', 5 => 'all', 7 => 'all')), 'no call');
+}
+
+// A group's line is started while the call is on and ended after: nobody
+// misses a group's call, joined or not.
+function test_workspace_call_notice_group_state_and_words()
+{
+	$call = workspace_call_notice_test_call();
+
+	pg_assert_same('started', ws_call_notice_state($call, 5, false, array(2), 3, 1010));
+	pg_assert_same('started', ws_call_notice_state($call, 5, false, array(2), 3, 1000 + WS_CALL_RING), 'past the 45 s, still on');
+	pg_assert_same('started', ws_call_notice_state($call, 5, true, array(2, 5), 4, 1010), 'joined');
+	pg_assert_same('ended', ws_call_notice_state(workspace_call_notice_test_call(array('state' => 'ended')), 5, false, array(), 3, 2000), 'over, never missed');
+	pg_assert_same('ended', ws_call_notice_state(null, 5, false, array(), 3, 2000), 'the call is gone');
+
+	pg_assert_same(array('title' => 'Ada started a voice call', 'body' => '#team'), ws_call_notice_words('started', 'voice', 'Ada', '#team'));
+	pg_assert_same(array('title' => 'Ada started a video call', 'body' => '#team'), ws_call_notice_words('started', 'video', 'Ada', '#team'));
+	pg_assert_same(array('title' => 'Ada started a voice call', 'body' => 'Ended'), ws_call_notice_words('ended', 'voice', 'Ada', '#team'));
+
+	pg_assert_same('bi-camera-video', ws_call_notice_icon('started', 'video'));
+	pg_assert_same('bi-telephone', ws_call_notice_icon('ended', 'video'));
+	pg_assert_same('bi-telephone-x', ws_call_notice_icon('missed', 'voice'));
+	pg_assert_same('bi-telephone', ws_call_notice_icon('ringing', 'voice'));
+}
+
+// A group's line waits the chat's minute while the person has the
+// Workspace open, as any line; one line a call, written at its start.
+function test_workspace_call_notice_group_wiring()
+{
+	$send = pg_test_function_source('ws_call_notice_send');
+
+	pg_assert_contains('ws_call_notice_group_to($call, $notify)', $send);
+	pg_assert_contains("'chat_wait'  => \$group,", $send, 'the chat\'s wait for a group only');
+	pg_assert_contains("!empty(\$data['chat_wait'])", pg_test_function_source('ws_notify'));
+	pg_assert_false(strpos(pg_test_function_source('ws_call_join'), 'ws_call_notice_send') !== false, 'joining writes no line');
+}
+
+// Opening a group's channel reads its call line; a conversation of two's
+// stays for Accept or Decline.
+function test_workspace_call_notice_group_read_by_opening()
+{
+	pg_assert_false(strpos(ws_channel_notices_condition(4, 5, 100, true), "'call'") !== false, 'a group reads its call line');
+	pg_assert_contains("kind <> 'call'", ws_channel_notices_condition(4, 5, 100, false));
+	pg_assert_contains('ws_call_channel_people($channel_id) > 2', pg_test_function_source('ws_channel_notices_read'));
+}
+
+// The group's silent card: new, not full, not to the starter or one in it.
+function test_workspace_call_group_card()
+{
+	$call = workspace_call_notice_test_call();
+
+	pg_assert_true(ws_call_group_card($call, 5, array(2), 1, 3, 1010));
+	pg_assert_true(ws_call_group_card($call, 5, array(2, 7), 3, 6, 1010), 'three of four in it');
+	pg_assert_false(ws_call_group_card($call, 5, array(2, 7, 8), 4, 6, 1010), 'full');
+	pg_assert_false(ws_call_group_card($call, 5, array(2, 5), 2, 3, 1010), 'already in it');
+	pg_assert_false(ws_call_group_card($call, 2, array(2), 1, 3, 1010), 'the starter');
+	pg_assert_false(ws_call_group_card($call, 5, array(2), 1, 2, 1010), 'a conversation of two rings instead');
+	pg_assert_false(ws_call_group_card($call, 5, array(2), 1, 3, 1000 + WS_CALL_RING), 'after 45 s');
+	pg_assert_false(ws_call_group_card(workspace_call_notice_test_call(array('state' => 'ended')), 5, array(), 0, 3, 1010), 'ended');
+	pg_assert_false(ws_call_rings($call, 5, array(2), 3, 1010), 'and a group is still rung by nobody');
+
+	$for = pg_test_function_source('ws_call_rings_for');
+
+	pg_assert_contains("((string) \$call['my_notify'] !== 'none') && ws_call_group_card(", $for, 'no card where the channel says nothing');
+	pg_assert_contains("'group'      => true,", $for);
+	pg_assert_contains("ws_call_notice_words('started'", $for, 'the card says what the line says');
+}

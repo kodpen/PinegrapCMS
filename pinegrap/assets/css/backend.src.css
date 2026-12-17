@@ -26260,7 +26260,12 @@ a.ws-tr-file-face:focus-visible {
   min-width: 0;
 }
 .pg-call-ring-words {
+  flex: 1 1 auto;
   min-width: 0;
+}
+/* A group call's card closes with a cross at its top right. */
+.pg-call-ring-close {
+  align-self: flex-start;
 }
 .pg-call-ring-words > * {
   overflow-wrap: anywhere;

@@ -65,14 +65,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | canvas_edited (an agent edited one's canvas: canvas_edit.php)
  *                         | question_asked (an application asks one with a checklist
  *                           or a poll: interact.php)
- *                         | call (a call rings one in a conversation of two: call_notice.php)
+ *                         | call (a call rings one in a conversation of two, or one
+ *                           started in a group of one's: call_notice.php)
  * @param array  $data     channel_id, message_id, task_id, note_id, event_id, actor_id; quiet: no device banner;
  *                         batch: the device is queued but not woken here - the caller
  *                         tells many people in a row and calls ws_push_batch_done();
  *                         separate: always a row of its own, never folded into an
  *                         unread row of the same kind and ids (a run of a flow that
  *                         ended, a flow shared, whose ids are all 0: flow_runs.php,
- *                         flow_shares.php)
+ *                         flow_shares.php);
+ *                         chat_wait: the device waits the chat's minute while one has the
+ *                         Workspace open, as for a mention (a group's call)
  * @return int the inbox row
  */
 function ws_notify($user_id, $kind, $data)
@@ -132,8 +135,9 @@ function ws_notify($user_id, $kind, $data)
             // seen for WS_PUSH_SEEN seconds has closed it or looked away, and
             // the queue is worked right here instead of waiting for the
             // scheduled job, which not every site runs every minute.
+            // A writer may ask for the same wait (chat_wait: a group's call).
             $looking = ws_seen_recently($user_id);
-            $delay = (in_array($kind, array('mention', 'guest_message', 'agent_answer'), true) && $looking) ? pg_push_chat_delay() : 0;
+            $delay = ((in_array($kind, array('mention', 'guest_message', 'agent_answer'), true) || !empty($data['chat_wait'])) && $looking) ? pg_push_chat_delay() : 0;
             // Inside the person's quiet hours the push waits for the range's
             // end; a line read meanwhile is dropped by the queue.
             $delay = max($delay, ws_quiet_hours_delay($user_id));

@@ -5,6 +5,8 @@
  * Workspace - the notification of a call: the inbox line (kind call) written
  * for the person a call rings, sent to their devices at once, its words
  * while it rings and after it was missed, read when they accept or decline;
+ * in a group, the line each member gets when a call starts there, sent as
+ * any line and read when they join or open the channel;
  * and every panel page's look at calls, which draws the call's card there
  * (ws_call_frame_look(), assets/js/pg_call_ring.js).
  *
@@ -51,10 +53,41 @@ function ws_call_notice_to($call, $member_ids, $now)
 }
 
 /**
+ * Who a group's call that has just started is to be told of: each member
+ * but its starter, save those who set the channel's notifications to
+ * nothing. Only in a channel of three people or more; a conversation of two
+ * is rung (ws_call_notice_to()). Pure.
+ *
+ * @param array $call   the ws_calls row
+ * @param array $notify user id => the member's notify level (all | mentions | none)
+ * @return int[]
+ */
+function ws_call_notice_group_to($call, $notify)
+{
+    $notify = (array) $notify;
+
+    if (!is_array($call) || ((string) $call['state'] !== 'live') || (count($notify) < 3)) {
+        return array();
+    }
+
+    $to = array();
+
+    foreach ($notify as $user_id => $level) {
+        if (((int) $user_id > 0) && ((int) $user_id !== (int) $call['started_by']) && ((string) $level !== 'none')) {
+            $to[] = (int) $user_id;
+        }
+    }
+
+    return $to;
+}
+
+/**
  * Tells the person a new call rings. A call is addressed to them, so the
  * conversation's notification level is not asked; ws_notify() holds the
- * push only for their quiet hours, never for the chat's wait. A guest
- * room's call rings nobody.
+ * push only for their quiet hours, never for the chat's wait. In a group
+ * nobody is rung: each member is told the call started
+ * (ws_call_notice_group_to()), with the chat's wait while they have the
+ * Workspace open, as any line. A guest room's call tells nobody.
  *
  * @param array $call    the ws_calls row
  * @param array $channel
@@ -67,19 +100,21 @@ function ws_call_notice_send($call, $channel, $line_id)
         return 0;
     }
 
-    $members = array();
+    $notify = array();
 
-    foreach ((array) db_items("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "'") as $row) {
-        $members[] = (int) $row['user_id'];
+    foreach ((array) db_items("SELECT user_id, notify FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "'") as $row) {
+        $notify[(int) $row['user_id']] = (string) $row['notify'];
     }
 
+    $group = (count($notify) > 2);
     $written = 0;
 
-    foreach (ws_call_notice_to($call, $members, time()) as $user_id) {
+    foreach ($group ? ws_call_notice_group_to($call, $notify) : ws_call_notice_to($call, array_keys($notify), time()) as $user_id) {
         $written += (ws_notify($user_id, 'call', array(
             'channel_id' => (int) $channel['id'],
             'message_id' => (int) $line_id,
             'actor_id'   => (int) $call['started_by'],
+            'chat_wait'  => $group,
         )) > 0) ? 1 : 0;
     }
 
@@ -137,7 +172,8 @@ function ws_call_notice_call($row)
 /**
  * The state of a call line for its person: ringing while the call rings
  * them (ws_call_rings()), answered once they were in the call, else missed.
- * Pure.
+ * A group's line is started while its call is live, else ended: nobody
+ * misses a group's call. Pure.
  *
  * @param array|null $call         the ws_calls row
  * @param int        $viewer_id
@@ -145,10 +181,14 @@ function ws_call_notice_call($row)
  * @param int[]      $live_users   user ids of the call's live members
  * @param int        $member_count people with a membership row in the channel
  * @param int        $now
- * @return string ringing | answered | missed
+ * @return string ringing | answered | missed | started | ended
  */
 function ws_call_notice_state($call, $viewer_id, $joined, $live_users, $member_count, $now)
 {
+    if ((int) $member_count > 2) {
+        return (is_array($call) && ((string) $call['state'] === 'live')) ? 'started' : 'ended';
+    }
+
     if ($joined) {
         return 'answered';
     }
@@ -161,16 +201,27 @@ function ws_call_notice_state($call, $viewer_id, $joined, $live_users, $member_c
 }
 
 /**
- * The words of a call line: the title and the line under it. Pure.
+ * The words of a call line: the title and the line under it. A group's
+ * line, and its card, say who started the call, with the channel's name
+ * under it while it is on and "Ended" after. Pure.
  *
  * @param string $state ws_call_notice_state()
  * @param string $kind  voice | video
  * @param string $name  the caller's name
+ * @param string $place the channel's name, for a group's live call
  * @return array title, body
  */
-function ws_call_notice_words($state, $kind, $name)
+function ws_call_notice_words($state, $kind, $name, $place = '')
 {
     $video = ((string) $kind === 'video');
+
+    if (($state === 'started') || ($state === 'ended')) {
+        return array(
+            'title' => $video ? lang(array('string' => '{var:1} started a video call', 'vars' => (string) $name))
+                : lang(array('string' => '{var:1} started a voice call', 'vars' => (string) $name)),
+            'body'  => ($state === 'ended') ? lang('Ended') : (string) $place,
+        );
+    }
 
     if ($state === 'ringing') {
         return array(
@@ -202,7 +253,8 @@ function ws_call_notice_now($row)
     $joined = (int) db_value("SELECT COUNT(*) FROM ws_call_members
         WHERE call_id = '" . (int) $call['id'] . "' AND guest_id = 0 AND user_id = '" . (int) $row['user_id'] . "'") > 0;
     $live_users = ((string) $call['state'] === 'live') ? ws_call_live_users(ws_call_members_live($call['id'])) : array();
-    $people = ((string) $call['state'] === 'live') ? ws_call_channel_people($call['channel_id']) : 0;
+    // Asked of an ended call too: a group's line reads as ended, not missed.
+    $people = ws_call_channel_people($call['channel_id']);
 
     return array(
         'state' => ws_call_notice_state($call, (int) $row['user_id'], $joined, $live_users, $people, time()),
@@ -225,17 +277,38 @@ function ws_call_notice_describe($row, $actor, $base, $place)
 {
     $now = ws_call_notice_now($row);
     $kind = $now['call'] ? (string) $now['call']['kind'] : 'voice';
-    $words = ws_call_notice_words($now['state'], $kind, $actor);
+    $words = ws_call_notice_words($now['state'], $kind, $actor, (string) ($place['name'] ?? ''));
 
     return array(
         'title'      => $words['title'],
         'body'       => $words['body'],
         'url'        => $base . 'workspace.php?channel=' . (int) $row['channel_id'],
-        'icon'       => ($now['state'] === 'missed') ? 'bi-telephone-x' : (($kind === 'video') ? 'bi-camera-video' : 'bi-telephone'),
+        'icon'       => ws_call_notice_icon($now['state'], $kind),
         'who'        => $actor,
         'place'      => $place,
         'call_state' => $now['state'],
     );
+}
+
+/**
+ * The picture of a call line: a crossed telephone once missed, a plain one
+ * once a group's call ended, else the call's kind. Pure.
+ *
+ * @param string $state ws_call_notice_state()
+ * @param string $kind  voice | video
+ * @return string
+ */
+function ws_call_notice_icon($state, $kind)
+{
+    if ($state === 'missed') {
+        return 'bi-telephone-x';
+    }
+
+    if ($state === 'ended') {
+        return 'bi-telephone';
+    }
+
+    return ((string) $kind === 'video') ? 'bi-camera-video' : 'bi-telephone';
 }
 
 /**

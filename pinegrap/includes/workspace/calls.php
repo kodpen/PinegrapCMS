@@ -1306,6 +1306,37 @@ function ws_call_rings($call, $viewer_id, $live_users, $member_count, $now)
 }
 
 /**
+ * Does a group's call show its silent card to this person? A group's call
+ * rings nobody (ws_call_rings()); its card, with Join and no tones, shows
+ * to each member but its starter while the call is new (WS_CALL_RING
+ * seconds), the person is not in it and it is not full. Pure.
+ *
+ * @param array $call         the ws_calls row
+ * @param int   $viewer_id
+ * @param int[] $live_users   user ids of the call's live members
+ * @param int   $live_count   the call's live members, guests too
+ * @param int   $member_count people with a membership row in the channel
+ * @param int   $now
+ * @return bool
+ */
+function ws_call_group_card($call, $viewer_id, $live_users, $live_count, $member_count, $now)
+{
+    if (!is_array($call) || ((string) $call['state'] !== 'live') || ((int) $member_count < 3)) {
+        return false;
+    }
+
+    if (((int) $call['started_by'] === (int) $viewer_id) || ((int) $call['started_at'] <= ((int) $now - WS_CALL_RING))) {
+        return false;
+    }
+
+    if (in_array((int) $viewer_id, array_map('intval', (array) $live_users), true)) {
+        return false;
+    }
+
+    return ((int) $live_count > 0) && ((int) $live_count < WS_CALL_MAX_MEMBERS);
+}
+
+/**
  * May this person decline a call? While its starter waits alone in a
  * conversation of two, whatever the time: declining then ends it, as nobody
  * else was asked. Pure.
@@ -1374,14 +1405,15 @@ function ws_call_channel_people($channel_id)
 }
 
 /**
- * The calls ringing a person now, in any channel of theirs: the part of the
- * channel screen's look (ws_sync) and of every panel page's look
- * (ws_call_frame_look()). null while no call is live on the site, so an idle
- * look asks nothing, and while calls are turned off, so a ring shown before
- * the switch goes.
+ * The calls ringing a person now, in any channel of theirs, and the new
+ * calls of their groups (group true: the silent card with Join,
+ * ws_call_group_card()): the part of the channel screen's look (ws_sync) and
+ * of every panel page's look (ws_call_frame_look()). null while no call is
+ * live on the site, so an idle look asks nothing, and while calls are turned
+ * off, so a ring shown before the switch goes.
  *
  * @param array $viewer
- * @return array[]|null call_id, channel_id, kind, caller_id, caller, title, body, ends_in
+ * @return array[]|null call_id, channel_id, kind, caller_id, caller, title, body, ends_in, group, channel
  */
 function ws_call_rings_for($viewer)
 {
@@ -1394,14 +1426,39 @@ function ws_call_rings_for($viewer)
 
     // A guest room's call rings nobody: its guest joins from the guest
     // page, and the team from the room's head, as in a group.
-    foreach ((array) db_items("SELECT c.* FROM ws_calls c
+    foreach ((array) db_items("SELECT c.*, me.notify AS my_notify FROM ws_calls c
         INNER JOIN ws_channel_members me ON me.channel_id = c.channel_id AND me.user_id = '" . (int) $viewer['id'] . "'
         INNER JOIN ws_channels ch ON ch.id = c.channel_id AND ch.kind <> 'guest'
         WHERE c.state = 'live' AND c.started_by <> '" . (int) $viewer['id'] . "' AND c.started_at > '" . ($now - WS_CALL_RING) . "'
         ORDER BY c.id LIMIT 5") as $call) {
-        $live_users = ws_call_live_users(ws_call_members_live($call['id']));
+        $members = ws_call_members_live($call['id']);
+        $live_users = ws_call_live_users($members);
+        $people = ws_call_channel_people($call['channel_id']);
 
-        if (ws_call_rings($call, (int) $viewer['id'], $live_users, ws_call_channel_people($call['channel_id']), $now)) {
+        // A group's new call: its silent card, where the person did not
+        // set the channel's notifications to nothing (call_notice.php).
+        if (((string) $call['my_notify'] !== 'none') && ws_call_group_card($call, (int) $viewer['id'], $live_users, count($members), $people, $now)) {
+            $starter = (string) ws_person_name($call['started_by']);
+            $place = ws_inbox_place(ws_channel((int) $call['channel_id']), null);
+            $words = ws_call_notice_words('started', (string) $call['kind'], $starter, (string) $place['name']);
+
+            $rings[] = array(
+                'call_id'    => (int) $call['id'],
+                'channel_id' => (int) $call['channel_id'],
+                'kind'       => (string) $call['kind'],
+                'caller_id'  => (int) $call['started_by'],
+                'caller'     => $starter,
+                'title'      => $words['title'],
+                'body'       => $words['body'],
+                'ends_in'    => max(0, (int) $call['started_at'] + WS_CALL_RING - $now),
+                'group'      => true,
+                'channel'    => (string) $place['name'],
+            );
+
+            continue;
+        }
+
+        if (ws_call_rings($call, (int) $viewer['id'], $live_users, $people, $now)) {
             $caller = (string) ws_person_name($call['started_by']);
             // The card's words, the notification's while it rings
             // (call_notice.php): one wording on every screen.
