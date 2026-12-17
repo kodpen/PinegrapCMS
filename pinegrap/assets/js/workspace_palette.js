@@ -53,6 +53,8 @@
         active: -1,
         serial: 0,
         timer: null,
+        // The serial of the search whose answer is still awaited, 0 for none.
+        waiting: 0,
         after: null,
         here: null,
         atEnd: false
@@ -333,6 +335,7 @@
 
         clearTimeout(state.timer);
         state.timer = null;
+        state.waiting = 0;
 
         if (!typed) {
             showRecent();
@@ -354,6 +357,8 @@
             kind = '';
         }
 
+        state.waiting = mine;
+
         k.api('ws_palette', {
             q: typed,
             channel_id: ((state.scope === 'here') && state.here) ? state.here.id : 0,
@@ -362,10 +367,12 @@
             limit: 8
         }).then(function (data) {
             if (mine === state.serial) {
+                state.waiting = 0;
                 draw(data);
             }
         }).catch(function (error) {
             if (mine === state.serial) {
+                state.waiting = 0;
                 showNote((error && error.message) ? error.message : t('error_generic'));
             }
         });
@@ -568,9 +575,15 @@
             event.preventDefault();
 
             // Typed faster than the answer came: the search runs now, and
-            // Enter waits for the next one.
+            // Enter waits for the next one. While the answer is on its way
+            // the lines on the screen are those of the words before, so
+            // Enter opens none of them.
             if (state.timer) {
                 search();
+                return;
+            }
+
+            if (state.waiting) {
                 return;
             }
 
@@ -717,11 +730,9 @@
             ui.input.value = options.query;
         }
 
-        if (!state.here) {
-            state.scope = 'all';
-        } else if (options && (options.scope === 'here')) {
-            state.scope = 'here';
-        }
+        // Ctrl+K and the rail's magnifier search everywhere, also after the
+        // channel header's search or /search kept the last one to a channel.
+        state.scope = (state.here && options && (options.scope === 'here')) ? 'here' : 'all';
 
         state.open = true;
         drawFilters();

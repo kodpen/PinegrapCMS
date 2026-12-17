@@ -1,6 +1,6 @@
 ---
 name: workspace-search-hunt
-description: Bug hunt of the Workspace search box (Ctrl+K, palette.php, PR #13658): direct message named "#", task search and the Turkish i, people order; what read clean and was left
+description: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658, #16015): "#" direct message, Turkish i, people order, / in capitals, scope, Enter; what read clean and was left
 ---
 
 ## Which area was read?
@@ -12,8 +12,14 @@ description: Bug hunt of the Workspace search box (Ctrl+K, palette.php, PR #1365
 - The Tasks group (and every `ws_tasks_list()` search: My Tasks, the channel board) missed "yanıt" for "YANIT": its title search was a plain `LIKE`. It now asks `ws_text_like_sql('t.title', …)` as the messages do (`workspace/workspace-text-fold.md`).
 - An @ search put "Çağla", "Şule", "Ömer" after "Zeynep": the people were sorted by bytes. `ws_palette_people_order()` (pure) sorts the open channel's people first, then by name in the Turkish alphabet's order, equal names in the order they came.
 
+## What did the second hunt fix? (#16015)
+- "/INVITE", "/Invite" or "/IZIN" listed no command in the box, though the writing box runs them: `ws_palette_commands()` matched in Turkish lower case only (I → ı). It now tries the name as typed, then `ws_command_fold()`, as the writing box's list does; one line a command.
+- After the channel header's search or /search, Ctrl+K and the rail's magnifier kept "Only in #channel": `open()` now sets the scope every time, `here` only when asked.
+- Enter pressed after the 300 ms wait, before the answer came, opened a line of the words before: `state.waiting` holds the search on its way, and Enter does nothing until it is drawn.
+
 ## What read clean?
 - Access: every group asks the function its own screen asks; decisions and files keep a row only when `ws_can_read_channel()` passes, leave the mailbox and the rows deleted for oneself out; "Only in #channel" refuses an unreadable channel and reads its discussions.
+- Second hunt: the LIKE patterns of every group (`escape_like()` in `ws_text_like_sql()`, notes, `ws_ref_search()`), locked notes, the API's search and its scopes, `ws_message_search()` with the rows deleted for oneself.
 - The # record kinds and their prefixes, the API's record scopes and its Claude channel filter, the create lines, the snippet, the recent searches and the keyboard.
 
 ## What was left, and why?
