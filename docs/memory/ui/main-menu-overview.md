@@ -20,6 +20,7 @@ description: The panel's main menu as a whole: rows in categories, panels and se
 - Who gets an entry: `main-menu-entry-gates.md`. Row drawings and entry icons: `main-menu-icons.md`.
 - Row 21 Page Design Studio and its Other: `main-menu-design-studio-row.md`; the retired Site Settings row and where Translations went: `main-menu-settings-row.md`; System tools: `settings-system-tools.md`.
 - Row 26 Automation flows, its count of flows running and its moving icon: `main-menu-automation-flows-row.md`.
+- Row 31 Data tables, shown with the Workspace off too: `main-menu-data-row.md`.
 - Row 27, Incoming e-mail where a person pinned it, with Communication's unread count: `main-menu-mail-row.md`.
 - Every row's count (red pill or quiet count), what it counts and the entry it opens: `main-menu-counts.md`; the open row's filled tile: `main-menu-open-row.md`.
 - Row 23 Workspace's count, and where each notification counts in its list: `workspace/workspace-notice-places.md`, what reads one `workspace/workspace-notice-places-reads.md`.

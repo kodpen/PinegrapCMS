@@ -4254,6 +4254,7 @@ function pg_menu_icon($name, $color_class = '', $space = 'me-3')
     $icons = array(
         'dashboard' => '<rect data-m="pop" x="3.5" y="3.5" width="7.5" height="17" rx="2"/><rect data-m="pop" style="animation-delay:.08s" x="13.5" y="3.5" width="7" height="7" rx="2"/><rect data-m="pop" style="animation-delay:.16s" x="13.5" y="13.5" width="7" height="7" rx="2"/>',
         'flows' => '<rect x="2.5" y="3.5" width="8" height="6.5" rx="2"/><path d="M10.5 6.75h4a3 3 0 0 1 3 3V14"/><rect data-m="pulse" x="13.5" y="14" width="8" height="6.5" rx="2"/><circle class="pg-mi-f" data-l="run" r="1.4"/>',
+        'data' => '<rect x="3.5" y="4" width="17" height="16" rx="2.2"/><path d="M3.5 9.3h17M3.5 14.6h17M9.2 4v16M14.8 4v16"/><rect class="pg-mi-f" data-m="pop" x="15.9" y="15.7" width="3.5" height="3.2" rx=".7"/>',
         'workspace' => '<path d="M9.3 4.5L7.7 19.5M16.3 4.5l-1.6 15"/><path data-m="write" d="M4.5 9h15.5"/><path data-m="write2" d="M4 15h15.5"/>',
         'notes' => '<path d="M5.5 3.5h13a2 2 0 0 1 2 2V14l-6.5 6.5h-8.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path data-m="peel" d="M20.5 14H16a2 2 0 0 0-2 2v4.5"/><path d="M7.5 8.5h8M7.5 12h4.5"/>',
         'mail' => '<path d="M3.5 13.5l2.6-8a1.5 1.5 0 0 1 1.4-1h9a1.5 1.5 0 0 1 1.4 1l2.6 8V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 13.5h4.7l1.3 2.5h5l1.3-2.5h4.7"/><path data-m="drop" d="M12 6.5v5M9.9 9.5l2.1 2.1 2.1-2.1"/>',
@@ -5175,6 +5176,10 @@ function output_menu($properties = false)
     // here because the Workspace list leaves the Flows screen to it.
     $menu_flows = pg_flows_menu_row($user);
 
+    // The Data tables row (slot 31, built below in id order), asked here for
+    // the same reason: the Workspace list leaves the Data screen to it.
+    $menu_data = pg_data_menu_row($user);
+
     // WORKSPACE. Slot 23, under the same never-reused rule as the ERP's 22. The
     // Workspace's frame file (includes/workspace/frame.php: the row, its
     // count, the list's shell, the pinned My Notes row) is loaded only here
@@ -5233,6 +5238,11 @@ function output_menu($properties = false)
             // The Flows screen lights its own row and leaves the list shut;
             // the list keeps its link to it.
             if (($ws_side_screen === 'flows') && ($menu_flows !== null)) {
+                $ws_side_screen = '';
+            }
+
+            // So does the Data screen while its row is drawn.
+            if (($ws_side_screen === 'wtables') && ($menu_data !== null)) {
                 $ws_side_screen = '';
             }
 
@@ -5357,6 +5367,17 @@ function output_menu($properties = false)
         if ($menu_flows['running'] > 0) {
             $menu_items[26]['row_attributes'] = ' data-pg-flows-running';
         }
+    }
+
+    // DATA TABLES. Slot 31, the next free one (29 and 30 are taken, the
+    // retired slots are never reused), drawn right under Automation flows
+    // (pg_menu_categories()). Data tables are on at every site whose
+    // database holds them, with the Workspace on or off, so the row follows
+    // the Data screen's gate (pg_data_menu_row()); the Workspace list keeps
+    // its own Data entry while the Workspace is on.
+    if ($menu_data !== null) {
+        $menu_items[31] = $menu_data;
+        $menu_items[31]['id'] = 31;
     }
 
     // get the name of the PHP script that was just accessed in order to determine which tab should be highlighted
@@ -5564,8 +5585,11 @@ function output_menu($properties = false)
         case 'settings_workspace_channels.php':
         case 'workspace_template.php':
         case 'workspace_calendar_feed.php':
-        case 'workspace_wtables.php':
             $active_menu = 23;
+            break;
+        case 'workspace_wtables.php':
+            // Its own row; the Workspace's where the row is not built.
+            $active_menu = isset($menu_items[31]) ? 31 : 23;
             break;
         case 'workspace_notes.php':
             // Pinned to the menu, My Notes lights its own row.
@@ -6000,8 +6024,9 @@ function pg_menu_categories()
         // reach every part of the site, so they sit under no heading. A
         // person's pinned Incoming e-mail (27) comes after the Workspace and
         // My Notes, then a reviewer's My reviews (28).
-        // Chat (30) right under the Workspace.
-        ''           => array('label' => '', 'slots' => array(0, 26, 23, 30, 24, 27, 28)),
+        // Chat (30) right under the Workspace. Data tables (31) under the
+        // flows: on with the Workspace off too.
+        ''           => array('label' => '', 'slots' => array(0, 26, 31, 23, 30, 24, 27, 28)),
         'content'    => array('label' => 'Content', 'slots' => array(2, 1, 4, 5)),
         'design'     => array('label' => 'Design', 'slots' => array(21)),
         // Pick waves (29) is the row of a user with the "Packing only" right

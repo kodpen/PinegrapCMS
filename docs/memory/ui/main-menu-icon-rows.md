@@ -10,6 +10,7 @@ module: output
 ## The untitled block (blue)
 - `dashboard`, key `panel`: the tiles of a dashboard; they pop in one after another. No clock.
 - `flows`, key `flows`: two boxes and the elbow connector between them; hover lights the second box; the live dot runs the connector.
+- `data` (no key: drawn for row 31): a table of three by three cells; the last cell pops in filled.
 - `workspace`, key `workspace`: the channel mark "#"; its two bars are drawn left to right.
 - `notes`, key `notes`: a sticky note; its corner lifts.
 - `mail`, key `inbox`: an inbox tray; the arrow drops into it.

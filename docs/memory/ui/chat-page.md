@@ -16,7 +16,7 @@ description: The panel chat's own page (conversations.php, #12558): no launcher,
 - The list refreshes every 15 s, also beside an open talk; an open talk polls every 5 s.
 
 ## Where is the "Chat" row, and how does its count move?
-- Slot 30 of `output_menu()`, built by `pg_chat_menu_row()` (includes/fn/output.php), drawn right under the Workspace's row (`pg_menu_categories()`: 0, 26, 23, 30, 24, 27, 28), lit on `conversations.php`. Icon `chat` in `pg_menu_icon()`.
+- Slot 30 of `output_menu()`, built by `pg_chat_menu_row()` (includes/fn/output.php), drawn right under the Workspace's row (`pg_menu_categories()`: 0, 26, 31, 23, 30, 24, 27, 28), lit on `conversations.php`. Icon `chat` in `pg_menu_icon()`.
 - Its count is `pg_chat_unread_total()` at page load. `backend.src.js` asks `chat_unread_check` every 60 s on other pages; `window.pgChatUnread(count)` redraws the row's pill, the title's "(n)" and, below 576 px, a dot on `#menu_mode_toggle` (`.pg-chat-unread`). On the page the list's answer feeds it.
 - A team member gets no row while slot 23 is drawn: its list's "Site visitors" holds the talks and its count the chat's (`workspace/direct-messages-site-visitors.md`).
 
