@@ -215,11 +215,31 @@ var PgDesignIssues = (function () {
         return lines.concat(added).join('\n');
     }
 
+    // "Move into a class": `decls` written into the element's own custom
+    // style class `cls` ('' for none) that `users` elements carry, `next`
+    // a free class. A class another element shares is split into `next`
+    // first (window.PgCustomStyle.split), so only the moved element gets
+    // the declarations and the others keep their look. Gives { text, cls }
+    // (the class the element carries after it) or null.
+    function moveInto(text, cls, users, next, decls) {
+        var CS = typeof window !== 'undefined' ? window.PgCustomStyle : null;
+        if (!CS || !decls || !decls.length) return null;
+        text = String(text || '');
+        if (!cls || users > 1) {
+            if (!next) return null;
+            if (cls) text = CS.split(text, cls, next);
+            cls = next;
+        }
+        var body = movedBody(CS.body(text, cls), decls);
+        if (CS.warnings(body).indexOf('brace') !== -1) return null;
+        return { text: CS.write(text, cls, body), cls: cls };
+    }
+
     function withoutClass(cssClass, cls) {
         return String(cssClass || '').split(/\s+/).filter(function (c) { return c && c !== cls; }).join(' ');
     }
 
     return { groups: groups, groupOf: groupOf, gather: gather, pick: pick, inGroup: inGroup,
         definedClasses: definedClasses, classFindings: classFindings, styleOf: styleOf, inlineFindings: inlineFindings,
-        movedBody: movedBody, withoutClass: withoutClass };
+        movedBody: movedBody, moveInto: moveInto, withoutClass: withoutClass };
 })();

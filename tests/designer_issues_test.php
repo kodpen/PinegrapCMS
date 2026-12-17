@@ -52,6 +52,43 @@ function designer_issues_test_eval($expr)
 	return json_decode(implode("\n", $out), true);
 }
 
+// As designer_issues_test_eval(), with the User Styles and custom style
+// helpers loaded before the script.
+function designer_issues_test_eval_styles($expr)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgsdiss');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	file_put_contents($file, "var window = globalThis;\n"
+		. file_get_contents($js . 'pg_user_styles.js') . "\n"
+		. file_get_contents($js . 'pg_custom_style.js') . "\n"
+		. file_get_contents($js . 'pg_design_issues.js')
+		. "\nconsole.log(JSON.stringify(" . $expr . '));');
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
 // Two pages' findings in the shape PgPublishFindings gives them.
 function designer_issues_test_pages()
 {
@@ -255,4 +292,33 @@ function test_designer_issues_gather_own_groups()
 	pg_assert_same(array('a', 'c', 'i'), array_map(function ($r) { return $r['finding']['id']; }, $got['rows']));
 	pg_assert_same(array('Home'), $got['failed']['classes']);
 	pg_assert_same(1, $got['counts']['inline']);
+}
+
+// "Move into a class": an element without a custom style class gets the
+// free one; its own class takes the declarations after its own; a class
+// another element shares is split first, so the other element keeps its
+// look and only the moved element gets the inline declarations.
+function test_designer_issues_move_into_shared_class()
+{
+	$got = designer_issues_test_eval_styles('['
+		. 'PgDesignIssues.moveInto("", "", 0, "pgs-bbbbbb", [{ name: "color", value: "red" }]),'
+		. 'PgDesignIssues.moveInto(".pgs-aaaaaa {\\n  margin: 0;\\n}\\n", "pgs-aaaaaa", 1, "", [{ name: "color", value: "red" }]),'
+		. 'PgDesignIssues.moveInto(".pgs-aaaaaa {\\n  margin: 0;\\n}\\n", "pgs-aaaaaa", 2, "pgs-bbbbbb", [{ name: "color", value: "red" }]),'
+		. 'PgDesignIssues.moveInto("", "pgs-aaaaaa", 2, "", [{ name: "color", value: "red" }]),'
+		. 'PgDesignIssues.moveInto("", "", 0, "pgs-bbbbbb", [])'
+		. ']');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('cls' => 'pgs-bbbbbb'), array('cls' => $got[0]['cls']));
+	pg_assert_true(strpos($got[0]['text'], ".pgs-bbbbbb {\n  color: red;\n}") !== false, $got[0]['text']);
+	pg_assert_same('pgs-aaaaaa', $got[1]['cls']);
+	pg_assert_true(strpos($got[1]['text'], "margin: 0;\n  color: red;") !== false, $got[1]['text']);
+	pg_assert_same('pgs-bbbbbb', $got[2]['cls']);
+	pg_assert_true(strpos($got[2]['text'], ".pgs-aaaaaa {\n  margin: 0;\n}") !== false, $got[2]['text']);
+	pg_assert_true(strpos($got[2]['text'], ".pgs-bbbbbb {\n  margin: 0;\n  color: red;\n}") !== false, $got[2]['text']);
+	pg_assert_same(null, $got[3]);
+	pg_assert_same(null, $got[4]);
 }
