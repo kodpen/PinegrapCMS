@@ -296,6 +296,13 @@ function erp_api_cheques_create($params)
     }
 
     $till = erp_api_cash_till((int) $params['cash_account_id'], 'cash_account_id');
+
+    // The cheque's own limit, asked before the rehearsal: it answered
+    // "created" for an amount the call then refused.
+    if (($refusal = erp_cheque_amount_refusal($params['amount'])) !== '') {
+        api_fail_validation($refusal, 'amount');
+    }
+
     $amount = (int) $params['amount'];
     $date = isset($params['date']) ? erp_api_day($params['date']) : date('Y-m-d');
     $due_date = erp_api_day($params['due_date']);
@@ -405,8 +412,9 @@ function erp_api_cheques_step($params)
     $to_account = 0;
 
     // The step's own date check, asked before the dry run so a rehearsal of a
-    // step dated before the cheque is refused on the date as the step is.
-    if (($refusal = erp_cheque_step_date_refusal($date, (string) $cheque['doc_date'])) !== '') {
+    // step dated before the cheque is refused on the date as the step is. A
+    // deposit keeps no date, so it asks none.
+    if (erp_cheque_step_is_dated($step) && (($refusal = erp_cheque_step_date_refusal($date, (string) $cheque['doc_date'])) !== '')) {
         api_fail_validation($refusal, 'date');
     }
 
@@ -427,6 +435,12 @@ function erp_api_cheques_step($params)
         if (($refusal = erp_cheque_bank_till_id_refusal($bank_till, $cheque)) !== '') {
             api_fail_validation($refusal, 'cash_account_id');
         }
+
+        // Paying a given cheque takes the money out of the bank till, which
+        // keeps the balance check of any outflow: the rehearsal asks it too.
+        if (($step === 'pay') && (($refusal = erp_till_outflow_refusal($bank_till, (int) $cheque['amount'], $date)) !== '')) {
+            api_fail_validation($refusal, 'cash_account_id');
+        }
     }
 
     if ($step === 'endorse') {
@@ -441,10 +455,10 @@ function erp_api_cheques_step($params)
         }
     }
 
-    // Passing on and bouncing are payments out of the portfolio, at the rate
-    // of the day.
+    // Passing on and bouncing are payments out of the portfolio: a pass-on at
+    // the rate of the day, a bounce at the rate its receipt took it in at.
     if (($step === 'endorse') || ($step === 'bounce')) {
-        $rate = erp_cheque_till_rate((int) $cheque['portfolio_till_id'], $date);
+        $rate = erp_cheque_step_rate($cheque, $step, $date);
 
         if ($rate['error'] !== '') {
             api_fail_validation($rate['error'], 'date');
