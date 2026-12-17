@@ -74,7 +74,7 @@ function pg_look_examples($prefix = 'light')
     $sections[] = array(
         'id'      => 'buttons',
         'title'   => lang('Buttons'),
-        'classes' => array('.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-button-ghost', '.pg-button-danger', '.pg-button-sm', '.pg-button-split', '.pg-button-split-more', '.pg-icon-button', '.pg-icon-button-sm', '.is-active'),
+        'classes' => array('.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-button-ghost', '.pg-button-danger', '.pg-button-sm', '.pg-button-split', '.pg-button-split-more', '.pg-icon-button', '.pg-icon-button-sm', '.is-active', '.pg-count'),
         'html'    => '<div class="pg-look-line">'
             . '<button type="button" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>'
             . '<button type="button" class="pg-button pg-button-quiet">' . h(lang('Cancel')) . '</button>'
@@ -91,6 +91,11 @@ function pg_look_examples($prefix = 'light')
             . '<button type="button" class="pg-button pg-button-fill pg-button-split-more" aria-haspopup="menu" aria-expanded="false" aria-label="' . h(lang('More save options')) . '"><span class="bi bi-chevron-down" aria-hidden="true"></span></button>'
             . '</span>'
             . '<span class="pg-text-meta">' . h(lang('Split button: the chevron opens the action\'s own menu.')) . '</span>'
+            . '</div><div class="pg-look-line">'
+            . '<button type="button" class="pg-button pg-button-fill"><i class="bi bi-play-fill" aria-hidden="true"></i>' . h(lang('Translate pending')) . ' <span class="pg-count">128</span></button>'
+            . '<button type="button" class="pg-button pg-button-fill" disabled><i class="bi bi-play-fill" aria-hidden="true"></i>' . h(lang('Translate pending')) . ' <span class="pg-count">128</span></button>'
+            . '<button type="button" class="pg-button pg-button-quiet"><i class="bi bi-check2-all" aria-hidden="true"></i>' . h(lang('Approve all')) . ' <span class="pg-count">4</span></button>'
+            . '<span class="pg-text-meta">' . h(lang('A count inside a filled button takes the button\'s own text colour.')) . '</span>'
             . '</div><p class="pg-text-meta">' . h(lang('At most one filled button in a view.')) . '</p>',
     );
 

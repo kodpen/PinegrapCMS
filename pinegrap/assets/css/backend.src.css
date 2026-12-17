@@ -41759,6 +41759,14 @@ select.pg-input {
   line-height: 17px;
   vertical-align: 1px;
 }
+/* A count inside a filled button (look A's fill, Bootstrap's solid): the
+   grey of a title's count is lost on the accent, so the count takes the
+   button's own text colour on a tint of it. currentColor follows the
+   button through hover, disabled and both themes. */
+:is(.pg-button-fill, .pg-icon-button-fill, .btn-solid) :is(.pg-count, .pg-seg-count) {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  color: inherit;
+}
 .pg-unread-dot {
   display: block;
   flex: none;
