@@ -276,9 +276,8 @@ function pg_comments_page_override($row, $override)
  * - own_edit: false (default) or true: a signed-in member edits and deletes
  *   the comments they wrote (comment_own.php); read by
  *   pg_comment_own_switch().
- * - look: 'classic' (default) or 'thread': the widget was given the thread
- *   look's layout (pg_comments_default_tree()), new or by "Switch to the new
- *   layout"; only the panel reads it.
+ * The stored 'look' key (pg_comments_widget_new_look_options()) is the
+ * panel's alone and not read here.
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -322,7 +321,6 @@ function pg_comments_widget_options($cfg)
         'likes' => pg_comment_likes_switch($cfg),
         'time' => $word('time', array('date', 'ago'), 'date'),
         'own_edit' => pg_comment_own_switch($cfg),
-        'look' => $word('look', array('classic', 'thread'), 'classic'),
     );
 }
 
@@ -3717,7 +3715,7 @@ function pg_comments_classic_tree()
  * writes beside pg_comments_default_tree(): replies under their comment two
  * deep, the reply box under the comment answered, three replies shown, the
  * time as how long ago, likes on. 'look' marks a widget given the layout, so
- * the panel no longer offers the switch. The editor's twin is
+ * the panel no longer offers the switch; the draw never reads it. The editor's twin is
  * _sdCommentsNewLookOptions().
  *
  * @return array

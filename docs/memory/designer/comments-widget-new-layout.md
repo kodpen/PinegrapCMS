@@ -15,7 +15,7 @@ module: widgets_comments
 
 ## What options does a new widget get?
 - `pg_comments_widget_new_look_options()` / `_sdCommentsNewLookOptions()`: `look` thread, `layout` threaded, `max_depth` 2, `reply_box` under, `replies_shown` 3, `time` ago, `likes` true; `own_edit` stays off until chosen. `_swTypeDefaults()` adds them when none of order, featured, layout, max_depth, per_page is set (every path that makes a widget from the starter: palette, Make designable, a sketch, a layout offer); the bulk move from classic regions (`pg_ltd_widget_config()`) too.
-- `look` is in `pg_comments_widget_options()` (classic | thread, default classic); only the panel reads it.
+- `look` is the panel's alone: `pg_comments_widget_options()` leaves it out (the design templates' tests compare that array whole).
 
 ## How does a designed widget move to it?
 - Panel, Display, top: "Switch to the new layout" (`#sd-cmt-new-look`), shown while `look` is not thread and the widget does not show questions. `_sdCommentsSwitchLook()` asks (pgConfirm: the layout is replaced on every page showing it, Undo brings it back), then puts the starter tree in the cache (dirty, saved with the page) and writes the options at once.
