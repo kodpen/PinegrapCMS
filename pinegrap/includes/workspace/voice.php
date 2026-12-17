@@ -1508,8 +1508,10 @@ function ws_voice_speak_keep($channel, $message, $spoken, $user_id)
         return $out;
     }
 
-    if ((int) ($message['file_id'] ?? 0) > 0) {
-        $out['error'] = lang('The message already carries a file.');
+    $refused = ws_voice_speak_keep_refusal($message);
+
+    if ($refused !== '') {
+        $out['error'] = $refused;
 
         return $out;
     }
@@ -1523,7 +1525,7 @@ function ws_voice_speak_keep($channel, $message, $spoken, $user_id)
     }
 
     db("UPDATE ws_messages SET file_id = '" . (int) $stored['file_id'] . "', file_name = '" . e($stored['name']) . "'
-        WHERE id = '" . (int) $message['id'] . "' AND file_id = 0");
+        WHERE id = '" . (int) $message['id'] . "' AND file_id = 0 AND deleted_at = 0");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         ws_upload_discard((int) $stored['file_id']);
@@ -1539,6 +1541,27 @@ function ws_voice_speak_keep($channel, $message, $spoken, $user_id)
     $out['name'] = (string) $stored['name'];
 
     return $out;
+}
+
+/**
+ * Why a spoken answer cannot be kept on a message: none, deleted (a delete
+ * for everyone clears file_id, so the file check alone would let the sound
+ * onto a message nobody reads), or carrying a file already. Pure.
+ *
+ * @param array|null $message the ws_messages row, as ws_message() reads it
+ * @return string '' when it may be kept
+ */
+function ws_voice_speak_keep_refusal($message)
+{
+    if (!is_array($message) || ((int) ($message['deleted_at'] ?? 0) > 0)) {
+        return lang('The message was deleted.');
+    }
+
+    if ((int) ($message['file_id'] ?? 0) > 0) {
+        return lang('The message already carries a file.');
+    }
+
+    return '';
 }
 
 /**
