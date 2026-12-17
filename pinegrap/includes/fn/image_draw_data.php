@@ -500,6 +500,42 @@ function pg_image_draw_data_step($max, $steps)
 }
 
 /**
+ * A value axis that holds lo..hi with zero on a gridline (M.dataScale()):
+ * step, lo, hi, below and above (the gridlines under and over zero).
+ * Without a value below zero it is the axis of 0..hi as before; a side
+ * reaching near its last gridline takes one more step, so its figure has
+ * room.
+ *
+ * @param float $lo
+ * @param float $hi
+ * @param int   $steps
+ * @return array step, lo, hi, below, above
+ */
+function pg_image_draw_data_scale($lo, $hi, $steps)
+{
+    $count = function ($v, $step) {
+        $c = max(1, (int) ceil($v / $step - 1e-9));
+
+        return ($v > $step * ($c - 0.25)) ? $c + 1 : $c;
+    };
+
+    if (!($lo < 0)) {
+        $hi = max($hi, 1e-9);
+        $step = pg_image_draw_data_step($hi, $steps);
+        $above = $count($hi, $step);
+
+        return array('step' => $step, 'lo' => 0, 'hi' => $step * $above, 'below' => 0, 'above' => $above);
+    }
+
+    $hi = max($hi, 0);
+    $step = pg_image_draw_data_step($hi - $lo, $steps);
+    $below = $count(-$lo, $step);
+    $above = ($hi > 1e-9) ? $count($hi, $step) : 0;
+
+    return array('step' => $step, 'lo' => -$step * $below, 'hi' => $step * $above, 'below' => $below, 'above' => $above);
+}
+
+/**
  * Two labels compared as the model sorts them (dataCompare()): numbers
  * first in numeric order, then the rest as words without case. A number
  * never meets a word as words, so the order is transitive and one whatever
@@ -746,16 +782,13 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
         $poly(array_slice(pg_image_draw_data_arc($x, $y, $mk['dot'] + $mk['ring'], 0, 2 * M_PI), 0, -1), $p['background']);
         $poly(array_slice(pg_image_draw_data_arc($x, $y, $mk['dot'], 0, 2 * M_PI), 0, -1), $colour);
     };
-    $axis = function ($x0, $x1, $top, $bot, $max) use ($rect, $text, $mk, $p, $d) {
-        $step = pg_image_draw_data_step($max, $mk['ticksMax']);
-        $k = max(1, (int) ceil($max / $step - 1e-9));
+    // The value axis of lo..hi: its gridlines, the zero line drawn as the baseline, and the figures with their sign.
+    $axis = function ($x0, $x1, $top, $bot, $lo, $hi) use ($rect, $text, $mk, $p, $d) {
+        $sc = pg_image_draw_data_scale($lo, $hi, $mk['ticksMax']);
+        $all = $sc['below'] + $sc['above'];
 
-        if ($max > $step * ($k - 0.25)) {
-            $k++;
-        }
-
-        for ($i = 0; $i <= $k; $i++) {
-            $y = $bot - ($bot - $top) * $i / $k;
+        for ($i = -$sc['below']; $i <= $sc['above']; $i++) {
+            $y = $bot - ($bot - $top) * ($i + $sc['below']) / $all;
 
             if ($i) {
                 $rect($x0, $y, $x1 - $x0, $mk['grid'], $p['grid']);
@@ -763,10 +796,10 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
                 $rect($x0, $y - $mk['baseline'] / 2, $x1 - $x0, $mk['baseline'], $p['baseline']);
             }
 
-            $text($x0 - 14, $y + 6, pg_image_draw_data_format($step * $i, $d['format'], false, true), 'axis', null, 'end');
+            $text($x0 - 14, $y + 6, pg_image_draw_data_format($sc['step'] * $i, $d['format'], false, true), 'axis', null, 'end');
         }
 
-        return $step * $k;
+        return $sc;
     };
 
     $rect(0, 0, $W, $H, $p['background']);
@@ -864,6 +897,8 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
             $text($x0, $y + 29, str_replace('%d', (string) $more, (string) ($words['more'] ?? '')), 'note');
         }
     } elseif ($d['kind'] === 'donut') {
+        // A slice below zero has no share of a whole: it is left out of the ring and its total,
+        // and its legend line keeps its figure with the sign and a dash for the share.
         $values = array_map(function ($v) {
             return max(0, $v);
         }, $series[0]['values']);
@@ -901,26 +936,30 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
             $y = $ly + $i * 64;
             $rect($lx, $y - 16, 18, 18, $colour($i));
             $text($lx + 32, $y, $fit($labels[$i], 'label', $rx - $lx - 180), 'label', $p['ink']);
-            $text($rx, $y, ($total ? (int) pg_image_draw_data_js_round($v / $total * 100) : 0) . ' %', 'label', $p['ink'], 'end');
-            $text($rx - 100, $y, pg_image_draw_data_format($v, $d['format']), 'axis', null, 'end');
+            $raw = $series[0]['values'][$i];
+            $text($rx, $y, ($raw < 0) ? '–' : ($total ? (int) pg_image_draw_data_js_round($v / $total * 100) : 0) . ' %', 'label', $p['ink'], 'end');
+            $text($rx - 100, $y, pg_image_draw_data_format($raw, $d['format']), 'axis', null, 'end');
         }
     } elseif (($d['kind'] === 'line') || ($d['kind'] === 'area')) {
         $x0 = $M0 + $g['grid']['axis'];
         $x1 = $W - $M0 - 90;
         $max = 1e-9;
+        $min = 0;
 
         foreach ($series as $one) {
             foreach ($one['values'] as $v) {
                 $max = max($max, $v);
+                $min = min($min, $v);
             }
         }
 
-        $peak = $axis($x0, $x1, $top, $bot, $max);
+        // A line passes below the zero line; an area fills to it.
+        $sc = $axis($x0, $x1, $top, $bot, $min, $max);
         $X = function ($i) use ($n, $x0, $x1) {
             return ($n > 1) ? $x0 + 12 + ($x1 - $x0 - 24) * $i / ($n - 1) : ($x0 + $x1) / 2;
         };
-        $Y = function ($v) use ($bot, $top, $peak) {
-            return $bot - ($bot - $top) * max(0, $v) / $peak;
+        $Y = function ($v) use ($bot, $top, $sc) {
+            return $bot - ($bot - $top) * ($v - $sc['lo']) / ($sc['hi'] - $sc['lo']);
         };
 
         for ($i = 0; $i < $n; $i++) {
@@ -940,7 +979,7 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
             $end = $one['values'][$n - 1];
 
             if ($d['kind'] === 'area') {
-                $poly(array_merge($pts, array(array($X($n - 1), $bot), array($X(0), $bot))), pg_image_draw_data_wash($c, $p['background']));
+                $poly(array_merge($pts, array(array($X($n - 1), $Y(0)), array($X(0), $Y(0)))), pg_image_draw_data_wash($c, $p['background']));
             }
 
             $line($pts, $c, $mk['line']);
@@ -952,33 +991,51 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
         $x1 = $W - $M0;
         $stacked = ($d['kind'] === 'stacked_bar');
         $totals = array();
+        $lows = array();
+        $cap = $g['type']['label'][0] * $k * 0.8;
 
+        // Columns grow up from the zero line, and down from it for a value below zero; a stack keeps its parts
+        // above and below zero apart. The figure stands over the highest column, or under the lowest when no
+        // column rises above zero.
         for ($i = 0; $i < $n; $i++) {
             $totals[$i] = 0;
+            $lows[$i] = 0;
 
             foreach ($series as $one) {
                 $v = max(0, $one['values'][$i]);
+                $u = min(0, $one['values'][$i]);
                 $totals[$i] = $stacked ? $totals[$i] + $v : max($totals[$i], $v);
+                $lows[$i] = $stacked ? $lows[$i] + $u : min($lows[$i], $u);
             }
         }
 
-        $peak = $axis($x0, $x1, $top, $bot, max(max($totals), 1e-9));
-        $Y = function ($v) use ($bot, $top, $peak) {
-            return $bot - ($bot - $top) * $v / $peak;
+        $sc = $axis($x0, $x1, $top, $bot, min($lows), max(max($totals), 1e-9));
+        $Y = function ($v) use ($bot, $top, $sc) {
+            return $bot - ($bot - $top) * ($v - $sc['lo']) / ($sc['hi'] - $sc['lo']);
         };
         $band = ($x1 - $x0) / $n;
         $k = $stacked ? 1 : count($series);
         $bw = min($mk['barMax'], $band * $mk['barBand'] / 100 / $k);
         $radius = min($mk['barRadius'], $bw / 2);
-        $mark = array_search(max($totals), $totals);
+        $under = (max($totals) <= 0) && (min($lows) < 0);
+        $mark = $under ? array_search(min($lows), $lows) : array_search(max($totals), $totals);
         $last = count($series) - 1;
 
         for ($i = 0; $i < $n; $i++) {
             $cx = $x0 + $band * ($i + 0.5);
             $acc = 0;
+            $low = 0;
+            $lastLow = -1;
+
+            foreach ($series as $j => $one) {
+                if ($one['values'][$i] < 0) {
+                    $lastLow = $j;
+                }
+            }
 
             foreach ($series as $j => $one) {
                 $v = max(0, $one['values'][$i]);
+                $u = min(0, $one['values'][$i]);
                 $x = $stacked ? $cx - $bw / 2 : $cx - ($k * $bw + ($k - 1) * $mk['groupGap']) / 2 + $j * ($bw + $mk['groupGap']);
                 $y0 = $Y($acc) - (($stacked && $j) ? $mk['stackGap'] : 0);
                 $y1 = $Y($acc + $v);
@@ -993,8 +1050,25 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
                     }
                 }
 
+                // A part below zero: from the zero line (or the part above it) down.
+                if ($u < 0) {
+                    $y0 = $Y($low) + (($stacked && ($low < 0)) ? $mk['stackGap'] : 0);
+                    $y1 = $Y($low + $u);
+
+                    if ($y1 - $y0 > 0.5) {
+                        if (!$stacked || ($j === $lastLow)) {
+                            $rr = min($radius, ($y1 - $y0) / 2);
+                            $poly(array_merge(array(array($x + $bw, $y0)), pg_image_draw_data_arc($x + $bw - $rr, $y1 - $rr, $rr, 0, 0.5 * M_PI),
+                                pg_image_draw_data_arc($x + $rr, $y1 - $rr, $rr, 0.5 * M_PI, M_PI), array(array($x, $y0))), $colours[$j % count($colours)]);
+                        } else {
+                            $rect($x, $y0, $bw, $y1 - $y0, $colours[$j % count($colours)]);
+                        }
+                    }
+                }
+
                 if ($stacked) {
                     $acc += $v;
+                    $low += $u;
                 }
             }
 
@@ -1002,7 +1076,9 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
                 $text($cx, $bot + 32, $fit($labels[$i], 'axis', $band * $every - 8), 'axis', null, 'middle');
             }
 
-            if ($i === $mark) {
+            if (($i === $mark) && $under) {
+                $text($cx, $Y($lows[$i]) + 14 + $cap, pg_image_draw_data_format($lows[$i], $d['format']), 'label', $p['ink'], 'middle');
+            } elseif ($i === $mark) {
                 $text($cx, $Y($totals[$i]) - 14, pg_image_draw_data_format($totals[$i], $d['format']), 'label', $p['ink'], 'middle');
             }
         }

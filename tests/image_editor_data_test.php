@@ -222,7 +222,7 @@ function test_image_editor_data_marks_match_the_fixture()
 {
 	$r = image_editor_data_node(
 		'console.log(JSON.stringify(F.cases.map(function (c) { var d = M.dataCheck(c.data).data;'
-		. ' var read = c.refused ? { state: "refused" } : M.dataSeries(d, F.columns, c.empty ? [] : F.rows, F.words);'
+		. ' var read = c.refused ? { state: "refused" } : M.dataSeries(d, F.columns, c.empty ? [] : (c.rows || F.rows), F.words);'
 		. ' return { name: c.name, same: JSON.stringify(M.dataMarks(d, c.w, c.h, read, F.words)) === JSON.stringify(c.marks), unread: M.dataMarks(d, c.w, c.h, null, F.words) }; })));'
 	);
 

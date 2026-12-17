@@ -23,7 +23,8 @@ module: data_view
 - `pg_data_view_html($cfg, $user_id, $staff)`: a chart is the layer's marks at 800 x 450 written by `pg_data_view_svg()` in a `figure.pg-data-view`; a table is `pg_data_view_table_html()`: `table table-sm` in `table-responsive`, a caption (title, else the table's name), heads, numbers at the end, "%d more rows" under it.
 - `pg_data_view_svg()`: `polygon`, round-capped `polyline`, `text` with `text-anchor`; `role="img"` and a `<title>`; no font named, so the page's font. Numbers only as numbers, colours only `#rrggbb` (else none), anchor and weight from their lists, every word through `h()`.
 - Table cells (`pg_data_view_cell_text()`, `pg_data_view_figure()`): a number or formula with every decimal it holds, up to six, no trailing zeros (`0.125`, `1,200.5`); money by its column's decimals (0-3, `pg_data_view_rows()` hands them as `columns[id].decimals`), a whole amount whole (`1,200.50`, `1.234` at three, `49`); a date en `Dec 1, 2026`, tr `01.12.2026`, with its time.
-- Why: until the pre-beta hunt (2026-12-17) every figure went through `pg_image_draw_data_format()`, which rounds to two places: a three-decimal price `1.234` showed `1.23`, a number `0.125` showed `0.13`. The chart keeps that layer's short figures.
+- Why: until the pre-beta hunt (2026-12-17) every figure went through `pg_image_draw_data_format()` (two places: `1.234` showed `1.23`). The chart keeps that layer's short figures.
+- A value below zero: a column down from a visible zero line, the scale down to the minimum, lines below zero, a donut's slice left out with its figure and `–` (`canvas-data-below-zero.md`).
 - Not shown: a visitor gets nothing; staff (`$staff`, the caller's call) one muted line saying why (`pg_data_view_staff_line()`).
 
 ## Where is it tested?
