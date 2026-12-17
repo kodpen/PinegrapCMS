@@ -2399,6 +2399,9 @@ function _pg_comments_first_int($rows)
  *   Either adds comments.kind and comments.answer_of to the rows ('comment'
  *   and 0 before the step).
  *
+ * - 'likes': true adds comments.like_count after those (0 AS like_count
+ *   before 11.0.330, pg_comment_likes_ready()). The block never asks.
+ *
  * A failed query ends on the db helpers' error page.
  *
  * @param mixed    $page_id
@@ -2482,6 +2485,14 @@ function pg_comments_rows($page_id, $thread, $viewer, $options = array(), $fetch
         $parent .= ",
             comments.item_type,
             comments.item_id";
+    }
+
+    if (!empty($options['likes'])) {
+        $parent .= pg_comment_likes_ready()
+            ? ",
+            comments.like_count"
+            : ",
+            0 AS like_count";
     }
 
     $rows = call_user_func($fetch,

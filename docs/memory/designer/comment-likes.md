@@ -14,7 +14,7 @@ module: comment_likes
 - `off` unless `pg_comment_likes_page_decision()`: every comments widget the page reaches that draws a thread has the switch on, at least one is there, no classic comments block (`pg_comments_page_facts()['blocks']`) and not a legacy form item view page. Lists of recent comments and the product questions widget are skipped.
 
 ## Which switch turns likes on?
-- Key `likes` in the widget row's `system_region_config` (true, '1' or 1), read by `pg_comment_likes_switch()`; a widget without the key takes no like. The panel switch and its option in `pg_comments_widget_options()` come with CTL3.
+- Key `likes` in the widget row's `system_region_config` (true, '1' or 1), read by `pg_comment_likes_switch()`; a widget without the key takes no like. Option `likes` of `pg_comments_widget_options()`, the panel switch "Likes" and the control: [[comments-widget-likes]].
 
 ## How does a like reach the site?
 - `comment_like.php`, POST only: `comment_id`, `action` like|unlike, `token`, `send_to`. With `X-Requested-With: XMLHttpRequest`: JSON `{comment_id, liked, count}` (count as text) or `{error, message}` with a status (codes in the file's header); a plain form goes back to `send_to` + `#c-<id>`.

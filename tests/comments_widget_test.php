@@ -565,11 +565,16 @@ function test_comments_widget_row_flags_table()
 	$zero = '0000-00-00 00:00:00';
 	$keys = array('comment_is_featured', 'comment_is_pending', 'comment_is_own_pending', 'comment_is_scheduled', 'comment_has_rating',
 		'comment_has_file', 'comment_has_image', 'comment_has_badge', 'comment_is_verified', 'comment_has_seller_reply', 'comment_can_edit',
-		'comment_is_root', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_closed_replies');
+		'comment_is_root', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_closed_replies',
+		'comment_has_likes', 'comment_liked_by_me');
 	$root_only = array('comment_is_root' => true) + array_fill_keys($keys, false);
 
 	$plain = pg_comments_widget_row_flags(array('id' => '5', 'published' => '1', 'publish_date_and_time' => $zero), false, comments_widget_test_state());
-	pg_assert_same($keys, array_keys($plain), 'exactly the 16 row flags');
+	pg_assert_same($keys, array_keys($plain), 'exactly the 18 row flags');
+	$liked = pg_comments_widget_row_flags(array('id' => '5'), false, comments_widget_test_state(), array('likes' => 3, 'liked' => true));
+	pg_assert_true($liked['comment_has_likes'] && $liked['comment_liked_by_me'], 'liked, by the member too');
+	$other = pg_comments_widget_row_flags(array('id' => '5'), false, comments_widget_test_state(), array('likes' => '0', 'liked' => 1));
+	pg_assert_false($other['comment_has_likes'] || $other['comment_liked_by_me'], 'no likes; liked must be true itself');
 	pg_assert_same(array_merge(array_fill_keys($keys, false), array('comment_is_root' => true)), $plain, 'a plain published comment, top-level');
 
 	// Its place in the thread.
@@ -2173,8 +2178,12 @@ var tree = n('root', {}, [n('container', {}, [
         keep(sem('div', { section: 'comment_pagination' }, [], 'pages inside')),
         keep(link('comment_open_replies', 'open replies inside')),
         keep(sem('div', { section: 'comment_reply_place' }, [], 'reply place inside')),
-        keep(sem('div', { action: 'comment_open_replies' }, [], 'open replies on a div'))
+        keep(sem('div', { action: 'comment_open_replies' }, [], 'open replies on a div')),
+        keep(link('comment_like', 'like inside')),
+        keep(sem('span', { eo_visible_if: 'comment_has_likes' }, [], 'like count box')),
+        keep(sem('span', { text: '__comment_like_count' }, [], 'like count'))
     ])]),
+    keep(link('comment_like', 'like outside')),
     keep(link('comment_open_replies', 'open replies outside')),
     keep(sem('div', { section: 'comment_reply_place' }, [], 'reply place outside')),
     keep(link('comment_reply_cancel', 'cancel outside')),
@@ -2198,6 +2207,9 @@ var res = {};
 Object.keys(named).forEach(function (k) { res[k] = _sdCommentsBindingOff(named[k], cfg); });
 var inPlace = { regionType: 'comments', per_page: 10, layout: 'threaded', replies_shown: '3', reply_box: 'under' };
 ['open replies inside', 'reply place inside', 'open replies on a div'].forEach(function (k) { res['in place: ' + k] = _sdCommentsBindingOff(named[k], inPlace); });
+var liking = { regionType: 'comments', likes: true };
+['like inside', 'like count box', 'like count'].forEach(function (k) { res['likes: ' + k] = _sdCommentsBindingOff(named[k], liking); });
+res['questions: like inside'] = _sdCommentsBindingOff(named['like inside'], { regionType: 'comments', likes: true, shows: 'questions' });
 process.stdout.write(JSON.stringify(res));
 JS;
 
@@ -2213,7 +2225,12 @@ JS;
 		return;
 	}
 
-	foreach (array('reply outside', 'share outside', 'open replies outside', 'reply place outside') as $name) {
+	foreach (array('like inside', 'like count box', 'like count') as $name) {
+		pg_assert_same('Off — Likes is off in the widget', $res[$name], $name . ': faded while the switch is off');
+		pg_assert_same('', $res['likes: ' . $name], $name . ': drawn with it on');
+	}
+	pg_assert_same('Off — questions take no likes', $res['questions: like inside'], 'questions take no likes');
+	foreach (array('reply outside', 'share outside', 'open replies outside', 'reply place outside', 'like outside') as $name) {
 		pg_assert_same('Off — works only inside a comment', $res[$name], $name);
 	}
 	pg_assert_same('Off — replies are not drawn under their comment', $res['open replies inside'], 'closed replies need threaded replies');
@@ -2348,7 +2365,8 @@ function test_comments_widget_module_wiring()
 			'init_comment_actions', 'data-pg-comment-reply', 'data-pg-comment-reply-cancel', 'data-pg-comment-replying', 'data-pg-comment-reply-to-name',
 			'data-pg-comment-share', 'data-pg-comment-url', 'input[name="parent_id"]', 'data-pg-comment-copied', 'data-pg-comment-copy-prompt',
 			'data-pg-comment-reply-box', 'data-pg-comment-reply-place', 'data-pg-comment-form-home', 'data-pg-comment-open-replies',
-			'data-pg-comment-closed', 'data-pg-comments-more', 'data-pg-comment-list', '.pg-comments-more') as $needle) {
+			'data-pg-comment-closed', 'data-pg-comments-more', 'data-pg-comment-list', '.pg-comments-more',
+			'form[data-pg-comment-like-form]', 'a[data-pg-comment-like]', 'data-pg-comment-like-form', 'aria-pressed', 'pg-comment-liked', 'X-Requested-With') as $needle) {
 			pg_assert_contains($needle, $js, $file . ': ' . $needle);
 		}
 		pg_assert_true((bool) preg_match('/init_comment_forms\(\)[;,]\s*software\.init_comment_actions\(\)/', $js), $file . ': both run on ready');
@@ -2470,7 +2488,8 @@ software.init_comment_actions();
 software.init_comment_actions();
 var res = { bound: bound.map(function (b) { return [b.target, b.event, b.selector]; }) };
 bound.forEach(function (b) {
-    if (b.target === 'document' && b.event === 'submit') {
+    // The small forms' handler; the like form has its own.
+    if (b.target === 'document' && b.event === 'submit' && b.selector.indexOf('software_watcher') !== -1) {
         calls = [];
         b.handler.call({ form: 'the posted form' });
         res.submit = calls;
@@ -2508,7 +2527,7 @@ JS;
 
 		$submit = array();
 		foreach ($res['bound'] as $row) {
-			if (($row[0] === 'document') && ($row[1] === 'submit')) {
+			if (($row[0] === 'document') && ($row[1] === 'submit') && (strpos($row[2], 'software_watcher') !== false)) {
 				$submit = array_map('trim', explode(',', $row[2]));
 			}
 		}
@@ -2516,8 +2535,11 @@ JS;
 			pg_assert_true(in_array($hook, $submit, true), $file . ': the submit lock covers ' . $hook);
 		}
 		pg_assert_same(1, count(array_filter($res['bound'], function ($row) {
-			return $row[1] === 'submit';
+			return ($row[1] === 'submit') && (strpos($row[2], 'software_watcher') !== false);
 		})), $file . ': bound once');
+		pg_assert_same(1, count(array_filter($res['bound'], function ($row) {
+			return ($row[1] === 'submit') && ($row[2] === 'form[data-pg-comment-like-form]');
+		})), $file . ': the like form bound once');
 
 		pg_assert_same(1, count($res['submit']), $file . ': one change on submit');
 		pg_assert_same(array('the posted form', 'disabled', true), array($res['submit'][0][0], $res['submit'][0][2], $res['submit'][0][3]), $file . ': the sent form\'s buttons locked');
@@ -2529,4 +2551,107 @@ JS;
 			pg_assert_same(array('disabled', false), array($call[2], $call[3]), $file . ': unlocked');
 		}
 	}
+}
+
+// Likes in the widget: what one comment draws, the pressed class, the way
+// to sign in, and the control in each of its modes.
+function test_comments_widget_like_row()
+{
+	$row = array('id' => '7', 'published' => '1', 'user_id' => '3', 'like_count' => '4');
+	pg_assert_same(array('count' => 0, 'liked' => false, 'control' => false), pg_comments_widget_like_row($row, false, 5, array(7 => true)), 'switch off: nothing');
+	pg_assert_same(array('count' => 0, 'liked' => false, 'control' => false), pg_comments_widget_like_row($row, 1, 5, array()), 'on must be true');
+	pg_assert_same(array('count' => 4, 'liked' => true, 'control' => true), pg_comments_widget_like_row($row, true, 5, array(7 => true)), 'a member liked another\'s comment');
+	pg_assert_same(array('count' => 4, 'liked' => false, 'control' => true), pg_comments_widget_like_row($row, true, 5, array(8 => true)), 'not this one');
+	pg_assert_same(array('count' => 4, 'liked' => false, 'control' => true), pg_comments_widget_like_row($row, true, 0, array(7 => true)), 'signed out: led to sign in, never liked');
+	pg_assert_same(array('count' => 4, 'liked' => false, 'control' => false), pg_comments_widget_like_row($row, true, 3, array()), 'the writer sees only the count');
+	pg_assert_same(false, pg_comments_widget_like_row(array('published' => '0') + $row, true, 5, array())['control'], 'awaiting approval: no control');
+	pg_assert_same(true, pg_comments_widget_like_row(array('user_id' => null) + $row, true, 5, array())['control'], 'a visitor\'s comment can be liked');
+	pg_assert_same(0, pg_comments_widget_like_row(array('like_count' => '-2') + $row, true, 5, array())['count'], 'never below 0');
+	pg_assert_same(0, pg_comments_widget_like_row(array('id' => '7', 'published' => '1'), true, 5, array())['count'], 'an old row reads 0');
+	pg_assert_same(false, pg_comments_widget_like_row('x', true, 5, array())['control'], 'not a row');
+}
+
+function test_comments_widget_like_pressed_class()
+{
+	pg_assert_same('<button class="btn x pg-comment-liked" data-pg-comment-like="7" aria-pressed="true">Like</button>',
+		pg_comments_like_pressed_class('<button class="btn x" data-pg-comment-like="7" aria-pressed="true">Like</button>'), 'joined to the class');
+	pg_assert_same('<a href="/p" data-pg-comment-like="7" aria-pressed="true" class="pg-comment-liked">Like</a>',
+		pg_comments_like_pressed_class('<a href="/p" data-pg-comment-like="7" aria-pressed="true">Like</a>'), 'or as one');
+	$off = '<a class="x" data-pg-comment-like="7" aria-pressed="false">Like</a><span aria-pressed="true">x</span>';
+	pg_assert_same($off, pg_comments_like_pressed_class($off), 'unpressed, or not a like control: as it was');
+	pg_assert_same('<b class="pg-comment-liked" data-pg-comment-like="7" aria-pressed="true">',
+		pg_comments_like_pressed_class('<b class="pg-comment-liked" data-pg-comment-like="7" aria-pressed="true">'), 'never twice');
+	pg_assert_same(null, pg_comments_like_pressed_class(null), 'not markup');
+}
+
+function test_comments_widget_like_sign_in()
+{
+	$in = pg_comments_widget_like_sign_in('/sign-in?send_to=' . urlencode('/p?x=^^a^^#c-PGLIKECID') . '&lang=tr');
+	pg_assert_same('/sign-in?send_to=%2Fp%3Fx%3D%5E%5Ea%5E%5E%23c-^^__comment_id^^&lang=tr', $in['url'], 'the link names the comment; carets of the address stay encoded');
+	pg_assert_same('/sign-in', $in['action'], 'the form asks for the page');
+	pg_assert_same(array('send_to' => '/p?x=^^a^^#c-PGLIKECID', 'lang' => 'tr'), $in['params'], 'with its params, decoded');
+	pg_assert_same('/a%5Eb/^^__comment_id^^', pg_comments_widget_like_sign_in('/a^b/PGLIKECID')['url'], 'a caret in the path is encoded');
+	pg_assert_same(array('url' => '', 'action' => '', 'params' => array()), pg_comments_widget_like_sign_in('/sign-in?send_to=%2Fp'), 'no comment named: nothing');
+	pg_assert_same('', pg_comments_widget_like_sign_in(array())['url'], 'not a string');
+}
+
+function test_comments_widget_draw_like_control()
+{
+	comments_widget_test_with_session(function () {
+		$n = 'comments_widget_test_node';
+		$tree = $n('root', array(), array($n('container', array(), array(
+			$n('loop_area', array(), array($n('semantic', array('tag' => 'div', 'cssClass' => 'd-flex'), array(
+				comments_widget_test_link('Like', 'comment_like', array('cssClass' => 'like-link')),
+				comments_widget_test_button('Like', 'comment_like', array('cssClass' => 'like-btn')),
+				$n('semantic', array('tag' => 'div', 'cssClass' => 'like-div', '_bindings' => array('action' => 'comment_like'))),
+				$n('semantic', array('tag' => 'span', 'cssClass' => 'count', '_bindings' => array('text' => '__comment_like_count'))),
+			)))),
+			comments_widget_test_link('Like outside', 'comment_like'),
+		))));
+		$row = function ($id, $liked, $ok) {
+			$r = comments_widget_test_row($id, 0, false, false, array(
+				'__comment_like_count' => '3',
+				'pg_comment_like_action' => $liked ? 'unlike' : 'like',
+				'pg_comment_like_pressed' => $liked ? 'true' : 'false',
+			));
+			$r['like_ok'] = $ok;
+			return $r;
+		};
+		$data = comments_widget_test_draw_data(array('facts' => array('count' => 3)));
+		$data['rows'] = array($row(7, true, true), $row(8, false, true), $row(9, false, false));
+		$data['controls'] = comments_widget_test_controls(array(
+			'like_mode' => 'press',
+			'like_action' => '/software/comment_like.php',
+			'like_hidden' => '<input type="hidden" name="token" value="t"><input type="hidden" name="send_to" value="/p">',
+		));
+
+		$html = pg_comments_widget_draw($tree, $data);
+		pg_assert_same(4, substr_count($html, '<form class="d-inline" action="/software/comment_like.php" method="post" data-pg-comment-like-form="'), 'a small form for each control of a comment the member may like');
+		pg_assert_contains('data-pg-comment-like-form="7" data-pg-comment-url="/p?comment=7#c-7"', $html, 'naming the comment and its address');
+		pg_assert_contains('<input type="hidden" name="comment_id" value="7"><input type="hidden" name="action" value="unlike"><input type="hidden" name="token" value="t">', $html, 'liked: the form takes it back');
+		pg_assert_contains('<input type="hidden" name="comment_id" value="8"><input type="hidden" name="action" value="like">', $html, 'not liked: the form likes');
+		pg_assert_true((bool) preg_match('#<button class="like-btn pg-comment-liked" type="submit" data-pg-comment-like="7" aria-pressed="true">Like</button>#', $html), 'a button sends it, pressed with the class');
+		pg_assert_true((bool) preg_match('#<button class="like-btn" type="submit" data-pg-comment-like="8" aria-pressed="false">#', $html), 'unpressed without it');
+		pg_assert_true((bool) preg_match('#<a href="/p\?comment=8\#c-8"[^>]*rel="nofollow"[^>]*data-pg-comment-like="8" aria-pressed="false" role="button"#', $html), 'a link leads to the comment, for the script');
+		pg_assert_false(strpos($html, 'like-div'), 'neither a link nor a button: left out');
+		pg_assert_false(strpos($html, 'data-pg-comment-like="9"'), 'a comment the member may not like (their own): no control');
+		pg_assert_same(3, substr_count($html, '<span class="count" data-pg-bind="text:comment_like_count">3</span>'), 'the count on every comment');
+		pg_assert_false(strpos($html, 'Like outside'), 'outside a comment it has none');
+		pg_assert_false(strpos($html, '^^'), 'no token left');
+
+		$data['controls'] = comments_widget_test_controls(array('like_mode' => 'sign_in',
+			'like_sign_in' => pg_comments_widget_like_sign_in('/sign-in?send_to=' . urlencode('/p#c-PGLIKECID'))));
+		$out = pg_comments_widget_draw($tree, $data);
+		pg_assert_false(strpos($out, 'method="post"'), 'signed out: nothing is posted');
+		pg_assert_true((bool) preg_match('#<a href="/sign-in\?send_to=%2Fp%23c-8"[^>]*rel="nofollow"[^>]*data-pg-comment-like-sign-in=""#', $out), 'the link signs in and comes back to the comment');
+		pg_assert_true((bool) preg_match('#<form class="d-inline" action="/sign-in" method="get">\s*<input type="hidden" name="send_to" value="/p\#c-7">\s*<button class="like-btn" type="submit" data-pg-comment-like-sign-in="">#', $out), 'a button asks for the sign-in page in a form');
+		pg_assert_false(strpos($out, 'data-pg-comment-like-sign-in="" data-pg-comment-like="9"') || strpos($out, '%23c-9'), 'not on a comment that takes no like');
+		pg_assert_false(strpos($out, '^^'), 'no token left');
+
+		$data['controls'] = comments_widget_test_controls();
+		$none = pg_comments_widget_draw($tree, $data);
+		pg_assert_false(strpos($none, 'data-pg-comment-like'), 'likes off: no control');
+		pg_assert_false(strpos($none, '>Like</a>'), 'and no link');
+		pg_assert_contains('type="button"', str_replace('like-btn', 'x', $none) . 'type="button"', 'a button is left out the way Reply\'s is');
+	});
 }

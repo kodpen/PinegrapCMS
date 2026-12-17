@@ -176,7 +176,8 @@ function row(label, ctrl) { return '<div class="row" data-label="' + label + '">
 var out = {
     defaults: _sdCommentsDisplaySect(5, { regionType: 'comments' }),
     stored: _sdCommentsDisplaySect(5, { regionType: 'comments', order: 'newest', featured: 'filter', layout: 'threaded', max_depth: 7, per_page: '20',
-        reply_box: 'under', replies_shown: '3', long_thread: 'more' }),
+        reply_box: 'under', replies_shown: '3', long_thread: 'more', likes: true }),
+    questions: _sdCommentsDisplaySect(5, { regionType: 'comments', shows: 'questions', likes: true }),
     odd: _sdCommentsDisplaySect(5, { regionType: 'comments', order: 'x', featured: 3, layout: 'threaded', max_depth: '2', per_page: 15 })
 };
 process.stdout.write(JSON.stringify(out));
@@ -223,6 +224,13 @@ JS;
 	pg_assert_true(strpos($res['stored'], 'data-label="Reply depth"') < strpos($res['stored'], 'data-label="Reply box"')
 		&& strpos($res['stored'], 'data-label="Reply box"') < strpos($res['stored'], 'data-label="Replies shown at first"')
 		&& strpos($res['stored'], 'data-label="Comments per page"') < strpos($res['stored'], 'data-label="A long thread"'), 'in the plan\'s order, under the replies');
+
+	// Likes: a switch after the others, off until turned on; questions take
+	// none.
+	pg_assert_contains('<input type="checkbox" class="sd-sw-inp" data-sw-id="5" data-sw-cfg="likes" data-sw-cfg-kind="bool">', $res['defaults'], 'Likes: a switch, off by default');
+	pg_assert_contains('data-sw-cfg="likes" data-sw-cfg-kind="bool" checked>', $res['stored'], 'on when stored');
+	pg_assert_true(strpos($res['stored'], 'data-label="A long thread"') < strpos($res['stored'], 'data-label="Likes"'), 'after A long thread');
+	pg_assert_false(strpos($res['questions'], 'data-sw-cfg="likes"'), 'not for questions');
 }
 
 // -- the page settings the editor reads and writes ------------------------------
@@ -1055,6 +1063,7 @@ var by = function (list) { var o = {}; list.forEach(function (s) { o[s.key] = s;
 out.flat = by(_sdCommentSamples({ regionType: 'comments', layout: 'flat' }, { is_staff: false }));
 out.threaded = by(_sdCommentSamples({ regionType: 'comments', layout: 'threaded' }, { is_staff: false }));
 out.staff = by(_sdCommentSamples({ regionType: 'comments', layout: 'flat' }, { is_staff: true }));
+out.likes = by(_sdCommentSamples({ regionType: 'comments', likes: true }, { is_staff: false }));
 _cmt.pg_comments_rating = '0';
 _cmt.pg_comments_label = 'Answer';
 out.no_stars = by(_sdCommentSamples({ regionType: 'comments' }, { is_staff: false }));
@@ -1075,6 +1084,15 @@ JS;
 	}
 
 	pg_assert_same(array('reply', 'pending', 'rated'), $res['keys'], 'three samples');
+
+	// Likes: a sample count while the switch is on, none while it is off.
+	pg_assert_same(array(true, true, '3'), array($res['likes']['reply']['flags']['comment_has_likes'], $res['likes']['reply']['flags']['comment_liked_by_me'],
+		$res['likes']['reply']['values']['__comment_like_count']), 'likes on: the reply is liked, by the member too');
+	pg_assert_same(array(true, false, '12'), array($res['likes']['rated']['flags']['comment_has_likes'], $res['likes']['rated']['flags']['comment_liked_by_me'],
+		$res['likes']['rated']['values']['__comment_like_count']), 'and the rated one by others');
+	pg_assert_false($res['likes']['pending']['flags']['comment_has_likes'], 'none awaiting approval');
+	pg_assert_same(array(false, false, ''), array($res['flat']['reply']['flags']['comment_has_likes'], $res['flat']['reply']['flags']['comment_liked_by_me'],
+		$res['flat']['reply']['values']['__comment_like_count']), 'likes off: no count');
 
 	$flat = $res['flat']['reply'];
 	pg_assert_true($flat['flags']['comment_is_root'], 'a flat reply is drawn as a top-level comment');

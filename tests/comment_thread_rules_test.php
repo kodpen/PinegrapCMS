@@ -776,6 +776,16 @@ function test_comment_thread_rules_rows_thread_key()
 	pg_assert_same($legacy, comment_thread_rules_test_squash($queries[2]), 'thread_key off');
 	pg_assert_same(2, substr_count($queries[0] . $queries[1], 'COUNT(*)'), 'the counts are not touched');
 	pg_assert_false(strpos($queries[0] . $queries[1], 'item_type') !== false, 'nor do they read the key');
+
+	// A comments widget that takes likes reads each comment's count; before
+	// the likes step it reads 0.
+	$queries = array();
+	pg_comments_rows('5', null, $viewer, array('thread_key' => true, 'likes' => true), comment_thread_rules_test_fetch(array(), $queries));
+	pg_assert_same(
+		str_replace('comments.created_timestamp FROM comments', 'comments.created_timestamp, comments.item_type, comments.item_id, '
+			. (pg_comment_likes_ready() ? 'comments.like_count' : '0 AS like_count') . ' FROM comments', $legacy),
+		comment_thread_rules_test_squash($queries[2]),
+		'the like count last');
 }
 
 // A product's reviews read verified purchases only, newest first, with no
