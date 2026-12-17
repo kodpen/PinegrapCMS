@@ -1,6 +1,6 @@
 ---
 name: component-options-screen
-description: A shared component's options on screen (DSO7): the "Options" rows of the "Shared Component" section, the option's form, choosing its element on the canvas, and a place's rows under "This place"
+description: A shared component's options on screen (#15698): the "Options" rows of the "Shared Component" section, the option's form, choosing its element on the canvas, and a place's rows under "This place"
 module: component_overrides
 ---
 

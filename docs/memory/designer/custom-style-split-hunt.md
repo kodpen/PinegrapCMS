@@ -8,7 +8,7 @@ description: Bug hunt of the custom style's Split (2026-12-15): the Hover, Focus
 - The rules the Options panel's states write on the class (`.pgs-x:hover`, `:focus-visible`, `:active`, their line fallbacks `…:where(:not(…))`) and a pseudo-element's rule stayed on the old class: the split element lost every state's look. `split()` in `assets/js/pg_custom_style.js` now copies each rule of the element's own (`ownSelector()`), in order; see [[custom-style]].
 
 ## What read clean?
-- `pg_design_issues.js` and `style_designer_issues.js` (Check for issues, DSO4): grouping, counts, the run counter against late answers, Check again.
+- `pg_design_issues.js` and `style_designer_issues.js` (Check for issues, #15612): grouping, counts, the run counter against late answers, Check again.
 - `_sdDialogTargets()`, `_sdOpensState()`, `_sdSetOpens()` (Opens on click).
 - `pg_canvas_guides.js` distances, inner, nearestStep, columns, layout; `pg_compare_look.js` liveTree, withBase, side values.
 
