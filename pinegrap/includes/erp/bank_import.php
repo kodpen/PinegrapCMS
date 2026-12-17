@@ -550,7 +550,11 @@ function erp_bank_amount($text)
     $negative = (preg_match('/[-−]/u', $before) === 1)
         || (preg_match('/^\s*[-−]|[-−]\s*$/u', $after) === 1)
         || ((strpos($before, '(') !== false) && (strpos($after, ')') !== false));
-    $digits = preg_replace('/[^0-9.,]/', '', $text);
+    // Only the number itself, from a separator right before its first digit
+    // (.50) to its last digit: the dots of a currency written T.L. or TL.
+    // after it were taken as the decimal separator, and 1.234,56 T.L. read
+    // as 123.456,00.
+    $digits = (preg_match('/[.,]?\d(?:.*\d)?/su', $text, $number) === 1) ? preg_replace('/[^0-9.,]/', '', $number[0]) : '';
 
     if ($digits === '') {
         return null;
@@ -937,6 +941,12 @@ function erp_bank_statement_build($statement_id, $mapping)
         return $fail(lang('The statement could not be found.'));
     }
 
+    // The bank account is held until the commit, as a till posting holds it
+    // (erp_cash_post()): two statements of one account built at once each
+    // read a movement as not yet matched and matched it to a line each.
+    $till_id = (int) $statement['cash_account_id'];
+    db_value("SELECT id FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1 FOR UPDATE");
+
     $rows = erp_bank_statement_rows($statement['raw_rows'], $mapping['separator']);
 
     if (!empty($mapping['header'])) {
@@ -946,7 +956,6 @@ function erp_bank_statement_build($statement_id, $mapping)
     $added = 0;
     $skipped = 0;
     $line_no = 0;
-    $till_id = (int) $statement['cash_account_id'];
     $seen = array();
 
     foreach ($rows as $cells) {
@@ -986,7 +995,15 @@ function erp_bank_statement_build($statement_id, $mapping)
                 status = 'new',
                 line_hash = '" . escape($hash) . "'");
 
-        if (($ok !== false) && (mysqli_affected_rows(db::$con) === 1)) {
+        // A failed insert is no line taken in before: the statement would be
+        // committed without it and the file then turned the line away.
+        if ($ok === false) {
+            $error = erp_db_error();
+            erp_tx_rollback();
+            return $fail($error);
+        }
+
+        if (mysqli_affected_rows(db::$con) === 1) {
             $added++;
         } else {
             $skipped++;
@@ -1216,6 +1233,69 @@ function erp_bank_line_names($description, $title)
 }
 
 /**
+ * The account a bank line's words name: one whose tax number (at least ten
+ * digits) stands in them as a whole run of digits, failing that the one with
+ * the longest name in them (erp_bank_line_names()). Two accounts with that
+ * tax number, or two with the longest name, name none: "Record the suggested
+ * lines" would put the money on whichever came first.
+ *
+ * Before, the line's digits were joined before the tax number was looked
+ * for, so a ten-digit number matched inside an eleven-digit one or across an
+ * IBAN's groups, and the first account whose name appeared won, so
+ * "Yılmaz İnşaat" took a line of "Yılmaz İnşaat Ticaret".
+ *
+ * @param string $words     The line's description
+ * @param array  $accounts  rows: id, title, tax_number
+ * @return array ['account_id' => int (0 for none), 'by' => tax | name | '']
+ */
+function erp_bank_line_account($words, $accounts)
+{
+    $words = (string) $words;
+
+    if ($words === '') {
+        return array('account_id' => 0, 'by' => '');
+    }
+
+    preg_match_all('/\d+/', $words, $runs);
+    $runs = array_flip($runs[0]);
+    $taxed = array();
+
+    foreach ((array) $accounts as $account) {
+        $tax = preg_replace('/\D/', '', (string) ($account['tax_number'] ?? ''));
+
+        if ((strlen($tax) >= 10) && isset($runs[$tax])) {
+            $taxed[(int) $account['id']] = true;
+        }
+    }
+
+    if ($taxed) {
+        return (count($taxed) === 1) ? array('account_id' => (int) key($taxed), 'by' => 'tax') : array('account_id' => 0, 'by' => '');
+    }
+
+    $longest = 0;
+    $named = array();
+
+    foreach ((array) $accounts as $account) {
+        if (!erp_bank_line_names($words, (string) ($account['title'] ?? ''))) {
+            continue;
+        }
+
+        $length = mb_strlen(erp_bank_name_fold((string) $account['title']));
+
+        if ($length > $longest) {
+            $longest = $length;
+            $named = array();
+        }
+
+        if ($length === $longest) {
+            $named[(int) $account['id']] = true;
+        }
+    }
+
+    return (count($named) === 1) ? array('account_id' => (int) key($named), 'by' => 'name') : array('account_id' => 0, 'by' => '');
+}
+
+/**
  * Who an unmatched line is likely from: an account whose tax number, or
  * whose name, the bank wrote in the line; failing that, the one open invoice
  * the amount closes exactly (erp_bank_open_invoice_query()).
@@ -1234,20 +1314,10 @@ function erp_bank_line_suggestion($line)
 
     $words = (string) $line['description'];
     $none = array('account_id' => 0, 'invoice_id' => 0, 'why' => '');
+    $named = erp_bank_line_account($words, $accounts);
 
-    if ($words !== '') {
-        foreach ($accounts as $account) {
-            $tax = preg_replace('/\D/', '', (string) $account['tax_number']);
-            if ((strlen($tax) >= 10) && (strpos(preg_replace('/\D/', '', $words), $tax) !== false)) {
-                return array('account_id' => (int) $account['id'], 'invoice_id' => 0, 'why' => lang('tax number in the line'));
-            }
-        }
-
-        foreach ($accounts as $account) {
-            if (erp_bank_line_names($words, (string) $account['title'])) {
-                return array('account_id' => (int) $account['id'], 'invoice_id' => 0, 'why' => lang('name in the line'));
-            }
-        }
+    if ($named['account_id'] > 0) {
+        return array('account_id' => $named['account_id'], 'invoice_id' => 0, 'why' => ($named['by'] === 'tax') ? lang('tax number in the line') : lang('name in the line'));
     }
 
     $fx_on = erp_fx_enabled();

@@ -4,7 +4,7 @@ description: ERP bank statement matching: which till movements a line matches, c
 ---
 
 ## How is a statement built once?
-- `erp_bank_statement_build()` claims the statement (`SELECT status … FOR UPDATE`, still `mapping`) and adds, counts and matches its lines in one transaction; the delete takes the same row lock first. Before (bug hunt, 2026-11-26) a second Take the lines in from another tab added every line again under other columns, or set the line count to 0.
+- `erp_bank_statement_build()` claims the statement (`SELECT status … FOR UPDATE`, still `mapping`) and adds, counts and matches its lines in one transaction; the delete takes the same row lock first. It then locks the bank account row, so two statements of one account never match one movement twice, and a failed line insert rolls the build back. Before (bug hunt, 2026-11-26) a second Take the lines in from another tab added every line again under other columns, or set the line count to 0.
 
 ## How is a line matched?
 - `erp_bank_statement_match()`: a till movement on the same till, same direction and amount, within ±3 days and not yet used by another line (`NOT EXISTS`, so two identical lines pair with two movements); the nearest date wins.
