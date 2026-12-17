@@ -2438,6 +2438,13 @@ function pg_main_host_redirect_url($enabled, $method, $request_host, $main_host,
     $request = $normalize($request_host);
     $main = $normalize($main_host);
 
+    // A main host without a port is the same host on any port: a proxy that
+    // forwards Host with the port (example.com:443) would otherwise get the
+    // 301 to example.com on every request and send the visitor round.
+    if ((strpos($main, ':') === false) && (preg_replace('/:\d+$/', '', $request) === $main)) {
+        return '';
+    }
+
     if (($request === '') || ($main === '') || ($request === $main)
         || !preg_match('/^[a-z0-9.-]+(:\d+)?$/', $main)
     ) {
