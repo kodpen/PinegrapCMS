@@ -205,22 +205,37 @@ function pg_search_score_terms($terms)
  * binned folder. The index is rebuilt once a day, so a page binned or
  * removed after a run was still found, with a link that answered 404, and a
  * page taken out of the site search was listed until then: the hourly delta
- * pass reads only searchable pages. Pure.
+ * pass reads only searchable pages.
  *
- * @param int[] $binned_folder_ids pg_recycle_bin_folder_ids()
+ * A page taken off the site into the Drafts folder (by hand or at its
+ * scheduled time) keeps the row the index wrote under its public folder
+ * until the next delta run, up to an hour: the visitor's folder fence reads
+ * the row's folder, so the page's title and text were still listed. A row
+ * of a page now in the Drafts folder counts only when it was indexed there.
+ * Pure when $draft_folder_id is given; null reads the Drafts folder
+ * (pg_page_draft_folder_id()).
+ *
+ * @param int[]    $binned_folder_ids pg_recycle_bin_folder_ids()
+ * @param int|null $draft_folder_id   0 for none
  * @return string
  */
-function pg_search_items_live_sql(array $binned_folder_ids)
+function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = null)
 {
     $ids = array();
     foreach ($binned_folder_ids as $id) {
         if ((int) $id > 0) $ids[(int) $id] = (int) $id;
     }
+    if ($draft_folder_id === null) {
+        $draft_folder_id = function_exists('pg_page_draft_folder_id') ? pg_page_draft_folder_id() : 0;
+    }
+    $draft_folder_id = (int) $draft_folder_id;
     $not_binned = $ids ? " AND page.page_folder NOT IN (" . implode(',', $ids) . ")" : '';
+    $not_drafted = ($draft_folder_id > 0)
+        ? " AND (page.page_folder <> '$draft_folder_id' OR search_items.folder_id = '$draft_folder_id')" : '';
     $sql = " AND (search_items.page_id = 0 OR EXISTS (SELECT 1 FROM page"
          . " INNER JOIN folder ON folder.folder_id = page.page_folder"
          . " WHERE page.page_id = search_items.page_id AND page.page_search = '1'"
-         . " AND folder.folder_archived = '0'" . $not_binned . "))";
+         . " AND folder.folder_archived = '0'" . $not_binned . $not_drafted . "))";
     if ($ids) {
         $sql .= " AND search_items.folder_id NOT IN (" . implode(',', $ids) . ")";
     }
