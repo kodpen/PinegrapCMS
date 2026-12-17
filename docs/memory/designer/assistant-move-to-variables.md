@@ -18,12 +18,13 @@ module: designer_ai_vars, agent_guide_designer_vars
 ## How is it applied?
 - Only in the Studio: Apply all, the Workspace and the API say "This change moves values to design variables: open the page in the Page Design Studio and apply it there." (`pg_design_ai_place_in_studio()`).
 - `_sdVarsMoveAll()` (`style_designer.src.js`) sends the picked rows to the part `variables`, method `adopt`: one change of the model (built-in value set, or an own row pushed with a free key), which gives a design without variables its stylesheet and Save writes the file. Then each place whose property still holds the value as handed over reads `var(--pg-var-<token>)` (`_sdVarsMoveStyle()`, pure).
-- The tree's change is in the Apply's undo step; the model's change is not undone with it (the variables stay, unused).
+- One undo step (#16076; before, each apply/undo left an unused variable, #16056). `adopt` answers `{tokens, made}`; the Apply's undo step keeps `varStep` (the own keys made). Undo removes those still in the model that nothing reads (`_sdVarsUndoPick()`, part method `forget`); one the design had before, or one in use since, stays. Redo puts them back with the same keys and names (`bring`). A built-in value set is not put back.
+- A History Load (a revision, a snapshot without its own variables) steps back over the Applies still in the tab's history the same way; Undo of the Load brings them back (`_sdVarsLoadStep()`).
 - A value that could not move (a 25th own variable, a design without themes or Bootstrap) counts in "A part the proposal places could not be built here".
 
 ## Where else is it?
 - Pinegrap AI: tool `move_to_variables`; work list line "Moved values to variables". Start row "Move to variables" (`STARTS`; the longer label was cut off in the two-column start).
 - Guide: sub-topic `designer/move-to-variables` (`includes/fn/agent_guide_designer_vars.php`), listed in `pg_agent_guide_designer_tool_subtopics()` so the designer topic stays under its size (`assistant-bind-list-apply.md`).
-- Tests: `tests/designer_ai_vars_test.php`.
+- Tests: `tests/designer_ai_vars_test.php`; the undo rule in `tests/design_variables_tab_test.php`.
 
 Related: docs/memory/designer/assistant-bind-list.md, docs/memory/designer/design-variables-options.md, docs/memory/designer/designer-assistant-overview.md
