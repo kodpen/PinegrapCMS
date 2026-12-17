@@ -1,6 +1,6 @@
 ---
 name: assistant-prompt-cache-hunt
-description: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17: what was fixed and what read clean
+description: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
 ---
 
 ## What was fixed?

@@ -4,7 +4,7 @@ description: The prompt cache marks an Anthropic (Claude) model assistant reques
 ---
 
 ## Where are the marks?
-- `ws_model_anthropic_cache_marks()` (pure, `includes/workspace/model_agents.php`), the last step of `ws_model_anthropic_request()`: `cache_control` `{"type":"ephemeral"}` (5-minute) on the last tool, on the system text (then sent as one text block, not a string) and on the last block of the message before the newest. Three marks; the API takes four.
+- `ws_model_anthropic_cache_marks()` (#15655; pure, `includes/workspace/model_agents.php`), the last step of `ws_model_anthropic_request()`: `cache_control` `{"type":"ephemeral"}` (5-minute) on the last tool, on the system text (then sent as one text block, not a string) and on the last block of the message before the newest. Three marks; the API takes four.
 - The newest message is the one that changes between requests (the request with its moment, or the tool answers just read); what stands before it is sent again by the next request of the talk or loop, so that request reads it from the cache.
 - A request with one message marks no message. `ws_ai_final()` (no tools) marks only the system text and the message.
 
@@ -18,4 +18,4 @@ description: The prompt cache marks an Anthropic (Claude) model assistant reques
 - Usage: `input_tokens` is only what follows the last mark; `cache_creation_input_tokens` and `cache_read_input_tokens` beside it (read by `ws_ai_usage_tokens()`, `ai-tokens-cached.md`).
 
 ## What is not verified?
-- No call with a real key; tested on the request's shape (`tests/workspace_model_agents_test.php`, `test_workspace_model_anthropic_cache_marks`). The share read from the cache is measured at the plan's close-out.
+- No call with a real key; tested on the request's shape (`tests/workspace_model_agents_test.php`, `test_workspace_model_anthropic_cache_marks`). No request with the marks has run on a real site, so the share read from the cache is not measured (`assistant-prompt-cache-overview.md`).

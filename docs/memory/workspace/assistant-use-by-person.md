@@ -22,7 +22,7 @@ description: "Use by person" in Site Settings › Assistants and agents: who see
 - Names and pictures from `ws_people()`; the switches from one query of the team's user rows passed to `ws_user_may_use_assistants()`.
 
 ## What is never in the answer?
-- Owner (2026-12-14): figures only, never a talk's text. `ws_assistant_use_answer()` names every key: period, bounds, total, and for a person id, name, avatar, requests, tokens, share, last_at, last, left, on. No line, question's words, channel or place.
+- Owner (2026-12-14): figures only, never a talk's text. `ws_assistant_use_answer()` names every key: period, bounds, total, and for a person id, name, avatar, requests, tokens, cached, share, last_at, last, left, on. No line, question's words, channel or place.
 
 ## How is the switch saved?
 - At once, by the same action with `person` and `on`: `ws_assistant_use_set()` writes `user.use_assistants` through `pg_user_permission_assistants_sql('set', …)`, the SQL Edit User's save uses (`core/assistant-right.md`), audited as an update of the user. Team members only.
