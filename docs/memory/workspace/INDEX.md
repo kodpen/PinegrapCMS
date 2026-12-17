@@ -246,11 +246,12 @@
 - data-site-access-api.md: A Data table's site access in the external API and MCP (DT3): GET and POST /workspace/tables/{id}/site-access, WorkspaceTableSiteAccess, who may, why the save is no MCP tool
 - data-site-access-tab.md: The Share window's Site access tab of a Data table (DT2): who sees it, what it holds, the user picker's right, the site_save action and its checks
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: here]
+- data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend [decision: here]
 - data-site-rows.md: data_rows.php's read side (DT7): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
-- data-site-script-hunt.md: Bug hunt (2026-12-17) of pg_data.js on a site page against data_rows.php on a sandbox: the scenarios run, what was fixed, what read clean, what was left
-- data-site-script.md: pg_data.js (DT9), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, how refusals reach the page, where it is loaded from, what it never does
+- data-site-script-hunt.md: Bug hunt (2026-12-17) of pg_data.js on a site page against data_rows.php on a sandbox: the scenarios run, what was fixed, what read clean
+- data-site-script.md: pg_data.js (DT9), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, an add's key and its one resend, how refusals reach the page
 - data-site-writes-hunt.md: Bug hunt of data_rows.php's writes (add, update, delete): one_of on a list, an add's limits raced, a delete whose bin copy failed; what read clean
-- data-site-writes.md: data_rows.php's write side (DT8): add, update, delete from a site page; columns written, fixed values, checks, limits, row scope, the spent token, events off
+- data-site-writes.md: data_rows.php's write side (DT8): add, update, delete from a site page; columns written, fixed values, checks, limits, row scope, the spent token, an add's key, events off
 - data-tables-api.md: Data tables in the API and MCP with the Workspace off: the data module, what it merges (34 routes, row events, objects), the channel parts refused (403), its scope row and ceiling [decision: here]
 - data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it [decision: here]
 - data-tables-screen.md: The Data screen with the Workspace off (DT11): its gate, the screen's actions the switch lets through, the channel parts left out, the problem line of a table tied to a channel

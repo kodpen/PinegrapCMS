@@ -699,6 +699,7 @@
 - designer-inline-text-editing.md: Canvas in-place text editing: button-label spaces, colour/date/file input labels, no hint on bound text, an ended edit's key handler, shared-component edits, <html lang>.
 - designer-interactions-chapter.md: The chapter interaction (Colour chapter): the page takes a section's background and text colour while it holds the window's middle; fields, script, reduced motion, canvas, panel, tests.
 - designer-interactions-count.md: The count interaction (Count up): fields, how pg_fx.src.js reads the first number and counts it, reduced motion, the canvas, the panel, tests.
+- designer-interactions-hunt.md: Bug hunt of the designer's Interactions (2026-12-17): an inline link, icon or span with a moving effect stood still on the page, now drawn inline-block; what read clean
 - designer-interactions-more-entrances.md: The four later entrances (Zoom out, Blur in, Rotate in, Reveal, DO18): start and hover states, what Distance means for each, Reveal entrance-only, filter and clip-path composed with the node's own
 - designer-interactions-panel.md: Interactions section of the properties panel and on the canvas: nodes, rows, _sdFxSet(), undo, canvas binding, Play button, code view back to props._fx.
 - designer-interactions-part.md: The Interactions section of the designer's properties panel as the part 'interactions' (D5 part 7): what moved, what the core keeps, when it loads
