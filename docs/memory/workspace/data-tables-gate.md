@@ -13,7 +13,8 @@ module: data_tables
 
 ## Who asks it?
 - `workspace_recurring_job.php`: `ws_wtable_bin_purge()` on `ws_enabled() || pg_data_enabled()`, so binned tables and rows are deleted for good with the Workspace off.
-- To come, each in its own step of `plans/data-on-site.md`: the Data screen and its panel actions, the main menu row, the API module alone, the site widget and `data_rows.php`.
+- `includes/api/modules.php`: the `data` module, the table routes alone with the Workspace off (`data-tables-api.md`).
+- To come, each in its own step of `plans/data-on-site.md`: the Data screen and its panel actions, the main menu row, the site widget and `data_rows.php`.
 
 ## Where is it tested?
 - `tests/data_tables_gate_test.php`: the four tables, no tables no gate, no switch asked, loaded everywhere, the recurring job's purge.

@@ -77,6 +77,7 @@
     "Tables over the size limit are not converted by the upgrade; they are listed afterwards and can be converted one by one from the Database Engine screen.": "Boyut sınırını aşan tablolar yükseltme sırasında dönüştürülmez; sonrasında listelenir ve Veritabanı Motoru ekranından tek tek dönüştürülebilir.",
     "Tables that can be moved": "Taşınabilir masalar",
     "Tables, checklists, code and calculations with a title, from the channels and notes you read. The one you choose goes in as a copy, with where it came from.": "Okuyabildiğiniz kanallardaki ve notlardaki başlıklı tablolar, kontrol listeleri, kod ve hesaplar. Seçtiğiniz, nereden geldiğini belirten bir satırla kopya olarak eklenir.",
+    "Tables, their columns, rows and shares": "Tablolar, sütunları, satırları ve paylaşımları",
     "Tablet": "Tablet",
     "Tablet (MD)": "Tablet (MD)",
     "Tabs": "Sekmeler",

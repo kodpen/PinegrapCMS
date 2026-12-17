@@ -136,19 +136,29 @@ function ws_flows_alone_openapi_objects()
 /**
  * The permission row on the Application Access screen: the Workspace's own
  * scopes, which the flow routes ask, under the name of what they reach. The
- * mail routes, merged too while mail is on (api_mail_alone.php), ask the
- * same scopes: this row, read first, names both.
+ * mail routes (api_mail_alone.php) and the Data tables (api_data_alone.php),
+ * merged too while they are on, ask the same scopes: this row, read first,
+ * names them.
  *
  * @return array
  */
 function ws_flows_alone_scope_groups()
 {
     $mail = function_exists('ws_mail_on') && ws_mail_on();
+    $data = function_exists('pg_data_enabled') && pg_data_enabled();
+
+    if ($data) {
+        $label = $mail ? lang('Automation flows, data tables and e-mail') : lang('Automation flows and data tables');
+        $description = $mail ? lang('Flows, their runs and shares; data tables; e-mail conversations') : lang('Flows, their runs and shares; data tables');
+    } else {
+        $label = $mail ? lang('Automation flows and e-mail') : lang('Automation flows');
+        $description = $mail ? lang('Flows, their runs and shares; e-mail conversations') : lang('Flows, their runs and shares');
+    }
 
     return array(
         'workspace' => array(
-            'label'       => $mail ? lang('Automation flows and e-mail') : lang('Automation flows'),
-            'description' => $mail ? lang('Flows, their runs and shares; e-mail conversations') : lang('Flows, their runs and shares'),
+            'label'       => $label,
+            'description' => $description,
             'icon'        => 'bi-diagram-3',
             'read'        => 'workspace:read',
             'write'       => 'workspace:write',
