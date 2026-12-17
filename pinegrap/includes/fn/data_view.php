@@ -244,7 +244,8 @@ function pg_data_view_table($table_id)
  * @param int        $user_id the signed-in account, 0 when signed out
  * @param array|null $reader  pg_data_view_reader() (tests give their own)
  * @return array state ('' shown; gone, description, closed, refused), data
- *               (the checked description), name, columns {id: {name, type}},
+ *               (the checked description), name, columns {id: {name, type,
+ *               a money column's decimals}},
  *               rows [{cells}], cut
  */
 function pg_data_view_rows($table, $cfg, $user_id, $reader = null)
@@ -317,6 +318,12 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null)
 
     foreach ($shown as $id) {
         $out['columns'][$id] = array('name' => (string) ($columns[$id]['name'] ?? ''), 'type' => (string) ($columns[$id]['type'] ?? ''));
+
+        // A money cell comes as major units; the table writes it with the
+        // column's own decimals (0-3), not a fixed two.
+        if ($out['columns'][$id]['type'] === 'money') {
+            $out['columns'][$id]['decimals'] = isset($columns[$id]['options']['decimals']) ? max(0, min(3, (int) $columns[$id]['options']['decimals'])) : 2;
+        }
     }
 
     foreach ($rows as $row) {
@@ -411,22 +418,54 @@ function pg_data_view_date($value, $format)
 }
 
 /**
- * A cell of a table view as words: a number, money or formula figure by
- * the format, every digit (money's cents always two); a date by the format; the rest as the data
- * layer writes it. Pure.
+ * A figure written with its separators (en 1,234.5, tr 1.234,5) and at most
+ * $places decimals: padded to them when $pad, else without trailing zeros.
+ * A whole figure is written whole either way. Pure.
  *
- * @param string $type   the column's kind
- * @param mixed  $value  pg_data_view_rows()'s cell
+ * @param float  $n
+ * @param int    $places 0-6
+ * @param bool   $pad
  * @param string $format en | tr
  * @return string
  */
-function pg_data_view_cell_text($type, $value, $format)
+function pg_data_view_figure($n, $places, $pad, $format)
+{
+    $tr = ($format === 'tr');
+    $parts = explode('.', number_format(abs((float) $n), max(0, min(6, (int) $places)), '.', ''));
+    $fraction = $parts[1] ?? '';
+
+    if (($fraction !== '') && !$pad) {
+        $fraction = rtrim($fraction, '0');
+    }
+
+    if (trim($fraction, '0') === '') {
+        $fraction = '';
+    }
+
+    $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $tr ? '.' : ',', $parts[0]);
+    $minus = (($n < 0) && (($parts[0] !== '0') || ($fraction !== ''))) ? '-' : '';
+
+    return $minus . $whole . (($fraction !== '') ? ($tr ? ',' : '.') . $fraction : '');
+}
+
+/**
+ * A cell of a table view as words: a number or formula figure by the
+ * format with every decimal it holds (up to the six a column keeps); money
+ * by its column's decimals, a whole amount whole (1,200.50, 49); a date by
+ * the format; the rest as the data layer writes it. Pure.
+ *
+ * @param string $type     the column's kind
+ * @param mixed  $value    pg_data_view_rows()'s cell
+ * @param string $format   en | tr
+ * @param int    $decimals a money column's decimals (0-3)
+ * @return string
+ */
+function pg_data_view_cell_text($type, $value, $format, $decimals = 2)
 {
     if (in_array($type, array('number', 'money', 'formula'), true) && (pg_image_draw_data_number($value) !== null)) {
-        $text = pg_image_draw_data_format((float) pg_image_draw_data_number($value), $format, true);
+        $n = (float) pg_image_draw_data_number($value);
 
-        // Money keeps its cents in pairs: 1,200.50, never 1,200.5.
-        return (($type === 'money') && preg_match('/[.,]\d$/D', $text)) ? $text . '0' : $text;
+        return ($type === 'money') ? pg_data_view_figure($n, $decimals, true, $format) : pg_data_view_figure($n, 6, false, $format);
     }
 
     return ($type === 'date') ? pg_data_view_date($value, $format) : pg_image_draw_data_text($value);
@@ -462,7 +501,7 @@ function pg_data_view_table_html($read)
         $html .= '<tr>';
 
         foreach ($read['columns'] as $id => $column) {
-            $html .= '<td' . ($numeric($column['type']) ? ' class="text-end"' : '') . '>' . h(pg_data_view_cell_text($column['type'], $row['cells'][$id] ?? null, $d['format'])) . '</td>';
+            $html .= '<td' . ($numeric($column['type']) ? ' class="text-end"' : '') . '>' . h(pg_data_view_cell_text($column['type'], $row['cells'][$id] ?? null, $d['format'], (int) ($column['decimals'] ?? 2))) . '</td>';
         }
 
         $html .= '</tr>';
