@@ -536,6 +536,11 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     // old one (pg_user_reset_link_clear_sql()).
     $audit_before = pg_audit_fetch('user', $user_id);
 
+    // In the team before the save: an account the save takes out of it
+    // (disabled, or a role without the Workspace) passes on the channels it
+    // owns afterwards.
+    $was_in_team = pg_user_ws_in_team($user_id);
+
     $query =
         "UPDATE user
         SET
@@ -566,6 +571,10 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 
     pg_audit_record('update', 'user', $user_id, $audit_before);
 
+    if ($was_in_team && !pg_user_ws_in_team($user_id)) {
+        ws_channels_user_left_team($user_id, (int) $editor['id']);
+    }
+
     // A disabled account keeps no remembered device: its tokens are retired
     // with the switch, as a password reset retires them.
     if ($disabling) {
@@ -580,15 +589,46 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 }
 
 /**
+ * Is this account in the Workspace's team now? Loads the module when the
+ * site has its tables; false without them.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_user_ws_in_team($user_id)
+{
+    return pg_user_ws_load() && ws_user_in_team_now((int) $user_id);
+}
+
+/**
+ * Loads the Workspace module for an account's save or deletion, when the
+ * site has its tables.
+ *
+ * @return bool loaded
+ */
+function pg_user_ws_load()
+{
+    if (!is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    return ws_ready() && pg_schema_has('ws_channel_members');
+}
+
+/**
  * Deletes an account and everything that is only its own: sign-in tokens,
  * second factor and passkeys, linked identities, connected accounts,
  * favourites, back-in-stock requests, access records, address book, messages
  * and saved replies; open store credit is voided. The audit line keeps the row as it was. The caller has checked that the editor
- * reaches the account and that it is not the last administrator.
+ * reaches the account and that it is not the last administrator. It leaves
+ * its Workspace channels as by leaving (ws_channels_user_deleted()).
  *
  * @param int $user_id
+ * @param int $editor_id who deletes it; 0 for none
  */
-function pg_user_delete($user_id)
+function pg_user_delete($user_id, $editor_id = 0)
 {
     $user_id = (int) $user_id;
     $id = (string) $user_id;
@@ -635,6 +675,12 @@ function pg_user_delete($user_id)
     // later account given the same id must not inherit it.
     if (function_exists('pg_course_forget_user')) {
         pg_course_forget_user($user_id);
+    }
+
+    // Out of its Workspace channels while its name can still be read: the
+    // line names it in words, and a channel it owned passes on.
+    if (pg_user_ws_load()) {
+        ws_channels_user_deleted($user_id, (int) $editor_id);
     }
 
     db_q("DELETE FROM user WHERE user_id = ?", array($id)) or output_error('Query failed.');

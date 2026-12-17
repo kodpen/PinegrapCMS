@@ -1380,7 +1380,7 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
-            pg_user_delete($audit_user_id);
+            pg_user_delete($audit_user_id, (int) $user['id']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             

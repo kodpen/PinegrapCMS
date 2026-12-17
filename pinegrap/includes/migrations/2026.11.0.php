@@ -318,6 +318,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_volunteer_doc_seen_drop(); // 11.0.329
 	upgrade_2026_11_0_comment_likes();           // 11.0.330
 	upgrade_2026_11_0_ws_wtable_site_access(); // 11.0.331
+	upgrade_2026_11_0_ws_channel_owner_gone();   // 11.0.332
 
 }
 
@@ -11140,5 +11141,39 @@ function upgrade_2026_11_0_ws_wtable_site_access() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Data tables: each table can be opened to the site for viewing, adding, updating and deleting rows. Every table starts closed to the site.');
+
+}
+
+// 11.0.332 - The channels of a person who is gone, once for what happened
+// before a deleted, disabled or taken out account started to leave its lines
+// (includes/workspace/channel_gone.php). Memberships of accounts deleted
+// before are taken away without a line; a channel whose owner is gone passes
+// to the member of the team in it longest, with the line, and the new owner
+// gets the owner notification with no push. No schema changes. A rerun finds
+// only the channels nobody of the team could take over and changes nothing.
+function upgrade_2026_11_0_ws_channel_owner_gone() {
+
+	if (!install_table_exists('ws_channel_members') || !install_table_exists('ws_profiles')) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_channel_members')));
+
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	if (!ws_ready(true)) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_messages')));
+
+		return;
+	}
+
+	$passed = ws_channels_owner_gone_pass();
+
+	if ($passed > 0) {
+		install_ran(lang(array('string' => 'Workspace: {var:1} channels whose owner is gone passed to a member of the team', 'vars' => $passed)));
+		install_note('Workspace: channels whose owner was deleted, disabled or taken out of the team now belong to their longest member of the team, and say so.');
+	} else {
+		install_skipped(lang('Workspace: no channel whose owner is gone left to pass on'));
+	}
 
 }

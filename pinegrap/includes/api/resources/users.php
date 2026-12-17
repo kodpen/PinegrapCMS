@@ -1130,7 +1130,7 @@ function api_users_delete($params) {
 
 	api_dry_run_stop('deleted', 'user', array('id' => $id));
 
-	pg_user_delete($id);
+	pg_user_delete($id, (int) $owner['id']);
 
 	log_activity(lang(array(
 		'string' => 'User ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
