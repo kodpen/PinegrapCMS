@@ -1,6 +1,6 @@
 ---
 name: data-view-widget-panel
-description: The Data widget's panel (DT6): the tables it offers (only those the person manages, closed ones shown closed), its controls, how each write is held to the table's open columns
+description: The Data widget's panel (#16003): the tables it offers (only those the person manages, closed ones shown closed), its controls, how each write is held to the table's open columns
 ---
 
 ## Which tables does the panel offer?
@@ -26,4 +26,4 @@ description: The Data widget's panel (DT6): the tables it offers (only those the
 ## Where is it tested?
 - `tests/data_view_panel_test.php`: the shape (closed tables and columns), `_sdDataViewFit()` under Node, the wiring.
 
-Related: docs/memory/designer/data-view-widget.md, docs/memory/workspace/data-view.md, docs/memory/plans/data-on-site-widget.md
+Related: docs/memory/designer/data-view-widget.md, docs/memory/workspace/data-view.md, docs/memory/workspace/data-site-overview.md

@@ -1907,7 +1907,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/main-menu-automation-flows-row.md: Main menu row 26, Automation flows (#9169): its place at the top, its gate (the Flows screen's), the quiet count of flows running, the screen it lights, its icon and the live dot
 - ui/main-menu-communication-icon.md: The Communication row's drawing (row 9): a speech bubble with an arrow out and an arrow in, in the Marketing violet, its hover move; the megaphone it replaced
 - ui/main-menu-counts.md: Every count the main menu draws in one place: which row, red pill or quiet count, what it counts, the function, its hover sentence and the entry it opens
-- ui/main-menu-data-row.md: Main menu row 31, Data tables (DT12): its place under Automation flows, its gate pg_data_user_may() with the Workspace on or off, the screen it lights, its icon
+- ui/main-menu-data-row.md: Main menu row 31, Data tables (#15978): its place under Automation flows, its gate pg_data_user_may() with the Workspace on or off, the screen it lights, its icon
 - ui/main-menu-drawer-only.md: A drawer-only screen (output_header()'s menu_drawer, Page Design Studio): the main menu as the phone drawer at every width, opened by the screen's own button (#9712)
 - ui/main-menu-drawer-top-bar.md: Page Design Studio draws no panel top bar: its tools at the head of the main menu's drawer, Go to Site and the account at its foot, a dot on the menu button for an unread notification (FR5)
 - ui/main-menu-icons.md: Main menu icons: the rows' one-line drawings (pg_menu_icon()) on a tile in their category's colour (pg_menu_icon_tile(), pg_menu_category_tone()), the seven tones, the panel entries' tiles
@@ -2190,7 +2190,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842)
 - workspace/claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable
 - workspace/data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table
-- workspace/data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend
+- workspace/data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16057, issue #16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend
+- workspace/data-site-overview.md: Start file of Data on a site page: a table's Site access, the Data widget, data_rows.php, pg_data.js, Data with the Workspace off; decisions, rules, files, what was left out
 - workspace/data-tables-api.md: Data tables in the API and MCP with the Workspace off: the data module, what it merges (34 routes, row events, objects), the channel parts refused (403), its scope row and ceiling
 - workspace/data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it
 - workspace/direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team

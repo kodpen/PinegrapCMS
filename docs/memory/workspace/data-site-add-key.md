@@ -1,6 +1,6 @@
 ---
 name: data-site-add-key
-description: An add from a site page sent again after a lost answer is the same add (#16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend
+description: An add from a site page sent again after a lost answer is the same add (#16057, issue #16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend
 module: data_site
 ---
 

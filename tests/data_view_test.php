@@ -193,7 +193,7 @@ function test_data_view_svg_writes_every_case_of_the_fixture()
 	$f = data_view_test_fixture();
 
 	foreach ($f['cases'] as $case) {
-		$read = !empty($case['refused']) ? array('state' => 'refused') : array('columns' => $f['columns'], 'rows' => !empty($case['empty']) ? array() : $f['rows']);
+		$read = !empty($case['refused']) ? array('state' => 'refused') : array('columns' => $f['columns'], 'rows' => !empty($case['empty']) ? array() : ($case['rows'] ?? $f['rows']));
 		$marks = pg_image_draw_data_layer_marks($case['data'], $case['w'], $case['h'], $read, $f['words'])['marks'];
 		$svg = pg_data_view_svg($marks, $case['w'], $case['h'], 'A <chart> & more', 'pg-data-view-t');
 
@@ -298,6 +298,26 @@ function test_data_view_html_chart()
 	pg_assert_contains('<svg ', $html);
 	pg_assert_contains('South &lt;b&gt;&amp;&lt;/b&gt;', $html, 'a label escaped');
 	pg_assert_true(strpos($html, '<b>') === false, 'never as markup');
+}
+
+// A value below zero is drawn below the zero line with its sign, not as a column of no height.
+function test_data_view_html_chart_below_zero()
+{
+	$reader = data_view_test_reader();
+	$reader['rows'] = function ($table_id, $columns) {
+		return array(
+			array('id' => 1, 'created_by' => 3, 'cells' => array('11' => 'North', '12' => -120)),
+			array('id' => 2, 'created_by' => 3, 'cells' => array('11' => 'South', '12' => -45)),
+			array('id' => 3, 'created_by' => 3, 'cells' => array('11' => 'East', '12' => -310)),
+		);
+	};
+	$cfg = array('table' => 7, 'label' => 11, 'values' => array(12), 'title' => 'Refunds');
+	$html = pg_data_view_html($cfg, 0, false, $reader, data_view_test_table());
+
+	pg_assert_contains('>-310</text>', $html, 'the lowest column\'s figure keeps its sign');
+	pg_assert_contains('>-400</text>', $html, 'the scale reaches below the minimum');
+	pg_assert_contains('>0</text>', $html, 'the zero line has its figure');
+	pg_assert_true(strpos($html, '>100</text>') === false, 'no empty step above zero when nothing rises above it');
 }
 
 function test_data_view_a_visitor_sees_nothing_staff_see_why()

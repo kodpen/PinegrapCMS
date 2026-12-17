@@ -15,4 +15,4 @@ description: Decisions list, schema part 75 (2026-12-17): five site access colum
 - No schema for the rest of the plan: the row's owner is the existing `ws_wtable_rows.created_by`; the widget, the token and the limits store nothing new.
 - The `[SCHEME]` item: "Site access columns on ws_wtables and the ws_wtable_site_people table".
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/data-on-site.md, docs/memory/plans/data-on-site-access.md
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/data-site-overview.md, docs/memory/workspace/data-site-access.md

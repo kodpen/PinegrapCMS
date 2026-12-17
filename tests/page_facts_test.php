@@ -253,6 +253,7 @@ function test_page_facts_record_values()
 	pg_assert_false(strpos($body, '{pg-rv:__record__price}') !== false, 'a value off the list stays a binding');
 
 	$prev = pg_page_record_begin();
+	$body = pg_page_record_mark($body);
 	try {
 		pg_assert_contains('<h1></h1>', pg_page_facts_apply($body), 'no record: empty');
 
@@ -291,6 +292,7 @@ function test_page_facts_record_fields()
 	pg_assert_same(2, substr_count($body, '<!--pg-pf:'), 'a field token is a page condition; a bare prefix is not');
 
 	$prev = pg_page_record_begin();
+	$body = pg_page_record_mark($body);
 	try {
 		pg_page_record_publish('form_record', array('__field_city' => 'Istanbul', '__field_site' => 'https://x.test/', '__post_title' => 'T'));
 		$values = pg_page_record_values();
@@ -310,4 +312,65 @@ function test_page_facts_record_fields()
 	pg_page_record_publish('product', array('__field_city' => 'Ankara'));
 	pg_assert_false(isset(pg_page_record_values()['__record__field_city']), 'only a form record has fields');
 	pg_page_record_end($inner);
+}
+
+// A placeholder a visitor typed (a comment, a form answer drawn by a widget)
+// carries no mark: it stays as typed and never prints the record's value.
+function test_page_facts_record_placeholder_typed_by_a_visitor()
+{
+	pg_assert_same('{pg-rv.0123456789ab:__record__field_city} {pg-ru.0123456789ab:__record__post_image}',
+		pg_page_record_mark('{pg-rv:__record__field_city} {pg-ru:__record__post_image}', '0123456789ab'));
+	pg_assert_same('a {pg-rv:x}', pg_page_record_mark('a {pg-rv:x}', '0123456789ab'), 'only a record token');
+	pg_assert_same('{pg-rv:__record__field_city}', pg_page_record_mark('{pg-rv:__record__field_city}', 'nope'), 'a bad mark changes nothing');
+	pg_assert_same('<p>Ankara</p><p>{pg-rv:__record__field_phone}</p>',
+		pg_page_record_fill('<p>{pg-rv.0123456789ab:__record__field_city}</p><p>{pg-rv:__record__field_phone}</p>',
+			array('__record__field_city' => 'Ankara', '__record__field_phone' => '555'), '0123456789ab'));
+
+	$prev = pg_page_record_begin();
+	try {
+		pg_assert_true(pg_page_record_pass_open());
+		pg_page_record_publish('form_record', array('__field_city' => 'Ankara', '__field_phone' => '555'));
+		$design = pg_page_record_mark('<h1>{pg-rv:__record__field_city}</h1>');
+		$out = pg_page_facts_apply($design . '<div class="comment">{pg-rv:__record__field_phone}</div>');
+		pg_assert_contains('<h1>Ankara</h1>', $out);
+		pg_assert_false(strpos($out, '555') !== false, 'the comment does not print the field: ' . $out);
+		pg_assert_contains('{pg-rv:__record__field_phone}', $out, 'the comment shows as typed');
+	} finally {
+		pg_page_record_end($prev);
+	}
+	pg_assert_false(pg_page_record_pass_open(), 'the pass is closed');
+	pg_assert_true((bool)preg_match('/^[0-9a-f]{12}$/', pg_page_record_nonce()));
+	pg_assert_same(pg_page_record_nonce(), pg_page_record_nonce(), 'one mark a request');
+}
+
+// A row on a fact of the visit or the audience that cannot be evaluated
+// (its compared text left empty, an operator it does not know) cuts the
+// element outside a widget, as inside one; rows on other values draw as
+// before.
+function test_page_facts_unreadable_condition_fails_closed()
+{
+	$tree = _pf_root(array(
+		_pf_node('Turkey only', '__audience_country', 'eq', ''),
+		_pf_node('Bad operator', '__visit_signed_in', 'nope'),
+		_pf_node('Second row empty', '__visit_signed_in', '', '', array(array('__audience_device', 'eq', ' '))),
+		_pf_node('Record row empty', '__record__field_city', 'eq', ''),
+		_pf_node('Price row empty', '__price', 'eq', ''),
+		_pf_node('Always', '__visit_signed_in', 'empty'),
+	));
+	$body = _render_tree_node($tree, 0, 0);
+	foreach (array('Turkey only', 'Bad operator', 'Second row empty', 'Record row empty') as $text) {
+		pg_assert_false(strpos($body, $text) !== false, $text . ' is cut: ' . $body);
+	}
+	pg_assert_contains('Price row empty', $body, 'a row on another value draws as before');
+	pg_assert_contains('Always', _pf_seen($tree, _pf_facts(false, 0)));
+
+	pg_assert_false(pg_page_fact_unreadable(array()), 'no condition');
+	pg_assert_false(pg_page_fact_unreadable(_pf_node('x', '__visit_signed_in')['props']), 'a readable one');
+	pg_assert_true(pg_page_fact_unreadable(_pf_node('x', '__audience_group_4', 'eq', '')['props']));
+	pg_assert_false(pg_page_fact_unreadable(_pf_node('x', '__visit_signed_in', 'eq', '', array(array('__price', 'gt', '1')))['props']), 'mixed with another value');
+
+	// A required form control keeps its node, whatever the condition.
+	$required = _pf_node('Field', '__audience_country', 'eq', '');
+	$required['props']['_attrs'] = array(array('name' => 'required', 'value' => ''));
+	pg_assert_contains('Field', _render_tree_node($required, 0, 0));
 }

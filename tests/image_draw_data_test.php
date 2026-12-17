@@ -59,7 +59,7 @@ function test_image_draw_data_marks_match_the_fixture()
 	$f = image_draw_data_test_fixture();
 
 	foreach ($f['cases'] as $case) {
-		$read = !empty($case['refused']) ? array('state' => 'refused') : array('columns' => $f['columns'], 'rows' => !empty($case['empty']) ? array() : $f['rows']);
+		$read = !empty($case['refused']) ? array('state' => 'refused') : array('columns' => $f['columns'], 'rows' => !empty($case['empty']) ? array() : ($case['rows'] ?? $f['rows']));
 		$drawn = pg_image_draw_data_layer_marks($case['data'], $case['w'], $case['h'], $read, $f['words']);
 
 		pg_assert_true(image_draw_data_test_same($case['marks'], $drawn['marks']), $case['name'] . ' draws the fixture\'s marks');
@@ -353,4 +353,60 @@ function test_image_draw_data_rows_shape()
 	$f = image_draw_data_test_fixture();
 	$drawn = pg_image_draw_data_layer_marks($f['cases'][0]['data'], $f['cases'][0]['w'], $f['cases'][0]['h'], ws_canvas_data_rows_shape($f['columns'], $f['rows']), $f['words']);
 	pg_assert_true(image_draw_data_test_same($f['cases'][0]['marks'], $drawn['marks']), 'the read\'s shape is what the layer draws from');
+}
+
+// The value axis: without a value below zero the axis of 0..max as before; below zero both sides on whole steps with zero on a gridline.
+function test_image_draw_data_scale()
+{
+	foreach (array(0.5, 7, 42, 99, 1500, 15250, 87654) as $n) {
+		$sc = pg_image_draw_data_scale(0, $n, 5);
+		$step = pg_image_draw_data_step($n, 5);
+		$k = max(1, (int) ceil($n / $step - 1e-9));
+		$k += ($n > $step * ($k - 0.25)) ? 1 : 0;
+
+		pg_assert_same(array(0, 0, $step * $k), array($sc['below'], $sc['lo'], $sc['hi']), 'no value below zero: as before ' . $n);
+	}
+
+	$none = pg_image_draw_data_scale(0, 0, 5);
+	pg_assert_true(($none['lo'] === 0) && ($none['above'] >= 1) && ($none['hi'] > 0), 'no value at all keeps an axis above zero');
+
+	$sc = pg_image_draw_data_scale(-900, 1200, 5);
+	pg_assert_same(array(500, 3, 3, -1500, 1500), array((int) $sc['step'], $sc['below'], $sc['above'], (int) $sc['lo'], (int) $sc['hi']), 'mixed: both sides with room for their figure');
+	pg_assert_true(($sc['lo'] <= -900) && ($sc['hi'] >= 1200), 'the scale holds the minimum and the maximum');
+
+	$sc = pg_image_draw_data_scale(-310, 1e-9, 5);
+	pg_assert_same(array(100, 4, 0, -400, 0), array((int) $sc['step'], $sc['below'], $sc['above'], (int) $sc['lo'], (int) $sc['hi']), 'all below zero: no step above the zero line');
+
+	$sc = pg_image_draw_data_scale(-0.3, 0.2, 5);
+	pg_assert_true(abs($sc['lo'] / $sc['step'] + $sc['below']) < 1e-9, 'zero falls on a gridline');
+}
+
+// The browser's twin gives the same scale (M.dataScale()).
+function test_image_draw_data_scale_matches_the_model()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$pairs = array(array(0, 15250), array(0, 1e-9), array(-900, 1200), array(-310, 1e-9), array(-0.3, 0.2), array(-45, 7));
+	$out = array();
+	@exec('node -e ' . escapeshellarg('var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . '); console.log(JSON.stringify(' . json_encode($pairs) . '.map(function (p) { return M.dataScale(p[0], p[1], 5); })));') . ' 2>&1', $out, $code);
+	pg_assert_same(0, $code, implode("\n", $out));
+	$js = json_decode(implode("\n", $out), true);
+
+	foreach ($pairs as $i => $pair) {
+		$php = pg_image_draw_data_scale($pair[0], $pair[1], 5);
+
+		foreach (array('step', 'lo', 'hi', 'below', 'above') as $key) {
+			pg_assert_true(abs($php[$key] - $js[$i][$key]) < 1e-9, 'scale ' . json_encode($pair) . ' ' . $key);
+		}
+	}
 }
