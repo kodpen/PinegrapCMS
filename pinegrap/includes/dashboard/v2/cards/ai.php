@@ -659,7 +659,9 @@ function pg_dashboard_v2_ai_talk($viewer)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 
     $assistants = pg_assistant_panel_assistants(ws_assistants());
-    $key = pg_assistant_panel_pick($assistants, '');
+    // The assistant the column opens on: the one chosen in its picker this
+    // session (assistant_talk_open), else Pinegrap AI, else Claude.
+    $key = pg_assistant_panel_pick($assistants, pg_assistant_panel_chosen());
 
     if (($key === '') || (ws_talk_open_refusal(true, $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key)) !== '')) {
         return null;
