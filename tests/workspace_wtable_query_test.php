@@ -94,6 +94,12 @@ function test_workspace_wtable_query_read()
 	pg_assert_true(ws_wtable_query_active(ws_wtable_query('', 'all', 0, 'desc')));
 	pg_assert_true(ws_wtable_query_active(ws_wtable_query('', 'all', 3)));
 	pg_assert_true(ws_wtable_query_active($query));
+
+	// Conditions that cannot be read are a query too, so the caller's
+	// check refuses them rather than keeping every row.
+	pg_assert_true(ws_wtable_query_active(ws_wtable_query('{"column":2,"op":"gt","value":3}')), 'an object is no list');
+	pg_assert_true(ws_wtable_query_active(ws_wtable_query('[{"column":2')), 'broken JSON');
+	pg_assert_true(ws_wtable_query_refusal(array(), ws_wtable_query('[{"column":2')) !== '');
 }
 
 // A query is refused, condition by condition, when it does not fit the
