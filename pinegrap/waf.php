@@ -3053,7 +3053,11 @@ function waf_script_name()
  */
 function waf_script_name_from($script_name, $script_filename, $software_dir)
 {
-    $script = basename((string) $script_name);
+    // Lower case: a server whose file system ignores case (IIS, macOS) runs
+    // reset_password.php for /Reset_Password.php, and the lists this name is
+    // matched against are lower case, so a request spelt in another case
+    // skipped the sensitive allowance and the ceiling on open requests.
+    $script = strtolower(basename((string) $script_name));
 
     if ($script !== 'index.php' || (string) $script_filename === '') {
         return $script;
@@ -5703,12 +5707,14 @@ function waf_request_names_script($names)
  *
  * @param string   $script_name SCRIPT_NAME
  * @param string   $request_uri REQUEST_URI
- * @param string[] $names       script file names
+ * @param string[] $names       script file names, lower case
  * @return bool
  */
 function waf_names_script_in($script_name, $request_uri, $names)
 {
-    $script = basename((string) $script_name);
+    // Without case, for the reason waf_script_name_from() gives: /API.php
+    // runs api.php on IIS, and was spared the api.php allowance.
+    $script = strtolower(basename((string) $script_name));
 
     if (in_array($script, $names, true)) {
         return true;
@@ -5718,7 +5724,7 @@ function waf_names_script_in($script_name, $request_uri, $names)
         return false;
     }
 
-    foreach (explode('/', waf_request_path_decoded($request_uri)) as $segment) {
+    foreach (explode('/', strtolower(waf_request_path_decoded($request_uri))) as $segment) {
 
         if (substr($segment, -4) === '.php') {
             return in_array($segment, $names, true);
