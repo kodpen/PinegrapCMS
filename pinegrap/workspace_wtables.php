@@ -962,7 +962,7 @@ if (!$table) {
         </div>';
     } else {
         $list_name = WS_WTABLE_LIST;
-        $list_columns = ws_wtable_list_columns();
+        $list_columns = ws_wtable_list_columns($workspace_on);
         $tables = ws_wtable_list_pick($reached, $scope, $channels);
 
         // A heading's sort is kept as on every printed list; the store
@@ -995,7 +995,7 @@ if (!$table) {
                 'people'   => empty($tables) ? array() : ws_people(array_column($tables, 'user_id')),
                 'channels' => $channels,
                 'confirms' => $confirms,
-                'canvases' => ws_canvas_uses($viewer, array_column($tables, 'id')),
+                'canvases' => $workspace_on ? ws_canvas_uses($viewer, array_column($tables, 'id')) : array(),
             )),
         ));
 
