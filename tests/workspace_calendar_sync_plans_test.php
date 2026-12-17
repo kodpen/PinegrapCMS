@@ -175,5 +175,5 @@ function test_workspace_calendar_sync_plans_repeat_one_event_a_time()
 
 	pg_assert_same(array('ws-plan-7-20261127', 'ws-plan-7-20261204'), array_column($items, 'uid'), 'the times in the window, each its own uid');
 	pg_assert_same(mktime(10, 0, 0, 12, 4, 2026), $items[1]['start'], 'at the plan\'s hour');
-	pg_assert_contains('ws_personal_plans_between((int) $viewer[\'id\'], $since_ts, $until_ts, false)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php'), 'one row a plan, laid out here');
+	pg_assert_contains('ws_personal_plans_between((int) $viewer[\'id\'], $since_ts, $until_ts, false, true)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php'), 'one row a plan, laid out here');
 }

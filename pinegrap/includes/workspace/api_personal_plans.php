@@ -378,7 +378,7 @@ function ws_api_personal_plans_list($params)
     $out = array();
 
     // A repeating plan once, with its rule and its times in the span.
-    $plans = array_values(array_filter(ws_personal_plans_between((int) $viewer['id'], $span[0], $span[1], false), function ($plan) use ($viewer) {
+    $plans = array_values(array_filter(ws_personal_plans_between((int) $viewer['id'], $span[0], $span[1], false, true), function ($plan) use ($viewer) {
         return ws_personal_plan_can_edit((int) $viewer['id'], $plan);
     }));
     $skips = ws_personal_plan_skips(array_column($plans, 'id'));
