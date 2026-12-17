@@ -1,6 +1,6 @@
 ---
 name: chat-window-close-delete-ai
-description: Panel chat page: close/delete leave only on success, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
+description: Panel chat page: close/delete leave only on success, one closing line when two close at once, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
 ---
 
 ## When do Close and Delete Conversation leave the conversation?
@@ -9,6 +9,9 @@ description: Panel chat page: close/delete leave only on success, the closer's r
 
 ## Why is a closed conversation not unread for the person who closed it?
 - `pg_chat_close()` moves the closer's own read column (`initiator_last_read_id` or `target_last_read_id`, by side) onto the closing message, like a sender's on their own message. The other side still sees it as new. Before, the closer got an unread badge for their own close.
+
+## What if two people close the same chat at once?
+- `pg_chat_close()` flips the status with `WHERE status = 'open'` and writes the "Conversation closed." line only when its own update changed the row; the other request answers `closed: true` as for a chat already closed. Before, both wrote a closing line and the later `closed_by` won (chat requests hunt).
 
 ## How does an image attachment open?
 - `attachmentNode()` wraps the preview in `<a href target=_blank rel=noopener>`; the image `alt` names the link. Before, it was an `<img>` with a click handler only, unreachable from the keyboard.

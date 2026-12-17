@@ -1562,6 +1562,20 @@ function pg_chat_close($conversation_id)
 
     $now = time();
 
+    // The status flips only while the row is still open, so of two staff
+    // closing the same chat at once only one writes the closing line; the
+    // other finds it closed and answers as for a closed chat.
+    db("UPDATE chat_conversations SET
+            status = 'closed',
+            closed_at = '" . e($now) . "',
+            closed_by = '" . e($me) . "'
+        WHERE id = '" . e((int) $conversation['id']) . "'
+            AND status = 'open'");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return array('status' => 'success', 'data' => array('closed' => true));
+    }
+
     // The closure is also written as a system message so it stays visible
     // in the history.
     db("INSERT INTO chat_messages
@@ -1577,9 +1591,6 @@ function pg_chat_close($conversation_id)
     $my_read_column = ($side == 'initiator') ? 'initiator_last_read_id' : 'target_last_read_id';
 
     db("UPDATE chat_conversations SET
-            status = 'closed',
-            closed_at = '" . e($now) . "',
-            closed_by = '" . e($me) . "',
             last_message_id = '" . e($message_id) . "',
             " . $my_read_column . " = '" . e($message_id) . "',
             last_message_at = '" . e($now) . "',
