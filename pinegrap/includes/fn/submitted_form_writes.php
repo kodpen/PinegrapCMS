@@ -414,6 +414,9 @@ function pg_submitted_form_delete($form_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
     pg_seo_record_delete(array($form_id));
 
+    // Its answers to "Was this helpful?" (includes/fn/kb_votes.php).
+    pg_kb_vote_delete_records(array($form_id));
+
     // Identifiers only, as form.submitted: the answers are gone, and they
     // were never posted to a receiver.
     if ($record) {

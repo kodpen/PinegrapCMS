@@ -22,7 +22,10 @@ module: kb_votes
 - `pg_kb_votes` (`PG_KB_VOTE_COOKIE`): record ids joined by `.`, newest last, at most 100, a year, `SameSite=Lax`, not HttpOnly (the script reads it; it holds only ids). Listed as necessary in `pg_consent_catalogue()` while the table is there.
 
 ## Where are the counts shown?
-- The record list of submitted forms (`view_submitted_forms.php`) narrowed to one collection form (Custom Form, or one form in the advanced filters: `pg_kb_vote_list_form()`): columns "Helpful: Yes" and "Helpful: No" before Action, number kind, not sorted, empty for none (`pg_submitted_form_list_vote_columns()` / `_vote_cells()`, one grouped read per batch, `pg_kb_vote_counts()`).
+- The record list of submitted forms (`view_submitted_forms.php`) narrowed to a collection form (Custom Form, a form name on several pages or the page its Page filter picks, or the forms of the advanced filters, one a collection: `pg_kb_vote_list_form()`): columns "Helpful: Yes" and "Helpful: No" before Action, number kind, not sorted, empty for none (`pg_submitted_form_list_vote_columns()` / `_vote_cells()`, one grouped read per batch, `pg_kb_vote_counts()`).
+
+## What happens to the answers when a record is deleted?
+- They go with it (`pg_kb_vote_delete_records()`, from `pg_submitted_form_delete()` and the import's undo `pg_import_unwrite_record()`), so a record id handed out again starts with none. Before the bug hunt of 2026-12-17 they stayed.
 
 ## Tests?
 - `tests/kb_votes_test.php`. The step, the endpoint, the list and the page against a database and in a browser were not run in the cloud session (PR #12230).

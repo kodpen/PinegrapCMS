@@ -294,8 +294,9 @@ function pg_kb_vote_counts($record_ids)
 }
 
 /**
- * The record list's form whose votes it counts: the one form the list is
- * narrowed to, when its records can be voted on.
+ * The record list's form whose votes it counts: the first of the forms the
+ * list is narrowed to whose records can be voted on. A form name on several
+ * pages counts too; each row's answers are read by its record.
  *
  * @param array $state the list's session filters
  *                     ($_SESSION['software']['forms']['view_submitted_forms'])
@@ -303,29 +304,78 @@ function pg_kb_vote_counts($record_ids)
  */
 function pg_kb_vote_list_form($state)
 {
-    $form_id = pg_kb_vote_list_form_id(is_array($state) ? $state : array());
+    foreach (pg_kb_vote_list_form_ids(is_array($state) ? $state : array()) as $form_id) {
+        if (pg_kb_vote_form_open($form_id)) {
+            return $form_id;
+        }
+    }
 
-    return pg_kb_vote_form_open($form_id) ? $form_id : 0;
+    return 0;
 }
 
 /**
- * The one form the record list is narrowed to: Custom Form in the simple
- * view, a single form in the advanced one. Pure.
+ * The forms the record list is narrowed to: Custom Form in the simple view
+ * (a form name on several pages is their ids joined with commas, and the
+ * Page filter may pick one of them), the forms of the advanced one. Pure.
  *
  * @param array $state the list's session filters
- * @return int 0 for all forms or several
+ * @return int[] none for all forms
  */
-function pg_kb_vote_list_form_id($state)
+function pg_kb_vote_list_form_ids($state)
 {
-    if (!empty($state['advanced_filters'])) {
-        $forms = (isset($state['custom_forms']) && is_array($state['custom_forms'])) ? array_values($state['custom_forms']) : array();
+    $parse = function ($value) {
+        $ids = array();
 
-        return (count($forms) === 1) ? max(0, (int) $forms[0]) : 0;
+        foreach ((array) $value as $pick) {
+            if (!is_scalar($pick)) {
+                continue;
+            }
+
+            foreach (explode(',', (string) $pick) as $id) {
+                $id = trim($id);
+
+                if (preg_match('/^[1-9][0-9]{0,9}$/', $id) === 1) {
+                    $ids[(int) $id] = (int) $id;
+                }
+            }
+        }
+
+        return array_values($ids);
+    };
+
+    if (!empty($state['advanced_filters'])) {
+        return (isset($state['custom_forms']) && is_array($state['custom_forms'])) ? $parse($state['custom_forms']) : array();
     }
 
     $form = isset($state['custom_form']) ? $state['custom_form'] : '';
+    $ids = is_scalar($form) ? $parse($form) : array();
+    $page = (isset($state['form_page']) && is_scalar($state['form_page'])) ? (int) $state['form_page'] : 0;
 
-    return (is_scalar($form) && preg_match('/^[1-9][0-9]*$/', (string) $form) === 1) ? (int) $form : 0;
+    return ((count($ids) > 1) && in_array($page, $ids, true)) ? array($page) : $ids;
+}
+
+/**
+ * Removes the answers given on records, when the records are deleted, so a
+ * record id the database hands out again starts with none.
+ *
+ * @param int[] $record_ids forms.id
+ * @return void
+ */
+function pg_kb_vote_delete_records($record_ids)
+{
+    $ids = array();
+
+    foreach ((array) $record_ids as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    if (!$ids || !pg_kb_votes_ready()) {
+        return;
+    }
+
+    db_q("DELETE FROM kb_votes WHERE record_id IN (" . implode(',', $ids) . ")");
 }
 
 /**
