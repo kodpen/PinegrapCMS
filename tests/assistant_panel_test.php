@@ -317,7 +317,7 @@ function test_assistant_panel_talk_lines()
 
 	$line = ws_talk_line(array('id' => 9, 'mine' => true, 'kind' => 'message', 'html' => '<p>Hi</p>', 'time' => '11:00', 'timestamp' => $now - 3600), 'Orders', $now);
 	pg_assert_same(array('id' => 9, 'mine' => true, 'quiet' => false, 'html' => '<p>Hi</p>', 'time' => '11:00', 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Orders', 'origin' => '', 'file' => null,
-		'parent' => null, 'reactions' => array(), 'can_react' => false), $line);
+		'parent' => null, 'reactions' => array(), 'can_react' => false, 'can_edit' => false, 'raw' => '', 'edited' => false, 'edited_time' => ''), $line);
 	pg_assert_same('studio', ws_talk_line(array('id' => 11, 'html' => 'x', 'timestamp' => $now), 'Studio · Home page', $now, 'studio')['origin'], 'where it was asked, for the fold');
 	pg_assert_contains("ws_talk_place_parse(\$tag)", pg_test_function_source('ws_talk_view_lines'));
 	pg_assert_true(ws_talk_line(array('id' => 10, 'kind' => 'system', 'html' => 'x', 'timestamp' => $now), '', $now)['quiet'], 'a refusal is a quiet line');

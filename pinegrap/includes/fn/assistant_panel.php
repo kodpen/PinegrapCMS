@@ -359,6 +359,13 @@ function pg_assistant_panel_words()
         'replying_to'   => lang(array('string' => 'Replying to {var:1}: {var:2}', 'vars' => array('{name}', '{text}'))),
         'earlier_message' => lang('An earlier message'),
         'reply_go_to'   => lang('Show the message this answers'),
+        // Edit on the person's own line: the box, its mark after, and the
+        // line while the assistant waits ({name} the assistant's).
+        'edit'          => lang('Edit'),
+        'edit_field'    => lang('Edit'),
+        'save'          => lang('Save'),
+        'edited'        => lang('edited'),
+        'edit_waiting'  => lang(array('string' => 'Being edited, {var:1} is waiting', 'vars' => '{name}')),
     );
 }
 
@@ -479,6 +486,8 @@ function pg_assistant_talk_open($user, $request)
     $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();
     $data['running'] = (count($open) > 0);
     $data['work'] = ws_talk_work_running($open);
+    // The assistant waits while its person edits the line that asked it.
+    $data['held'] = ws_talk_held_name($open);
     $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
 
     // Shown, the talk is read: the Workspace row's unread dot goes.
@@ -741,6 +750,7 @@ function pg_assistant_talk_sync($user, $request)
         'lines'   => $lines,
         'running' => count($open) > 0,
         'work'    => ws_talk_work_running($open),
+        'held'    => ws_talk_held_name($open),
     );
 
     if (!$data['running']) {

@@ -36,10 +36,15 @@
  * .pg-assistant-line: a reply's box over it (the answered line's name and
  * words, hooked to the bubble), its reactions under it and a short bar on
  * hover, on focus and under a tapped line on a phone: the reaction picker,
- * Reply and Copy. The same entries, the emoji row on top, open as a menu
- * on a right click, a long press and the menu key. A reaction is the
- * Workspace's (ws_react) and asks nobody; Reply puts "Replying to …" over
- * the field and the next line goes with the answered line (parent_id).
+ * Reply, Copy and, on the person's own line, Edit. The same entries, the
+ * emoji row on top, open as a menu on a right click, a long press and the
+ * menu key. A reaction is the Workspace's (ws_react) and asks nobody;
+ * Reply puts "Replying to …" over the field and the next line goes with
+ * the answered line (parent_id). Edit turns the line into a box with Save
+ * and Cancel (the Workspace's ws_edit); while the box is open and a
+ * request of the talk is open, the line's request is held (ws_edit_hold,
+ * a beat at most every 20 seconds of typing) and the talk says the
+ * assistant waits; the saved line is marked "edited".
  *
  * The holder holds .pg-assistant-context, .pg-assistant-about,
  * .pg-assistant-talk and .pg-assistant-foot (and .pg-assistant-more in its
@@ -242,6 +247,13 @@
         var menuOpener = null;
         var menuAt = 0;
         var keyAt = 0;
+        // The line being edited ({id, item, form, area, save, error, beat:
+        // when the hold was last beaten}), and the name of the assistant
+        // waiting while a line that asked it is edited (the server's).
+        var editing = null;
+        var held = data.held || "";
+        // How often the edit box holds the request again while typed in.
+        var BEAT = 20000;
 
         var log = el("div", "pg-assistant-log");
         log.setAttribute("role", "log");
@@ -315,7 +327,17 @@
                 return node;
             }
 
-            var wrap = el("div", "pg-assistant-line " + (item.mine ? "pg-assistant-line-me" : "pg-assistant-line-answer"));
+            var inEdit = !!(editing && (editing.id === item.id));
+
+            if (inEdit) {
+                node = editing.form;
+            } else if (item.edited) {
+                var mark = el("span", "pg-assistant-edited", words.edited);
+                mark.title = item.edited_time || words.edited;
+                node.appendChild(mark);
+            }
+
+            var wrap = el("div", "pg-assistant-line " + (item.mine ? "pg-assistant-line-me" : "pg-assistant-line-answer") + (inEdit ? " is-editing" : ""));
             wrap.setAttribute("data-line", item.id);
             wrap.setAttribute("role", "article");
             wrap.tabIndex = -1;
@@ -327,7 +349,9 @@
             if (item.reactions && item.reactions.length) {
                 wrap.appendChild(reactionRow(item));
             }
-            wrap.appendChild(lineBar(item, wrap));
+            if (!inEdit) {
+                wrap.appendChild(lineBar(item, wrap));
+            }
 
             // A right click, the menu key and Shift+F10 open the menu; a
             // keyboard one stands at the line, not at the pointer.
@@ -339,8 +363,8 @@
             wrap.addEventListener("contextmenu", function (event) {
                 var keyed = (Date.now() - keyAt < 400) || (!event.clientX && !event.clientY);
 
-                // A link keeps the browser's own menu.
-                if (!keyed && event.target.closest("a")) {
+                // A link and the edit box keep the browser's own menu.
+                if ((!keyed && event.target.closest("a")) || event.target.closest(".pg-assistant-edit")) {
                     return;
                 }
                 event.preventDefault();
@@ -352,7 +376,7 @@
             // Android's is kept from opening it twice.
             var press = 0;
             wrap.addEventListener("touchstart", function (event) {
-                if (event.touches.length !== 1) {
+                if ((event.touches.length !== 1) || event.target.closest(".pg-assistant-edit")) {
                     return;
                 }
                 var touch = event.touches[0];
@@ -542,7 +566,156 @@
             field.focus();
         }
 
-        // The line's bar: the reaction picker, Reply, Copy.
+        // Edit: the line becomes a box with Save and Cancel. While a request
+        // of the talk is open the line's own is held, so the assistant
+        // answers the saved words; the server holds nothing for a line
+        // already answered.
+        function startEdit(item) {
+            if (editing) {
+                stopEdit(true);
+            }
+
+            var form = el("form", "pg-assistant-box pg-assistant-edit");
+            var area = el("textarea", "pg-assistant-field pg-assistant-edit-field");
+            var buttons = el("div", "pg-assistant-edit-row");
+            var error = el("p", "pg-text-2 pg-assistant-edit-error");
+            var cancel = el("button", "pg-button pg-button-quiet pg-button-sm", words.cancel);
+            var save = el("button", "pg-button pg-button-fill pg-button-sm", words.save);
+
+            area.value = item.raw || plainText(item);
+            area.rows = Math.min(8, Math.max(2, area.value.split("\n").length));
+            area.maxLength = data.max || 4000;
+            area.setAttribute("aria-label", words.edit_field);
+            error.hidden = true;
+            error.setAttribute("role", "alert");
+            cancel.type = "button";
+            save.type = "submit";
+            buttons.appendChild(cancel);
+            buttons.appendChild(save);
+            form.appendChild(area);
+            form.appendChild(error);
+            form.appendChild(buttons);
+
+            editing = {id: item.id, item: item, form: form, area: area, save: save, error: error, beat: 0};
+
+            cancel.addEventListener("click", function (event) {
+                event.stopPropagation();
+                stopEdit(true);
+            });
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                saveEdit();
+            });
+            area.addEventListener("input", function () {
+                if (editing && editing.beat && (Date.now() - editing.beat > BEAT)) {
+                    holdBeat();
+                }
+            });
+            // Enter saves, Shift+Enter starts a new line, Escape cancels.
+            area.addEventListener("keydown", function (event) {
+                event.stopPropagation();
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    stopEdit(true);
+                } else if ((event.key === "Enter") && !event.shiftKey && !event.isComposing) {
+                    event.preventDefault();
+                    saveEdit();
+                }
+            });
+
+            if (running) {
+                holdBeat();
+            }
+            draw(true);
+            area.focus();
+            area.setSelectionRange(area.value.length, area.value.length);
+        }
+
+        function holdBeat() {
+            editing.beat = Date.now();
+            // Once held, the talk is read again at once: it says the
+            // assistant waits.
+            send({action: "ws_edit_hold", message_id: editing.id}).done(function (answer) {
+                if (running && answer && answer.data && answer.data.held) {
+                    later(true);
+                }
+            });
+        }
+
+        // Closes the box; unsaved (release), the held request goes on with
+        // the words of before.
+        function stopEdit(release) {
+            if (!editing) {
+                return;
+            }
+            var id = editing.id;
+            if (release && editing.beat) {
+                send({action: "ws_edit_hold", message_id: editing.id, release: 1}).always(function () {
+                    if (running) {
+                        later(true);
+                    }
+                });
+            }
+            editing = null;
+            draw(true);
+            var back = log.querySelector('[data-line="' + id + '"]');
+            if (back) {
+                back.focus({preventScroll: true});
+            }
+        }
+
+        function saveEdit() {
+            if (!editing || editing.save.disabled) {
+                return;
+            }
+            var item = editing.item;
+            var text = editing.area.value.trim();
+            var box = editing;
+
+            if (!text && !item.file) {
+                return;
+            }
+            box.save.disabled = true;
+            box.error.hidden = true;
+
+            send({action: "ws_edit", message_id: item.id, body: text}).done(function (answer) {
+                var got = (answer && answer.status === "success" && answer.data && answer.data.message) ? answer.data.message : null;
+
+                if (!got) {
+                    box.error.textContent = (answer && answer.message) || words.failed;
+                    box.error.hidden = false;
+                    return;
+                }
+                [lines, past].forEach(function (list) {
+                    list.forEach(function (one) {
+                        if (one.id === item.id) {
+                            one.html = got.html;
+                            one.raw = got.raw || text;
+                            one.edited = !!got.edited;
+                            one.edited_time = got.edited_time || "";
+                        }
+                    });
+                });
+                if (editing === box) {
+                    editing = null;
+                }
+                draw(true);
+                // A run that started over reads the new words.
+                if (running) {
+                    if (assistant.key === "claude") {
+                        send({action: "ws_claude_kick"});
+                    }
+                    later(true);
+                }
+            }).fail(function () {
+                box.error.textContent = words.failed;
+                box.error.hidden = false;
+            }).always(function () {
+                box.save.disabled = false;
+            });
+        }
+
+        // The line's bar: the reaction picker, Reply, Copy, Edit.
         function lineBar(item) {
             var bar = el("div", "pg-assistant-tools");
             bar.setAttribute("role", "toolbar");
@@ -577,6 +750,11 @@
             tool("bi-copy", words.copy, function () {
                 copyLine(item);
             });
+            if (item.can_edit) {
+                tool("bi-pencil", words.edit, function () {
+                    startEdit(item);
+                });
+            }
 
             return bar;
         }
@@ -617,7 +795,11 @@
             }
 
             if (!emojiOnly) {
-                [["bi-reply", words.reply, function () { startReply(item); }], ["bi-copy", words.copy, function () { copyLine(item); }]].forEach(function (entry) {
+                var entries = [["bi-reply", words.reply, function () { startReply(item); }], ["bi-copy", words.copy, function () { copyLine(item); }]];
+                if (item.can_edit) {
+                    entries.push(["bi-pencil", words.edit, function () { startEdit(item); }]);
+                }
+                entries.forEach(function (entry) {
                     var li = el("li");
                     var b = el("button", "menu-item");
                     var mark = icon(entry[0]);
@@ -936,6 +1118,8 @@
 
         function draw(keepPlace) {
             var fromFoot = talkBox.scrollHeight - talkBox.scrollTop;
+            // The edit box is drawn again as it stands, its caret kept.
+            var caret = (editing && (document.activeElement === editing.area)) ? [editing.area.selectionStart, editing.area.selectionEnd] : null;
             log.textContent = "";
 
             if (earlier) {
@@ -999,12 +1183,18 @@
                 }
                 var wait = el("p", "pg-text-meta pg-assistant-wait");
                 var late = askedAt && (Date.now() - askedAt > LATE);
-                if (!late) {
-                    var spin = el("span", "spinner-border spinner-border-sm");
-                    spin.setAttribute("aria-hidden", "true");
-                    wait.appendChild(spin);
+                // A line that asked is being edited: the assistant waits.
+                if (held) {
+                    wait.appendChild(icon("bi-pencil"));
+                    wait.appendChild(el("span", "", String(words.edit_waiting || "").replace("{name}", held)));
+                } else {
+                    if (!late) {
+                        var spin = el("span", "spinner-border spinner-border-sm");
+                        spin.setAttribute("aria-hidden", "true");
+                        wait.appendChild(spin);
+                    }
+                    wait.appendChild(el("span", "", late ? words.late : words.working));
                 }
-                wait.appendChild(el("span", "", late ? words.late : words.working));
                 log.appendChild(wait);
             }
 
@@ -1034,6 +1224,11 @@
             // the one that was in sight where it was.
             talkBox.scrollTop = keepPlace ? (talkBox.scrollHeight - fromFoot) : talkBox.scrollHeight;
             drawBox();
+
+            if (caret && editing.area.isConnected) {
+                editing.area.focus({preventScroll: true});
+                editing.area.setSelectionRange(caret[0], caret[1]);
+            }
         }
 
         // The writing box: the field, then "+", the assistant's picture and
@@ -1198,6 +1393,7 @@
                 lines = got.lines || [];
                 earlier = !!got.earlier;
                 running = !!got.running;
+                held = got.held || "";
                 previous = got.previous || null;
                 past = [];
                 pastRead = false;
@@ -1316,14 +1512,15 @@
             go.title = stop ? words.stop : words.send;
         }
 
-        function later() {
+        // now: read at once (an edit box opened, closed or saved).
+        function later(now) {
             if (timer) {
                 window.clearTimeout(timer);
             }
             timer = 0;
 
             if (live && running) {
-                timer = window.setTimeout(read, (askedAt && (Date.now() - askedAt > LATE)) ? EVERY_LATE : EVERY);
+                timer = window.setTimeout(read, now ? 0 : ((askedAt && (Date.now() - askedAt > LATE)) ? EVERY_LATE : EVERY));
             }
         }
 
@@ -1361,6 +1558,7 @@
                 lines = merge(lines, got.lines || []);
                 running = !!got.running;
                 work = got.work || [];
+                held = got.held || "";
                 if (context && got.context) {
                     context.set(got.context);
                 }
@@ -1369,7 +1567,9 @@
                     say.textContent = fresh[fresh.length - 1].html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
                 }
                 draw(false);
-            }).always(later);
+            }).always(function () {
+                later();
+            });
         }
 
         function showEarlier() {

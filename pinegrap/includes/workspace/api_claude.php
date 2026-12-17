@@ -1730,6 +1730,15 @@ function ws_api_claude_fail($params)
     }
 
     $row = ws_api_claude_request_for_caller($viewer, $row['id']);
+
+    // A failure meets the edit as an answer does: held while the message is
+    // edited, and after a save the request waits again for the new words.
+    if (function_exists('ws_edit_hold_answer_guard')) {
+        ws_edit_hold_answer_guard($row, function () use ($row) {
+            ws_claude_react((int) $row['message_id'], '👀', false);
+        });
+    }
+
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $params['reason']), 0, 250));
 
     // A flow job shows its failure on its work card, not in the channel.
