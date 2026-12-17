@@ -19,6 +19,12 @@ description: data-pg-source combobox (google_product_category) on Bootstrap 6 Co
 ## What does a pick write?
 - A pick writes the select (`keepChosenOptions()`: the empty option and the chosen one with the item's text stay, the rest go) and fires the native change. Opening shows the empty item and the stored choice again; the cursor goes into the search box.
 
+## What does a multiple select with a server search keep? (#16121)
+- First used by Named people of a Data table's Site access. An answer's items carry ticks, each marked when the select holds it (`isChosen()`).
+- The change listener starts from the select's chosen options and lets the menu's items add (selected) or take back (shown, not selected); the chosen the answer does not show stay. Before, a second pick took the place of the first.
+- Opening lists every chosen; the toggle shows them all. A single field is unchanged.
+- Test: `test_pg_fields_combobox_server_search_multiple` (two picks kept, one taken back).
+
 ## Which keys and ARIA?
 - Keys: arrows, Home/End and Escape are Bootstrap's menu keys (focus moves to the items, as in every combobox; no `aria-activedescendant`); Enter in the search box picks the first item and never submits the form. `aria-expanded` is Bootstrap's on the toggle; the box has `aria-controls` the listbox (`<select id>_combobox_list`), whose items the answers replace.
 

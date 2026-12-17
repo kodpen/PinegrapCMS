@@ -23,8 +23,8 @@ description: The list column of workflow tables (type list, PR #8486): texts or 
 
 ## Screen, download, import, privacy
 - Table screen: row form a textarea, one item a line ("One item a line."), numbers the site's way; the list joins items with ", ". New column form: "Items" Texts / Numbers, shown disabled on a made column.
-- Excel download (`ws_wtable_export_cell()`): one item a line in the cell; the import reads it back the same way.
-- Import: `list` is among the types a person may choose (`ws_wtable_import_types()`), never guessed. A new list column is numbers when every item reads as a number. `ws_wtable_import_cell()` splits lines, numbers read as a number column's.
+- Download, Excel and CSV (`ws_wtable_export_cell()`, `ws_wtable_export_list_text()`): the items joined with ", ", as the screen shows them; one a line only when an item itself holds ", " or a line break. Before #16110 always one a line, which Excel draws as nothing ("CeketPantolon").
+- Import: `list` is among the types a person may choose (`ws_wtable_import_types()`), never guessed. A new list column is numbers when every item reads as a number. `ws_wtable_import_list_items()` splits lines when the value has one (older downloads), else at a comma followed by a space; a comma alone ("2,5") stays in its item; numbers read as a number column's. A downloaded file imported again gives the same cells (`tests/workspace_wtable_export_test.php`).
 - Privacy (`pg_privacy_wtable_cell_hits()`): a list cell names nobody, its column there or deleted, so a number item is never taken for an account id.
 
 ## Tests

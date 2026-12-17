@@ -617,7 +617,8 @@ function ws_wtable_grid_totals_foot($column_ids, $texts, $names, $tail = 0)
 /**
  * The grid's own rules, printed on the table's screen only: the box that
  * scrolls both ways, the head row and the totals rows held at its edges,
- * the "#" column held at its start, one-line cells in their widths,
+ * the "#" column held at its start (with an edge while the grid is
+ * scrolled sideways, data-ws-wt-scrolled), one-line cells in their widths,
  * figures in tabular digits, the column heads as menu buttons and a row's
  * drag handle with the line where it would land.
  *
@@ -657,6 +658,7 @@ function ws_wtable_grid_style()
         padding-inline: 1.25rem .5rem;
         white-space: nowrap;
         background-color: inherit;
+        z-index: 1;
     }
     .ws-wt-grid > .table {
         margin: 0;
@@ -680,6 +682,19 @@ function ws_wtable_grid_style()
     }
     .ws-wt-grid thead tr > :first-child {
         z-index: 3;
+    }
+    .ws-wt-grid[data-ws-wt-scrolled] tr > :first-child::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: -6px;
+        width: 6px;
+        border-inline-start: 1px solid var(--pg-border-color);
+        background: linear-gradient(to right, color-mix(in srgb, var(--pg-fg-body) 10%, transparent), transparent);
+        pointer-events: none;
+    }
+    [dir="rtl"] .ws-wt-grid[data-ws-wt-scrolled] tr > :first-child::after {
+        background: linear-gradient(to left, color-mix(in srgb, var(--pg-fg-body) 10%, transparent), transparent);
     }
     .ws-wt-grid .text-end {
         font-variant-numeric: tabular-nums;

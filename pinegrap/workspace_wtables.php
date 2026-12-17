@@ -355,13 +355,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'level'       => $field('level'),
             ));
             $result['ok'] ? $liveform->add_notice(h(lang('The table was shared.'))) : $refused($result);
-            $back .= '#ws-wt-shares';
+            $back .= ($result['ok'] ? '&said=shared' : '') . '#ws-wt-shares';
             break;
 
         case 'share_remove':
             $result = ws_wtable_share_remove($viewer, $table, (int) ($_POST['wt_share'] ?? 0));
             $result['ok'] ? $liveform->add_notice(h(lang('The share was taken back.'))) : $refused($result);
-            $back .= '#ws-wt-shares';
+            $back .= ($result['ok'] ? '&said=share_removed' : '') . '#ws-wt-shares';
             break;
 
         case 'site_save':
@@ -377,8 +377,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // A refusal is said in the tab too, where the window hides the
-            // head's state: the problem's key, read back into its sentence.
-            $back .= (($result['error'] ?? '') === 'site_invalid') ? '&site_problem=' . rawurlencode((string) $result['field']) : '';
+            // head's state: the problem's key, read back into its sentence;
+            // any other refusal (a stale revision) by its code.
+            if (($result['error'] ?? '') === 'site_invalid') {
+                $back .= '&site_problem=' . rawurlencode((string) $result['field']);
+            } elseif (!$result['ok']) {
+                $back .= '&site_refused=' . rawurlencode((string) ($result['error'] ?? ''));
+            }
+            // A save that went through is said in the window too, which
+            // stays open on its tab and covers the head's toast.
+            $back .= $result['ok'] ? '&said=site_saved' : '';
             $back .= '#ws-wt-site-access';
             break;
 
@@ -1962,6 +1970,10 @@ if (!$table) {
                     </form>';
     }
 
+    // What a save of the Share window did, said in the window under its
+    // title (?said=, set by the save's way back), as the Site Settings
+    // dialog says its save; the head's toast stands behind the window.
+    $shares_said = ws_wtable_screen_said_html((string) ($_GET['said'] ?? ''));
     $team_body = (($share_lines !== '') ? $share_lines : '<p class="small fg-secondary mb-0">' . h(($home !== null) ? lang('Nobody outside the channel reaches this table.') : lang('Nobody else reaches this table.')) . '</p>') . $share_form;
 
     if ($can_manage && pg_data_site_ready()) {
@@ -1977,11 +1989,12 @@ if (!$table) {
             '<div class="pg-seg pg-list-seg flex-shrink-0 mb-5" role="tablist" aria-label="' . h(lang('Share')) . '">' . $tab('team', lang('Team'), true) . $tab('site', lang('Site access'), false) . '</div>'
             . '<div role="tabpanel" id="ws-wt-share-pane-team" aria-labelledby="ws-wt-share-tab-team">' . $team_body . '</div>'
             . '<div role="tabpanel" id="ws-wt-share-pane-site" aria-labelledby="ws-wt-share-tab-site" hidden><div id="ws-wt-site-access">'
-            . (is_string($_GET['site_problem'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(pg_data_site_problem_text(array((string) $_GET['site_problem']))) . '</div>' : '')
+            . (is_string($_GET['site_problem'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(pg_data_site_problem_text(array((string) $_GET['site_problem']))) . '</div>'
+                : (is_string($_GET['site_refused'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(ws_wtable_screen_error_text((string) $_GET['site_refused'])) . '</div>' : ''))
             . pg_data_site_access_pane($table, $columns, pg_data_site_people_named($id), $self_url, $site_search) . '</div></div>',
-            '<div class="drawer-footer justify-content-end" data-ws-share-foot hidden><button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>');
+            $shares_said . '<div class="drawer-footer justify-content-end" data-ws-share-foot hidden><button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>');
     } else {
-        $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Shared with'), $team_body);
+        $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Shared with'), $team_body, $shares_said);
     }
 
     // The table's deleted rows: restored at the end of the table, or deleted
@@ -2667,6 +2680,27 @@ $shell . '
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
 
+    // What a save of the Share window did is said in the window, under its
+    // title and never over the Save of its foot, once the window is open;
+    // the address forgets it, so a reload does not say it again.
+    document.querySelectorAll("[data-ws-wt-said]").forEach(function (host) {
+        var drawer = host.closest("dialog.drawer");
+        var params = new URLSearchParams(window.location.search);
+        if (params.has("said")) {
+            params.delete("said");
+            window.history.replaceState(null, "", window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash);
+        }
+        if (!drawer || !window.pgUI || (typeof window.pgToast !== "function")) { return; }
+        window.pgUI.ready(function () {
+            var say = function () {
+                var head = drawer.querySelector(".drawer-header");
+                if (head) { host.style.top = Math.round(head.getBoundingClientRect().bottom - drawer.getBoundingClientRect().top + 12) + "px"; }
+                window.pgToast({ message: host.dataset.wsWtSaid, variant: "success", delay: 5000, host: host });
+            };
+            if (window.pgUI.drawer.isOpen(drawer)) { say(); } else { window.pgUI.drawer.on(drawer, "shown", say, { once: true }); }
+        });
+    });
+
     // A drawer closed takes its hash off the address, so the same link
     // opens it again.
     if (window.pgUI) {
@@ -2735,6 +2769,14 @@ $shell . '
         var first = day.querySelector(".ws-wt-cal-extra");
         more.remove();
         if (first) { first.focus(); }
+    });
+
+    // The "#" column stays in view while the grid scrolls sideways; its edge
+    // shows only then, so what passes under it is cut along a line.
+    document.querySelectorAll(".ws-wt-grid").forEach(function (grid) {
+        var mark = function () { grid.toggleAttribute("data-ws-wt-scrolled", Math.abs(grid.scrollLeft) > 0); };
+        grid.addEventListener("scroll", mark, { passive: true });
+        mark();
     });
 
     // A type change of a column asks first.

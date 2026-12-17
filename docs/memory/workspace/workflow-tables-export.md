@@ -5,7 +5,7 @@ module: xlsx_write
 ---
 
 ## What does it do?
-- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, #15661): Excel and CSV; while the table view's filter or sort is on, also "Filtered Excel" and "Filtered CSV", which download only what the filter shows (short words: a two-line row overlapped the next in the head's menu). Before #15661 it was one entry, Download as Excel (#8408).
+- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, #15661): Excel and CSV; while the table view's filter or sort is on, also "Filtered Excel" and "Filtered CSV", which download only what the filter shows (short words: two-line rows overlapped). Before #15661 it was one entry, Download as Excel (#8408).
 - `workspace_wtables.php?id=<n>&download=xlsx|csv`, a GET, no token (it changes nothing); the filtered entries add the screen's query (`q`, `join`, `sort`, `dir`, `ws_wtable_query_params()`), read as the rows card reads it (`ws_wtable_query_from_screen()`). A query that does not fit downloads every row, as the screen then shows every row.
 - The entries have no head key: in the document head's menu they read "Download: Excel" and so on, among the kind's own rows.
 - `ws_wtable_export_write()` (wtable_screen.php) reads the rows, applies the query, fills lookups and writes the temporary file; the screen and the API both call it.
@@ -18,7 +18,7 @@ module: xlsx_write
 - Number and formula: a number (text the store did not check stays text); a failed formula `#<CODE>` as the screen shows it.
 - Money: its figure as a number (minor units over the column's decimals); the currency goes to the heading, `Price (EUR)` (`ws_wtable_export_sheet()`).
 - Date: a real date cell (style 2, or 3 with a time), so it sorts; a value that is no date stays text.
-- Person: the name; status: the label; checkbox: `lang('Yes')` / `lang('No')`; record link and text: what the screen shows.
+- Person: the name; status: the label; checkbox: `lang('Yes')` / `lang('No')`; list: items joined with ", " (`workflow-tables-lists.md`, #16110); record link and text: what the screen shows.
 
 ## Where is the workbook written?
 - `includes/fn/xlsx_write.php` (module `xlsx_write`, loaded by `functions.php`): `pg_xlsx_write_plain()`, `pg_xlsx_sheet_rows()`, `pg_xlsx_date_serial()`, `pg_xlsx_column_letter()`, `pg_xlsx_xml()`. Made from the ERP export's writer, which could not be shared as `includes/erp/export.php` stops without `PG_ERP_ENTRY`.
