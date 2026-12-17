@@ -149,7 +149,10 @@ if ($filter != 'all_duplicate_contacts') {
             array('0', lang('Add to Contact Groups'), $output_add_to_contact_groups),
             array('1', lang('Remove from Contact Groups'), $output_remove_from_contact_groups),
         ) as $organize_list) {
-            $checker = 'multiselect-checkbox-checker-' . $organize_list[0];
+            // Ids of their own: the advanced filters' groups list already uses
+            // multiselect-checkbox-checker-0, and a label naming a shared id
+            // ticked that list's switch.
+            $checker = 'organize_groups_checker_' . $organize_list[0];
             $output_organize_body .= '
                 <div class="card mb-3 multiselect-checkbox-container">
                     <div class="card-header bg-reset border-0" id="' . $checker . '_title">' . $organize_list[1] . '</div>
