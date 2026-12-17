@@ -575,6 +575,8 @@
             var box = null;
             var dirty = false;
             var leaving = false;
+            // The save running, if any: Close waits for it.
+            var sending = null;
             var win = null;
             var head = window.pgDocHead.build({
                 kind: { icon: 'bi-journal-text', tone: 'amber', label: kit.t('notes_card_edit') },
@@ -656,13 +658,15 @@
                 // A change typed while the save runs stays unsaved.
                 dirty = false;
 
-                kit.api('ws_note_save', {
+                sending = kit.api('ws_note_save', {
                     note_id: note.id,
                     title: title,
                     body: body,
                     revision: force ? 0 : (note.revision || 0),
                     base: force ? 0 : (note.updated_at || 0)
                 }).then(function (saved) {
+                    sending = null;
+
                     if (saved && saved.note) {
                         note.revision = saved.note.revision;
                         note.updated_at = saved.note.updated_at;
@@ -675,6 +679,7 @@
                         hooks.sync();
                     }
                 }).catch(function (error) {
+                    sending = null;
                     dirty = true;
                     head.setMain({ disabled: false, dirty: true });
 
@@ -716,7 +721,19 @@
             // Unsaved changes: the look's confirm dialog asks before the
             // window closes, whichever way it is closed.
             pgUI.dialog.on(win.node, 'hide', function (event) {
-                if (!dirty || leaving) {
+                if (leaving) {
+                    return;
+                }
+
+                // A save still running cleared the unsaved mark: the window
+                // stays until it answers, then closes, or asks if it failed.
+                if (sending) {
+                    event.preventDefault();
+                    sending.then(function () { pgUI.dialog.hide(win.node); });
+                    return;
+                }
+
+                if (!dirty) {
                     return;
                 }
 
