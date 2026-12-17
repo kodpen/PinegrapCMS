@@ -674,7 +674,22 @@ if (($table_id > 0) && !$table) {
 if ($table && (($_GET['board_json'] ?? '') === '1')) {
     $columns = ws_wtable_columns((int) $table['id']);
     $status_id = ws_wtable_board_column_id($columns, $_GET['by'] ?? 0);
-    $rows = ($status_id > 0) ? ws_wtable_joined_fill($viewer, $columns, ws_wtable_rows((int) $table['id'], $columns)) : array();
+    $rows = array();
+
+    if ($status_id > 0) {
+        // The query bar's filter and sort, as the table view reads them: the
+        // board shows only the rows the filter keeps, a column's cards in
+        // the sort's order.
+        $team_names = array();
+
+        foreach (ws_team_members() as $person) {
+            $team_names[(int) $person['id']] = array('name' => (string) $person['name']);
+        }
+
+        $board_query = ws_wtable_query_from_screen($columns, ws_wtable_query_from_get($_GET), $team_names, defined('DATE_FORMAT') ? (string) DATE_FORMAT : '');
+        $rows = ws_wtable_joined_fill($viewer, $columns, ws_wtable_board_rows($columns, ws_wtable_rows((int) $table['id'], $columns), $board_query));
+    }
+
     $lookup_targets = ws_wtable_joined_targets($viewer, $columns);
     $person_ids = ws_wtable_lookup_person_ids($lookup_targets, $rows);
 
@@ -1222,8 +1237,16 @@ if (!$table) {
         $page_qs = $query_qs . $gallery_qs . ($gallery_from ? '&from=' . $gallery_from : '');
     }
 
+    // The board view: the rows as cards by a status column, drawn by the
+    // channel Board tab's component (assets/js/workspace_board_channel.js).
+    // Its address keeps the view and the column beside the query.
+    $status_columns = ws_wtable_board_status_columns($columns);
+    $board_id = ws_wtable_board_column_id($columns, $_GET['by'] ?? 0);
+    $on_board = ($board_id > 0) && (($_GET['view'] ?? '') === 'board');
+    $board_qs = $on_board ? '&view=board&by=' . $board_id : '';
+
     // What the address of the view shown keeps beside the query.
-    $view_qs = $calendar_qs . $gallery_qs;
+    $view_qs = $calendar_qs . $gallery_qs . $board_qs;
 
     // The lookups of the rows shown, worked out for the reader.
     $page['rows'] = ws_wtable_joined_fill($viewer, $columns, $page['rows']);
@@ -1414,7 +1437,8 @@ if (!$table) {
 
         $filter_form = ws_wtable_screen_query_bar($self_url, $id, $columns, $screen_query, $team, $totals_all, $row_choices,
             $on_calendar ? array('view' => 'calendar', 'by' => (string) $calendar_id, 'month' => $calendar_month)
-                : ($on_gallery ? array_filter(array('view' => 'gallery', 'by' => $gallery_id ? (string) $gallery_id : '')) : array()));
+                : ($on_gallery ? array_filter(array('view' => 'gallery', 'by' => $gallery_id ? (string) $gallery_id : ''))
+                : ($on_board ? array('view' => 'board', 'by' => (string) $board_id) : array())));
         $filter_tags = ws_wtable_screen_query_tags($columns, $screen_query, $team, $table_url . $view_qs, $totals_all, $row_choices);
     }
 
@@ -2007,19 +2031,14 @@ if (!$table) {
     $canvas_note = empty($canvas_uses) ? ''
         : '<p class="small fg-secondary mb-5 d-flex flex-wrap align-items-center gap-2"><span>' . h(lang('Canvases that use it')) . '</span>' . ws_canvas_uses_html($canvas_uses, 10) . '</p>';
 
-    // The board view: the rows as cards by a status column, drawn by the
-    // channel Board tab's component (assets/js/workspace_board_channel.js).
-    $status_columns = ws_wtable_board_status_columns($columns);
-    $board_id = ws_wtable_board_column_id($columns, $_GET['by'] ?? 0);
-    $on_board = ($board_id > 0) && (($_GET['view'] ?? '') === 'board');
     // The views in the bar: Table, Board while a status column groups the
-    // board, Calendar while a date column dates the rows. The table and the
-    // calendar keep the query bar's filter and sort.
+    // board, Calendar while a date column dates the rows. Every view keeps
+    // the query bar's filter and sort.
     $views = array();
     $view_choices = array('table' => array(lang('Table'), 'bi-table', $query_qs));
 
     if ($board_id > 0) {
-        $view_choices['board'] = array(lang('Board'), 'bi-kanban', '&view=board&by=' . $board_id);
+        $view_choices['board'] = array(lang('Board'), 'bi-kanban', '&view=board&by=' . $board_id . $query_qs);
     }
 
     if ($calendar_id > 0) {
@@ -2046,7 +2065,7 @@ if (!$table) {
             $by = '<div class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('Group by')) . '">';
 
             foreach ($status_columns as $column_id => $name) {
-                $by .= '<a class="pg-seg-item' . (($column_id === $board_id) ? ' is-active" aria-current="page' : '') . '" href="' . h($table_url . '&view=board&by=' . $column_id) . '">' . h($name) . '</a>';
+                $by .= '<a class="pg-seg-item' . (($column_id === $board_id) ? ' is-active" aria-current="page' : '') . '" href="' . h($table_url . '&view=board&by=' . $column_id . $query_qs) . '">' . h($name) . '</a>';
             }
 
             $by .= '</div>';
@@ -2057,7 +2076,7 @@ if (!$table) {
         $texts['loading'] = lang('Loading…');
         $texts['error_generic'] = lang('Something went wrong. Please try again.');
         $config = array(
-            'read'     => $table_url . '&board_json=1&by=' . $board_id,
+            'read'     => $table_url . '&board_json=1&by=' . $board_id . ($query_on ? '&' . http_build_query(ws_wtable_query_params($screen_query)) : ''),
             'write'    => $self_url,
             'open'     => $table_url . '&row=',
             'token'    => (string) ($_SESSION['software']['token'] ?? ''),
@@ -2070,7 +2089,9 @@ if (!$table) {
     ' . $owner_note . '
     <div class="card mb-5" id="ws-wt-board">
         <div class="card-header d-flex flex-wrap align-items-center gap-3"><h2 class="h6 mb-0 flex-grow-1"><i class="bi bi-kanban me-1" aria-hidden="true"></i>'
-            . h(lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2>' . $by . '</div>
+            . h($query_on && !empty($query['where'])
+                ? lang(array('string' => '{var:1} of {var:2} rows', 'vars' => array(count((array) $query_rows), (int) $table['row_count'])))
+                : lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2>' . $by . '</div>
         <div class="card-body ws-wt-board"><div class="small fg-secondary">' . h(lang('Loading…')) . '</div></div>
     </div>';
 
@@ -2347,10 +2368,10 @@ if (!$table) {
         $menu[] = array('divider' => true);
     }
 
-    // Download: Excel and CSV, and while the table view's filter is on, both
+    // Download: Excel and CSV, and while the filter is on, both
     // again keeping only what it shows. The divider after them ends the
     // header's group, so the rows below do not read as downloads.
-    $menu = array_merge($menu, ws_wtable_export_menu($table_url, (!$on_board && $query_on) ? '&' . http_build_query(ws_wtable_query_params($screen_query)) : ''));
+    $menu = array_merge($menu, ws_wtable_export_menu($table_url, $query_on ? '&' . http_build_query(ws_wtable_query_params($screen_query)) : ''));
 
     $menu[] = array('divider' => true);
     $menu[] = array('label' => lang('Columns'), 'icon' => 'bi-layout-three-columns', 'drawer' => 'ws-wt-columns');
@@ -2380,9 +2401,9 @@ if (!$table) {
             'confirm' => ws_wtable_screen_delete_confirm('table', (string) $table['name'], $bin_days));
     }
 
-    $filter_on = !$on_board && ($filter_form !== '');
+    $filter_on = ($filter_form !== '');
     $toolbar = ws_wtable_screen_bar(array(
-        'new_row' => ($row_form !== '') ? $table_url . ($view_qs !== '' ? $query_qs . $view_qs : '') . '#ws-wt-row-form' : '',
+        'new_row' => ($row_form !== '') ? $table_url . ((($view_qs !== '') && !$on_board) ? $query_qs . $view_qs : '') . '#ws-wt-row-form' : '',
         'views'   => $views,
         'filter'  => $filter_on ? $filter_form : '',
         'count'   => ws_wtable_screen_query_count($screen_query),
@@ -2395,7 +2416,7 @@ if (!$table) {
     ))
         // A query that does not fit the table is told under the bar; the
         // rows show unfiltered.
-        . ((!$on_board && ($query_refusal !== '')) ? '<div class="alert theme-warning small py-3 mb-5" role="alert">' . h($query_refusal) . ' ' . h(lang('The rows show unfiltered.')) . '</div>' : '')
+        . (($query_refusal !== '') ? '<div class="alert theme-warning small py-3 mb-5" role="alert">' . h($query_refusal) . ' ' . h(lang('The rows show unfiltered.')) . '</div>' : '')
         . $flow_window . $show_assets . pg_doc_head_includes() . ws_wtable_screen_head_style()
         . '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_wtable_head.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js')) . '"></script>';
 

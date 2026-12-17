@@ -5,7 +5,8 @@
  * Tests for the board view of workflow tables
  * (includes/workspace/wtable_board.php): which column a board groups by,
  * rows grouped by their status in the choices' order, "No status" for the
- * rest, the cards a column shows, and the row change a moved card writes.
+ * rest, the cards a column shows, the rows a filter keeps, and the row
+ * change a moved card writes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_rows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_board.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_query.php');
 
 // A table's columns by id, each with its options checked.
 function ws_wtable_board_test_columns()
@@ -131,4 +133,39 @@ function test_workspace_wtable_board_move_input()
 
 	pg_assert_same(0, ws_wtable_board_move_input(3, 'done', array())['revision'], 'no revision: refused by the store');
 	pg_assert_false(ws_wtable_row_cells_input($columns, ws_wtable_board_move_input(3, 'nope', 4)['cells'])['ok'], 'not a choice: refused');
+}
+
+function test_workspace_wtable_board_keeps_the_filter()
+{
+	$columns = ws_wtable_board_test_columns();
+	$rows = array(
+		ws_wtable_board_test_row(10, 1, array('2' => 'Call', '3' => 'doing', '1' => 500)),
+		ws_wtable_board_test_row(11, 2, array('2' => 'Buy', '3' => 'todo', '1' => 2500)),
+		ws_wtable_board_test_row(12, 3, array('2' => 'Write', '3' => 'doing', '1' => 3000)),
+		ws_wtable_board_test_row(13, 4, array('2' => 'Ask', '3' => 'doing', '1' => 2000)),
+		ws_wtable_board_test_row(14, 5, array('2' => 'Sell', '1' => 9000)),
+	);
+	$over = array(array('column' => 1, 'op' => 'gt', 'value' => 1000));
+
+	$kept = ws_wtable_board_rows($columns, $rows, ws_wtable_query($over));
+	pg_assert_same(array(11, 12, 13, 14), array_column($kept, 'id'), 'only the rows the filter keeps');
+
+	$board = ws_wtable_board($columns, $kept, 3);
+	pg_assert_same(array(11), array_column($board['columns'][0]['items'], 'id'));
+	pg_assert_same(array(12, 13), array_column($board['columns'][1]['items'], 'id'), 'a column counts the rows shown, in the table order');
+	pg_assert_same(array(14), array_column($board['columns'][3]['items'], 'id'));
+
+	$sorted = ws_wtable_board($columns, ws_wtable_board_rows($columns, $rows, ws_wtable_query($over, 'all', 1, 'asc')), 3);
+	pg_assert_same(array(13, 12), array_column($sorted['columns'][1]['items'], 'id'), 'the sort orders the cards inside a column');
+
+	$sorted = ws_wtable_board($columns, ws_wtable_board_rows($columns, $rows, ws_wtable_query(array(), 'all', 2, 'desc')), 3);
+	pg_assert_same(array(12, 10, 13), array_column($sorted['columns'][1]['items'], 'id'), 'a sort alone keeps every row');
+
+	pg_assert_same(array(10, 11, 12, 13, 14), array_column(ws_wtable_board_rows($columns, $rows, ws_wtable_query(array())), 'id'), 'no query: every row');
+	$unfit = ws_wtable_query(array(array('column' => 99, 'op' => 'eq', 'value' => 'x')));
+	pg_assert_same(5, count(ws_wtable_board_rows($columns, $rows, $unfit)), 'a query that does not fit: every row, as the screen shows');
+
+	$moved = $rows;
+	$moved[1]['cells']['1'] = 100;
+	pg_assert_same(array(12, 13, 14), array_column(ws_wtable_board_rows($columns, $moved, ws_wtable_query($over)), 'id'), 'a row that no longer passes leaves on the next read');
 }
