@@ -3231,6 +3231,36 @@ function ws_api_channels_read($params)
 }
 
 /**
+ * Marks a channel unread from a message on, the way Mark as unread in a
+ * message's menu does (ws_channel_unread_check()): the person's read mark
+ * goes back to the message before it.
+ */
+function ws_api_channels_unread($params)
+{
+    ws_api_direct_reads_open();
+    $viewer = ws_api_viewer();
+    $channel = ws_api_channel_or_404($viewer, $params['id']);
+
+    ws_api_person_only();
+
+    if (!ws_channel_membership($channel['id'], $viewer['id'])) {
+        api_fail(409, 'not_member', lang('Only the people in a channel keep a read mark in it.'));
+    }
+
+    $checked = ws_channel_unread_check($viewer, $channel, (int) ($params['message_id'] ?? 0));
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'message_id');
+    }
+
+    api_dry_run_stop('unread', 'workspace_channel', array('id' => (int) $channel['id'], 'message_id' => (int) $params['message_id']));
+
+    ws_channel_mark_unread($channel['id'], $viewer['id'], $checked['mark']);
+
+    api_ok(ws_api_channel_present(ws_api_channel_brief($viewer, ws_channel($channel['id']))));
+}
+
+/**
  * How a channel tells the person about what is written in it, the way the
  * bell in the channel menu sets it: all, mentions or none. A mention in a
  * channel set to none reaches neither the bell nor the person's devices.
