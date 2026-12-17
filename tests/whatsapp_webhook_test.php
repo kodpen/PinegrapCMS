@@ -94,6 +94,10 @@ function test_whatsapp_inbox_stop_word()
 	pg_assert_true(!pg_whatsapp_inbox_stops(array('body' => 'Stop sending me the bill twice') + $text), 'a sentence is no stop word');
 	pg_assert_true(!pg_whatsapp_inbox_stops(array('from' => '', 'from_user_id' => 'TR.1349') + $text), 'a username without a number has no consent to refuse');
 	pg_assert_true(!pg_whatsapp_inbox_stops(array('kind' => 'image') + $text), 'a caption is not a message of its own');
+	pg_assert_true(pg_whatsapp_inbox_stops(array('kind' => 'button', 'body' => 'STOP') + $text), 'a tapped quick-reply button saying a stop word stops marketing');
+	pg_assert_true(pg_whatsapp_inbox_stops(array('kind' => 'interactive', 'body' => 'Dur') + $text), 'a chosen reply button or list item saying a stop word stops marketing');
+	pg_assert_true(!pg_whatsapp_inbox_stops(array('kind' => 'button', 'body' => 'Track my order') + $text), 'any other button does not');
+	pg_assert_true(!pg_whatsapp_inbox_stops(array('kind' => 'reaction', 'body' => 'STOP') + $text), 'a reaction is not a message of its own');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php');
 	pg_assert_contains('pg_sms_stop_refusal((string) $event[\'from\'], $now)', $source, 'a new message\'s stop word writes the refusal');

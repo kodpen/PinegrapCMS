@@ -572,8 +572,8 @@ function pg_whatsapp_inbox_receive($event, $now)
 }
 
 /**
- * Whether a customer's message is a stop word alone (pg_sms_is_stop_word())
- * from a number, which refuses marketing messages to that number. A user
+ * Whether a customer's message, typed or a tapped button, is a stop word
+ * alone (pg_sms_is_stop_word()) from a number, which refuses marketing messages to that number. A user
  * known only by a username has no number whose consent could be refused.
  * Pure.
  *
@@ -584,7 +584,10 @@ function pg_whatsapp_inbox_stops($event)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
 
-    return ((string) ($event['kind'] ?? '') === 'text') && ((string) ($event['from'] ?? '') !== '')
+    // A tapped quick-reply button (button) or a chosen reply button or list
+    // item (interactive) is the customer's answer as much as typed text; its
+    // body is the button's own words.
+    return in_array((string) ($event['kind'] ?? ''), array('text', 'button', 'interactive'), true) && ((string) ($event['from'] ?? '') !== '')
         && pg_sms_is_stop_word((string) ($event['body'] ?? ''));
 }
 
