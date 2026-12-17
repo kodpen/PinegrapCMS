@@ -832,16 +832,18 @@ function ws_wtable_row_flow_payload($table, $row, $actor_id, $changed = array())
  * @param int|array $row      the row id, or the stored row of a deleted one
  * @param int       $actor_id
  * @param array     $changed  column ids written (a change)
+ * @param array|null $events  null for both; a site write names what its
+ *                            table's rules open (ws_wtable_row_events_on())
  */
-function ws_wtable_row_announce($what, $table, $row, $actor_id, $changed = array())
+function ws_wtable_row_announce($what, $table, $row, $actor_id, $changed = array(), $events = null)
 {
     if (ws_wtable_row_announce_quiet()) {
         return;
     }
 
     $event = 'workspace.wtable.row.' . $what;
-    $flows = function_exists('ws_event') && function_exists('ws_events_awaited') && in_array($event, ws_events_awaited(), true);
-    $channel_ids = function_exists('pg_announce') ? ws_wtable_event_channels((int) $table['id']) : array();
+    $flows = ws_wtable_row_events_on($events, 'flows') && function_exists('ws_event') && function_exists('ws_events_awaited') && in_array($event, ws_events_awaited(), true);
+    $channel_ids = (ws_wtable_row_events_on($events, 'webhooks') && function_exists('pg_announce')) ? ws_wtable_event_channels((int) $table['id']) : array();
 
     if (!$flows && empty($channel_ids)) {
         return;

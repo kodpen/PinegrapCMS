@@ -313,7 +313,7 @@ function test_ws_table_card_links()
 // and count: its message is touched as for a changed row.
 function test_ws_table_card_follows_row_count()
 {
-	foreach (array('ws_wtable_row_create_write', 'ws_wtable_row_delete', 'ws_wtable_row_restore_write') as $function) {
+	foreach (array('ws_wtable_row_create_store', 'ws_wtable_row_delete_store', 'ws_wtable_row_restore_write') as $function) {
 		pg_assert_contains('ws_wtable_card_touch(', ws_table_card_test_code($function), $function);
 	}
 }

@@ -283,7 +283,7 @@ function test_data_rows_limits_by_address()
 	pg_assert_same('start', pg_data_rows_kind('start'));
 	pg_assert_same('read', pg_data_rows_kind('list'));
 	pg_assert_same('read', pg_data_rows_kind('mine'));
-	pg_assert_same('', pg_data_rows_kind('add'), 'writes come with their own step');
+	pg_assert_same('write', pg_data_rows_kind('add'));
 	pg_assert_same('', pg_data_rows_kind(array('start')));
 }
 

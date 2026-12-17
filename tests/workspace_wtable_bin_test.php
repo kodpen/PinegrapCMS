@@ -119,7 +119,7 @@ function test_ws_wtable_bin_readers_leave_binned_tables_out()
 // when this request did not remove the row; a table is marked.
 function test_ws_wtable_bin_deletes_move_to_the_bin()
 {
-	$row = ws_wtable_bin_test_code('ws_wtable_row_delete');
+	$row = ws_wtable_bin_test_code('ws_wtable_row_delete_store');
 
 	pg_assert_true(strpos($row, 'ws_wtable_row_bin_put(') !== false && strpos($row, 'ws_wtable_row_bin_put(') < strpos($row, 'DELETE FROM ws_wtable_rows'), 'copied before the delete');
 	pg_assert_contains('ws_wtable_row_bin_drop($bin_id)', $row, 'a copy of a row not removed is taken out');

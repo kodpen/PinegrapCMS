@@ -15,14 +15,24 @@
  *        -> {"ok": true, "rows": [{column id: value}], "next": offset|null}
  *   {"do": "mine", … as list}
  *        -> {"ok": true, "rows": [{"id", "revision", "cells": {column id: value}}], "next"}
+ *   {"do": "add", "table": id, "token": "…", "cells": {column id: value}, "captcha"?: …}
+ *        -> 201 {"ok": true, "id", "revision"}
+ *   {"do": "update", "table": id, "token": "…", "id": row id, "revision": n, "cells": {…}}
+ *        -> {"ok": true, "id", "revision"}
+ *   {"do": "delete", "table": id, "token": "…", "id": row id, "revision"?: n}
+ *        -> {"ok": true, "id"}
  *
  * The token is bound to the table, the account and this browser (the
  * member's session, or a visitor cookie start sets) and is good for two
  * hours; another one is refused with "token" and the page asks start again.
- * Only the columns the table's rules open are read, compared or sorted by.
- * Refusals are {"ok": false, "error": code, "message", "column"?}: method
- * 405, request 400, too_large 413, closed 403, token 403, sign_in 401,
- * invalid 422, rate 429 with Retry-After.
+ * Only the columns the table's rules open are read, compared or sorted by,
+ * and only those it opens for writing are written; an update or a delete
+ * reaches only the rows of its scope (a member's own, or every row for the
+ * people named). Refusals are {"ok": false, "error": code, "message",
+ * "column"?}: method 405, request 400, too_large 413, closed 403, token
+ * 403, sign_in 401, not_found 404, invalid 422, captcha 422,
+ * changed_meanwhile 409 (with the row's revision), limit 409, rate 429
+ * with Retry-After.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

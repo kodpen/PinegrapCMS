@@ -198,7 +198,7 @@ function test_workspace_wtable_rows_person_on_team()
 
 	// Every row write checks it: add and change, so the screen, the API,
 	// the import and the flow boxes, which all write through them.
-	foreach (array('ws_wtable_row_create_check', 'ws_wtable_row_update_check') as $function) {
+	foreach (array('ws_wtable_row_create_cells_check', 'ws_wtable_row_update_cells_check') as $function) {
 		pg_assert_contains('ws_wtable_person_cells_refusal(', pg_test_function_source($function), $function);
 	}
 }

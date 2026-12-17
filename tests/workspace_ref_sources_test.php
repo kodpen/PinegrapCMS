@@ -153,14 +153,14 @@ function test_ws_ref_note_writers()
 // through the row create.
 function test_ws_ref_table_row_writers()
 {
-	foreach (array('ws_wtable_row_create_write', 'ws_wtable_row_update_write') as $function) {
+	foreach (array('ws_wtable_row_create_store', 'ws_wtable_row_update_store') as $function) {
 		$source = workspace_ref_sources_test_source($function);
 
 		pg_assert_contains("ws_ref_source_write('wtable_row'", $source, $function . ' keeps the row\'s links');
 		pg_assert_contains('ws_wtable_row_ref_tokens(', $source, $function . ' from its cells');
 	}
 
-	pg_assert_contains("ws_ref_source_write('wtable_row', array((int) \$row['id'] => array()))", workspace_ref_sources_test_source('ws_wtable_row_delete'), 'a deleted row\'s links go');
+	pg_assert_contains("ws_ref_source_write('wtable_row', array((int) \$row['id'] => array()))", workspace_ref_sources_test_source('ws_wtable_row_delete_store'), 'a deleted row\'s links go');
 
 	$delete = workspace_ref_sources_test_source('ws_wtable_delete_final');
 
