@@ -765,7 +765,8 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	foreach ($result['drops'] as $drop) {
 
-		mp_order_line_drop($account, $order_id, (string)$order['order_number'], $drop['line'], (int)$drop['quantity']);
+		mp_order_line_drop($account, $order_id, (string)$order['order_number'], $drop['line'], (int)$drop['quantity'],
+			mp_line_cancel_rank($result['lines'], (int)$drop['index']));
 
 		log_activity(lang(array(
 			'string' => '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was imported. The line left the order and its stock came back.',
@@ -813,7 +814,11 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 // line's stock_returned is left as it was, so Restore of a later cancel does
 // not take the dropped units again. A line with no figure (NULL, before step
 // 11.0.268) keeps none: its lowered quantity is what a later cancel gives.
-function mp_order_line_drop($account, $order_id, $order_number, $line, $units) {
+//
+// Two package lines of one product at one price are two rows: $rank, the
+// line's place among them (mp_line_cancel_rank()), and its held quantity
+// pick the row written for it (mp_line_cancel_pick_item()).
+function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $rank = 0) {
 
 	$product = mp_order_match_product($account, $line);
 
@@ -823,21 +828,24 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units) {
 
 	}
 
-	$item = db_item("SELECT order_items.id, order_items.quantity, order_items.tax, order_items.product_id,
+	$items = (array) db_items("SELECT order_items.id, order_items.quantity, order_items.tax, order_items.product_id,
 			products.inventory" . (pg_stock_taken_ready('order_items') ? ', order_items.stock_taken' : ', NULL AS stock_taken') . "
 		FROM order_items
 		INNER JOIN products ON products.id = order_items.product_id
 		WHERE (order_items.order_id = '" . e((int)$order_id) . "')
 		  AND (order_items.product_id = '" . e((int)$product['id']) . "')
 		  AND (order_items.price = '" . e((int)$line['price']) . "')" . pg_order_item_active_sql() . "
-		ORDER BY order_items.id ASC
-		LIMIT 1");
+		ORDER BY order_items.id ASC");
 
-	if (!$item) {
+	$pick = mp_line_cancel_pick_item($items, $rank, isset($line['quantity']) ? (int)$line['quantity'] : 0);
+
+	if ($pick < 0) {
 
 		return;
 
 	}
+
+	$item = $items[$pick];
 
 	$item_id = (int)$item['id'];
 

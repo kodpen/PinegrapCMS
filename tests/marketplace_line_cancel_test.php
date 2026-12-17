@@ -312,3 +312,43 @@ function test_mp_line_cancel_notes_a_dropped_line_at_its_discounted_amount()
 	$notes = mp_line_cancel_notes(array($stored), 'TRY');
 	pg_assert_same(array('2 × Product D (' . mp_line_cancel_money(1800, 'TRY') . ')'), $notes[0]['lines']);
 }
+
+// Two package lines of one product at one price are two order rows. A drop
+// takes its units off the row written for its own line: the one at its place
+// among the lines still held, or the one holding its quantity. Before, the
+// first row of the product always lost them, so a 1-unit row was deleted for
+// a cancel on the 3-unit line and the second unit was never taken off.
+function test_mp_line_cancel_a_drop_finds_its_own_row_when_two_lines_share_a_product()
+{
+	$held = array(_mp_line_cancel_line('A', 1), _mp_line_cancel_line('A', 3, 1000, 100));
+	$live = array(_mp_line_cancel_line('A', 1), _mp_line_cancel_line('A', 1, 1000, 100));
+	$cancelled = array(_mp_line_cancel_line('A', 2, 1000, 100));
+
+	$result = mp_line_cancel_compare($held, $live, $cancelled);
+
+	pg_assert_same(1, count($result['drops']));
+	pg_assert_same(1, $result['drops'][0]['index']);
+
+	$rank = mp_line_cancel_rank($result['lines'], 1);
+	pg_assert_same(1, $rank, 'the first line still holds its row');
+
+	$items = array(array('id' => 10, 'quantity' => 1), array('id' => 11, 'quantity' => 3));
+	pg_assert_same(1, mp_line_cancel_pick_item($items, $rank, 3));
+
+	// The first line dropped to nothing earlier: its row is gone, so the
+	// second line's row is the first one left.
+	$gone = $held;
+	$gone[0]['quantity'] = 0;
+	pg_assert_same(0, mp_line_cancel_rank($gone, 1));
+	pg_assert_same(0, mp_line_cancel_pick_item(array(array('id' => 11, 'quantity' => 3)), 0, 3));
+
+	// A row edited on the order screen since: the one holding the line's
+	// quantity, else the row at the line's place, else the last one.
+	pg_assert_same(0, mp_line_cancel_pick_item($items, 1, 1));
+	pg_assert_same(1, mp_line_cancel_pick_item($items, 5, 7));
+	pg_assert_same(-1, mp_line_cancel_pick_item(array(), 0, 1));
+
+	// A line of another product or price does not count towards the place.
+	$mixed = array(_mp_line_cancel_line('B', 2), _mp_line_cancel_line('A', 1, 900), _mp_line_cancel_line('A', 3));
+	pg_assert_same(0, mp_line_cancel_rank($mixed, 2));
+}
