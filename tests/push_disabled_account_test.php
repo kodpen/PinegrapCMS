@@ -49,7 +49,7 @@ function test_push_disabled_account_queue_run_asks_before_sending()
 	$run = substr($source, (int) strpos($source, 'function pg_push_queue_run('));
 
 	$ask = strpos($run, 'pg_push_account_wakeable(pg_push_account($user_id))');
-	$send = strpos($run, 'pg_push_notify_user($user_id)');
+	$send = strpos($run, 'pg_push_notify_user($user_id, ');
 
 	pg_assert_true($ask !== false);
 	pg_assert_true(($ask !== false) && ($send !== false) && ($ask < $send));
