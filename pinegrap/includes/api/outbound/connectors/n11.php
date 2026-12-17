@@ -1056,7 +1056,9 @@ function mp_n11_address($entry, $key) {
 		'district'  => $read(array('district', 'districtName', 'town')),
 		'state'     => $read(array('city', 'cityName')),
 		'zip'       => $read(array('postalCode', 'zipCode')),
-		'country'   => $read(array('country', 'countryName')),
+		// n11 sells and delivers in Turkey only and names no country; an
+		// empty one left the label without the province's code.
+		'country'   => ($read(array('country', 'countryName')) !== '') ? $read(array('country', 'countryName')) : 'TR',
 		'phone'     => $read(array('gsm', 'phone', 'mobilePhone'))
 	);
 

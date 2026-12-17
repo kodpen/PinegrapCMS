@@ -611,3 +611,21 @@ function test_marketplace_n11_cursor_never_passes_the_window_asked_for()
 	pg_assert_same(1000, mp_n11_read_to(1000 * 1000 + 999, 1000), 'a short pass reads to now');
 	pg_assert_same(1060, mp_n11_read_to(1060 * 1000, 2000), 'a slow pass reads to the end of its window');
 }
+
+// n11 sells and delivers in Turkey only and its addresses carry no country:
+// the recipient is written as TR, so a label reads its province code.
+function test_marketplace_n11_address_without_a_country_is_turkish()
+{
+	$address = mp_n11_address(array('shippingAddress' => array(
+		'fullName' => 'Ayşe Yılmaz',
+		'city'     => 'İzmir',
+		'district' => 'Bornova',
+	)), 'shippingAddress');
+
+	pg_assert_same('TR', $address['country']);
+
+	$named = mp_n11_address(array('billingAddress' => array('city' => 'İzmir', 'countryName' => 'Türkiye')), 'billingAddress');
+
+	pg_assert_same('Türkiye', $named['country'], 'a country they name is kept');
+	pg_assert_same(array(), mp_n11_address(array(), 'billingAddress'), 'no address stays no address');
+}
