@@ -440,6 +440,12 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         if (array_key_exists($name, $extra)) {
             $value = (string)$extra[$name];
             if ($filters !== null) $value = pg_sw_fill_value($value, $mods);
+            // A finished value may still be a visitor's text (a URL filter's
+            // value): it opens an address under the same rule as a field.
+            if (pg_sw_token_starts_address($template, $whole_string) && pg_sw_address_runs_script($value)
+                && !(pg_sw_address_is_inline_image($value) && pg_sw_token_starts_img_src($template, $whole_string))) {
+                $value = '#';
+            }
             $template = preg_replace(
                 '/' . preg_quote($whole_string, '/') . '/',
                 addcslashes($value, '\\$'),
