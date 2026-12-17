@@ -35,5 +35,6 @@ description: Start here for Workspace voice and video calls (CL1-CL8, then CN1-C
 - Pop out (Document Picture-in-Picture): `calls-popout.md` (CN5, #11455).
 - Raise hand, the weak-connection mark, "You are muted": `calls-hand.md` (CN6, #11385).
 - The caller's ringback and endings, busy, quiet hours: `calls-caller-side.md` (CLC1).
-- Call back and Call again, Voice call and Video call on a person: `calls-call-back.md` (CLC2).
+- Call back and Call again, calls from a person: `calls-call-back.md` (CLC2).
+- Muted and camera marks, a voice call's camera: `calls-marks.md`.
 - Blur background, Remove background, the Background effects switch: `calls-background.md` (CN7, #11412).

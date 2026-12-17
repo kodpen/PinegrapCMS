@@ -22,7 +22,8 @@
  * share and unshare signals, addressed to nobody, say who; a sharer renews
  * its share with the keep-alive, and a member's signals go when it leaves,
  * so its share ends. A raised hand works the same way (hand and unhand),
- * one for each member.
+ * one for each member, and so do a member's muted microphone (mute and
+ * unmute) and its camera turned off or on (camoff and camon).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -76,6 +77,12 @@ define('WS_CALL_SHARE_LIFE', 75);
 define('WS_CALL_HAND_LIFE', 75);
 
 /**
+ * Seconds a muted or camera mark holds without its member renewing it (with
+ * the keep-alive, as a hand), so a closed tab's marks go.
+ */
+define('WS_CALL_MARK_LIFE', 75);
+
+/**
  * Seconds a member may go unheard (no signal of its own, not even the
  * keep-alive every 30 seconds) before the clean-up takes it out of the
  * call: a tab closed without its leave arriving, a phone that lost the
@@ -119,19 +126,19 @@ function ws_call_kinds()
  */
 function ws_call_signal_kinds()
 {
-    return array('offer', 'answer', 'candidate', 'ping', 'share', 'unshare', 'hand', 'unhand');
+    return array('offer', 'answer', 'candidate', 'ping', 'share', 'unshare', 'hand', 'unhand', 'mute', 'unmute', 'camoff', 'camon');
 }
 
 /**
- * Is a signal of this kind addressed to nobody (the keep-alive, the share
- * and hand marks)? Pure.
+ * Is a signal of this kind addressed to nobody (the keep-alive, the share,
+ * hand, muted and camera marks)? Pure.
  *
  * @param string $kind
  * @return bool
  */
 function ws_call_signal_to_nobody($kind)
 {
-    return in_array((string) $kind, array('ping', 'share', 'unshare', 'hand', 'unhand'), true);
+    return in_array((string) $kind, array('ping', 'share', 'unshare', 'hand', 'unhand', 'mute', 'unmute', 'camoff', 'camon'), true);
 }
 
 // ── The stamp that keeps an idle channel's reads free ──
@@ -436,9 +443,27 @@ function ws_call_sharers_from($marks, $live_ids, $now)
  */
 function ws_call_hands_from($marks, $live_ids, $now)
 {
+    return ws_call_marks_from($marks, $live_ids, $now, 'hand', WS_CALL_HAND_LIFE);
+}
+
+/**
+ * Which members a pair of marks holds on now? Pure. Each member's newest
+ * mark of the pair decides for that member: the $on kind by a member still
+ * in the call, renewed within $life seconds. A member's marks are its own,
+ * so nobody changes another's.
+ *
+ * @param array[] $marks    the pair's signals, newest first: from_member_id, kind, created_at
+ * @param int[]   $live_ids the member ids in the call now
+ * @param int     $now
+ * @param string  $on       the kind that holds: hand, mute, camoff or camon
+ * @param int     $life     seconds a mark holds unrenewed
+ * @return int[] the member ids, in member order
+ */
+function ws_call_marks_from($marks, $live_ids, $now, $on, $life)
+{
     $live_ids = array_map('intval', (array) $live_ids);
     $seen = array();
-    $hands = array();
+    $held = array();
 
     foreach ((array) $marks as $mark) {
         $member_id = (int) $mark['from_member_id'];
@@ -449,15 +474,47 @@ function ws_call_hands_from($marks, $live_ids, $now)
 
         $seen[$member_id] = true;
 
-        if (((string) $mark['kind'] === 'hand') && ((int) $mark['created_at'] > ((int) $now - WS_CALL_HAND_LIFE))
+        if (((string) $mark['kind'] === (string) $on) && ((int) $mark['created_at'] > ((int) $now - (int) $life))
             && in_array($member_id, $live_ids, true)) {
-            $hands[] = $member_id;
+            $held[] = $member_id;
         }
     }
 
-    sort($hands);
+    sort($held);
 
-    return $hands;
+    return $held;
+}
+
+/**
+ * The marks of a call's members from its mark signals. Pure. A raised hand
+ * (hand/unhand), a muted microphone (mute/unmute), and the camera: turned
+ * off in a video call (camoff), turned on in a voice call (camon); the
+ * pair camoff/camon is one mark, so each member's newest decides.
+ *
+ * @param array[] $marks    hand, mute and camera signals, newest first
+ * @param int[]   $live_ids the member ids in the call now
+ * @param int     $now
+ * @return array hands, muted, cameras_off, cameras_on: member ids
+ */
+function ws_call_states_from($marks, $live_ids, $now)
+{
+    $pairs = array('hands' => array('hand', 'unhand'), 'muted' => array('mute', 'unmute'), 'cameras' => array('camoff', 'camon'));
+    $split = array('hands' => array(), 'muted' => array(), 'cameras' => array());
+
+    foreach ((array) $marks as $mark) {
+        foreach ($pairs as $name => $kinds) {
+            if (in_array((string) $mark['kind'], $kinds, true)) {
+                $split[$name][] = $mark;
+            }
+        }
+    }
+
+    return array(
+        'hands'       => ws_call_marks_from($split['hands'], $live_ids, $now, 'hand', WS_CALL_HAND_LIFE),
+        'muted'       => ws_call_marks_from($split['muted'], $live_ids, $now, 'mute', WS_CALL_MARK_LIFE),
+        'cameras_off' => ws_call_marks_from($split['cameras'], $live_ids, $now, 'camoff', WS_CALL_MARK_LIFE),
+        'cameras_on'  => ws_call_marks_from($split['cameras'], $live_ids, $now, 'camon', WS_CALL_MARK_LIFE),
+    );
 }
 
 /**
@@ -601,9 +658,10 @@ function ws_call_may_end($party, $call, $manages)
  * @param string[] $names   'user:<id>' / 'guest:<id>' => name
  * @param int[]    $sharers the member ids sharing a screen
  * @param int[]    $hands   the member ids with a raised hand
+ * @param array    $states  ws_call_states_from(): muted, cameras_off, cameras_on
  * @return array
  */
-function ws_call_present($call, $members, $names, $sharers = array(), $hands = array())
+function ws_call_present($call, $members, $names, $sharers = array(), $hands = array(), $states = array())
 {
     $people = array();
 
@@ -629,6 +687,9 @@ function ws_call_present($call, $members, $names, $sharers = array(), $hands = a
         'members'    => $people,
         'sharers'    => array_values(array_map('intval', (array) $sharers)),
         'hands'      => array_values(array_map('intval', (array) $hands)),
+        'muted'       => array_values(array_map('intval', (array) ($states['muted'] ?? array()))),
+        'cameras_off' => array_values(array_map('intval', (array) ($states['cameras_off'] ?? array()))),
+        'cameras_on'  => array_values(array_map('intval', (array) ($states['cameras_on'] ?? array()))),
     );
 }
 
@@ -712,14 +773,15 @@ function ws_call_sharers($call_id, $members)
 }
 
 /**
- * Whose hands are raised in a call now (ws_call_hands_from()): the call's
- * hand marks of the last WS_CALL_HAND_LIFE seconds (idx_call).
+ * Whose hands are raised, who is muted and whose camera is off or on in a
+ * call now (ws_call_states_from()): the call's marks of the last
+ * WS_CALL_MARK_LIFE seconds, in one query (idx_call).
  *
  * @param int     $call_id
  * @param array[] $members its live ws_call_members rows
- * @return int[]
+ * @return array hands, muted, cameras_off, cameras_on
  */
-function ws_call_hands($call_id, $members)
+function ws_call_states($call_id, $members)
 {
     $now = time();
     $live_ids = array();
@@ -729,11 +791,11 @@ function ws_call_hands($call_id, $members)
     }
 
     $marks = db_items("SELECT from_member_id, kind, created_at FROM ws_call_signals
-        WHERE call_id = '" . (int) $call_id . "' AND created_at > '" . ($now - WS_CALL_HAND_LIFE) . "'
-        AND to_member_id = 0 AND kind IN ('hand', 'unhand')
-        ORDER BY id DESC LIMIT " . WS_CALL_SIGNAL_READ);
+        WHERE call_id = '" . (int) $call_id . "' AND created_at > '" . ($now - max(WS_CALL_HAND_LIFE, WS_CALL_MARK_LIFE)) . "'
+        AND to_member_id = 0 AND kind IN ('hand', 'unhand', 'mute', 'unmute', 'camoff', 'camon')
+        ORDER BY id DESC LIMIT 500");
 
-    return ws_call_hands_from(is_array($marks) ? $marks : array(), $live_ids, $now);
+    return ws_call_states_from(is_array($marks) ? $marks : array(), $live_ids, $now);
 }
 
 /**
@@ -1425,10 +1487,11 @@ function ws_call_live_part($party, $channel_id, $signal_after)
     }
 
     $members = ws_call_members_live($call['id']);
+    $states = ws_call_states((int) $call['id'], $members);
 
     return array(
         'call'      => ws_call_present($call, $members, ws_call_member_names($members), ws_call_sharers((int) $call['id'], $members),
-            ws_call_hands((int) $call['id'], $members)),
+            $states['hands'], $states),
         'member_id' => $mine ? (int) $mine['id'] : 0,
         'signals'   => $mine ? ws_call_signals_for((int) $mine['id'], (int) $signal_after) : array(),
     );
@@ -1763,6 +1826,9 @@ function ws_call_js_strings()
         'call_hand_up'    => lang('Hand raised'),
         'call_weak'       => lang('Weak connection'),
         'call_muted_talk' => lang('You are muted'),
+        'call_muted_of'   => ws_js_template('{var:1} is muted', 1),
+        'call_camera_off_of' => ws_js_template('{var:1}\'s camera is off', 1),
+        'call_camera_off_self' => lang('Your camera is off'),
         'call_pin'        => lang('Show large'),
         'call_unpin'      => lang('Unpin'),
         'call_more'       => lang('More'),

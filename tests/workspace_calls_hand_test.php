@@ -62,13 +62,13 @@ function test_workspace_calls_hand_whose_hands_are_up()
 
 function test_workspace_calls_hand_the_server_reads_the_marks()
 {
-	$hands = workspace_calls_hand_test_function('ws_call_hands');
+	$hands = workspace_calls_hand_test_function('ws_call_states');
 	$part = workspace_calls_hand_test_function('ws_call_live_part');
 	$send = workspace_calls_hand_test_function('ws_call_signal_send');
 
-	pg_assert_true(strpos($hands, "AND to_member_id = 0 AND kind IN ('hand', 'unhand')") !== false && strpos($hands, 'body') === false, 'the hands are read from the marks, never from a body');
-	pg_assert_true(strpos($hands, "WHERE call_id = '\" . (int) \$call_id . \"' AND created_at > '\" . (\$now - WS_CALL_HAND_LIFE) . \"'") !== false, 'only the marks still alive are read, on the call\'s index');
-	pg_assert_true(strpos($part, 'ws_call_hands((int) $call[\'id\'], $members)') !== false, 'the live read names the raised hands');
+	pg_assert_true(strpos($hands, "AND to_member_id = 0 AND kind IN ('hand', 'unhand', 'mute', 'unmute', 'camoff', 'camon')") !== false && strpos($hands, 'body') === false, 'the hands are read from the marks, never from a body');
+	pg_assert_true(strpos($hands, "WHERE call_id = '\" . (int) \$call_id . \"' AND created_at > '\" . (\$now - max(WS_CALL_HAND_LIFE, WS_CALL_MARK_LIFE)) . \"'") !== false, 'only the marks still alive are read, on the call\'s index');
+	pg_assert_true(strpos($part, '$states = ws_call_states((int) $call[\'id\'], $members);') !== false && strpos($part, "\$states['hands'], \$states)") !== false, 'the live read names the raised hands');
 	pg_assert_true(strpos($send, 'ws_call_over_limit($sent, WS_CALL_SIGNALS_A_MINUTE)') !== false, 'hand marks count in the member\'s signals a minute');
 	pg_assert_true(strpos($send, "if ((\$kind === 'share') || (\$kind === 'unshare')) {") !== false, 'a hand is no share: it goes through the plain writer, so another\'s hand never holds it');
 }

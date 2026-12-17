@@ -1310,7 +1310,7 @@ div.pg-guest-poll-option {
   opacity: .5;
 }
 
-/* A raised hand and a weak connection, at the tile's top left. */
+/* A muted microphone, a camera turned off, a raised hand and a weak connection, at the tile's top left. */
 .ws-call-tile-marks {
   position: absolute;
   top: var(--ws-space-1);
@@ -1331,6 +1331,9 @@ div.pg-guest-poll-option {
 
 .ws-call-tile-mark.is-weak {
   color: var(--pg-danger-fg-emphasis);
+}
+.ws-call-tile-mark.is-quiet {
+  color: var(--pg-fg-2);
 }
 
 .ws-call-tile-mark[hidden] {
@@ -1353,6 +1356,13 @@ div.pg-guest-poll-option {
 .ws-call[data-kind="voice"] .ws-call-video,
 .ws-call-tile.is-camera-off .ws-call-video,
 .ws-call[data-kind="video"] .ws-call-tile:not(.is-camera-off) > .bi {
+  visibility: hidden;
+}
+/* A voice call's member who turned the camera on: the picture, not the icon. */
+.ws-call[data-kind="voice"] .ws-call-tile.is-camera-on .ws-call-video {
+  visibility: visible;
+}
+.ws-call[data-kind="voice"] .ws-call-tile.is-camera-on > .bi {
   visibility: hidden;
 }
 
