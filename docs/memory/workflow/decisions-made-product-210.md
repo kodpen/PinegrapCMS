@@ -15,6 +15,6 @@ description: Decisions made, product part 210 (2026-12-11): the voice message to
 
 ## What is the architect's part?
 - Architect (2026-12-11): a second route mark beside `'moves_money'`, read in the same place of the MCP server, with its own refusal code and its own pinned list in `tests/api_plugin_scopes_test.php`. A later route that makes a picture, a video or a sound with a model takes the mark. Step KS5b of `plans/claude-site-skills-steps-2.md`.
-- Architect (2026-12-11), on the form's partner note: "URL pattern" can be chosen, but the form says such connection modes are supported for partner servers only. The plan's rule for a pattern that is not offered holds: the owner first writes to `mcp-review@anthropic.com`, and the submission waits for the answer. The letter and the texts to paste were proposed to him by KS5's worker.
+- Architect (2026-12-11), on the form's partner note: "URL pattern" can be chosen, but the form says such connection modes are supported for partner servers only. The plan's rule for a pattern that is not offered holds: the owner first writes to `mcp-review@anthropic.com`, and the submission waits for the answer. The letter and the texts to paste were proposed to him by KS5's worker. The owner ended the wait on 2026-12-17 (`decisions-made-product-247.md`).
 
 Related: docs/memory/plans/claude-site-skills-steps-2.md, docs/memory/api/claude-connector-form-open.md, docs/memory/api/api-plugin-scopes.md, docs/memory/workflow/decisions-made-product-202.md
