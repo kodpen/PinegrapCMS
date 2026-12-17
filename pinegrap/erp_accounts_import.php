@@ -524,6 +524,13 @@ function erp_import_step_result($outcome)
 // array counts as not given: (string) read it as "Array" with a notice.
 pg_request_single_values(array('step', 'default_kind', 'import_token', 'duplicate_mode', 'submit_recheck', 'submit_run'));
 
+// The form uploads one file; a multi-file post (file[]=) is no file. Its
+// array name and error reached the string checks below with "Array to
+// string conversion" and the refusal "Array is larger than …".
+if (isset($_FILES['file']) && !is_string($_FILES['file']['name'] ?? null)) {
+    unset($_FILES['file']);
+}
+
 $step = isset($_POST['step']) ? (string) $_POST['step'] : '';
 
 // A file over post_max_size makes PHP throw the whole request away; without

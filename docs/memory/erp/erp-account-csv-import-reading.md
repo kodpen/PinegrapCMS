@@ -13,6 +13,7 @@ description: How the ERP accounts CSV import reads a file (empty rows, sep= line
 
 ## How are two rows of one file one account?
 - `erp_import_file_duplicate()` by the same rules: the same number, the same e-mail unless the numbers differ, the same name for rows with neither. Keyed by one key only, a row with a number and an e-mail and a later row with only that e-mail each opened an account. The later row is skipped as "Duplicate of row n".
+- Two rows that match one stored account by different keys (one by its tax number, a later one by its e-mail or name) are one account too (`erp_import_claim_existing()`): the later row is skipped as "Duplicate of row n". Before (bug hunt 2026-12-17) both were planned as updates, the later one wrote over the earlier and the result counted the account twice.
 
 ## Which cells are read leniently?
 - A row without a country takes `erp_default_country_code()` (`countries.default_selected`), not `'TR'`.
