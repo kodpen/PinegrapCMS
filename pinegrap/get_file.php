@@ -1491,7 +1491,9 @@ if (($file_store_answer === 'redirect') && ($video_frame_request !== null)) {
 
 if ($file_store_answer === 'redirect') {
     // Short enough that a kept answer never outlives the address it names.
-    header('Cache-Control: private, max-age=240');
+    // Behind a one-time or timed short link it is kept by nobody: the next
+    // visit has to pass the link's own check again (router.php).
+    header('Cache-Control: ' . (defined('PG_SHORT_LINK_CLOSES') ? 'private, no-store' : 'private, max-age=240'));
     header('Location: ' . $file_store_url, true, 302);
     exit();
 }
@@ -1710,6 +1712,13 @@ if ($derivative_status === 'busy') {
 } else {
     require_once(dirname(__FILE__) . '/includes/http_range.php');
     header('Cache-Control: ' . (($erp_document || $chat_attachment || $volunteer_document) ? 'private, no-store' : ($cache_control_type . ', ' . pg_file_cache_lifetime($extension, $_GET))));
+}
+
+// A file shown at a one-time or timed short link's address is kept by nobody
+// either: a CDN or browser copy would go on answering that address after the
+// link was used or its time ran out (router.php).
+if (defined('PG_SHORT_LINK_CLOSES')) {
+    header('Cache-Control: private, no-store');
 }
 
 // Set the pragma cache.  Technically, this header should not be necessary,

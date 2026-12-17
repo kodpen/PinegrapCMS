@@ -922,6 +922,12 @@ function router_short_link_gate($short_link, $token)
         router_short_link_gone('expired');
     }
 
+    // get_file.php would mark a public file it shows at this address as kept
+    // for a week by browsers and CDNs, past the time the link closes.
+    if (!defined('PG_SHORT_LINK_CLOSES')) {
+        define('PG_SHORT_LINK_CLOSES', true);
+    }
+
     if ($mode === 'once') {
 
         if ((int) ($short_link['used_at'] ?? 0) > 0) {
@@ -932,8 +938,19 @@ function router_short_link_gate($short_link, $token)
         // request is answered without spending it: the first person to open
         // the link is the one it is for.
         $client = function_exists('waf_classify_bot') ? waf_classify_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) : array('class' => 'human');
+        $visit = pg_short_link_visit_kind((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER, (string) $client['class']);
 
-        if ((($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') || ($client['class'] !== 'human')) {
+        // A browser fetching the link ahead of a click (a hover over it, an
+        // address bar guess) spends nothing either. It gets a status that is
+        // not 2xx, so the browser drops the fetch and the click itself asks
+        // again, instead of being handed an empty page.
+        if ($visit === 'prefetch') {
+            header('Retry-After: 0');
+            http_response_code(503);
+            exit();
+        }
+
+        if ($visit === 'preview') {
             header('Content-Type: text/html; charset=utf-8');
             echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title></title></head><body></body></html>';
             exit();
@@ -951,7 +968,14 @@ function router_short_link_gate($short_link, $token)
         return;
     }
 
-    mysqli_query(db::$con, "UPDATE short_links SET use_count = use_count + 1, last_used_at = '" . $now . "' WHERE id = '" . (int) $short_link['id'] . "'");
+    // A timed link's visits counted as the screens show them ("opened"): a
+    // crawler, a messenger's preview, a HEAD or a prefetch is served but not
+    // counted.
+    $client = function_exists('waf_classify_bot') ? waf_classify_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) : array('class' => 'human');
+
+    if (pg_short_link_visit_kind((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER, (string) $client['class']) === 'person') {
+        mysqli_query(db::$con, "UPDATE short_links SET use_count = use_count + 1, last_used_at = '" . $now . "' WHERE id = '" . (int) $short_link['id'] . "'");
+    }
 }
 
 /**

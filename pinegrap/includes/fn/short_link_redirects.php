@@ -137,10 +137,50 @@ function pg_short_link_status($link)
         return 0;
     }
 
-    $closes = ((isset($link['link_mode']) ? (string) $link['link_mode'] : 'permanent') !== 'permanent')
-        || ((isset($link['expires_at']) ? (int) $link['expires_at'] : 0) > 0);
+    return pg_short_link_closes($link) ? 302 : $code;
+}
 
-    return $closes ? 302 : $code;
+/**
+ * Whether a link closes: a one-time link, or one with an end time. What it
+ * answers is then kept by no browser, proxy or CDN.
+ *
+ * @param array $link A short_links row
+ * @return bool
+ */
+function pg_short_link_closes($link)
+{
+    return ((isset($link['link_mode']) ? (string) $link['link_mode'] : 'permanent') !== 'permanent')
+        || ((isset($link['expires_at']) ? (int) $link['expires_at'] : 0) > 0);
+}
+
+/**
+ * Who opens a one-time link: 'person' (the visit that spends it), 'preview'
+ * (a crawler, a messenger drawing a preview, a HEAD or other non-GET request)
+ * or 'prefetch' (a browser fetching it ahead of a click that may never come:
+ * speculation rules, link rel=prefetch, an address bar guess).
+ *
+ * @param string $method    The request method
+ * @param array  $server    $_SERVER
+ * @param string $bot_class waf_classify_bot()'s class of the user agent
+ * @return string
+ */
+function pg_short_link_visit_kind($method, $server, $bot_class)
+{
+    $purpose = strtolower(implode(' ', array(
+        (string) ($server['HTTP_SEC_PURPOSE'] ?? ''),
+        (string) ($server['HTTP_PURPOSE'] ?? ''),
+        (string) ($server['HTTP_X_PURPOSE'] ?? ''),
+        (string) ($server['HTTP_X_MOZ'] ?? ''))));
+
+    if ((strpos($purpose, 'prefetch') !== false) || (strpos($purpose, 'preview') !== false)) {
+        return 'prefetch';
+    }
+
+    if ((strtoupper((string) $method) !== 'GET') || ((string) $bot_class !== 'human')) {
+        return 'preview';
+    }
+
+    return 'person';
 }
 
 /**
@@ -1528,7 +1568,10 @@ function pg_short_link_not_found()
         $code = 301;
     }
 
-    if (pg_short_link_modes_ready()) {
+    $client = function_exists('waf_classify_bot') ? waf_classify_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) : array('class' => 'human');
+
+    // Counted as the router counts an exact link's visits: people only.
+    if (pg_short_link_modes_ready() && (pg_short_link_visit_kind($method, $_SERVER, (string) $client['class']) === 'person')) {
         db_q("UPDATE short_links SET use_count = use_count + 1, last_used_at = ? WHERE id = ?", array((string) time(), (string) (int) $link['id']));
     }
 
