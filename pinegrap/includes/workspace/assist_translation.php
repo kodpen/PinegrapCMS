@@ -511,6 +511,12 @@ function ws_assist_tr_write($viewer, $record, $values)
             if ($text === '') {
                 db("DELETE FROM translations WHERE string_id = '" . (int) $id . "' AND language = '" . e($code) . "' AND status = 'machine'");
                 pg_tr_invalidate_pages($code);
+
+                // A picture drawn with the emptied text is out of date.
+                if (function_exists('pg_picture_tr_translations_removed')) {
+                    pg_picture_tr_translations_removed($code);
+                }
+
                 $written++;
                 continue;
             }

@@ -629,9 +629,10 @@ function pg_tr_prefixes_changed($settled, $stored)
 /**
  * Removes a target language with everything that belongs to it: its
  * translations, its jobs and their items, the glossary terms written for it
- * alone, its drawn bodies and its row. Glossary terms for every language
- * (language '') and the source texts are shared and stay. The items go
- * before the jobs, since they are found through them.
+ * alone, its drawn bodies, its pictures' language versions and its row.
+ * Glossary terms for every language (language '') and the source texts are
+ * shared and stay. The items go before the jobs, since they are found
+ * through them.
  *
  * @param string $code
  */
@@ -644,6 +645,11 @@ function pg_tr_language_purge($code)
     db("DELETE FROM translations WHERE language = '$code'");
     db("DELETE FROM translation_glossary WHERE language = '$code'");
     db("DELETE FROM page_translations WHERE language = '$code'");
+
+    // The language's pictures were drawn with the translations just deleted.
+    if (function_exists('pg_picture_tr_language_forget')) {
+        pg_picture_tr_language_forget($code);
+    }
 
     if (function_exists('pg_tr_item_verdict_ready') && pg_tr_item_verdict_ready()) {
         db("DELETE FROM page_item_translations WHERE language = '$code'");
