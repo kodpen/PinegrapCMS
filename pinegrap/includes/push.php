@@ -310,9 +310,60 @@ function pg_push_subscriptions_for_user($user_id)
 
 	return db_items("SELECT id, endpoint, p256dh, auth, user_agent, last_seen_timestamp, "
 		. ((pg_push_has_provider()) ? "provider" : "'' AS provider") . ", "
-		. ((pg_push_has_last_error()) ? "last_error" : "'' AS last_error") . "
+		. ((pg_push_has_last_error()) ? "last_error" : "'' AS last_error") . ", "
+		. ((pg_push_has_selector()) ? "auth_selector" : "'' AS auth_selector") . "
 		FROM push_subscriptions
 		WHERE user_id = '" . (int) $user_id . "'");
+}
+
+// The team device or OAuth connection a row was registered from: its
+// auth_selector is 'api:<device id>' (api_push_subscribe(),
+// api_push_device_register()). 0 for a browser's row. Pure.
+function pg_push_api_device_id($selector)
+{
+	if (!is_string($selector) || !preg_match('/\Aapi:([1-9][0-9]{0,18})\z/', $selector, $match)) {
+		return 0;
+	}
+
+	return (int) $match[1];
+}
+
+// May a row registered from a device still be woken? Only while that device
+// could still call the site: its api_devices row is there, its refresh token
+// has not run out, and the application it signed in through is active and not
+// past its expiry. With the Team devices switch off the rows are kept, so the
+// phones are woken again once it is back on. $device is
+// pg_push_api_device()'s row, or null. Pure.
+function pg_push_api_device_wakeable($device, $now)
+{
+	if (!is_array($device) || empty($device)) {
+		return false;
+	}
+
+	if ((int) ($device['refresh_expires'] ?? 0) <= (int) $now) {
+		return false;
+	}
+
+	if ((string) ($device['app_status'] ?? '') !== 'active') {
+		return false;
+	}
+
+	$app_expires = (int) ($device['app_expires_at'] ?? 0);
+
+	return ($app_expires === 0) || ($app_expires > (int) $now);
+}
+
+// The device row pg_push_api_device_wakeable() reads, or null when the device
+// is gone.
+function pg_push_api_device($device_id)
+{
+	$row = db_item("SELECT api_devices.refresh_expires,
+			api_apps.status AS app_status, api_apps.expires_at AS app_expires_at
+		FROM api_devices
+		LEFT JOIN api_apps ON api_apps.id = api_devices.app_id
+		WHERE api_devices.id = '" . (int) $device_id . "'");
+
+	return (is_array($row) && !empty($row)) ? $row : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -681,6 +732,15 @@ function pg_push_notify_user($user_id)
 	$badge = null;
 
 	foreach (pg_push_subscriptions_for_user($user_id) as $subscription) {
+
+		// A row a device registered is woken only while that device can still
+		// call the site: a phone whose application was switched off or whose
+		// session ran out would show a badge it cannot open.
+		$device_id = pg_push_api_device_id((string) ($subscription['auth_selector'] ?? ''));
+
+		if (($device_id > 0) && !pg_push_api_device_wakeable(pg_push_api_device($device_id), time())) {
+			continue;
+		}
 
 		// Counted once, and only when a native push row is there to show it.
 		if (($badge === null) && ((string) ($subscription['provider'] ?? '') !== '')) {
