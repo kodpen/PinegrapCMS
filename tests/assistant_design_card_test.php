@@ -204,6 +204,7 @@ function test_assistant_design_cards_script()
 	pg_assert_contains('X.makeDownload = function (doc, kind, sourceId, name, watch)', $editor);
 	pg_assert_contains('painter.pdfJob(', $editor);
 	pg_assert_contains('painter.drawSlides()', $editor);
+	pg_assert_contains('count = Math.max(1, M.sceneCount(doc))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_present.js'), 'a canvas of one scene is one page');
 
 	$words = pg_assistant_panel_words();
 

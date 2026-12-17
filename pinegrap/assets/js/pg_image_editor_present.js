@@ -594,9 +594,10 @@
 
     // Save animation's job for a PDF (animJob() hands it over): every
     // scene at rest at the chosen size, on white, as a JPEG page; estimate
-    // true answers the size from the middle scene's page.
+    // true answers the size from the middle scene's page. A canvas of one
+    // scene (no doc.scenes) is one page: the Assistant's download offers it.
     Editor.prototype.pdfJob = function (set, estimate, progress) {
-        var self = this, doc = this.doc, count = M.sceneCount(doc), size = M.animSize(M.saveSize(doc), set.edge, false);
+        var self = this, doc = this.doc, count = Math.max(1, M.sceneCount(doc)), size = M.animSize(M.saveSize(doc), set.edge, false);
         var canvas = document.createElement('canvas'), flat = document.createElement('canvas'), job = { cancelled: false, enc: null };
 
         job.cancel = function () {

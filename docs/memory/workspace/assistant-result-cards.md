@@ -9,7 +9,7 @@ description: The video's and the document's cards in a talk (AC7): write_documen
 ## What is a video's card?
 - From the work file's `videos` (`assistant-background-pieces.md`): the first frame (`<video preload="metadata">`, controls, muted), the file's name, "0:12 · 1.5 MB · MP4".
 - "Open" (filled): the canvas the video was made of in the Artifact Canvas (`view_folders.php?file=<source>&canvas=1`); `ws_talk_piece_video_keep()` keeps `source` since AC7. A video kept before, or whose canvas is gone, opens its own window (`?file=N&window=1`).
-- "Send to channel" (quiet): the File Manager's send with the video chosen (`?file=N&send=1`), as a picture's card. "Draw again" (ghost): "Draw the video again in another way." in the writing box.
+- "Download" (quiet, the file as drawn), "Send to channel" (quiet): the File Manager's send with the video chosen (`?file=N&send=1`), as a picture's card. A document's card also has "Download as PDF" (`assistant-design-card.md`). "Draw again" (ghost): "Draw the video again in another way." in the writing box.
 
 ## What is a document?
 - A text Pinegrap AI writes with its talk tool `write_document` (title, text in Markdown, at most 20,000 characters, `WS_TALK_DOCUMENT_MAX`); work row "Wrote a document". The tool tells it not to repeat the text in the answer.
