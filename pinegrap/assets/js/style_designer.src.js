@@ -17224,10 +17224,12 @@ const StyleDesigner = (function () {
     }
 
     // The page's comment settings as the editor holds them, saved or not,
-    // for the Preview (pg_comment_editor_keys()).
-    function _sdCommentSettingsValues() {
+    // for the Preview (pg_comment_editor_keys()): the open tab's from its
+    // fields, another `tab`'s from the values it keeps.
+    function _sdCommentSettingsValues(tab) {
         var out = {};
-        _PG_CMT_FIELDS.forEach(function (k) { out[k] = _getCmtVal(k); });
+        var own = !!(tab && tab.key !== _activeKey);
+        _PG_CMT_FIELDS.forEach(function (k) { out[k] = !own ? _getCmtVal(k) : (_PG_BOOL_FIELDS[k] ? (tab[k] ? '1' : '0') : (tab[k] == null ? '' : String(tab[k]))); });
         return out;
     }
 
@@ -84526,8 +84528,9 @@ const StyleDesigner = (function () {
     });
 
     // The request body of designer/preview_widgets for the system widgets
-    // in a marked-up page, or null when the page has none.
-    function _sdPreviewWidgetPayload(raw, pageId) {
+    // in a marked-up page, or null when the page has none. `tab`: the tab
+    // whose comment settings go with it (the open tab when not given).
+    function _sdPreviewWidgetPayload(raw, pageId, tab) {
         var ids = [];
         raw.replace(/<!--pg-sw-preview:(\d+)-->/g, function (m, id) {
             if (ids.indexOf(id) === -1) ids.push(id);
@@ -84546,7 +84549,7 @@ const StyleDesigner = (function () {
         // settings the editor holds, saved or not; they are part of the
         // payload, so a changed setting asks the server again.
         if (ids.some(function (id) { var cfg = _cfCfgOf(parseInt(id, 10)); return !!cfg && _swKindOf(cfg) === 'comments'; })) {
-            payload.comment_settings = _sdCommentSettingsValues();
+            payload.comment_settings = _sdCommentSettingsValues(tab);
         }
         return payload;
     }
@@ -90690,9 +90693,10 @@ const StyleDesigner = (function () {
             P.prep[item.id] = { gen: P.gen, raw: raw };
         }
         if (raw === null) return null;
-        // A shared part's widgets are asked for with the page it is edited on.
-        var onPage = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : null;
-        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (onPage && onPage.page_id) || 0);
+        // A shared part's widgets are asked for with the page it is edited
+        // on; a page's with its own comment settings.
+        var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
+        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
         return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
     }
