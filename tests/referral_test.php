@@ -27,6 +27,7 @@ function referral_test_facts($changes = array())
 {
 	return array_merge(array(
 		'on'          => true,
+		'status'      => 'complete',
 		'contact_id'  => 41,
 		'affiliate'   => false,
 		'referrer'    => array('user_id' => 7, 'contact_id' => 41, 'email' => 'Ayse.Kaya@example.com', 'affiliate_approved' => 0, 'orders' => 2),
@@ -635,4 +636,49 @@ function test_referral_refunded_amount_counts_a_cancellation_refund()
 	pg_assert_same(10500, pg_referral_refunded_amount(10500, array('refund_status' => 'refunded') + $order), 'refund rows above the payment (a gift card part) still count');
 	pg_assert_same(0, pg_referral_refunded_amount(0, array('refund_status' => 'manual_required') + $order), 'a refund still owed is no refund');
 	pg_assert_same(1500, pg_referral_order_value(array('total' => 9000, 'gift_card_discount' => 1500, 'surcharge' => 0), pg_referral_refunded_amount(0, array('refund_status' => 'refunded') + $order)), 'a restored order whose payment was voided keeps only what the gift cards paid');
+}
+
+// The order is read again under the referrer's lock: a cancel that ran while
+// the reward waited for the lock left a cancelled order rewarded for good.
+function test_referral_check_refuses_an_order_no_longer_complete()
+{
+	pg_assert_same('order', pg_referral_check(referral_test_facts(array('status' => 'cancelled'))), 'cancelled while the reward waited');
+	pg_assert_same('order', pg_referral_check(referral_test_facts(array('status' => ''))), 'no order read');
+	pg_assert_same('', pg_referral_check(referral_test_facts(array('status' => 'exported'))), 'an exported order counts');
+}
+
+// The friend check read the buyer's account e-mail, the self check only the
+// billing e-mail: the referrer's second account (a +tag of their own
+// address) with another billing e-mail passed as a friend.
+function test_referral_check_self_by_the_buyer_account_email()
+{
+	pg_assert_same('self', pg_referral_check(referral_test_facts(array(
+		'buyer' => array('user_id' => 9, 'contact_id' => 52, 'email' => 'someone@example.net', 'account_email' => 'Ayse.Kaya+second@example.com'),
+	))), 'the account e-mail folds to the referrer\'s');
+	pg_assert_same('', pg_referral_check(referral_test_facts(array(
+		'buyer' => array('user_id' => 9, 'contact_id' => 52, 'email' => 'friend@example.com', 'account_email' => 'friend.login@example.com'),
+	))), 'a friend\'s own account e-mail still passes');
+}
+
+// A cancel or refund takes the reward back under the same lock the reward is
+// given under, and the reward reads the order again once it holds the lock.
+function test_referral_take_back_runs_under_the_reward_lock()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/referral.php');
+
+	pg_assert_same('pg_referral_17', pg_referral_lock_name(17));
+	pg_assert_true(preg_match('/function pg_referral_order_cancelled\(.*?pg_referral_order_locked\(/s', $source) === 1, 'the cancel waits for the reward');
+	pg_assert_true(preg_match('/function pg_referral_order_refunded\(.*?pg_referral_order_locked\(/s', $source) === 1, 'the refund waits for the reward');
+	pg_assert_true(preg_match('/GET_LOCK.*?\$order = db_item\(\$order_sql\).*?pg_referral_order_reward\(/s', $source) === 1, 'the order is read again under the lock');
+}
+
+// The credit was given before the row was written and the write was not
+// checked: a failed write left credit no cancel could take back. A restore
+// whose credit failed left the row paid with no credit behind it.
+function test_referral_reward_row_and_credit_stay_together()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/referral.php');
+
+	pg_assert_true(preg_match('/if \(!db_q\(\s*"INSERT INTO commissions.*?pg_referral_issue_credit\(.*?DELETE FROM commissions/s', $source) === 1, 'the row first, removed when the credit fails');
+	pg_assert_true(preg_match('/function pg_referral_order_restored\(.*?if \(\$card_id <= 0\).*?status\s+= \'ineligible\'/s', $source) === 1, 'a restore whose credit failed puts the row back');
 }
