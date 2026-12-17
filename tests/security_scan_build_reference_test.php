@@ -112,6 +112,20 @@ function test_build_reference_quarantine_guard()
 	}
 }
 
+// A product file of any build of the version is never moved, whichever
+// build the record names.
+function test_build_reference_quarantine_guard_any_build_of_the_version()
+{
+	$cache = _build_reference_cache('2026.11.0', 'v2026.11.0-beta.202612130434', array('index.php' => 'a'));
+	$cache['other_builds'] = array('includes/fn/slh_dsa.php', 'comment_like.php');
+	$reference = pg_security_files_reference_pick(null, $cache, '2026.11.0', 'example.com', 'v2026.11.0-beta.202612130434');
+
+	pg_assert_same('in_reference', pg_security_quarantine_refusal(_build_reference_row('file_php_unknown', 'includes/fn/slh_dsa.php'), $reference, false), 'a file of another build');
+	pg_assert_same('in_reference', pg_security_quarantine_refusal(_build_reference_row('file_php_unknown', 'comment_like.php'), $reference, false), 'a root file of another build');
+	pg_assert_same('', pg_security_quarantine_refusal(_build_reference_row('file_php_unknown', 'includes/fn/planted.php'), $reference, false), 'a file of no build is moved');
+	pg_assert_false(isset($reference['places']['comment_like.php']), 'the scan still judges by the build chosen');
+}
+
 function test_build_reference_quarantine_guard_sees_this_request_files()
 {
 	pg_assert_true(pg_security_path_loaded(PG_FUNCTIONS_DIR . '/includes/fn/security_scan_section.php'), 'a module this request loaded');

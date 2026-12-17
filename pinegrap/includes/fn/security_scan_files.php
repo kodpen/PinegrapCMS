@@ -808,7 +808,9 @@ function pg_security_files_reference()
  * @param string $version
  * @param string $host pg_integrity_host()
  * @param string $git_ref pg_integrity_build_ref()
- * @return array source ('local', 'github' or ''), key (the build judged by), places (place => true)
+ * @return array source ('local', 'github' or ''), key (the build judged by), places (place => true),
+ *               build_places (place => true: listed only by another build of the version, for the
+ *               Quarantine guard; the scan judges by places alone)
  */
 function pg_security_files_reference_pick($local, $github, $version, $host, $git_ref)
 {
@@ -832,7 +834,14 @@ function pg_security_files_reference_pick($local, $github, $version, $host, $git
     }
 
     if (pg_integrity_reference_current($github, $version, $git_ref)) {
-        return array('source' => 'github', 'key' => pg_integrity_reference_key($version, $git_ref), 'places' => array_fill_keys(array_keys($github['files']), true));
+        $others = (isset($github['other_builds']) && is_array($github['other_builds'])) ? array_filter($github['other_builds'], 'is_string') : array();
+
+        return array(
+            'source' => 'github',
+            'key' => pg_integrity_reference_key($version, $git_ref),
+            'places' => array_fill_keys(array_keys($github['files']), true),
+            'build_places' => array_fill_keys($others, true),
+        );
     }
 
     return $none;

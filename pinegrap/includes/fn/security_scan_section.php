@@ -585,7 +585,8 @@ function pg_security_quarantine_folder()
  * Why a file may not be moved to quarantine now, judged again at the click:
  * an unknown or shell-marked PHP file at the root or under includes/ is
  * refused when no reference of the installed build is at hand
- * ('no_reference'), when that reference lists it ('in_reference'), or when
+ * ('no_reference'), when that reference or the tree of another build of the
+ * version lists it ('in_reference'), or when
  * the running request has loaded it ('loaded'). Any of these can be a file
  * of the software itself, and moving one takes the whole site down, the
  * panel and Restore included. '' when the move may go on.
@@ -608,7 +609,9 @@ function pg_security_quarantine_refusal(array $row, array $reference, $loaded)
         return 'no_reference';
     }
 
-    if (isset($reference['places'][(string) $row['place']])) {
+    // Any build of the installed version: the build on record may not be the
+    // one whose files are on disk.
+    if (isset($reference['places'][(string) $row['place']]) || isset($reference['build_places'][(string) $row['place']])) {
         return 'in_reference';
     }
 

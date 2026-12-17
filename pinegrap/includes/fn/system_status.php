@@ -445,16 +445,24 @@ function pg_integrity_http_get($url, $headers)
  * archive, a package built from the tag. Nothing has to be generated or
  * uploaded for it, and nothing on a development machine can leak into it.
  *
- * Without a build file ($git_ref '') and with the software directory given
- * ($base_path), the files on disk choose the tag: v<version> when they are
- * its files, else the beta build of the version they match best. The old
- * updater (2026.4.10 and earlier) installs a beta package from the Kodpen
- * site without writing data/update_build.json, so such a site cannot name
- * its build, and against v<version> alone it read "not tagged" until the
- * stable release and "tampered" after it.
+ * With the software directory given ($base_path) the files on disk choose
+ * the tag among the build on record ($git_ref, from data/update_build.json),
+ * v<version> and the newest beta builds of the version: the tree with the
+ * fewest files missing or changed, then the one listing more files, then the
+ * earlier. The record cannot be trusted alone: only the updater writes it, so
+ * files put in place by hand (FTP, a backup, the old updater, which writes no
+ * build file at all) leave it naming another build, and every file that build
+ * lacks read as unknown. A file changed on a tampered site matches no tag, so
+ * it is still reported.
  *
- * Returns ['version', 'tag', 'sha', 'fetched', 'files' => [relative path =>
- * blob SHA-1]] for the files in scope; 'not_released' when none of the
+ * The result is kept under the key the record asks for
+ * (pg_integrity_reference_key()), so pg_integrity_reference_current() stays
+ * the one test. 'other_builds' lists the files only the other trees of the
+ * version list: no product file of any build is moved to quarantine.
+ *
+ * Returns ['version', 'key', 'tag', 'sha', 'fetched', 'files' => [relative
+ * path => blob SHA-1], 'other_builds' => [relative path]] for the files in
+ * scope; 'not_released' when none of the
  * version's tags exists (a build between two releases, a branch, a fork); false
  * when GitHub could not be asked or its answer cannot be used (no route, rate
  * limit, TLS failure, a truncated or unreadable tree).
@@ -464,43 +472,58 @@ function pg_integrity_http_get($url, $headers)
 function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', $base_path = null, $get = null)
 {
     $get = ($get === null) ? 'pg_integrity_http_get' : $get;
-    $choose = (((string) $git_ref === '') && ($base_path !== null));
-    $best = null;
-    $best_count = PHP_INT_MAX;
 
-    foreach (pg_integrity_release_tags($version, $git_ref) as $tag) {
-        $reference = pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get);
+    // Without the software directory the first tag that exists answers.
+    if ($base_path === null) {
+        foreach (pg_integrity_release_tags($version, $git_ref) as $tag) {
+            $reference = pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get);
 
-        if ($reference === 404) {
-            continue;
+            if ($reference !== 404) {
+                if (is_array($reference)) {
+                    $reference['other_builds'] = [];
+                }
+
+                return $reference;
+            }
         }
 
-        if (!$choose || ($reference === false)) {
-            return $reference;
-        }
-
-        $best = $reference;
-        $best_count = pg_integrity_tree_mismatches($reference['files'], $base_path, $ignored_files);
-
-        if ($best_count === 0) {
-            return $best;
-        }
-
-        break;
-    }
-
-    if (!$choose) {
         return 'not_released';
     }
 
-    $beta_tags = pg_integrity_beta_tags($version, $get);
+    $best = null;
+    $best_count = PHP_INT_MAX;
+    $seen = [];
+    $tried = [];
+    $tags = pg_integrity_release_tags($version, $git_ref);
+    $listed = false;
 
-    if ($beta_tags === false) {
-        return ($best !== null) ? $best : false;
-    }
+    while (true) {
+        $tag = array_shift($tags);
 
-    foreach ($beta_tags as $tag) {
-        $reference = pg_integrity_github_tree($version, '', $tag, $ignored_files, $get);
+        if ($tag === null) {
+            if ($listed) {
+                break;
+            }
+
+            // Then the newest beta builds of the version.
+            $listed = true;
+            $beta_tags = pg_integrity_beta_tags($version, $get);
+
+            // GitHub could not be asked for them.
+            if ($beta_tags === false) {
+                if ($best === null) {
+                    return false;
+                }
+
+                break;
+            }
+
+            $tags = array_values(array_diff($beta_tags, $tried));
+            continue;
+        }
+
+        $tried[] = $tag;
+        $reference = pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get);
 
         if ($reference === 404) {
             continue;
@@ -508,22 +531,46 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
 
         // GitHub stopped answering: what was found so far, if anything.
         if ($reference === false) {
-            return ($best !== null) ? $best : false;
+            if ($best === null) {
+                return false;
+            }
+
+            break;
         }
 
-        $count = pg_integrity_tree_mismatches($reference['files'], $base_path, $ignored_files, $best_count);
+        $seen += $reference['files'];
 
-        if ($count < $best_count) {
+        // The fewest files missing or changed; on a tie the tree that lists
+        // more files (a newer build that only added some), then the earlier.
+        $count = pg_integrity_tree_mismatches($reference['files'], $base_path, $ignored_files, ($best === null) ? PHP_INT_MAX : $best_count + 1);
+
+        if (($best === null) || ($count < $best_count) || (($count === $best_count) && (count($reference['files']) > count($best['files'])))) {
             $best = $reference;
             $best_count = $count;
         }
-
-        if ($best_count === 0) {
-            break;
-        }
     }
 
-    return ($best !== null) ? $best : 'not_released';
+    if ($best === null) {
+        return 'not_released';
+    }
+
+    $best['key'] = pg_integrity_reference_key($version, $git_ref);
+    $best['other_builds'] = array_values(array_diff(array_keys($seen), array_keys($best['files'])));
+    sort($best['other_builds']);
+
+    return $best;
+}
+
+/**
+ * Should the integrity check ask GitHub again although its cached tree is
+ * not 12 hours old? Yes when the files on disk no longer match it (they were
+ * replaced without the updater, which leaves the build file naming the build
+ * before them), the hourly limit of github_attempt allows it, and the tree
+ * was not just fetched.
+ */
+function pg_integrity_reference_refetch($mismatches, $may_ask, $just_fetched)
+{
+    return ((int) $mismatches > 0) && $may_ask && !$just_fetched;
 }
 
 /**
@@ -776,6 +823,13 @@ function check_directory_file_integrity()
         && ((string) $generated['version'] === $current_version)
         && (strtolower((string) $generated['host']) === pg_integrity_host());
 
+    // Only a GitHub tree is chosen again when the files no longer match it.
+    $may_ask = false;
+    $just_fetched = true;
+    $git_ref = '';
+    $reference_key = '';
+    $github = null;
+
     if ($authoritative) {
         $expected = pg_integrity_reference_files($local_reference);
 
@@ -801,8 +855,10 @@ function check_directory_file_integrity()
         $due = !$usable || (($now - (int) $github['fetched']) >= 43200);
         $may_ask = ((string) $state['github_attempt_version'] !== $reference_key)
             || (($now - (int) $state['github_attempt']) >= 3600);
+        $just_fetched = false;
 
         if ($due && $may_ask) {
+            $just_fetched = true;
             $state['github_attempt'] = $now;
             $state['github_attempt_version'] = $reference_key;
 
@@ -908,6 +964,26 @@ function check_directory_file_integrity()
 
         if (!$intact) {
             $tampered_files[] = $relative_path;
+        }
+    }
+
+    // The files no longer match the cached tree: they may have been replaced
+    // by another build's without the updater. The files choose the tree again
+    // (inside the hourly limit) and, when they choose another, are compared
+    // with it before anything is reported.
+    if (!$authoritative && pg_integrity_reference_refetch(count($tampered_files), $may_ask, $just_fetched)) {
+        $state['github_attempt'] = time();
+        $state['github_attempt_version'] = $reference_key;
+        $save_state();
+
+        $fetched = pg_integrity_github_reference($current_version, $ignored_files, $git_ref, $base_path);
+
+        if (is_array($fetched)) {
+            @file_put_contents($github_file, json_encode($fetched, JSON_PRETTY_PRINT));
+
+            if ((string) $fetched['tag'] !== (isset($github['tag']) ? (string) $github['tag'] : '')) {
+                return check_directory_file_integrity();
+            }
         }
     }
 
