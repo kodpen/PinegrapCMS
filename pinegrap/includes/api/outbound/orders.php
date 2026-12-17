@@ -668,7 +668,8 @@ function mp_order_cancel($account, $package, $map) {
 // package is the package cancel's; a shipped or delivered one only warns,
 // as does an open one already shipped or invoiced here. Answers 'all' when
 // every line of an open package is cancelled (the caller runs the package
-// cancel), 'dropped', 'warned' or ''.
+// cancel), 'dropped', 'warned', 'unmatched' (no row of the order held the
+// cancelled units; the order is unchanged) or ''.
 function mp_order_apply_line_cancels($account, $package, $map) {
 
 	$order_id = (int) $map['order_id'];
@@ -721,7 +722,8 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	}
 
-	$order = db_item("SELECT status, order_number, shipping, currency_code FROM orders WHERE id = '" . e($order_id) . "'");
+	$order = db_item("SELECT status, order_number, shipping, currency_code, subtotal, discount, tax, total
+		FROM orders WHERE id = '" . e($order_id) . "'");
 
 	if (!$order || ((string)$order['status'] === 'cancelled')) {
 
@@ -748,7 +750,9 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 	// drops them. A webhook and the scheduled pull reading the same package
 	// at once both compare with the old text; the second finds it changed,
 	// writes nothing and gives no stock back.
-	db(mp_line_cancel_record_sql((int)$map['id'], json_encode($result['lines']), $held_json));
+	$claimed_json = json_encode($result['lines']);
+
+	db(mp_line_cancel_record_sql((int)$map['id'], $claimed_json, $held_json));
 
 	if (mysqli_affected_rows(db::$con) !== 1) {
 
@@ -758,23 +762,66 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	$audit_before = function_exists('pg_audit_fetch') ? pg_audit_fetch('orders', $order_id) : array();
 
+	$currency = (string)$order['currency_code'];
+
+	$record = $result['lines'];
+
+	$taken = array();
+
 	foreach ($result['drops'] as $drop) {
 
-		mp_order_line_drop($account, $order_id, (string)$order['order_number'], $drop['line'], (int)$drop['quantity'],
+		$units = (int)$drop['quantity'];
+
+		$took = mp_order_line_drop($account, $order_id, (string)$order['order_number'], $drop['line'], $units,
 			mp_line_cancel_rank($result['lines'], (int)$drop['index']));
 
-		log_activity(lang(array(
-			'string' => '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was imported. The line left the order and its stock came back.',
-			'vars'   => array($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
-				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), (string)$order['currency_code']),
-				(string)$order['order_number'])
-		)), 'system');
+		if ($took > 0) {
+
+			$taken[] = array('line' => $drop['line'], 'units' => $took);
+
+			log_activity(lang(array(
+				'string' => '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was imported. The line left the order and its stock came back.',
+				'vars'   => array($provider, $took, (string)$drop['line']['name'],
+					mp_line_cancel_money(mp_line_cancel_amount($drop['line'], $took), $currency),
+					(string)$order['order_number'])
+			)), 'system');
+
+		}
+
+		// The units no row held: the order is left as it is, the record
+		// marks them apart and the person is told to check it.
+		if ($took < $units) {
+
+			$record = mp_line_cancel_unmatched($record, $drop, $took);
+
+			log_activity(mp_line_cancel_unmatched_log_text($provider, $units - $took, (string)$drop['line']['name'],
+				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], $units) - mp_line_cancel_amount($drop['line'], $took), $currency),
+				(string)$order['order_number']), 'system');
+
+		}
 
 	}
 
-	// The same calculation the import wrote the total with, over the lines
-	// the order still holds; the shipping stays as it was written.
-	$totals = mp_order_totals(mp_line_cancel_kept($result['lines']), (int)$order['shipping']);
+	if ($record !== $result['lines']) {
+
+		db(mp_line_cancel_record_sql((int)$map['id'], json_encode($record), $claimed_json));
+
+	}
+
+	if (!$taken) {
+
+		// Nothing on the order changed, but its marketplace_notes did: the
+		// stamp moves so GET /orders?modified_since= hands the order out again.
+		db_q("UPDATE orders SET " . pg_order_touch_sql() . " WHERE id = ?", array($order_id));
+
+		return 'unmatched';
+
+	}
+
+	// The order's own figures lowered by what the drops took off its rows,
+	// and by nothing else: a total corrected on the order screen keeps its
+	// correction, and a line no row matched leaves it as it is.
+	$totals = mp_order_totals_after_taken($order, $taken);
 
 	db("UPDATE orders SET
 			subtotal = '" . e((int)$totals['subtotal']) . "',
@@ -827,33 +874,35 @@ function mp_order_note($map, $message) {
 // not take the dropped units again. A line with no figure (NULL, before step
 // 11.0.268) keeps none: its lowered quantity is what a later cancel gives.
 //
-// Two package lines of one product at one price are two rows: $rank, the
-// line's place among them (mp_line_cancel_rank()), and its held quantity
-// pick the row written for it (mp_line_cancel_pick_item()).
+// The row is the one the import wrote for the line, named in the record
+// (order_item_id), while the order still holds it. A line recorded before
+// the ids were kept takes today's match: its product and price, and $rank,
+// its place among the lines sharing them (mp_line_cancel_rank()). Answers
+// the units taken off a row, 0 when no row matched (mp_line_cancel_choose_row()).
 function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $rank = 0) {
 
-	$product = mp_order_match_product($account, $line);
+	$items = (array) db_items("SELECT order_items.id, order_items.quantity, order_items.tax, order_items.product_id,
+			order_items.price, products.inventory" . (pg_stock_taken_ready('order_items') ? ', order_items.stock_taken' : ', NULL AS stock_taken') . "
+		FROM order_items
+		LEFT JOIN products ON products.id = order_items.product_id
+		WHERE (order_items.order_id = '" . e((int)$order_id) . "')" . pg_order_item_active_sql() . "
+		ORDER BY order_items.id ASC");
 
-	if (!$product) {
+	$product_id = 0;
 
-		return;
+	if (empty($line['order_item_id'])) {
+
+		$product = mp_order_match_product($account, $line);
+
+		$product_id = $product ? (int)$product['id'] : 0;
 
 	}
 
-	$items = (array) db_items("SELECT order_items.id, order_items.quantity, order_items.tax, order_items.product_id,
-			products.inventory" . (pg_stock_taken_ready('order_items') ? ', order_items.stock_taken' : ', NULL AS stock_taken') . "
-		FROM order_items
-		INNER JOIN products ON products.id = order_items.product_id
-		WHERE (order_items.order_id = '" . e((int)$order_id) . "')
-		  AND (order_items.product_id = '" . e((int)$product['id']) . "')
-		  AND (order_items.price = '" . e((int)$line['price']) . "')" . pg_order_item_active_sql() . "
-		ORDER BY order_items.id ASC");
-
-	$pick = mp_line_cancel_pick_item($items, $rank, isset($line['quantity']) ? (int)$line['quantity'] : 0);
+	$pick = mp_line_cancel_choose_row($line, $items, $product_id, $rank);
 
 	if ($pick < 0) {
 
-		return;
+		return 0;
 
 	}
 
@@ -865,7 +914,7 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	if ($units <= 0) {
 
-		return;
+		return 0;
 
 	}
 
@@ -895,7 +944,7 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 		db("UPDATE order_items SET quantity = '" . e($left) . "', tax_total = '" . e(((int)$item['tax']) * $left) . "'
 			WHERE id = '" . e($item_id) . "'");
 
-		return;
+		return $units;
 
 	}
 
@@ -906,6 +955,8 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 	}
 
 	db("DELETE FROM order_items WHERE id = '" . e($item_id) . "'");
+
+	return $units;
 
 }
 
@@ -1235,6 +1286,13 @@ function mp_order_write($account, $package, $map_id) {
 
 	}
 
+	// The record keeps each line's row, so a line cancelled later leaves
+	// the row written for it, whatever the product mapping says by then.
+	// The map row is still 'importing': no other pass reads it yet.
+	db("UPDATE marketplace_order_map
+		SET lines_json = '" . e(json_encode(mp_line_cancel_with_rows(array_column($matched, 'line'), array_column($matched, 'order_item_id')))) . "'
+		WHERE id = '" . e((int)$map_id) . "'");
+
 	// The order number last, and on its own, because allocating it takes a
 	// table lock that no other query may run inside.
 	$order_number = mp_order_number();
@@ -1333,6 +1391,39 @@ function mp_order_totals($lines, $shipping = 0) {
 		'tax'      => $tax,
 		'shipping' => $shipping,
 		'total'    => $subtotal - $discount + $tax + $shipping
+	);
+
+}
+
+// The order's figures (subtotal, discount, tax, total) lowered by the units
+// line drops took off its rows ($taken: array(line, units), the line as it
+// was held before the drop), worked out as mp_order_totals() works out the
+// import's. The shipping stays. Pure.
+function mp_order_totals_after_taken($order, $taken) {
+
+	$slices = array();
+
+	foreach ((array)$taken as $entry) {
+
+		$units = (int)$entry['units'];
+
+		if ($units <= 0) {
+
+			continue;
+
+		}
+
+		$slices[] = array('quantity' => $units, 'discount_total' => mp_line_cancel_discount_share($entry['line'], $units)) + $entry['line'];
+
+	}
+
+	$less = mp_order_totals($slices, 0);
+
+	return array(
+		'subtotal' => (int)$order['subtotal'] - $less['subtotal'],
+		'discount' => (int)$order['discount'] - $less['discount'],
+		'tax'      => (int)$order['tax'] - $less['tax'],
+		'total'    => (int)$order['total'] - $less['total']
 	);
 
 }

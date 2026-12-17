@@ -5,7 +5,7 @@ module: marketplace_line_cancel
 ---
 
 ## Which order row does a drop take its units off?
-- Two package lines of one product at one price are two `order_items` rows (the import writes one a line, in line order). `mp_order_line_drop()` picks with `mp_line_cancel_pick_item()`: the row at the line's place (`mp_line_cancel_rank()`: earlier held lines of the same code, seller code and price that still hold a unit) when it holds the line's quantity, else the first row holding that quantity, else the row at the place or the last one.
+- Two package lines of one product at one price are two `order_items` rows (the import writes one a line, in line order). A record from before #15912 (no `order_item_id`) picks with `mp_line_cancel_pick_item()`: the row at the line's place (`mp_line_cancel_rank()`: earlier held lines of the same code, seller code and price that still hold a unit) when it holds the line's quantity, else the first row holding that quantity, else the row at the place or the last one.
 - Before: always the first row. A cancel of 2 on a 3-unit line deleted a 1-unit row of the same product, the second unit stayed, and that row's `stock_taken` was given back.
 
 ## What happens to a warning when its units drop later?
@@ -20,6 +20,6 @@ module: marketplace_line_cancel
 - The record is never overwritten for a package that has an order (only a failed one with none is taken again).
 
 ## What was left?
-- A drop whose product no longer matches (mapping changed after the import) or whose row was removed on the order screen: the record and total drop the units while no row or stock changes.
+- Nothing open. The drop that found no row (mapping changed after the import, row removed on the order screen) was fixed by #15912: the row the import wrote, the order left as it is, the units marked `unmatched` with a warning (`marketplace-order-line-cancel.md`).
 
-Related: docs/memory/commerce/marketplace-order-line-cancel.md
+Related: docs/memory/commerce/marketplace-order-line-cancel.md, docs/memory/commerce/marketplace-line-cancel-row.md
