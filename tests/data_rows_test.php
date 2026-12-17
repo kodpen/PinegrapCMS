@@ -335,3 +335,14 @@ function test_data_rows_refusals_carry_their_status_and_column()
 	pg_assert_same(array('ok' => false, 'error' => 'invalid', 'message' => 'Bad.', 'column' => 3), $invalid['body']);
 	pg_assert_false(isset(pg_data_rows_refused('closed')['body']['column']));
 }
+
+// A signed-out visitor refused a write is asked to sign in to write, not to
+// see a table the page already shows them.
+function test_data_rows_sign_in_names_what_it_is_for()
+{
+	pg_assert_same(lang('Sign in to add or change rows in this table.'), pg_data_rows_sign_in_message('update'));
+	pg_assert_same(lang('Sign in to add or change rows in this table.'), pg_data_rows_sign_in_message('delete'));
+	pg_assert_same(lang('Sign in to add or change rows in this table.'), pg_data_rows_sign_in_message('add'));
+	pg_assert_same(lang('Sign in to see this table.'), pg_data_rows_sign_in_message('list'));
+	pg_assert_same(lang('Sign in to see this table.'), pg_data_rows_sign_in_message('start'));
+}

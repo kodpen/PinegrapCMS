@@ -150,6 +150,26 @@ function test_data_rows_script_starts_once_then_writes_with_its_token()
 	pg_assert_true($out['same'], 'one object a table, so the page\'s parts share its token');
 }
 
+// An add that set an elapsed value spent its token (answered spent): the
+// next game's start asks a new one, so its seconds count from that start and
+// not from the spent token's issue, nor from a restart after the game.
+function test_data_rows_script_spent_token_is_not_kept()
+{
+	$out = data_rows_script_test_node(data_rows_script_test_fetch()
+		. "answers = [START, {status: 201, body: {ok: true, id: 41, revision: 1, spent: true}}, START, {status: 201, body: {ok: true, id: 42, revision: 1}}, {status: 200, body: {ok: true, rows: [], next: null}}];\n"
+		. "var t = D.table(8);\n"
+		. "t.add({3: 'Game 1'}).then(function () { return t.start(); })\n"
+		. ".then(function () { return t.add({3: 'Game 2'}); })\n"
+		. ".then(function () { return t.list(); })\n"
+		. ".then(function () { done(sent.map(function (s) { return s.body.do; })); });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('start', 'add', 'start', 'add', 'list'), $out, 'a new token after a spent one, none after an add that spent nothing');
+}
+
 function test_data_rows_script_refused_token_starts_again_once()
 {
 	$out = data_rows_script_test_node(data_rows_script_test_fetch()

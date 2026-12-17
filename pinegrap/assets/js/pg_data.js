@@ -14,9 +14,11 @@
  *   t.remove(id, revision)       -> {id}
  *
  * Each answers a Promise. The table's token is asked once by start and kept
- * until shortly before it runs out; a write or a read refused for its token
- * (it ran out, the visitor signed in or out) asks start again and is sent
- * once more. Everything else the endpoint refuses rejects as it was
+ * until shortly before it runs out, or until an add that set an elapsed
+ * value used it up (a game's next start then asks a new one; start(true)
+ * asks one at once, to time from that moment); a write or a read refused
+ * for its token (it ran out, the visitor signed in or out) asks start again
+ * and is sent once more. Everything else the endpoint refuses rejects as it was
  * answered: {code, message, status, column?, revision?, retryAfter?}, the
  * message already in the site's language, for the page to show. A request
  * that never reached the endpoint rejects with the code "network" and no
@@ -209,7 +211,15 @@
                     out[key] = body[key];
                 });
 
-                return send(self.endpoint, out);
+                return send(self.endpoint, out).then(function (data) {
+                    // An add that set an elapsed value used its token up: the
+                    // next start asks a new one, so the next game's seconds
+                    // count from it. A token a restart meanwhile brought is kept.
+                    if (data.spent === true && self.token === out.token) {
+                        self.token = '';
+                    }
+                    return data;
+                });
             });
         }
 

@@ -988,6 +988,18 @@ function pg_data_rows_refused($code, $message = '', $column = 0)
 }
 
 /**
+ * The message of a sign_in refusal: a write asks the visitor to sign in to
+ * write, as the page may already show them the table's rows.
+ *
+ * @param string $do
+ * @return string
+ */
+function pg_data_rows_sign_in_message($do)
+{
+    return (pg_data_rows_kind($do) === 'write') ? lang('Sign in to add or change rows in this table.') : lang('Sign in to see this table.');
+}
+
+/**
  * Answers start, list, mine and the writes for the visitor of this request. The table
  * id comes from the body; whom it is for, the binding, the rows reached and
  * the columns shown are worked out here. The Workspace's functions are
@@ -996,7 +1008,8 @@ function pg_data_rows_refused($code, $message = '', $column = 0)
  * start -> {ok, token, expires_at, may: {view, add, update, delete}, columns: [{id, name, type}]}
  * list  -> {ok, rows: [{column id: value}], next}, for whoever may view
  * mine  -> {ok, rows: [{id, revision, cells}], next}, the signed-in member's own rows
- * add, update, delete -> pg_data_rows_write()
+ * add, update, delete -> pg_data_rows_write(); an add that set an elapsed
+ *        value answers spent: true, its token used up
  *
  * @param string $do
  * @param array  $request the decoded body
@@ -1060,7 +1073,7 @@ function pg_data_rows_answer($do, $request, $now)
     $refusal = pg_data_rows_refusal($table, isset($actions[$do]) ? $actions[$do] : array(), $user_id, $people);
 
     if ($refusal !== '') {
-        return pg_data_rows_refused($refusal);
+        return pg_data_rows_refused($refusal, ($refusal === 'sign_in') ? pg_data_rows_sign_in_message($do) : '');
     }
 
     if (pg_data_rows_kind($do) === 'write') {
@@ -1596,8 +1609,19 @@ function pg_data_rows_write($do, $request, $table, $user_id, $people, $rules, $c
 
         $result = ws_wtable_row_create_store($viewer, $table, $check['cells'], array(), $events);
 
-        return $result['ok'] ? array('status' => 201, 'body' => array('ok' => true, 'id' => (int) $result['row_id'], 'revision' => (int) $result['revision']))
-            : pg_data_rows_store_refusal($result);
+        if (!$result['ok']) {
+            return pg_data_rows_store_refusal($result);
+        }
+
+        $body = array('ok' => true, 'id' => (int) $result['row_id'], 'revision' => (int) $result['revision']);
+
+        // A spent token is said so, and the page's script asks a new one at
+        // the next start: an elapsed value then counts from that start.
+        if ($elapsed) {
+            $body['spent'] = true;
+        }
+
+        return array('status' => 201, 'body' => $body);
     } finally {
         ws_wtable_key_unlock($table_id, $taken);
     }
