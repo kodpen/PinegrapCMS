@@ -200,7 +200,7 @@ function test_workspace_calls_failures_browser_wiring()
 
 	pg_assert_true(strpos($js, "return asked('voice', true).then(function (got) {") !== false, 'a video call without its camera asks again for the voice alone');
 	pg_assert_true(strpos($js, "held.cam = pc.addTransceiver('video', { direction: 'recvonly' });") !== false, 'joined with the voice, its offer keeps the camera\'s line, so the screen\'s stays second');
-	pg_assert_true(strpos($js, "if ((chosen.cameraOff || mine.voiceOnly) && (mine.kind === 'video')) {") !== false, 'joined with the voice, the others see the camera\'s mark');
+	pg_assert_true(strpos($js, "if ((chosen.cameraOff || mine.voiceOnly || mine.effectDown) && (mine.kind === 'video')) {") !== false, 'joined with the voice, the others see the camera\'s mark');
 	pg_assert_true(strpos($js, "begin(channelId, kind, callId, name, group, again);") !== false, 'Try again asks the browser again');
 	pg_assert_true(strpos($js, "box.setAttribute('role', 'alertdialog');") !== false && strpos($js, "event.key === 'Escape'") !== false, 'the dialog is named for the screen reader and Esc closes it');
 	pg_assert_true(strpos($js, "track.addEventListener('ended', function () {") !== false && strpos($js, "useDevice('audio', '', true);") !== false, 'an unplugged microphone moves to the default one');

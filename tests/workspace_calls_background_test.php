@@ -183,7 +183,7 @@ function test_workspace_calls_background_wiring()
 	$strings = ws_call_js_strings();
 	$bundles = pg_js_bundles();
 
-	foreach (array('call_background', 'call_background_blur', 'call_background_remove', 'call_background_failed') as $key) {
+	foreach (array('call_background', 'call_background_blur', 'call_background_remove', 'call_background_failed', 'call_background_stopped', 'call_background_unavailable') as $key) {
 		pg_assert_true(isset($strings[$key]), $key . ' is sent to the window');
 	}
 
@@ -193,9 +193,87 @@ function test_workspace_calls_background_wiring()
 		pg_assert_true(array_search('assets/js/workspace_call_background.js', $list, true) < array_search('assets/js/workspace_calls.js', $list, true), $bundle . ': the effects come before the call window');
 	}
 
-	pg_assert_true(strpos($js, "backgroundSet(mine, chosen.background, true)") !== false, 'the remembered effect is started quietly with the call');
+	pg_assert_true(strpos($js, "backgroundStart(mine, chosen.background)") !== false, 'the remembered effect is started with the call');
+	pg_assert_true(strpos($js, "backgroundStart(mine, chosen.background)") < strpos($js, "h().api('ws_call_join'"), 'and before the call is joined, so no connection gets the camera\'s own picture');
+	pg_assert_true(strpos($js, "(mine.rawVideo || mine.stream.getVideoTracks()[0])") !== false, 'the Camera select reads the camera behind the effect');
+	pg_assert_true(strpos($js, "backgroundGiveUp(mine, effect, 'call_background_stopped')") !== false, 'a stalled effect turns the camera off and says why');
 	pg_assert_true(strpos($js, 'backgroundDraw(mine, panel)') !== false, 'the buttons are drawn in the gear panel');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), "'background' => ws_call_background_config(") !== false, 'the panel hands the file addresses to the window');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_guest.php'), "'background' => ws_call_background_config(") !== false, 'and the guest page');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls_settings.php'), 'ws_call_background_remove();') !== false, 'switching off deletes the files');
+}
+
+function test_workspace_calls_background_mask()
+{
+	$result = workspace_calls_background_test_run(array('assets/js/workspace_call_background.js'), <<<'JS'
+var B = window.PGWsCallBackground;
+var before = [255, 255, 255, 255, 255, 255, 255, 0];
+console.log(JSON.stringify({
+	soft: [0, 0.2, 0.35, 0.5, 0.65, 0.9, 1.4, -1].map(function (c) { return Math.round(B.softAlpha(c) * 1000) / 1000; }),
+	rising: B.softAlpha(0.4) < B.softAlpha(0.45) && B.softAlpha(0.55) < B.softAlpha(0.6),
+	mix: [B.alphaMix(1, 0), B.alphaMix(0, 255), B.alphaMix(1, 255), B.alphaMix(0, 0)],
+	mixed: Array.prototype.slice.call(B.alphaFill(before, [0, 1], true)),
+	dim: Array.prototype.slice.call(B.alphaFill(new Array(8), [0.3, 0.7])).filter(function (v, i) { return i % 4 === 3; })
+}));
+JS
+	);
+
+	if ($result === false) {
+		pg_assert_true(true, 'node is not installed: the browser parts are not run');
+		return;
+	}
+
+	pg_assert_same(array(0, 0, 0, 0.5, 1, 1, 1, 0), $result['soft'], 'the soft threshold: background below 0.35, the person above 0.65, half way at 0.5, bounded');
+	pg_assert_true($result['rising'], 'between the two the share rises');
+	pg_assert_same(array(153, 102, 255, 0), $result['mix'], 'a frame is 0.6 its own and 0.4 the frame before');
+	pg_assert_same(array(255, 255, 255, 102, 255, 255, 255, 153), $result['mixed'], 'a mixed mask keeps 0.4 of the alpha it held');
+	pg_assert_same(array(0, 255), $result['dim'], 'the dim room\'s 0.3 and 0.7 are no longer half see-through');
+}
+
+function test_workspace_calls_background_stall_rule()
+{
+	$result = workspace_calls_background_test_run(array('assets/js/workspace_call_background.js'), <<<'JS'
+var B = window.PGWsCallBackground;
+var r = function (t) { t.visible = t.visible !== false; return B.stallRule(t); };
+console.log(JSON.stringify({
+	first_wait: r({ now: 4999, started: 0, drawn: 0, shown: 0, rebuilt: 0 }),
+	first_none: r({ now: 5000, started: 0, drawn: 0, shown: 0, rebuilt: 0 }),
+	first_hidden: r({ now: 9000, started: 0, drawn: 0, shown: 0, rebuilt: 0, visible: false }),
+	first_shown_again: r({ now: 9000, started: 0, drawn: 0, shown: 6000, rebuilt: 0 }),
+	running: r({ now: 11999, started: 0, drawn: 10000, shown: 0, rebuilt: 0 }),
+	stalled: r({ now: 12000, started: 0, drawn: 10000, shown: 0, rebuilt: 0 }),
+	rebuilt_wait: r({ now: 13999, started: 0, drawn: 10000, shown: 0, rebuilt: 12000 }),
+	rebuilt_none: r({ now: 14000, started: 0, drawn: 10000, shown: 0, rebuilt: 12000 }),
+	rebuilt_drew: r({ now: 14500, started: 0, drawn: 13000, shown: 0, rebuilt: 12000 }),
+	stalled_again: r({ now: 15000, started: 0, drawn: 13000, shown: 0, rebuilt: 12000 }),
+	hidden: r({ now: 60000, started: 0, drawn: 10000, shown: 0, rebuilt: 0, visible: false }),
+	back_in_sight: r({ now: 61000, started: 0, drawn: 10000, shown: 60000, rebuilt: 0 }),
+	places: [
+		B.starvedPlace({ ticks: 0, notReady: 0 }),
+		B.starvedPlace({ ticks: 0, notReady: 0, videoReady: false }),
+		B.starvedPlace({ ticks: 40, notReady: 40 }),
+		B.starvedPlace({ ticks: 40, notReady: 3, refused: 37 })
+	]
+}));
+JS
+	);
+
+	if ($result === false) {
+		pg_assert_true(true, 'node is not installed: the browser parts are not run');
+		return;
+	}
+
+	pg_assert_same('wait', $result['first_wait'], 'the first frame may take up to 5 s from the segmenter\'s start');
+	pg_assert_same('give_up', $result['first_none'], 'none within 5 s gives the effect up');
+	pg_assert_same('wait', $result['first_hidden'], 'a hidden page or a dark camera only waits');
+	pg_assert_same('wait', $result['first_shown_again'], 'and the 5 s count from when it is seen again');
+	pg_assert_same('wait', $result['running'], 'a frame within 2 s: running');
+	pg_assert_same('rebuild', $result['stalled'], '2 s without a frame rebuild the segmenter');
+	pg_assert_same('wait', $result['rebuilt_wait'], 'the rebuilt segmenter has 2 s');
+	pg_assert_same('give_up', $result['rebuilt_none'], '2 s more without a frame give the effect up');
+	pg_assert_same('wait', $result['rebuilt_drew'], 'a frame after the rebuild ends the stall');
+	pg_assert_same('rebuild', $result['stalled_again'], 'a later stall rebuilds again, it is not given up at once');
+	pg_assert_same('wait', $result['hidden'], 'a hidden page never stalls');
+	pg_assert_same('wait', $result['back_in_sight'], 'its 2 s count from when it is seen again');
+	pg_assert_same(array('timer', 'video', 'video', 'segmenter'), $result['places'], 'the place that starved is named: the timer, the helper video, the segmenter');
 }

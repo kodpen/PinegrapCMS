@@ -1857,6 +1857,8 @@ function ws_call_js_strings()
         'call_background' => lang('Background'),
         'call_background_blur' => lang('Blur background'),
         'call_background_remove' => lang('Remove background'),
-        'call_background_failed' => lang('The background effect could not be started.'),
+        'call_background_failed' => lang('The background effect could not be started, so your camera was turned off. Turn the effect off to send your camera without it.'),
+        'call_background_stopped' => lang('The background effect stopped, so your camera was turned off. Turn the effect off to send your camera without it.'),
+        'call_background_unavailable' => lang('Background effects are not available here, so your camera is off. Turn it on to send it without an effect.'),
     );
 }
