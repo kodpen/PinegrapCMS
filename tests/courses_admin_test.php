@@ -260,3 +260,22 @@ function test_courses_admin_problems_name_a_quiz_that_is_gone()
 	pg_assert_false(pg_course_problem_blocks($problems[0]), 'one lesson does not stop the course');
 	pg_assert_contains('Week 2', pg_course_problem_text($problems[0], 'Week 2'), 'said in a sentence naming the lesson');
 }
+
+// A course's folder that is no longer private (its access was changed after
+// the course was made) stays on offer in the editor's folder select, named
+// as such: otherwise the select shows "Choose a folder", the folder's pages
+// are hidden from "Add lesson" and no save of the course goes through until
+// another folder is chosen.
+function test_courses_admin_folder_choices_keep_the_stored_folder()
+{
+	$folders = array(7 => 'Academy', 8 => 'Members');
+
+	pg_assert_same($folders, pg_course_folder_choices($folders, 0, ''), 'a new course');
+	pg_assert_same($folders, pg_course_folder_choices($folders, 7, 'Academy'), 'a private folder is not repeated');
+	pg_assert_same($folders, pg_course_folder_choices($folders, 9, null), 'a deleted folder is not offered');
+
+	$choices = pg_course_folder_choices($folders, 9, 'Photography');
+	pg_assert_same(array(7, 8, 9), array_keys($choices), 'the private folders first');
+	pg_assert_contains('Photography', $choices[9], 'the stored folder is named');
+	pg_assert_contains('not private', $choices[9], 'and said to be not private');
+}
