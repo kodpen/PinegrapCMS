@@ -121,3 +121,13 @@ function test_image_engine_no_gain_reports_the_displayed_size()
 		@unlink($path);
 	}
 }
+
+// A write over the file that fails part way (a full disk) removes what it
+// got: the temporary file sits in the file directory, where nothing else
+// would delete it.
+function test_image_engine_failed_write_leaves_no_temporary_file()
+{
+	$engine = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/image_engine.php');
+
+	pg_assert_contains("if (@file_put_contents(\$temporary_path, \$data) === false) {\n        @unlink(\$temporary_path);", $engine, 'the partial file is removed');
+}
