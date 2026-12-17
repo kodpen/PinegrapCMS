@@ -891,10 +891,19 @@ function ws_agent_queue_expire($now = null)
         db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('The agent did not take it within a day.')) . "'
             WHERE id = '" . (int) $row['id'] . "' AND " . $where);
 
+        if (mysqli_affected_rows(db::$con) < 1) {
+            continue;
+        }
+
         // The open screens redraw the line under the message only when
         // the message is stamped.
-        if ((mysqli_affected_rows(db::$con) > 0) && ((int) $row['message_id'] > 0)) {
+        if ((int) $row['message_id'] > 0) {
             ws_message_touch((int) $row['message_id']);
+        }
+
+        // A flow's agent box waiting on it goes on now, not at its hourly look.
+        if (function_exists('ws_step_agent_request_closed')) {
+            ws_step_agent_request_closed((int) $row['id']);
         }
     }
 
