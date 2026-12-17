@@ -812,6 +812,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     if ($_pg_cart_write && function_exists('check_inventory') && $_pg_cart_form_lf) check_inventory($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('check_reservations') && $_pg_cart_form_lf) check_reservations($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('update_order_item_prices')) update_order_item_prices();
+    // The code a link left in the session (?o=, an affiliate's or a referral
+    // link) goes onto the order, as the classic cart page does.
+    if ($_pg_cart_write) pg_cart_take_session_offer_code();
     // Capture offers result so the cart widget can render upsell banners
     // (e.g. "Spend ₺X more, get free shipping") and an applied-offers
     // summary. Same data shape express_order uses.
@@ -3153,6 +3156,9 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     if ($_eo_write && function_exists('check_inventory') && $_eo_lf) check_inventory($_eo_lf);
     if ($_eo_write && function_exists('check_reservations') && $_eo_lf) check_reservations($_eo_lf);
     if ($_eo_write && function_exists('update_order_item_prices')) update_order_item_prices();
+    // The code a link left in the session goes onto the order (see the
+    // shopping cart widget above).
+    if ($_eo_write) pg_cart_take_session_offer_code();
     // Capture the offer-processing result so the upsell/applied bindings
     // below can render Bootstrap alerts. apply_offers_to_cart() returns
     // ['pending_offers' => [...], 'upsell_offers' => [...]] — see

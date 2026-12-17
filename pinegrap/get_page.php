@@ -212,6 +212,10 @@ if (isset($_GET['page']) && $_GET['page'])
 		}
 	}
 }
+// The offer and affiliate codes hold one value: o[]=… sent as a list would
+// stop the page on trim() (a TypeError on PHP 8), so a list counts as not given.
+pg_request_single_values(array('o', 'a'));
+
 // if ecommerce is on and a special offer code was supplied in the query string, add special offer code to session
 if ((ECOMMERCE == true) && (isset($_GET['o']) && $_GET['o']))
 {
