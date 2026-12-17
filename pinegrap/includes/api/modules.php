@@ -88,6 +88,19 @@ function api_modules() {
 			'prefix'  => 'ws_mail_alone_'
 		),
 
+		// Data tables are on at every site whose tables are there
+		// (pg_data_enabled()). With the Workspace off this one merges the
+		// table routes, their objects and row events alone, as the flows
+		// module does.
+		'data' => array(
+			'enabled' => api_modules_data_alone(
+				(defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED == true),
+				(function_exists('pg_data_enabled') && pg_data_enabled())
+			),
+			'file'    => dirname(__FILE__) . '/../workspace/api_data_alone.php',
+			'prefix'  => 'ws_data_alone_'
+		),
+
 		// The front-end translation: on once the 2026.4.6 upgrade has made its
 		// tables, whether or not a target language has been added yet.
 		'translations' => array(
@@ -113,6 +126,14 @@ function api_modules_flows_alone($workspace_on, $flows_ready) {
 function api_modules_mail_alone($workspace_on, $mail_on) {
 
 	return !$workspace_on && $mail_on;
+
+}
+
+// Are the Data tables merged on their own (pure)? Only with the Workspace off,
+// which would otherwise carry them, and once their tables are there.
+function api_modules_data_alone($workspace_on, $data_ready) {
+
+	return !$workspace_on && $data_ready;
 
 }
 
