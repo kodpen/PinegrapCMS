@@ -15983,7 +15983,7 @@ const StyleDesigner = (function () {
         if (b.value === 'comment_name_type') {
             return (_getCmtVal('pg_comments_select_name') !== '1') ? PAGE : '';
         }
-        if (b.text === '__comment_date' || b.text === '__comment_datetime') {
+        if (b.text === '__comment_date' || b.text === '__comment_datetime' || b.text === '__comment_time') {
             return (_getCmtVal('pg_comments_show_date') !== '1') ? PAGE : '';
         }
         var isButton = tag === 'button' || (node.type === 'component' && node.props && node.props.componentType === 'btn');
@@ -16148,7 +16148,7 @@ const StyleDesigner = (function () {
                     '__comment_seller_reply_html', '__comment_seller_reply_date', '__comment_reply_url', '__comment_parent_id',
                     '__comment_parent_name', '__comment_parent_url', '__comment_quote', '__comment_depth', '__comment_reply_count',
                     '__comments_item_name', '__comments_likes_count', '__comments_boosts_count', '__comments_reactions_text',
-                    '__comment_closed_replies', '__comment_replies_url', '__comment_like_count'],
+                    '__comment_closed_replies', '__comment_replies_url', '__comment_like_count', '__comment_time'],
                 flags: ['comments_open', 'comments_closed', 'can_comment', 'must_sign_in', 'featured_view', 'has_featured', 'name_is_typed',
                     'name_is_chosen', 'name_is_fixed', 'rating_on', 'files_on', 'watching_on', 'is_replying', 'is_watching', 'not_watching',
                     'can_manage_watchers', 'is_email', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_file',
@@ -16660,6 +16660,9 @@ const StyleDesigner = (function () {
         var verified = !!thread.is_review_thread;
         // Members' likes, while the widget's Likes switch is on.
         var likes = (cfg.likes === true || cfg.likes === '1' || cfg.likes === 1) && cfg.shows !== 'questions';
+        // The time as the widget's Time option says it.
+        var ago = (cfg.time === 'ago');
+        var day = _sdDateSample(false);
         var flags = function (over) {
             var f = {
                 comment_is_root: true, comment_is_reply: false, comment_is_featured: false,
@@ -16681,6 +16684,7 @@ const StyleDesigner = (function () {
                     comment_has_likes: likes, comment_liked_by_me: likes }),
                 values: {
                     __comment_like_count: likes ? '3' : '',
+                    __comment_time: ago ? _sdT('{var:1} h', ['1']) : day,
                     __comment_name: _sdT('Michael Brooks'),
                     __comment_date: _sdT('1 hour ago'),
                     __comment_parent_name: _sdT('Jane Cooper'),
@@ -16693,6 +16697,7 @@ const StyleDesigner = (function () {
                 key: 'pending',
                 flags: flags({ comment_is_pending: true, comment_is_own_pending: !staff }),
                 values: {
+                    __comment_time: ago ? _sdT('{var:1} min', ['5']) : day,
                     __comment_name: _sdT('Emily Turner'),
                     __comment_status: staff ? _sdT('Not Published') : _sdT('Your {var:1} is awaiting approval', label.toLowerCase()),
                     __comment_message_html: function () { return esc(_sdT('I will try this tonight.')); }
@@ -16704,6 +16709,7 @@ const StyleDesigner = (function () {
                     comment_has_likes: likes }),
                 values: {
                     __comment_like_count: likes ? '12' : '',
+                    __comment_time: ago ? _sdT('{var:1} d', ['3']) : day,
                     __comment_name: _sdT('Daniel Ross'),
                     __comment_rating: '4',
                     __comment_file_name: 'photo.jpg',
@@ -20140,7 +20146,7 @@ const StyleDesigner = (function () {
                 __comment_id: '42', __comment_anchor: 'c-42', __comment_datetime: day,
                 __comment_rating: '5', __comment_rating_label: _sdT('Rated {var:1} out of 5', ['5']),
                 __comment_stars_text: '★★★★★', __comment_parent_id: '41', __comment_depth: '0',
-                __comment_reply_count: '1', __comment_closed_replies: '3', __comment_like_count: '12',
+                __comment_reply_count: '1', __comment_closed_replies: '3', __comment_like_count: '12', __comment_time: _sdT('{var:1} h', ['2']),
                 __watcher_count_text: _sdT('{var:1} {var:2} will be notified when a {var:3} is added.',
                     ['3', _sdT('people'), String(_sdT('Comment')).toLowerCase()])
             };
@@ -20320,6 +20326,11 @@ const StyleDesigner = (function () {
             // A comments widget's words the page's comment settings hold.
             var _cmtWords = _sdCommentsPageToken(fieldName);
             if (_cmtWords !== null) return _cmtWords;
+            // The card's time as the widget's Time option says it.
+            if (fieldName === '__comment_time') {
+                var _timeCfg = node ? _sdSystemWidgetCfgOf(node) : null;
+                if (!_timeCfg || _timeCfg.time !== 'ago') return _sdDateSample(false);
+            }
             // HTML-emit slots first: these produce markup, and every map
             // below would only ever return a plain string for them.
             if (fieldName && _sdIsHtmlPreviewToken(fieldName)) {
@@ -43257,6 +43268,9 @@ const StyleDesigner = (function () {
                     [['pages', _sdT('Page numbers')], ['more', _sdT('Show more comments')]], word('long_thread', ['pages', 'more'], 'pages')) +
                     hint(_sdT('Show more comments: one link that adds the next page under the list.')))
                 : '') +
+            row(_sdT('Time'), choice('time',
+                [['date', _sdT('Date')], ['ago', _sdT('How long ago')]], word('time', ['date', 'ago'], 'date')) +
+                hint(_sdT('How long ago: "now", "5 min", "2 h", "3 d"; from a week on, the date. The full date shows on hover.'))) +
             // Members' likes (pg_comment_likes_switch()): the like control
             // and the count; a product's questions take none.
             (shows === 'questions' ? '' :
@@ -50885,7 +50899,8 @@ const StyleDesigner = (function () {
             ['__comment_depth',             _sdT('Depth in the thread (0 for a top-level comment)')],
             ['__comment_reply_count',       _sdT('Number of replies')],
             ['__comment_closed_replies',    _sdT('Number of closed replies ("View 3 more replies"; empty at none)')],
-            ['__comment_like_count',        _sdT('Number of likes (empty at none, or while Likes is off)')]
+            ['__comment_like_count',        _sdT('Number of likes (empty at none, or while Likes is off)')],
+            ['__comment_time',              _sdT('Time: the date, or how long ago ("2 h") as the widget\'s Time option says')]
         ]},
         { label: _sdT('Comment links (href)'), tokens: [
             ['__comment_file_url',          _sdT('Attachment address')],

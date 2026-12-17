@@ -270,6 +270,9 @@ function pg_comments_page_override($row, $override)
  *   list); only with per_page set.
  * - likes: false (default) or true: signed-in members like comments
  *   (comment_like.php); read by pg_comment_likes_switch().
+ * - time: 'date' (default: ^^__comment_time^^ is the date) or 'ago' (how
+ *   long ago, "5 min", "2 h", "3 d", the date from a week on;
+ *   pg_comments_widget_short_time()), which the browser keeps fresh.
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -311,6 +314,7 @@ function pg_comments_widget_options($cfg)
         'replies_shown' => in_array($shown, array(0, 2, 3, 5), true) ? $shown : 0,
         'long_thread' => $word('long_thread', array('pages', 'more'), 'pages'),
         'likes' => pg_comment_likes_switch($cfg),
+        'time' => $word('time', array('date', 'ago'), 'date'),
     );
 }
 
@@ -619,6 +623,62 @@ function pg_comments_widget_close_replies($entries, $shown, $open_id, $keep_id)
     }
 
     return $out;
+}
+
+/**
+ * A comment's time said as how long ago, short: "now" under a minute, then
+ * "5 min", "2 h", "3 d", and from a week on $date (the date). A moment in
+ * the future (a clock set wrong) reads as now. Pure; the words come from
+ * $words (now, min, h, d: each with {n} for the number but now), as
+ * pg_comments_widget_time_words() gives them.
+ *
+ * @param mixed $seconds how long ago, in seconds
+ * @param mixed $date    the date, written from a week on
+ * @param array $words
+ * @return string
+ */
+function pg_comments_widget_short_time($seconds, $date, $words)
+{
+    $seconds = (is_int($seconds) || (is_string($seconds) && is_numeric($seconds)) || is_float($seconds)) ? max(0, (int) $seconds) : 0;
+    $word = function ($key, $n = 0) use ($words) {
+        $text = (is_array($words) && isset($words[$key]) && is_string($words[$key])) ? $words[$key] : '';
+
+        return str_replace('{n}', (string) $n, $text);
+    };
+
+    if ($seconds < 60) {
+        return $word('now');
+    }
+
+    if ($seconds < 3600) {
+        return $word('min', intdiv($seconds, 60));
+    }
+
+    if ($seconds < 86400) {
+        return $word('h', intdiv($seconds, 3600));
+    }
+
+    if ($seconds < 604800) {
+        return $word('d', intdiv($seconds, 86400));
+    }
+
+    return is_scalar($date) ? (string) $date : '';
+}
+
+/**
+ * The words pg_comments_widget_short_time() and the browser say a comment's
+ * time with, in the visitor's language.
+ *
+ * @return array now, min, h, d
+ */
+function pg_comments_widget_time_words()
+{
+    return array(
+        'now' => lang('now'),
+        'min' => str_replace('{var:1}', '{n}', lang('{var:1} min')),
+        'h' => str_replace('{var:1}', '{n}', lang('{var:1} h')),
+        'd' => str_replace('{var:1}', '{n}', lang('{var:1} d')),
+    );
 }
 
 /**
@@ -2961,11 +3021,56 @@ function _pg_comments_row_walk(&$node, $ctx)
             continue;
         }
 
+        // The comment's time: a time element with the full date as its
+        // title; said as how long ago, it names its moment for the browser,
+        // which keeps it fresh.
+        if (isset($bindings['text']) && ($bindings['text'] === '__comment_time')) {
+            _pg_comments_time_node($child, $ctx);
+        }
+
         _pg_comments_row_walk($child, $ctx);
         $kept[] = $child;
     }
 
     $node['children'] = $kept;
+}
+
+/**
+ * Make a node that prints ^^__comment_time^^ the comment's time element.
+ * Pure. A semantic node of a text tag becomes a <time>; every node gets
+ * datetime (^^pg_comment_time_iso^^) and title (^^pg_comment_time_title^^,
+ * the full date and time). While the widget says how long ago ($ctx time
+ * 'ago') it also carries the moment (data-pg-comment-time, Unix seconds),
+ * the date the browser writes from a week on (data-pg-comment-date) and the
+ * words it says the rest with ($ctx time_words, as JSON).
+ *
+ * @param array $node
+ * @param array $ctx pg_comments_widget_draw()'s 'controls'
+ */
+function _pg_comments_time_node(&$node, $ctx)
+{
+    $tag = isset($node['props']['tag']) ? strtolower((string) $node['props']['tag']) : '';
+
+    if ((isset($node['type']) && ($node['type'] === 'semantic')) && in_array($tag, array('span', 'small', 'div', 'p', 'strong', 'em', 'b', 'i'), true)) {
+        $node['props']['tag'] = 'time';
+    }
+
+    $add = array('datetime' => '^^pg_comment_time_iso^^', 'title' => '^^pg_comment_time_title^^');
+
+    if (isset($ctx['time']) && ($ctx['time'] === 'ago')) {
+        $add['data-pg-comment-time'] = '^^pg_comment_time_stamp^^';
+        $add['data-pg-comment-date'] = '^^pg_comment_time_date^^';
+        $add['data-pg-comment-time-words'] = json_encode((isset($ctx['time_words']) && is_array($ctx['time_words'])) ? $ctx['time_words'] : array(),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+    }
+
+    $managed = array();
+
+    foreach ($add as $name => $value) {
+        $managed[$name] = 1;
+    }
+
+    _pg_comments_set_attrs($node, $managed, $add);
 }
 
 /**
@@ -5552,6 +5657,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // A question takes one answer: an answered one offers no reply.
     $answered_ids = $questions ? pg_product_question_answered_ids($read['rows']) : array();
 
+    // The comment's time (^^__comment_time^^): the date in the site's
+    // format, or how long ago in the visitor's words.
+    $time_words = pg_comments_widget_time_words();
+    $time_date = function ($timestamp) {
+        return get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
+    };
+
     // The member's own likes of the comments drawn. A member likes; a
     // visitor signed out is led to sign in; a render for nobody (the
     // Preview as a member) draws the control unpressed.
@@ -5609,6 +5721,15 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
                             array('comment_replies' => $entry['id']), 'c-' . $entry['id'])
                         : '',
                     '__comment_like_count' => ($like['count'] > 0) ? pg_format_number($like['count'], 0) : '',
+                    // The time (the Time option), and what its element
+                    // carries: the moment, the date and the full date.
+                    '__comment_time' => ($settings['show_date'] && ($created > 0)) ? (($options['time'] === 'ago')
+                        ? pg_comments_widget_short_time(time() - $created, $time_date($created), $time_words)
+                        : $time_date($created)) : '',
+                    'pg_comment_time_iso' => ($created > 0) ? date('c', $created) : '',
+                    'pg_comment_time_title' => ($settings['show_date'] && ($created > 0)) ? get_absolute_time(array('timestamp' => $created, 'size' => 'long', 'format' => 'plain_text')) : '',
+                    'pg_comment_time_stamp' => ($created > 0) ? (string) $created : '',
+                    'pg_comment_time_date' => ($settings['show_date'] && ($created > 0)) ? $time_date($created) : '',
                     // Internal: what the like control's form sends, and
                     // whether it shows as pressed.
                     'pg_comment_like_action' => $like['liked'] ? 'unlike' : 'like',
@@ -5802,6 +5923,8 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         'allow_hidden_html' => $is_staff
             ? pg_comments_small_form_hidden_html($token, get_request_uri(), $page_id, $post_type, $post_id, $allow_new ? 'disallow' : 'allow')
             : '',
+        'time' => $options['time'],
+        'time_words' => $time_words,
         'like_mode' => $like_mode,
         'like_action' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/comment_like.php',
         'like_hidden' => ($like_mode === 'press')

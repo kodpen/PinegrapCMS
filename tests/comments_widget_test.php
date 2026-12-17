@@ -169,16 +169,18 @@ function comments_widget_test_column($entries, $key)
 function test_comments_widget_options_defaults_and_clamps()
 {
 	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0,
-		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false);
+		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date');
 	pg_assert_same($defaults, pg_comments_widget_options(array()), 'defaults');
 	pg_assert_same($defaults, pg_comments_widget_options('x'), 'not an array');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 1, 'featured' => true, 'layout' => array('threaded'))), 'enums that are not strings');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 'random', 'featured' => 'pinned', 'layout' => 'tree')), 'unknown words');
 
 	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true));
+		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true, 'time' => 'ago'));
 	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true), $kept, 'every option kept');
+		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true, 'time' => 'ago'), $kept, 'every option kept');
+	pg_assert_same($defaults, pg_comments_widget_options(array('time' => 'relative')), 'time: an unknown word');
+	pg_assert_same($defaults, pg_comments_widget_options(array('time' => true)), 'time: not a word');
 
 	foreach (array(array(true, true), array('1', true), array(1, true), array(false, false), array('0', false), array('yes', false), array(2, false)) as $case) {
 		pg_assert_same($case[1], pg_comments_widget_options(array('likes' => $case[0]))['likes'], 'likes ' . var_export($case[0], true));
@@ -2653,5 +2655,65 @@ function test_comments_widget_draw_like_control()
 		pg_assert_false(strpos($none, 'data-pg-comment-like'), 'likes off: no control');
 		pg_assert_false(strpos($none, '>Like</a>'), 'and no link');
 		pg_assert_contains('type="button"', str_replace('like-btn', 'x', $none) . 'type="button"', 'a button is left out the way Reply\'s is');
+	});
+}
+
+// The short time: "now", minutes, hours and days, then the date from a week on.
+function test_comments_widget_short_time()
+{
+	$words = array('now' => 'now', 'min' => '{n} min', 'h' => '{n} h', 'd' => '{n} d');
+	pg_assert_same('now', pg_comments_widget_short_time(0, '1/2/2026', $words), 'just written');
+	pg_assert_same('now', pg_comments_widget_short_time(59, '1/2/2026', $words), 'under a minute');
+	pg_assert_same('now', pg_comments_widget_short_time(-30, '1/2/2026', $words), 'a clock ahead reads as now');
+	pg_assert_same('1 min', pg_comments_widget_short_time(60, '1/2/2026', $words), 'a minute');
+	pg_assert_same('59 min', pg_comments_widget_short_time(3599, '1/2/2026', $words), 'under an hour');
+	pg_assert_same('2 h', pg_comments_widget_short_time(7200, '1/2/2026', $words), 'hours');
+	pg_assert_same('6 d', pg_comments_widget_short_time(604799, '1/2/2026', $words), 'under a week');
+	pg_assert_same('1/2/2026', pg_comments_widget_short_time(604800, '1/2/2026', $words), 'from a week on, the date');
+	pg_assert_same('5 min', pg_comments_widget_short_time('300', '', $words), 'a numeric string');
+	pg_assert_same('now', pg_comments_widget_short_time(null, '', $words), 'no time reads as now');
+	pg_assert_same('', pg_comments_widget_short_time(120, '', null), 'no words, nothing');
+
+	$tw = pg_comments_widget_time_words();
+	pg_assert_same(array('now', 'min', 'h', 'd'), array_keys($tw), 'the four words');
+	pg_assert_contains('{n}', $tw['min'], 'the count goes in by {n}');
+}
+
+// The time node: a <time> with the full date on hover; while the Time option
+// says "ago", the markers the browser's refresher reads.
+function test_comments_widget_draw_time_node()
+{
+	comments_widget_test_with_session(function () {
+		$n = 'comments_widget_test_node';
+		$tree = $n('root', array(), array($n('container', array(), array(
+			$n('loop_area', array(), array(
+				$n('semantic', array('tag' => 'span', 'cssClass' => 'when', '_bindings' => array('text' => '__comment_time'))),
+			)),
+		))));
+		$r = comments_widget_test_row(7, 0, false, false, array(
+			'__comment_time' => '2 h',
+			'pg_comment_time_iso' => '2026-12-17T01:00:00+00:00',
+			'pg_comment_time_title' => 'Thursday, December 17, 2026 1:00 AM',
+			'pg_comment_time_stamp' => '1797469200',
+			'pg_comment_time_date' => '17/12/2026',
+		));
+		$data = comments_widget_test_draw_data(array('facts' => array('count' => 1)));
+		$data['rows'] = array($r);
+
+		$data['controls'] = comments_widget_test_controls(array('time' => 'ago', 'time_words' => pg_comments_widget_time_words()));
+		$html = pg_comments_widget_draw($tree, $data);
+		pg_assert_true((bool) preg_match('#<time [^>]*class="when"#', $html), 'a span becomes a time');
+		pg_assert_contains('datetime="2026-12-17T01:00:00+00:00"', $html, 'with the machine date');
+		pg_assert_contains('title="Thursday, December 17, 2026 1:00 AM"', $html, 'the full date on hover');
+		pg_assert_contains('data-pg-comment-time="1797469200"', $html, 'the stamp the refresher counts from');
+		pg_assert_contains('data-pg-comment-date="17/12/2026"', $html, 'the date it falls back to');
+		pg_assert_contains('data-pg-comment-time-words=', $html, 'and the words');
+		pg_assert_contains('>2 h</time>', $html, 'the short time');
+		pg_assert_false(strpos($html, '^^'), 'no token left');
+
+		$data['controls'] = comments_widget_test_controls(array('time' => 'date', 'time_words' => pg_comments_widget_time_words()));
+		$date = pg_comments_widget_draw($tree, $data);
+		pg_assert_true((bool) preg_match('#<time [^>]*class="when"#', $date), 'a time while it says the date too');
+		pg_assert_false(strpos($date, 'data-pg-comment-time='), 'but nothing to refresh');
 	});
 }

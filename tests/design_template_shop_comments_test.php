@@ -97,11 +97,11 @@ function _shop_comments_threads()
 	return array(
 		'post_comments' => array(
 			'page' => 'blog_post', 'view' => 'blog_post', 'reply' => true, 'watch' => true,
-			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false),
+			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
 		),
 		'conversation_replies' => array(
 			'page' => 'conversation', 'view' => 'conversation', 'reply' => false, 'watch' => false,
-			'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false),
+			'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
 		),
 	);
 }
@@ -146,7 +146,7 @@ function test_shop_comments_no_fixed_block()
 		// The product reviews ship their own layout, worded as reviews like
 		// the page's comments label (#4812: the starter said comment).
 		pg_assert_true(is_array($tpl['widgets']['product_reviews']['tree']), $id . ': the reviews ship their layout');
-		pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false),
+		pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 10, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
 			pg_comments_widget_options($tpl['widgets']['product_reviews']['config']), $id . ': and their options');
 	}
 }
@@ -386,7 +386,7 @@ function test_shop_comments_email_card()
 		$tpl = _shop_comments_tpl($id);
 		$w = $tpl['widgets']['email_comment'];
 		pg_assert_same('email_reply', $w['page'], $id . ': on the reply e-mail');
-		pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false),
+		pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
 			pg_comments_widget_options($w['config']), $id . ': flat and alone');
 		pg_assert_true(is_array($w['tree']), $id . ': ships its layout (the installer\'s preview shows the e-mail)');
 		pg_assert_true(isset(pg_design_template_email_pages($tpl)['email_reply']), $id . ': and lists it');

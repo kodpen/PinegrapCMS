@@ -2028,6 +2028,13 @@ var software = {
 
             event.preventDefault();
 
+            // The device's own share sheet where the browser has one; a
+            // closed sheet is no error. Else the link is copied.
+            if (navigator.share) {
+                navigator.share({title: document.title, url: url})['catch'](function() {});
+                return;
+            }
+
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText(url).then(function() {
                     var note = software_$('<span class="small ms-1" role="status"></span>').text(control.attr('data-pg-comment-copied') || '');
@@ -2041,6 +2048,44 @@ var software = {
                 ask();
             }
         });
+
+        // A comment's time said as how long ago (data-pg-comment-time, its
+        // moment in Unix seconds) is said again every minute in the words
+        // the element carries, as pg_comments_widget_short_time() says it;
+        // from a week on, the date it carries.
+        var short_time = function(element) {
+            var words = {};
+
+            try {
+                words = JSON.parse(element.getAttribute('data-pg-comment-time-words') || '{}') || {};
+            } catch (error) {
+                return;
+            }
+
+            var seconds = Math.max(0, Math.floor(Date.now() / 1000) - (parseInt(element.getAttribute('data-pg-comment-time'), 10) || 0));
+            var say = function(key, n) {
+                return String(words[key] || '').replace('{n}', String(n));
+            };
+            var text = (seconds < 60) ? say('now', 0)
+                : (seconds < 3600) ? say('min', Math.floor(seconds / 60))
+                    : (seconds < 86400) ? say('h', Math.floor(seconds / 3600))
+                        : (seconds < 604800) ? say('d', Math.floor(seconds / 86400))
+                            : (element.getAttribute('data-pg-comment-date') || '');
+
+            if (text && (element.textContent !== text)) {
+                element.textContent = text;
+            }
+        };
+
+        if (document.querySelectorAll) {
+            setInterval(function() {
+                var times = document.querySelectorAll('[data-pg-comment-time]');
+
+                for (var i = 0; i < times.length; i++) {
+                    short_time(times[i]);
+                }
+            }, 60000);
+        }
 
         // Likes (comment_like.php). A member's like control sits in a small
         // form that names its comment: a button sends it without script, a

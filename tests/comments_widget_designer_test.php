@@ -1078,7 +1078,7 @@ Object.keys(out).forEach(function (k) {
 });
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
+	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
 	if ($res === null) {
 		return;
 	}
@@ -1142,7 +1142,7 @@ out.parent = list[0].values.__comment_parent_name;
 out.names = list.map(function (s) { return s.values.__comment_name; });
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
+	$res = comments_widget_designer_test_node(array('_sdDateSample', '_sdCommentSamples'), comments_widget_designer_test_canvas_script($body));
 	if ($res === null) {
 		return;
 	}
@@ -2505,7 +2505,7 @@ process.stdout.write(JSON.stringify(out));
 JS;
 
 	$res = comments_widget_designer_test_node(array('_swKindOf', '_sdCommentsThreadFlags', '_sdCommentsRecentFlags', '_sdCommentsRecentFacts', '_sdCommentsCanvasStates',
-		'_sdCommentsPageThread', '_sdCommentsProductViewPage', '_sdCommentsStateThread', '_sdCommentsCanvasFacts', '_sdCommentsStateFlags', '_sdCommentSamples', '_sdCommentsPageToken',
+		'_sdCommentsPageThread', '_sdCommentsProductViewPage', '_sdCommentsStateThread', '_sdCommentsCanvasFacts', '_sdCommentsStateFlags', '_sdDateSample', '_sdCommentSamples', '_sdCommentsPageToken',
 		'_sdCommentsPageThreadText'), $script);
 	if ($res === null) {
 		return;
@@ -2700,4 +2700,16 @@ JS;
 	pg_assert_false(strpos($res['on'], 'data-sd-cmt-on') !== false, 'on: no button');
 	pg_assert_contains('data-title="Comment settings for topic"', $res['on'], 'a named page is named');
 	pg_assert_false(strpos($res['block'], 'data-sd-cmt-on') !== false, 'the fixed block keeps its section as it was');
+}
+
+// The Time option: a choice in Display, and the card's time follows it (the
+// date unless the widget says "How long ago").
+function test_comments_widget_designer_time_option()
+{
+	$js = comments_widget_designer_test_source('assets/js/style_designer.src.js');
+	pg_assert_contains("row(_sdT('Time'), choice('time',", $js, 'a Time choice');
+	pg_assert_contains("[['date', _sdT('Date')], ['ago', _sdT('How long ago')]], word('time', ['date', 'ago'], 'date')", $js, 'date by default, or how long ago');
+	$value = comments_widget_designer_test_js_function($js, '_displayValueForBinding');
+	pg_assert_contains("if (!_timeCfg || _timeCfg.time !== 'ago') return _sdDateSample(false);", $value, 'the card reads the date unless the widget says how long ago');
+	pg_assert_contains("b.text === '__comment_time'", $js, 'faded with the page\'s show-date setting');
 }
