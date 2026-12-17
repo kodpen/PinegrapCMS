@@ -6,7 +6,7 @@ module: collection_rows
 
 ## What does a site form draw for a rows field?
 - `pg_cf_apply_field_bindings()` replaces the control of a rows field with a `custom_html` node from `pg_coll_rows_site_editor()`; the designed label goes, since the editor prints its own (`span.form-label`, `pg_tr_label()`).
-- An office-use-only rows field goes for a visitor and draws for staff, as other office-use-only fields. A field whose child cannot be read (`pg_coll_rows_spec()` refused) draws nothing, label and empty wrapper gone.
+- An office-use-only rows field goes for a visitor and draws for staff, as other office-use-only fields. The child's office use only fields are no column for a visitor: neither drawn, asked for nor written (`pg_coll_rows_spec_shown()`, `collections-hunt.md`). A field whose child cannot be read (`pg_coll_rows_spec()` refused) draws nothing, label and empty wrapper gone.
 - `pg_cf_field_map()` carries `page_id` for the spec's own-form check; a caller holding the spec may pass it as `rows_spec` on the row (the tests do).
 
 ## What does the editor look like there?

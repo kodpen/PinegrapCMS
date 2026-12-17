@@ -2713,7 +2713,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             $shown = $staff || (empty($map[$ck]['office_use_only']) && empty($map[$ck]['_pg_cf_sms_dropped']));
             if (!$rows_kind && $shown) continue;
             $drop_ids[] = array('node' => $child, 'id' => isset($ca['id']) ? (string)$ca['id'] : '',
-                'html' => ($rows_kind && $shown) ? pg_coll_rows_site_editor($map[$ck], $lf) : '');
+                'html' => ($rows_kind && $shown) ? pg_coll_rows_site_editor($map[$ck], $lf, $staff) : '');
         }
         if (!empty($drop_ids)) {
             $labels_for = array();

@@ -90,6 +90,31 @@ function pg_coll_rows_spec($field, $child)
 }
 
 /**
+ * A rows field's spec as one who may not see office use only fields gets it
+ * (pure): the child's office use only fields leave the table for 'others',
+ * so they are neither drawn, asked for when required, nor written from the
+ * posted list; a spec left with no field to fill is refused 'no_fields'.
+ * With access, or a refused spec, it stays as it is.
+ *
+ * @param array $spec                   pg_coll_rows_spec()
+ * @param bool  $office_use_only_access
+ * @return array
+ */
+function pg_coll_rows_spec_shown($spec, $office_use_only_access)
+{
+    if ($office_use_only_access || !is_array($spec) || empty($spec['ok'])) return $spec;
+    $fields = array();
+    $others = isset($spec['others']) ? (array)$spec['others'] : array();
+    foreach ((array)$spec['fields'] as $f) {
+        if (!empty($f['office_use_only'])) $others[] = $f; else $fields[] = $f;
+    }
+    if (!$fields) return array('ok' => false, 'reason' => 'no_fields');
+    $spec['fields'] = $fields;
+    $spec['others'] = $others;
+    return $spec;
+}
+
+/**
  * Whether the rows table draws a column for a child field: a type of
  * pg_coll_rows_table_types(), a text area that is not rich text, and never
  * a rows field of its own (rows inside rows are left out).
@@ -986,13 +1011,14 @@ function pg_coll_rows_stored($form_id, $field_id)
  * @param array      $field   form_fields row: id, label
  * @param int        $page_id the record's form
  * @param int|string $form_id '' while the record is created
+ * @param bool       $office_use_only_access the screen shows office use only fields
  * @return string HTML
  */
-function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id)
+function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id, $office_use_only_access = true)
 {
     $kinds = pg_coll_field_kinds((int)$page_id);
     $kind = isset($kinds[(int)$field['id']]) ? $kinds[(int)$field['id']] : array('reference_page_id' => 0);
-    $spec = pg_coll_rows_spec_for(array('page_id' => (int)$page_id, 'kind' => 'rows', 'reference_page_id' => $kind['reference_page_id']));
+    $spec = pg_coll_rows_spec_shown(pg_coll_rows_spec_for(array('page_id' => (int)$page_id, 'kind' => 'rows', 'reference_page_id' => $kind['reference_page_id'])), $office_use_only_access);
     if (!$spec['ok']) return pg_coll_rows_editor_markup($field, $spec, '');
 
     $name = 'rows_' . (int)$field['id'];
@@ -1071,6 +1097,7 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
 {
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
+        $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
         if (!$item['spec']['ok']) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
@@ -1128,6 +1155,7 @@ function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $us
     $failed = array();
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
+        $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         if ($posted === null || !$item['spec']['ok']) continue;
         $result = pg_coll_rows_write($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete,
@@ -1229,9 +1257,10 @@ function pg_coll_rows_site_markup($field, $config, $posted)
  *                         label, reference_page_id; a caller holding the
  *                         spec passes it as 'rows_spec'
  * @param object|null $lf  the form's liveform
+ * @param bool        $staff the viewer sees office use only fields
  * @return string HTML
  */
-function pg_coll_rows_site_editor($row, $lf)
+function pg_coll_rows_site_editor($row, $lf, $staff = false)
 {
     $spec = (isset($row['rows_spec']) && is_array($row['rows_spec']))
         ? $row['rows_spec']
@@ -1240,6 +1269,7 @@ function pg_coll_rows_site_editor($row, $lf)
             'kind' => 'rows',
             'reference_page_id' => isset($row['reference_page_id']) ? (int)$row['reference_page_id'] : 0,
         ));
+    $spec = pg_coll_rows_spec_shown($spec, $staff);
     if (empty($spec['ok'])) return '';
 
     $name = 'rows_' . (int)$row['id'];
@@ -1293,6 +1323,7 @@ function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_onl
         $ids[] = (int)$field_id;
         $liveform->assign_field_value($field_id, '');
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
+        $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if (!$item['spec']['ok']) continue;
 
         $name = 'rows_' . $field_id;
