@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-goal-drawer
-description: A My goals goal's drawer (DG3): opened by its ring, the figures as value rows, the last six spans counted on reading, Edit and Delete; the bell line once a span when a goal is reached
+description: A My goals goal's drawer (#15692): opened by its ring, the figures as value rows, the last six spans counted on reading, Edit and Delete; the bell line once a span when a goal is reached
 ---
 
 ## What opens a goal's drawer?
@@ -28,4 +28,4 @@ description: A My goals goal's drawer (DG3): opened by its ring, the figures as 
 - `told` survives a move, a delete of another goal and an edit that keeps metric, target, span and "Only for"; any other edit drops it, so the changed goal may be told again in the same span.
 - The line keeps the name in `title`, the figure in `order_total`, the target in `product_id`, the span key in `form_id`; the bell writes "Goal reached: {name}" over "{figure} of {target} · This month" and opens `welcome.php`; module System, glyph `bi-bullseye`.
 
-Related: docs/memory/ui/dashboard-v2-goals-card.md, docs/memory/ui/dashboard-v2-goal-metrics.md, docs/memory/plans/dashboard-goals.md
+Related: docs/memory/ui/dashboard-v2-goals-card.md, docs/memory/ui/dashboard-v2-goal-metrics.md
