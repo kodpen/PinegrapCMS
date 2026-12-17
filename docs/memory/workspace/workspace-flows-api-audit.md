@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-api-audit
-description: The flows' layout, variables and return arrows over the Site API, MCP and Pinegrap AI (FX8, #15806): what each route and propose_flow takes, the MCP budget, the sandbox run through mcp.php
+description: The flows' layout, variables and return arrows over the Site API, MCP and Pinegrap AI (#15806): what each route and propose_flow takes, the MCP budget, the sandbox run through mcp.php
 ---
 
 ## What does the draft write take?
@@ -24,7 +24,7 @@ description: The flows' layout, variables and return arrows over the Site API, M
 - A flow proposed through `workspace.changes.propose` keeps `variables` and `layout` (`ws_flow_draft_proposal_input()`).
 
 ## Which routes are MCP tools?
-- `workspace.flow_variables.list` and `.update` since FX8; publish, run start, run now, cancel, retry and skip stay off (`api-mcp-no-tool-routes.md`).
+- `workspace.flow_variables.list` and `.update` since #15806; publish, run start, run now, cancel, retry and skip stay off (`api-mcp-no-tool-routes.md`).
 
 ## What did the sandbox run show? (2026-12-16)
 - An application key holding workspace:read and workspace:write; `tools/list` on mcp.php offered 24 flow tools plus `workspace_tables_flow`; each was called once, writes with `dry_run` and then for real where safe. No server error, no JSON-RPC error.

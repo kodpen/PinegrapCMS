@@ -1,7 +1,11 @@
 ---
 name: workspace-flows-runner-rounds
-description: Flow runner rounds (#3473, bug #3368): each run gets 3 boxes a round, new rounds until 30 a call or the budget; publish warning for loop items x body boxes (#3515)
+description: What drives a flow run and how late it can be; runner rounds (#3473): 3 boxes a run a round, up to 30 a call or the budget; publish warning for loop items x body boxes (#3515)
 ---
+
+## What drives a run, and how late can it be?
+- `ws_scheduled_run()` calls `ws_flow_advance()` from `ws_tick`, `job.php` and `workspace_recurring_job.php` (`automation-flows-gate.md`); a start by hand or by the API advances at once.
+- A due Wait waits at most for the next job tick or open screen; a task box is looked at hourly too (`WS_FLOW_RECHECK`); events wake waiting boxes and end leaving runs (`ws_events_process()`).
 
 ## How does one call share its boxes? (`ws_flow_advance_boxes()`)
 - Batches of ready boxes, oldest first; a round gives each run at most `WS_FLOW_BOXES_PER_RUN` (3), then the run goes in `$full` and later batches leave it out.

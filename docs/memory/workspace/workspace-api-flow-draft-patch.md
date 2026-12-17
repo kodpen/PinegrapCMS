@@ -10,7 +10,7 @@ description: A flow's draft through the API (GF6, #14398): boxes sent without a 
 
 ## What does POST /workspace/flows/{id}/patch do?
 - Route `workspace.flows.patch`, `workspace:write`, dry run, an MCP tool (a draft never runs). Handler `ws_api_flows_patch()` in includes/workspace/api_flows.php; the changes are made with `ws_flow_patch_apply()`, the patch Pinegrap AI's drafts use (`ws_api_flow_patch_made()`).
-- `changes` (at most `WS_FLOW_PATCH_MAX`, 40), in order: add {id, kind, label, settings}, connect {from, to, on, back}, remove {id} or {from, to, on}, set {id, settings, label}, declare {variable: {name, kind, start}} (FX8, `workspace-flows-api-audit.md`). Notes, frames, leave rules and the layout are kept; boxes added are placed after the box they follow.
+- `changes` (at most `WS_FLOW_PATCH_MAX`, 40), in order: add {id, kind, label, settings}, connect {from, to, on, back}, remove {id} or {from, to, on}, set {id, settings, label}, declare {variable: {name, kind, start}} (#15806, `workspace-flows-api-audit.md`). Notes, frames, leave rules and the layout are kept; boxes added are placed after the box they follow.
 - A change that does not fit: 422 `validation_failed` on `changes`, the text naming `changes[i]`. Access edit as the update (403 otherwise).
 - `draft_rev` optional: sent, a save since is 409 `changed_meanwhile`; left out, the patch is saved with the draft_rev it was made on, so a save in between is still a 409, never overwritten.
 - Checked with `ws_flow_save_check()`, then `api_dry_run_stop()` (detail: changes, touched, boxes, arrows, problems), then `ws_flow_save()`. A draft save is not announced (`workspace.flow.changed` tells made, published, paused, resumed, deleted), so no new event.

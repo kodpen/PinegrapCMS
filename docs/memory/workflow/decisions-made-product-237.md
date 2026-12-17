@@ -10,7 +10,7 @@ description: Decisions made, product part 237 (2026-12-15): Flows takes flow var
 - Yes, all of it: "5 - akış özellikleri hepsi ok. ilk üçü de ok, olabiliyorsa sorun yok ama api tarafı da denetlenmeli". Asked with the list: flow variables, arrows that lead back, a vertical layout, a sent e-mail's opens and clicks on the canvas, a split's winner picked by the system.
 - It replaces two lines of `decisions-made-product-30.md`: "No flow variables" and "arrows never lead back". What those lines protected stays as rules of the new parts: a variable's value is shown on the flow and can be corrected by a flow editor; a return arrow carries a count, and the run's caps and the schedule's 5-minute floor stay.
 - The Site API and MCP side is checked in a step of its own before the plan closes.
-- Built by `plans/flows-more.md`.
+- Built in 2026.11.0 (#15605 to #15806); each part's file: `workspace/workspace-flows-editor-decisions.md`.
 
 ## Is the visitor assistant opened? (owner, same message)
 - No. It stays on the watch list: "ziyaretçi asistanı spam korkum var, birisi sohbet penceresini spamlarsa token yakar".
