@@ -217,7 +217,8 @@ function ws_wtable_import_date($text)
 }
 
 /**
- * A tick as written in a file: yes, no, true, false, evet, hayır, x, ✓,
+ * A tick as written in a file: yes, no, true, false, evet, hayır, doğru,
+ * yanlış, x, ✓,
  * and 1 or 0 when $digits is set. Null when it is none of them.
  *
  * @param string $text
@@ -226,7 +227,10 @@ function ws_wtable_import_date($text)
  */
 function ws_wtable_import_checkbox($text, $digits = true)
 {
-    $words = array('yes' => true, 'no' => false, 'true' => true, 'false' => false, 'evet' => true, 'hayır' => false, 'hayir' => false, 'x' => true, '✓' => true, '✔' => true);
+    // DOĞRU and YANLIŞ are what Turkish Excel writes for TRUE and FALSE;
+    // mb_strtolower() makes YANLIŞ "yanliş" (I lowers to a dotted i).
+    $words = array('yes' => true, 'no' => false, 'true' => true, 'false' => false, 'evet' => true, 'hayır' => false, 'hayir' => false,
+        'doğru' => true, 'yanlış' => false, 'yanliş' => false, 'x' => true, '✓' => true, '✔' => true);
     $key = mb_strtolower(trim((string) $text));
 
     if (isset($words[$key])) {
@@ -264,7 +268,8 @@ function ws_wtable_import_code_like($text)
  * The type a column's values suggest, with the options it is made with.
  * Every non-empty value must read as the type: a tick word, a date, an
  * amount with a currency, a number not written as a code
- * (ws_wtable_import_code_like()); few labels repeated make a status;
+ * (ws_wtable_import_code_like()) and inside the number column's range
+ * (under 10^15); few labels repeated make a status;
  * anything else is text. People and record links are never guessed.
  *
  * @param string[] $values
@@ -312,7 +317,10 @@ function ws_wtable_import_guess($values)
             }
         } elseif (($type === 'date') && !$all('ws_wtable_import_date')) {
             continue;
-        } elseif (($type === 'number') && (!$all('ws_wtable_import_number') || array_filter($filled, 'ws_wtable_import_code_like'))) {
+        } elseif (($type === 'number') && (!$all('ws_wtable_import_number') || array_filter($filled, 'ws_wtable_import_code_like')
+            || array_filter($filled, function ($value) { return abs((float) ws_wtable_import_number($value)) >= 1e15; }))) {
+            // A figure the number column refuses (out_of_range), an order
+            // or card number of 16 digits, keeps the column text.
             continue;
         } elseif ($type === 'status') {
             $labels = array_unique(array_map('ws_fold', $filled));
@@ -450,7 +458,12 @@ function ws_wtable_import_cell($column, $text, $people = array())
                 return $text;
             }
 
-            return (int) round((float) $money['amount'] * pow(10, (int) ($options['decimals'] ?? 2)));
+            $minor = round((float) $money['amount'] * pow(10, (int) ($options['decimals'] ?? 2)));
+
+            // Past the store's range the range's edge is handed over as a
+            // float, which the cell check refuses (out_of_range): cast to an
+            // integer the amount would wrap to another one.
+            return (abs($minor) >= 1e15) ? (($minor < 0) ? -1e15 : 1e15) : (int) $minor;
 
         case 'date':
             $date = ws_wtable_import_date($text);
