@@ -133,6 +133,7 @@
 - comments-widget-hand-off.md: How the comments widget and the classic comments block share a page: the page type left to the classic block, the per-pass claim record, what a claim silences, lists that never claim
 - comments-widget-item-threads.md: The comments widget on catalog, catalog detail and calendar event view pages (slices 20a, 20b): the item in the address, its check, the product review rules, the item's flags and name, the canvas
 - comments-widget-likes.md: Comments widget, likes (comment-thread-look CTL3): the Likes switch, the comment_like control, __comment_like_count, the liked flags, the no-script form, the script, the canvas
+- comments-widget-new-layout.md: Comments widget, the thread look's starter (comment-thread-look CTL6): a comment's parts, a new widget's options, "Switch to the new layout" and Undo, the picture token [decision: here]
 - comments-widget-open-slots.md: Comments widget slots opened (CB2, #9716): Pagination as page links a designer builds, shared with Search results; CAPTCHA, star rating, publish options drawn true [decision: here]
 - comments-widget-own-edit.md: Comments widget, the writer's own Edit and Delete and the Edited mark (comment-thread-look CTL5): the own_edit switch, the actions, the flags, the form in place of the words, the script, the canvas
 - comments-widget-pages.md: Pages and permalinks of the comments widget: per_page units, ?comments_page and ?comment=, the pagination section and fallback, the URL builders, comment=<id> in the redirect, mails and panel
@@ -216,6 +217,7 @@
 - custom-form-url-prefill.md: A designed form control filled from a named page-address parameter (props._cf.url_param, ?post=…): where it is stored, names and value rules, order of sources, option matching, what never takes it
 - custom-style-split-hunt.md: Bug hunt of the custom style's Split (2026-12-15): the Hover, Focus and Pressed rules now go with the copy; what read clean nearby and what was left
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
+- data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
 - describe-start.md: The "Describe it" start of the New design window (SB2): its row and disabled state, the brief's fields, their checks and the browser twin, where the brief is kept, what "Plan my site" does
 - design-asset-path-placeholders.md: {path} and {software_directory} in a design: filled in a linked CSS/JS row before the page's address check and on the canvas; what is saved keeps them

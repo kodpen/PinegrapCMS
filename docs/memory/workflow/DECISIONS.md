@@ -1430,6 +1430,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept
 - designer/comments-watcher-mail-record-view.md: How a form record's record view limits the watcher e-mail: no mail for a record the view answers 404, a logged_in view needs an active user, submitter_only keeps its folder's rule
 - designer/comments-watcher-mail.md: Who gets the watcher e-mail about a new comment: only watchers who may open the page now, each address once, never the comment's own writer, on every path that publishes it
+- designer/comments-widget-new-layout.md: Comments widget, the thread look's starter (comment-thread-look CTL6): a comment's parts, a new widget's options, "Switch to the new layout" and Undo, the picture token
 - designer/comments-widget-open-slots.md: Comments widget slots opened (CB2, #9716): Pagination as page links a designer builds, shared with Search results; CAPTCHA, star rating, publish options drawn true
 - designer/common-region-component-usage.md: A converted common region's shared component counts as used on every page printing the region's tag; the delete confirmations and delete_many read it
 - designer/common-region-duplicate.md: Duplicate Common Region: a converted region's copy is converted too, both or neither (#13924); a designer region id is handed to Duplicate Designer Region (#14010)
@@ -2132,6 +2133,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/automation-flows-decisions.md: Automation flows outside the Workspace (owner #8961, M1a): on at every site behind the right only, the one gate, the boxes that need the Workspace, what stays inside it, where each part is
 - workspace/automation-flows-gate.md: The one gate of automation flows, pg_flows_enabled() (#9109): flows run with the Workspace off; what the general job, the site events and the scheduled run do then, and what waits for the Workspace
 - workspace/calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first
+- workspace/calls-caller-side.md: The caller's side of a Workspace call of two (CLC1): ringback, "Calling {name}…", the away line, a sentence for each ending, busy in another call, the ring held in quiet hours
 - workspace/calls-choices.md: Workspace calls remember the chosen microphone, camera and speaker and the mute and camera state in the browser (CN1, #11384): the key, the fallback, the Speaker or headphones select
 - workspace/calls-group-ring.md: A group's Workspace call (CRE3): the `call` line each member gets when it starts, its words started/ended, read on join or opening the channel; the silent card with Join on every screen
 - workspace/calls-leave-page.md: Leaving the Workspace during a call (CN3, #11386): links that leave the page open in a new tab, a reload or a close asks first
