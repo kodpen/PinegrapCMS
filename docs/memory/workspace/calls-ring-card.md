@@ -15,6 +15,7 @@ description: A call's card on every panel and Workspace screen (CRE2, #15882): o
 - A push whose pending line is a call (`push_pending` item `call: true`): `sw.js` posts `{pg: 'call-ring'}` to the open pages, which look at once.
 - The channel screen's 4 s look (`ws_sync`) still rings too; while it spoke in the last 10 s the bell's look is not heard (`heeds()`).
 - A hidden tab looks for nothing; the device's banner is what reaches the person there.
+- Each card goes by itself when its ring ends: the ring carries `ends_in` (seconds left of the 45 s, `ws_call_rings_for()`), and the card a timeout of that (`ringLasts()`). Before, a card and its tone stayed past the ring whenever no look ran to take it away (a hidden tab, a channel screen whose look stopped), found by a calls bug hunt.
 
 ## What do Decline and Accept do?
 - Decline asks `ws_call_decline` from any screen (the page's `software_token`).

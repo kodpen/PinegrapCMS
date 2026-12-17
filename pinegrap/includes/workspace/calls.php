@@ -1381,7 +1381,7 @@ function ws_call_channel_people($channel_id)
  * the switch goes.
  *
  * @param array $viewer
- * @return array[]|null call_id, channel_id, kind, caller_id, caller, title, body
+ * @return array[]|null call_id, channel_id, kind, caller_id, caller, title, body, ends_in
  */
 function ws_call_rings_for($viewer)
 {
@@ -1415,6 +1415,9 @@ function ws_call_rings_for($viewer)
                 'caller'     => $caller,
                 'title'      => $words['title'],
                 'body'       => $words['body'],
+                // Seconds left of the ring: the card goes then by itself,
+                // where no look runs to take it away (a hidden tab).
+                'ends_in'    => max(0, (int) $call['started_at'] + WS_CALL_RING - $now),
             );
         }
     }

@@ -49,10 +49,14 @@
     // (milliseconds).
     var LIVE_EVERY = 5000;
 
+    // The longest a call rings (WS_CALL_RING, milliseconds).
+    var RING_FOR = 45000;
+
     // The cards shown (call id => node), the calls answered here, the
     // Workspace's part when its script is on the page, the time the channel
     // screen's look last spoke, the tone.
     var shown = {};
+    var ends = {};
     var answered = {};
     var host = null;
     var channelAt = 0;
@@ -90,6 +94,20 @@
     // none of its own (the bell's 20 s look goes on).
     function nextLook(live) {
         return live ? LIVE_EVERY : 0;
+    }
+
+    // How long a card may stay (milliseconds): until its ring ends, as the
+    // server counted it, and never past the 45 s ring. A card goes by
+    // itself then, where no look runs to take it away (a hidden tab, a
+    // screen whose look stopped).
+    function ringLasts(ring) {
+        var left = parseInt(ring && ring.ends_in, 10);
+
+        if (isNaN(left)) {
+            return RING_FOR;
+        }
+
+        return Math.min(RING_FOR, Math.max(0, left * 1000));
     }
 
     // The mark Accept leaves for the Workspace's tab.
@@ -288,6 +306,8 @@
         var node = shown[callId];
 
         delete shown[callId];
+        clearTimeout(ends[callId]);
+        delete ends[callId];
 
         if (node && node.parentNode) {
             node.remove();
@@ -406,6 +426,9 @@
             }
 
             shown[ring.call_id] = card(ring);
+            ends[ring.call_id] = setTimeout(function () {
+                drop(ring.call_id);
+            }, ringLasts(ring));
             place().appendChild(shown[ring.call_id]);
             toneStart();
         });
@@ -481,6 +504,7 @@
         nextLook: nextLook,
         markWrite: markWrite,
         markRead: markRead,
+        ringLasts: ringLasts,
         workspaceUrl: workspaceUrl
     };
 })();

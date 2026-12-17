@@ -75,7 +75,8 @@ console.log(JSON.stringify({
 	empty: R.markRead(null, 100000),
 	no_call: R.markRead(JSON.stringify({ call_id: 0, channel_id: 4, at: 100000 }), 100000),
 	voice: R.markRead(JSON.stringify({ call_id: 5, channel_id: 4, kind: 'other', at: 100000 }), 100000).kind,
-	url: R.workspaceUrl('12x')
+	url: R.workspaceUrl('12x'),
+	ends: [R.ringLasts({ ends_in: 30 }), R.ringLasts({ ends_in: 0 }), R.ringLasts({ ends_in: -5 }), R.ringLasts({ ends_in: 999 }), R.ringLasts({})]
 }));
 JS
 	);
@@ -102,6 +103,7 @@ JS
 	pg_assert_same(null, $got['no_call'], 'nor one of no call');
 	pg_assert_same('voice', $got['voice'], 'a kind not known reads as a voice call');
 	pg_assert_same('workspace.php?channel=12', $got['url'], 'Accept opens the conversation, never a join by address');
+	pg_assert_same(array(30000, 0, 0, 45000, 45000), $got['ends'], 'a card goes when its ring ends, even with no look running (a hidden tab), never later than the 45 s ring');
 }
 
 // The rings carry the card's words, the notification's while it rings.
@@ -117,6 +119,7 @@ function test_call_ring_card_words()
 	pg_assert_contains("ws_call_notice_words('ringing'", $source, 'the rings are worded as the notification');
 	pg_assert_contains("'title'", $source);
 	pg_assert_contains("'body'", $source);
+	pg_assert_contains("'ends_in'", $source, 'each ring says when it ends');
 }
 
 // The tones outside the Workspace follow the Workspace's own sound switch.
