@@ -5,8 +5,8 @@ description: pg_data.js (#15998), a site page's script for data_rows.php: PGData
 
 ## What is it?
 - `assets/js/pg_data.js`, of the Pinegrap Artifacts family (`core/artifacts-family-licence.md`, listed in `license-editors.txt`). Plain ES5 with `fetch` and Promises, no jQuery, no bundle: a page that wants it loads it with its own `<script src="{path}pinegrap/assets/js/pg_data.js">`; no site page loads it by default.
-- No form or widget of the product uses it: a visitor adds, changes or removes a row only on a page a developer writes; the Data widget only shows. A sandboxed tool reaches the endpoint through its own page's relay, which is a site's content and is not written in this repository (`workflow/decisions-made-product-220.md`).
-- `window.PGData.table(id, {endpoint?})` answers one object a table and endpoint, so a page's parts share its token. Calls, each a Promise: `start()` -> `{may, columns}`; `list(query)` and `mine(query)` -> `{rows, next}`; `add(cells, {captcha?, key?})` -> `{id, revision, repeat?}`, `update(id, revision, cells)` -> `{id, revision}`; `remove(id, revision?)` -> `{id}` (the endpoint's `delete`).
+- No form or widget of the product uses it: a visitor adds, changes or removes a row only on a page a developer writes; the Data widget only shows. A sandboxed tool reaches the endpoint through its own page's relay, a site's content not in this repository (`workflow/decisions-made-product-220.md`).
+- `window.PGData.table(id, {endpoint?})` answers one object a table and endpoint, so a page's parts share its token. Calls, each a Promise: `start()` -> `{may, columns, captcha}`; `captcha(el)` (`data-site-captcha.md`); `list(query)` and `mine(query)` -> `{rows, next}`; `add(cells, {captcha?, key?})` -> `{id, revision, repeat?}`, `update(id, revision, cells)` -> `{id, revision}`; `remove(id, revision?)` -> `{id}` (the endpoint's `delete`).
 - The endpoint is `data_rows.php` beside the `assets/js/` folder the script was loaded from (`document.currentScript`), or `options.endpoint`.
 
 ## How is the token kept?

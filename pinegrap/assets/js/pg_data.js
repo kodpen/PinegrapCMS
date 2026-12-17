@@ -6,7 +6,8 @@
  * calls window.PGData.table(id):
  *
  *   var t = PGData.table(12);
- *   t.start()                    -> {may: {view, add, update, delete}, columns: [{id, name, type}]}
+ *   t.start()                    -> {may: {view, add, update, delete}, columns: [{id, name, type}], captcha}
+ *   t.captcha(element)           -> true once the add's captcha is drawn in element, false when none is asked
  *   t.list({where, join, sort, dir, from}) -> {rows: [{column id: value}], next}
  *   t.mine({…as list})           -> {rows: [{id, revision, cells}], next}
  *   t.add(cells, {captcha, key}) -> {id, revision, repeat?}
@@ -35,6 +36,15 @@
  * An update or a delete carries no key: sending one again changes nothing
  * more (an update names its revision and is refused changed_meanwhile, a
  * delete sent again answers not_found).
+ *
+ * A table whose rules ask a visitor not signed in for the captcha says so
+ * in start (captcha: true). t.captcha(element) loads the site's provider
+ * (Turnstile or hCaptcha, as the site's forms use) and draws its widget in
+ * the element; every add then sends the widget's answer, and the widget is
+ * reset after the add, as an answer is good for one add only. An answer the
+ * endpoint refuses rejects with the code "captcha" for the visitor to try
+ * again. A page that draws the widget itself gives its answer as
+ * add(cells, {captcha}).
  *
  * The script writes no text of its own into the page and decides
  * nothing the endpoint decides: what is open, written or refused is the
@@ -173,6 +183,54 @@
         return out;
     }
 
+    // The providers whose widget the script draws, by the global their
+    // script defines.
+    var CAPTCHA_PROVIDERS = { turnstile: true, hcaptcha: true };
+
+    // A provider's script loading, by provider, so a page's tables share it.
+    var captchaLoading = {};
+
+    // What start says of the captcha: {provider, site_key, script}, or null.
+    function captchaInfo(value) {
+        if (!value || typeof value !== 'object' || !CAPTCHA_PROVIDERS.hasOwnProperty(value.provider)
+            || typeof value.site_key !== 'string' || !value.site_key
+            || typeof value.script !== 'string' || !/^https:\/\//.test(value.script)) {
+            return null;
+        }
+
+        return { provider: value.provider, site_key: value.site_key, script: value.script };
+    }
+
+    // Loads a provider's script once, for drawing on request; resolves with
+    // its global (window.turnstile, window.hcaptcha), rejects as "network".
+    function captchaApi(info) {
+        var name = info.provider;
+
+        if (window[name] && typeof window[name].render === 'function') {
+            return Promise.resolve(window[name]);
+        }
+
+        if (!captchaLoading[name]) {
+            captchaLoading[name] = new Promise(function (resolve, reject) {
+                var callback = 'pgDataCaptcha_' + name;
+                var script = document.createElement('script');
+
+                window[callback] = function () {
+                    resolve(window[name]);
+                };
+                script.src = info.script + (info.script.indexOf('?') === -1 ? '?' : '&') + 'render=explicit&onload=' + callback;
+                script.async = true;
+                script.onerror = function () {
+                    delete captchaLoading[name];
+                    reject(refusal(0, null, 0));
+                };
+                (document.head || document.documentElement).appendChild(script);
+            });
+        }
+
+        return captchaLoading[name];
+    }
+
     // POSTs one request; resolves with the body of a success, rejects with
     // refusal().
     function send(endpoint, body) {
@@ -215,6 +273,8 @@
         this.info = null;
         this.starting = null;
         this.retryMs = RETRY_MS;
+        this.captchaNeeded = null;
+        this.widget = null;
     }
 
     // The token, from start when there is none or it is about to run out.
@@ -233,7 +293,8 @@
             self.starting = null;
             self.token = String(data.token || '');
             self.renewMs = renewAt(self.token, data.expires_at, Date.now());
-            self.info = { may: data.may || {}, columns: data.columns || [] };
+            self.captchaNeeded = captchaInfo(data.captcha);
+            self.info = { may: data.may || {}, columns: data.columns || [], captcha: !!self.captchaNeeded };
             return self.info;
         }, function (error) {
             self.starting = null;
@@ -292,6 +353,49 @@
         });
     };
 
+    // Draws the captcha an add needs in element; true once drawn, false
+    // when the table asks none of this visitor. Drawn again in the same
+    // element, the widget is reset.
+    Table.prototype.captcha = function (element) {
+        var self = this;
+
+        return self.start().then(function () {
+            var info = self.captchaNeeded;
+
+            if (!info || !element) {
+                return false;
+            }
+
+            return captchaApi(info).then(function (api) {
+                if (self.widget && self.widget.element === element) {
+                    api.reset(self.widget.id);
+                } else {
+                    self.widget = { api: api, id: api.render(element, { sitekey: info.site_key }), element: element };
+                }
+
+                return true;
+            });
+        });
+    };
+
+    // The drawn widget's answer, '' while it has none.
+    function widgetAnswer(widget) {
+        try {
+            return String(widget.api.getResponse(widget.id) || '');
+        } catch (e) {
+            return '';
+        }
+    }
+
+    // A widget's answer is good for one add: it is drawn afresh after one.
+    function widgetReset(widget) {
+        try {
+            widget.api.reset(widget.id);
+        } catch (e) {
+            // A widget the page removed meanwhile has nothing to reset.
+        }
+    }
+
     // An add under its key; "network" sends it once more after a wait, and
     // the refusal that reaches the page carries the key to send it again.
     Table.prototype.add = function (cells, options) {
@@ -299,8 +403,13 @@
         var key = (options && options.key !== undefined && options.key !== null) ? options.key : addKey();
         var body = { do: 'add', cells: cellsBody(cells), key: key };
 
+        var widget = null;
+
         if (options && options.captcha !== undefined) {
             body.captcha = options.captcha;
+        } else if (self.widget) {
+            widget = self.widget;
+            body.captcha = widgetAnswer(widget);
         }
 
         return self.call(body).catch(function (error) {
@@ -316,12 +425,19 @@
         }).then(function (data) {
             var out = { id: +data.id, revision: +data.revision };
 
+            if (widget) {
+                widgetReset(widget);
+            }
+
             if (data.repeat === true) {
                 out.repeat = true;
             }
 
             return out;
         }, function (error) {
+            if (widget) {
+                widgetReset(widget);
+            }
             if (error && typeof error === 'object') {
                 error.key = key;
             }
@@ -362,6 +478,6 @@
             return tables[key];
         },
         // The pure parts, read by tests/data_rows_script_test.php.
-        parts: { endpointFrom: endpointFrom, renewAt: renewAt, refusal: refusal, queryBody: queryBody, cellsBody: cellsBody, keyValid: keyValid, addKey: addKey }
+        parts: { endpointFrom: endpointFrom, renewAt: renewAt, refusal: refusal, queryBody: queryBody, cellsBody: cellsBody, keyValid: keyValid, addKey: addKey, captchaInfo: captchaInfo }
     };
 })(window, window.document);

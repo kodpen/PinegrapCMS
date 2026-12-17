@@ -2614,7 +2614,7 @@ $shell . '
     });
 
     // A level chosen says its price under the row; Named people shows the
-    // picker. A fixed value is typed only when "This value" is chosen.
+    // picker, Everyone on Add the captcha switch. A fixed value is typed only when "This value" is chosen.
     document.addEventListener("change", function (e) {
         var level = e.target.closest("[data-ws-site-level]");
         if (level) {
@@ -2622,6 +2622,8 @@ $shell . '
             var chosen = level.options[level.selectedIndex];
             row.querySelector("[data-ws-site-price-line]").textContent = chosen ? chosen.dataset.wsSitePrice : "";
             row.querySelector("[data-ws-site-people]").hidden = (level.value !== "1");
+            var captcha = row.querySelector("[data-ws-site-captcha]");
+            if (captcha) { captcha.hidden = (level.value !== "3"); }
             var state = level.closest("form").querySelector("[data-ws-site-state]");
             if (state) {
                 var open = Array.prototype.some.call(level.form.querySelectorAll("[data-ws-site-level]"), function (each) { return each.value !== "0"; });

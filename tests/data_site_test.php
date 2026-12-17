@@ -377,13 +377,55 @@ function test_data_site_form_read_keeps_what_is_not_a_number_for_the_check_to_re
 	pg_assert_same(lang('A check does not fit: the lowest above the highest, a length that is not a whole number, or a pattern that does not work.'), pg_data_site_problem_text(array('checks:1')), 'the sentence of the first problem');
 }
 
-function test_data_site_form_read_keeps_the_stored_captcha_and_events()
+function test_data_site_form_read_keeps_the_stored_events_and_reads_the_captcha()
 {
 	$stored = pg_data_site_rules_read('{"captcha":true,"events":["flows"]}');
 	$read = pg_data_site_form_read(data_site_test_post(), $stored);
 
-	pg_assert_same(true, $read['rules']['captcha'], 'captcha is not on the tab: kept');
+	pg_assert_same(false, $read['rules']['captcha'], 'the switch not posted: off, whatever was stored');
 	pg_assert_same(array('flows'), $read['rules']['events'], 'events are not on the tab: kept');
+
+	$on = pg_data_site_form_read(data_site_test_post(array('site_level' => array('view' => '0', 'add' => '3', 'update' => '0', 'delete' => '0'), 'site_captcha' => '1')), $stored);
+	pg_assert_same(true, $on['rules']['captcha'], 'on while Add is open to Everyone');
+
+	$hidden = pg_data_site_form_read(data_site_test_post(array('site_level' => array('view' => '0', 'add' => '2', 'update' => '0', 'delete' => '0'), 'site_captcha' => '1')), $stored);
+	pg_assert_same(false, $hidden['rules']['captcha'], 'the hidden switch of Add at members counts for nothing');
+}
+
+function test_data_site_captcha_save_rule()
+{
+	$everyone = array('view' => 0, 'add' => 3, 'update' => 0, 'delete' => 0);
+
+	pg_assert_same(array(), pg_data_site_captcha_check(true, $everyone, 'turnstile'), 'Add open to Everyone with a provider');
+	pg_assert_same(array('captcha:provider'), pg_data_site_captcha_check(true, $everyone, ''), 'no provider: every add would be refused');
+	pg_assert_same(array('captcha:add'), pg_data_site_captcha_check(true, array('add' => 2) + $everyone, 'hcaptcha'), 'Add at members asks nobody');
+	pg_assert_same(array('captcha:add'), pg_data_site_captcha_check(true, array('add' => 0) + $everyone, ''), 'Add closed');
+	pg_assert_same(array(), pg_data_site_captcha_check(false, array('add' => 0) + $everyone, ''), 'off is always stored');
+	pg_assert_same(array(), pg_data_site_captcha_check('yes', $everyone, ''), 'a value that is no switch is the rules check\'s');
+
+	pg_assert_same(lang('Set up a captcha provider in Site Settings before asking visitors for the captcha.'), pg_data_site_problem_text(array('captcha:provider')));
+	pg_assert_same(lang('The captcha is asked only while Add is open to Everyone.'), pg_data_site_problem_text(array('captcha:add')));
+	pg_assert_same('captcha', pg_data_site_api_problem_field('captcha:provider'), 'the API names the field');
+	pg_assert_contains('pg_data_site_captcha_check($input[\'rules\'][\'captcha\'] ?? false, $input[\'levels\'] ?? array(), pg_data_site_captcha_provider())',
+		data_site_test_source('includes/fn/data_site.php'), 'the save\'s check holds the rule');
+}
+
+function test_data_site_captcha_switch_on_the_add_row()
+{
+	$with = pg_data_site_captcha_field(true, 3, 'turnstile');
+	pg_assert_contains('name="site_captcha"', $with, 'posted as site_captcha');
+	pg_assert_contains(' checked', $with, 'on as stored');
+	pg_assert_true(strpos($with, ' disabled') === false, 'can be turned on and off');
+	pg_assert_true(strpos($with, 'data-ws-site-captcha hidden') === false, 'shown while Add is open to Everyone');
+	pg_assert_contains(h(lang(array('string' => 'Asked with {var:1}, the captcha of the site\'s forms.', 'vars' => 'Cloudflare Turnstile'))), $with, 'names the provider');
+
+	$none = pg_data_site_captcha_field(true, 3, '');
+	pg_assert_contains(' disabled', $none, 'no provider: cannot be turned on');
+	pg_assert_true(strpos($none, ' checked') === false, 'and stays off');
+	pg_assert_contains(h(lang('No captcha provider is set up: set one up in Site Settings to ask for it.')), $none, 'says where one is set up');
+
+	pg_assert_contains('data-ws-site-captcha hidden', pg_data_site_captcha_field(false, 2, 'hcaptcha'), 'hidden while Add is not open to Everyone');
+	pg_assert_contains('captcha.hidden = (level.value !== "3")', data_site_test_source('workspace_wtables.php'), 'the screen\'s script turns it with the level');
 }
 
 function test_data_site_rules_closed_again_are_stored_as_null()

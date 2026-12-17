@@ -94,9 +94,17 @@ function test_data_site_api_input()
 	pg_assert_same(array(4 => 'now'), $input['rules']['fixed'], 'fixed');
 	pg_assert_same(array(1 => array('max_length' => 40)), $input['rules']['checks'], 'checks');
 	pg_assert_same(array('rows' => 100), $input['rules']['limits'], 'limits');
-	pg_assert_true($input['rules']['captcha'], 'captcha kept as stored');
+	pg_assert_same(false, $input['rules']['captcha'], 'captcha left out: off');
 	pg_assert_same(array('webhooks'), $input['rules']['events'], 'events kept as stored');
 	pg_assert_same(array(), pg_data_site_rules_check($input['rules'], data_site_api_test_columns()), 'the rules pass the save\'s check');
+
+	$on = pg_data_site_api_input(array('view' => 'nobody', 'add' => 'everyone', 'update' => 'nobody', 'delete' => 'nobody', 'captcha' => true), $stored);
+	pg_assert_same(true, $on['rules']['captcha'], 'captcha taken');
+	pg_assert_same(array(), pg_data_site_captcha_check($on['rules']['captcha'], $on['levels'], 'turnstile'), 'stored with a provider');
+	pg_assert_same(array('captcha:provider'), pg_data_site_captcha_check($on['rules']['captcha'], $on['levels'], ''), 'refused with none');
+
+	$members = pg_data_site_api_input(array('view' => 'nobody', 'add' => 'members', 'update' => 'nobody', 'delete' => 'nobody', 'captcha' => true), $stored);
+	pg_assert_same(array('captcha:add'), pg_data_site_captcha_check($members['rules']['captcha'], $members['levels'], 'turnstile'), 'refused while add is not everyone');
 
 	$wrong = pg_data_site_api_input(array(
 		'view' => 'all', 'add' => 'nobody', 'update' => 'everyone', 'delete' => 'nobody',
@@ -205,7 +213,7 @@ function test_data_site_api_routes()
 		}
 	}
 
-	pg_assert_same(array('revision', 'view', 'add', 'update', 'delete', 'people', 'columns', 'write', 'fixed', 'checks', 'limits'), array_keys($body), 'the body');
+	pg_assert_same(array('revision', 'view', 'add', 'update', 'delete', 'people', 'columns', 'write', 'fixed', 'checks', 'limits', 'captcha'), array_keys($body), 'the body');
 
 	foreach (array('revision', 'view', 'add', 'update', 'delete') as $name) {
 		pg_assert_true(!empty($body[$name]['required']), $name . ' is required');

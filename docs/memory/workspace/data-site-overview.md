@@ -34,7 +34,7 @@ module: data_site, data_view, data_tables, widgets_data_view
 ## What was left out?
 - No ready-made form or widget with which a visitor adds, changes or removes a row: the endpoint and `pg_data.js` are for a page a developer writes. The Data widget only shows.
 - Rows a member added in the panel count toward their site limits and own rows.
-- The rules' `captcha` and `events` work on the server, but neither the tab nor the API sets them: both stay off (the captcha: issue #16078).
+- The rules' `events` work on the server, but neither the tab nor the API sets them: they stay off. The captcha is set by both since #16078 (`data-site-captcha.md`).
 - A short code, counter or card formats, a page per record, joins, a JSON column; the widget inside a blog post's text.
 - The chart uses the light palette, a white card on a dark page. The panel offers only tables the person manages (issue #16077).
 

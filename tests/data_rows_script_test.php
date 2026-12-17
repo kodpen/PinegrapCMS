@@ -259,3 +259,38 @@ function test_data_rows_script_a_lost_add_is_sent_again_once_under_its_key()
 	pg_assert_same('network', $out['got'][3]['code'], 'an update\'s network reaches the page as before');
 	pg_assert_true(!isset($out['got'][3]['key']), 'with no key');
 }
+
+// A table whose add asks a visitor for the captcha: start says so, the
+// provider's script is loaded once and its widget drawn, every add carries
+// its answer and resets it; a table that asks none draws nothing.
+function test_data_rows_script_captcha_drawn_and_sent()
+{
+	$out = data_rows_script_test_node(data_rows_script_test_fetch()
+		. "var loaded = [], drawn = [], resets = 0, answer = 'tok-1';\n"
+		. "window.document.head = {appendChild: function (s) { loaded.push(s.src); window.turnstile = {\n"
+		. "  render: function (el, o) { drawn.push([el, o.sitekey]); return 'w1'; },\n"
+		. "  getResponse: function () { return answer; }, reset: function () { resets++; answer = 'tok-2'; }};\n"
+		. "  window[/onload=([A-Za-z_]+)/.exec(s.src)[1]](); }};\n"
+		. "window.document.createElement = function () { return {}; };\n"
+		. "var CAP = JSON.parse(JSON.stringify(START)); CAP.body.captcha = {provider: 'turnstile', site_key: '0x4AAA', script: 'https://challenges.cloudflare.com/turnstile/v0/api.js'};\n"
+		. "answers = [CAP, {status: 201, body: {ok: true, id: 5, revision: 1}}, {status: 422, body: {ok: false, error: 'captcha', message: 'Again.'}}, START];\n"
+		. "var t = D.table(8), info, codes = [];\n"
+		. "t.captcha('box').then(function (on) { info = on; return t.add({3: 'a'}); })\n"
+		. ".then(function () { return t.add({3: 'b'}); })\n"
+		. ".then(null, function (e) { codes.push(e.code); return D.table(9).captcha('other'); })\n"
+		. ".then(function (none) { done({on: info, none: none, loaded: loaded, drawn: drawn, resets: resets, codes: codes,\n"
+		. "  sent: sent.map(function (s) { return s.body.captcha === undefined ? null : s.body.captcha; }), parts: [P.captchaInfo({provider: 'x', site_key: 'k', script: 'https://a'}), P.captchaInfo({provider: 'hcaptcha', site_key: 'k', script: 'http://a'})]}); });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['on'], 'drawn for a visitor the table asks');
+	pg_assert_same(array('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=pgDataCaptcha_turnstile'), $out['loaded'], 'the provider\'s script once, drawn on request');
+	pg_assert_same(array(array('box', '0x4AAA')), $out['drawn'], 'in the page\'s element with the site key');
+	pg_assert_same(array(null, 'tok-1', 'tok-2', null), $out['sent'], 'each add carries the widget\'s answer of the moment');
+	pg_assert_same(2, $out['resets'], 'reset after each add, refused or not');
+	pg_assert_same(array('captcha'), $out['codes'], 'a refused answer reaches the page');
+	pg_assert_false($out['none'], 'a table that asks none draws nothing');
+	pg_assert_same(array(null, null), $out['parts'], 'only a known provider over https');
+}
