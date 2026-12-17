@@ -37,6 +37,13 @@ define('PG_IMAP_MAX_LITERAL', 27262976);
 define('PG_IMAP_MAX_LINE', 1048576);
 
 /**
+ * The most one command's response may bring, every line and literal
+ * counted: one mail at the literal limit and its line. Many literals in one
+ * line, or endless untagged lines, would otherwise all be held in memory.
+ */
+define('PG_IMAP_MAX_RESPONSE', PG_IMAP_MAX_LITERAL + PG_IMAP_MAX_LINE);
+
+/**
  * A session over two streams (one socket in a real run).
  *
  * @param resource $in
@@ -52,6 +59,7 @@ function pg_imap_session($in, $out, $options = array())
         'tag'          => 0,
         'deadline'     => microtime(true) + (float) ($options['budget'] ?? 15),
         'capabilities' => array(),
+        'read'         => 0,
         'error'        => '',
         'detail'       => '',
     );
@@ -275,9 +283,15 @@ function pg_imap_read_line(&$session)
 
         $raw .= $line;
         $line_bytes += strlen($line);
+        $session['read'] += strlen($line);
 
         if ($line_bytes > PG_IMAP_MAX_LINE) {
             pg_imap_fail($session, 'protocol', 'Response line too long.');
+            return null;
+        }
+
+        if ($session['read'] > PG_IMAP_MAX_RESPONSE) {
+            pg_imap_fail($session, 'protocol', 'Response too large.');
             return null;
         }
 
@@ -291,6 +305,14 @@ function pg_imap_read_line(&$session)
             pg_imap_fail($session, 'too_large');
             return null;
         }
+
+        // Refused before it is read, like a literal over the limit.
+        if ($session['read'] + $size > PG_IMAP_MAX_RESPONSE) {
+            pg_imap_fail($session, 'protocol', 'Response too large.');
+            return null;
+        }
+
+        $session['read'] += $size;
 
         $literal = pg_imap_read_bytes($session, $size);
 
@@ -477,6 +499,8 @@ function pg_imap_broken($session)
 function pg_imap_read_response(&$session, $tag, $continue)
 {
     $untagged = array();
+    // Each response has its own allowance (PG_IMAP_MAX_RESPONSE).
+    $session['read'] = 0;
 
     while (true) {
         $raw = pg_imap_read_line($session);
