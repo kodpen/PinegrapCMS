@@ -388,14 +388,15 @@
 
     // The column the field opens, with the talk read again when a line was
     // just written into it; null where the screen has none.
-    function openTalk(from, fresh) {
+    // assistant: the talk to show, the one the field asks.
+    function openTalk(from, fresh, assistant) {
         var panel = window.pgAssistantPanel;
 
         if (!panel) {
             return false;
         }
 
-        panel.open(from, fresh);
+        panel.open(from, fresh, assistant);
         return true;
     }
 
@@ -449,7 +450,7 @@
             var open = el("button", "pg-dash-ai-open-talk", part.open);
             open.type = "button";
             open.addEventListener("click", function () {
-                openTalk(open, false);
+                openTalk(open, false, part.assistant);
             });
             section.appendChild(open);
         }
@@ -487,7 +488,7 @@
                 if (sent.claude) {
                     talk.send({action: "ws_claude_kick"});
                 }
-                openTalk(input, true);
+                openTalk(input, true, part.assistant);
             }).fail(function () {
                 failed("");
             }).always(function () {

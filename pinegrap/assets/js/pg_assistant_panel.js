@@ -20,9 +20,9 @@
  * The writing box's picker opens another assistant's talk: it is read
  * again, and the choice is kept for the session with the open state.
  *
- * window.pgAssistantPanel.open(from, fresh) opens it from elsewhere on the
+ * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
- * fresh is set: a line was just written into it.
+ * fresh is set: a line was just written into it, and on key's talk.
  *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
@@ -53,6 +53,8 @@
         var focusWanted = false;
         // The assistant chosen in the picker; the server keeps it too.
         var chosen = "";
+        // The assistant whose talk is drawn.
+        var drawn = "";
 
         function isOpen() {
             return !column.hidden;
@@ -114,6 +116,7 @@
                 }
 
                 state = "drawn";
+                drawn = data.assistant || "";
 
                 // "Open in Workspace" lands on this assistant's talk there.
                 var away = column.querySelector("[data-pg-assistant-workspace]");
@@ -244,7 +247,13 @@
         // Opened by another part of the screen. Fresh: the talk drawn
         // before the line was written is read again.
         window.pgAssistantPanel = {
-            open: function (from, fresh) {
+            // key: the assistant whose talk to show (the dashboard card's
+            // field wrote into it); another than the drawn one is read.
+            open: function (from, fresh, key) {
+                if (key && (key !== drawn)) {
+                    chosen = key;
+                    fresh = true;
+                }
                 if (fresh && (state === "drawn")) {
                     if (talk) {
                         talk.pause();

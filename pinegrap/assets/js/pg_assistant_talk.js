@@ -167,6 +167,10 @@
         return img;
     }
 
+    // The words and file a writing box held when its picker chose the other
+    // assistant, by the holder's id, until that talk's box takes them.
+    var drafts = {};
+
     // The lines in order, each id once.
     function merge(lines, more) {
         var seen = {};
@@ -223,6 +227,8 @@
         var failed = false;
         var failedText = "";
         var failedSay = "";
+        // The answer a failed "Go on" took up, for Try again.
+        var failedContinues = 0;
         // The file "+" picked for the next line (a File of this device, or
         // {library: id, name} of the file manager), and the folds opened
         // (the first line's id), kept across redraws.
@@ -536,7 +542,8 @@
         }
 
         function copyLine(item) {
-            var text = plainText(item);
+            // A line of a file alone copies the file's name.
+            var text = plainText(item) || ((item.file && item.file.name) ? item.file.name : "");
             var done = function () {
                 say.textContent = "";
                 say.textContent = words.copied;
@@ -1221,9 +1228,11 @@
                 again.type = "button";
                 again.addEventListener("click", function () {
                     var text = failedText;
+                    var takenUp = failedContinues;
                     failed = false;
                     failedText = "";
-                    ask(text);
+                    failedContinues = 0;
+                    ask(text, takenUp);
                 });
                 trouble.appendChild(again);
                 log.appendChild(trouble);
@@ -1300,8 +1309,13 @@
         } else {
             row.appendChild(plus);
         }
-        // The assistant's picture and name; with two, the picker.
-        var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, opts.onPick || function () {}) : el("span", "pg-assistant-who", assistant.name);
+        // The assistant's picture and name; with two, the picker. The other
+        // talk is drawn afresh: the box's words and file go with it.
+        function picked(key) {
+            drafts[opts.id || ""] = {text: field.value, staged: staged};
+            (opts.onPick || function () {})(key);
+        }
+        var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
         var ring = el("span", "pg-assistant-ring-slot");
         var go = el("button", "pg-assistant-send no-popover");
         go.type = "submit";
@@ -1377,7 +1391,7 @@
                     return;
                 }
 
-                field.value = "";
+                clearSent(text);
                 context.set(got.context);
 
                 if (got.command === "clear") {
@@ -1611,6 +1625,14 @@
             });
         }
 
+        // Empties the field after a send, unless the person has written
+        // on meanwhile: it stays open while the request is out.
+        function clearSent(text) {
+            if (field.value.trim() === text) {
+                field.value = "";
+            }
+        }
+
         // continues: the answered request "Go on" takes up.
         function ask(text, continues) {
             var file = continues ? null : staged;
@@ -1674,6 +1696,7 @@
                     running = false;
                     failed = true;
                     failedText = text;
+                    failedContinues = continues || 0;
                     failedSay = (answer && answer.message) || "";
                     draw(false);
                     return;
@@ -1681,7 +1704,7 @@
 
                 // "Go on" leaves what the field holds.
                 if (!continues) {
-                    field.value = "";
+                    clearSent(text);
                 }
                 if (file && (staged === file)) {
                     staged = null;
@@ -1699,6 +1722,7 @@
                 running = false;
                 failed = true;
                 failedText = text;
+                failedContinues = continues || 0;
                 failedSay = "";
                 draw(false);
             }).always(function () {
@@ -1726,6 +1750,7 @@
             if (text || staged) {
                 failed = false;
                 failedText = "";
+                failedContinues = 0;
                 ask(text);
             }
         });
@@ -1753,6 +1778,20 @@
                 }
             }
         });
+
+        // What the box held before the picker chose this assistant.
+        var draft = drafts[opts.id || ""];
+        if (draft) {
+            delete drafts[opts.id || ""];
+            if (!field.value && draft.text) {
+                field.value = draft.text;
+                field.dispatchEvent(new Event("input"));
+            }
+            if (!staged && draft.staged) {
+                staged = draft.staged;
+                drawFile("");
+            }
+        }
 
         drawAbout();
         draw(false);
