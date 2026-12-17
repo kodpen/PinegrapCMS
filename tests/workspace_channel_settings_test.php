@@ -159,6 +159,23 @@ function test_workspace_channel_settings_frame()
 	pg_assert_true(strpos($body, 'formRow(t(\'color\')') === false, 'no colour list stands open');
 	pg_assert_true(strpos($body, 'formRow(t(\'icon\')') === false, 'no icon list stands open');
 	pg_assert_contains('channelLook(', $body, 'icon and colour beside the name');
+	pg_assert_contains('tab.title = t(tabNames[key])', $body, 'an icon-only tab tells its name on hover');
+}
+
+// The four tab names do not fit the 480 px drawer: at every width only the
+// chosen tab shows its name, the others their icon (issue #15812).
+function test_workspace_channel_settings_tabs_fit_the_drawer()
+{
+	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$start = strpos($css, '.ws-settings-tabs {');
+	$end = strpos($css, '.ws-look-row {');
+
+	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the drawer\'s tab rules are found');
+	$rules = substr($css, $start, $end - $start);
+	pg_assert_contains('.ws-settings-tabs .pg-seg-item:not(.is-active) .pg-seg-label {', $rules, 'other tabs show their icon');
+	pg_assert_contains('clip-path: inset(50%)', $rules, 'the name stays for screen readers');
+	pg_assert_contains('text-overflow: ellipsis', $rules, 'a long chosen name is cut, never overlapped');
+	pg_assert_true(strpos($rules, '@media') === false, 'the rule holds at every width, not only on a phone');
 }
 
 // Icon and colour: each a button that opens its list in a floating box.
