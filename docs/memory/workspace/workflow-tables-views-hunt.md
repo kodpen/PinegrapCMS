@@ -1,6 +1,6 @@
 ---
 name: workflow-tables-views-hunt
-description: Bug hunt of the Data table views (tables-more TBM1–TBM6, #15892): what was fixed, what read clean, what was left
+description: Bug hunt of the Data table views, pickers, downloads, My tables and the customer card's rows (#15613 to #15723; hunt #15892): what was fixed, what read clean, what was left
 ---
 
 ## What was fixed?
@@ -15,4 +15,4 @@ description: Bug hunt of the Data table views (tables-more TBM1–TBM6, #15892):
 - Pickers: the search answers writers only and kinds the column and reader allow. The customer card's table rows pass `ws_wtable_access()`.
 
 ## What was left?
-- The Board view takes no filter (the bar hides Filter there); the plan's "every view" was not asked of it.
+- The Board view takes no filter (the head hides "Filter" there), while Table, Calendar and Gallery take the query bar's filter and sort; left out (`workflow-tables-later.md`).

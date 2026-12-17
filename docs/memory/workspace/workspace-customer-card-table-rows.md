@@ -1,6 +1,6 @@
 ---
 name: workspace-customer-card-table-rows
-description: The customer card's Table rows section (tables-more TBM6): the latest workflow table rows that link the customer or a tie, each with its stage, table and day; card only
+description: The customer card's Table rows section (#15615): the latest workflow table rows that link the customer or a tie, each with its stage, table and day; card only
 ---
 
 ## What does the section show?

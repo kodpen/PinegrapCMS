@@ -14,5 +14,5 @@ description: Decisions list, schema part 71 (2026-12-15): a table for the values
 
 ## Do a data table's saved views get a table? (owner, 2026-12-15, agent channel poll message 2460)
 - No. He chose "Tablo açılmasın"; not chosen: a table for them.
-- Saved views are not built. The Calendar and Gallery views still come as views of the screen; the filter, the sort and the column a view reads are chosen at each opening and carried in the address (`plans/tables-more.md`).
+- Saved views are not built. The Calendar and Gallery views still come as views of the screen; the filter, the sort and the column a view reads are chosen at each opening and carried in the address (`workspace/workflow-tables-overview.md`).
 - A place for saved views elsewhere (a column, a setting, a JSON key) is the same question and is asked again, never taken as an implementation choice.

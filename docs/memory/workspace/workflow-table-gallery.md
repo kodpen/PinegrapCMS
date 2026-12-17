@@ -1,6 +1,6 @@
 ---
 name: workflow-table-gallery
-description: Gallery view of a Data table (TBM4): rows as the Board's cards in a wrapping grid, a cover from the file a record link column holds, three value lines; a card opens the row drawer
+description: Gallery view of a Data table (#15700): rows as the Board's cards in a wrapping grid, a cover from the file a record link column holds, three value lines; a card opens the row drawer
 ---
 
 ## Where is the gallery, and what draws it?

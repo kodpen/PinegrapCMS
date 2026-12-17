@@ -19,5 +19,5 @@ description: The import route workspace.tables.import (TX2, #8427): a site file 
 ## What does the real call answer?
 - `WorkspaceTableImport`: `table` (with columns), `added`, `refused_count`, `refused` (`WorkspaceTableImportRefusal`), `more`; 201 for a new table, 200 for rows added. Written inside `ws_api_as_owner()`; no `workspace.wtable.row.*` event, as on the panel.
 
-## What is left?
-- An export route in the API, a CSV download, a download of the filtered rows (`workflow-tables-later.md`).
+## Where is the way out?
+- The export route `GET /workspace/tables/{id}/export`, the CSV download and the download of only what the filter shows (#15661): `workflow-tables-export.md`.

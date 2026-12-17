@@ -1,10 +1,10 @@
 ---
 name: workflow-tables-table-phone
-description: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the Table/Board and Filter line, the grid with no frame, the narrow "#" column, the totals lines
+description: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the views and Filter line, the grid with no frame, the narrow "#" column, the totals lines
 ---
 
 ## What does a table's head show under 576 px?
-- The tile, the name, the row count, "New row" as the round filled plus (40 px, its name in the label and tooltip), "⋯". Table / Board and "Filter" stand as pills on a line of their own under the head, one row that scrolls sideways; the filter box opens under the whole line.
+- The tile, the name, the row count, "New row" as the round filled plus (40 px, its name in the label and tooltip), "⋯". The view switch and "Filter" stand as pills on a line of their own under the head, one row that scrolls sideways; the filter box opens under the whole line.
 - `pg_wtable_head.js` (`placeSlot()`, query `(max-width: 575.98px)`) moves the slot between the head's holder (`.ws-wt-head-holder`) and `.ws-wt-head-line`, also when the width changes; the head's menu then holds no slot (its empty holder is hidden).
 - 576-639 px keeps the shared head's phone shape (slot in "⋯"); from 640 px one line. The host `.ws-wt-head` carries `.pg-round`: pills and round icon buttons at every width.
 - The page's name line "Data" (`pg_header_phone_name()`) is hidden under 576 px on a table's page (body class `ws-wt-table-page`): the trail "Data › name" and the head say it. The list keeps it.
