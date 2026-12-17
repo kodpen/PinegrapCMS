@@ -425,3 +425,13 @@ function test_ebay_deletion_address_is_a_credential_endpoint_of_the_waf()
 	pg_assert_contains("'sms_webhook.php', 'ebay_account_deletion.php');", $waf);
 	pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/ebay_account_deletion.php'), 'the address is a file at the root');
 }
+
+function test_ebay_key_is_unknown_only_when_every_environment_was_asked()
+{
+	pg_assert_true(pg_ebay_key_unknown(array('production' => 'unknown', 'sandbox' => 'unknown')), 'both said no such key');
+	pg_assert_true(pg_ebay_key_unknown(array('production' => 'unknown', 'sandbox' => 'absent')), 'the only application said no such key');
+	pg_assert_same(false, pg_ebay_key_unknown(array('production' => 'failed', 'sandbox' => 'unknown')), 'production could not be asked: a fault, never a forged notice');
+	pg_assert_same(false, pg_ebay_key_unknown(array('production' => 'unknown', 'sandbox' => 'failed')), 'the sandbox could not be asked');
+	pg_assert_same(false, pg_ebay_key_unknown(array('production' => 'absent', 'sandbox' => 'absent')), 'nobody was asked');
+	pg_assert_same(false, pg_ebay_key_unknown(array()), 'nothing asked');
+}

@@ -440,10 +440,21 @@ function pg_ebay_public_key($kid)
         return array('ok' => true, 'pem' => (string) $cache[$kid]['pem'], 'digest' => (string) $cache[$kid]['digest'], 'unknown' => false);
     }
 
+    // Each environment's outcome: 'absent' (no application to ask with),
+    // 'unknown' (eBay answered 404) or 'failed' (no token, no answer or
+    // another error).
+    $outcomes = array();
+
     foreach (pg_ebay_environments() as $environment) {
+        if (!pg_connect_app_ready(pg_connect_app(pg_ebay_provider_key($environment)))) {
+            $outcomes[$environment] = 'absent';
+            continue;
+        }
+
         $token = pg_ebay_app_token($environment);
 
         if ($token === '') {
+            $outcomes[$environment] = 'failed';
             continue;
         }
 
@@ -471,10 +482,29 @@ function pg_ebay_public_key($kid)
             return array('ok' => true, 'pem' => $pem, 'digest' => $digest, 'unknown' => false);
         }
 
-        $answer['unknown'] = $answer['unknown'] || ((int) $result['status'] === 404);
+        $outcomes[$environment] = ((int) $result['status'] === 404) ? 'unknown' : 'failed';
     }
 
+    $answer['unknown'] = pg_ebay_key_unknown($outcomes);
+
     return $answer;
+}
+
+/**
+ * Whether eBay does not know a notice's key: an environment answered 404
+ * and none could not be asked. A 404 from one environment while the other
+ * gave no token or no answer is a fault eBay retries after (500), not a
+ * forged notice (412), which would count an offence against eBay's own
+ * servers. Pure.
+ *
+ * @param array $outcomes environment => 'absent', 'unknown' or 'failed'
+ * @return bool
+ */
+function pg_ebay_key_unknown($outcomes)
+{
+    $outcomes = array_values((array) $outcomes);
+
+    return in_array('unknown', $outcomes, true) && !in_array('failed', $outcomes, true);
 }
 
 /**

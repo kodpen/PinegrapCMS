@@ -821,7 +821,7 @@ function mp_ebay_listing_status($account, $codes, $call = null) {
 
 		if ($call === null) {
 
-			return mp_error(lang('Connect an eBay account on Connections first.'));
+			return mp_error(mp_ebay_not_connected($account));
 
 		}
 
