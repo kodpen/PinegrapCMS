@@ -857,6 +857,24 @@ function ws_agent_request_stalled($row, $now)
 }
 
 /**
+ * Whether the message that asked a request was deleted: nothing is left to
+ * claim or answer, and an answer or a reason would stand under a deleted
+ * message. A wake, a task run and a flow job have their own checks. Pure.
+ *
+ * @param array      $row     ws_ai_requests: message_id, task_id, assist_job_id
+ * @param array|null $message the asking message as read now
+ * @return bool
+ */
+function ws_agent_request_message_deleted($row, $message)
+{
+    if (((int) ($row['message_id'] ?? 0) <= 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return false;
+    }
+
+    return is_array($message) && ((int) ($message['deleted_at'] ?? 0) > 0);
+}
+
+/**
  * Cancels the app agents' requests no one claimed within a day, as the
  * other assistants' are: under a message the line says so; a wake has no
  * message and closes silently. Then closes as failed the claimed ones whose
