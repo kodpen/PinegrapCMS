@@ -9,6 +9,8 @@ description: The share card's switch and colours in Site Settings, SEO, Social S
 - A product group, a filtered list, a page number or a query keep the default: their title changes with the address, and one page entry per language would flip between them.
 - The title is `$page_title` as og:title prints it, keyed by `FRONTEND_LANGUAGE`. With a card the page also prints `og:image:width` 1200, `:height` 630 and `og:image:type` `image/png`.
 
+- Never in a staff preview of a record that is not live (`$pg_sw_form_item_staff`): `share-card-hunt.md`.
+
 ## What does the settings part show?
 - The switch's reason line (`pg_share_card_reason_text()`): only this server's own cause from `pg_share_card_server_cause()` as a warning (`engine`: no ImageMagick; `text`: its check for drawing text failed; `paused`: paused after a drawing that did not finish, retried by itself), else the note that titles with letters the font lacks keep the default. Both sentences sit in one text block, so at 390 the switch comes below them.
 - The sample has a caption above it: the home page's card, which changes with the colours on save.
