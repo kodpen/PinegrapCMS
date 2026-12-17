@@ -60,12 +60,15 @@ function ws_file_group_ready()
  * channel of its own, so the same discussion too), written by the same
  * sender, carry a file, not be deleted, be under WS_FILE_GROUP_SECONDS old,
  * be no member of another group, and its group must hold fewer than
- * WS_FILE_GROUP_MAX files.
+ * WS_FILE_GROUP_MAX files. A head at or below the channel's floor (a clear
+ * came after it) is in an earlier version of the conversation: a file never
+ * joins it there.
  *
  * @param array|null $head   the head's ws_messages row: id, channel_id,
  *                           sender_kind, sender_id, file_id, deleted_at,
  *                           created_at, file_group
- * @param array      $sender channel_id, sender_kind (user | app), sender_id
+ * @param array      $sender channel_id, sender_kind (user | app), sender_id;
+ *                           floor: the channel's floor id (ws_channel_floor()), 0 none
  * @param int        $files  the files the group holds now, the head's own included
  * @param int        $now    a Unix time
  * @return bool
@@ -90,6 +93,7 @@ function ws_file_group_check($head, $sender, $files, $now)
         && ($created > 0)
         && (((int) $now - $created) < WS_FILE_GROUP_SECONDS)
         && (($group === 0) || ($group === $head_id))
+        && ($head_id > (int) ($sender['floor'] ?? 0))
         && ((int) $files < WS_FILE_GROUP_MAX);
 }
 
@@ -128,6 +132,11 @@ function ws_file_group_head($sender, $head_id, $name)
         return 0;
     }
 
+    // A clear after the head put it in an earlier version.
+    if (function_exists('ws_channel_floor')) {
+        $sender['floor'] = ws_channel_floor((int) ($sender['channel_id'] ?? 0));
+    }
+
     // An unmarked head is a group of its own file alone.
     $files = max(1, (int) db_value("SELECT COUNT(*) FROM ws_messages
         WHERE file_group = '" . $head_id . "' AND deleted_at = 0"));
@@ -157,6 +166,13 @@ function ws_file_group_mark($message_id, $head_id)
     }
 
     db_q("UPDATE ws_messages SET file_group = ? WHERE id = ? AND file_group = 0", array($head_id, $head_id));
+
+    // A reader who deleted the head for themselves does not get its later
+    // files alone in the conversation: they are hidden with it.
+    if (function_exists('ws_message_hides_ready') && ws_message_hides_ready()) {
+        db_q("INSERT IGNORE INTO ws_message_hides (message_id, user_id, hidden_at)
+            SELECT ?, user_id, hidden_at FROM ws_message_hides WHERE message_id = ?", array($message_id, $head_id));
+    }
 
     return true;
 }
@@ -448,7 +464,7 @@ function ws_file_group_message_deleted($message)
     if ($group === (int) $message['id']) {
         foreach (ws_file_group_ids($group) as $member_id) {
             db_q("UPDATE ws_messages SET body = '', file_id = 0, file_name = '', deleted_at = ? WHERE id = ? AND deleted_at = 0", array($now, $member_id));
-            ws_message_touch($member_id);
+            ws_file_group_traces_clear($member_id);
         }
 
         return;
@@ -459,7 +475,53 @@ function ws_file_group_message_deleted($message)
     if ($head && ((int) $head['deleted_at'] === 0) && ((int) $head['file_id'] === 0) && (trim((string) $head['body']) === '')
         && (count(ws_file_group_ids($group)) <= 1)) {
         db_q("UPDATE ws_messages SET deleted_at = ? WHERE id = ? AND deleted_at = 0", array($now, $group));
-        ws_message_touch($group);
+        ws_file_group_traces_clear($group);
+    }
+}
+
+/**
+ * What a message of a group deleted with its head (or a head emptied by
+ * its last file) leaves behind, cleared as ws_message_delete() clears a
+ * message's: its links, a table's card, link previews, its search entry,
+ * its inbox lines (through ws_inbox_delete(), so an application's inbox
+ * sync hears they went), its readers' highlights and a decision's copy.
+ *
+ * @param int $message_id
+ */
+function ws_file_group_traces_clear($message_id)
+{
+    $message_id = (int) $message_id;
+
+    if ($message_id <= 0) {
+        return;
+    }
+
+    db("DELETE FROM ws_refs WHERE source_type = 'message' AND source_id = '" . $message_id . "'");
+
+    if (function_exists('ws_wtable_card_message_deleted')) {
+        ws_wtable_card_message_deleted($message_id);
+    }
+
+    if (function_exists('ws_link_preview_message_deleted')) {
+        ws_link_preview_message_deleted($message_id);
+    }
+
+    if (function_exists('ws_blocks_index')) {
+        ws_blocks_index('message', $message_id, '');
+    }
+
+    if (function_exists('ws_inbox_delete') && function_exists('ws_message_deleted_inbox_where')) {
+        ws_inbox_delete(ws_message_deleted_inbox_where($message_id));
+    }
+
+    if (function_exists('ws_highlights_message_deleted')) {
+        ws_highlights_message_deleted($message_id);
+    }
+
+    ws_message_touch($message_id);
+
+    if (function_exists('ws_thread_copy_sync')) {
+        ws_thread_copy_sync($message_id);
     }
 }
 

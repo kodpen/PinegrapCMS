@@ -7,9 +7,11 @@ module: ws_file_groups
 ## What does deleting a group's message do?
 - Deleting the head (panel `ws_delete`, `DELETE /workspace/messages/{id}`) deletes its members too (`ws_file_group_message_deleted()`).
 - A head left with no file, no words and no member after a member's delete is deleted too.
+- Each file deleted with its head, and a head emptied that way, clears what `ws_message_delete()` clears (`ws_file_group_traces_clear()`): `ws_refs`, a table's card, link previews, the search entry, its inbox lines through `ws_inbox_delete()`, highlights, a decision's copy. Before the file-groups hunt they were emptied by a bare update and their inbox lines stayed, so an app's inbox sync never heard they went.
 
 ## What does Delete for me do on a head?
 - It hides the head and every file of its group for that reader (`ws_file_group_hide_ids()` in `ws_message_hide()`, panel and API). Before #12370 the files, drawn in the head, stood alone in the conversation once it was hidden.
+- A file joining a head already hidden is hidden for the same readers: `ws_file_group_mark()` copies the head's `ws_message_hides` rows. Before, a file sent after the head was hidden stood alone for that reader.
 
 ## How is one file taken out?
 - `ws_delete` with `file: 1` (`ws_file_group_take_out()`, by `ws_file_group_take_out_plan()`): a member or a message alone is deleted as a message; the head gives up its file (`file_id` 0) and keeps its words, reactions and replies; a head with no words and no other file is deleted.
