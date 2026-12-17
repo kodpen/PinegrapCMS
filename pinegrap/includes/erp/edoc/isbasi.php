@@ -1557,7 +1557,7 @@ function erp_edoc_isbasi_poll($invoice, $job_id)
             $out['status'] = 'rejected';
         } elseif ($e_status === 10) {
             $out['status'] = 'accepted';
-        } elseif (preg_match('/hata|error|başarısız|fail/iu', $description)) {
+        } elseif (erp_edoc_isbasi_words_error($description)) {
             $out['status'] = 'error';
         } elseif (($e_status === 0) && empty($egov['isSended'])) {
             // Saved at İşbaşı, not yet handed to GİB. Reading this as "sent"
@@ -1606,8 +1606,10 @@ function erp_edoc_isbasi_poll($invoice, $job_id)
             erp_edoc_isbasi_ok($detail) ? '' : erp_edoc_isbasi_error_text($detail));
     }
 
+    // Neither the record nor the list could be read: the record's own
+    // answer says why (the list's would only repeat a login or network fault).
     if (!erp_edoc_isbasi_ok($detail)) {
-        $out['error'] = erp_edoc_isbasi_error_text($list);
+        $out['error'] = erp_edoc_isbasi_error_text($detail);
         return $out;
     }
 
@@ -1668,12 +1670,10 @@ function erp_edoc_isbasi_poll_list_read($out, $rows, $job_id, $want_no, $detail_
         // handed over a minute ago carries one and still reads "HENÜZ
         // İŞLENMEDİ", so promoting it to "accepted" would tell the
         // operator GİB had taken a document GİB has not seen.
-        if (preg_match('/red|reject|iptal|cancel/iu', $status_text . ' ' . $reject)) {
-            $out['status'] = 'rejected';
-        } elseif (preg_match('/hata|error|başarısız|fail/iu', $status_text)) {
-            $out['status'] = 'error';
-        } elseif (preg_match('/başar|tamamlan|kabul|onayl/iu', $status_text)) {
-            $out['status'] = 'accepted';
+        $said = erp_edoc_isbasi_words_status($status_text, $reject);
+
+        if ($said !== '') {
+            $out['status'] = $said;
         }
 
         break;
@@ -1690,6 +1690,61 @@ function erp_edoc_isbasi_poll_list_read($out, $rows, $job_id, $want_no, $detail_
     $out['error'] = '';
 
     return $out;
+}
+
+/**
+ * İşbaşı's words in plain lower-case letters, for reading them. İşbaşı
+ * writes a state in capitals ("HENÜZ İŞLENMEDİ", "BAŞARISIZ"), and a
+ * case-insensitive pattern folds neither the dotted İ to i nor I to the
+ * dotless ı, so "BAŞARISIZ" never met "başarısız". Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function erp_edoc_isbasi_fold($text)
+{
+    return strtolower(strtr((string) $text, array(
+        'İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Ş' => 's', 'ş' => 's', 'Ğ' => 'g', 'ğ' => 'g',
+        'Ü' => 'u', 'ü' => 'u', 'Ö' => 'o', 'ö' => 'o', 'Ç' => 'c', 'ç' => 'c',
+    )));
+}
+
+/**
+ * Whether İşbaşı's words for a document name a failure. Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function erp_edoc_isbasi_words_error($text)
+{
+    return (bool) preg_match('/hata|error|basarisiz|fail/', erp_edoc_isbasi_fold($text));
+}
+
+/**
+ * The state İşbaşı's words name on the outgoing e-document list, or '' when
+ * they name none the ERP keeps (a document still waiting). A rejection or a
+ * cancel comes first, then a failure, then a success: "başarısız" carries
+ * "başar". Pure.
+ *
+ * @param string $status_text  The row's status
+ * @param string $reject       The row's reject note
+ * @return string  'rejected' | 'error' | 'accepted' | ''
+ */
+function erp_edoc_isbasi_words_status($status_text, $reject = '')
+{
+    if (preg_match('/red|reject|iptal|cancel/', erp_edoc_isbasi_fold($status_text . ' ' . $reject))) {
+        return 'rejected';
+    }
+
+    if (erp_edoc_isbasi_words_error($status_text)) {
+        return 'error';
+    }
+
+    if (preg_match('/basar|tamamlan|kabul|onayl/', erp_edoc_isbasi_fold($status_text))) {
+        return 'accepted';
+    }
+
+    return '';
 }
 
 /**
