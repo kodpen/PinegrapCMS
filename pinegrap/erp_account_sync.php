@@ -146,8 +146,13 @@ if ($_POST) {
             }
         }
 
-        if (!empty($account_ids) && erp_edoc_accounts_erp_set_aside($provider, $account_ids, $aside)) {
-            $done += count($account_ids);
+        // The accounts' marks are one save: when it fails, none of them moved.
+        if (!empty($account_ids)) {
+            if (erp_edoc_accounts_erp_set_aside($provider, $account_ids, $aside)) {
+                $done += count($account_ids);
+            } else {
+                $failed[] = lang('The choice could not be saved.');
+            }
         }
 
         $liveform->add_notice($aside

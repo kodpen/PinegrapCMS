@@ -67,3 +67,9 @@ function test_erp_account_sync_push_runs_once_per_account()
 	$sent = erp_account_sync_hunt_test_section('includes/erp/edoc/account_sync.php', 'erp_edoc_account_push_now');
 	pg_assert_contains('$linked = erp_query("UPDATE erp_edoc_accounts SET', $sent, 'the link of the new card is checked');
 }
+
+function test_erp_account_sync_bulk_aside_failure_is_said()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_account_sync.php');
+	pg_assert_contains("\$failed[] = lang('The choice could not be saved.');", $source, 'accounts whose mark was not saved are named as failed');
+}
