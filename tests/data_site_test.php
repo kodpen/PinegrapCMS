@@ -281,3 +281,35 @@ function test_data_site_people_go_with_the_account_and_the_table()
 	pg_assert_contains('pg_data_site_forget_table($id);', data_site_test_source('includes/workspace/wtables.php'), 'a table deleted for good');
 	pg_assert_contains("'ws_wtable_site_people' => array(", data_site_test_source('includes/fn/privacy_inventory.php'), 'the inventory');
 }
+
+// A level or an id the server would store as another number is refused:
+// "0.5" on view passed as nobody but a TINYINT column keeps it as 1.
+function test_data_site_checks_take_whole_numbers_only()
+{
+	pg_assert_same(array('view'), pg_data_site_levels_check(array('view' => '0.5', 'add' => 0, 'update' => 0, 'delete' => 0)), 'a fraction');
+	pg_assert_same(array('update'), pg_data_site_levels_check(array('view' => 0, 'add' => 0, 'update' => '2.5', 'delete' => 0)), 'a fraction rounded up to everyone');
+	pg_assert_same(array('add'), pg_data_site_levels_check(array('view' => 0, 'add' => '1e0', 'update' => 0, 'delete' => 0)), 'an exponent');
+	pg_assert_same(array('delete'), pg_data_site_levels_check(array('view' => 0, 'add' => 0, 'update' => 0, 'delete' => true)), 'a boolean');
+	pg_assert_same(array(), pg_data_site_levels_check(array('view' => '3', 'add' => 1, 'update' => '2', 'delete' => 0)), 'digits and ints');
+	pg_assert_same(array('view'), pg_data_site_people_check(array('view' => array('7.5'))), 'a fractional id');
+	pg_assert_same(array('add'), pg_data_site_people_check(array('add' => array('1e3'))), 'an exponent id');
+	pg_assert_same(array(), pg_data_site_people_check(array('add' => array('12', 13))), 'digits and ints');
+}
+
+// The visitor's id and the named ids are compared as whole numbers: a
+// stored or passed "8abc" or 8.9 is no account.
+function test_data_site_may_compares_whole_ids_only()
+{
+	$named = data_site_test_table(array('site_view' => 1));
+
+	pg_assert_same(false, pg_data_site_may($named, 'view', 8, array('8abc')), 'a named id with trailing text');
+	pg_assert_same(false, pg_data_site_may($named, 'view', '8.9', array(8)), 'a fractional visitor id');
+	pg_assert_same(false, pg_data_site_may(data_site_test_table(array('site_view' => 2)), 'view', 0.5, array()), 'a fraction is not signed in');
+	pg_assert_same(true, pg_data_site_may($named, 'view', '8', array('8')), 'digits match');
+}
+
+// An account the user import removes on undo goes from the named people too.
+function test_data_site_people_go_with_an_import_undone()
+{
+	pg_assert_contains('pg_data_site_forget_user($user_id);', data_site_test_source('includes/import/write_user.php'), 'the import removes a never-used account');
+}

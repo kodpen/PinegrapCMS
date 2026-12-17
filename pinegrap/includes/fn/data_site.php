@@ -49,6 +49,24 @@ function pg_data_site_actions()
 }
 
 /**
+ * A level or an account id as a whole number: an int, or a string of digits
+ * as the database gives it; -1 for anything else. "0.5", "1e0" or "8abc"
+ * would be read as another number than the one a TINYINT or INT UNSIGNED
+ * column stores, so they are no number here. Pure.
+ *
+ * @param mixed $value
+ * @return int
+ */
+function pg_data_site_whole($value)
+{
+    if (is_int($value)) {
+        return $value;
+    }
+
+    return (is_string($value) && ($value !== '') && ctype_digit($value)) ? (int) $value : -1;
+}
+
+/**
  * Whether the columns and the people's table are there: the files of a
  * release land before its upgrade runs.
  *
@@ -82,7 +100,7 @@ function pg_data_site_level($table, $action)
         return PG_DATA_SITE_NOBODY;
     }
 
-    $level = isset($table['site_' . $action]) && is_numeric($table['site_' . $action]) ? (int) $table['site_' . $action] : PG_DATA_SITE_NOBODY;
+    $level = isset($table['site_' . $action]) ? pg_data_site_whole($table['site_' . $action]) : PG_DATA_SITE_NOBODY;
 
     if (($level < PG_DATA_SITE_NOBODY) || ($level > PG_DATA_SITE_EVERYONE)) {
         return PG_DATA_SITE_NOBODY;
@@ -107,11 +125,11 @@ function pg_data_site_level($table, $action)
  */
 function pg_data_site_may($table, $action, $user_id, $people)
 {
-    $user_id = is_numeric($user_id) ? (int) $user_id : 0;
+    $user_id = pg_data_site_whole($user_id);
 
     switch (pg_data_site_level($table, $action)) {
         case PG_DATA_SITE_NAMED:
-            return ($user_id > 0) && in_array($user_id, array_map('intval', (array) $people), true);
+            return ($user_id > 0) && in_array($user_id, array_map('pg_data_site_whole', (array) $people), true);
 
         case PG_DATA_SITE_MEMBERS:
             return $user_id > 0;
@@ -168,8 +186,8 @@ function pg_data_site_row_reached($scope, $row, $user_id)
         return false;
     }
 
-    $user_id = (int) $user_id;
-    $owner = (is_array($row) && isset($row['created_by'])) ? (int) $row['created_by'] : 0;
+    $user_id = pg_data_site_whole($user_id);
+    $owner = (is_array($row) && isset($row['created_by'])) ? pg_data_site_whole($row['created_by']) : 0;
 
     return ($user_id > 0) && ($owner === $user_id);
 }
@@ -186,7 +204,7 @@ function pg_data_site_levels_check($levels)
     $problems = array();
 
     foreach (array_keys(pg_data_site_actions()) as $action) {
-        $level = (is_array($levels) && isset($levels[$action]) && is_numeric($levels[$action])) ? (int) $levels[$action] : -1;
+        $level = (is_array($levels) && isset($levels[$action])) ? pg_data_site_whole($levels[$action]) : -1;
         $top = in_array($action, array('view', 'add'), true) ? PG_DATA_SITE_EVERYONE : PG_DATA_SITE_MEMBERS;
 
         if (($level < PG_DATA_SITE_NOBODY) || ($level > $top)) {
@@ -212,7 +230,7 @@ function pg_data_site_people_check($people)
         $valid = isset(pg_data_site_actions()[$action]) && is_array($ids) && (count($ids) <= PG_DATA_SITE_PEOPLE_MAX);
 
         foreach ($valid ? $ids : array() as $id) {
-            if (!is_numeric($id) || ((int) $id <= 0)) {
+            if (pg_data_site_whole($id) <= 0) {
                 $valid = false;
             }
         }

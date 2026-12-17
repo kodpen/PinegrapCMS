@@ -175,6 +175,11 @@ function pg_import_unwrite_user($user_id)
         pg_mfa_reset($user_id);
     }
 
+    // A Data table may already name the account on its site access.
+    if (function_exists('pg_data_site_forget_user')) {
+        pg_data_site_forget_user($user_id);
+    }
+
     foreach (array(
         'aclfolder'                 => 'aclfolder_user',
         'users_contact_groups_xref' => 'user_id',
