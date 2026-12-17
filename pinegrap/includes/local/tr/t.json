@@ -3359,6 +3359,7 @@
     "The cash count is off by {{node.diff.value}}: {{node.ask.answer_number}} counted, {{node.expected.expected}} expected.": "Kasa sayımında {{node.diff.value}} fark var: {{node.ask.answer_number}} sayıldı, {{node.expected.expected}} bekleniyordu.",
     "The cash flow covers what has happened, so the end date cannot be after today.": "Kasa akışı olmuş olanı gösterir, bu yüzden bitiş tarihi bugünden sonra olamaz.",
     "The catalog has no groups yet, so this product is not placed under one.": "Katalogda henüz grup yok, bu yüzden ürün bir grubun altına yerleştirilmiyor.",
+    "The catalog name {var:1} is already used by another product or product group.": "{var:1} katalog adı başka bir ürün ya da ürün grubu tarafından kullanılıyor.",
     "The catalogue as a collection: a page per title with author, format, shelf and branch, filters by format and audience, and new arrivals on the home page.": "Koleksiyon olarak katalog: yazarı, biçimi, rafı ve şubesiyle her esere bir sayfa, biçime ve okur kitlesine göre filtreler, ana sayfada yeni gelenler.",
     "The catalogue is still in the shop": "Katalog hâlâ mağazada",
     "The categories were saved.": "Kategoriler kaydedildi.",

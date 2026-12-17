@@ -515,7 +515,8 @@ function ws_assist_gate_answer($facts)
 
 /**
  * The tier of a job's change for the gate's line six: 3 for a deletion or
- * an invoice, a kind of ws_change_tier3_types(), a money field, an order's
+ * an invoice, a kind of ws_change_tier3_types(), a money field, a field its
+ * kind lists under tier3 (a page's address and folder), an order's
  * status or cancellation reason; else 2. Unlike ws_change_tier() a field
  * the catalogue does not know (or a create-only one) is not raised: the
  * catalogue refuses it on its own. Pure but for the catalogue.
@@ -538,7 +539,11 @@ function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
     foreach ((array) $fields as $field) {
         $spec = $kind['fields'][(string) $field] ?? ($kind['create'][(string) $field] ?? null);
 
+        // A field its kind marks as reaching past the record (a page's
+        // address: visitors' links; its folder: who may open it), as
+        // ws_change_tier() reads it.
         if ((is_array($spec) && in_array((string) ($spec[0] ?? ''), ws_change_money_kinds(), true))
+            || in_array((string) $field, (array) ($kind['tier3'] ?? array()), true)
             || (((string) $type === 'order') && in_array((string) $field, array('status', 'cancellation_reason'), true))) {
             return WS_TIER_IRREVERSIBLE;
         }

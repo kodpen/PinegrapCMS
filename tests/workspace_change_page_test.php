@@ -99,3 +99,20 @@ function test_workspace_change_page_tiers()
 		pg_assert_same(2, ws_change_tier('page', 'update', array($name), $types), $name);
 	}
 }
+
+// An assistant's job reads the same tiers: a box set to apply page
+// information still asks before a page's address or folder changes.
+function test_workspace_change_page_tiers_for_a_job()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_tiers.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_areas.php');
+
+	$types = pg_test_ws_change_types();
+
+	pg_assert_same(3, ws_assist_change_tier('page', 'update', array('address'), $types), 'address for a job');
+	pg_assert_same(3, ws_assist_change_tier('page', 'update', array('title', 'folder_id'), $types), 'folder for a job');
+
+	foreach (array('nofollow', 'canonical_url', 'noarchive', 'max_snippet', 'style', 'mobile_style', 'title') as $name) {
+		pg_assert_same(2, ws_assist_change_tier('page', 'update', array($name), $types), $name . ' for a job');
+	}
+}
