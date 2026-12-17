@@ -16,6 +16,6 @@ module: legal_documents
 - Template rendering escapes every value and never rescans an inserted value; amounts are `round()`ed minor units; the visitor's address is `waf_client_ip()` on both paths.
 
 ## What is left?
-- A payment service's message completes the order in the site's default language: the kept copy uses the built-in template of that language, not the one the visitor read on `/en/…`. Orders keep no language; fixing it needs one kept (for example in `legal_acceptance`) and a way to render in it, a decision beyond a hunt.
+- Nothing from this hunt. The language a payment service's message kept the copies in (the site's own, not the visitor's `/en/…`) was decided and fixed in #15973: order-legal-documents-language.md.
 
 Related: docs/memory/commerce/order-legal-documents.md, docs/memory/commerce/checkout-legal-checkboxes.md, docs/memory/commerce/market-cart.md
