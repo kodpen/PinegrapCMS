@@ -179,8 +179,9 @@
         this.assistTab = tab;
         keep(tab);
 
-        // Behind Layers the talk goes on reading a running request (it
-        // reads nothing otherwise), so the answer's steps still arrive.
+        // Behind Layers the talk stays on the page, hidden, and goes on
+        // reading a running request (it reads nothing otherwise), so the
+        // answer's steps still arrive.
         if (this.assistTalk && (tab === 'assistant')) {
             this.assistTalk.resume();
         }
@@ -450,9 +451,19 @@
             renderPanel.apply(this, arguments);
             this.panel.classList.remove('pgie-assist-on');
             this.panel.insertBefore(parts.head, this.panel.firstChild);
+
+            // A drawn talk stays on the page, hidden: a talk taken off the
+            // page stops reading, and a running request's answer must still
+            // reach the canvas.
+            if (this.assistTalk) {
+                parts.holder.hidden = true;
+                this.panel.appendChild(parts.holder);
+            }
+
             return;
         }
 
+        parts.holder.hidden = false;
         this.panel.classList.add('pgie-assist-on');
         this.panel.setAttribute('aria-label', t('assistTab'));
 

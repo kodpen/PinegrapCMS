@@ -6514,6 +6514,11 @@ button.pgie-sndfile:hover {
   -webkit-user-select: text;
 }
 
+/* Behind the Layers tab the talk stays on the page, hidden. */
+.pgie-assist[hidden] {
+  display: none;
+}
+
 /* The writing box marks its focus with its own ring. */
 .pgie .pgie-assist textarea:focus-visible {
   outline: none;

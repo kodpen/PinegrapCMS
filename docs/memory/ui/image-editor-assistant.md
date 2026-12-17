@@ -15,7 +15,7 @@ module: image_editor
 - Off: the tab stays and `ws_assistants_off_note()` stands in place of the box; no line is read. Not drawn in the mini bar mode or the language view.
 
 ## What is drawn in it?
-- `pgAssistantTalk.mount(holder, data, opts)` after `assistant_talk_open`, read the first time the tab opens (and again after the picker), paused only while the editor is shut: behind Layers it goes on reading a running request, so the answer's steps arrive. opts: `place: 'canvas'`, `placeId` (the saved file's id, a function), `extra` (a function answering the outline), `here: 'canvas'` (lines asked elsewhere fold).
+- `pgAssistantTalk.mount(holder, data, opts)` after `assistant_talk_open`, read the first time the tab opens (and again after the picker), paused only while the editor is shut: behind Layers it stays on the page hidden (a talk off the page stops reading), so a running request's answer arrives. opts: `place: 'canvas'`, `placeId` (the saved file's id, a function), `extra` (a function answering the outline), `here: 'canvas'` (lines asked elsewhere fold).
 - Above the writing box: a segment "Selection" | "Canvas" and a target line, "3 layers chosen" or the canvas's name ("Untitled canvas" before it has one). Selection is disabled while nothing is chosen; with nothing chosen the scope is Canvas (`M.assistScope()`).
 - The talk's Escape (a reply taken off) stops at the holder; any other Escape is the editor's. Keys typed in the field never reach the editor (`onKey()`'s typing test). `.pgie button` keeps off the holder's buttons, which keep the panel's look.
 
