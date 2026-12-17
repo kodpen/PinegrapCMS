@@ -201,7 +201,8 @@ function pg_panel_upload_files($request, $action)
 
     $folder = isset($request['folder']) ? (string) $request['folder'] : '';
 
-    if (check_edit_access($folder) == false) {
+    // A folder that exists outside the Recycle Bin, then the right to it.
+    if (!pg_upload_folder_open($folder) || (check_edit_access($folder) == false)) {
         log_activity(lang('access denied to upload file into folder'), $_SESSION['sessionusername']);
         $refuse(403, lang('Access denied.'));
     }

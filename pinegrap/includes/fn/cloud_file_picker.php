@@ -923,8 +923,9 @@ function pg_cloud_picker_store($user, $request)
 
     $folder = (string) ($request['folder'] ?? '');
 
-    // The folder right before anything is downloaded.
-    if (check_edit_access($folder) == false) {
+    // A folder that exists outside the Recycle Bin, and the right to it,
+    // before anything is downloaded.
+    if (!pg_upload_folder_open($folder) || (check_edit_access($folder) == false)) {
         log_activity(lang('access denied to upload file into folder'), $_SESSION['sessionusername']);
         pg_cloud_picker_json(403, array('status' => 'error', 'message' => lang('Access denied.')));
     }
