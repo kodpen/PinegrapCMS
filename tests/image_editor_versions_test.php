@@ -229,3 +229,38 @@ function test_image_editor_versions_canvas_conflict_editor()
 		pg_assert_true(isset($labels[$key]) && ($labels[$key] !== ''), $key . ' has its words');
 	}
 }
+
+// A restore of an animation's version writes an animation row again, so the
+// file still opens, reads its words and gets its language copies as the
+// animation; the row says which version it restores, for the drawer's kind.
+// A still picture, canvas or photo restores as a 'restore' row, unchanged.
+function test_image_editor_versions_restore_animation()
+{
+	$doc = '{"v":1,"layers":[],"animation":{"source":7,"base":2,"format":"gif","save":{"edge":800,"fps":15}}}';
+	$row = array('version_no' => 4, 'source' => 'animation', 'doc_json' => $doc);
+	$restore = pg_file_versions_restore_row($row);
+
+	pg_assert_same('animation', $restore['source'], 'still the animation action\'s source');
+	pg_assert_same('gif', $restore['format'], 'the format, so a video is kept without a size');
+	pg_assert_same(array('source' => 7, 'base' => 2, 'format' => 'gif'), pg_image_editor_animation_of($restore['doc_json']), 'the same animation member');
+	$kept = json_decode($restore['doc_json'], true);
+	pg_assert_same(4, $kept['animation']['restored'], 'the version it restores');
+	pg_assert_same(array('edge' => 800, 'fps' => 15), $kept['animation']['save'], 'the save choices stay');
+	pg_assert_same('restored', pg_file_versions_kind(array('version_no' => 6, 'source' => 'animation', 'redacted' => 0, 'doc_json' => $restore['doc_json'])), 'the drawer reads it restored');
+	pg_assert_same('saved', pg_file_versions_kind(array('version_no' => 4, 'source' => 'animation', 'redacted' => 0, 'doc_json' => $doc)), 'a Save to Files row reads saved');
+
+	$video = pg_file_versions_restore_row(array('version_no' => 2, 'source' => 'animation', 'doc_json' => '{"animation":{"source":0,"base":0,"format":"mp4"},"source":{}}'));
+	pg_assert_same('mp4', $video['format'], 'a video');
+	pg_assert_true(strpos($video['doc_json'], '"source":{}') !== false, 'an empty object stays one');
+
+	// The member alone proves nothing: a still save's document is the browser's.
+	$still = '{"v":1,"source":{"base":1},"animation":{"source":7,"base":2,"format":"gif"}}';
+	pg_assert_same(array('source' => 'restore', 'doc_json' => $still, 'format' => ''), pg_file_versions_restore_row(array('version_no' => 3, 'source' => 'save', 'doc_json' => $still)), 'a still save');
+	pg_assert_same(array('source' => 'restore', 'doc_json' => '', 'format' => ''), pg_file_versions_restore_row(array('version_no' => 1, 'source' => 'new', 'doc_json' => '')), 'a base row');
+	pg_assert_same(array('source' => 'restore', 'doc_json' => '{"v":1}', 'format' => ''), pg_file_versions_restore_row(array('version_no' => 2, 'source' => 'animation', 'doc_json' => '{"v":1}')), 'an animation row without its member');
+
+	pg_assert_same('original', pg_file_versions_kind(array('version_no' => 1, 'source' => 'animation', 'redacted' => 0, 'doc_json' => $doc)), 'version 1');
+	pg_assert_same('restored', pg_file_versions_kind(array('version_no' => 3, 'source' => 'restore', 'redacted' => 1, 'doc_json' => '')), 'a still restore');
+	pg_assert_same('redacted', pg_file_versions_kind(array('version_no' => 3, 'source' => 'redact', 'redacted' => 1, 'doc_json' => '')), 'a redaction');
+	pg_assert_same('saved', pg_file_versions_kind(array('version_no' => 3, 'source' => 'save', 'redacted' => 0, 'doc_json' => '{"animation":{"restored":2}}')), 'a still save naming restored');
+}

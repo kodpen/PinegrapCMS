@@ -1,6 +1,6 @@
 ---
 name: image-editor-versions
-description: The Artifact Canvas's versions (file_versions, 2026.11.0): base and save rows, what opening loads, what a save, restore and delete write, retention, the drawer, deleting a file, Disk Usage
+description: The Artifact Canvas's versions (file_versions): base and save rows, what opening loads, what a save writes, retention, the drawer, Disk Usage; restore in image-editor-versions-restore
 module: image_editor
 ---
 
@@ -19,8 +19,7 @@ module: image_editor
 - A document over 1 MB or holding a data: picture (a pasted image) is not kept: the row becomes a base row, the layers flattened into its pixels.
 
 ## What do restore and delete do?
-- `restore {file_id, version_id}`: the version's bytes become the file (same id and name), a `restore` row copies its pixels and document, the editor reopens from the answer with a fresh history; closing unsaved still hands the caller the file and the restored document, not discarded edits (`onSave`). A dirty editor asks once ("Discard changes and restore").
-- `delete_version`: never version 1 or the newest. Both need replace rights on the file.
+- `image-editor-versions-restore.md`: action `restore` (an animation's version stays an animation) and `delete_version`.
 
 ## How many are kept and where are they counted?
 - The original plus the last 10 saves (#4203), and the base rows those saves are drawn on (`pg_file_versions_pruned()`, pure; pruning a base burned the newest document's layers in).

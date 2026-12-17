@@ -3045,21 +3045,64 @@ function pg_file_versions_after_save($file_id, $path, $doc, $base, $user_id, $re
     pg_picture_tr_saved($file_id, ($json !== '') ? json_decode($json, true) : null, $user_id);
 }
 
-// A version as the drawer lists it: kind original, restored, redacted or
-// saved; user '' for the one asking.
+/**
+ * What a restore of a version writes: a 'restore' row with its document, or,
+ * for a row action animation wrote, an animation row again (its source and
+ * format) whose animation member names the version it restores
+ * (animation.restored), so the file still reads, opens and gets its language
+ * copies as an animation. Pure.
+ *
+ * @param array $row the file_versions row restored (version_no, source, doc_json)
+ * @return array source, doc_json, format (the animation's, else '')
+ */
+function pg_file_versions_restore_row($row)
+{
+    $json = (string) $row['doc_json'];
+    $animation = ((string) $row['source'] === pg_image_editor_animation_source()) ? pg_image_editor_animation_of($json) : null;
+    $doc = $animation ? json_decode($json) : null;
+
+    if (!is_object($doc) || !isset($doc->animation) || !is_object($doc->animation)) {
+        return array('source' => 'restore', 'doc_json' => $json, 'format' => '');
+    }
+
+    // Decoded as objects, so an empty {} is written back as one.
+    $doc->animation->restored = (int) $row['version_no'];
+    $kept = json_encode($doc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    return array('source' => pg_image_editor_animation_source(), 'doc_json' => is_string($kept) ? $kept : $json, 'format' => $animation['format']);
+}
+
+/**
+ * A version's kind in the drawer: original, restored (a 'restore' row, or an
+ * animation row a restore wrote), redacted or saved. Pure.
+ */
+function pg_file_versions_kind($row)
+{
+    if ((int) $row['version_no'] === 1) {
+        return 'original';
+    }
+
+    if ((string) $row['source'] === 'restore') {
+        return 'restored';
+    }
+
+    if ((string) $row['source'] === pg_image_editor_animation_source()) {
+        $doc = json_decode((string) $row['doc_json'], true);
+
+        if (is_array($doc) && isset($doc['animation']['restored'])) {
+            return 'restored';
+        }
+    }
+
+    return ((int) $row['redacted'] === 1) ? 'redacted' : 'saved';
+}
+
+// A version as the drawer lists it (pg_file_versions_kind()); user '' for
+// the one asking.
 function pg_file_versions_entry($row, $current, $user)
 {
     $user_id = (int) $row['user_id'];
-
-    if ((int) $row['version_no'] === 1) {
-        $kind = 'original';
-    } elseif ((string) $row['source'] === 'restore') {
-        $kind = 'restored';
-    } elseif ((int) $row['redacted'] === 1) {
-        $kind = 'redacted';
-    } else {
-        $kind = 'saved';
-    }
+    $kind = pg_file_versions_kind($row);
 
     return array(
         'id'      => (int) $row['version_id'],
@@ -3176,9 +3219,18 @@ function pg_image_editor_action_restore($request, $user)
     }
 
     if ((int) $row['version_id'] !== (int) ($newest ? $newest['version_id'] : 0)) {
-        pg_file_versions_add($file_id, $file['path'], (string) $row['doc_json'], 'restore', $user['id'], (int) $row['redacted'] === 1);
+        // An animation's version is restored as the animation it is: the
+        // words over its scenes, a PDF of the scenes none, as action
+        // animation writes them.
+        $restore = pg_file_versions_restore_row($row);
+        pg_file_versions_add($file_id, $file['path'], $restore['doc_json'], $restore['source'], $user['id'], (int) $row['redacted'] === 1, $restore['format']);
         pg_file_versions_prune($file_id);
-        pg_picture_tr_saved($file_id, pg_picture_tr_row_doc($row), $user['id']);
+
+        if ($restore['format'] === '') {
+            pg_picture_tr_saved($file_id, pg_picture_tr_row_doc($row), $user['id']);
+        } elseif (pg_image_editor_animation_copied($restore['format'])) {
+            pg_picture_tr_saved($file_id, pg_picture_tr_row_doc($restore), $user['id'], true);
+        }
     }
 
     $state = pg_file_versions_open_state($file_id, $file['path']);
