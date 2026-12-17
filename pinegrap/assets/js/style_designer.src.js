@@ -90632,9 +90632,11 @@ const StyleDesigner = (function () {
         P.loading++;
         P.live[item.id] = pic;
 
-        var show = function (doc) {
+        // `keep` false: drawn without its widgets after a failed request,
+        // so not cached; made again, it asks again.
+        var show = function (doc, keep) {
             if (gen !== P.gen || !doc) { job.finish(); return; }
-            P.cache[item.id] = { key: key, doc: doc };
+            if (keep !== false) P.cache[item.id] = { key: key, doc: doc };
             var f = document.createElement('iframe');
             Object.keys(H.PIC_FRAME).forEach(function (name) { f.setAttribute(name, H.PIC_FRAME[name]); });
             f.className = 'sd-proto-pic-page';
@@ -90657,7 +90659,7 @@ const StyleDesigner = (function () {
         if (hit && hit.key === key) { show(hit.doc); return; }
         if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw))); return; }
         _sdProtoPicWidgets(item.id, input).then(function (html) {
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '');
+            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);
         });
     }
 

@@ -1419,6 +1419,31 @@ function test_proto_hotspots_picture_widgets_batched_and_built_in_idle_time()
 	pg_assert_same(array(), $out['all'], 'all built');
 }
 
+// The body of a member function of the designer source (empty when it is
+// not there).
+function proto_hotspots_test_fn_body($source, $name)
+{
+	$start = strpos($source, '    function ' . $name . '(');
+	if ($start === false) {
+		return '';
+	}
+
+	return substr($source, $start, strpos($source, "\n    }\n", $start) - $start);
+}
+
+// A picture whose widget request failed is drawn without its widgets but
+// never kept in the cache: made again it asks again (a kept one was drawn
+// without its widgets until its markup changed).
+function test_proto_hotspots_view_failed_widgets_not_cached()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$make = proto_hotspots_test_fn_body($source, '_sdProtoPicMake');
+
+	pg_assert_contains('var show = function (doc, keep) {', $make, 'show() is told whether to keep the document');
+	pg_assert_contains('if (keep !== false) P.cache[item.id] = { key: key, doc: doc };', $make, 'only a kept document goes into the cache');
+	pg_assert_contains("show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);", $make, 'a failed widget answer is not kept');
+}
+
 // While the view moves the pictures stand still: no picture starts loading,
 // the refill, the marks' reach and sd-proto-farthest wait for the end (the
 // core reads the view once more then), and a picture's box is contained.
