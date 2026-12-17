@@ -315,3 +315,31 @@ function test_widget_parts_anywhere_designer_row_element_not_offered()
 		pg_assert_same($c[1], isset($res[$i]) ? $res[$i] : null, 'offered as a part, case ' . $i);
 	}
 }
+
+// The editor's _sdPartPlaced() agrees with pg_sw_placed() on every token: a
+// list's name holds a dot, which matches only a dot ('order.returns' is not
+// placed by a field named order_returns).
+function test_widget_parts_anywhere_designer_placed_twin()
+{
+	$code = _wpad_member('var SD_COND_NAMES = ') . _wpad_member('function _sdPartPlaced(');
+	$bound = function ($token) {
+		return array('type' => 'root', 'props' => array(), 'children' => array(_wpad_el('span', array(), array('_bindings' => array('text' => $token)))));
+	};
+	$list = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'loop_area', 'props' => array('source' => 'order.returns'), 'children' => array())));
+	$cases = array(
+		array($bound('order_returns'), array('order.returns')),
+		array($bound('orderXreturns'), array('order.returns')),
+		array($list, array('order.returns')),
+		array($list, array('order.return')),
+		array($bound('__returns_list'), array('__returns')),
+		array($bound('__returns'), array('__returns')),
+	);
+	$res = _wpad_node($code . 'var cases = ' . json_encode($cases) . ";\n"
+		. 'console.log(JSON.stringify(cases.map(function (c) { return _sdPartPlaced(c[0], c[1]); })));');
+	if ($res === null) {
+		return;
+	}
+	foreach ($cases as $i => $c) {
+		pg_assert_same(pg_sw_placed($c[0], $c[1]), isset($res[$i]) ? $res[$i] : null, 'editor and server agree, case ' . $i);
+	}
+}

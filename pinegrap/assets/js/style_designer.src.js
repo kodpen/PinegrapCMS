@@ -55320,8 +55320,10 @@ const StyleDesigner = (function () {
             (n.children || []).forEach(strip);
         })(copy);
         var json = JSON.stringify(copy);
+        // A list's name holds a dot: the token is matched as written
+        // (preg_quote() on the server).
         return tokens.some(function (t) {
-            return t !== '' && new RegExp('(^|[^A-Za-z0-9_])' + t + '(?![A-Za-z0-9_])').test(json);
+            return t !== '' && new RegExp('(^|[^A-Za-z0-9_])' + String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_])').test(json);
         });
     }
 
