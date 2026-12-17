@@ -1,6 +1,6 @@
 ---
 name: release-signature-slh-dsa-verifier
-description: pg_slh_dsa_verify() and its twin da_slh_dsa_verify() in download_assistant.php: SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; no caller yet
+description: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 module: slh_dsa
 ---
 
@@ -23,6 +23,7 @@ module: slh_dsa
 - One verify takes about 3 ms on PHP 8.3.
 
 ## Who calls it?
-- Nobody yet. The step that makes the signature file carry two lines (RK5 of `plans/release-signing-keys.md`) calls it from `pg_vendor_update_verify()` and `da_signature_verify()`.
+- `pg_vendor_update_verify_pair()` (`includes/fn/update.php`, which loads the module) and its twin `da_signature_verify_pair()` call it for line 2 of the signature file, the base64 of the raw signature, always, with or without OpenSSL (since #15794, `vendor-api-update-two-signatures.md`).
+- Its answer goes to `pg_vendor_update_steps()` as `slh_dsa_verify_result`; nothing else calls it.
 
 Related: docs/memory/plans/release-signing-keys.md, docs/memory/plans/release-signing-keys-second-signature.md, docs/memory/platform/download-assistant-signature.md

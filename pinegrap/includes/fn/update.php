@@ -3049,7 +3049,7 @@ function pg_vendor_update_package_not_given($result, $download, $base = null)
 /**
  * A manifest or signature answer as the signature check reads it. An error
  * page larger than the file's cap (a whole HTML page against the signature's
- * 4 KB) ends the transfer at the cap; under another status than 200 it is
+ * 32 KB) ends the transfer at the cap; under another status than 200 it is
  * that status with no body, a file the server did not give, rather than a
  * transfer that failed. A 200 past the cap stays a failed transfer.
  *
