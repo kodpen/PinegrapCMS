@@ -553,6 +553,39 @@ function pg_cloud_picker_download($url, $headers, $max, $path)
 }
 
 /**
+ * A new temporary file for a download, removed when the request ends
+ * whatever happens: the caller deletes it once stored or refused, and a
+ * request cut short (the time limit, a fatal error while the file is stored)
+ * would otherwise leave a file as large as the upload limit behind.
+ *
+ * @return string '' when none could be made
+ */
+function pg_cloud_picker_temp_file()
+{
+    $path = @tempnam(sys_get_temp_dir(), 'pgpick');
+
+    if (!is_string($path) || ($path === '')) {
+        return '';
+    }
+
+    register_shutdown_function('pg_cloud_picker_remove_temp', $path);
+
+    return $path;
+}
+
+/**
+ * Removes a temporary download if it is still there.
+ *
+ * @param string $path
+ */
+function pg_cloud_picker_remove_temp($path)
+{
+    if (((string) $path !== '') && is_file($path)) {
+        @unlink($path);
+    }
+}
+
+/**
  * Downloads the chosen file into a temporary file within the upload limit.
  * The caller passes the file to pg_file_store_upload() and deletes it.
  *
@@ -628,9 +661,9 @@ function pg_cloud_picker_fetch($provider, $choice, $connection_id, $max)
         $source['token'] = false;
     }
 
-    $path = @tempnam(sys_get_temp_dir(), 'pgpick');
+    $path = pg_cloud_picker_temp_file();
 
-    if (!is_string($path) || ($path === '')) {
+    if ($path === '') {
         return $fail(lang('The server could not write a temporary file.'));
     }
 
@@ -1003,7 +1036,7 @@ function pg_cloud_picker_store($user, $request)
         : array('ok' => false, 'message' => $fetched['message']);
 
     if ($fetched['ok']) {
-        @unlink($fetched['path']);
+        pg_cloud_picker_remove_temp($fetched['path']);
     }
 
     if ($stored['ok']) {
