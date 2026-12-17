@@ -34,9 +34,10 @@
 // new route of that kind the same way.
 //
 // 'moves_money_path' => true marks a route that moves money on one path only
-// (an ERP expense paid as it is recorded, or a paid one cancelled): it stays
-// a tool, and its handler refuses that path to the same callers
-// (erp_api_till_path_gate()).
+// (an ERP expense paid as it is recorded, or a paid one cancelled; an order
+// cancelled with its payment voided): it stays a tool, and its handler
+// refuses that path to the same callers (erp_api_till_path_gate(),
+// api_orders_cancel_money_gate()).
 //
 // 'makes_media' => true marks a route that makes a picture, a video or a
 // sound with an AI model (the voice message): the MCP server closes it to
@@ -916,11 +917,12 @@ function api_schema() {
 			'path'    => '/orders/{id}',
 			'scope'   => 'orders:write',
 			'handler' => 'api_orders_update',
+			'moves_money_path' => true,
 			'dry_run' => true,
 			'returns' => 'Order',
 			'summary' => 'Change an order',
-			'description' => 'The status and the internal note. Cancelling records who did it and why, as the order screen does, and puts the stock back (put_stock_back). Moving a cancelled order to complete or exported is the screen\'s Restore: the cancellation and an unfinished refund flag are cleared and the gift cards the cancellation expired get their date back. A basket (status incomplete) cannot be completed, exported or cancelled here, and incomplete is not accepted: 422. Use POST, not PATCH, on IIS.',
-			'details' => 'A cancel puts back the units the sale took, once, unless put_stock_back is false; left out, unless the order has a tracking number. A restore takes them again, as far as the stock holds. 409 order_changed: a move between complete and exported found the order changed since it was read (cancelled, restored or exported meanwhile); nothing was written, read it again. incomplete is the basket\'s status: an order is not turned back into a basket. PATCH is accepted as well, but do not send it to an IIS server: WebDAV answers it with a 405 before PHP is reached, and IIS then treats that address as a file that does not exist - the next POST to the same product falls through the site rewrite and comes back as the shop\'s 404 page.',
+			'description' => 'The status and the internal note. Cancelling records who did it and why, as the order screen does, and puts the stock back (put_stock_back). Moving a cancelled order to complete or exported is the screen\'s Restore. A cancel that would refund the payment is closed to an app connected by sign-in over MCP (403 moves_money_closed). A basket (status incomplete) cannot be completed, exported or cancelled here, and incomplete is not accepted: 422. Use POST, not PATCH, on IIS.',
+			'details' => 'A cancel refunds when the site voids the payment on cancel and the payment\'s service can void it; to an app connected by sign-in that cancel is refused before anything is written, a dry run too, and the person does it in the site\'s panel. Every other cancel and the Restore stay open to it. The Restore clears the cancellation and an unfinished refund flag, and the gift cards the cancellation expired get their date back. A cancel puts back the units the sale took, once, unless put_stock_back is false; left out, unless the order has a tracking number. A restore takes them again, as far as the stock holds. 409 order_changed: a move between complete and exported found the order changed since it was read (cancelled, restored or exported meanwhile); nothing was written, read it again. incomplete is the basket\'s status: an order is not turned back into a basket. PATCH is accepted as well, but do not send it to an IIS server: WebDAV answers it with a 405 before PHP is reached, and IIS then treats that address as a file that does not exist - the next POST to the same product falls through the site rewrite and comes back as the shop\'s 404 page.',
 			'params'  => array(
 				array('name' => 'id',                  'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status',              'in' => 'body', 'type' => 'enum', 'values' => array('complete', 'exported', 'cancelled')),
