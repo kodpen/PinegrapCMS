@@ -206,6 +206,7 @@
 - channel-pin-archive-hunt.md: Bug hunt of a Workspace channel's pin, archive switch, reactions and scheduled messages (2026-12-15): a message pinned again stayed closed, archiving again wrote a second line
 - channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info [decision: decisions-made-workspace-32.md]
 - channel-stages-hunt.md: Bug hunt of a channel's own board columns (2026-12-08): what was read, the two faults fixed (doubled default columns, a typed work limit lost), what was left and why
+- channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (channel-event-lines CEL3) [decision: here]
 - channel-status-hunt.md: Bug hunt of a channel's status updates and check-ins (2026-12-08): the check-in card's can_answer in an earlier version of a cleared conversation, what read clean, what was left
 - channel-table-card-api.md: The external API and MCP of a channel table's card and column order: starter, samples and card on POST workspace/tables, POST workspace/tables/{id}/card, card_message_id, position on a column's update
 - channel-table-card-drawing.md: Drawing in words of a table added to a channel from one place: board T1 the "Table" window of the Insert menu, T2 the channel table's card in the conversation, T3 the paperclip's menu after it [decision: decisions-made-workspace-56.md]
