@@ -22,6 +22,7 @@ description: The Prototype view's Sketch tool (SK2): Sketch and New page, frames
 - B, the arrows, Alt and the arrows, Delete, Esc, the undo and "Add a box": `prototype-sketch-keys.md`.
 
 ## Where is a sketch kept?
+- A design not saved yet: its own `pg_proto_sketch_new_<token>` (`sketch-new-design-key.md`).
 - In this browser only, `localStorage` `pg_proto_sketch_<style id>`: `{ n, pages: [{ id, name, x, y, boxes: [{ id, x, y, w, h, kind, text }] }] }`, read through `_sdSketchClean()` (at most 50 pages and 200 boxes a page, unknown kinds dropped).
 - Another tab of the same design writing it fires `storage`: `_sdSketchSync()` takes the newer sketch as one undo step, unless a drag runs here (before, a tab left open wrote its older sketch over the newer one at its next change). A built page also keeps it in its draft's root (`props._sketch`, `designer/sketch-build.md`); no table or column was added.
 

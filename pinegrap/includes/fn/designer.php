@@ -3690,7 +3690,9 @@ function pg_designer_page_name_taken_elsewhere($name, $page_id = 0)
  * With one: who has it already, the page whose name it is ('used'), or a
  * file, short link or address the site answers itself ('taken',
  * pg_designer_page_name_taken_elsewhere()), and why it cannot be a page's
- * name ('error', pg_designer_page_name_error()). Nothing is written.
+ * name ('error', pg_designer_page_name_error()). Nothing is written. A failed
+ * query answers status error with a message, never an empty list or a free
+ * address.
  *
  * @param array $request the API request
  * @return array the answer
@@ -3699,21 +3701,76 @@ function pg_designer_sketch_details($request)
 {
     $address = isset($request['address']) ? trim((string) $request['address']) : '';
 
+    // db_q(): a failed query answers false, so a database fault is reported
+    // as one instead of reading as no menus or a free address.
     if ($address === '') {
-        $menus = db_items("SELECT id, name FROM menus ORDER BY name, id");
-        $items = db_items("SELECT id, menu_id, name FROM menu_items WHERE parent_id = '0' ORDER BY sort_order, id LIMIT 2000");
+        $menus = pg_designer_sketch_rows(db_q("SELECT id, name FROM menus ORDER BY name, id"));
+        $items = ($menus === false) ? false : pg_designer_sketch_rows(db_q("SELECT id, menu_id, name FROM menu_items WHERE parent_id = '0' ORDER BY sort_order, id LIMIT 2000"));
+
+        if (($menus === false) || ($items === false)) {
+            return pg_designer_sketch_details_answer('', false, false);
+        }
 
         return array('status' => 'success', 'menus' => pg_designer_sketch_menus($menus, $items));
     }
 
     $error = pg_designer_page_name_error($address, true);
-    $used = ($error === '') ? (string) db_value("SELECT page_name FROM page WHERE page_name = '" . e($address) . "' LIMIT 1") : '';
+    $used = '';
+
+    if ($error === '') {
+        $rows = pg_designer_sketch_rows(db_q("SELECT page_name FROM page WHERE page_name = ? LIMIT 1", array($address)));
+        $used = ($rows === false) ? false : (isset($rows[0]['page_name']) ? (string) $rows[0]['page_name'] : '');
+    }
+
+    $taken = ($error === '') && ($used === '') && pg_designer_page_name_taken_elsewhere($address);
+
+    return pg_designer_sketch_details_answer($error, $used, $taken);
+}
+
+/**
+ * The rows of a db_q() result, or false when the query failed.
+ *
+ * @param mysqli_result|bool $result what db_q() answered
+ * @return array|false rows as associative arrays
+ */
+function pg_designer_sketch_rows($result)
+{
+    if ($result === false) {
+        return false;
+    }
+
+    $rows = array();
+
+    if (is_object($result)) {
+        while ($row = mysqli_fetch_assoc($result)) {
+            $rows[] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The sketch_details answer for an address: its error, the page having it
+ * and whether something else answers it; $used false is a failed query,
+ * answered as an error the window shows, never as a free address. Pure.
+ *
+ * @param string $error why the address cannot be a page's name, or ''
+ * @param string|false $used the page having it, '' for none, false on a failed query
+ * @param bool $taken a file, short link or address the site answers itself
+ * @return array the answer
+ */
+function pg_designer_sketch_details_answer($error, $used, $taken)
+{
+    if ($used === false) {
+        return array('status' => 'error', 'message' => lang('The address could not be checked. Try again.'));
+    }
 
     return array(
         'status' => 'success',
-        'error'  => $error,
-        'used'   => $used,
-        'taken'  => ($error === '' && $used === '') ? pg_designer_page_name_taken_elsewhere($address) : false,
+        'error'  => (string) $error,
+        'used'   => (string) $used,
+        'taken'  => (bool) $taken,
     );
 }
 

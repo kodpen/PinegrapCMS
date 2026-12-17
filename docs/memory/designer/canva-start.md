@@ -26,7 +26,7 @@ module: canva_start
 - "Ask me the questions" hands the pane to DV4 through `window.sdStartAsk(pane, href, start, before)`; `pgStartQuestions.mount()` takes `start` (brand, accent) as its first answers.
 
 ## What happens on the first save?
-- `_sdSketchAdopt(styleId)` moves the sketch kept under `pg_proto_sketch_new` to the new id's key. Before, a sketch drawn in an unsaved design was left behind under `new` once the design was saved.
+- `pg_proto_sketch_new` is a hand-over the opened design takes once (`sketch-new-design-key.md`).
 
 ## Tests?
 - `tests/canva_start_test.php`: the kind, the refusals, a page's name, the ids a drop may delete, the colours of pixels and of several pictures, the row and the pane, and in Node the sketch the part writes and what the browser refuses. The upload, the drag order and the editor's opening were not run in a browser.
