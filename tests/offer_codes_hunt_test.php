@@ -64,3 +64,26 @@ function test_page_reads_offer_and_affiliate_codes_as_one_value()
 	pg_assert_true($guard !== false, 'lists refused');
 	pg_assert_true(($trim !== false) && ($guard < $trim), 'before the code is read');
 }
+
+// Offers that share a code and apply only the best one were told apart by
+// PHP's ==: "YAZ" and "yaz" (one code to the database) were both applied
+// and their discounts added up, while "10" and "1e1" (two codes) were taken
+// for one and the second offer was dropped.
+function test_offer_codes_same()
+{
+	pg_assert_true(pg_offer_codes_same('YAZ', 'yaz'), 'case');
+	pg_assert_true(pg_offer_codes_same('YAZ ', 'YAZ'), 'trailing space');
+	pg_assert_true(!pg_offer_codes_same('10', '1e1'), 'numeric strings are not one code');
+	pg_assert_true(!pg_offer_codes_same('01', '1'), 'leading zero');
+	pg_assert_true(!pg_offer_codes_same(' YAZ', 'YAZ'), 'a leading space counts');
+	pg_assert_same('yaz', pg_offer_code_key('YAZ  '), 'key');
+}
+
+function test_competing_offers_compare_codes_as_the_database()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	pg_assert_same(0, substr_count($source, "(\$offer['code'] == \$previous_offer_code)"), 'no loose comparison left');
+	pg_assert_same(3, substr_count($source, "pg_offer_codes_same(\$offer['code'], \$previous_offer_code)"), 'cart, best offer and product prices');
+	pg_assert_same(0, substr_count($source, "\$best_offer_ids[\$offer['code']]"), 'best offer remembered by the code key');
+}

@@ -7008,6 +7008,33 @@ function get_offer_code_for_special_offer_code($special_offer_code)
     return $offer_code;
 }
 /**
+ * An offer code as the database compares it: offers.code is matched without
+ * regard to case or trailing spaces (utf8mb4_unicode_ci, PAD SPACE), so
+ * "YAZ" and "yaz " are one code. Offers that share a code compete when they
+ * apply only the best offer; told apart by PHP's own comparison, two of them
+ * were both applied and their discounts added up. Pure.
+ *
+ * @param mixed $code
+ * @return string
+ */
+function pg_offer_code_key($code)
+{
+    return mb_strtolower(rtrim((string) $code, ' '));
+}
+
+/**
+ * Whether two offer codes are the same code (pg_offer_code_key()). Pure.
+ *
+ * @param mixed $a
+ * @param mixed $b
+ * @return bool
+ */
+function pg_offer_codes_same($a, $b)
+{
+    return pg_offer_code_key($a) === pg_offer_code_key($b);
+}
+
+/**
  * Whether an offer runs on the given day: enabled and inside its start and
  * end dates. The one rule the cart, express order and the affiliate link ask.
  *
@@ -7533,16 +7560,16 @@ function apply_offers_to_cart()
         // or if this is not the last offer and the next offer had the same code,
         // and if this offer is set so only the best offer is applied,
         // then this is a competing offer, so determine if offer is the best offer
-        if ((($key != 0) && ($offer['code'] == $previous_offer_code) || ($key != (count($offers) - 1)) && ($offer['code'] == $next_offer_code)) && ($offer['only_apply_best_offer'] == 1)) {
+        if ((($key != 0) && pg_offer_codes_same($offer['code'], $previous_offer_code) || ($key != (count($offers) - 1)) && pg_offer_codes_same($offer['code'], $next_offer_code)) && ($offer['only_apply_best_offer'] == 1)) {
             $best_offer_id = '';
             // if the best offer id has already been found for this offer code, then get it
-            if (isset($best_offer_ids[$offer['code']]) == true) {
-                $best_offer_id = $best_offer_ids[$offer['code']];
+            if (isset($best_offer_ids[pg_offer_code_key($offer['code'])]) == true) {
+                $best_offer_id = $best_offer_ids[pg_offer_code_key($offer['code'])];
                 // else the best offer id has not already been found for this offer code, so get it
                 // and then remember it by adding to array
             } else {
                 $best_offer_id = get_best_offer_id($offer['code']);
-                $best_offer_ids[$offer['code']] = $best_offer_id;
+                $best_offer_ids[pg_offer_code_key($offer['code'])] = $best_offer_id;
             }
             // if this offer is the best offer, then add it to array
             if ($offer['id'] == $best_offer_id) {
@@ -8727,16 +8754,16 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
         // or if this is not the last offer and the next offer had the same code,
         // and if this offer is set so only the best offer is applied,
         // then this is a competing offer, so determine if offer is the best offer
-        if ((($key != 0) && ($offer['code'] == $previous_offer_code) || ($key != (count($offers) - 1)) && ($offer['code'] == $next_offer_code)) && ($offer['only_apply_best_offer'] == 1)) {
+        if ((($key != 0) && pg_offer_codes_same($offer['code'], $previous_offer_code) || ($key != (count($offers) - 1)) && pg_offer_codes_same($offer['code'], $next_offer_code)) && ($offer['only_apply_best_offer'] == 1)) {
             $best_offer_id = '';
             // if the best offer id has already been found for this offer code, then get it
-            if (isset($best_offer_ids[$offer['code']]) == true) {
-                $best_offer_id = $best_offer_ids[$offer['code']];
+            if (isset($best_offer_ids[pg_offer_code_key($offer['code'])]) == true) {
+                $best_offer_id = $best_offer_ids[pg_offer_code_key($offer['code'])];
                 // else the best offer id has not already been found for this offer code, so get it
                 // and then remember it by adding to array
             } else {
                 $best_offer_id = get_best_offer_id($offer['code']);
-                $best_offer_ids[$offer['code']] = $best_offer_id;
+                $best_offer_ids[pg_offer_code_key($offer['code'])] = $best_offer_id;
             }
             // if this offer is the best offer, then add it to array
             if ($offer['id'] == $best_offer_id) {
@@ -9759,16 +9786,16 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
         // or if this is not the last offer and the next offer had the same code,
         // and if this offer is set so only the best offer is applied,
         // then this is a competing offer, so determine if offer is the best offer
-        if ((($key != 0) && ($offer['code'] == $previous_offer_code) || ($key != (count($offers) - 1)) && ($offer['code'] == $next_offer_code)) && ($offer['only_apply_best_offer'] == 1)) {
+        if ((($key != 0) && pg_offer_codes_same($offer['code'], $previous_offer_code) || ($key != (count($offers) - 1)) && pg_offer_codes_same($offer['code'], $next_offer_code)) && ($offer['only_apply_best_offer'] == 1)) {
             $best_offer_id = '';
             // if the best offer id has already been found for this offer code, then get it
-            if (isset($best_offer_ids[$offer['code']]) == true) {
-                $best_offer_id = $best_offer_ids[$offer['code']];
+            if (isset($best_offer_ids[pg_offer_code_key($offer['code'])]) == true) {
+                $best_offer_id = $best_offer_ids[pg_offer_code_key($offer['code'])];
                 // else the best offer id has not already been found for this offer code, so get it
                 // and then remember it by adding to array
             } else {
                 $best_offer_id = get_best_offer_id($offer['code']);
-                $best_offer_ids[$offer['code']] = $best_offer_id;
+                $best_offer_ids[pg_offer_code_key($offer['code'])] = $best_offer_id;
             }
             // if this offer is the best offer, then add it to array
             if ($offer['id'] == $best_offer_id) {
