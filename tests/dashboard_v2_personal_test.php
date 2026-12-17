@@ -350,3 +350,18 @@ function test_dashboard_v2_goals_drawn()
 	pg_assert_same(array($visits, $forms), $drawn, 'numbered as the card draws them');
 	pg_assert_same(array(), pg_dashboard_v2_goals_drawn(array($hidden), array('visits')));
 }
+
+// The goals the card is sent carry the bell's mark written on this read:
+// the card saves its list back on a move or a delete, and a list without
+// the mark would have the bell tell the same span again.
+function test_dashboard_v2_goals_sent()
+{
+	$goal = array('name' => 'Visits', 'metric' => 'visits', 'target' => 10, 'span' => 'month');
+	$other = array('name' => 'Forms', 'metric' => 'forms', 'target' => 3, 'span' => 'week');
+	$marks = array(1 => array($goal, 2000));
+	$sent = pg_dashboard_v2_goals_sent(array($other, $goal), $marks, true);
+	pg_assert_same(2000, $sent[1]['told'], 'the mark written now');
+	pg_assert_false(isset($sent[0]['told']));
+	pg_assert_same(array($other, $goal), pg_dashboard_v2_goals_sent(array($other, $goal), $marks, false), 'a mark not written is not sent');
+	pg_assert_same(array($goal), pg_dashboard_v2_goals_sent(array($goal), array(), true), 'nothing told');
+}

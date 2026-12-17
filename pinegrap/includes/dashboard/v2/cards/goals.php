@@ -517,7 +517,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
         );
     }
 
-    pg_dashboard_v2_goals_told_write($user, $told);
+    $stored = pg_dashboard_v2_goals_sent($stored, $told, pg_dashboard_v2_goals_told_write($user, $told));
 
     $choices = array();
     $narrow = array();

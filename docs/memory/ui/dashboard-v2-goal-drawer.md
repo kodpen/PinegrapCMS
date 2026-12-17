@@ -24,6 +24,7 @@ description: A My goals goal's drawer (DG3): opened by its ring, the figures as 
 
 ## When does the bell tell a reached goal?
 - When the card is read and a goal is at or past its target (`pg_dashboard_v2_goal_told_due()`): one bell line `goal_reached` addressed to the person (`pg_dashboard_v2_goal_bell()`), then the span's start is kept on the goal as `told` in the layout JSON (`pg_dashboard_v2_goals_told_write()`, read again before the write and marked only where the goal is still the same). Two cards read at once are held to one line by the rate guard `goal-bell`.
+- The card is sent the goals with the mark written on that read (`pg_dashboard_v2_goals_sent()`), so a move or delete right after the bell keeps it (it once dropped it, and the bell told the span again).
 - `told` survives a move, a delete of another goal and an edit that keeps metric, target, span and "Only for"; any other edit drops it, so the changed goal may be told again in the same span.
 - The line keeps the name in `title`, the figure in `order_total`, the target in `product_id`, the span key in `form_id`; the bell writes "Goal reached: {name}" over "{figure} of {target} · This month" and opens `welcome.php`; module System, glyph `bi-bullseye`.
 

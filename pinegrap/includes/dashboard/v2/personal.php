@@ -606,6 +606,28 @@ function pg_dashboard_v2_goals_told($goals, $marks)
 }
 
 /**
+ * The stored goals as the card is sent them: with the spans the bell told
+ * on this read marked, once the marks were written. The card saves its list
+ * back on a move, a delete or an edit, so a list sent without the mark
+ * would drop it and the bell would tell the same span again. Pure.
+ *
+ * @param array $goals   cleaned goals, as stored before the read
+ * @param array $marks   index => array(goal, start)
+ * @param bool  $written whether pg_dashboard_v2_goals_told_write() wrote them
+ * @return array
+ */
+function pg_dashboard_v2_goals_sent($goals, $marks, $written)
+{
+    if (!$marks || !$written) {
+        return $goals;
+    }
+
+    $marked = pg_dashboard_v2_goals_told($goals, $marks);
+
+    return ($marked === null) ? $goals : $marked;
+}
+
+/**
  * A goal's progress: the share reached and a tone measured against the
  * share of the span gone by, so 40% on the third day of a month is ahead
  * and 40% on its last day is behind. Pure.
