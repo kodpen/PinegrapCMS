@@ -376,6 +376,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $liveform->add_error(h(isset($result['message']) ? (string) $result['message'] : ws_wtable_screen_refusal_text($result)));
             }
 
+            // A refusal is said in the tab too, where the window hides the
+            // head's state: the problem's key, read back into its sentence.
+            $back .= (($result['error'] ?? '') === 'site_invalid') ? '&site_problem=' . rawurlencode((string) $result['field']) : '';
             $back .= '#ws-wt-site-access';
             break;
 
@@ -1947,11 +1950,12 @@ if (!$table) {
         $site_search = pg_user_picker_may_search(USER_ROLE) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/user_search_action.php' : '';
 
         $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Share'),
-            '<div class="pg-seg pg-list-seg mb-5" role="tablist" aria-label="' . h(lang('Share')) . '">' . $tab('team', lang('Team'), true) . $tab('site', lang('Site access'), false) . '</div>'
+            '<div class="pg-seg pg-list-seg flex-shrink-0 mb-5" role="tablist" aria-label="' . h(lang('Share')) . '">' . $tab('team', lang('Team'), true) . $tab('site', lang('Site access'), false) . '</div>'
             . '<div role="tabpanel" id="ws-wt-share-pane-team" aria-labelledby="ws-wt-share-tab-team">' . $team_body . '</div>'
             . '<div role="tabpanel" id="ws-wt-share-pane-site" aria-labelledby="ws-wt-share-tab-site" hidden><div id="ws-wt-site-access">'
+            . (is_string($_GET['site_problem'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(pg_data_site_problem_text(array((string) $_GET['site_problem']))) . '</div>' : '')
             . pg_data_site_access_pane($table, $columns, pg_data_site_people_named($id), $self_url, $site_search) . '</div></div>',
-            '<div class="d-flex justify-content-end w-100" data-ws-share-foot hidden><button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>');
+            '<div class="drawer-footer justify-content-end" data-ws-share-foot hidden><button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>');
     } else {
         $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Shared with'), $team_body);
     }
@@ -2616,8 +2620,15 @@ $shell . '
         if (!drawer || !window.pgUI) { return; }
         var pane = target.closest("[role=tabpanel][id^=ws-wt-share-pane-]");
         if (pane) { shareTab(pane.id.replace("ws-wt-share-pane-", "")); }
+        // A whole tab opens at its top, under the tabs, where the jump to
+        // the hash would have scrolled past them.
+        var whole = pane && (target === pane || target.parentNode === pane);
+        if (whole) { target = drawer; }
         window.pgUI.ready(function () {
             window.pgUI.drawer.show(drawer).then(function () {
+                if (whole) {
+                    window.setTimeout(function () { drawer.querySelector(".drawer-body").scrollTop = 0; }, 50);
+                }
                 if (target !== drawer) { target.scrollIntoView({ block: "nearest" }); }
             });
         });

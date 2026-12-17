@@ -1674,7 +1674,7 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
             ), false)
             . pg_settings_fold_row(array(
                 'key'  => 'ws-wt-site-checks',
-                'name' => lang('Checks'),
+                'name' => lang('Checks on values'),
                 'icon' => 'bi-check2-square',
                 'tone' => 'pg-tone-gray',
                 'line' => lang('What a value written from the site must meet'),

@@ -418,7 +418,7 @@ function ws_wtable_screen_menu_entries($items)
  * @param string $tone  a pg-tone-* name (blue, teal, violet, amber, gray, rose)
  * @param string $title
  * @param string $body  HTML
- * @param string $foot  HTML of the drawer's foot, '' for none
+ * @param string $foot  the drawer's .drawer-footer, '' for none
  * @return string HTML
  */
 function ws_wtable_screen_drawer($id, $icon, $tone, $title, $body, $foot = '')
@@ -430,8 +430,7 @@ function ws_wtable_screen_drawer($id, $icon, $tone, $title, $body, $foot = '')
             <h5 class="drawer-title flex-grow-1 mb-0" id="' . h($id) . '-title">' . h($title) . '</h5>
             <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
         </div>
-        <div class="drawer-body">' . $body . '</div>' . (($foot !== '') ? '
-        <div class="drawer-footer">' . $foot . '</div>' : '') . '
+        <div class="drawer-body">' . $body . '</div>' . $foot . '
     </dialog>';
 }
 

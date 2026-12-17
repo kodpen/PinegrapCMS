@@ -6,7 +6,9 @@ module: data_site
 
 ## Where is it set?
 - On a table's page, ⋯ → Shares opens the Share window (`#ws-wt-shares`). For whoever manages the table (`ws_wtable_may(…, 'manage')`), once step 11.0.331 ran, it is titled "Share" with two tabs (`.pg-seg.pg-list-seg`): "Team", the shares as before, and "Site access" (`#ws-wt-site-access`). Anyone else sees "Shared with" alone. The drawer's foot holds Save only on Site access.
-- The tab (`pg_data_site_access_pane()`): the closed line; View, Add, Update, Delete, each a select of `pg_data_site_action_levels()` (Everyone on View and Add only) with one price line (`pg_data_site_price()`); Named people opens a picker under its row. Then "Columns the site sees", "Columns the site writes", and Fixed values, Checks (lowest/highest on a number, length, pattern, one of on text) and Limits folded.
+- The tab (`pg_data_site_access_pane()`): the closed line; View, Add, Update, Delete, each a select of `pg_data_site_action_levels()` (Everyone on View and Add only) with one price line (`pg_data_site_price()`); Named people opens a picker under its row.
+- Then "Columns the site sees", "Columns the site writes", and Fixed values, "Checks on values" (lowest/highest on a number, length, pattern, one of on text; the shared key "Checks" reads "Ölçümler" in Turkish) and Limits folded.
+- A refused save comes back with `site_problem=<key>` and says it in an alert on the tab, as the head behind the window cannot be seen.
 
 ## Who may name people?
 - The picker searches `user_search_action.php`, so only a viewer with the users list's right (manager or above) names new people; any manager of the table keeps or removes those named. The users' privacy rule stays as it was.
