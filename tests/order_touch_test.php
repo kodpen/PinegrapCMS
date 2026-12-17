@@ -29,6 +29,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The UPDATE statements of the orders table in a piece of code, each from
@@ -69,7 +70,11 @@ function test_order_touch_restore()
 
 function test_order_touch_api_status_and_notes()
 {
-	order_touch_test_assert_touched(pg_test_function_source('api_orders_update'), 'API status and notes', 1);
+	// The handler writes through api_orders_update_sql(), which guards a
+	// status move with the status the order was read with.
+	pg_assert_true(strpos(pg_test_function_source('api_orders_update'), 'api_orders_update_sql(') !== false, 'API status and notes: written through api_orders_update_sql()');
+	order_touch_test_assert_touched(pg_test_function_source('api_orders_update'), 'API status and notes', 0);
+	order_touch_test_assert_touched(pg_test_function_source('api_orders_update_sql'), 'API status and notes SQL', 1);
 }
 
 function test_order_touch_workspace_status_and_fields()
@@ -92,4 +97,14 @@ function test_order_touch_operator_refund_mark_and_exports()
 	}
 
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_export_mark_sql'), 'export mark', 1);
+}
+
+// A marketplace's cancel the order only takes note of (a line cancelled after
+// it shipped or was invoiced, a cancellation that failed) changes the
+// marketplace_notes GET /orders/{id} answers, so it moves the stamp: a client
+// walking modified_since finds the note that asks for action.
+function test_order_touch_marketplace_notes()
+{
+	order_touch_test_assert_touched(pg_test_function_source('mp_order_line_cancel_warn'), 'marketplace line cancel warned', 1);
+	order_touch_test_assert_touched(pg_test_function_source('mp_order_note'), 'marketplace order note', 1);
 }

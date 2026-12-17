@@ -629,10 +629,7 @@ function mp_order_cancel($account, $package, $map) {
 
 		// It left before they cancelled it. Nothing here can undo that, and
 		// pretending otherwise would take stock back that is on a van.
-		db("UPDATE marketplace_order_map
-			SET last_error = '" . e(lang('The marketplace cancelled this order after it had shipped.')) . "',
-				updated_timestamp = UNIX_TIMESTAMP()
-			WHERE id = '" . e((int)$map['id']) . "'");
+		mp_order_note($map, lang('The marketplace cancelled this order after it had shipped.'));
 
 		return;
 
@@ -643,10 +640,7 @@ function mp_order_cancel($account, $package, $map) {
 	// other way round left the order cancelled and the stock still missing.
 	if (($outcome['status'] !== 'success') && ($outcome['status'] !== 'already')) {
 
-		db("UPDATE marketplace_order_map
-			SET last_error = '" . e(mb_substr((string)$outcome['message'], 0, 500)) . "',
-				updated_timestamp = UNIX_TIMESTAMP()
-			WHERE id = '" . e((int)$map['id']) . "'");
+		mp_order_note($map, (string)$outcome['message']);
 
 		return;
 
@@ -809,6 +803,23 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 }
 
+// A note on an imported order's package (the map row's last_error), which
+// View Order and GET /orders/{id} (marketplace_notes) show. The order's
+// last-change stamp moves with it, so a client walking
+// GET /orders?modified_since= reads the note that asks for action.
+function mp_order_note($map, $message) {
+
+	db_q("UPDATE marketplace_order_map SET last_error = ?, updated_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+		array(mb_substr((string)$message, 0, 500), (int)$map['id']));
+
+	if ((int)$map['order_id'] > 0) {
+
+		db_q("UPDATE orders SET " . pg_order_touch_sql() . " WHERE id = ?", array((int)$map['order_id']));
+
+	}
+
+}
+
 // Take $units of one held line off the order: the line's quantity lowered,
 // or the line removed when none is left, and the stock that sale took given
 // back. Only what it took (stock_taken), recorded by lowering it; the
@@ -966,6 +977,10 @@ function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $
 		return;
 
 	}
+
+	// The order itself is not changed, but its marketplace_notes are: the
+	// stamp moves so GET /orders?modified_since= hands the order out again.
+	db_q("UPDATE orders SET " . pg_order_touch_sql() . " WHERE id = ?", array((int)$map['order_id']));
 
 	foreach ($warned['added'] as $drop) {
 
