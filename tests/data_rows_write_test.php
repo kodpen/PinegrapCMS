@@ -220,3 +220,37 @@ function test_data_rows_the_site_write_goes_through_the_shared_checks()
 		pg_assert_false(strpos($source, $call) !== false, 'not ' . $call);
 	}
 }
+
+function test_data_rows_one_of_on_a_list_checks_each_item()
+{
+	$columns = array('8' => array('id' => 8, 'name' => 'Tags', 'type' => 'list', 'options' => array()));
+	$rules = pg_data_site_rules_read('{"write":[8],"checks":{"8":{"one_of":["red","green",3]}}}');
+
+	pg_assert_same(null, pg_data_rows_checks_refusal($rules, $columns, array('8' => array('red', 'green'))), 'every item one of the choices');
+	pg_assert_same(null, pg_data_rows_checks_refusal($rules, $columns, array('8' => array(3))), 'a number item compared as text');
+	pg_assert_same(null, pg_data_rows_checks_refusal($rules, $columns, array('8' => array())), 'an emptied list passes');
+	pg_assert_same(8, pg_data_rows_checks_refusal($rules, $columns, array('8' => array('red', 'blue')))['column'] ?? 0, 'one item outside the choices');
+	pg_assert_same(8, pg_data_rows_checks_refusal($rules, $columns, array('8' => array(array('red'))))['column'] ?? 0, 'an item that is not a value');
+}
+
+function test_data_rows_an_add_under_a_limit_is_counted_under_the_table_lock()
+{
+	pg_assert_true(pg_data_rows_write_locked('add', array('rows_per_member' => 1), false), 'rows per member');
+	pg_assert_true(pg_data_rows_write_locked('add', array('adds_per_day' => 2), false), 'adds per day');
+	pg_assert_true(pg_data_rows_write_locked('add', array('rows' => 40), false), 'the rules\' rows');
+	pg_assert_false(pg_data_rows_write_locked('add', array('rows' => 0), false), '0 is no limit');
+	pg_assert_false(pg_data_rows_write_locked('add', array(), false), 'no limit, no key');
+	pg_assert_true(pg_data_rows_write_locked('update', array(), true), 'a key locks every write');
+	pg_assert_false(pg_data_rows_write_locked('update', array('rows_per_member' => 1), false), 'an update adds no row');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php');
+	pg_assert_true(strpos($source, "SELECT row_count FROM ws_wtables") !== false, 'the table\'s rows are read again under the lock');
+}
+
+function test_data_rows_a_delete_keeps_the_row_when_its_bin_copy_fails()
+{
+	pg_assert_true(ws_wtable_row_bin_copy_failed(true, array('id' => 5), 0), 'the bin is there and took no copy');
+	pg_assert_false(ws_wtable_row_bin_copy_failed(true, array('id' => 5), 12), 'copied');
+	pg_assert_false(ws_wtable_row_bin_copy_failed(false, array('id' => 5), 0), 'no bin before its step: a delete is final');
+	pg_assert_false(ws_wtable_row_bin_copy_failed(true, null, 0), 'no row left to copy: the delete finds nothing');
+}
