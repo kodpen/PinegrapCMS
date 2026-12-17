@@ -228,7 +228,7 @@
 - decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
 - decisions-made-product-240.md: Decisions made, product part 240 (2026-12-15): an SMTP port that does not answer is repaired on the same host's other secure port, stored and told; every mail follows E-mail sending's choice
 - decisions-made-product-241.md: Decisions made, product part 241 (2026-12-15): the Turkish word for the panel's Dashboard is "Pano" everywhere; "Panel" names the whole panel
-- decisions-made-product-242.md: Decisions made, product part 242 (2026-12-16): a flow's e-mails are not tracked for opens and clicks now; FX2 and FX3 left plan flows-more; tracking gets its own plan after the launch
+- decisions-made-product-242.md: Decisions made, product part 242 (2026-12-16): a flow's e-mails are not tracked for opens and clicks now; the two steps for it left the Flows plan; tracking gets its own plan after the launch
 - decisions-made-product-243.md: Decisions made, product part 243 (2026-12-16): the software is made ready for post-quantum; a release is verified with P-384 and SLH-DSA together; beta sites move by hand
 - decisions-made-product-244.md: Decisions made, product part 244 (2026-12-16): a site whose PHP has no OpenSSL updates on the post-quantum release signature alone, with a System Status warning
 - decisions-made-product-245.md: Decisions made, product part 245 (2026-12-16): the comments widget gets the thread look people know from social sites: replies under a comment, likes by members, an action row, own edit
