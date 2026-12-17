@@ -13,6 +13,6 @@ description: Decisions made, workspace part 73 (2026-12-16): a channel gets Mark
 - A typing line. Before: the channel view had none (`workspace/direct-messages-scope.md` said so of direct messages). Decided: a channel, a discussion and a direct message show who is writing.
 - The message menu. Before: a message's right-click menu held 26 entries in one list with two dividers, about three quarters of a 820 px window's height. Decided: the entries are grouped, the list a person meets first is short.
 - For running sites: nothing stored changes its meaning and no setting is added; a read mark moved back counts messages unread that were unread before it was read.
-- The plan: `plans/channel-comforts.md`.
+- Built: `workspace/channel-comforts.md`.
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/channel-comforts.md
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/channel-comforts.md

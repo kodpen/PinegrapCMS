@@ -6,10 +6,10 @@ description: The system lines a Workspace channel writes when people join, leave
 ## Which lines do people coming and going write?
 - `ws_channel_join()`: "{person} joined the channel" (`ws_channel_join_line()`), only on a real join of a public channel that is not archived.
 - `ws_channel_leave()`: in every kind of channel, a public one too, "{person} left the channel" / "… left the discussion", or "{person} was removed by {actor}" (`ws_channel_leave_line()`). None in a concluded discussion or an archived channel.
-- After the leave line, what followed it (`ws_channel_leave_outcome()`, `ws_channel_leave_after_line()`): the owner went out and the channel passed to its longest member, "{person} is now the owner of this channel." ("… of this discussion."); the owner went out last of a channel other than a public one, which is archived, "Nobody is left in this channel, so it was archived." A public channel nobody is left in keeps its owner and gets no line.
+- After the leave line, what followed it (`ws_channel_leave_outcome()`, `ws_channel_leave_after_line()`): the owner went out and the channel passed to its longest member, "{person} is now the owner of this channel." ("… of this discussion."); the owner went out last of a channel other than a public one, which is archived, "Nobody is left in this channel, so it was archived." A public channel nobody is left in keeps its owner and gets no line: staff manage a public channel whoever owns it.
 - The last person out of a discussion concludes it (`ws_thread_conclude_left()` through `ws_thread_conclude()`) with the conclude line of a person's Conclude, "{person} concluded the discussion. It is kept until {date}, …" (`ws_thread_conclude_line()`), naming who left last.
 - `ws_settings_department_save()`: the people the save really brought into the department's channel, one line, "The department “{name}” brought {people} into this channel." (`ws_channel_department_line()`). None when nobody new came in or the channel is archived.
-- Before (until the channel-event-lines work): joining wrote nothing and leaving a public channel wrote nothing. Owner (2026-12-16): "Satır yazılsın, zil çalmasın"; `workflow/decisions-made-workspace-72.md`.
+- Before #15846 and #15875: joining wrote nothing and leaving a public channel wrote nothing. Owner (2026-12-16): "Satır yazılsın, zil çalmasın"; `workflow/decisions-made-workspace-72.md`.
 
 ## Does a line ring, count or wake?
 - No, as every channel event line (`channel-event-lines-rule.md`); `tests/workspace_channel_join_leave_lines_test.php` holds it.

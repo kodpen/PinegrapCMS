@@ -1,6 +1,6 @@
 ---
 name: workspace-context-menu
-description: Workspace messages take focus (one roving Tab stop); the own context menu and floating boxes give focus back, Tab closes a menu, radio entries, aria-haspopup openers
+description: Workspace messages take focus (one roving Tab stop); the own context menu and floating boxes give focus back, Tab closes a menu, submenus, radio entries, aria-haspopup openers
 ---
 
 ## How does a keyboard user reach a message?
@@ -18,6 +18,10 @@ description: Workspace messages take focus (one roving Tab stop); the own contex
 - Up/Down (wrapping), Home/End, Escape (capture phase, kept from the dialog it sits in, pinned by `tests/bs6_workspace_overlays_test.php`), Tab closes. A floating box (emoji picker) keeps Tab, Home and End for its own fields.
 - The menu is `.ws-ctx.contextmenu.popover`, not `.menu`, so Bootstrap's menu keydown handler (`ui/own-menu-dropdown-keydown.md`) does not act on it.
 
+## How does a submenu work?
+- A message's menu holds "Make of it ›" and "More ›" (`message-menu-groups.md`, #15945): `ctxMenu()` draws an item with `sub` as a row with `aria-haspopup="menu"`, `aria-expanded` and a chevron.
+- Right or Enter opens it with its first entry focused; Left or Escape goes back one list, Escape in the first list closes the menu; Tab closes all. A pointer opens it beside the row (`subMenuPlace()`); on touch it takes the list's place under "‹ Back".
+
 ## What do screen readers hear?
 - An item with a `checked` key (the channel's notification levels) is `role="menuitemradio"` with `aria-checked`; the check icon stays.
 - A header row is `role="none"` and its text is the menu's `aria-label`.
@@ -25,4 +29,4 @@ description: Workspace messages take focus (one roving Tab stop); the own contex
 
 ## What else?
 - Insert table opens the "Add a table" window (`channel-table-window.md`), whose name or chosen card takes the focus once shown; the emoji picker already focuses its search box (not on a coarse pointer).
-- Pins: `tests/workspace_context_menu_test.php` (source). Not checked in a browser.
+- Pins: `tests/workspace_context_menu_test.php` (source). The submenus' pointer, touch and keys were opened in Chromium on a sandbox (#15945); the rest was not checked in a browser.

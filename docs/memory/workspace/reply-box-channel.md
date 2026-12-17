@@ -20,5 +20,5 @@ description: A channel reply's answered message drawn as a small box hooked to t
 - The server sends no box for a deleted or hidden answered message (`ws_guest_quote_reached()`), so the guest sees none. The guest's message carries only `parent` (at most 120 characters, a longer text cut with "…" by `ws_guest_quote_excerpt()`), not the further `quotes`, so an answer to several shows one box there.
 
 ## Why?
-- Owner (2026-12-16, agent channel message 2799): a reply shows the message it answers as a small bordered box above it, hooked to the reply; it replaced the 2 px quotation line. Plan `plans/reply-box.md` step RB1.
+- Owner (2026-12-16, agent channel message 2799, with a picture): a reply shows the message it answers as a small bordered box above it, hooked to the reply; it replaced the 2 px quotation line. "bizde sohbet sağlı sollu değil tek yönlü (asistan sohbetleri böyle ama orada benzer olabilir)". Built by #15808; no table, column or setting.
 - The talk with an assistant draws the same box over the person's bubble: `assistant-talk-line-bar.md`.
