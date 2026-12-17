@@ -368,24 +368,12 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             $liveform->validate_required_field('recurring_start_date_' . $product['id'], lang('Start Date is required.'));
                         }
                         
-                        // if credit/debit card is selected as a payment method and a payment gateway is selected and there is a value for the number of payments field,
-                        // then perform validation that is specific to payment gateways for number of payments
-                        if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY != '') && ($liveform->get_field_value('recurring_number_of_payments_' . $product['id']) != '')) {
-                            switch (ECOMMERCE_PAYMENT_GATEWAY) {
-                                case 'ClearCommerce':
-                                    // if the value is not 2-999, then mark error
-                                    if (($liveform->get_field_value('recurring_number_of_payments_' . $product['id']) < 2) || ($liveform->get_field_value('recurring_number_of_payments_' . $product['id']) > 999)) {
-                                        $liveform->mark_error('recurring_number_of_payments_' . $product['id'], lang('Number of Payments requires a value from 2-999.'));
-                                    }
-                                    break;
-                                    
-                                case 'First Data Global Gateway':
-                                    // if the value is not 1-99, then mark error
-                                    if (($liveform->get_field_value('recurring_number_of_payments_' . $product['id']) < 1) || ($liveform->get_field_value('recurring_number_of_payments_' . $product['id']) > 99)) {
-                                        $liveform->mark_error('recurring_number_of_payments_' . $product['id'], lang('Number of Payments requires a value from 1-99.'));
-                                    }
-                                    break;
-                            }
+                        // A whole number (blank is no limit), in the gateway's range: the
+                        // value goes into an unsigned column, where "3.5" or "abc" made
+                        // the update fail after the line was added.
+                        $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $product['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
+                        if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $product['id']) == false)) {
+                            $liveform->mark_error('recurring_number_of_payments_' . $product['id'], $payments_check[1]);
                         }
                         
                         // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce and there is a value for the start date, then validate start date
@@ -458,7 +446,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     if ($product['recurring_schedule_editable_by_customer'] == 1) {
                         // set values that will be updated
                         $recurring_payment_period = (string) $liveform->get_field_value('recurring_payment_period_' . $product['id']);
-                        $recurring_number_of_payments = $liveform->get_field_value('recurring_number_of_payments_' . $product['id']);
+                        $recurring_number_of_payments = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $product['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY)[0];
                         
                         // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce, then set start date to the value that the customer entered
                         if ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce')) {
@@ -569,7 +557,18 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                     // The line is priced in the cart's currency, as add_order_item() prices
                     // any other line: a market's fixed price or the converted base price.
+                    // The cart follows the visitor's market first, or a cart still in
+                    // the market the visitor left priced the line in that one's currency.
+                    pg_market_cart_sync();
                     $donation_amount = pg_market_cart_price($product['price'], $liveform->get_field_value('product_id')) * $actual_quantity;
+
+                    // A donation whose amount the visitor types has no price: this layout
+                    // has no amount box, so it would write a line of amount 0.
+                    if ($donation_amount <= 0) {
+                        $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(trim($product['name'] . ' - ' . $product['short_description'], ' -')))));
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
 
                 // else product is not a donation, so just prepare quantity
                 } else {
