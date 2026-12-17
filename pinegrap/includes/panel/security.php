@@ -114,6 +114,14 @@ function pg_panel_security_scan_act($request, $action)
     global $user;
 
     $user = pg_panel_security_scan_user();
+
+    // Quarantine and Restore move files: a GET, whose token a link or a log
+    // may carry, changes nothing.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
     validate_token();
     $act = isset($request['act']) && is_string($request['act']) ? $request['act'] : '';
     $result = pg_security_finding_act((int) ($request['id'] ?? 0), $act, $request['note'] ?? '', (int) $user['id']);
