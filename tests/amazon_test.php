@@ -423,3 +423,12 @@ function test_amazon_category_attributes_read_the_schema_link()
 
 	pg_assert_same('', pg_amazon_schema_url(array('schema' => array('link' => array('resource' => 'http://example.com/a.json')))), 'only https is followed');
 }
+
+// A product type's name goes into the definitions path as it is: a name
+// with a line break after it is no name.
+function test_amazon_product_type_name_has_no_line_break()
+{
+	pg_assert_true(pg_amazon_product_type_valid('LUGGAGE'));
+	pg_assert_false(pg_amazon_product_type_valid("LUGGAGE\n"));
+	pg_assert_false(pg_amazon_product_type_valid('luggage'));
+}

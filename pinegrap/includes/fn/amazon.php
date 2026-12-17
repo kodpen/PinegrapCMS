@@ -239,6 +239,20 @@ function pg_amazon_retry($result)
 }
 
 /**
+ * Whether a failed call of a batch waits for a later pass rather than being
+ * a verdict on its item: pg_amazon_retry(), or no connection or no access
+ * token (status -1, mp_amazon_api_call()), which says nothing of the item
+ * and would otherwise refuse every one of the batch. Pure.
+ *
+ * @param array $result
+ * @return bool
+ */
+function pg_amazon_waits($result)
+{
+    return pg_amazon_retry($result) || ((int) (isset($result['status']) ? $result['status'] : 0) === -1);
+}
+
+/**
  * Whether SP-API refused the access token as expired, so a renewed one may
  * be tried once. SP-API answers 403 for it, not 401. Pure.
  *
@@ -422,7 +436,7 @@ function pg_amazon_category_key($marketplace_id)
  */
 function pg_amazon_product_type_valid($name)
 {
-    return preg_match('/^[A-Z0-9_]{1,64}$/', (string) $name) === 1;
+    return preg_match('/^[A-Z0-9_]{1,64}$/D', (string) $name) === 1;
 }
 
 /**
@@ -862,19 +876,19 @@ function pg_amazon_offer_price($price_major, $rate, $currency)
 
     // The shop's price in hundredths first, so a float like 19.989999 is
     // the 1999 it stands for before the rate is applied.
-    $cents = round(round((float) $price_major * 100, 6) * (float) $rate);
+    $hundredths = round((float) $price_major * 100, 6) * (float) $rate;
 
-    if ($cents <= 0) {
-        return null;
-    }
-
+    // A currency without decimals is rounded once, from the exact product:
+    // rounding to the hundredth first would turn 12.495 yen into 13.
     if (pg_amazon_currency_digits($currency) === 0) {
-        $whole = (int) round($cents / 100);
+        $whole = (int) round(round($hundredths / 100, 6));
 
         return ($whole > 0) ? $whole : null;
     }
 
-    return round($cents / 100, 2);
+    $cents = round(round($hundredths, 6));
+
+    return ($cents > 0) ? round($cents / 100, 2) : null;
 }
 
 /**
