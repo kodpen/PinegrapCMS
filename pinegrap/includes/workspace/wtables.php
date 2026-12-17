@@ -1174,7 +1174,8 @@ function ws_wtable_column_from_row($row)
    --------------------------------------------------------------------------- */
 
 /**
- * Are the four tables there (2026.11.0, 11.0.110)?
+ * Are the four tables there (2026.11.0, 11.0.110)? Data's own gate
+ * (pg_data_enabled(), includes/fn/data_tables.php) answers.
  *
  * @return bool
  */
@@ -1183,11 +1184,7 @@ function ws_wtables_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = function_exists('pg_schema_has')
-            && pg_schema_has('ws_wtables')
-            && pg_schema_has('ws_wtable_columns')
-            && pg_schema_has('ws_wtable_rows')
-            && pg_schema_has('ws_wtable_shares');
+        $ready = function_exists('pg_data_enabled') && pg_data_enabled();
     }
 
     return $ready;
