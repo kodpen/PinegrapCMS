@@ -1622,6 +1622,7 @@
     "{var:1} is larger than {var:2}, the biggest single file this server accepts.": "{var:1}, bu sunucunun kabul ettiği en büyük tek dosya boyutu olan {var:2} değerinden büyük.",
     "{var:1} is longer than the {var:2} characters accepted.": "{var:1}, kabul edilen {var:2} karakterden uzun.",
     "{var:1} is moved to quarantine": "{var:1} karantinaya alınır",
+    "{var:1} is moved to quarantine out of the software's own folder; the site stops working if the software needs it": "{var:1} yazılımın kendi klasöründen karantinaya taşınır; yazılım bu dosyaya ihtiyaç duyuyorsa site çalışmaz",
     "{var:1} is new": "{var:1} yeni",
     "{var:1} is no longer allowed to send e-mail by itself": "{var:1} uygulamasının artık kendi başına e-posta gönderme izni yok",
     "{var:1} is no longer in the team. The talk can still be read.": "{var:1} artık ekipte değil. Konuşma okunabilir.",

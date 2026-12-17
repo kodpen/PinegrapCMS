@@ -218,7 +218,11 @@ function pg_maintenance_scan_fix_effects(array $line)
         }
 
         foreach (array_unique($places) as $place) {
-            $effects[] = array('kind' => 'go', 'text' => lang(array('string' => '{var:1} is moved to quarantine', 'vars' => $place)));
+            // A file at the root or under includes/ sits among the software's
+            // own files: the confirm says so, as moving one of those stops the site.
+            $effects[] = array('kind' => 'go', 'text' => pg_security_place_in_reference_scope($place)
+                ? lang(array('string' => '{var:1} is moved to quarantine out of the software\'s own folder; the site stops working if the software needs it', 'vars' => $place))
+                : lang(array('string' => '{var:1} is moved to quarantine', 'vars' => $place)));
         }
     } elseif ($action === 'turn_off') {
         $effects[] = array('kind' => 'go', 'text' => lang('The System Info page is closed to all but Administrators'));

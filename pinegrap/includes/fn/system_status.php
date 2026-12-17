@@ -344,6 +344,27 @@ function pg_integrity_reference_key($version, $git_ref)
     return (string) $version . (((string) $git_ref !== '') ? '@' . $git_ref : '');
 }
 
+// Is a cached GitHub tree the reference of the build installed: of this
+// version, kept under this build's key (a cache without a key counts as its
+// version), with files? Beta builds of one version share the version, so the
+// version alone would judge a new build by the previous build's tree. The
+// integrity check and the Security Scan both take their reference only
+// through this test.
+function pg_integrity_reference_current($cache, $version, $git_ref)
+{
+    if (!is_array($cache) || !isset($cache['version'], $cache['files']) || !is_array($cache['files']) || empty($cache['files'])) {
+        return false;
+    }
+
+    if ((string) $cache['version'] !== (string) $version) {
+        return false;
+    }
+
+    $key = isset($cache['key']) ? (string) $cache['key'] : (string) $cache['version'];
+
+    return $key === pg_integrity_reference_key($version, $git_ref);
+}
+
 /**
  * GET over https for the integrity check. Returns ['status' => int, 'body' =>
  * string], or false when no answer arrived at all (no route, TLS failure,
@@ -769,12 +790,8 @@ function check_directory_file_integrity()
         $git_ref = pg_integrity_build_ref();
         $reference_key = pg_integrity_reference_key($current_version, $git_ref);
 
-        $usable = is_array($github)
-            && isset($github['version'], $github['files'], $github['fetched'])
-            && ((string) $github['version'] === $current_version)
-            && ((isset($github['key']) ? (string) $github['key'] : (string) $github['version']) === $reference_key)
-            && is_array($github['files'])
-            && !empty($github['files']);
+        $usable = pg_integrity_reference_current($github, $current_version, $git_ref)
+            && isset($github['fetched']);
 
         $now = time();
 
