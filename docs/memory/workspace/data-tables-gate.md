@@ -15,6 +15,7 @@ module: data_tables
 - `workspace_recurring_job.php`: `ws_wtable_bin_purge()` on `ws_enabled() || pg_data_enabled()`, so binned tables and rows are deleted for good with the Workspace off.
 - `includes/api/modules.php`: the `data` module, the table routes alone with the Workspace off (`data-tables-api.md`).
 - The Data screen, `workspace_wtables.php`, through `ws_screen_gate()`'s `$data` flag (`data-tables-screen.md`).
+- The bell, `pg_notification_off_lines_on()` and `pg_notification_off_line()`: a table shared with one (`wtable_shared`) shows with the Workspace off (`automation-flows-bell.md`).
 - To come, each in its own step of `plans/data-on-site.md`: the main menu row, the site widget and `data_rows.php`.
 
 ## Where is it tested?

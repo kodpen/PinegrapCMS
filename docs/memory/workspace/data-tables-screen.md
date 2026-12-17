@@ -14,8 +14,8 @@ module: data_tables
 - Refused off: `table_home` (Belongs to), `card_post` (Show in the channel), `import_note` (notes are the Workspace's), `flow_from_table` (Run from table makes task boxes, which need the Workspace). An import kept with a channel is written as the person's own table.
 
 ## What does the screen leave out with it off?
-- The list: the Channels scope and the channel names (`$with_channels`); the empty list's line does not offer a channel.
-- A table: Channels in the Share window's Share with, Belongs to, Show in the channel, Show on a canvas, Run from table, Rows/Table from a note, the canvases that use it. The page's description reads "A table in Data.".
+- The list: the Channels scope and the channel names (`$with_channels`); the empty list's line does not offer a channel; no Canvases column (`ws_wtable_list_columns($workspace_on)`, canvases are the Workspace's; #16029).
+- A table: Channels in the Share window's Share with, whose label reads "Colleague to share with" ("Share with" was translated "person or channel"; #16029), Belongs to, Show in the channel, Show on a canvas, Run from table, Rows/Table from a note, the canvases that use it. The page's description reads "A table in Data.".
 
 ## What does a table tied to a channel show?
 - A problem line under the bar (`ws_wtable_workspace_problems()`, pure, a warning alert, in place of the "Table of the channel" note): the channel it belongs to, and how many channels it is shared with. The tie is kept as it is and works again once the Workspace is on; a channel share is still listed and may be taken back.
