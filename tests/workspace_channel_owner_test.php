@@ -126,6 +126,7 @@ function test_workspace_channel_owner_doors()
 
 	pg_assert_true($start !== false, 'the panel has the action');
 	pg_assert_contains('ws_channel_make_owner($viewer, $channel', substr($actions, $start, 600));
+	pg_assert_contains("'ws_channel_owner'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), 'the panel lets the action through');
 
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 

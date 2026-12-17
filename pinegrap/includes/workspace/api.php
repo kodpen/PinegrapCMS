@@ -750,8 +750,8 @@ function ws_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceChannelMembers',
             'summary'     => 'Make somebody the owner of a channel',
-            'description' => 'Hands a public or private channel to one of its members, as Make the owner in the channel\'s settings does: the owner before stays a member, the channel gets the line "{actor} made {person} the owner of this channel." and the new owner is notified, unless they are the owner of the application. Only an owner who may manage the channel may (403 forbidden otherwise); somebody not in the channel gets 409 not_member. A direct message, a mailbox\'s room, a talk with an assistant, a discussion (it keeps its starter), an archived channel, the owner already and somebody not on the team are refused with 422.',
-            'details'     => 'members lists the people afterwards, the new owner first with role owner; added and removed are empty.',
+            'description' => 'Hands a public or private channel to one of its members, as Make the owner in its settings does: the owner before stays a member, the channel gets a line and the new owner is notified. Only an owner who may manage the channel may (403); somebody not in the channel gets 409 not_member; other refusals are 422.',
+            'details'     => 'The line reads "{actor} made {person} the owner of this channel."; the new owner is not notified when they are the owner of the application. Refused with 422: a direct message, a mailbox\'s room, a talk with an assistant, a discussion (it keeps its starter), an archived channel, the owner already, somebody not on the team. members lists the people afterwards, the new owner with role owner; added and removed are empty.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'user_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The member who is to be the owner.'),

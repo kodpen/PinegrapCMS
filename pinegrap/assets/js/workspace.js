@@ -11031,10 +11031,11 @@
             }
 
             // The row's menu: Make the owner and Remove from the channel,
-            // never on the owner's row. Only a member of the team may be
-            // made the owner, of a channel that has one to hand over
-            // (ws_channel_owner_refusal()).
-            var mayRemove = member.id !== BOOT.me.id;
+            // never on the owner's row, and only while the viewer manages
+            // the channel (not once they handed it over). Only a member of
+            // the team may be made the owner, of a channel that has one to
+            // hand over (ws_channel_owner_refusal()).
+            var mayRemove = !!channel.can_manage && member.id !== BOOT.me.id;
             var mayOwn = !!channel.can_manage && !channel.archived && !member.gone
                 && (channel.kind === 'public' || channel.kind === 'private')
                 && BOOT.people.some(function (person) { return person.id === member.id; });
