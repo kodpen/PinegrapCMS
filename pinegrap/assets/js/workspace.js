@@ -12584,6 +12584,8 @@
             ring: (CFG.calls && CFG.calls.ring) || 45,
             max: (CFG.calls && CFG.calls.max) || 4,
             background: (CFG.calls && CFG.calls.background) || null,
+            // The Calls card's address, for who may open it.
+            relay: (CFG.calls && CFG.calls.relay) || '',
             soundOn: function () { return soundOn(CFG.api_url, CFG.me); },
             openChannel: function (channelId) { app.open(channelId, 0); },
             // Does Accept open the call's conversation in place? Where the

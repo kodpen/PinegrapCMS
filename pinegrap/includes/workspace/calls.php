@@ -1802,6 +1802,26 @@ function ws_call_js_strings()
         'call_device_busy' => lang('The microphone or camera is in use by another program.'),
         'call_device_failed' => lang('The microphone or camera could not be started.'),
         'call_unsupported' => lang('Calls are not supported in this browser.'),
+        // A video call joined without its camera; a refused or missing
+        // microphone's dialog; a microphone unplugged in the call.
+        'call_voice_no_camera' => lang('No camera was found, so you joined with your voice.'),
+        'call_voice_camera_denied' => lang('The camera is not allowed, so you joined with your voice.'),
+        'call_camera_none' => lang('No camera in this call'),
+        'call_mic_denied' => lang('The microphone is not allowed.'),
+        'call_mic_denied_how' => lang('Allow the microphone with the icon at the left of the browser\'s address bar, then try again.'),
+        'call_mic_missing_how' => lang('Plug in a microphone or a headset, then try again.'),
+        'call_ask_again'  => lang('Try again'),
+        'call_ask_cancel' => lang('Cancel'),
+        'call_ask_close'  => lang('Close'),
+        'call_mic_lost'   => lang('Your microphone was disconnected.'),
+        // The browser holds the others' sound back until a tap.
+        'call_tap_to_hear' => lang('Tap to hear'),
+        // A pair whose direct connection is blocked, and the relay's way.
+        'call_unmade'     => lang('The connection could not be made. One of the two networks blocks a direct connection.'),
+        'call_unmade_title' => lang('The connection could not be made.'),
+        'call_unmade_why' => lang('One of the two networks blocks a direct connection.'),
+        'call_relay'      => lang('A relay (TURN) in Site Settings › Channels › Calls lets such calls through.'),
+        'call_relay_link' => lang('Open the Calls settings'),
         'call_join'       => lang('Join the call'),
         'call_join_count' => ws_js_template('Join the call ({var:1}/{var:2})', 2),
         'call_full'       => lang('This call is full.'),

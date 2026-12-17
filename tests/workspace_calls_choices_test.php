@@ -123,7 +123,8 @@ function test_workspace_calls_choices_wiring()
 	pg_assert_true(substr_count($js, 'window.localStorage') === 2, 'the storage is touched in two places only (read and write)');
 	pg_assert_true((bool) preg_match('/function choicesLoad\(\) \{\s*try \{/', $js), 'reading the storage is wrapped in try/catch');
 	pg_assert_true((bool) preg_match('/function choicesSave\(change\) \{\s*try \{/', $js), 'writing the storage is wrapped in try/catch');
-	pg_assert_contains('getUserMedia(mediaAsk(kind, mine.devices, true))', $js, 'start, join and accept ask for the remembered devices, softly');
+	pg_assert_contains('devicesGet(kind, mine.devices)', $js, 'start, join and accept ask for the remembered devices');
+	pg_assert_contains('getUserMedia(mediaAsk(askKind, devices, true))', $js, 'softly, a video call without its camera too');
 	pg_assert_contains('choicesSave({ muted: mine.muted });', $js, 'Mute is remembered');
 	pg_assert_contains('choicesSave({ cameraOff: mine.cameraOff });', $js, 'the camera off is remembered');
 	pg_assert_contains("choicesSave(kind === 'audio' ? { audio: deviceId } : { video: deviceId });", $js, 'a microphone or camera picked is remembered');
