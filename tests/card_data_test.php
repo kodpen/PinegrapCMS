@@ -124,3 +124,90 @@ function test_order_report_masks_plain_card_number()
 	pg_assert_same(2, substr_count($src, 'pg_card_number_for_user($card_number, $user)'), 'decrypted and plain branches');
 	pg_assert_same(false, strpos($src, 'protect_credit_card_number('), 'no masking of its own');
 }
+
+// Runs $callback with an empty session and request and puts both back.
+function _test_card_data_liveform($callback)
+{
+	if (!class_exists('liveform', false)) {
+		require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+	}
+
+	$saved_session = isset($_SESSION) ? $_SESSION : null;
+	$saved_request = $_REQUEST;
+	$_SESSION = array();
+
+	try {
+		$callback();
+	} finally {
+		if (method_exists('liveform', 'forget_request_values')) {
+			liveform::forget_request_values();
+		}
+		$_REQUEST = $saved_request;
+		if ($saved_session === null) {
+			unset($_SESSION);
+		} else {
+			$_SESSION = $saved_session;
+		}
+	}
+}
+
+// A refused submit keeps no security code in the form's session data; the
+// submitting request still reads it, and every other field comes back.
+function test_liveform_security_code_not_in_session()
+{
+	_test_card_data_liveform(function () {
+		$_REQUEST = array(
+			'cardholder'               => 'Ada Buyer',
+			'card_verification_number' => ' 9371 ',
+		);
+
+		$form = new liveform('express_order');
+		$form->add_fields_to_session();
+
+		pg_assert_same('9371', $form->get_field_value('card_verification_number'), 'the submitting request reads the code');
+		pg_assert_same('9371', $form->get('card_verification_number'), 'get() reads it too');
+		pg_assert_true($form->field_in_session('card_verification_number'), 'the field counts as posted');
+		pg_assert_same(false, strpos(serialize($_SESSION), '9371'), 'no code in the session');
+		pg_assert_same('Ada Buyer', $_SESSION['software']['liveforms']['express_order'][0]['cardholder']['value'], 'other fields kept');
+
+		$form->validate_required_field('card_verification_number', 'Security Code is required.');
+		pg_assert_false($form->check_field_error('card_verification_number'), 'a typed code passes the required check');
+
+		$form->assign_field_value('card_verification_number', '4826');
+		$form->set('card_verification_number', '4826');
+		pg_assert_same(false, strpos(serialize($_SESSION), '4826'), 'assign_field_value() and set() keep it out too');
+		pg_assert_same('4826', $form->get_field_value('card_verification_number'), 'and the request still reads it');
+	});
+}
+
+// After a refused submit the security code field is drawn empty, in the same
+// request and in the next one; the cardholder is drawn back.
+function test_liveform_security_code_drawn_empty()
+{
+	_test_card_data_liveform(function () {
+		$_REQUEST = array(
+			'cardholder'               => 'Ada Buyer',
+			'card_verification_number' => '9371',
+		);
+
+		$form = new liveform('order_form');
+		$form->add_fields_to_session();
+
+		$same = $form->output_field(array('type' => 'text', 'name' => 'card_verification_number', 'id' => 'card_verification_number'));
+		pg_assert_same(false, strpos($same, '9371'), 'same request draws no code');
+
+		// The next request (the page drawn after the redirect).
+		liveform::forget_request_values();
+		$_REQUEST = array();
+		$form = new liveform('order_form');
+
+		$html = $form->output_field(array('type' => 'text', 'name' => 'card_verification_number', 'id' => 'card_verification_number'));
+		pg_assert_contains('value=""', $html, 'field drawn empty');
+		pg_assert_same(false, strpos($html, '9371'), 'no code drawn');
+		pg_assert_same('', (string) $form->get_field_value('card_verification_number'), 'no code read back');
+
+		$prepared = $form->prepare('<input type="text" name="card_verification_number" value=""><input type="text" name="cardholder" value="">');
+		pg_assert_same(false, strpos($prepared, '9371'), 'prepare() draws no code');
+		pg_assert_contains('value="Ada Buyer"', $prepared, 'cardholder drawn back');
+	});
+}

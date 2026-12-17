@@ -23,8 +23,11 @@ module: ecommerce
 ## Who sees the number in the panel?
 - A role-3 user without `view_card_data` sees it masked; `pg_card_number_for_user($number, $user)` holds the rule (already masked or empty passes through). View Order (#15107) and Order Report's Card Number level (`update_summarize_by_name()`, #15150) use it for a decrypted and for a plain stored number: an old plain number showed in full. The report prints a card number nowhere else (no CSV). Print Order still has its own copy of the branch and can adopt the helper.
 
+## Is the security code kept between submits?
+- No. `liveform` keeps `card_verification_number` for the posting request only (`liveform::is_request_only()`, a static store): `get_field_value()` reads it there for validation and the gateway call; the session holds `''`.
+- `output_field()` and `prepare()` draw the field empty, so after a refused submit the buyer types the code again. One rule for the order form (`submit_order.php`), the express order page and the Express Order widget; the card number and other fields come back as before.
+
 ## What is not covered?
-- The checkout's liveform session still holds the posted code until the form is cleared (session only, never a table).
 - The six legacy gateways are frozen; their requests still send the code to the gateway, which is the payment itself.
 
-Tests: `tests/card_data_test.php` (helpers, the panel masking rule and View Order's two calls, the sweep condition, a source check that no file writes the code from a value).
+Tests: `tests/card_data_test.php` (helpers, the liveform session and draw of the code, the panel masking rule and View Order's two calls, the sweep condition, a source check that no file writes the code from a value).
