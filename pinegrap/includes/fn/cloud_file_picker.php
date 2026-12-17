@@ -153,15 +153,12 @@ function pg_cloud_picker_source($provider, $choice)
     }
 
     if ($provider === 'dropbox') {
-        $link = isset($choice['link']) ? trim((string) $choice['link']) : '';
-        $parts = @parse_url($link);
-        $host = (is_array($parts) && isset($parts['host'])) ? strtolower($parts['host']) : '';
+        $link = (isset($choice['link']) && is_scalar($choice['link'])) ? trim((string) $choice['link']) : '';
+        $host = pg_cloud_picker_https_host($link);
 
         // Only Dropbox's download host: anything else would let the browser
         // name an address for the server to fetch.
-        if (!is_array($parts) || (strtolower($parts['scheme'] ?? '') !== 'https')
-            || isset($parts['user']) || isset($parts['port'])
-            || (($host !== 'dl.dropboxusercontent.com') && (substr($host, -strlen('.dl.dropboxusercontent.com')) !== '.dl.dropboxusercontent.com'))) {
+        if (($host !== 'dl.dropboxusercontent.com') && !pg_cloud_picker_host_under($host, '.dl.dropboxusercontent.com')) {
             $source['error'] = lang('The chosen file could not be found.');
 
             return $source;
@@ -291,21 +288,60 @@ function pg_cloud_picker_onedrive_meta($data)
  */
 function pg_cloud_picker_onedrive_download_url($url)
 {
-    $parts = @parse_url((string) $url);
-
-    if (!is_array($parts) || (strtolower($parts['scheme'] ?? '') !== 'https') || isset($parts['user']) || isset($parts['port']) || !isset($parts['host'])) {
-        return false;
-    }
-
-    $host = strtolower($parts['host']);
+    $host = pg_cloud_picker_https_host((string) $url);
 
     foreach (array('.sharepoint.com', '.1drv.com', '.microsoftpersonalcontent.com', '.livefilestore.com') as $suffix) {
-        if ((strlen($host) > strlen($suffix)) && (substr($host, -strlen($suffix)) === $suffix)) {
+        if (pg_cloud_picker_host_under($host, $suffix)) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * The host of an https address the server may download from, in lower case,
+ * or '' when the address is not one: another scheme, a user or a port, a
+ * control character anywhere, or a host that is not a plain DNS name. A
+ * character such as a backslash or a percent sign in the host can be read
+ * one way by parse_url() and another by curl, so the host the checks see
+ * would not be the host that is called.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_cloud_picker_https_host($url)
+{
+    $url = (string) $url;
+
+    if (($url === '') || (preg_match('/[\x00-\x1f\x7f\\\\]/', $url) === 1)) {
+        return '';
+    }
+
+    $parts = @parse_url($url);
+
+    if (!is_array($parts) || (strtolower($parts['scheme'] ?? '') !== 'https') || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || !isset($parts['host'])) {
+        return '';
+    }
+
+    $host = strtolower($parts['host']);
+
+    return (preg_match('/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/', $host) === 1) ? $host : '';
+}
+
+/**
+ * Whether a host lies under a domain ($suffix with its leading dot), not
+ * being the bare domain itself.
+ *
+ * @param string $host
+ * @param string $suffix
+ * @return bool
+ */
+function pg_cloud_picker_host_under($host, $suffix)
+{
+    $host = (string) $host;
+
+    return (strlen($host) > strlen($suffix)) && (substr($host, -strlen($suffix)) === $suffix);
 }
 
 /**
