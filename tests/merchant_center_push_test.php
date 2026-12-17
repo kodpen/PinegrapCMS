@@ -99,7 +99,9 @@ function test_merchant_push_verdict()
 {
 	pg_assert_same('ok', pg_merchant_push_verdict(200));
 	pg_assert_same('refused', pg_merchant_push_verdict(400));
-	pg_assert_same('refused', pg_merchant_push_verdict(404));
+	pg_assert_same('refused', pg_merchant_push_verdict(422));
+	pg_assert_same('account', pg_merchant_push_verdict(403), 'no access to the account: every product would be refused alike');
+	pg_assert_same('account', pg_merchant_push_verdict(404), 'the update source or the account is gone');
 	pg_assert_same('later', pg_merchant_push_verdict(429));
 	pg_assert_same('later', pg_merchant_push_verdict(408));
 	pg_assert_same('later', pg_merchant_push_verdict(401), 'a token being renewed is tried again');

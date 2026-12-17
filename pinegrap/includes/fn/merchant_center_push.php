@@ -92,15 +92,21 @@ function pg_merchant_push_input($item, $language, $country, $with_price, $with_s
 }
 
 // What an answer's HTTP status means for the product it was about: 'ok',
-// 'refused' (Google will refuse it again: written on the mapping row) or
-// 'later' (a rate limit, a timeout, their trouble, an expired token, no
-// answer at all: the product is tried again).
+// 'refused' (Google will refuse it again: written on the mapping row),
+// 'account' (403 or 404: no access to the Merchant Center account, or its
+// update source is gone, so every product would be refused alike) or 'later'
+// (a rate limit, a timeout, their trouble, an expired token, no answer at
+// all: the product is tried again).
 function pg_merchant_push_verdict($status)
 {
     $status = (int) $status;
 
     if (($status >= 200) && ($status < 300)) {
         return 'ok';
+    }
+
+    if (in_array($status, array(403, 404), true)) {
+        return 'account';
     }
 
     if (($status >= 400) && ($status < 500) && !in_array($status, array(401, 408, 429), true)) {
