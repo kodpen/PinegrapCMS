@@ -219,7 +219,225 @@ var PgDesignIssues = (function () {
         return String(cssClass || '').split(/\s+/).filter(function (c) { return c && c !== cls; }).join(' ');
     }
 
+    // ── Would a rule of the canvas beat the element's own class? ─────────
+    // An inline declaration beat every rule without !important; moved into
+    // `.pgs-xxxxxx` (one class) it loses to a stronger rule on the same
+    // property (`.btn:hover`, `.navbar-nav .nav-link.active`). Only the
+    // declarations no rule would beat move, so the look never changes and
+    // no !important or stronger selector is written.
+
+    // A selector list split at its top-level commas (not inside brackets,
+    // parentheses or strings).
+    function complexSelectors(list) {
+        var s = String(list || ''), out = [], depth = 0, quote = '', from = 0;
+        for (var i = 0; i < s.length; i++) {
+            var ch = s.charAt(i);
+            if (quote) {
+                if (ch === '\\') i++;
+                else if (ch === quote) quote = '';
+            } else if (ch === '\\') {
+                i++;
+            } else if (ch === '"' || ch === "'") {
+                quote = ch;
+            } else if (ch === '(' || ch === '[') {
+                depth++;
+            } else if ((ch === ')' || ch === ']') && depth > 0) {
+                depth--;
+            } else if (ch === ',' && depth === 0) {
+                out.push(s.slice(from, i).trim());
+                from = i + 1;
+            }
+        }
+        out.push(s.slice(from).trim());
+        return out.filter(Boolean);
+    }
+
+    // Escapes and strings out of the way, so a dot, a colon or a bracket in
+    // them is not read as selector syntax.
+    function plain(sel) {
+        return String(sel || '').replace(/\\[0-9a-fA-F]{1,6}\s?|\\[\s\S]/g, 'x')
+            .replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+    }
+
+    var IDENT = '[\\w\\u00a0-\\uffff-]+';
+
+    // A complex selector's specificity as [ids, classes, types], or null
+    // when it cannot be read for certain: :is(), :not(), :has(), :where()
+    // and other selector arguments, nesting (`&`), `:nth-child(… of …)`.
+    function specificity(sel) {
+        var s = plain(sel).trim();
+        if (!s || s.indexOf('&') >= 0) return null;
+        var a = 0, b = 0, c = 0, unsure = false;
+        s = s.replace(/\[[^\[\]]*\]/g, function () { b++; return ''; });
+        if (/[\[\]]/.test(s)) return null;
+        s = s.replace(/(::?)([\w-]+)\(([^()]*)\)/g, function (m, colons, name, arg) {
+            name = name.toLowerCase();
+            if (colons === '::') { c++; return ''; }
+            if (/^nth-(last-)?(child|of-type)$/.test(name)) {
+                if (/\sof\s/i.test(' ' + arg + ' ')) unsure = true;
+                b++;
+                return '';
+            }
+            if (name === 'lang' || name === 'dir') { b++; return ''; }
+            unsure = true;
+            return '';
+        });
+        if (unsure || /[()]/.test(s)) return null;
+        s = s.replace(new RegExp('::' + IDENT, 'g'), function () { c++; return ''; });
+        s = s.replace(/:(before|after|first-line|first-letter)(?![\w-])/gi, function () { c++; return ''; });
+        s = s.replace(new RegExp(':' + IDENT, 'g'), function () { b++; return ''; });
+        s = s.replace(new RegExp('#' + IDENT, 'g'), function () { a++; return ''; });
+        s = s.replace(new RegExp('\\.' + IDENT, 'g'), function () { b++; return ''; });
+        s = s.replace(/(?:[\w-]*|\*)\|/g, '');                           // a namespace prefix
+        s.replace(new RegExp(IDENT, 'g'), function () { c++; return ''; });
+        return [a, b, c];
+    }
+
+    // A rule for a pseudo-element styles another box, not the element.
+    function pseudoElement(sel) {
+        return /::|:(before|after|first-line|first-letter)(?![\w-])/i.test(plain(sel));
+    }
+
+    // The states the element can be in, taken as true: the selector with
+    // each written as `:is(*)`, which every element matches.
+    var STATES_RE = /:(hover|focus-visible|focus-within|focus|active|visited|any-link|link|target-within|target|disabled|enabled|checked|indeterminate|default|placeholder-shown|-webkit-autofill|autofill|user-valid|user-invalid|valid|invalid|in-range|out-of-range|required|optional|read-only|read-write|popover-open|open|modal|fullscreen|playing|paused|current)(?![\w-(])/gi;
+
+    function stateFree(sel) {
+        return String(sel || '').replace(STATES_RE, ':is(*)');
+    }
+
+    // An unsure selector read wide for the match: every selector argument
+    // taken as true, so a state inside :is() or :not() never hides it.
+    function loose(sel) {
+        var s = stateFree(sel), prev;
+        do {
+            prev = s;
+            s = s.replace(/:[\w-]+\([^()]*\)/g, '\u0001');
+        } while (s !== prev);
+        return s.replace(/\u0001/g, ':is(*)').replace(/&/g, '*');
+    }
+
+    // Shorthands whose longhands do not carry their name's words in order.
+    var SHORT = {
+        inset: ['top', 'right', 'bottom', 'left'], gap: ['row-gap', 'column-gap'], 'grid-gap': ['row-gap', 'column-gap'],
+        'place-items': ['align-items', 'justify-items'], 'place-content': ['align-content', 'justify-content'],
+        'place-self': ['align-self', 'justify-self'], columns: ['column-width', 'column-count'],
+        'flex-flow': ['flex-direction', 'flex-wrap'], font: ['line-height'],
+        'grid-area': ['grid-row-start', 'grid-row-end', 'grid-column-start', 'grid-column-end']
+    };
+
+    function bare(p) {
+        return String(p || '').trim().toLowerCase().replace(/^-(webkit|moz|ms|o)-/, '');
+    }
+
+    // Whether `a` sets `b`: the same property, or a shorthand whose words
+    // `b` carries in order from the same first word (`border-color` sets
+    // `border-top-color`, `margin` sets `margin-left`).
+    function covers(a, b) {
+        if (a === b || a === 'all') return true;
+        if (SHORT[a] && SHORT[a].indexOf(b) >= 0) return true;
+        var x = a.split('-'), y = b.split('-');
+        if (x[0] !== y[0] || x.length >= y.length) return false;
+        for (var i = 0, j = 0; j < y.length && i < x.length; j++) if (x[i] === y[j]) i++;
+        return i === x.length;
+    }
+
+    // Whether two declarations' properties touch: one sets the other. A
+    // custom property only meets itself.
+    function overlaps(a, b) {
+        a = String(a || '').trim();
+        b = String(b || '').trim();
+        if (a.indexOf('--') === 0 || b.indexOf('--') === 0) return a === b;
+        a = bare(a);
+        b = bare(b);
+        return covers(a, b) || covers(b, a);
+    }
+
+    // The canvas's rules made ready for one element's class: `rules` are
+    // { selector, props, us, late, media } (us: the rule's place in User
+    // Styles, -1 elsewhere; late: in a sheet after User Styles; media:
+    // inside an at-rule). The class's own base rule is dropped (the moved
+    // declarations go to its end); a rule counts as later than it when it
+    // stands after it in User Styles or in a later sheet. A class without a
+    // base rule gets one before its first rule in an at-rule, else at the
+    // end (PgCustomStyle.write()). Null stays null.
+    function cascadeAfter(rules, cls) {
+        if (!rules) return null;
+        var own = cls ? '.' + cls : '';
+        var at = Infinity;
+        var mention = cls ? new RegExp('\\.' + cls.replace(/[^\w-]/g, '') + '(?![\\w-])') : null;
+        rules.forEach(function (r) {
+            if (!own || !(r.us >= 0)) return;
+            if (!r.media && String(r.selector).trim() === own) at = Math.min(at, r.us);
+        });
+        if (at === Infinity && mention) {
+            rules.forEach(function (r) {
+                if (r.us >= 0 && r.media && mention.test(String(r.selector))) at = Math.min(at, r.us - 0.5);
+            });
+        }
+        return rules.filter(function (r) {
+            return !(own && r.us >= 0 && !r.media && String(r.selector).trim() === own);
+        }).map(function (r) {
+            return { selector: r.selector, props: r.props, after: !!r.late || (r.us >= 0 && r.us > at) };
+        });
+    }
+
+    var ONE_CLASS = [0, 1, 0];
+
+    function compare(x, y) {
+        return (x[0] - y[0]) || (x[1] - y[1]) || (x[2] - y[2]);
+    }
+
+    function important(v) {
+        return /!\s*important\s*$/i.test(String(v || ''));
+    }
+
+    // Whether `rule` would set `d` over the element's own class. `matches`
+    // tells whether the element matches a selector (one that throws counts
+    // as a match).
+    function beats(rule, d, matches) {
+        var imp = important(d.value);
+        var sets = (rule.props || []).some(function (p) {
+            return p && !!p.important === imp && overlaps(p.name, d.name);
+        });
+        if (!sets) return false;
+        return complexSelectors(rule.selector).some(function (sel) {
+            if (pseudoElement(sel)) return false;
+            var spec = specificity(sel);
+            var hit;
+            try { hit = !!matches(spec ? stateFree(sel) : loose(sel)); } catch (e) { hit = true; }
+            if (!hit) return false;
+            if (!spec) return true;
+            var cmp = compare(spec, ONE_CLASS);
+            return cmp > 0 || (cmp === 0 && !!rule.after);
+        });
+    }
+
+    // The inline declarations split into those that can move into the
+    // element's own class without changing its look and those that stay
+    // in its style: { move, stay }, each in the declarations' order.
+    // `rules`: cascadeAfter()'s; null (a sheet that cannot be read): all
+    // stay.
+    function staying(decls, rules, matches) {
+        var out = { move: [], stay: [] };
+        (decls || []).forEach(function (d) {
+            if (!d || !String(d.name || '').trim()) return;
+            var keep = !rules || rules.some(function (r) { return r && beats(r, d, matches); });
+            (keep ? out.stay : out.move).push(d);
+        });
+        return out;
+    }
+
+    // Declarations written back as a style attribute's value.
+    function styleText(decls) {
+        return (decls || []).map(function (d) {
+            return String(d.name).trim() + ': ' + String(d.value || '').trim();
+        }).join('; ');
+    }
+
     return { groups: groups, groupOf: groupOf, gather: gather, pick: pick, inGroup: inGroup,
         definedClasses: definedClasses, classFindings: classFindings, styleOf: styleOf, inlineFindings: inlineFindings,
-        movedBody: movedBody, withoutClass: withoutClass };
+        movedBody: movedBody, withoutClass: withoutClass,
+        complexSelectors: complexSelectors, specificity: specificity, overlaps: overlaps,
+        cascadeAfter: cascadeAfter, staying: staying, styleText: styleText };
 })();
