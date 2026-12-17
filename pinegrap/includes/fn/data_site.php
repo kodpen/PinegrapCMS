@@ -1268,12 +1268,33 @@ function pg_data_rows_checks_refusal($rules, $columns, $cells)
             return $refuse(lang('The value does not have the form this column asks for.'));
         }
 
-        if (isset($checks['one_of']) && is_array($checks['one_of']) && !in_array((string) $value, array_map('strval', $checks['one_of']), true)) {
+        if (isset($checks['one_of']) && is_array($checks['one_of']) && !pg_data_rows_one_of($value, $checks['one_of'])) {
             return $refuse(lang('The value is not one of the choices of this column.'));
         }
     }
 
     return null;
+}
+
+/**
+ * Whether a value is among a column's choices, compared as text: a list
+ * cell item by item, each item a choice. Pure.
+ *
+ * @param mixed $value  a checked cell value
+ * @param array $choices the rules' one_of
+ * @return bool
+ */
+function pg_data_rows_one_of($value, $choices)
+{
+    $choices = array_map('strval', array_filter((array) $choices, 'is_scalar'));
+
+    foreach (is_array($value) ? $value : array($value) as $item) {
+        if (!is_scalar($item) || !in_array((string) $item, $choices, true)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
