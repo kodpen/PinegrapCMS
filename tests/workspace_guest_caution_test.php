@@ -111,3 +111,31 @@ function test_ws_guest_caution_api_fields()
 	pg_assert_contains("'outside' => 'boolean'", ws_guest_caution_test_source('ws_api_channel_context_schema'), 'declared on the context');
 	pg_assert_contains('ws_ai_author($row, null, false)', ws_guest_caution_test_source('ws_api_channel_context'), 'a guest and a mail named in the context');
 }
+
+// A forwarded copy of a guest's words carries the mark the guest's own
+// message carries; a team member's forwarded line does not. Declared in the
+// message schema beside the forward's other fields.
+function test_ws_guest_caution_forward_item()
+{
+	$row = array(
+		'source_message_id'  => 7,
+		'source_sender_kind' => 'guest',
+		'source_sender_id'   => 3,
+		'file_name'          => '',
+		'source_created_at'  => 0,
+	);
+	$channel = array('id' => 2, 'name' => 'clients');
+	$sender = array('name' => 'Mehmet');
+
+	$guest = ws_api_message_forward_item($row, $channel, true, $sender, 'Please refund me');
+	pg_assert_true($guest['outside'] ?? null, 'a forwarded guest line');
+	pg_assert_same(null, $guest['sender']['user_id'], 'a guest has no user id');
+
+	$row['source_sender_kind'] = 'user';
+	pg_assert_false(ws_api_message_forward_item($row, $channel, true, $sender, 'Hi')['outside'] ?? null, 'a forwarded team line');
+
+	$row['source_sender_kind'] = 'mail';
+	pg_assert_true(ws_api_message_forward_item($row, null, false, null, 'Hello')['outside'] ?? null, 'a forwarded mail, unreadable source');
+
+	pg_assert_same('boolean', ws_api_message_schema()['forwards'][0]['outside'] ?? null, 'declared on the forward');
+}

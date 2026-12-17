@@ -51,6 +51,7 @@ function test_ws_api_forward_item_from_a_readable_channel()
 		'source_channel_name' => 'sales',
 		'can_open'            => true,
 		'sender'              => array('user_id' => 4, 'name' => 'Ada'),
+		'outside'             => false,
 		'text'                => 'Book the Ada venue',
 		'file_name'           => 'plan.pdf',
 		'created_at'          => '2026-01-01T00:00:00Z',
