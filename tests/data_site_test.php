@@ -1,0 +1,283 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a Data table's site access (includes/fn/data_site.php): who may
+ * view, add, update and delete at each level, the rows an update or a delete
+ * reaches, the check of the stored rules and levels, and the 2026.11.0 step
+ * that adds the five columns and the named people's table.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function data_site_test_table($levels = array())
+{
+	return array_merge(array(
+		'id' => '4',
+		'site_view' => '0',
+		'site_add' => '0',
+		'site_update' => '0',
+		'site_delete' => '0',
+		'site_rules' => null,
+	), $levels);
+}
+
+function data_site_test_columns()
+{
+	return array(
+		1 => 'text', 2 => 'number', 3 => 'money', 4 => 'date', 5 => 'status', 6 => 'checkbox', 7 => 'list',
+		8 => 'formula', 9 => 'person', 10 => 'row', 11 => 'link', 12 => 'lookup', 13 => 'rollup',
+	);
+}
+
+function test_data_site_a_table_starts_closed_for_every_action()
+{
+	$table = data_site_test_table();
+
+	foreach (array('view', 'add', 'update', 'delete') as $action) {
+		pg_assert_same(false, pg_data_site_may($table, $action, 7, array(7)), $action . ': nobody, even a named person');
+		pg_assert_same(false, pg_data_site_may($table, $action, 0, array()), $action . ': nobody, signed out');
+	}
+
+	pg_assert_same(false, pg_data_site_may(array('id' => 4), 'view', 7, array()), 'a row read before the step has no columns');
+}
+
+function test_data_site_named_people_are_the_only_ones_at_level_1()
+{
+	foreach (array('view', 'add', 'update', 'delete') as $action) {
+		$table = data_site_test_table(array('site_' . $action => '1'));
+
+		pg_assert_same(true, pg_data_site_may($table, $action, 7, array(3, 7)), $action . ': named');
+		pg_assert_same(true, pg_data_site_may($table, $action, 7, array('7')), $action . ': named, ids as read from the database');
+		pg_assert_same(false, pg_data_site_may($table, $action, 8, array(3, 7)), $action . ': a member not named');
+		pg_assert_same(false, pg_data_site_may($table, $action, 0, array(0)), $action . ': signed out is never named');
+	}
+}
+
+function test_data_site_every_signed_in_member_at_level_2()
+{
+	foreach (array('view', 'add', 'update', 'delete') as $action) {
+		$table = data_site_test_table(array('site_' . $action => 2));
+
+		pg_assert_same(true, pg_data_site_may($table, $action, 8, array()), $action . ': any member');
+		pg_assert_same(false, pg_data_site_may($table, $action, 0, array()), $action . ': signed out');
+		pg_assert_same(false, pg_data_site_may($table, $action, -3, array()), $action . ': not an account');
+	}
+}
+
+function test_data_site_everyone_at_level_3_only_for_view_and_add()
+{
+	foreach (array('view', 'add') as $action) {
+		$table = data_site_test_table(array('site_' . $action => 3));
+
+		pg_assert_same(true, pg_data_site_may($table, $action, 0, array()), $action . ': signed out');
+		pg_assert_same(true, pg_data_site_may($table, $action, 8, array()), $action . ': a member');
+	}
+
+	foreach (array('update', 'delete') as $action) {
+		$table = data_site_test_table(array('site_' . $action => 3));
+
+		pg_assert_same(false, pg_data_site_may($table, $action, 0, array()), $action . ': level 3 is refused, signed out');
+		pg_assert_same(false, pg_data_site_may($table, $action, 8, array(8)), $action . ': level 3 is refused, even named');
+	}
+}
+
+function test_data_site_an_unknown_action_or_level_is_no()
+{
+	pg_assert_same(false, pg_data_site_may(data_site_test_table(array('site_view' => 3)), 'export', 8, array(8)), 'an action not among the four');
+	pg_assert_same(false, pg_data_site_may(data_site_test_table(array('site_view' => 4)), 'view', 8, array(8)), 'a level above 3');
+	pg_assert_same(false, pg_data_site_may('table', 'view', 8, array(8)), 'not a row');
+	pg_assert_same(0, pg_data_site_level(data_site_test_table(array('site_delete' => 3)), 'delete'), 'level 3 reads as nobody on delete');
+	pg_assert_same(2, pg_data_site_level(data_site_test_table(array('site_update' => '2')), 'update'), 'a member on update');
+}
+
+function test_data_site_named_people_reach_every_row_and_members_their_own()
+{
+	$named = data_site_test_table(array('site_update' => 1, 'site_delete' => 1));
+	$members = data_site_test_table(array('site_update' => 2, 'site_delete' => 2));
+
+	foreach (array('update', 'delete') as $action) {
+		pg_assert_same('all', pg_data_site_row_scope($named, $action, 7, array(7)), $action . ': named people change every row');
+		pg_assert_same('own', pg_data_site_row_scope($members, $action, 7, array()), $action . ': a member changes their own');
+		pg_assert_same('', pg_data_site_row_scope($members, $action, 0, array()), $action . ': signed out reaches none');
+		pg_assert_same('', pg_data_site_row_scope($named, $action, 8, array(7)), $action . ': not named reaches none');
+	}
+
+	pg_assert_same('all', pg_data_site_row_scope(data_site_test_table(array('site_view' => 3)), 'view', 0, array()), 'view reads every row');
+	pg_assert_same('all', pg_data_site_row_scope(data_site_test_table(array('site_view' => 2)), 'view', 8, array()), 'a member reads every row');
+}
+
+function test_data_site_own_rows_are_those_the_member_added()
+{
+	pg_assert_same(true, pg_data_site_row_reached('all', array('created_by' => '3'), 7), 'every row');
+	pg_assert_same(true, pg_data_site_row_reached('own', array('created_by' => '7'), 7), 'the member added it');
+	pg_assert_same(false, pg_data_site_row_reached('own', array('created_by' => '3'), 7), 'another added it');
+	pg_assert_same(false, pg_data_site_row_reached('own', array('created_by' => '0'), 0), 'a visitor\'s row is nobody\'s own');
+	pg_assert_same(false, pg_data_site_row_reached('own', array(), 7), 'no owner');
+	pg_assert_same(false, pg_data_site_row_reached('', array('created_by' => '7'), 7), 'no scope');
+}
+
+function test_data_site_levels_check_refuses_everyone_on_update_and_delete()
+{
+	pg_assert_same(array(), pg_data_site_levels_check(array('view' => 3, 'add' => 3, 'update' => 2, 'delete' => 1)), 'allowed');
+	pg_assert_same(array('update'), pg_data_site_levels_check(array('view' => 0, 'add' => 0, 'update' => 3, 'delete' => 0)), 'update everyone');
+	pg_assert_same(array('delete'), pg_data_site_levels_check(array('view' => 0, 'add' => 0, 'update' => 0, 'delete' => 3)), 'delete everyone');
+	pg_assert_same(array('view', 'add'), pg_data_site_levels_check(array('view' => 5, 'add' => -1, 'update' => 0, 'delete' => 0)), 'out of range');
+	pg_assert_same(array('view', 'add', 'update', 'delete'), pg_data_site_levels_check(array()), 'missing levels');
+}
+
+function test_data_site_people_are_at_most_200_an_action()
+{
+	pg_assert_same(200, PG_DATA_SITE_PEOPLE_MAX);
+	pg_assert_same(array(), pg_data_site_people_check(array('view' => range(1, 200), 'delete' => array(4))), '200 is allowed');
+	pg_assert_same(array('view'), pg_data_site_people_check(array('view' => range(1, 201))), '201 is refused');
+	pg_assert_same(array('add'), pg_data_site_people_check(array('add' => array(3, 0))), 'not an account');
+	pg_assert_same(array('export'), pg_data_site_people_check(array('export' => array(3))), 'an unknown action');
+}
+
+function test_data_site_people_action_numbers()
+{
+	pg_assert_same(array('view' => 1, 'add' => 2, 'update' => 3, 'delete' => 4), pg_data_site_actions());
+}
+
+function test_data_site_empty_rules_are_valid_and_open_nothing()
+{
+	pg_assert_same(array(), pg_data_site_rules_check(array(), data_site_test_columns()), 'nothing set');
+
+	$rules = pg_data_site_rules_read(null);
+
+	pg_assert_same(array(), $rules['columns'], 'no column read');
+	pg_assert_same(array(), $rules['write'], 'no column written');
+	pg_assert_same(array(), $rules['events'], 'no flow, webhook or notice');
+	pg_assert_same(false, $rules['captcha']);
+	pg_assert_same($rules, pg_data_site_rules_read('{broken'), 'unreadable text reads as nothing set');
+	pg_assert_same(array(2, 4), pg_data_site_rules_read('{"columns":[2,"4"],"write":[1]}')['columns'], 'ids as ints');
+}
+
+function test_data_site_rules_open_only_plain_columns()
+{
+	$columns = data_site_test_columns();
+
+	pg_assert_same(array(), pg_data_site_rules_check(array('columns' => array(1, 2, 3, 4, 5, 6, 7, 8), 'write' => array(1, 2, 3, 4, 5, 6, 7)), $columns), 'the plain kinds, a formula to read');
+	pg_assert_same(array('columns:9', 'columns:10', 'columns:11', 'columns:12', 'columns:13'), pg_data_site_rules_check(array('columns' => array(9, 10, 11, 12, 13)), $columns), 'closed kinds');
+	pg_assert_same(array('write:8'), pg_data_site_rules_check(array('write' => array(8)), $columns), 'a formula is not written');
+	pg_assert_same(array('columns:99'), pg_data_site_rules_check(array('columns' => array(99)), $columns), 'a column the table lacks');
+	pg_assert_same(array('columns'), pg_data_site_rules_check(array('columns' => 'all'), $columns), 'not a list');
+}
+
+function test_data_site_rules_fixed_values()
+{
+	$columns = data_site_test_columns();
+
+	pg_assert_same(array(), pg_data_site_rules_check(array('fixed' => array(1 => 'web', 4 => 'now', 2 => 'elapsed', 6 => true)), $columns), 'a constant, now, elapsed');
+	pg_assert_same(array('fixed:1'), pg_data_site_rules_check(array('fixed' => array(1 => 'web'), 'write' => array(1)), $columns), 'a fixed column is not also written');
+	pg_assert_same(array('fixed:9'), pg_data_site_rules_check(array('fixed' => array(9 => 3)), $columns), 'a closed kind');
+	pg_assert_same(array('fixed:1'), pg_data_site_rules_check(array('fixed' => array(1 => array('a'))), $columns), 'not a constant');
+	pg_assert_same(array('fixed:4'), pg_data_site_rules_check(array('fixed' => array(4 => 'elapsed')), $columns), 'elapsed is a number');
+	pg_assert_same(array('fixed:2'), pg_data_site_rules_check(array('fixed' => array(2 => 'now')), $columns), 'now is a date');
+}
+
+function test_data_site_rules_checks_on_written_columns()
+{
+	$columns = data_site_test_columns();
+	$ok = array('write' => array(1, 2), 'checks' => array(
+		1 => array('max_length' => 40, 'pattern' => '^[a-z]+$', 'one_of' => array('a', 'b')),
+		2 => array('min' => 0, 'max' => 99.5),
+	));
+
+	pg_assert_same(array(), pg_data_site_rules_check($ok, $columns), 'valid checks');
+	pg_assert_same(array('checks:3'), pg_data_site_rules_check(array('write' => array(1), 'checks' => array(3 => array('min' => 1))), $columns), 'a column the site does not write');
+	pg_assert_same(array('checks:1'), pg_data_site_rules_check(array('write' => array(1), 'checks' => array(1 => array('pattern' => '(['))), $columns), 'a pattern that does not compile');
+	pg_assert_same(array('checks:1'), pg_data_site_rules_check(array('write' => array(1), 'checks' => array(1 => array('size' => 3))), $columns), 'an unknown check');
+	pg_assert_same(array('checks:2'), pg_data_site_rules_check(array('write' => array(2), 'checks' => array(2 => array('min' => 5, 'max' => 1))), $columns), 'min above max');
+	pg_assert_same(array('checks:1'), pg_data_site_rules_check(array('write' => array(1), 'checks' => array(1 => array('max_length' => -1))), $columns), 'a negative length');
+	pg_assert_same(array('checks:1'), pg_data_site_rules_check(array('write' => array(1), 'checks' => array(1 => array('one_of' => 'a'))), $columns), 'one_of is a list');
+}
+
+function test_data_site_rules_limits_captcha_and_events()
+{
+	$columns = data_site_test_columns();
+
+	pg_assert_same(array(), pg_data_site_rules_check(array('limits' => array('rows_per_member' => 1, 'adds_per_day' => 50, 'rows' => 5000), 'captcha' => true, 'events' => array('flows', 'webhooks', 'notifications')), $columns), 'allowed');
+	pg_assert_same(array('limits'), pg_data_site_rules_check(array('limits' => array('rows' => 5001)), $columns), 'above the table\'s ceiling');
+	pg_assert_same(array('limits'), pg_data_site_rules_check(array('limits' => array('adds_per_day' => -1)), $columns), 'negative');
+	pg_assert_same(array('limits'), pg_data_site_rules_check(array('limits' => array('per_hour' => 3)), $columns), 'an unknown limit');
+	pg_assert_same(array('captcha'), pg_data_site_rules_check(array('captcha' => 'yes'), $columns), 'a switch');
+	pg_assert_same(array('events'), pg_data_site_rules_check(array('events' => array('mail')), $columns), 'an unknown event');
+	pg_assert_same(array('rules'), pg_data_site_rules_check(array('owner' => 3), $columns), 'an unknown key');
+	pg_assert_same(array('rules'), pg_data_site_rules_check('{}', $columns), 'not decoded');
+}
+
+function data_site_test_source($relative)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+}
+
+function data_site_test_step()
+{
+	$source = data_site_test_source('includes/migrations/2026.11.0.php');
+
+	if (!preg_match('/^function upgrade_2026_11_0_ws_wtable_site_access\(\) \{\n(.*?)\n\}\n/ms', $source . "\n", $match)) {
+		return '';
+	}
+
+	return $match[1];
+}
+
+function test_data_site_schema_step_is_called_once_under_a_label_of_its_own()
+{
+	$source = data_site_test_source('includes/migrations/2026.11.0.php');
+
+	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_ws_wtable_site_access(); // 11.0.331\n"), 'called once from upgrade_to_2026_11_0()');
+
+	preg_match('/function upgrade_to_2026_11_0\(\) \{(.*?)\n\}\n/s', $source, $entry);
+	preg_match_all('#// (11\.0\.\d+)\n#', isset($entry[1]) ? $entry[1] : '', $labels);
+
+	pg_assert_same(1, count(array_keys($labels[1], '11.0.331', true)), 'no other step carries 11.0.331');
+}
+
+function test_data_site_schema_step_adds_the_columns_and_the_table_through_the_helpers()
+{
+	$step = data_site_test_step();
+
+	pg_assert_true($step !== '', 'the step function is found');
+
+	foreach (array('site_view', 'site_add', 'site_update', 'site_delete') as $column) {
+		pg_assert_contains("'" . $column . "'", $step, $column);
+	}
+
+	pg_assert_contains('"TINYINT UNSIGNED NOT NULL DEFAULT 0"', $step, 'closed by default');
+	pg_assert_contains("'site_rules'   => \"MEDIUMTEXT NULL\",", $step, 'the rules');
+	pg_assert_contains("install_add_columns_instant('ws_wtables', \$columns)", $step, 'in place first');
+	pg_assert_contains("install_add_column('ws_wtables', \$column, \$definition);", $step, 'one by one where the server cannot');
+	pg_assert_contains("install_create_table('ws_wtable_site_people', \"CREATE TABLE ws_wtable_site_people (", $step, 'the table, guarded');
+	pg_assert_contains('table_id INT UNSIGNED NOT NULL,', $step);
+	pg_assert_contains('action   TINYINT UNSIGNED NOT NULL,', $step);
+	pg_assert_contains('user_id  INT UNSIGNED NOT NULL,', $step);
+	pg_assert_contains('PRIMARY KEY (table_id, action, user_id),', $step, 'one line a person and action');
+	pg_assert_contains('KEY idx_user (user_id)', $step, 'a removed user\'s lines');
+	pg_assert_contains(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci', $step, 'InnoDB, the site character set');
+	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'no ALTER of its own');
+	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement, no data moved');
+	pg_assert_true(preg_match("/install_note\\('[^']+'\\);\\s*\$/", $step) === 1, 'ends with a note for the operator');
+}
+
+function test_data_site_the_table_is_one_of_the_software_tables()
+{
+	pg_assert_contains("\t\t'ws_wtable_site_people',\n", data_site_test_source('install/index.php'), 'get_tables() lists it');
+}
+
+function test_data_site_people_go_with_the_account_and_the_table()
+{
+	pg_assert_contains('pg_data_site_forget_user($user_id);', data_site_test_source('includes/fn/user_write.php'), 'a deleted account');
+	pg_assert_contains("'ws_wtable_site_people'", data_site_test_source('includes/fn/privacy.php'), 'erased with the person');
+	pg_assert_contains('pg_data_site_forget_table($id);', data_site_test_source('includes/workspace/wtables.php'), 'a table deleted for good');
+	pg_assert_contains("'ws_wtable_site_people' => array(", data_site_test_source('includes/fn/privacy_inventory.php'), 'the inventory');
+}

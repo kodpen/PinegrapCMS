@@ -319,6 +319,8 @@ function pg_privacy_inventory()
             'purpose' => 'Rows of workflow tables', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'ws_wtable_row_bin' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
             'purpose' => 'Rows in a workflow table\'s bin', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_wtable_site_people' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Members named on a data table\'s site access', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
 
         // Requests about personal data (includes/fn/privacy_requests.php).
         'privacy_requests' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'visitor'),
