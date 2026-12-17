@@ -18,4 +18,4 @@ description: Bug hunt of the CSP reporter, its store and the built-in policy hea
 ## What was left?
 - `csp_report.php` has no per-address rate limit: the counters need the database, which the endpoint keeps out of by design (`waf-csp-builtin-and-reporter.md`). The group cap keeps a flood bounded.
 
-PR: #PRNUM
+PR: #16114
