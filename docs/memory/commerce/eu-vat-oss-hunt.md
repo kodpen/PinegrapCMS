@@ -1,6 +1,6 @@
 ---
 name: eu-vat-oss-hunt
-description: Bug hunt of the EU VAT id check, the checkout's reverse charge and its order, receipt and API views (2026-12-17): nothing to fix, what read clean, the goods-delivery question left for a decision
+description: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096
 module: vat_check
 ---
 
@@ -18,4 +18,4 @@ module: vat_check
 - The OSS report's money stays in integer minor units, euro conversion uses `round()`; refunds and shipping are left out by design (`tax-oss-report.md`).
 
 ## What was left?
-- An open question, not a fix: the reverse charge follows the billing country only. A buyer with a confirmed VAT id of another member state whose goods are delivered to a recipient in the shop's own member state gets the whole order without VAT, though goods that never leave the seller's state are a domestic sale. Whether the exemption should drop for such lines is a tax rule for the owner; it was asked in the hunt's PR.
+- The reverse charge followed the billing country only, so goods delivered to a recipient in the shop's own member state went without VAT. Architect (2026-12-17): the reverse charge is decided per line, not per order: a goods line whose recipient is in the shop's country is taxed; other lines and lines without a recipient stay exempt. The fix is bug #16096.
