@@ -768,7 +768,7 @@ function pg_comments_own_form_html($mode, $data)
     } else {
         $html .= '<div class="mb-2">' . $text('message_html') . '</div>'
             . '<p class="mb-2">' . h(lang('Delete this comment?')) . '</p>'
-            . '<button type="submit" class="btn btn-danger btn-sm">' . h(lang('Delete')) . '</button>';
+            . '<button type="submit" class="btn btn-primary btn-sm">' . h(lang('Delete')) . '</button>';
     }
 
     return $html . ' <a class="btn btn-link btn-sm" href="' . h($text('cancel_url')) . '" rel="nofollow" data-pg-comment-own-cancel="' . $id . '">'
@@ -5713,7 +5713,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $label_lower = mb_strtolower($label);
     $count = (int) $read['count'];
     $path = _pg_sw_current_path();
-    $params = _pg_sw_query_params();
+    // An open edit form or delete question is no part of any link the
+    // thread draws: a comment's permalink, its reply or the page links.
+    $params = array_diff_key(_pg_sw_query_params(), array('comment_edit' => true, 'comment_delete' => true));
     $urls = pg_comments_widget_view_urls($path, $params);
     $author = '';
 
@@ -5791,7 +5793,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $own_user = ($own_on && $audience['session'] && $signed_in && !$as['sample']) ? $user_id : 0;
     $own_review = !empty($read['review']) || pg_review_gate_applies($post_type, $post_id);
     $own_held = !$settings['auto_publish'] && !$is_staff;
-    $own_send_to = pg_comments_widget_page_url($path, $params, array('comment_edit', 'comment_delete'), array(), '');
+    $own_send_to = pg_comments_widget_page_url($path, $params, array(), array(), '');
 
     foreach ($drawn as $entry) {
         $like = pg_comments_widget_like_row($entry['row'], $likes_on, $like_user, $liked_ids);
@@ -5828,7 +5830,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $values = pg_comments_widget_row_values($entry['row'], $row_flags, $env)
             + pg_comments_widget_link_values($entry, $parent_row, isset($paged['ids'][$entry['parent_id']]), $path, $params, $reply_ok, $form_names['anchor']);
         $own_link = function ($name) use ($path, $params, $entry) {
-            return pg_comments_widget_page_url($path, $params, array('comment', 'comment_edit', 'comment_delete', 'reply_to'),
+            return pg_comments_widget_page_url($path, $params, array('comment', 'reply_to'),
                 array($name => $entry['id']), 'c-' . $entry['id']);
         };
 
