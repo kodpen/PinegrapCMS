@@ -83,9 +83,10 @@ function ws_note_export_name($title, $id, &$taken = array())
 
     $key = mb_strtolower($name);
 
-    // A name Windows keeps for a device makes no file there: taken as used,
-    // so the id is put after it.
-    if (preg_match('/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i', $name)) {
+    // A name Windows keeps for a device makes no file there, whatever
+    // follows its first dot ("aux.backup.md" too): taken as used, so the id
+    // is put after it.
+    if (preg_match('/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i', $name)) {
         $taken[$key] = true;
     }
 
