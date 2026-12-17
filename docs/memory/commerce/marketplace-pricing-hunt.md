@@ -1,10 +1,11 @@
 ---
 name: marketplace-pricing-hunt
-description: Bug hunt of the marketplace price rules (2026-12-17): subcategory precedence, unpriced products, zero with an ending, removed accounts, words in boxes; what read clean, what is left
+description: Bug hunt of the marketplace price rules (2026-12-17): ,90/,99 lost on save, subcategory precedence, unpriced products, zero with an ending, removed accounts; what read clean, what is left
 module: marketplace_pricing
 ---
 
 ## What was fixed?
+- Pricing tab: a rule or the account's row with the ,90 or ,99 ending drew as None (PHP turns the keys '90'/'99' into integers; the strict compare failed), so any later save of the drawer reset the ending to None and moved the prices. Compared as strings now.
 - Precedence: a product filed both in a category and in its subcategory took the parent's rule when the parent had the lower id. The deepest ruled group in the tree wins now (`mp_pricing_pick_rule()`).
 - An unpriced product (site price 0) went out at the rule's fixed amount or at 0,90 / 0,99 from its ending. It stays at 0 now, and the driver refuses it as before any rule.
 - A rule whose fixed amount took the whole price away sent 0,90, 0,99 or 1,00 from its ending; `whole` rounded a price under 0,50 to 0. Zero takes no ending now and a positive price never rounds to 0 (`mp_pricing_round()`). A floor still lifts it.
