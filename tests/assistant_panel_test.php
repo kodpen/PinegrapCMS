@@ -463,3 +463,12 @@ function test_assistant_panel_try_again_takes_up_go_on()
 	pg_assert_same(2, substr_count($talk, 'failedContinues = continues || 0;'), 'kept on both failures of a send');
 	pg_assert_contains('ask(text, takenUp);', $talk, 'Try again sends it as it was');
 }
+
+function test_assistant_panel_copy_a_file_line()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// A line that carries only a file copies its name, as Reply quotes it,
+	// never an empty text over what the clipboard held.
+	pg_assert_contains('var text = plainText(item) || ((item.file && item.file.name) ? item.file.name : "");', $talk, 'the file\'s name');
+}

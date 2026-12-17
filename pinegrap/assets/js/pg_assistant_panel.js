@@ -22,7 +22,7 @@
  *
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
- * fresh is set: a line was just written into it.
+ * fresh is set: a line was just written into it, and on key's talk.
  *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
