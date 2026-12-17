@@ -716,7 +716,7 @@ function ws_talk_piece_video_keep($user_id, $piece, $path)
     }
 
     ws_talk_piece_close($user_id, $piece, 'piece_drawn', array('file_id' => (int) $stored['file_id'], 'width' => (int) $piece['w'],
-        'height' => (int) $piece['h'], 'ms' => (int) $piece['ms'], 'size' => $size, 'format' => $piece['format']));
+        'height' => (int) $piece['h'], 'ms' => (int) $piece['ms'], 'size' => $size, 'format' => $piece['format'], 'source' => (int) $piece['source']));
 
     return true;
 }

@@ -4746,6 +4746,10 @@ function ws_ai_tools($row)
             $tools[] = ws_talk_video_tool($tool);
         }
 
+        // A document shown as its own card under the answer
+        // (assistant_talk_results.php).
+        $tools[] = ws_talk_document_tool($tool);
+
         // Asked from an open Artifact Canvas: its operations go to that
         // canvas with the answer (assistant_talk_canvas.php).
         if (function_exists('ws_talk_canvas_asked') && ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
@@ -4947,6 +4951,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // (assistant_talk_pieces.php).
     if (($name === 'make_video') && ((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
         return ws_talk_video_make($asker, $row, (array) $args);
+    }
+
+    // write_document in a talk keeps the document for the answer's card
+    // (assistant_talk_results.php).
+    if (($name === 'write_document') && ((int) ($row['channel_id'] ?? 0) > 0)) {
+        return ws_talk_document_write($row, (array) $args);
     }
 
     // draw_picture asked in a talk, not for a Studio page, draws into the

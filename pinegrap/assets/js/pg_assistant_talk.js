@@ -324,7 +324,7 @@
             // Under an answer: its work list, its proposals' cards, its
             // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again}));
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post}));
             }
 
             // What the holder's own place puts under an answer (the canvas:
@@ -1023,6 +1023,22 @@
             field.value = text;
             field.dispatchEvent(new Event("input"));
             field.focus();
+        }
+
+        // A Workspace action a card's window runs (a document saved as a
+        // note or sent to a channel): its data, or the server's sentence.
+        function post(request) {
+            return new Promise(function (resolve, reject) {
+                send(request).done(function (answer) {
+                    if (answer && answer.status === "success") {
+                        resolve(answer.data || {});
+                        return;
+                    }
+                    reject((answer && answer.message) || "");
+                }).fail(function () {
+                    reject("");
+                });
+            });
         }
 
         // "Go on" under an answer: a line that carries on its job.

@@ -42,6 +42,15 @@
  *   and size, then "Edit in Artifact Canvas" (filled) and "Send to
  *   channel" (quiet), which open the File Manager on the file, and "Draw
  *   again" (ghost, at the right), which puts its words in the writing box.
+ * - results(): a video drawn in the background (line.videos, built by
+ *   ws_talk_video_card()): its first frame, name, length and size, then
+ *   "Open" (filled, the canvas it was made of in the Artifact Canvas),
+ *   "Send to channel" (quiet) and "Draw again" (ghost); a document the
+ *   assistant wrote (line.documents, ws_talk_document_card()): its title
+ *   and first lines, then "Save as note" (filled), "Send to channel"
+ *   (quiet) and "Open" (ghost, reads it in a window). Save and Send open a
+ *   window whose last button writes it (ws_note_save,
+ *   ws_note_channel_write); nothing is written before.
  * - links(): the records and reports the answer names, as small quiet
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
@@ -530,6 +539,265 @@
         return box;
     }
 
+    // One video's card: its first frame, name, length and size; "Open"
+    // and "Send to channel" are the server's addresses, "Draw again" puts
+    // its words in the writing box.
+    function video(data, words, again) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture pg-assistant-video");
+        var frame = el("div", "pg-assistant-picture-frame");
+        var player = el("video", "");
+
+        // The metadata alone: the first frame shows, nothing plays.
+        player.preload = "metadata";
+        player.controls = true;
+        player.muted = true;
+        player.playsInline = true;
+        player.src = data.url + "#t=0.001";
+        player.setAttribute("aria-label", data.name);
+        if (data.width && data.height) {
+            player.width = data.width;
+            player.height = data.height;
+        }
+        frame.appendChild(player);
+        node.appendChild(frame);
+        node.appendChild(el("div", "pg-assistant-card-title", data.name));
+        node.appendChild(el("p", "pg-text-meta", data.meta));
+
+        var foot = el("div", "pg-assistant-card-foot");
+        var open = el("a", "pg-button pg-button-sm pg-button-fill", words.open);
+        var send = el("a", "pg-button pg-button-sm pg-button-quiet", words.send_channel);
+
+        open.href = data.open;
+        send.href = data.send;
+        foot.appendChild(open);
+        foot.appendChild(send);
+
+        if (again) {
+            var redraw = button("pg-button-ghost pg-assistant-card-dismiss", words.draw_again);
+            redraw.addEventListener("click", function () {
+                again(words.draw_again_video_text);
+            });
+            foot.appendChild(redraw);
+        }
+
+        node.appendChild(foot);
+
+        return node;
+    }
+
+    // A window of the talk's documents, built once and filled each time:
+    // its body and, unless it only reads, a foot of Cancel and the button
+    // that does the work.
+    var docDialogs = {};
+
+    function docDialog(kind, title, words) {
+        if (!docDialogs[kind]) {
+            docDialogs[kind] = pgUI.dialog.build({
+                id: "pg_assistant_doc_" + kind,
+                title: "",
+                size: (kind === "read") ? "lg" : "",
+                footer: kind !== "read",
+                closeLabel: words.close
+            });
+            docDialogs[kind].root.classList.add("pg-assistant-doc-dialog");
+            document.body.appendChild(docDialogs[kind].root);
+        }
+
+        var parts = docDialogs[kind];
+
+        parts.title.textContent = title;
+        parts.body.textContent = "";
+        if (parts.footer) {
+            parts.footer.textContent = "";
+        }
+
+        return parts;
+    }
+
+    // "Open": the document to read, as the Workspace draws a note.
+    function readDocument(data, words) {
+        var parts = docDialog("read", data.title, words);
+        var text = el("div", "pg-assistant-doc-text");
+
+        // The server's markup of the text (ws_render_body()).
+        text.innerHTML = data.html;
+        parts.body.appendChild(text);
+        pgUI.dialog.show(parts.root);
+    }
+
+    // The foot of a window that writes: Cancel and its button, which is
+    // pressed once; a refusal says why under the fields and lets it be
+    // pressed again. run() answers a Promise of the toast's words.
+    function docFoot(parts, words, label, iconName, run) {
+        var cancel = button("pg-button-ghost", words.cancel);
+        var go = button("pg-button-fill", label, iconName);
+        var trouble = el("p", "pg-text-meta pg-assistant-card-error");
+
+        trouble.setAttribute("role", "alert");
+        trouble.hidden = true;
+        parts.body.appendChild(trouble);
+        cancel.setAttribute("data-bs-dismiss", "dialog");
+        parts.footer.appendChild(cancel);
+        parts.footer.appendChild(go);
+
+        go.addEventListener("click", function () {
+            go.disabled = true;
+            trouble.hidden = true;
+            run().then(function (done) {
+                pgUI.dialog.hide(parts.root).then(function () {
+                    if (window.pgToast) {
+                        window.pgToast({message: done.text, variant: "success", link: done.link});
+                    }
+                });
+            }, function (message) {
+                go.disabled = false;
+                trouble.textContent = message || words.failed;
+                trouble.hidden = false;
+            });
+        });
+
+        return go;
+    }
+
+    function field(labelText, control) {
+        var wrap = el("div", "pg-assistant-doc-field");
+        var label = el("label", "pg-field-label", labelText);
+
+        seq += 1;
+        control.id = "pg-assistant-doc-" + seq;
+        label.htmlFor = control.id;
+        wrap.appendChild(label);
+        wrap.appendChild(control);
+
+        return wrap;
+    }
+
+    // "Save as note": its title to change, the first lines; the note is
+    // made only by the window's "Save as note" (ws_note_save).
+    function saveDocument(data, words, post) {
+        var parts = docDialog("note", words.save_note, words);
+        var title = el("input", "pg-input");
+
+        title.type = "text";
+        title.maxLength = 200;
+        title.value = data.title;
+        parts.body.appendChild(el("p", "pg-text-meta", words.doc_note_line));
+        parts.body.appendChild(field(words.doc_title, title));
+        parts.body.appendChild(el("p", "pg-assistant-doc-lines", data.lines));
+        docFoot(parts, words, words.save_note, "bi-journal-plus", function () {
+            return post({action: "ws_note_save", note_id: 0, title: title.value.trim() || data.title, body: data.text}).then(function (got) {
+                var id = (got.note && got.note.id) ? got.note.id : 0;
+
+                return {text: words.doc_saved, link: id ? {label: words.doc_open_note, url: data.notes + id} : null};
+            });
+        });
+        pgUI.dialog.show(parts.root);
+    }
+
+    // "Send to channel": the channels the person may write in, the title;
+    // the channel gets the document as a note card only by the window's
+    // "Send" (ws_note_channel_write), as the Workspace's own "Write a note".
+    function sendDocument(data, words, post) {
+        var parts = docDialog("send", words.send_channel, words);
+        var channel = el("select", "pg-input");
+        var title = el("input", "pg-input");
+        var go;
+
+        title.type = "text";
+        title.maxLength = 200;
+        title.value = data.title;
+        channel.disabled = true;
+        parts.body.appendChild(el("p", "pg-text-meta", words.doc_send_line));
+        parts.body.appendChild(field(words.doc_channel, channel));
+        parts.body.appendChild(field(words.doc_title, title));
+        go = docFoot(parts, words, words.send, "bi-send", function () {
+            return post({action: "ws_note_channel_write", channel_id: Number(channel.value) || 0, title: title.value.trim() || data.title, body: data.text}).then(function () {
+                return {text: words.doc_sent, link: null};
+            });
+        });
+        go.disabled = true;
+        pgUI.dialog.show(parts.root);
+
+        post({action: "ws_library_channels"}).then(function (got) {
+            var list = got.channels || [];
+
+            list.forEach(function (one) {
+                var option = el("option", "", one.name);
+                option.value = one.id;
+                channel.appendChild(option);
+            });
+            if (list.length) {
+                channel.disabled = false;
+                go.disabled = false;
+            } else {
+                channel.appendChild(el("option", "", words.doc_no_channel));
+            }
+        }, function () {
+            channel.appendChild(el("option", "", words.doc_no_channel));
+        });
+    }
+
+    // One document's card: its title and first lines; "Save as note"
+    // (filled), "Send to channel" (quiet) and "Open" (ghost, at the
+    // right). post(request) answers a Promise of the action's data.
+    function documentCard(data, words, post) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-doc");
+        var title = el("div", "pg-assistant-card-title");
+
+        title.appendChild(icon("bi-file-earmark-text"));
+        title.appendChild(el("span", "", data.title));
+        node.appendChild(title);
+        node.appendChild(el("p", "pg-assistant-doc-lines", data.lines));
+
+        var foot = el("div", "pg-assistant-card-foot");
+        var open = button("pg-button-ghost pg-assistant-card-dismiss", words.open);
+
+        if (post && window.pgUI) {
+            var save = button("pg-button-fill", words.save_note);
+            var send = button("pg-button-quiet", words.send_channel);
+
+            save.addEventListener("click", function () {
+                saveDocument(data, words, post);
+            });
+            send.addEventListener("click", function () {
+                sendDocument(data, words, post);
+            });
+            foot.appendChild(save);
+            foot.appendChild(send);
+        }
+        if (window.pgUI) {
+            open.addEventListener("click", function () {
+                readDocument(data, words);
+            });
+            foot.appendChild(open);
+        }
+
+        node.appendChild(foot);
+
+        return node;
+    }
+
+    // The videos and documents of an answer, under its pictures.
+    function results(item, words, job) {
+        var videos = item.videos || [];
+        var documents = item.documents || [];
+
+        if (!videos.length && !documents.length) {
+            return null;
+        }
+
+        var box = el("div", "pg-assistant-pictures");
+
+        videos.forEach(function (one) {
+            box.appendChild(video(one, words, job.again));
+        });
+        documents.forEach(function (one) {
+            box.appendChild(documentCard(one, words, job.post));
+        });
+
+        return box;
+    }
+
     // The question before "Apply all": the look's confirm where the
     // panel has it.
     function askApply(words, n) {
@@ -652,7 +920,8 @@
     // What stands under an answer: its folded work list, the job's leave
     // card above its first proposal, its cards with their "Apply all" row,
     // "Go on", its link buttons. job: {leave: choose(request, choice),
-    // goOn: go(request)}.
+    // goOn: go(request), again: put(text) in the writing box,
+    // post: send(request) as a Promise of the action's data}.
     function under(item, words, decide, decideAll, job) {
         var out = document.createDocumentFragment();
         var work = steps(item.steps, words, true);
@@ -672,6 +941,11 @@
 
         if (drawn) {
             out.appendChild(drawn);
+        }
+        var made = results(item, words, job);
+
+        if (made) {
+            out.appendChild(made);
         }
         if (item.cards && item.cards.length) {
             out.appendChild(cardList(item, words, decide, decideAll));
@@ -832,5 +1106,5 @@
         return wrap;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, links: links, pictures: pictures, under: under, picker: picker};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, links: links, pictures: pictures, results: results, under: under, picker: picker};
 })();
