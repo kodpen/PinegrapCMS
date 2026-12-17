@@ -546,7 +546,45 @@ function pg_volunteer_programme_kinds(array $programme)
 }
 
 /**
- * A programme by id; null when there is none.
+ * A programme's roles with each role's trainings cut to the courses that
+ * still exist, the same filter pg_volunteer_ids() applies on save: a course
+ * deleted after the save is no longer asked of anyone. Pure.
+ *
+ * @param array $roles      key => name, skills, trainings, documents
+ * @param array $course_ids the site's courses
+ * @return array
+ */
+function pg_volunteer_roles_live(array $roles, array $course_ids)
+{
+    foreach ($roles as $key => $role) {
+        if (is_array($role) && isset($role['trainings'])) {
+            $roles[$key]['trainings'] = pg_volunteer_ids($role['trainings'], $course_ids);
+        }
+    }
+
+    return $roles;
+}
+
+/**
+ * The ids of the site's courses, read once per request; none while the
+ * courses tables are not there.
+ *
+ * @return array list of int
+ */
+function pg_volunteer_course_ids()
+{
+    static $ids = null;
+
+    if ($ids === null) {
+        $ids = (function_exists('pg_course_ready') && pg_course_ready()) ? array_map('intval', (array) db_values("SELECT id FROM course")) : array();
+    }
+
+    return $ids;
+}
+
+/**
+ * A programme by id, its role trainings cut to the courses that exist;
+ * null when there is none.
  *
  * @param int $id
  * @return array|null
@@ -555,7 +593,14 @@ function pg_volunteer_programme_get($id)
 {
     $row = db_item("SELECT * FROM volunteer_programmes WHERE id = '" . (int) $id . "'");
 
-    return $row ? pg_volunteer_programme_decode($row) : null;
+    if (!$row) {
+        return null;
+    }
+
+    $programme = pg_volunteer_programme_decode($row);
+    $programme['roles'] = pg_volunteer_roles_live($programme['roles'], pg_volunteer_course_ids());
+
+    return $programme;
 }
 
 /**

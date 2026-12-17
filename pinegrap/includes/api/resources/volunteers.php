@@ -40,6 +40,7 @@ function api_volunteer_programmes_seen($programme_id = 0) {
 	foreach ((array)db_items("SELECT * FROM volunteer_programmes" . (((int)$programme_id > 0) ? " WHERE id = '" . (int)$programme_id . "'" : '') . " ORDER BY id") as $row) {
 
 		$programme = pg_volunteer_programme_decode($row);
+		$programme['roles'] = pg_volunteer_roles_live($programme['roles'], pg_volunteer_course_ids());
 
 		if (pg_volunteer_user_sees($programme, $owner)) {
 
