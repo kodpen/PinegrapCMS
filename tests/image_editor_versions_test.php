@@ -176,3 +176,56 @@ function test_image_editor_versions_next_no_after()
 	pg_assert_same(0, pg_file_versions_next_no(6, 5), 'a save came in meanwhile');
 	pg_assert_same(0, pg_file_versions_next_no(0, 5), 'the versions are gone');
 }
+
+// A canvas's Save over its file is refused only when it names a version
+// (after) and another one is newest; an editor that sends none goes on.
+function test_image_editor_versions_canvas_stale()
+{
+	pg_assert_false(pg_image_editor_canvas_stale(0, 7), 'no version sent: saved as before');
+	pg_assert_false(pg_image_editor_canvas_stale(7, 7), 'made against the newest');
+	pg_assert_true(pg_image_editor_canvas_stale(7, 8), 'an agent\'s edit came in since');
+	pg_assert_true(pg_image_editor_canvas_stale(8, 7), 'a version the file no longer has');
+	pg_assert_false(pg_image_editor_canvas_stale(7, 0), 'no versions: nothing to write over');
+}
+
+// The answer the editor gets: 409, nothing written, the newest version with
+// who saved it and when; the asker's own save from another window is "mine".
+function test_image_editor_versions_canvas_conflict_answer()
+{
+	$row = array('version_no' => 9, 'user_id' => 4, 'created_at' => 1700000000);
+
+	list($payload, $status) = pg_image_editor_canvas_conflict($row, 2, 'ayse', '17 Dec 09:41');
+
+	pg_assert_same(409, $status, 'HTTP conflict');
+	pg_assert_same('conflict', $payload['status'], 'not success: the editor writes nothing over');
+	pg_assert_same(array('no' => 9, 'by' => 'ayse', 'mine' => false, 'when' => '17 Dec 09:41'), $payload['newest'], 'the newer version');
+	pg_assert_true($payload['message'] !== '', 'a sentence for an editor without the question');
+
+	list($payload) = pg_image_editor_canvas_conflict($row, 4, 'ayse', 'now');
+	pg_assert_same(array('no' => 9, 'by' => '', 'mine' => true, 'when' => 'now'), $payload['newest'], 'saved by the asker');
+
+	list($payload) = pg_image_editor_canvas_conflict(array('version_no' => 3, 'user_id' => 0, 'created_at' => 0), 4, '', 'now');
+	pg_assert_same(array('no' => 3, 'by' => '', 'mine' => false, 'when' => 'now'), $payload['newest'], 'nobody named on the row');
+}
+
+// The editor carries the version it opened, sends it with a canvas's
+// replace only, adopts what a save over the file answers, and asks on a
+// conflict with the three buttons, the filled one first.
+function test_image_editor_versions_canvas_conflict_editor()
+{
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_versions.js');
+
+	pg_assert_true(strpos($core, 'self.fileVersion = Number(r.version) || 0;') !== false, 'the open answer\'s version is kept');
+	pg_assert_true(strpos($core, "(r.status === 'conflict') && !to && r.newest && this.saveConflict") !== false, 'a conflict is asked, not shown as an error');
+	pg_assert_true(strpos($part, "if ((mode === 'replace') && this.doc.artboard && this.fileVersion) {\n            body.after = this.fileVersion;") !== false, 'after only with a canvas\'s replace');
+	pg_assert_true(strpos($part, "if (((mode === 'replace') || (mode === 'new')) && (file.version !== undefined)) {") !== false, 'a copy keeps the open file\'s version');
+	pg_assert_true(strpos($part, "[save, open, cancel]") !== false, 'three buttons, the filled one first');
+	pg_assert_true(preg_match("/var save = el\\('button', \\{ type: 'button', class: 'pgie-btn pgie-primary', text: t\\('conflictSave'\\)/", $part) === 1, 'Save mine as the newest is the filled one');
+
+	$labels = pg_image_editor_strings_versions();
+
+	foreach (array('conflictTitle', 'conflictBy', 'conflictMine', 'conflictWhen', 'conflictKeep', 'conflictSave', 'conflictOpen', 'conflictOpenAsk', 'conflictDiscard') as $key) {
+		pg_assert_true(isset($labels[$key]) && ($labels[$key] !== ''), $key . ' has its words');
+	}
+}
