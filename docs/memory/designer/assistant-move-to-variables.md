@@ -18,8 +18,8 @@ module: designer_ai_vars, agent_guide_designer_vars
 ## How is it applied?
 - Only in the Studio: Apply all, the Workspace and the API say "This change moves values to design variables: open the page in the Page Design Studio and apply it there." (`pg_design_ai_place_in_studio()`).
 - `_sdVarsMoveAll()` (`style_designer.src.js`) sends the picked rows to the part `variables`, method `adopt`: one change of the model (built-in value set, or an own row pushed with a free key), which gives a design without variables its stylesheet and Save writes the file. Then each place whose property still holds the value as handed over reads `var(--pg-var-<token>)` (`_sdVarsMoveStyle()`, pure).
-- One undo step (#16076; before, each apply/undo left an unused variable, #16056). `adopt` answers `{tokens, made}`; the Apply's undo step keeps `varStep` (the own keys made). Undo removes those still in the model that nothing reads (`_sdVarsUndoPick()`, part method `forget`); one the design had before, or one in use since, stays. Redo puts them back with the same keys and names (`bring`). A built-in value set is not put back.
-- A History Load (a revision, a snapshot without its own variables) steps back over the Applies still in the tab's history the same way; Undo of the Load brings them back (`_sdVarsLoadStep()`).
+- One undo step (#16076; before, each apply/undo left an unused variable, #16056). The Apply's undo step keeps `varStep` (the own keys `adopt` made). Undo removes those nothing reads (`_sdVarsUndoPick()`, `forget`); one the design had before, or in use since, stays. Redo puts them back by the same keys and names (`bring`). A built-in value set stays.
+- A History Load (a revision, a snapshot without variables) steps back over the Applies still in the tab's history the same way; Undo of the Load brings them back (`_sdVarsLoadStep()`).
 - A value that could not move (a 25th own variable, a design without themes or Bootstrap) counts in "A part the proposal places could not be built here".
 
 ## Where else is it?
