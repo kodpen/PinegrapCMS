@@ -1605,6 +1605,14 @@
         return (ids.indexOf(id) === -1) ? ids.concat([id]) : ids.filter(function (one) { return one !== id; });
     }
 
+    // An arrow key with Alt and without Ctrl or Cmd: the one Alt key the
+    // canvas hands its adapter.
+    function altArrow(event) {
+        var e = event || {};
+
+        return !!e.altKey && !e.ctrlKey && !e.metaKey && /^Arrow(Left|Right|Up|Down)$/.test(String(e.key || ''));
+    }
+
     function typing(target) {
         return !!(target && target.closest && target.closest('input, textarea, select, [contenteditable="true"]'));
     }
@@ -3487,7 +3495,18 @@
         }
 
         function key(event) {
-            if (typing(event.target) || event.altKey || own(event.target)) {
+            if (typing(event.target) || own(event.target)) {
+                return;
+            }
+
+            // Alt and an arrow goes to the adapter alone (it sizes a sketch
+            // box by its edge); the core pans with no Alt, and any other Alt
+            // key is the browser's or a keyboard layout's (AltGr).
+            if (event.altKey) {
+                if (altArrow(event) && adapter.key(event)) {
+                    event.preventDefault();
+                }
+
                 return;
             }
 
@@ -3630,6 +3649,7 @@
         snapRect: snapRect,
         toggle: toggle,
         typing: typing,
+        altArrow: altArrow,
         bytes: bytes,
         historyOf: historyOf,
         historyRecord: historyRecord,
