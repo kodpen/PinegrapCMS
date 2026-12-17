@@ -277,6 +277,7 @@ function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
         AND (expires_at = 0 OR expires_at > '" . $now . "')");
     db("UPDATE ws_guest_sessions SET ended_at = '" . $now . "' WHERE guest_id = '" . (int) $guest['id'] . "' AND ended_at = 0");
+    ws_guest_calls_left();
 
     db("INSERT INTO short_links (name, destination_type, link_mode, token_hash, token_hint, expires_at, ws_guest_id,
             created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
@@ -465,6 +466,7 @@ function ws_guest_end($viewer, $channel)
     db("UPDATE short_links SET expires_at = '" . $now . "'
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
         AND (expires_at = 0 OR expires_at > '" . $now . "')");
+    ws_guest_calls_left();
 
     ws_message_system($channel['id'], lang(array('string' => '{var:1} ended the conversation with {var:2}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
 
@@ -729,12 +731,26 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
     db("UPDATE short_links SET expires_at = '" . $now . "'
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
         AND (expires_at = 0 OR expires_at > '" . $now . "')");
+    ws_guest_calls_left();
 
     ws_message_system($channel['id'], lang(array('string' => '{var:1} stopped sharing this channel with {var:2}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
 
     log_activity(lang(array('string' => 'workspace channel ({var:1}) is no longer shared with a guest ({var:2})', 'vars' => array((string) $channel['name'], (string) $guest['name']))), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('ok' => true, 'error' => '', 'url' => '');
+}
+
+/**
+ * A guest's way in was closed: their place in the room's live call is
+ * taken out now (ws_call_guests_barred_out() through the calls' clean-up),
+ * not when they would have gone unheard long enough. Their own page reads
+ * nothing more, so it never takes the place out itself.
+ */
+function ws_guest_calls_left()
+{
+    if (function_exists('ws_calls_sweep') && function_exists('ws_calls_live_somewhere') && ws_calls_live_somewhere()) {
+        ws_calls_sweep(true);
+    }
 }
 
 /**
@@ -2327,6 +2343,28 @@ function ws_guest_rate_limited($context)
 }
 
 /**
+ * The WHERE part of the kinds of line a guest answers ('reply') or leaves
+ * an emoji on ('react'): every line the guest page offers it on. An answer
+ * is quoted back only from a message, a decision or a note
+ * (ws_guest_quote_reached()); an emoji goes on a task card too, as on the
+ * panel. Pure.
+ *
+ * @param string $what  reply | react
+ * @param string $alias table prefix with its dot, e.g. 'm.'
+ * @return string
+ */
+function ws_guest_kinds_sql($what, $alias = '')
+{
+    $kinds = array('message', 'decision', 'note');
+
+    if ($what === 'react') {
+        $kinds[] = 'task';
+    }
+
+    return $alias . "kind IN ('" . implode("', '", $kinds) . "')";
+}
+
+/**
  * A message from the guest, into their room. Staff in the room hear about
  * it in their inbox (one notice until they have read it).
  *
@@ -2354,7 +2392,7 @@ function ws_guest_send($context, $text, $parent_id = 0)
     // Only a message of the current conversation: one from before a clear
     // is never quoted back to the guest.
     if (($parent_id > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE id = '" . $parent_id . "' AND " . ws_guest_message_reach_sql($channel['id'], ws_guest_room_floor($channel['id'])) . " AND kind = 'message'
+        WHERE id = '" . $parent_id . "' AND " . ws_guest_message_reach_sql($channel['id'], ws_guest_room_floor($channel['id'])) . " AND " . ws_guest_kinds_sql('reply') . "
         AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps()))) === 0)) {
         $parent_id = 0;
     }
@@ -2409,7 +2447,7 @@ function ws_guest_react($context, $message_id, $emoji)
 
     $message = db_item("SELECT id FROM ws_messages
         WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($context['channel']['id'], ws_guest_room_floor($context['channel']['id'])) . "
-        AND kind = 'message' AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps())));
+        AND " . ws_guest_kinds_sql('react') . " AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps())));
 
     if (!is_array($message)) {
         return array('ok' => false, 'error' => lang('That message could not be found.'));
@@ -2522,8 +2560,10 @@ function ws_guest_state($context, $signature = '', $call_after = 0)
     $now = ws_guest_signature($context);
     $staff = array();
 
+    // The head draws the first four faces: a channel of the whole team
+    // shared with a guest sends no more of its members than that.
     foreach (ws_people(array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
-        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at"))) as $person) {
+        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at LIMIT 4"))) as $person) {
         $staff[] = array('name' => (string) $person['name'], 'avatar' => (string) $person['avatar'], 'avatar_kind' => (string) $person['avatar_kind'],
             'initials' => (string) $person['initials'], 'tone' => (int) $person['tone']);
     }

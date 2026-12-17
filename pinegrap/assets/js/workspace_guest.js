@@ -543,13 +543,16 @@
         });
         actions.appendChild(add);
 
-        var answer = el('button', 'pg-guest-tool');
-        answer.type = 'button';
-        answer.title = t('reply');
-        answer.setAttribute('aria-label', t('reply'));
-        answer.appendChild(icon('bi-reply'));
-        answer.addEventListener('click', function () { startReply(message); });
-        actions.appendChild(answer);
+        // A task card is never quoted back, so it takes no answer.
+        if (!message.task) {
+            var answer = el('button', 'pg-guest-tool');
+            answer.type = 'button';
+            answer.title = t('reply');
+            answer.setAttribute('aria-label', t('reply'));
+            answer.appendChild(icon('bi-reply'));
+            answer.addEventListener('click', function () { startReply(message); });
+            actions.appendChild(answer);
+        }
 
         bubble.appendChild(actions);
         row.appendChild(bubble);

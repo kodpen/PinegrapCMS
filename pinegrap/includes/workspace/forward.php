@@ -482,7 +482,10 @@ function ws_message_forwards_map($viewer, $message_ids)
             'can_open'  => $open,
             'sender'    => $sender,
             'time'      => ws_time_label($row['source_created_at']),
-            'html'      => ws_render_body((string) $row['body'], $refs),
+            // A guest's words with the few marks a guest may use, as the
+            // panel draws them where they were written (messages.php).
+            'html'      => (($row['source_sender_kind'] === 'guest') && function_exists('ws_guest_render'))
+                ? ws_guest_render((string) $row['body']) : ws_render_body((string) $row['body'], $refs),
             'file_name' => (string) $row['file_name'],
         );
     }
