@@ -1414,7 +1414,9 @@ function erp_expense_cancel_check($id, $reason)
  * @param bool   $may_refund  Whether the caller holds the right to the tills,
  *                            which a paid expense's cancel needs: it puts
  *                            money back into a till
- * @return array ['success' => bool, 'error' => string]
+ * @return array ['success' => bool, 'error' => string, 'repeat_stopped' => bool]:
+ *               repeat_stopped when an active repeat started from this
+ *               expense was stopped with it
  */
 function erp_expense_cancel($id, $reason, $user_id = 0, $may_refund = true)
 {
@@ -1499,13 +1501,22 @@ function erp_expense_cancel($id, $reason, $user_id = 0, $may_refund = true)
         return $fail(erp_db_error());
     }
 
+    // A repeat started from this expense would go on writing it every
+    // period: it stops with the cancel, in the same transaction.
+    $repeats_stopped = function_exists('erp_expense_recurrences_stop_for_cancel')
+        ? erp_expense_recurrences_stop_for_cancel((int) $expense['id'], (int) $user_id) : 0;
+
+    if ($repeats_stopped === false) {
+        return $fail(erp_db_error());
+    }
+
     erp_event_expense((int) $expense['id'], 'erp.expense.cancelled');
 
     if (!erp_tx_commit()) {
         return $fail(lang('The expense could not be cancelled.'));
     }
 
-    return array('success' => true, 'error' => '');
+    return array('success' => true, 'error' => '', 'repeat_stopped' => ($repeats_stopped > 0));
 }
 
 /**

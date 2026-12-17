@@ -530,6 +530,94 @@ function erp_expense_recurrence_stop($id, $user_id = 0)
 }
 
 /**
+ * Whether cancelling an expense stops a recurrence: only an active one
+ * started from that very expense. An expense the repeat wrote, or the one a
+ * restart was made from, is not its source (a restart keeps the first
+ * expense as source), so cancelling it leaves the repeat running.
+ *
+ * Asked at the cancel and never by the run: a restart after this stop keeps
+ * the cancelled first expense as source and must go on.
+ *
+ * @param array|null $recurrence  erp_expense_recurrences row
+ * @param int        $expense_id  the expense being cancelled
+ * @return bool
+ */
+function erp_expense_recurring_source_cancel_stops($recurrence, $expense_id)
+{
+    return is_array($recurrence)
+        && ((string) ($recurrence['status'] ?? '') === 'active')
+        && ((int) $expense_id > 0)
+        && ((int) ($recurrence['source_expense_id'] ?? 0) === (int) $expense_id);
+}
+
+/**
+ * The reason kept on a recurrence stopped by the cancel of its source.
+ *
+ * @return string
+ */
+function erp_expense_recurring_source_cancelled_reason()
+{
+    return lang('Stopped: the expense it repeats was cancelled.');
+}
+
+/**
+ * The active recurrences a cancel of the expense would stop. Read with the
+ * expense's cancel; under FOR UPDATE when called inside its transaction.
+ *
+ * @param int  $expense_id
+ * @param bool $for_update
+ * @return array erp_expense_recurrences rows
+ */
+function erp_expense_recurrences_stopped_by_cancel($expense_id, $for_update = false)
+{
+    if (!erp_expense_recurring_ready() || ((int) $expense_id <= 0)) {
+        return array();
+    }
+
+    $rows = (array) db_items("SELECT * FROM erp_expense_recurrences
+        WHERE source_expense_id = '" . (int) $expense_id . "' AND status = 'active'"
+        . ($for_update ? " FOR UPDATE" : ""));
+    $stops = array();
+
+    foreach ($rows as $row) {
+        if (erp_expense_recurring_source_cancel_stops($row, $expense_id)) {
+            $stops[] = $row;
+        }
+    }
+
+    return $stops;
+}
+
+/**
+ * Stop the active recurrences started from an expense being cancelled, with
+ * the reason kept in last_error. Runs inside the cancel's transaction, so
+ * the expense and its repeat are cancelled and stopped together.
+ *
+ * @param int $expense_id
+ * @param int $user_id
+ * @return int|false  how many were stopped, false on a database error
+ */
+function erp_expense_recurrences_stop_for_cancel($expense_id, $user_id = 0)
+{
+    $stopped = 0;
+
+    foreach (erp_expense_recurrences_stopped_by_cancel($expense_id, true) as $row) {
+        $ok = erp_query("UPDATE erp_expense_recurrences SET status = 'stopped', stopped_at = '" . time() . "',
+                stopped_by = '" . (int) $user_id . "', updated_at = '" . time() . "',
+                last_error = '" . escape(mb_substr(erp_expense_recurring_source_cancelled_reason(), 0, 255)) . "'
+            WHERE id = '" . (int) $row['id'] . "' AND status = 'active'");
+
+        if ($ok === false) {
+            return false;
+        }
+
+        $stopped += (mysqli_affected_rows(db::$con) === 1) ? 1 : 0;
+    }
+
+    return $stopped;
+}
+
+/**
  * Why an active repeat written as paid cannot move to a till with a method,
  * or ''. The till goes through the gate every expense payment does
  * (erp_expense_till_row_refusal()): missing, taken off, or kept in another

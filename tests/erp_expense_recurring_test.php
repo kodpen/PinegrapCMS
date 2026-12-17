@@ -130,3 +130,37 @@ function test_erp_expense_recurrence_create_locks_the_family()
 	pg_assert_contains("erp_start_lock('expense_recurrence', \$lock_id)", $source, 'the lock is taken on the family');
 	pg_assert_contains("erp_start_unlock('expense_recurrence', \$lock_id)", $source, 'and given back on it');
 }
+
+// Cancelling the expense a repeat was started from stops an active repeat in
+// the cancel itself.
+function test_erp_expense_recurring_source_cancel_stops_active_repeat()
+{
+	$repeat = array('id' => 7, 'status' => 'active', 'source_expense_id' => 40);
+
+	pg_assert_true(erp_expense_recurring_source_cancel_stops($repeat, 40), 'the source cancelled');
+	pg_assert_same('Stopped: the expense it repeats was cancelled.', erp_expense_recurring_source_cancelled_reason(), 'the reason kept');
+}
+
+// A repeat stopped already is left as it is: its own stop reason stays.
+function test_erp_expense_recurring_source_cancel_leaves_stopped_repeat()
+{
+	pg_assert_false(erp_expense_recurring_source_cancel_stops(array('id' => 7, 'status' => 'stopped', 'source_expense_id' => 40), 40), 'stopped already');
+	pg_assert_false(erp_expense_recurring_source_cancel_stops(null, 40), 'no repeat');
+}
+
+// Cancelling an expense the repeat wrote does not stop it.
+function test_erp_expense_recurring_written_expense_cancel_keeps_repeat()
+{
+	pg_assert_false(erp_expense_recurring_source_cancel_stops(array('id' => 7, 'status' => 'active', 'source_expense_id' => 40), 52), 'an expense it wrote');
+}
+
+// A restart after the stop keeps the first, cancelled expense as its source
+// and goes on: cancelling the expense it was started again from leaves it
+// running, and the run never asks the source's status.
+function test_erp_expense_recurring_restart_after_source_cancel_runs()
+{
+	$restart = array('id' => 9, 'status' => 'active', 'source_expense_id' => 40);
+
+	pg_assert_false(erp_expense_recurring_source_cancel_stops($restart, 61), 'the expense it was restarted from');
+	pg_assert_same('2026-11-15', erp_expense_recurring_first_date('2026-09-15', 1, 15, '2026-08-15', '2026-10-22'), 'goes on from the stop');
+}

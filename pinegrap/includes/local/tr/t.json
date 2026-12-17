@@ -4556,6 +4556,8 @@
     "The expense stays on the list, struck through, and counts for nothing.": "Gider üzeri çizili olarak listede kalır ve hesaba katılmaz.",
     "The expense stays on the list, struck through; its money goes back into the till with a movement dated today.": "Gider üzeri çizili olarak listede kalır; parası bugün tarihli bir hareketle kasaya geri döner.",
     "The expense was cancelled and its money put back into the till.": "Gider iptal edildi ve parası kasaya geri kondu.",
+    "The expense was cancelled and its repeat stopped.": "Gider iptal edildi ve tekrarı durduruldu.",
+    "The expense was cancelled, its money put back into the till and its repeat stopped.": "Gider iptal edildi, parası kasaya geri kondu ve tekrarı durduruldu.",
     "The expense was cancelled.": "Gider iptal edildi.",
     "The expense was not saved.": "Gider kaydedilmedi.",
     "The expense was paid or cancelled meanwhile; open it again to see it as it is now.": "Gider bu arada ödendi ya da iptal edildi; şimdiki hâlini görmek için yeniden açın.",
