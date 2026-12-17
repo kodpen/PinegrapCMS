@@ -2560,8 +2560,10 @@ function ws_guest_state($context, $signature = '', $call_after = 0)
     $now = ws_guest_signature($context);
     $staff = array();
 
+    // The head draws the first four faces: a channel of the whole team
+    // shared with a guest sends no more of its members than that.
     foreach (ws_people(array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
-        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at"))) as $person) {
+        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at LIMIT 4"))) as $person) {
         $staff[] = array('name' => (string) $person['name'], 'avatar' => (string) $person['avatar'], 'avatar_kind' => (string) $person['avatar_kind'],
             'initials' => (string) $person['initials'], 'tone' => (int) $person['tone']);
     }

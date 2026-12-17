@@ -97,3 +97,13 @@ function test_the_guest_page_offers_no_reply_on_a_task_card()
 
 	pg_assert_true(strpos($source, 'if (!message.task) {') !== false);
 }
+
+function test_ws_guest_state_sends_only_the_faces_the_page_draws()
+{
+	// The head draws four faces; a channel of the whole team shared with a
+	// guest sent every member's name and picture on every read.
+	$body = workspace_guest_shared_hunt_test_function('includes/workspace/guests.php', 'ws_guest_state');
+
+	pg_assert_true(strpos($body, 'ORDER BY joined_at LIMIT 4') !== false);
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js'), '(data.staff || []).slice(0, 4)') !== false);
+}
