@@ -18,33 +18,33 @@ priority: 5
 - Texts through `lang()` and `_sdT()`, Turkish by `tools/tr_add.php`.
 
 ## The steps (claim as `[plan:data-on-site] DT1 — …`)
-The plan's holder marks lines `free`; a line without the word waits.
+The plan's holder marks lines `free`; a line without the word waits. A `free` line that says "after" is given out once the steps it names have landed.
 
 - DT1 (S) `free` the migration step and the baseline, `pg_data_site_may()`, the row scope, the rules' check, a removed user. Tests red first; the step rerun twice.
 
-- DT2 (M) after DT1 and DT11 (the same screen): the Share window's "Site access" tab and its save. Screen check.
+- DT2 (M) `free` after DT1 and DT11 (the same screen): the Share window's "Site access" tab and its save. Screen check.
 
-- DT3 (S) after DT2: site access in the API and MCP.
+- DT3 (S) `free` after DT2: site access in the API and MCP.
 
-- DT4 (M) after DT1: `data_view.php`: the description's check, the site reader, the SVG chart and the HTML table. Tests red first.
+- DT4 (M) `free` after DT1: `data_view.php`: the description's check, the site reader, the SVG chart and the HTML table. Tests red first.
 
-- DT5 (M) after DT4: the widget's kind, renderer, ghost and preview. Screen check: a page signed out and in.
+- DT5 (M) `free` after DT4: the widget's kind, renderer, ghost and preview. Screen check: a page signed out and in.
 
-- DT6 (M) after DT5, the same script: the widget's panel. Screen check.
+- DT6 (M) `free` after DT5, the same script: the widget's panel. Screen check.
 
-- DT7 (M) after DT1: `data_rows.php`, the token, `start`, `list`, `mine`, the limits. Tests red first.
+- DT7 (M) `free` after DT1: `data_rows.php`, the token, `start`, `list`, `mine`, the limits. Tests red first.
 
-- DT8 (M) after DT7: `add`, `update`, `delete` under the rules. Tests red first.
+- DT8 (M) `free` after DT7: `add`, `update`, `delete` under the rules. Tests red first.
 
-- DT9 (S) after DT8: the page's script `pg_data.js`. Screen check: a page that adds, changes and removes its own row.
+- DT9 (S) `free` after DT8: the page's script `pg_data.js`. Screen check: a page that adds, changes and removes its own row.
 
 - DT10 (S) `free` the gate `pg_data_enabled()` and who asks it. Tests.
 
-- DT11 (M) after DT10: the screen and its actions with the Workspace off. Screen check.
+- DT11 (M) `free` after DT10: the screen and its actions with the Workspace off. Screen check.
 
-- DT12 (S) after DT11: the main menu row, slot 31.
+- DT12 (S) `free` after DT11: the main menu row, slot 31.
 
-- DT13 (S) after DT10: the API module alone.
+- DT13 (S) `free` after DT10: the API module alone.
 
 - DT14 (S) after all: close-out, by the architect: topic files in `workspace/`, `designer/`, `ui/` and `waf/`, a `data-on-site-overview.md`, the plan's five files deleted.
 
