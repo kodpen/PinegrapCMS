@@ -92,6 +92,71 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
     return false;
 }
 
+/**
+ * What follows a quantity the express order page wrote, as on the cart pages
+ * (cart_action.php, shopping_cart.php): 'drop_units' when the line went
+ * down (the File Upload answers and gift card recipients of the units above
+ * go), 'shipping' when its recipient already has an address and a method
+ * (ship_tos.complete), whose stored shipping is charged for what it holds
+ * now. Pure.
+ *
+ * @param int        $was         the quantity before the write
+ * @param int        $now         the quantity written
+ * @param int        $ship_to_id  the line's recipient, 0 for none
+ * @param int|string $complete    ship_tos.complete of that recipient
+ * @return string[]
+ */
+function pg_express_order_quantity_steps($was, $now, $ship_to_id, $complete)
+{
+    $steps = array();
+    if ((int) $now === (int) $was) {
+        return $steps;
+    }
+    if ((int) $now < (int) $was) {
+        $steps[] = 'drop_units';
+    }
+    if (((int) $ship_to_id > 0) && ((int) $complete === 1)) {
+        $steps[] = 'shipping';
+    }
+    return $steps;
+}
+
+/**
+ * Runs pg_express_order_quantity_steps() for one line after
+ * express_order.php wrote its quantity. Before, the page kept the files and
+ * gift card recipients of units the line no longer held, and drew a
+ * recipient's shipping for the old quantity, so the next "Complete Order"
+ * was refused for a total that had changed.
+ *
+ * @param int $order_item_id
+ * @param int $was
+ * @param int $now
+ * @return void
+ */
+function pg_express_order_quantity_written($order_item_id, $was, $now)
+{
+    $line = db_item(
+        "SELECT order_items.ship_to_id, ship_tos.complete
+         FROM order_items
+         LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
+         WHERE order_items.id = '" . (int) $order_item_id . "'");
+    if (!is_array($line)) {
+        return;
+    }
+    foreach (pg_express_order_quantity_steps($was, $now, $line['ship_to_id'] ?? 0, $line['complete'] ?? 0) as $step) {
+        if ($step === 'drop_units') {
+            if (function_exists('pg_pfu_quantity_lowered')) {
+                pg_pfu_quantity_lowered($order_item_id, $was, $now);
+            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
+            pg_order_item_gift_cards_trim($order_item_id, $now);
+        } elseif ($step === 'shipping') {
+            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+            update_shipping_cost_for_ship_to($line['ship_to_id']);
+        }
+    }
+}
+
 // ── Designer bindings: walk tree for express-order section markers ──────────
 // Uses the SAME convention as the catalog widget: `props._bindings.section`
 // (not a top-level `_bindings`). Values are prefixed `eo_` so they don't
