@@ -91,22 +91,9 @@ function get_shopping_cart_content($properties) {
         }
     }
 
-    // if there is a special offer code in the session and an order has been created, prepare to add special offer code to order
-    if (!empty($_SESSION['ecommerce']['special_offer_code']) && !empty($_SESSION['ecommerce']['order_id'])) {
-        // if an offer exists for special offer code, then add special offer code to order
-        if (get_offer_code_for_special_offer_code($_SESSION['ecommerce']['special_offer_code'])) {
-            $query =
-                "UPDATE orders
-                SET special_offer_code = ?
-                WHERE id = ?";
-            $result = db_q($query, array(
-                (string) $_SESSION['ecommerce']['special_offer_code'],
-                (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-        }
-        
-        // clear special offer code from session
-        unset($_SESSION['ecommerce']['special_offer_code']);
-    }
+    // The code a link left in the session goes onto the order only when
+    // one of its offers runs today (pg_cart_take_session_offer_code()).
+    pg_cart_take_session_offer_code();
 
     // Check min and max quantity requirements for products.
     check_quantity($form);

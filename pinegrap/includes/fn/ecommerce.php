@@ -7314,6 +7314,53 @@ function pg_special_offer_code_running($special_offer_code)
 
     return pg_offers_any_running(mysqli_fetch_all($result, MYSQLI_ASSOC), date('Y-m-d'));
 }
+
+/**
+ * What a cart view does with the special offer code a link left in the
+ * session (?o=, an affiliate's or a referral link): 'none' without a code,
+ * 'wait' while the visitor has no order (the code stays in the session),
+ * 'write' when one of its offers runs today, 'drop' otherwise. A dropped
+ * code is not written, so it never replaces the code already applied with
+ * one that gives no discount and stops the checkout. Pure.
+ *
+ * @param string $code     $_SESSION['ecommerce']['special_offer_code']
+ * @param int    $order_id $_SESSION['ecommerce']['order_id']
+ * @param bool   $running  pg_special_offer_code_running($code)
+ * @return string 'none', 'wait', 'write' or 'drop'
+ */
+function pg_session_offer_code_step($code, $order_id, $running)
+{
+    if (!is_string($code) || (trim($code) === '')) {
+        return 'none';
+    }
+    if ((int) $order_id <= 0) {
+        return 'wait';
+    }
+    return $running ? 'write' : 'drop';
+}
+
+/**
+ * Moves the special offer code a link left in the session onto the
+ * visitor's order (pg_session_offer_code_step()). Every cart view calls it
+ * before apply_offers_to_cart(): the classic cart and express order pages
+ * and the designer's cart and express order widgets.
+ *
+ * @return void
+ */
+function pg_cart_take_session_offer_code()
+{
+    $code = $_SESSION['ecommerce']['special_offer_code'] ?? '';
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    $code = is_string($code) ? trim($code) : '';
+    $running = ($code !== '') && ($order_id > 0) && pg_special_offer_code_running($code);
+    $step = pg_session_offer_code_step($code, $order_id, $running);
+    if ($step == 'write') {
+        db_q("UPDATE orders SET special_offer_code = ? WHERE id = ?", array($code, (string) $order_id)) or output_error(lang('Query failed.'));
+    }
+    if (($step == 'write') || ($step == 'drop') || (($step == 'none') && isset($_SESSION['ecommerce']['special_offer_code']))) {
+        unset($_SESSION['ecommerce']['special_offer_code']);
+    }
+}
 // Create function that is responsible for updating and applying offers to an order.
 function apply_offers_to_cart()
 {
