@@ -398,6 +398,10 @@ function pg_volunteer_documents_state(array $documents, array $kinds, $today)
     $state = 'valid';
 
     foreach ($kinds as $kind) {
+        // Trimmed on both sides, as the fit rule reads them: the
+        // 60-character cut of the roles' set-up can leave a space at the
+        // end of a kind, which the upload stores without.
+        $kind = trim((string) $kind);
         $best = '';
 
         foreach ($documents as $document) {
