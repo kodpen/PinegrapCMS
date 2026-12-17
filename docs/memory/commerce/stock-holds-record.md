@@ -27,9 +27,9 @@ module: stock_holds
 - Called by `submit_order.php` before the payment: `stock-holds-placing.md`.
 
 ## Who removes rows?
-- `pg_stock_hold_release($order_id)`: `delete_order.php`; `pg_order_complete_lines()` after every line's take, bundles included, before `pg_stock_oversold_warn()`. A failed payment and the cart: `stock-holds-placing.md`.
+- `pg_stock_hold_release($order_id)`: `delete_order.php`; completion after the last line, each line's units freed earlier by `pg_stock_hold_taken()` (`stock-holds-hunt.md`). A failed payment and the cart: `stock-holds-placing.md`.
 - `pg_stock_hold_forget_product($product_id)`: `pg_pb_delete_product()` (`product_builder.php`), the one product delete.
 - `pg_stock_hold_sweep_daily()` from `job.php`: once a day (marker `data/temp/stock_holds_swept.txt`), rows with `expires_at` a day past, 1,000 a statement, 20 statements a run.
 
 ## What guards it?
-- `tests/stock_holds_test.php`: units free, held by others, needs, a location, the lock name, the sweep; source pins of the callers, the step, `get_tables()`, both checks, the placing and the releases.
+- `tests/stock_holds_test.php`: the pure parts and source pins of every caller.

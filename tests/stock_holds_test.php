@@ -419,3 +419,42 @@ function test_stock_holds_order_needs_bundle_without_backorder()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_holds.php');
 	pg_assert_contains("\$line['backorder'] = ((string) \$row['backorder'] === '1');", $source, 'the cart read passes the bundle\'s cached backorder');
 }
+
+// A line's take frees what it took from the order's holds at once: the units
+// left the stock, so a hold kept for them until the end of completion (the
+// forms, e-mails and campaigns of every line) counted them a second time and
+// refused other shoppers units that were really free.
+function test_stock_holds_after_take()
+{
+	$held = array(4 => 3, 9 => 1);
+
+	$answer = pg_stock_hold_after_take($held, array(4 => 2));
+	pg_assert_same(array(4 => 1, 9 => 1), $answer['held'], 'two of three taken');
+	pg_assert_same(array(4 => 2), $answer['lower'], 'the row is lowered by the take');
+	pg_assert_same(array(), $answer['delete'], 'nothing gone yet');
+
+	$answer = pg_stock_hold_after_take($answer['held'], array(4 => 1, 9 => 5, 7 => 2));
+	pg_assert_same(array(), $answer['held'], 'the rest taken, more than held counts as all');
+	pg_assert_same(array(4, 9), $answer['delete'], 'rows taken in full go');
+	pg_assert_same(array(), $answer['lower'], 'a product not held is left alone');
+
+	$answer = pg_stock_hold_after_take(array(), array(4 => 2));
+	pg_assert_same(array('held' => array(), 'delete' => array(), 'lower' => array()), $answer, 'no holds: nothing to do');
+
+	$answer = pg_stock_hold_after_take(array(4 => 2), array(4 => 0));
+	pg_assert_same(array(4 => 2), $answer['held'], 'nothing taken leaves the hold');
+}
+
+// Completion frees each line's units from the order's holds right after the
+// line's stock stage, before its forms, e-mails and campaigns run.
+function test_stock_holds_completion_frees_each_take()
+{
+	$completion = stock_holds_test_source('includes/fn/order_completion.php');
+	$lines = stock_holds_test_between($completion, 'function pg_order_complete_lines(', 'function pg_order_receipt_bcc');
+	$take = strpos($lines, 'pg_order_complete_line_stock($product,');
+	$freed = strpos($lines, 'pg_stock_hold_taken($order_id, $stock_held, $product);');
+
+	pg_assert_contains('$stock_held = pg_stock_hold_order_held($order_id);', $lines, 'the order\'s holds read once');
+	pg_assert_true(($take !== false) && ($freed !== false) && ($take < $freed), 'freed after the take');
+	pg_assert_true($freed < strpos($lines, 'pg_order_complete_line_gift_cards('), 'before the line\'s e-mails');
+}
