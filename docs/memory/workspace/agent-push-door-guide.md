@@ -6,6 +6,7 @@ description: GET /workspace/agent-door, the push door's guide an app agent reads
 ## Why does the site serve a push door guide?
 - Owner (2026-12-16): "api de dürtme kapısı tarifini pinegrap a uyarlayarak temiz şekilde paylaşalım. dürtme kapısı dediğimde yanlış anlaşılabiliyor".
 - Before it, an agent told to set up a push door found nothing on the site: the recipe was only in `workflow/architect-push-door.md`, and the form said a knock never wakes an open session.
+- Built in 2026.11.0 by #15799; no table, column or setting. Not tried: a knock from a real site over https to a receiver on another machine.
 
 ## What does the route give?
 - `GET /workspace/agent-door` (`workspace.agent_door.get`, `workspace:read`, `'mcp' => 'agent'`, schema `WorkspaceAgentDoor`), served as `agent-instructions` is: only an active `app` agent's own key (`ws_api_agent_caller()`), any other caller 403. Route: `includes/workspace/api_agent_door.php`; text: `agent_door_guide.php`.

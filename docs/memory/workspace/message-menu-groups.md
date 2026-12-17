@@ -19,6 +19,6 @@ description: A message's menu in groups: the first list, "Make of it ›" and "M
 - `closeCtx()` closes the submenu with its menu and gives focus back as before; a click in the submenu is not outside.
 
 ## What did it fix, and what checks it?
-- Before, the menu was one list of up to twenty-odd rows, taller than a phone's window. Plan channel-comforts, owner 2026-12-16 (`workflow/decisions-made-workspace-73.md`).
+- Before, the menu was one list of up to twenty-odd rows, taller than a phone's window. Owner (2026-12-16, `workflow/decisions-made-workspace-73.md`); built by #15945 (`channel-comforts.md`).
 - `tests/workspace_context_menu_test.php`: the groups and their order, a lone entry folded, the submenu's place (run in Node where it is installed), the pointer, touch and key pins.
 - A talk with an assistant keeps its own short menu (`assistant-talk-line-bar.md`): Reply, Copy, Edit need no groups.
