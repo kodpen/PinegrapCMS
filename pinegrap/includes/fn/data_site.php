@@ -1241,6 +1241,166 @@ function pg_data_rows_token_spend($token)
 }
 
 /**
+ * The key an add names itself by, so the same add sent again is known: ''
+ * when none is given, false when one is given that is not 16 to 64
+ * characters of A-Z a-z 0-9 _ -. Pure.
+ *
+ * @param array $request the decoded body
+ * @return string|false
+ */
+function pg_data_rows_add_key($request)
+{
+    if (!is_array($request) || !array_key_exists('key', $request) || ($request['key'] === null)) {
+        return '';
+    }
+
+    $key = $request['key'];
+
+    return (is_string($key) && preg_match('/^[A-Za-z0-9_-]{16,64}$/D', $key)) ? $key : false;
+}
+
+/**
+ * Whom an add's key is remembered for: the account of a signed-in member
+ * (a new session of theirs still finds it), the token's binding for a
+ * visitor not signed in; '' when there is neither. Pure.
+ *
+ * @param int    $user_id
+ * @param string $binding pg_data_rows_binding_for()
+ * @return string
+ */
+function pg_data_rows_add_visitor($user_id, $binding)
+{
+    if (pg_data_site_whole($user_id) > 0) {
+        return 'member:' . (int) $user_id;
+    }
+
+    return (is_string($binding) && ($binding !== '')) ? $binding : '';
+}
+
+/**
+ * The slot an add's key is kept under in the short-lived store
+ * (api_idempotency, application 0, which no API application has): one
+ * table, one visitor, one key. Pure.
+ *
+ * @param int    $table_id
+ * @param string $visitor pg_data_rows_add_visitor()
+ * @param string $key
+ * @return string 64 hex
+ */
+function pg_data_rows_add_slot($table_id, $visitor, $key)
+{
+    return hash('sha256', 'data_rows_add|' . (int) $table_id . '|' . $visitor . '|' . $key);
+}
+
+/**
+ * The answer to an add sent again, from the first add's kept answer: the
+ * same row, marked as a repeat; null when the kept text is not a row's
+ * answer. Pure.
+ *
+ * @param mixed $kept the stored JSON
+ * @return array|null status, body
+ */
+function pg_data_rows_add_repeat_answer($kept)
+{
+    $first = is_string($kept) ? json_decode($kept, true) : null;
+
+    if (!is_array($first) || !isset($first['id']) || !is_int($first['id']) || ($first['id'] <= 0)) {
+        return null;
+    }
+
+    $body = array('ok' => true, 'id' => $first['id'], 'revision' => isset($first['revision']) ? (int) $first['revision'] : 1);
+
+    if (!empty($first['spent'])) {
+        $body['spent'] = true;
+    }
+
+    $body['repeat'] = true;
+
+    return array('status' => 201, 'body' => $body);
+}
+
+/**
+ * The first add's kept answer for a slot, while a token lives; null when
+ * there is none or the store cannot be read, and the add then goes on.
+ *
+ * @param string $slot pg_data_rows_add_slot()
+ * @param int    $now
+ * @return array|null status, body
+ */
+function pg_data_rows_add_kept($slot, $now)
+{
+    try {
+        $result = db_q("SELECT response FROM api_idempotency WHERE app_id = 0 AND idem_key = ? AND status_code = 201 AND created_timestamp > ? LIMIT 1",
+            array($slot, (int) $now - PG_DATA_ROWS_TOKEN_TTL));
+        $row = ($result instanceof mysqli_result) ? mysqli_fetch_assoc($result) : null;
+    } catch (Throwable $error) {
+        return null;
+    }
+
+    return is_array($row) ? pg_data_rows_add_repeat_answer($row['response']) : null;
+}
+
+/**
+ * Keeps the answer of an add that named a key, for a token's life (the
+ * store's rows are purged after a day, api_maintenance_purge()). A store
+ * that cannot be written leaves the add as it is.
+ *
+ * @param string $slot pg_data_rows_add_slot()
+ * @param array  $body the add's answer
+ * @param int    $now
+ */
+function pg_data_rows_add_keep($slot, $body, $now)
+{
+    $kept = array('id' => (int) $body['id'], 'revision' => (int) $body['revision']);
+
+    if (!empty($body['spent'])) {
+        $kept['spent'] = true;
+    }
+
+    try {
+        db_q("INSERT INTO api_idempotency (app_id, idem_key, request_hash, status_code, response, created_timestamp) VALUES (0, ?, '', 201, ?, ?)"
+            . " ON DUPLICATE KEY UPDATE status_code = VALUES(status_code), response = VALUES(response), created_timestamp = VALUES(created_timestamp)",
+            array($slot, json_encode($kept), (int) $now));
+    } catch (Throwable $error) {
+        return;
+    }
+}
+
+/**
+ * The answer to an add sent again under a key this table and visitor have
+ * seen while a token lives: the first add's row, marked as a repeat. Asked
+ * before the address is counted, so a repeat counts against no limit; it
+ * needs a token of the table for this visitor, as the add did. Null for
+ * anything else, which is answered as before (pg_data_rows_answer()).
+ *
+ * @param string $do
+ * @param array  $request the decoded body
+ * @param int    $now
+ * @return array|null status, body
+ */
+function pg_data_rows_add_repeat($do, $request, $now)
+{
+    $key = ($do === 'add') ? pg_data_rows_add_key($request) : '';
+
+    if (!is_string($key) || ($key === '') || !function_exists('pg_data_enabled') || !pg_data_enabled() || !pg_data_site_ready()) {
+        return null;
+    }
+
+    $table_id = pg_data_site_whole(isset($request['table']) ? $request['table'] : null);
+    $user_id = pg_data_rows_user_id();
+    $binding = pg_data_rows_binding($user_id, false);
+    $secret = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+
+    if (($table_id <= 0) || !pg_data_rows_token_issued(isset($request['token']) ? $request['token'] : null, $table_id, $user_id, $binding, $secret, $now)) {
+        return null;
+    }
+
+    $visitor = pg_data_rows_add_visitor($user_id, $binding);
+
+    return ($visitor === '') ? null : pg_data_rows_add_kept(pg_data_rows_add_slot($table_id, $visitor, $key), $now);
+}
+
+/**
  * The first value the rules' checks refuse, with its column: min and max
  * on a number or money, max_length in characters and pattern on a text,
  * one_of on any value. Values are those ws_wtable_row_cells_check() kept;
@@ -1559,7 +1719,9 @@ function pg_data_rows_counts($table, $limits, $user_id, $now)
  * update names the row's revision. A write starts only the events the
  * rules open.
  *
- * add    {cells, captcha?}      -> 201 {ok, id, revision}
+ * add    {cells, captcha?, key?} -> 201 {ok, id, revision}; a key is kept
+ *        with the row (pg_data_rows_add_keep()), one not 16-64 characters
+ *        of A-Z a-z 0-9 _ - is refused invalid
  * update {id, revision, cells}  -> 200 {ok, id, revision}
  * delete {id, revision?}        -> 200 {ok, id}, the row in the bin
  *
@@ -1607,6 +1769,11 @@ function pg_data_rows_write($do, $request, $table, $user_id, $people, $rules, $c
 
     $cells = $given['cells'];
     $elapsed = false;
+    $add_key = ($do === 'add') ? pg_data_rows_add_key($request) : '';
+
+    if ($add_key === false) {
+        return pg_data_rows_refused('invalid');
+    }
 
     if ($do === 'add') {
         if (!empty($rules['captcha']) && !pg_data_rows_captcha_passes(isset($request['captcha']) ? $request['captcha'] : null)) {
@@ -1674,6 +1841,15 @@ function pg_data_rows_write($do, $request, $table, $user_id, $people, $rules, $c
         // the next start: an elapsed value then counts from that start.
         if ($elapsed) {
             $body['spent'] = true;
+        }
+
+        // Kept under its key, so the same add sent again after a lost answer
+        // gets this row back instead of writing another
+        // (pg_data_rows_add_repeat()).
+        $visitor = ($add_key !== '') ? pg_data_rows_add_visitor($user_id, pg_data_rows_binding($user_id, false)) : '';
+
+        if ($visitor !== '') {
+            pg_data_rows_add_keep(pg_data_rows_add_slot($table_id, $visitor, $add_key), $body, $now);
         }
 
         return array('status' => 201, 'body' => $body);

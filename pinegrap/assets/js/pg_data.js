@@ -9,7 +9,7 @@
  *   t.start()                    -> {may: {view, add, update, delete}, columns: [{id, name, type}]}
  *   t.list({where, join, sort, dir, from}) -> {rows: [{column id: value}], next}
  *   t.mine({…as list})           -> {rows: [{id, revision, cells}], next}
- *   t.add(cells, {captcha})      -> {id, revision}
+ *   t.add(cells, {captcha, key}) -> {id, revision, repeat?}
  *   t.update(id, revision, cells) -> {id, revision}
  *   t.remove(id, revision)       -> {id}
  *
@@ -22,7 +22,21 @@
  * answered: {code, message, status, column?, revision?, retryAfter?}, the
  * message already in the site's language, for the page to show. A request
  * that never reached the endpoint rejects with the code "network" and no
- * message. The script writes no text of its own into the page and decides
+ * message.
+ *
+ * Every add carries a key the script makes (or the key the page gives as
+ * add(cells, {key})), 16 to 64 characters of A-Z a-z 0-9 _ -. The server
+ * keeps it for the token's life with the row it wrote, for that table and
+ * visitor: the same add sent again writes nothing and answers the first
+ * row with repeat: true. An add that ends in "network" (its answer may have
+ * been lost after the row was written) is sent once more by itself after a
+ * short wait under the same key; if that fails too, the refusal carries the
+ * key, and add(cells, {key: error.key}) sends it again as the same add.
+ * An update or a delete carries no key: sending one again changes nothing
+ * more (an update names its revision and is refused changed_meanwhile, a
+ * delete sent again answers not_found).
+ *
+ * The script writes no text of its own into the page and decides
  * nothing the endpoint decides: what is open, written or refused is the
  * table's rules on the server.
  *
@@ -41,6 +55,12 @@
     // A token is asked again this long before it runs out, so a request on
     // its way is not refused for a token that expired meanwhile.
     var MARGIN_MS = 60000;
+
+    // How long an add ended by "network" waits before it is sent once more.
+    var RETRY_MS = 1500;
+
+    // The characters of an add's key.
+    var KEY_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
 
     // The src of this script while it runs, for the endpoint beside it.
     var ownSrc = (document && document.currentScript && document.currentScript.src) ? document.currentScript.src : '';
@@ -129,6 +149,30 @@
         return out;
     }
 
+    // Whether a value is a key the endpoint takes for an add.
+    function keyValid(key) {
+        return typeof key === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(key);
+    }
+
+    // A new key of 32 characters, from the browser's random numbers where
+    // there are any.
+    function addKey() {
+        var crypto = window.crypto || window.msCrypto;
+        var bytes = [];
+        var out = '';
+        var i;
+
+        if (crypto && crypto.getRandomValues) {
+            bytes = crypto.getRandomValues(new Uint8Array(32));
+        }
+
+        for (i = 0; i < 32; i++) {
+            out += KEY_CHARS.charAt((bytes[i] !== undefined ? bytes[i] : Math.floor(Math.random() * 256)) & 63);
+        }
+
+        return out;
+    }
+
     // POSTs one request; resolves with the body of a success, rejects with
     // refusal().
     function send(endpoint, body) {
@@ -170,6 +214,7 @@
         this.renewMs = 0;
         this.info = null;
         this.starting = null;
+        this.retryMs = RETRY_MS;
     }
 
     // The token, from start when there is none or it is about to run out.
@@ -247,15 +292,40 @@
         });
     };
 
+    // An add under its key; "network" sends it once more after a wait, and
+    // the refusal that reaches the page carries the key to send it again.
     Table.prototype.add = function (cells, options) {
-        var body = { do: 'add', cells: cellsBody(cells) };
+        var self = this;
+        var key = (options && options.key !== undefined && options.key !== null) ? options.key : addKey();
+        var body = { do: 'add', cells: cellsBody(cells), key: key };
 
         if (options && options.captcha !== undefined) {
             body.captcha = options.captcha;
         }
 
-        return this.call(body).then(function (data) {
-            return { id: +data.id, revision: +data.revision };
+        return self.call(body).catch(function (error) {
+            if (!error || error.code !== 'network') {
+                throw error;
+            }
+
+            return new Promise(function (resolve) {
+                setTimeout(resolve, self.retryMs);
+            }).then(function () {
+                return self.call(body);
+            });
+        }).then(function (data) {
+            var out = { id: +data.id, revision: +data.revision };
+
+            if (data.repeat === true) {
+                out.repeat = true;
+            }
+
+            return out;
+        }, function (error) {
+            if (error && typeof error === 'object') {
+                error.key = key;
+            }
+            throw error;
         });
     };
 
@@ -292,6 +362,6 @@
             return tables[key];
         },
         // The pure parts, read by tests/data_rows_script_test.php.
-        parts: { endpointFrom: endpointFrom, renewAt: renewAt, refusal: refusal, queryBody: queryBody, cellsBody: cellsBody }
+        parts: { endpointFrom: endpointFrom, renewAt: renewAt, refusal: refusal, queryBody: queryBody, cellsBody: cellsBody, keyValid: keyValid, addKey: addKey }
     };
 })(window, window.document);

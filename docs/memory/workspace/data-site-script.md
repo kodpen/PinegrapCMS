@@ -1,11 +1,11 @@
 ---
 name: data-site-script
-description: pg_data.js (DT9), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, how refusals reach the page, where it is loaded from, what it never does
+description: pg_data.js (DT9), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, an add's key and its one resend, how refusals reach the page
 ---
 
 ## What is it?
 - `assets/js/pg_data.js`, of the Pinegrap Artifacts family (`core/artifacts-family-licence.md`, listed in `license-editors.txt`). Plain ES5 with `fetch` and Promises, no jQuery, no bundle: a page that wants it loads it with its own `<script src="{path}pinegrap/assets/js/pg_data.js">`; no site page loads it by default.
-- `window.PGData.table(id, {endpoint?})` answers one object a table and endpoint, so a page's parts share its token. Calls, each a Promise: `start()` -> `{may, columns}`; `list(query)` and `mine(query)` -> `{rows, next}`; `add(cells, {captcha?})`, `update(id, revision, cells)` -> `{id, revision}`; `remove(id, revision?)` -> `{id}` (the endpoint's `delete`).
+- `window.PGData.table(id, {endpoint?})` answers one object a table and endpoint, so a page's parts share its token. Calls, each a Promise: `start()` -> `{may, columns}`; `list(query)` and `mine(query)` -> `{rows, next}`; `add(cells, {captcha?, key?})` -> `{id, revision, repeat?}`, `update(id, revision, cells)` -> `{id, revision}`; `remove(id, revision?)` -> `{id}` (the endpoint's `delete`).
 - The endpoint is `data_rows.php` beside the `assets/js/` folder the script was loaded from (`document.currentScript`), or `options.endpoint`.
 
 ## How is the token kept?
@@ -16,7 +16,8 @@ description: pg_data.js (DT9), a site page's script for data_rows.php: PGData.ta
 
 ## How do refusals reach the page?
 - Rejected as `{code, message, status, column?, revision?, retryAfter?}`, the code and the message as data_rows.php answered them, already in the site's language: the script has no text of its own and writes nothing into the page.
-- An answer that is not JSON is `failed`, no answer at all `network`, both with an empty message; the page says what it wants. A write whose answer was lost on the way back is `network` although the row was written whole (seen on the sandbox): a signed-in page looks at `mine` before it sends the same add again.
+- An answer that is not JSON is `failed`, no answer at all `network`, both with an empty message; the page says what it wants.
+- Every add carries a key; on `network` it is sent once more after 1.5 s under it, and the server answers a known key with the first row and `repeat: true` for 2 h (a token's life). A second `network` carries `key`: `add(cells, {key})` resends the same add. Update and delete are never resent (`data-site-add-key.md`).
 - Bodies carry only what the endpoint reads: `queryBody()` keeps `where`, `join`, `sort`, `dir`, `from`; `cellsBody()` keeps keys that are column ids. What is open or written is still the server's rules alone.
 
 ## Where is it tested?
