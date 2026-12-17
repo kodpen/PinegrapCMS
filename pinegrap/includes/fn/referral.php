@@ -273,23 +273,30 @@ function pg_referral_is_self(array $buyer, array $owner)
  * Every check a friend's completed order passes before its reward, in
  * order; the first that fails is returned, '' when all hold. Pure.
  *
- * @param array $facts on (bool), contact_id (from the signed code, 0 for
+ * @param array $facts on (bool), status (the order's, read under the
+ *                     referrer's lock), contact_id (from the signed code, 0 for
  *                     none), affiliate (an approved affiliate has the code),
  *                     referrer (user_id, contact_id, email, contact_email,
  *                     affiliate_approved, orders; null without an account),
  *                     the buyer's e-mail matched against both addresses,
- *                     buyer (user_id, contact_id, email), friend_orders
+ *                     buyer (user_id, contact_id, email, account_email:
+ *                     the buyer's account's, '' for none), friend_orders
  *                     (earlier orders that count), value
  *                     (pg_referral_order_value()), smallest, month_count
  *                     (rewards of the referrer this month), month_cap
  *                     (0 = no limit)
- * @return string '', off, code, affiliate, referrer, self, friend,
+ * @return string '', off, order, code, affiliate, referrer, self, friend,
  *                smallest or month
  */
 function pg_referral_check(array $facts)
 {
     if (empty($facts['on'])) {
         return 'off';
+    }
+
+    // A cancel may have run while the reward waited for the lock.
+    if (!in_array((string) ($facts['status'] ?? ''), array('complete', 'exported'), true)) {
+        return 'order';
     }
 
     if ((int) ($facts['contact_id'] ?? 0) <= 0) {
@@ -306,7 +313,13 @@ function pg_referral_check(array $facts)
         return 'referrer';
     }
 
-    if (pg_referral_is_self((array) ($facts['buyer'] ?? array()), $referrer)) {
+    // The buyer's account e-mail too, as the friend check reads it: a second
+    // account of the referrer's may bill another address.
+    $buyer = (array) ($facts['buyer'] ?? array());
+
+    if (pg_referral_is_self($buyer, $referrer)
+        || pg_referral_is_self(array('email' => $buyer['account_email'] ?? ''), $referrer)
+    ) {
         return 'self';
     }
 
@@ -700,6 +713,47 @@ function pg_referral_issue_credit($user_id, $amount, array $order, $days)
 }
 
 /**
+ * The named lock a referrer's rewards are given and taken back under. Pure.
+ *
+ * @param int $contact_id the referrer's contact
+ * @return string
+ */
+function pg_referral_lock_name($contact_id)
+{
+    return 'pg_referral_' . (int) $contact_id;
+}
+
+/**
+ * Run $work under the lock of the referrer whose code the order carries, so
+ * a cancel or a refund never runs between a reward's checks and its row:
+ * the take-back would find no row and the reward would stay. Without a
+ * referral code, or with the lock still busy after PG_REFERRAL_LOCK_WAIT,
+ * $work runs anyway: its writes are guarded.
+ *
+ * @param int      $order_id
+ * @param callable $work
+ * @return mixed what $work returns
+ */
+function pg_referral_order_locked($order_id, $work)
+{
+    $code = strtoupper(trim((string) db_value("SELECT affiliate_code FROM orders WHERE id = '" . (int) $order_id . "'")));
+    $contact_id = pg_referral_code_contact($code, pg_referral_key());
+    $lock = ($contact_id > 0) ? pg_referral_lock_name($contact_id) : '';
+
+    if (($lock !== '') && ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', " . PG_REFERRAL_LOCK_WAIT . ")") !== 1)) {
+        $lock = '';
+    }
+
+    try {
+        return call_user_func($work);
+    } finally {
+        if ($lock !== '') {
+            db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        }
+    }
+}
+
+/**
  * The reward of a friend's order, called at completion beside the
  * affiliate's commission when the order earned none. Every check of
  * pg_referral_check() is made under a named lock per referrer, so two
@@ -733,13 +787,14 @@ function pg_referral_order_completed($order_id, $code)
         return 'code';
     }
 
-    $order = db_item("SELECT id, order_number, user_id, contact_id, billing_email_address, total, gift_card_discount, surcharge, status" . pg_referral_order_currency_sql() . " FROM orders WHERE id = '" . $order_id . "'");
+    $order_sql = "SELECT id, order_number, user_id, contact_id, billing_email_address, total, gift_card_discount, surcharge, status" . pg_referral_order_currency_sql() . " FROM orders WHERE id = '" . $order_id . "'";
+    $order = db_item($order_sql);
 
     if (!is_array($order) || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
         return 'code';
     }
 
-    $lock = 'pg_referral_' . $contact_id;
+    $lock = pg_referral_lock_name($contact_id);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', " . PG_REFERRAL_LOCK_WAIT . ")") !== 1) {
         log_activity(pg_log_lang(array('string' => 'The referral reward of order #{var:1} was not given: its referrer\'s rewards were busy.', 'vars' => array(pg_order_log_number($order)))));
@@ -748,8 +803,11 @@ function pg_referral_order_completed($order_id, $code)
         return 'busy';
     }
 
+    // Read again under the lock: a cancel or a refund that ran while this
+    // waited is seen by the checks (its take-back found no row yet).
     $reward = null;
-    $answer = pg_referral_order_reward($order, $code, $contact_id, $settings, $reward);
+    $order = db_item($order_sql);
+    $answer = is_array($order) ? pg_referral_order_reward($order, $code, $contact_id, $settings, $reward) : 'code';
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
@@ -987,9 +1045,11 @@ function pg_referral_order_reward(array $order, $code, $contact_id, array $setti
 
     $referrer = pg_referral_referrer($contact_id, (int) $order['id']);
     $buyer_user_id = pg_order_rights_user_id($order);
+    $buyer_account_email = ($buyer_user_id > 0) ? (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $buyer_user_id . "'") : '';
 
     $answer = pg_referral_check(array(
         'on'            => true,
+        'status'        => (string) ($order['status'] ?? ''),
         'contact_id'    => $contact_id,
         'affiliate'     => pg_referral_code_is_affiliate($code),
         'referrer'      => $referrer,
@@ -997,6 +1057,7 @@ function pg_referral_order_reward(array $order, $code, $contact_id, array $setti
             'user_id'    => $buyer_user_id,
             'contact_id' => (int) $order['contact_id'],
             'email'      => (string) $order['billing_email_address'],
+            'account_email' => $buyer_account_email,
         ),
         'friend_orders' => pg_referral_friend_orders($order, $buyer_user_id),
         'value'         => pg_referral_order_value($order, pg_referral_refunded_total($order['id'])),
@@ -1011,21 +1072,28 @@ function pg_referral_order_reward(array $order, $code, $contact_id, array $setti
         return $answer;
     }
 
-    $card_id = pg_referral_issue_credit($referrer['user_id'], $settings['reward'], $order, $settings['days']);
+    // The row first: it is what the done guard and the take-back find, so
+    // credit is never given without it. A credit that fails removes it.
+    $reference_code = (string) generate_commission_reference_code();
 
-    if ($card_id <= 0) {
+    if (!db_q(
+        "INSERT INTO commissions (reference_code, affiliate_code, order_id, amount, status, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
+        VALUES (?, ?, ?, ?, 'paid', 0, UNIX_TIMESTAMP(), 0, UNIX_TIMESTAMP())",
+        array($reference_code, $code, (string) (int) $order['id'], (string) (int) $settings['reward']))) {
         return 'credit';
     }
 
-    $reference_code = (string) generate_commission_reference_code();
+    $row_id = (int) mysqli_insert_id(db::$con);
+    $card_id = pg_referral_issue_credit($referrer['user_id'], $settings['reward'], $order, $settings['days']);
 
-    db_q(
-        "INSERT INTO commissions (reference_code, affiliate_code, order_id, amount, status, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
-        VALUES (?, ?, ?, ?, 'paid', 0, UNIX_TIMESTAMP(), 0, UNIX_TIMESTAMP())",
-        array($reference_code, $code, (string) (int) $order['id'], (string) (int) $settings['reward']));
+    if ($card_id <= 0) {
+        db("DELETE FROM commissions WHERE id = '" . $row_id . "'");
+
+        return 'credit';
+    }
 
     $reward = array(
-        'id'             => (int) mysqli_insert_id(db::$con),
+        'id'             => $row_id,
         'reference_code' => $reference_code,
         'affiliate_code' => $code,
         'order_id'       => (int) $order['id'],
@@ -1119,7 +1187,9 @@ function pg_referral_take_back($order_id, $why)
  */
 function pg_referral_order_cancelled($order_id)
 {
-    return pg_referral_take_back($order_id, lang('the order was cancelled'));
+    return pg_referral_order_locked($order_id, function () use ($order_id) {
+        return pg_referral_take_back($order_id, lang('the order was cancelled'));
+    });
 }
 
 /**
@@ -1132,6 +1202,19 @@ function pg_referral_order_cancelled($order_id)
  * @return array pg_referral_take_back()'s
  */
 function pg_referral_order_refunded($order_id)
+{
+    return pg_referral_order_locked($order_id, function () use ($order_id) {
+        return pg_referral_order_refunded_locked($order_id);
+    });
+}
+
+/**
+ * pg_referral_order_refunded() under the referrer's lock.
+ *
+ * @param int $order_id
+ * @return array pg_referral_take_back()'s
+ */
+function pg_referral_order_refunded_locked($order_id)
 {
     $none = array('taken' => 0, 'spent' => 0);
     $row = pg_referral_order_row($order_id);
@@ -1190,6 +1273,18 @@ function pg_referral_order_restored($order_id)
     }
 
     $card_id = pg_referral_issue_credit($referrer['user_id'], (int) $row['amount'], $order, pg_referral_settings()['days']);
+
+    // No credit written: the row goes back to taken, so it never reads as a
+    // reward that stands, and a later restore may try again.
+    if ($card_id <= 0) {
+        db("UPDATE commissions SET
+                status                  = 'ineligible',
+                status_before_cancel    = 'paid',
+                last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE id = '" . (int) $row['id'] . "' AND status = 'paid'");
+
+        return 0;
+    }
 
     log_activity(pg_log_lang(array(
         'string' => 'Referral reward of {var:1} given again for restored order #{var:2}.',
