@@ -539,7 +539,7 @@ function pg_security_file_sightings($place, $in_reference, array $facts)
 
     foreach ($found as $kind => $detail) {
         $severity = $kinds[$kind];
-        $sighting = pg_security_sighting($kind, $place, $severity, $detail);
+        $sighting = pg_security_sighting($kind, pg_security_place_storable($place), $severity, $detail);
 
         if ($sighting !== null) {
             $sightings[] = $sighting;
@@ -549,7 +549,7 @@ function pg_security_file_sightings($place, $in_reference, array $facts)
     if (!empty($facts['config'])) {
         // In the upload folders nothing of this software adds or changes one.
         $severity = ($area !== '') ? PG_SECURITY_SEVERITY_HIGH : $kinds['file_server_config'];
-        $sighting = pg_security_sighting('file_server_config', $place, $severity, (string) $facts['config']);
+        $sighting = pg_security_sighting('file_server_config', pg_security_place_storable($place), $severity, (string) $facts['config']);
 
         if ($sighting !== null) {
             $sightings[] = $sighting;
@@ -667,7 +667,66 @@ function pg_security_files_state($stored)
         $state['baseline'] = null;
     }
 
+    // A cursor JSON cannot hold is kept in hex (pg_security_files_state_encode()).
+    if (is_array($stored) && isset($stored['cursor_hex']) && is_string($stored['cursor_hex']) && (preg_match('/^(?:[0-9a-f]{2})+$/', $stored['cursor_hex']) === 1)) {
+        $state['cursor'] = (string) hex2bin($stored['cursor_hex']);
+    }
+
     return $state;
+}
+
+/**
+ * The run state as JSON for its config_text row. The cursor is the place of
+ * the last file done as the disk names it; one that is not valid UTF-8 is
+ * kept in hex, since json_encode() refuses it and an empty value would delete
+ * the row, losing the baseline and starting the walk over on every run.
+ *
+ * @param array $state From pg_security_files_state()
+ * @return string
+ */
+function pg_security_files_state_encode(array $state)
+{
+    $cursor = (string) $state['cursor'];
+
+    if (preg_match('//u', $cursor) !== 1) {
+        $state['cursor'] = '';
+        $state['cursor_hex'] = bin2hex($cursor);
+    }
+
+    $json = json_encode($state);
+
+    // Anything else JSON cannot hold is dropped rather than the whole row.
+    return is_string($json) ? $json : (string) json_encode($state, JSON_PARTIAL_OUTPUT_ON_ERROR);
+}
+
+/**
+ * A place as a finding, the baseline and the state keep it: a byte that is
+ * not valid UTF-8 is spelled out as %XX (the table and JSON refuse it), and a
+ * place over the column's 500 characters keeps its start and ends in a digest
+ * of the whole, so a file in a very deep folder is still reported.
+ *
+ * @param string $place
+ * @return string
+ */
+function pg_security_place_storable($place)
+{
+    $place = (string) $place;
+
+    if (preg_match('//u', $place) !== 1) {
+        $place = (string) preg_replace_callback(
+            '/[\x00-\x7F]|[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}|(.)/s',
+            function ($match) {
+                return isset($match[1]) ? sprintf('%%%02X', ord($match[1])) : $match[0];
+            },
+            $place
+        );
+    }
+
+    if (mb_strlen($place, 'UTF-8') > 500) {
+        $place = mb_substr($place, 0, 450, 'UTF-8') . '…#' . sha1($place);
+    }
+
+    return $place;
 }
 
 /**
@@ -1137,7 +1196,7 @@ function pg_security_files_check($place, $path, $in_reference, $baseline)
     $facts = empty($reads) ? array('shell' => '', 'php_tag' => false, 'digest' => '', 'denies_only' => false, 'generated' => false) : pg_security_files_read($path, $reads, $place);
 
     if ($facts['digest'] !== '') {
-        $facts['config'] = $facts['denies_only'] ? '' : pg_security_config_verdict($baseline, $place, $facts['digest']);
+        $facts['config'] = $facts['denies_only'] ? '' : pg_security_config_verdict($baseline, pg_security_place_storable($place), $facts['digest']);
     }
 
     $sightings = pg_security_file_sightings($place, $in_reference, $facts);
@@ -1175,8 +1234,10 @@ function pg_security_files_advance(array $state, array $roots, $places, callable
     $files = 0;
 
     $unread = function ($place) use (&$state) {
-        if (!in_array((string) $place, $state['unread'], true)) {
-            $state['unread'][] = (string) $place;
+        $place = pg_security_place_storable($place);
+
+        if (!in_array($place, $state['unread'], true)) {
+            $state['unread'][] = $place;
         }
     };
 
@@ -1189,7 +1250,7 @@ function pg_security_files_advance(array $state, array $roots, $places, callable
             $check = pg_security_files_check($place, $path, is_array($places) ? isset($places[$place]) : null, $state['baseline']);
 
             if ($check['digest'] !== '') {
-                $state['configs'][$place] = $check['digest'];
+                $state['configs'][pg_security_place_storable($place)] = $check['digest'];
             }
 
             foreach ($check['sightings'] as $sighting) {
@@ -1376,7 +1437,7 @@ function pg_security_files_run($budget)
         $result['done'] = true;
     }
 
-    pg_config_text_save(PG_SECURITY_FILES_STATE, json_encode($state));
+    pg_config_text_save(PG_SECURITY_FILES_STATE, pg_security_files_state_encode($state));
 
     return $result;
 }

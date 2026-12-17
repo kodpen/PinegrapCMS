@@ -304,3 +304,43 @@ function test_security_files_shipped_php_list_matches_the_repository()
 		pg_assert_true(pg_security_php_known_outside_reference($place), $place . ' is not on the list');
 	}
 }
+
+function test_security_files_place_storable()
+{
+	pg_assert_same('data/files/a.php', pg_security_place_storable('data/files/a.php'), 'a plain place is kept');
+	pg_assert_same('data/files/ş.php', pg_security_place_storable('data/files/ş.php'), 'valid UTF-8 is kept');
+	pg_assert_same('data/files/a%FF.php', pg_security_place_storable("data/files/a\xFF.php"), 'an invalid byte is spelled out');
+	pg_assert_same('data/files/%C3(.php', pg_security_place_storable("data/files/\xC3(.php"), 'a cut sequence is spelled out');
+
+	$deep = 'data/files/' . str_repeat('folder/', 90) . 'shell.php';
+	$stored = pg_security_place_storable($deep);
+
+	pg_assert_true(mb_strlen($stored, 'UTF-8') <= 500, 'a deep place fits the column');
+	pg_assert_true(strpos($stored, 'data/files/folder/') === 0, 'it keeps its start');
+	pg_assert_true($stored !== pg_security_place_storable($deep . 'x'), 'two deep places stay apart');
+	pg_assert_true(pg_security_sighting('file_upload_executable', $stored, PG_SECURITY_SEVERITY_CRITICAL) !== null);
+
+	$sightings = pg_security_file_sightings($deep, null, array());
+	pg_assert_same(1, count($sightings), 'a deep executable upload is reported');
+	pg_assert_same($stored, $sightings[0]['place']);
+
+	$sightings = pg_security_file_sightings("data/files/x\xFF.php", null, array());
+	pg_assert_same('data/files/x%FF.php', $sightings[0]['place'], 'an odd name is reported under a place the table can keep');
+}
+
+function test_security_files_state_encode_keeps_odd_cursor()
+{
+	$state = pg_security_files_state(array('started' => 5, 'cursor' => "data/files/a\xFF.jpg", 'baseline' => array()));
+	$json = pg_security_files_state_encode($state);
+
+	pg_assert_true(is_string($json) && ($json !== ''), 'the state is written');
+
+	$back = pg_security_files_state(json_decode($json, true));
+
+	pg_assert_same("data/files/a\xFF.jpg", $back['cursor'], 'the walk resumes after the odd name');
+	pg_assert_same(5, $back['started']);
+	pg_assert_same(array(), $back['baseline'], 'the baseline survives');
+
+	$plain = pg_security_files_state(json_decode(pg_security_files_state_encode(pg_security_files_state(array('cursor' => 'a/b.php'))), true));
+	pg_assert_same('a/b.php', $plain['cursor']);
+}
