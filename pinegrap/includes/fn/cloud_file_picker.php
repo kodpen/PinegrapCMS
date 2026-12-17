@@ -153,15 +153,12 @@ function pg_cloud_picker_source($provider, $choice)
     }
 
     if ($provider === 'dropbox') {
-        $link = isset($choice['link']) ? trim((string) $choice['link']) : '';
-        $parts = @parse_url($link);
-        $host = (is_array($parts) && isset($parts['host'])) ? strtolower($parts['host']) : '';
+        $link = (isset($choice['link']) && is_scalar($choice['link'])) ? trim((string) $choice['link']) : '';
+        $host = pg_cloud_picker_https_host($link);
 
         // Only Dropbox's download host: anything else would let the browser
         // name an address for the server to fetch.
-        if (!is_array($parts) || (strtolower($parts['scheme'] ?? '') !== 'https')
-            || isset($parts['user']) || isset($parts['port'])
-            || (($host !== 'dl.dropboxusercontent.com') && (substr($host, -strlen('.dl.dropboxusercontent.com')) !== '.dl.dropboxusercontent.com'))) {
+        if (($host !== 'dl.dropboxusercontent.com') && !pg_cloud_picker_host_under($host, '.dl.dropboxusercontent.com')) {
             $source['error'] = lang('The chosen file could not be found.');
 
             return $source;
@@ -185,7 +182,8 @@ function pg_cloud_picker_source($provider, $choice)
  * end in an extension, while the file library reads a file's type (how it
  * is served, whether it is an image) from its name. A name without one gets
  * the extension of the MIME type the provider reports; a name that has one,
- * or a type not listed here, is left as it is.
+ * or a type not listed here, is left as it is. Digits alone after the last
+ * dot are no extension.
  *
  * @param string $name
  * @param string $mime
@@ -195,7 +193,9 @@ function pg_cloud_picker_name_with_extension($name, $mime)
 {
     $name = (string) $name;
 
-    if (($name === '') || (preg_match('/\.[A-Za-z0-9]{1,10}$/', $name) === 1)) {
+    // An ending of digits alone ("Scan 12.03.2025", "Plan 1.2") is a date
+    // or a version in the title, not an extension.
+    if (($name === '') || ((preg_match('/\.[A-Za-z0-9]{1,10}$/', $name) === 1) && (preg_match('/\.[0-9]+$/', $name) !== 1))) {
         return $name;
     }
 
@@ -291,21 +291,60 @@ function pg_cloud_picker_onedrive_meta($data)
  */
 function pg_cloud_picker_onedrive_download_url($url)
 {
-    $parts = @parse_url((string) $url);
-
-    if (!is_array($parts) || (strtolower($parts['scheme'] ?? '') !== 'https') || isset($parts['user']) || isset($parts['port']) || !isset($parts['host'])) {
-        return false;
-    }
-
-    $host = strtolower($parts['host']);
+    $host = pg_cloud_picker_https_host((string) $url);
 
     foreach (array('.sharepoint.com', '.1drv.com', '.microsoftpersonalcontent.com', '.livefilestore.com') as $suffix) {
-        if ((strlen($host) > strlen($suffix)) && (substr($host, -strlen($suffix)) === $suffix)) {
+        if (pg_cloud_picker_host_under($host, $suffix)) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * The host of an https address the server may download from, in lower case,
+ * or '' when the address is not one: another scheme, a user or a port, a
+ * control character anywhere, or a host that is not a plain DNS name. A
+ * character such as a backslash or a percent sign in the host can be read
+ * one way by parse_url() and another by curl, so the host the checks see
+ * would not be the host that is called.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_cloud_picker_https_host($url)
+{
+    $url = (string) $url;
+
+    if (($url === '') || (preg_match('/[\x00-\x1f\x7f\\\\]/', $url) === 1)) {
+        return '';
+    }
+
+    $parts = @parse_url($url);
+
+    if (!is_array($parts) || (strtolower($parts['scheme'] ?? '') !== 'https') || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || !isset($parts['host'])) {
+        return '';
+    }
+
+    $host = strtolower($parts['host']);
+
+    return (preg_match('/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/', $host) === 1) ? $host : '';
+}
+
+/**
+ * Whether a host lies under a domain ($suffix with its leading dot), not
+ * being the bare domain itself.
+ *
+ * @param string $host
+ * @param string $suffix
+ * @return bool
+ */
+function pg_cloud_picker_host_under($host, $suffix)
+{
+    $host = (string) $host;
+
+    return (strlen($host) > strlen($suffix)) && (substr($host, -strlen($suffix)) === $suffix);
 }
 
 /**
@@ -514,6 +553,39 @@ function pg_cloud_picker_download($url, $headers, $max, $path)
 }
 
 /**
+ * A new temporary file for a download, removed when the request ends
+ * whatever happens: the caller deletes it once stored or refused, and a
+ * request cut short (the time limit, a fatal error while the file is stored)
+ * would otherwise leave a file as large as the upload limit behind.
+ *
+ * @return string '' when none could be made
+ */
+function pg_cloud_picker_temp_file()
+{
+    $path = @tempnam(sys_get_temp_dir(), 'pgpick');
+
+    if (!is_string($path) || ($path === '')) {
+        return '';
+    }
+
+    register_shutdown_function('pg_cloud_picker_remove_temp', $path);
+
+    return $path;
+}
+
+/**
+ * Removes a temporary download if it is still there.
+ *
+ * @param string $path
+ */
+function pg_cloud_picker_remove_temp($path)
+{
+    if (((string) $path !== '') && is_file($path)) {
+        @unlink($path);
+    }
+}
+
+/**
  * Downloads the chosen file into a temporary file within the upload limit.
  * The caller passes the file to pg_file_store_upload() and deletes it.
  *
@@ -589,9 +661,9 @@ function pg_cloud_picker_fetch($provider, $choice, $connection_id, $max)
         $source['token'] = false;
     }
 
-    $path = @tempnam(sys_get_temp_dir(), 'pgpick');
+    $path = pg_cloud_picker_temp_file();
 
-    if (!is_string($path) || ($path === '')) {
+    if ($path === '') {
         return $fail(lang('The server could not write a temporary file.'));
     }
 
@@ -803,6 +875,19 @@ function pg_cloud_picker_upload_parts($user_id)
 }
 
 /**
+ * One field of the picker's request as a string; a list sent under the
+ * field's name (cloud_provider[]=x) is read as empty.
+ *
+ * @param array  $request
+ * @param string $name
+ * @return string
+ */
+function pg_cloud_picker_field($request, $name)
+{
+    return (isset($request[$name]) && is_scalar($request[$name])) ? (string) $request[$name] : '';
+}
+
+/**
  * Whether the request carries the session's form token. The picker's
  * requests answer in JSON, so a refusal is said in JSON too
  * (validate_token_field() prints a page).
@@ -914,14 +999,14 @@ function pg_cloud_picker_token_answer($user)
  */
 function pg_cloud_picker_store($user, $request)
 {
-    $provider = (string) ($request['cloud_provider'] ?? '');
+    $provider = pg_cloud_picker_field($request, 'cloud_provider');
     $choices = pg_cloud_picker_choices((int) $user['id']);
 
     if (!isset($choices['pick'][$provider])) {
         pg_cloud_picker_json(404, array('status' => 'error', 'message' => lang('This kind of connection is not available.')));
     }
 
-    $folder = (string) ($request['folder'] ?? '');
+    $folder = pg_cloud_picker_field($request, 'folder');
 
     // A folder that exists outside the Recycle Bin, and the right to it,
     // before anything is downloaded.
@@ -936,22 +1021,31 @@ function pg_cloud_picker_store($user, $request)
     // print original, so no product photo processing.
     $image_profile = '';
 
-    $choice = json_decode((string) ($request['cloud_choice'] ?? ''), true);
+    $choice = json_decode(pg_cloud_picker_field($request, 'cloud_choice'), true);
 
     $fetched = pg_cloud_picker_fetch($provider, $choice, pg_cloud_picker_connection($provider, (int) $user['id']), $upload_limits['file_max']);
+
+    // A download can take minutes, in which the folder can be deleted or
+    // moved to the Recycle Bin: a file stored then would sit in no listed
+    // folder.
+    if ($fetched['ok'] && !pg_upload_folder_open($folder)) {
+        pg_cloud_picker_remove_temp($fetched['path']);
+
+        $fetched = array('ok' => false, 'message' => lang('The folder was deleted or moved to the Recycle Bin while the file was downloading.'), 'path' => '', 'name' => $fetched['name'], 'size' => 0);
+    }
 
     $stored = $fetched['ok']
         ? pg_file_store_upload($fetched['path'], $fetched['name'], $fetched['size'], array(
             'folder'         => $folder,
-            'description'    => (string) ($request['description'] ?? ''),
-            'design'         => ($user['role'] <= 1) ? (string) ($request['design'] ?? '') : null,
+            'description'    => pg_cloud_picker_field($request, 'description'),
+            'design'         => ($user['role'] <= 1) ? pg_cloud_picker_field($request, 'design') : null,
             'image_profile'  => $image_profile,
             'image_settings' => $image_settings,
             'file_max'       => $upload_limits['file_max']))
         : array('ok' => false, 'message' => $fetched['message']);
 
     if ($fetched['ok']) {
-        @unlink($fetched['path']);
+        pg_cloud_picker_remove_temp($fetched['path']);
     }
 
     if ($stored['ok']) {
