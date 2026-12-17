@@ -223,9 +223,9 @@ function test_data_rows_conditions_and_a_sort_on_open_columns()
 	pg_assert_false(isset($asked['error']), 'accepted');
 
 	$page = pg_data_rows_page(data_rows_test_rows(), $open, $asked, false);
-	pg_assert_same(array(30, 20), array_map(function ($row) {
-		return $row->{'2'};
-	}, $page['rows']));
+	// Read through JSON, as the page gets it: before PHP 7.2 a numeric
+	// property of a cast object cannot be read back.
+	pg_assert_same(array(30, 20), array_column(json_decode(json_encode($page['rows']), true), '2'));
 }
 
 function test_data_rows_a_condition_or_sort_on_a_closed_column_is_refused_naming_it()
