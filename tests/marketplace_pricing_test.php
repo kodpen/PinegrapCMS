@@ -233,3 +233,52 @@ function marketplace_pricing_test_floor_holds($price, $vat, $commission, $commis
 
 	return $profit + $tolerance >= $net * $margin / 10000;
 }
+
+// A product filed both in a category and in its subcategory takes the
+// subcategory's rule: the deeper one in the tree, whatever the ids.
+function test_marketplace_pricing_rule_subcategory_beats_its_parent()
+{
+	$parent = marketplace_pricing_test_rule(MP_PRICING_SCOPE_CATEGORY, 3, '', 100);
+	$child = marketplace_pricing_test_rule(MP_PRICING_SCOPE_CATEGORY, 7, '', 200);
+
+	// The product sits in 3 itself and in 7 (under 3).
+	pg_assert_same(200, mp_pricing_pick_rule(array($parent, $child), array(array(3), array(7, 3)), '')['percent']);
+	pg_assert_same(200, mp_pricing_pick_rule(array($child, $parent), array(array(7, 3), array(3)), '')['percent']);
+
+	// A ruled ancestor two levels down the tree beats a ruled top category,
+	// though both are one step above a group the product sits in.
+	$top = marketplace_pricing_test_rule(MP_PRICING_SCOPE_CATEGORY, 2, '', 300);
+	$mid = marketplace_pricing_test_rule(MP_PRICING_SCOPE_CATEGORY, 20, '', 400);
+
+	pg_assert_same(400, mp_pricing_pick_rule(array($top, $mid), array(array(5, 2), array(21, 20, 9)), '')['percent']);
+}
+
+// A product with no price keeps none: no rule turns it into its fixed
+// amount or its ending, so the marketplace refuses it as before.
+function test_marketplace_pricing_no_site_price_stays_unpriced()
+{
+	$rule = marketplace_pricing_test_rule(MP_PRICING_SCOPE_ACCOUNT, 0, '', 1000, 1000, '90');
+
+	pg_assert_same(0, mp_pricing_channel_price(0, $rule, null));
+	pg_assert_same(0, mp_pricing_channel_price(0, $rule, 5000), 'nor a floor');
+	pg_assert_same(0, mp_pricing_rule_price(0, $rule));
+}
+
+// A rule that takes the whole price away gives zero, never its ending's
+// 0,90 or 0,99; a positive price is never rounded down to nothing.
+function test_marketplace_pricing_rule_at_zero_gets_no_ending()
+{
+	foreach (array('whole', '90', '99') as $rounding) {
+		$cut = marketplace_pricing_test_rule(MP_PRICING_SCOPE_ACCOUNT, 0, '', 0, -6000, $rounding);
+
+		pg_assert_same(0, mp_pricing_rule_price(5000, $cut), $rounding);
+		pg_assert_same(0, mp_pricing_channel_price(5000, $cut, null), $rounding);
+		// A floor still lifts it to the first price with the ending over it.
+		pg_assert_same(4090, mp_pricing_channel_price(5000, marketplace_pricing_test_rule(0, 0, '', 0, -6000, '90'), 4010));
+	}
+
+	pg_assert_same(100, mp_pricing_round(30, 'whole'), '0,30 is never 0');
+	pg_assert_same(100, mp_pricing_round(49, 'whole'));
+	pg_assert_same(0, mp_pricing_round(0, 'whole'));
+	pg_assert_same(0, mp_pricing_round(0, '99'));
+}
