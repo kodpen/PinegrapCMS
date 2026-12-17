@@ -79,7 +79,7 @@ function test_workspace_ctx_menu_gives_focus_back()
 	pg_assert_contains('giveFocusBack(opener);', $close);
 	pg_assert_contains("opener.setAttribute('aria-expanded', 'false');", $close);
 	pg_assert_same(2, substr_count($source, 'takeOpener();'), 'ctxMenu and floatBox remember their opener');
-	pg_assert_contains("if (document.activeElement === document.body || !document.activeElement) {\n                    giveFocusBack(opener);", $source, 'after an item that left focus on the page');
+	pg_assert_contains("if (document.activeElement === document.body || !document.activeElement) {\n                        giveFocusBack(opener);", $source, 'after an item that left focus on the page');
 }
 
 // Tab closes the menu; Home and End reach the first and the last entry.
@@ -131,4 +131,122 @@ function test_workspace_table_picker_takes_focus()
 	pg_assert_true(strpos(workspace_context_menu_source(), "'ws-table-picker'") === false, 'no floating size picker above the composer');
 	pg_assert_contains("pgUI[win.kind].on(win.node, 'shown', function () {", $source);
 	pg_assert_contains("name.focus({ preventScroll: true });", $source);
+}
+
+// Runs the functions given in Node with t() answering its key, and returns
+// what the code printed as JSON; null where Node cannot run.
+function workspace_context_menu_node(array $functions, $code)
+{
+	$status = function_exists('exec') ? 0 : 1;
+	$out = array();
+
+	if ($status === 0) {
+		@exec('node --version 2>&1', $out, $status);
+	}
+
+	$file = ($status === 0) ? @tempnam(sys_get_temp_dir(), 'pgwsmenu') : false;
+
+	if ($file === false) {
+		return null;
+	}
+
+	$source = workspace_context_menu_source();
+	$script = "function t(key) { return key; }\n";
+
+	foreach ($functions as $head) {
+		$script .= workspace_context_menu_function($source, $head) . "\n";
+	}
+
+	file_put_contents($file, $script . 'console.log(JSON.stringify(' . $code . '));');
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// A message's menu in groups: the emoji row, the answers, the copies,
+// "Make of it ›" and "More ›" in the parts' order, Edit and Delete after a
+// divider; the flat list's dividers go.
+function test_workspace_message_menu_groups()
+{
+	$labels = 'function labels(list) { return list.map(function (item) { return item === "-" ? "-" : (item.emojis ? "emojis" : (item.label + (item.sub ? " > " + labels(item.sub).join(", ") : ""))); }); }';
+	$items = '[{emojis: ["a"]}, {label: "Reply", rank: 10}, {label: "Make a task", group: "make", rank: 10}, {label: "Copy the text", rank: 40},'
+		. ' {label: "Translate", group: "more", rank: 30}, {label: "Start a discussion", rank: 20}, {label: "Save to my notes", group: "make", rank: 20},'
+		. ' {label: "Mark as a decision", group: "make", rank: 30}, {label: "Pin", group: "more", rank: 20}, "-", {label: "Copy the link", rank: 50},'
+		. ' {label: "Mark as unread", group: "more", rank: 10}, {label: "View the picture", group: "more", rank: 90}, "-",'
+		. ' {label: "Edit", group: "own", rank: 10}, {label: "Delete", group: "own", rank: 30}]';
+	$got = workspace_context_menu_node(array('function groupMessageMenu(items) {'), '(function () { ' . $labels . ' return labels(groupMessageMenu(' . $items . ')); })()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'emojis', 'Reply', 'Start a discussion', 'Copy the text', 'Copy the link',
+		'menu_make > Make a task, Save to my notes, Mark as a decision',
+		'more > Mark as unread, Pin, Translate, View the picture',
+		'-', 'Edit', 'Delete',
+	), $got);
+}
+
+// A submenu with one entry left shows it in its place, one with none is
+// left out, and no divider stands at the end without the writer's rows:
+// a direct message's menu of somebody else's message.
+function test_workspace_message_menu_folds_a_lone_entry()
+{
+	$code = 'groupMessageMenu([{label: "Reply", rank: 10}, {label: "Copy the text", rank: 40}, "-", {label: "Mark as unread", group: "more", rank: 10}]).map(function (item) { return item === "-" ? "-" : item.label + (item.sub ? " >" : ""); })';
+	$got = workspace_context_menu_node(array('function groupMessageMenu(items) {'), $code);
+
+	if ($got !== null) {
+		pg_assert_same(array('Reply', 'Copy the text', 'Mark as unread'), $got);
+	}
+}
+
+// A submenu opens at the right of its row, at the left where the window
+// has no room, and stays inside the window: on a phone's width with room
+// on neither side it keeps to the right edge.
+function test_workspace_submenu_stays_in_the_window()
+{
+	$code = '[subMenuPlace({top: 100}, {left: 50, right: 250}, 200, 150, {width: 1000, height: 800}),'
+		. ' subMenuPlace({top: 100}, {left: 700, right: 900}, 200, 150, {width: 1000, height: 800}),'
+		. ' subMenuPlace({top: 700}, {left: 0, right: 200}, 200, 150, {width: 360, height: 800})]';
+	$got = workspace_context_menu_node(array('function subMenuPlace(row, menu, width, height, room) {'), $code);
+
+	if ($got !== null) {
+		pg_assert_same(array(array('x' => 248, 'y' => 94), array('x' => 502, 'y' => 94), array('x' => 152, 'y' => 642)), $got);
+	}
+}
+
+// The message's menu is grouped wherever it opens; the hover bar keeps its
+// tool numbers from the flat list.
+function test_workspace_message_menu_is_grouped_everywhere()
+{
+	$source = workspace_context_menu_source();
+
+	pg_assert_contains('return groupMessageMenu(this.messageActions(message, event));', $source);
+	pg_assert_contains("onContext(node, function (event) { return self.messageMenu(message, event); });", $source);
+	pg_assert_contains('ctxMenu(box.left, box.bottom + 4, this.messageMenu(message));', $source, 'the bar\'s More');
+	pg_assert_contains("this.messageActions(message).filter(function (item) {\n                return (item !== '-') && item.tool && !item.emojis;", $source, 'the bar reads the flat list');
+}
+
+// A submenu's row says so; a pointer resting on it or a click opens it
+// beside the menu, a touch screen puts it in the list's place under
+// "‹ Back"; Right or Enter opens, Left or Escape goes back one list.
+function test_workspace_submenu_pointer_touch_and_keys()
+{
+	$source = workspace_context_menu_source();
+	$menu = workspace_context_menu_function($source, 'function ctxMenu(x, y, items, above) {');
+
+	pg_assert_contains("entry.setAttribute('aria-haspopup', 'menu');", $menu);
+	pg_assert_contains("row.setAttribute('aria-expanded', 'true');", $menu);
+	pg_assert_contains("entry.addEventListener('mouseenter', function () {", $menu, 'a pointer resting on the row');
+	pg_assert_contains("if (touchScreen()) {\n                closeSub(false);\n                drill(row, item);", $menu, 'touch: in the list\'s place');
+	pg_assert_contains("back.appendChild(document.createTextNode(t('menu_back')));", $menu);
+	pg_assert_contains("(event.key === 'ArrowRight' || event.key === 'Enter') && active && active.wsOpenSub", $source);
+	pg_assert_contains("event.key === 'ArrowLeft' && (inSub || ctxNode.wsBack)", $source);
+	pg_assert_contains("closeSub(false);\n            ctxNode.remove();", workspace_context_menu_function($source, 'function closeCtx() {'), 'the submenu closes with its menu');
+	pg_assert_contains("!(ctxSub && ctxSub.contains(event.target))", $source, 'a click in the submenu is not outside');
 }

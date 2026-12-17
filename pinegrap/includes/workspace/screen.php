@@ -268,6 +268,9 @@ function ws_js_strings()
         'message_deleted'        => lang('This message was deleted.'),
         'minutes_short'          => ws_js_template('{var:1} min', 1),
         'more'                   => lang('More'),
+        // A message's grouped menu (workspace.js groupMessageMenu()).
+        'menu_make'              => lang('Make of it'),
+        'menu_back'              => lang('Back'),
         'move_anyway'            => lang('Move it anyway'),
         'move_despite'           => lang('Moving the task there causes these clashes:'),
         'mt_add'                 => lang('Add a task…'),

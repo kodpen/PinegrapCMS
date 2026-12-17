@@ -2655,6 +2655,11 @@
     var ctxNextUntilSettled = false;
     var ctxUntilSettled = false;
     var ctxChangedAt = 0;
+    // A submenu open beside its row (ctxMenu()), the row that opened it and
+    // the timer of a pointer resting on a row.
+    var ctxSub = null;
+    var ctxSubRow = null;
+    var ctxSubTimer = 0;
 
     // Focus inside the menu (or already lost to the page) goes back to what
     // opened it: removing a focused node drops focus to the body.
@@ -2662,8 +2667,9 @@
         if (ctxNode) {
             var opener = ctxOpener;
             var active = document.activeElement;
-            var inside = !active || (active === document.body) || ctxNode.contains(active);
+            var inside = !active || (active === document.body) || ctxNode.contains(active) || !!(ctxSub && ctxSub.contains(active));
 
+            closeSub(false);
             ctxNode.remove();
             ctxNode = null;
             ctxOpener = null;
@@ -2678,6 +2684,101 @@
                 giveFocusBack(opener);
             }
         }
+    }
+
+    // Closes the submenu open beside its row; focusRow: the keys went back
+    // one list, so the row that opened it takes the focus again.
+    function closeSub(focusRow) {
+        var row = ctxSubRow;
+
+        if (ctxSubTimer) {
+            window.clearTimeout(ctxSubTimer);
+            ctxSubTimer = 0;
+        }
+
+        if (!ctxSub) {
+            return;
+        }
+
+        ctxSub.remove();
+        ctxSub = null;
+        ctxSubRow = null;
+
+        if (row) {
+            row.setAttribute('aria-expanded', 'false');
+
+            if (focusRow && row.isConnected) {
+                row.focus({ preventScroll: true });
+            }
+        }
+    }
+
+    // Where a submenu stands: beside the menu at the right of its row,
+    // at the left when the window has no room there, its top level with
+    // the row; always inside the window, over the menu's right part where
+    // neither side has room. row and menu are rects, width
+    // and height the submenu's, room the window's {width, height}.
+    function subMenuPlace(row, menu, width, height, room) {
+        var x = menu.right - 2;
+
+        if ((x + width > room.width - 8) && (menu.left - width + 2 >= 8)) {
+            x = menu.left - width + 2;
+        }
+
+        return {
+            x: Math.max(8, Math.min(x, room.width - width - 8)),
+            y: Math.max(8, Math.min(row.top - 6, room.height - height - 8))
+        };
+    }
+
+    // Entries made elsewhere (a share's) put in a group of the menu.
+    function inGroup(items, group, rank) {
+        return (items || []).map(function (item) {
+            return (item && item !== '-') ? Object.assign({ group: group, rank: rank }, item) : item;
+        });
+    }
+
+    // A message's menu in groups: the emoji row, the
+    // answers, the copies, "Make of it ›" and "More ›" as submenus, then
+    // after a divider what the writer does to their own message. An item's
+    // group ('make', 'more', 'own'; none is the first list) and rank say
+    // where it goes; a submenu left with one entry shows that entry in
+    // its place, one with none is left out. Dividers of the flat list go.
+    function groupMessageMenu(items) {
+        var lists = { main: [], make: [], more: [], own: [] };
+        var top = [];
+
+        (items || []).forEach(function (item, index) {
+            if (!item || item === '-') {
+                return;
+            }
+
+            if (item.emojis || item.header) {
+                top.push(item);
+                return;
+            }
+
+            (lists[item.group] || lists.main).push({ item: item, index: index });
+        });
+
+        function ordered(list) {
+            return list.sort(function (a, b) {
+                return ((a.item.rank || 999) - (b.item.rank || 999)) || (a.index - b.index);
+            }).map(function (entry) {
+                return entry.item;
+            });
+        }
+
+        function folded(label, symbol, list) {
+            return (list.length > 1) ? [{ icon: symbol, label: label, sub: list }] : list;
+        }
+
+        var own = ordered(lists.own);
+
+        return top.concat(ordered(lists.main),
+            folded(t('menu_make'), 'bi-magic', ordered(lists.make)),
+            folded(t('more'), 'bi-three-dots', ordered(lists.more)),
+            own.length ? ['-'] : [], own);
     }
 
     // The next menu or floating box opened stands by this button of the
@@ -2742,6 +2843,9 @@
         if (!ctxNode || !ctxAnchor || !ctxAt) {
             return;
         }
+
+        // A submenu does not follow the menu: it closes.
+        closeSub(false);
 
         var now = ctxAnchor.getBoundingClientRect();
 
@@ -2950,6 +3054,9 @@
         return window.pgUI ? pgUI.overlayHost() : document.body;
     }
 
+    // A row of a context menu, its Back row too.
+    var CTX_ROW = 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item';
+
     // "above" opens it over the point, for buttons at the bottom of the screen.
     function ctxMenu(x, y, items, above) {
         closeCtx();
@@ -2991,116 +3098,292 @@
 
         menu.setAttribute('role', 'menu');
 
-        list.forEach(function (item) {
-            if (item === '-') {
-                body.appendChild(el('hr', 'divider my-1'));
-                return;
+        // The first entry of a list takes the focus.
+        function focusFirst(node) {
+            var first = node.querySelector('.ws-ctx-item:not([disabled])');
+
+            if (first) {
+                first.focus({ preventScroll: true });
             }
+        }
 
-            // The header names the menu; the row itself is only its look.
-            if (item.header) {
-                var header = el('div', 'ws-ctx-header', item.header);
+        // On touch a submenu takes the list's place, under a first row
+        // "‹ Back"; menu.wsBack (Back, Left, Escape) draws the list again.
+        function drill(row, item) {
+            var label = menu.getAttribute('aria-label');
+            var back = el('button', CTX_ROW + ' ws-ctx-back');
 
-                header.setAttribute('role', 'none');
-                body.appendChild(header);
-
-                if (!menu.hasAttribute('aria-label')) {
-                    menu.setAttribute('aria-label', item.header);
-                }
-
-                return;
-            }
-
-            // A row of emoji at the top of a message's menu.
-            if (item.emojis) {
-                var row = el('div', 'ws-ctx-emoji');
-
-                item.emojis.forEach(function (emoji) {
-                    var pick = el('button', 'ws-ctx-emoji-item' + ((item.mine || []).indexOf(emoji) !== -1 ? ' active' : ''), emoji);
-
-                    pick.type = 'button';
-                    pick.title = t('react_with', emoji);
-                    pick.setAttribute('aria-label', pick.title);
-                    pick.addEventListener('click', function (event) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        closeCtx();
-                        item.action(emoji);
-                    });
-                    row.appendChild(pick);
-                });
-
-                if (item.onMore) {
-                    var more = el('button', 'ws-ctx-emoji-item');
-
-                    more.type = 'button';
-                    more.appendChild(icon('bi-emoji-smile'));
-                    more.title = t('add_reaction');
-                    more.setAttribute('aria-label', more.title);
-                    more.addEventListener('click', function (event) {
-                        var box = menu.getBoundingClientRect();
-
-                        event.preventDefault();
-                        event.stopPropagation();
-                        item.onMore(box.left, box.top);
-                    });
-                    row.appendChild(more);
-                }
-
-                body.appendChild(row);
-                return;
-            }
-
-            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + ((item.checked && !item.tickEnd) ? ' ws-ctx-checked' : ''));
-            entry.type = 'button';
-            // One of a set of choices (a notification level): which one is on
-            // is said, not only drawn.
-            entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');
-
-            if ('checked' in item) {
-                entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');
-            }
-
-            // tickEnd: an on/off entry keeps its icon and wears the tick at
-            // the right ("Use as cover"); otherwise the tick takes the icon's
-            // place, one of a set of choices.
-            entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
-            entry.appendChild(document.createTextNode(item.label));
-
-            if (item.tickEnd && item.checked) {
-                entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));
-            }
-            entry.disabled = !!item.disabled;
-            entry.addEventListener('click', function (event) {
+            back.type = 'button';
+            back.setAttribute('role', 'menuitem');
+            back.appendChild(icon('bi-chevron-left', 'me-3'));
+            back.appendChild(document.createTextNode(t('menu_back')));
+            back.addEventListener('click', function (event) {
                 event.preventDefault();
                 event.stopPropagation();
+                menu.wsBack();
+            });
 
-                // A line whose work takes a while (a file being made) keeps
-                // the menu open, disabled and marked busy, until its action
-                // says it is done; then the menu closes, if still this one.
-                if (item.wait) {
-                    entry.disabled = true;
-                    entry.setAttribute('aria-busy', 'true');
-                    item.action(function () {
-                        entry.disabled = false;
-                        entry.removeAttribute('aria-busy');
+            menu.wsBack = function () {
+                delete menu.wsBack;
+                body.textContent = '';
+                fill(body, list);
 
-                        if (ctxNode === menu) {
-                            closeCtx();
-                        }
-                    });
+                if (label) {
+                    menu.setAttribute('aria-label', label);
+                } else {
+                    menu.removeAttribute('aria-label');
+                }
+
+                keepInside();
+
+                var again = Array.prototype.slice.call(body.querySelectorAll('[data-ws-sub]')).filter(function (node) {
+                    return node.wsItem === item;
+                })[0];
+
+                if (again) {
+                    again.focus({ preventScroll: true });
+                }
+            };
+
+            body.textContent = '';
+            body.appendChild(back);
+            fill(body, item.sub);
+            menu.setAttribute('aria-label', item.label);
+            keepInside();
+            back.focus({ preventScroll: true });
+        }
+
+        // With a pointer a submenu opens beside its row, kept inside the
+        // window; focus: opened by a click or the keys, its first entry
+        // takes the focus (a pointer resting on the row leaves it).
+        function openSub(row, item, focus) {
+            if (touchScreen()) {
+                closeSub(false);
+                drill(row, item);
+                return;
+            }
+
+            if (ctxSub && ctxSubRow === row) {
+                if (focus) {
+                    focusFirst(ctxSub);
+                }
+                return;
+            }
+
+            closeSub(false);
+
+            var sub = el('div', 'ws-ctx contextmenu popover shadow-lg backdrop ws-ctx-sub');
+            var subBody = el('div', 'popover-body');
+
+            sub.setAttribute('data-pg-menu-hold', '');
+            sub.setAttribute('role', 'menu');
+            sub.setAttribute('aria-label', item.label);
+            fill(subBody, item.sub);
+            sub.appendChild(subBody);
+            sub.style.left = '0px';
+            sub.style.top = '0px';
+            sub.addEventListener('mouseenter', function () {
+                if (ctxSubTimer) {
+                    window.clearTimeout(ctxSubTimer);
+                    ctxSubTimer = 0;
+                }
+            });
+            ctxHost().appendChild(sub);
+
+            var at = subMenuPlace(row.getBoundingClientRect(), menu.getBoundingClientRect(), sub.offsetWidth, sub.offsetHeight,
+                { width: window.innerWidth, height: window.innerHeight });
+
+            sub.style.left = at.x + 'px';
+            sub.style.top = at.y + 'px';
+            ctxSub = sub;
+            ctxSubRow = row;
+            row.setAttribute('aria-expanded', 'true');
+
+            if (focus) {
+                focusFirst(sub);
+            }
+        }
+
+        // A list drawn again (a submenu in its place, or back) keeps the
+        // menu inside the window.
+        function keepInside() {
+            var top = parseFloat(menu.style.top) || 0;
+
+            menu.style.top = Math.max(8, Math.min(top, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+        }
+
+        // A pointer resting on a row of the first list: a submenu row opens
+        // its submenu, any other row closes the one open, a moment later so
+        // the way across to it may cross another row.
+        function rest(entry, item) {
+            if (touchScreen()) {
+                return;
+            }
+
+            entry.addEventListener('mouseenter', function () {
+                // Rows of the submenu itself leave it open.
+                if (!menu.contains(entry)) {
                     return;
                 }
 
-                closeCtx();
-                item.action();
-
-                if (document.activeElement === document.body || !document.activeElement) {
-                    giveFocusBack(opener);
+                if (ctxSubTimer) {
+                    window.clearTimeout(ctxSubTimer);
                 }
+
+                ctxSubTimer = window.setTimeout(function () {
+                    ctxSubTimer = 0;
+
+                    if (ctxNode !== menu) {
+                        return;
+                    }
+
+                    if (item.sub) {
+                        openSub(entry, item, false);
+                    } else {
+                        closeSub(false);
+                    }
+                }, item.sub ? 120 : 250);
             });
-            body.appendChild(entry);
-        });
+        }
+
+        function fill(body, list) {
+            list.forEach(function (item) {
+                if (item === '-') {
+                    body.appendChild(el('hr', 'divider my-1'));
+                    return;
+                }
+
+                // The header names the menu; the row itself is only its look.
+                if (item.header) {
+                    var header = el('div', 'ws-ctx-header', item.header);
+
+                    header.setAttribute('role', 'none');
+                    body.appendChild(header);
+
+                    if (!menu.hasAttribute('aria-label')) {
+                        menu.setAttribute('aria-label', item.header);
+                    }
+
+                    return;
+                }
+
+                // A row of emoji at the top of a message's menu.
+                if (item.emojis) {
+                    var row = el('div', 'ws-ctx-emoji');
+
+                    item.emojis.forEach(function (emoji) {
+                        var pick = el('button', 'ws-ctx-emoji-item' + ((item.mine || []).indexOf(emoji) !== -1 ? ' active' : ''), emoji);
+
+                        pick.type = 'button';
+                        pick.title = t('react_with', emoji);
+                        pick.setAttribute('aria-label', pick.title);
+                        pick.addEventListener('click', function (event) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            closeCtx();
+                            item.action(emoji);
+                        });
+                        row.appendChild(pick);
+                    });
+
+                    if (item.onMore) {
+                        var more = el('button', 'ws-ctx-emoji-item');
+
+                        more.type = 'button';
+                        more.appendChild(icon('bi-emoji-smile'));
+                        more.title = t('add_reaction');
+                        more.setAttribute('aria-label', more.title);
+                        more.addEventListener('click', function (event) {
+                            var box = menu.getBoundingClientRect();
+
+                            event.preventDefault();
+                            event.stopPropagation();
+                            item.onMore(box.left, box.top);
+                        });
+                        row.appendChild(more);
+                    }
+
+                    body.appendChild(row);
+                    return;
+                }
+
+                var entry = el('button', CTX_ROW + (item.danger ? ' ws-ctx-danger' : '') + ((item.checked && !item.tickEnd) ? ' ws-ctx-checked' : ''));
+                entry.type = 'button';
+
+                // A row that opens a submenu ("Make of it ›", "More ›"): a click,
+                // Right or Enter opens it, a pointer resting on it too.
+                if (item.sub) {
+                    entry.setAttribute('role', 'menuitem');
+                    entry.setAttribute('aria-haspopup', 'menu');
+                    entry.setAttribute('aria-expanded', 'false');
+                    entry.setAttribute('data-ws-sub', '');
+                    entry.wsItem = item;
+                    entry.wsOpenSub = function (focus) { openSub(entry, item, focus); };
+                    entry.appendChild(icon(item.icon || 'bi-dot', 'me-3'));
+                    entry.appendChild(document.createTextNode(item.label));
+                    entry.appendChild(icon('bi-chevron-right', 'ws-ctx-tick'));
+                    entry.addEventListener('click', function (event) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openSub(entry, item, true);
+                    });
+                    body.appendChild(entry);
+                    rest(entry, item);
+                    return;
+                }
+
+                // One of a set of choices (a notification level): which one is on
+                // is said, not only drawn.
+                entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');
+
+                if ('checked' in item) {
+                    entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');
+                }
+
+                // tickEnd: an on/off entry keeps its icon and wears the tick at
+                // the right ("Use as cover"); otherwise the tick takes the icon's
+                // place, one of a set of choices.
+                entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
+                entry.appendChild(document.createTextNode(item.label));
+
+                if (item.tickEnd && item.checked) {
+                    entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));
+                }
+                entry.disabled = !!item.disabled;
+                entry.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    // A line whose work takes a while (a file being made) keeps
+                    // the menu open, disabled and marked busy, until its action
+                    // says it is done; then the menu closes, if still this one.
+                    if (item.wait) {
+                        entry.disabled = true;
+                        entry.setAttribute('aria-busy', 'true');
+                        item.action(function () {
+                            entry.disabled = false;
+                            entry.removeAttribute('aria-busy');
+
+                            if (ctxNode === menu) {
+                                closeCtx();
+                            }
+                        });
+                        return;
+                    }
+
+                    closeCtx();
+                    item.action();
+
+                    if (document.activeElement === document.body || !document.activeElement) {
+                        giveFocusBack(opener);
+                    }
+                });
+                body.appendChild(entry);
+                rest(entry, item);
+            });
+        }
+
+        fill(body, list);
 
         menu.appendChild(body);
         menu.style.left = '0px';
@@ -3121,12 +3404,7 @@
         ctxNode = menu;
         ctxOpenedAt = Date.now();
         ctxSettle(x, asked, above);
-
-        var first = menu.querySelector('.ws-ctx-item:not([disabled])');
-
-        if (first) {
-            first.focus({ preventScroll: true });
-        }
+        focusFirst(menu);
     }
 
     // What a note's picture whose file does not load shows in its frame's
@@ -3213,18 +3491,26 @@
     });
 
     document.addEventListener('click', function (event) {
-        if (ctxNode && !ctxNode.contains(event.target) && (Date.now() - ctxOpenedAt > 350)) {
+        if (ctxNode && !ctxNode.contains(event.target) && !(ctxSub && ctxSub.contains(event.target)) && (Date.now() - ctxOpenedAt > 350)) {
             closeCtx();
         }
     });
 
     // Escape closes the menu only: caught first and kept from the dialog or
-    // drawer the menu sits in, which would close on it as well.
+    // drawer the menu sits in, which would close on it as well. In a
+    // submenu it goes back one list.
     document.addEventListener('keydown', function (event) {
         if (ctxNode && event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
-            closeCtx();
+
+            if (ctxSub) {
+                closeSub(true);
+            } else if (ctxNode.wsBack) {
+                ctxNode.wsBack();
+            } else {
+                closeCtx();
+            }
         }
     }, true);
 
@@ -3251,15 +3537,43 @@
             return;
         }
 
-        var entries = Array.prototype.slice.call(ctxNode.querySelectorAll('.ws-ctx-item:not([disabled])'));
-        var index = entries.indexOf(document.activeElement);
+        // The keys move in the list that holds the focus: the submenu
+        // beside its row, or the menu.
+        var active = document.activeElement;
+        var inSub = !!(ctxSub && ctxSub.contains(active));
+        var entries = Array.prototype.slice.call((inSub ? ctxSub : ctxNode).querySelectorAll('.ws-ctx-item:not([disabled])'));
+        var index = entries.indexOf(active);
 
         if (!entries.length) {
             return;
         }
 
+        // Right or Enter on a submenu's row opens it; Left goes back one
+        // list.
+        if (isMenu && (event.key === 'ArrowRight' || event.key === 'Enter') && active && active.wsOpenSub && (index !== -1)) {
+            event.preventDefault();
+            active.wsOpenSub(true);
+            return;
+        }
+
+        if (isMenu && event.key === 'ArrowLeft' && (inSub || ctxNode.wsBack)) {
+            event.preventDefault();
+
+            if (inSub) {
+                closeSub(true);
+            } else {
+                ctxNode.wsBack();
+            }
+            return;
+        }
+
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
+
+            if (!inSub) {
+                closeSub(false);
+            }
+
             index = (index + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
             entries[index].focus();
         } else if (isMenu && (event.key === 'Home' || event.key === 'End')) {
@@ -3300,7 +3614,7 @@
     // to its end when the keyboard goes down), and so does a row's menu
     // opened with the keyboard up while it settles (ctxAfterScroll()).
     document.addEventListener('scroll', function (event) {
-        if (!ctxNode || ctxNode.contains(event.target)) {
+        if (!ctxNode || ctxNode.contains(event.target) || (ctxSub && ctxSub.contains(event.target))) {
             return;
         }
 
@@ -15530,7 +15844,7 @@
             }
 
             if (self.channel.can_post) {
-                items.push({ icon: 'bi-reply', label: t('reply'), tool: 1, action: function () {
+                items.push({ icon: 'bi-reply', label: t('reply'), tool: 1, rank: 10, action: function () {
                     self.reply = message;
                     self.drawReplyBar();
                     self.input.focus();
@@ -15538,25 +15852,21 @@
             }
 
             if (message.html) {
-                items.push({ icon: 'bi-copy', label: t('copy_text'), action: function () {
+                items.push({ icon: 'bi-copy', label: t('copy_text'), rank: 40, action: function () {
                     copyText(readableText(message.html));
                 } });
             }
 
             if (self.unreadOffered(message)) {
-                items.push({ icon: 'bi-envelope', label: t('mark_unread'), action: function () { self.markUnread(message); } });
-            }
-
-            if (own && (message.can_edit || message.can_delete)) {
-                items.push('-');
+                items.push({ icon: 'bi-envelope', label: t('mark_unread'), group: 'more', rank: 10, action: function () { self.markUnread(message); } });
             }
 
             if (own && message.can_edit) {
-                items.push({ icon: 'bi-pencil', label: t('edit'), action: function () { self.editMessage(message); } });
+                items.push({ icon: 'bi-pencil', label: t('edit'), group: 'own', rank: 10, action: function () { self.editMessage(message); } });
             }
 
             if (own && message.can_delete) {
-                items.push({ icon: 'bi-trash', label: t('delete'), danger: true, action: function () { self.deleteMessage(message); } });
+                items.push({ icon: 'bi-trash', label: t('delete'), danger: true, group: 'own', rank: 30, action: function () { self.deleteMessage(message); } });
             }
 
             return items;
@@ -17920,7 +18230,7 @@
 
             if (!message.deleted && message.kind !== 'task') {
                 node.appendChild(self.messageTools(message));
-                onContext(node, function (event) { return self.messageActions(message, event); });
+                onContext(node, function (event) { return self.messageMenu(message, event); });
 
                 // Choosing messages: a tap chooses or lets go.
                 if (self.selecting && self.selectable(message)) {
@@ -18323,8 +18633,9 @@
             });
         },
 
-        // What can be done with a message: the hover bar shows the first
-        // ones, the context menu all of them.
+        // What can be done with a message: the hover bar shows the ones
+        // with a tool number, the menu all of them in its groups
+        // (messageMenu()).
         messageActions: function (message, event) {
             var self = this;
             var items = [];
@@ -18350,20 +18661,19 @@
             var makeButton = checkItem ? checkItem.querySelector('[data-ws-item-task]') : null;
 
             if (makeButton) {
-                items.push({ icon: 'bi-check2-square', label: t('task_from_item'), action: function () {
+                items.push({ icon: 'bi-check2-square', label: t('task_from_item'), group: 'make', rank: 5, action: function () {
                     self.itemTask(message, makeButton);
                 } });
-                items.push('-');
             }
 
             if (self.channel.can_post) {
-                items.push({ icon: 'bi-reply', label: t('reply'), tool: 1, action: function () {
+                items.push({ icon: 'bi-reply', label: t('reply'), tool: 1, rank: 10, action: function () {
                     self.reply = message;
                     self.drawReplyBar();
                     self.input.focus();
                 } });
 
-                items.push({ icon: 'bi-check2-square', label: t('task_from_message'), tool: 3, action: function () {
+                items.push({ icon: 'bi-check2-square', label: t('task_from_message'), tool: 3, group: 'make', rank: 10, action: function () {
                     taskDrawer.open(0, Object.assign(self.taskDefaults(), {
                         title: self.plain(message.html).slice(0, 200),
                         description: message.raw || ''
@@ -18376,12 +18686,12 @@
             // phone can also open it in a box to select a part of it, since
             // the long press there opens this menu instead of selecting.
             if (message.html) {
-                items.push({ icon: 'bi-copy', label: t('copy_text'), action: function () {
+                items.push({ icon: 'bi-copy', label: t('copy_text'), rank: 40, action: function () {
                     copyText(readableText(message.html));
                 } });
 
                 if (touchScreen()) {
-                    items.push({ icon: 'bi-cursor-text', label: t('select_text'), action: function () {
+                    items.push({ icon: 'bi-cursor-text', label: t('select_text'), group: 'more', rank: 120, action: function () {
                         textSheet(readableText(message.html), false);
                     } });
                 }
@@ -18390,7 +18700,7 @@
             // The browser's own translator, into the reader's panel
             // language (workspace_translate.js); nothing leaves the device.
             if (message.html && !message.deleted && window.PGWsTranslate && window.PGWsTranslate.supported()) {
-                items.push({ icon: 'bi-translate', label: t('tr_translate'), action: function () {
+                items.push({ icon: 'bi-translate', label: t('tr_translate'), group: 'more', rank: 30, action: function () {
                     var box = self.center || self.pane;
                     var drawn = box ? box.querySelector('[data-ws-message="' + message.id + '"] .ws-msg-main > .ws-msg-body') : null;
 
@@ -18402,53 +18712,53 @@
             if (CFG.threads && !self.isThread && !self.era && !message.deleted && !message.past
                 && ['message', 'decision', 'note', 'task'].indexOf(message.kind) !== -1) {
                 if (message.thread && (message.thread.mine || message.thread.can_join)) {
-                    items.push({ icon: 'bi-chat-square-dots', label: message.thread.mine ? t('th_open') : t('th_join'), tool: 2, action: function () { self.threadGo(message.thread); } });
+                    items.push({ icon: 'bi-chat-square-dots', label: message.thread.mine ? t('th_open') : t('th_join'), tool: 2, rank: 20, action: function () { self.threadGo(message.thread); } });
                 } else if (!message.thread && self.channel.can_post) {
-                    items.push({ icon: 'bi-chat-square-dots', label: t('th_start'), tool: 2, action: function () { self.startThread(message); } });
+                    items.push({ icon: 'bi-chat-square-dots', label: t('th_start'), tool: 2, rank: 20, action: function () { self.startThread(message); } });
                 }
             }
 
             // A note card is a note already: it opens, and those who may
             // change the note edit it on the notes screen.
             if (message.note_card && !message.deleted) {
-                items.push({ icon: 'bi-eye', label: t('notes_card_open'), action: function () { openNoteView(message.note_card.id); } });
+                items.push({ icon: 'bi-eye', label: t('notes_card_open'), rank: 30, action: function () { openNoteView(message.note_card.id); } });
 
                 if (noteCardEditable(message.note_card)) {
-                    items.push({ icon: 'bi-pencil-square', label: t('notes_card_edit'), action: function () { openNoteEdit(message.note_card.id); } });
+                    items.push({ icon: 'bi-pencil-square', label: t('notes_card_edit'), rank: 31, action: function () { openNoteEdit(message.note_card.id); } });
                 }
 
                 // A note of the channel's own in an agent channel.
-                items = items.concat(self.shareItems(message));
+                items = items.concat(inGroup(self.shareItems(message), 'more', 110));
             } else if (CFG.notes && !message.deleted && (message.sender_kind === 'user' || message.sender_kind === 'app')
                 && ['message', 'note', 'decision'].indexOf(message.kind) !== -1) {
                 // Anybody's message, kept as a copy in the person's own notes.
-                items.push({ icon: 'bi-journal-plus', label: t('notes_save_message'), action: function () { self.keepAsNote(message); } });
+                items.push({ icon: 'bi-journal-plus', label: t('notes_save_message'), group: 'make', rank: 20, action: function () { self.keepAsNote(message); } });
             }
 
             if (message.has_list && self.channel.can_post) {
                 if (message.list_tasks && message.list_tasks.length) {
                     message.list_tasks.forEach(function (task) {
-                        items.push({ icon: 'bi-list-check', label: t('open_list_task', task.number), action: function () {
+                        items.push({ icon: 'bi-list-check', label: t('open_list_task', task.number), group: 'make', rank: 15, action: function () {
                             taskDrawer.open(task.id, null, function () { self.sync(); });
                         } });
                     });
                 } else {
-                    items.push({ icon: 'bi-list-check', label: t('list_to_task'), action: function () { self.listToTask(message); } });
+                    items.push({ icon: 'bi-list-check', label: t('list_to_task'), group: 'make', rank: 15, action: function () { self.listToTask(message); } });
                 }
             }
 
             if (message.can_mark && self.channel.can_post) {
-                items.push({ icon: 'bi-patch-check', label: message.kind === 'decision' ? t('unmark') : t('mark_decision'), action: function () {
+                items.push({ icon: 'bi-patch-check', label: message.kind === 'decision' ? t('unmark') : t('mark_decision'), group: 'make', rank: 30, action: function () {
                     self.mark(message, message.kind === 'decision' ? 'message' : 'decision');
                 } });
-                items.push({ icon: 'bi-sticky', label: message.kind === 'note' ? t('unmark') : t('mark_channel_note'), action: function () {
+                items.push({ icon: 'bi-sticky', label: message.kind === 'note' ? t('unmark') : t('mark_channel_note'), group: 'make', rank: 40, action: function () {
                     self.mark(message, message.kind === 'note' ? 'message' : 'note');
                 } });
             }
 
             // Read receipts asked for, or no longer (workspace_acks.js).
             if (message.ack_can_request && window.PGWsAcks && !self.era) {
-                items.push({ icon: message.ack ? 'bi-eye-slash' : 'bi-eye', label: message.ack ? t('ack_unrequest') : t('ack_request'), action: function () {
+                items.push({ icon: message.ack ? 'bi-eye-slash' : 'bi-eye', label: message.ack ? t('ack_unrequest') : t('ack_request'), group: 'more', rank: 40, action: function () {
                     window.PGWsAcks.request(message, !message.ack, self, featureHelpers());
                 } });
             }
@@ -18457,7 +18767,7 @@
             if (self.channel.can_pin && !message.past && !message.deleted && !self.era) {
                 var isPinned = !!(self.channel.pin && self.channel.pin.id === message.id);
 
-                items.push({ icon: isPinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', label: isPinned ? t('unpin_message') : t('pin_message'), action: function () {
+                items.push({ icon: isPinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', label: isPinned ? t('unpin_message') : t('pin_message'), group: 'more', rank: 20, action: function () {
                     self.pinMessage(isPinned ? null : message);
                 } });
             }
@@ -18466,14 +18776,14 @@
             // a note.
             if (CFG.forwards && !message.deleted && (message.sender_kind === 'user' || message.sender_kind === 'app' || message.sender_kind === 'guest')
                 && ['message', 'note', 'decision'].indexOf(message.kind) !== -1) {
-                items.push({ icon: 'bi-check2-all', label: t('sel_start'), action: function () { self.startSelect(message); } });
+                items.push({ icon: 'bi-check2-all', label: t('sel_start'), group: 'more', rank: 60, action: function () { self.startSelect(message); } });
             }
 
             // Forward as e-mail: a mail's own text forwards that mail, a
             // message written by someone forwards that message.
             if (CFG.mail_forward && window.PGWsMail && !message.deleted && (message.mail_forward
                 || ((message.sender_kind === 'user' || message.sender_kind === 'app' || message.sender_kind === 'guest') && ['message', 'note', 'decision'].indexOf(message.kind) !== -1))) {
-                items.push({ icon: 'bi-envelope-arrow-up', label: t('mail_fwd'), action: function () {
+                items.push({ icon: 'bi-envelope-arrow-up', label: t('mail_fwd'), group: 'more', rank: 70, action: function () {
                     window.PGWsMail.forward(featureHelpers(), message.mail_forward ? { kind: 'mail', ids: [message.mail_forward] } : { kind: 'messages', ids: [message.id] },
                         { sent: function () { self.sync(); } });
                 } });
@@ -18481,7 +18791,7 @@
 
             // Add to my calendar: the New plan drawer filled from the mail.
             if (message.mail_calendar && window.PGWsMyCalendar && !message.deleted) {
-                items.push({ icon: 'bi-calendar-plus', label: t('mail_calendar'), action: function () {
+                items.push({ icon: 'bi-calendar-plus', label: t('mail_calendar'), group: 'make', rank: 50, action: function () {
                     // One plan a person: the menu opens the one made already; its card reads as it now is.
                     window.PGWsMyCalendar.fromMail(featureHelpers(), message.mail_calendar, '', function () {
                         self.mailCalendarRefresh();
@@ -18489,8 +18799,7 @@
                 } });
             }
 
-            items.push('-');
-            items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () {
+            items.push({ icon: 'bi-link-45deg', label: t('copy_link'), rank: 50, action: function () {
                 copyText(absoluteUrl(CFG.urls.workspace + '?channel=' + self.channel.id + '&message=' + message.id));
             } });
 
@@ -18498,21 +18807,21 @@
             // chip that opens this message (workspace_editor.js), with no
             // answer and nobody told.
             if (!message.deleted && (message.kind !== 'system')) {
-                items.push({ icon: 'bi-chat-quote', label: t('mr_copy'), action: function () {
+                items.push({ icon: 'bi-chat-quote', label: t('mr_copy'), group: 'more', rank: 80, action: function () {
                     copyText('<#message:' + message.id + '>');
                 } });
             }
 
             if (self.unreadOffered(message)) {
-                items.push({ icon: 'bi-envelope', label: t('mark_unread'), action: function () { self.markUnread(message); } });
+                items.push({ icon: 'bi-envelope', label: t('mark_unread'), group: 'more', rank: 10, action: function () { self.markUnread(message); } });
             }
 
             if (!message.deleted && message.kind !== 'system') {
-                items.push({ icon: 'bi-eye', label: t('seen_by'), action: function () { self.seenBy(message); } });
+                items.push({ icon: 'bi-eye', label: t('seen_by'), group: 'more', rank: 50, action: function () { self.seenBy(message); } });
             }
 
             if (message.file) {
-                items.push({ icon: message.file.image ? 'bi-arrows-fullscreen' : 'bi-box-arrow-up-right', label: message.file.image ? t('view_image') : t('open_file'), action: function () {
+                items.push({ icon: message.file.image ? 'bi-arrows-fullscreen' : 'bi-box-arrow-up-right', label: message.file.image ? t('view_image') : t('open_file'), group: 'more', rank: 90, action: function () {
                     if (message.file.image) {
                         self.showImage(message.file.url);
                     } else {
@@ -18523,38 +18832,40 @@
                 // A picture is edited in the image editor: in place in the
                 // person's own message, as a copy of their own otherwise.
                 if (message.file.image && self.channel.can_post) {
-                    items.push({ icon: 'pg-design-canvas', label: t('file_edit_image'), action: function () { self.editImage(message); } });
+                    items.push({ icon: 'pg-design-canvas', label: t('file_edit_image'), group: 'more', rank: 100, action: function () { self.editImage(message); } });
                 }
 
                 if (message.file.text) {
-                    items.push({ icon: 'bi-file-earmark-text', label: t('file_edit_text'), action: function () { self.openText(message); } });
+                    items.push({ icon: 'bi-file-earmark-text', label: t('file_edit_text'), group: 'more', rank: 105, action: function () { self.openText(message); } });
                 }
 
-                items = items.concat(self.shareItems(message));
+                items = items.concat(inGroup(self.shareItems(message), 'more', 110));
             }
 
             // Its tables and checklists in an agent channel.
-            items = items.concat(self.shareTextItems(message));
-
-            if (message.can_edit || message.can_delete || message.can_hide) {
-                items.push('-');
-            }
+            items = items.concat(inGroup(self.shareTextItems(message), 'more', 115));
 
             if (message.can_edit) {
-                items.push({ icon: 'bi-pencil', label: t('edit'), action: function () { self.editMessage(message); } });
+                items.push({ icon: 'bi-pencil', label: t('edit'), group: 'own', rank: 10, action: function () { self.editMessage(message); } });
             }
 
             // The writer takes the card of the message's web address away
             // for everyone (link_preview.php).
             if (message.can_remove_preview) {
-                items.push({ icon: 'bi-x-square', label: t('link_preview_remove'), action: function () { self.removePreview(message); } });
+                items.push({ icon: 'bi-x-square', label: t('link_preview_remove'), group: 'more', rank: 125, action: function () { self.removePreview(message); } });
             }
 
             if (message.can_delete || message.can_hide) {
-                items.push({ icon: 'bi-trash', label: t('delete'), danger: true, action: function () { self.deleteMessage(message); } });
+                items.push({ icon: 'bi-trash', label: t('delete'), danger: true, group: 'own', rank: 30, action: function () { self.deleteMessage(message); } });
             }
 
             return items;
+        },
+
+        // The message's menu: its actions in their groups, the same on a
+        // right click, a long press, the menu key and the bar's More.
+        messageMenu: function (message, event) {
+            return groupMessageMenu(this.messageActions(message, event));
         },
 
         // "Remove preview": the card goes for everyone; the message comes
@@ -18726,7 +19037,7 @@
             more.addEventListener('click', function (event) {
                 var box = more.getBoundingClientRect();
                 event.stopPropagation();
-                ctxMenu(box.left, box.bottom + 4, this.messageActions(message));
+                ctxMenu(box.left, box.bottom + 4, this.messageMenu(message));
             }.bind(this));
             tools.appendChild(more);
 
