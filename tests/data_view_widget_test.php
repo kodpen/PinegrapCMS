@@ -93,3 +93,26 @@ function test_data_view_money_cell_keeps_two_cents()
 	pg_assert_same('3.25', pg_data_view_cell_text('money', 3.25, 'en'), 'two digits stay');
 	pg_assert_same('1,200.5', pg_data_view_cell_text('number', 1200.5, 'en'), 'a number keeps every digit as it is');
 }
+
+function test_data_view_cell_keeps_the_column_decimals()
+{
+	pg_assert_same('0.125', pg_data_view_cell_text('number', 0.125, 'en'), 'a number of three decimals keeps them');
+	pg_assert_same('3,141592', pg_data_view_cell_text('number', 3.141592, 'tr'), 'six decimals, tr');
+	pg_assert_same('0.3', pg_data_view_cell_text('number', 0.1 + 0.2, 'en'), 'no float noise');
+	pg_assert_same('-250.5', pg_data_view_cell_text('formula', -250.5, 'en'), 'a negative formula figure');
+	pg_assert_same('1.234', pg_data_view_cell_text('money', 1.234, 'en', 3), 'a money column of three decimals keeps them');
+	pg_assert_same('1,000.500', pg_data_view_cell_text('money', 1000.5, 'en', 3), 'and pads to them');
+	pg_assert_same('1.235', pg_data_view_cell_text('money', 1234.6, 'tr', 0), 'a money column of no decimals shows none');
+	pg_assert_same('-9.90', pg_data_view_cell_text('money', -9.9, 'en'), 'a negative amount keeps two cents');
+	pg_assert_same('1,000,000,000', pg_data_view_cell_text('money', 1000000000.0, 'en'), 'a large whole amount stays whole');
+	pg_assert_same('', pg_data_view_cell_text('money', null, 'en'), 'an empty cell stays empty');
+
+	$read = array(
+		'data'    => array('title' => '', 'format' => 'en'),
+		'name'    => 'T',
+		'columns' => array('3' => array('name' => 'Price', 'type' => 'money', 'decimals' => 3)),
+		'rows'    => array(array('cells' => array('3' => 1.5))),
+		'cut'     => 0,
+	);
+	pg_assert_contains('>1.500</td>', pg_data_view_table_html($read), 'the table writes a money cell by its column decimals');
+}
