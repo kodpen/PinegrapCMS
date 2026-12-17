@@ -979,6 +979,21 @@ div.pg-guest-poll-option {
   transition: width .3s ease;
 }
 
+.pg-guest-poll-other {
+  display: flex;
+  gap: .4rem;
+  margin-top: .3rem;
+}
+
+.pg-guest-poll-other[hidden] {
+  display: none;
+}
+
+.pg-guest-poll-other input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .pg-guest-poll-foot {
   margin-top: .3rem;
   font-size: .75rem;

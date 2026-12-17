@@ -765,19 +765,66 @@
     }
 
     // A poll staff opened in the room: the guest votes like anybody in it.
-    // An agent's is read only.
+    // An agent's is read only, and so is one taken back. Choosing the
+    // "Other" row asks for the guest's own words, sent with Send: the vote
+    // is refused without them.
     function drawPoll(poll) {
         var box = el('div', 'pg-guest-poll');
         var total = poll.options.reduce(function (sum, option) { return sum + option.count; }, 0);
         var chosen = {};
+        var other = null;
+        var otherText = '';
         // An agent's poll asks the team: the guest reads it.
-        var open = !poll.closed && !state.readOnly && !poll.readonly;
+        var open = !poll.closed && !poll.withdrawn && !state.readOnly && !poll.readonly;
 
         poll.options.forEach(function (option) {
             chosen[option.id] = option.mine;
+
+            if (option.other) {
+                other = option;
+                otherText = option.my_text || '';
+            }
         });
 
         var list = el('div', 'pg-guest-poll-options');
+        var words = el('div', 'pg-guest-poll-other');
+        var field = el('input', 'form-control form-control-sm');
+        var send = el('button', 'btn btn-outline theme-secondary btn-sm', t('send'));
+
+        field.type = 'text';
+        field.maxLength = 255;
+        field.placeholder = t('poll_other');
+        field.setAttribute('aria-label', t('poll_other'));
+        field.value = otherText;
+        send.type = 'button';
+        words.appendChild(field);
+        words.appendChild(send);
+
+        function showWords() {
+            words.hidden = !(other && chosen[other.id]);
+        }
+
+        // The "Other" row goes only with words; without them the field asks.
+        function submit() {
+            var text = field.value.trim();
+
+            if (other && chosen[other.id] && text === '') {
+                showWords();
+                field.focus();
+
+                return;
+            }
+
+            vote(poll.id, chosen, (other && chosen[other.id]) ? text : '');
+        }
+
+        send.addEventListener('click', submit);
+        field.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                submit();
+            }
+        });
 
         poll.options.forEach(function (option) {
             var row = el(open ? 'label' : 'div', 'pg-guest-poll-option' + (option.leading && total ? ' leading' : ''));
@@ -794,7 +841,16 @@
                     }
 
                     chosen[option.id] = pick.checked;
-                    vote(poll.id, chosen);
+                    showWords();
+
+                    // Ticking "Other" waits for the words and Send.
+                    if (option.other && pick.checked) {
+                        field.focus();
+
+                        return;
+                    }
+
+                    submit();
                 });
                 row.appendChild(pick);
             }
@@ -816,9 +872,16 @@
 
         box.appendChild(list);
 
+        if (open && other) {
+            showWords();
+            box.appendChild(words);
+        }
+
         var foot = [t('poll_voters', poll.voters)];
 
-        if (poll.closed) {
+        if (poll.withdrawn) {
+            foot.push(t('poll_taken_back'));
+        } else if (poll.closed) {
             foot.push(t('poll_closed'));
         } else {
             if (poll.multiple) {
@@ -835,10 +898,10 @@
         return box;
     }
 
-    function vote(pollId, chosen) {
+    function vote(pollId, chosen, otherText) {
         var ids = Object.keys(chosen).filter(function (key) { return chosen[key]; }).map(Number);
 
-        post('vote', { poll_id: pollId, option_ids: ids }).then(function (data) {
+        post('vote', { poll_id: pollId, option_ids: ids, other_text: otherText || '' }).then(function (data) {
             if (data && data.status === 'ok') {
                 state.signature = '';
             }
