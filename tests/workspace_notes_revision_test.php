@@ -100,3 +100,23 @@ function test_workspace_notes_revision_panel_sends_it()
 	pg_assert_contains('function newer(fresh, held)', $script, 'the poll reloads a note whose revision moved, a pin or an import included');
 	pg_assert_contains('current.revision = Math.max(current.revision || 0, data.note.revision || 0);', $script, 'a pin made here does not turn the next save into a conflict');
 }
+
+// The write is guarded by the revision the save read: a change landing
+// between the stale check and the UPDATE matches no row and is a conflict,
+// never overwritten; a failed query is no success.
+function test_workspace_notes_revision_write_guarded()
+{
+	pg_assert_same("id = '5' AND revision = '7'", ws_note_update_where(5, array('revision' => 7), true), 'guarded by the revision read');
+	pg_assert_same("id = '5'", ws_note_update_where(5, array('revision' => 7), false), 'no revision column yet: the id alone');
+	pg_assert_same("id = '5'", ws_note_update_where(5, array(), true), 'a row read without its revision');
+
+	pg_assert_same('ok', ws_note_update_outcome(true, 1, true), 'the row written');
+	pg_assert_same('conflict', ws_note_update_outcome(true, 0, true), 'no row matched the revision: changed meanwhile');
+	pg_assert_same('failed', ws_note_update_outcome(false, -1, true), 'the query failed');
+	pg_assert_same('failed', ws_note_update_outcome(false, -1, false), 'unguarded, the query failed');
+	pg_assert_same('ok', ws_note_update_outcome(true, 0, false), 'unguarded: nothing to compare');
+
+	$source = workspace_notes_revision_test_source('includes/workspace/notes.php');
+
+	pg_assert_true(strpos($source, '" WHERE " . ws_note_update_where(') !== false, 'ws_note_save() writes through the guard');
+}
