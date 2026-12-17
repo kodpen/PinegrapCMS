@@ -8949,7 +8949,7 @@
     "Asked once for this channel.": "Bu kanal için bir kez sorulur.",
     "Asked to change many records at once - every product's price, the missing meta descriptions of the pages - Pinegrap AI and Claude propose one bulk change. It shows how many records it reaches; the person who asked applies it with their own rights, record by record.": "Birçok kaydı birden değiştirmesi istendiğinde (tüm ürünlerin fiyatı, sayfaların eksik meta açıklamaları) Pinegrap AI ve Claude tek bir toplu değişiklik önerir. Kaç kayda dokunduğunu gösterir; soran kişi kendi yetkileriyle, kayıt kayıt uygular.",
     "Asked to run a line in the Console: {var:1}": "Console'da bir satır çalıştırmak istedi: {var:1}",
-    "Asked with {var:1}, the captcha of the site's forms.": "Sitenin formlarındaki CAPTCHA olan {var:1} ile sorulur.",
+    "Asked with {var:1}, the captcha of the site's forms.": "Sitenin formlarının da kullandığı {var:1} ile sorulur.",
     "Asking": "Soruluyor",
     "Asking about": "Hakkında",
     "Asking for a room": "Oda isteme",
