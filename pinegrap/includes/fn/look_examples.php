@@ -706,6 +706,8 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_flow_box_pattern($p);
     $patterns[] = pg_look_examples_assist_card_pattern($p);
     $patterns[] = pg_look_examples_assist_record_pattern();
+    // The assistant talk's cards and writing box (pg_assistant_talk.js).
+    $patterns[] = pg_look_examples_talk_pattern($p);
     $patterns[] = pg_look_examples_canvas_tools_pattern();
     $patterns[] = pg_look_examples_add_list_pattern();
     $patterns[] = pg_look_examples_flow_trial_pattern();
@@ -721,6 +723,161 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns = array_merge($patterns, pg_look_examples_mail_patterns($p));
 
     return $patterns;
+}
+
+/**
+ * The assistant talk as the panel's Assistant column draws it, twice: a
+ * talk at rest (an answer with its work list, the leave card of its job,
+ * the picture's, the design's, the video's and the document's cards, two
+ * proposals and the "Apply all" row; a later answer with the leave's quiet
+ * line and a decided card; the writing box with Send), and a talk while a
+ * request runs (a video drawn in the background with its progress line, a
+ * picture waiting for a tab, the box with Stop). Each holder is mounted by
+ * the screen's script with pgAssistantTalk.mount() on the samples of
+ * pg_look_examples_talk_samples(), so nothing of the markup is copied here.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_talk_pattern($p)
+{
+    $host = function ($sample, $label) use ($p) {
+        return '<div class="pg-group-label">' . h($label) . '</div>'
+            . '<div class="pg-look-talk" data-pg-look-talk="' . $sample . '" data-pg-look-talk-id="' . $p . '_look_talk_' . $sample . '">'
+            . '<div class="pg-assistant-context" hidden></div>'
+            . '<div class="pg-assistant-about" hidden></div>'
+            . '<div class="pg-assistant-talk"></div>'
+            . '<div class="pg-assistant-foot" hidden></div>'
+            . '</div>';
+    };
+
+    return array(
+        'id'      => 'pattern-assistant-talk',
+        'title'   => lang('Assistant talk'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()'),
+        'html'    => '<div class="pg-look-stack">'
+            . $host('rest', lang('At rest: the job\'s cards and Send'))
+            . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
+            . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code></p>',
+    );
+}
+
+/**
+ * The two sample talks the screen mounts, shaped by the talk's own server
+ * functions as assistant_talk_open and ws_talk_extras() shape a real one:
+ * ws_talk_line(), ws_talk_work_rows(), ws_talk_leave_state(),
+ * ws_talk_picture_card(), ws_talk_design_card(), ws_talk_video_card(),
+ * ws_talk_document_card(), ws_talk_change_card(), ws_talk_bulk(),
+ * ws_talk_piece_rows() and ws_talk_context_view(). The pictures and the
+ * video are the panel's own images; no file, talk or change is read.
+ *
+ * @param int $now
+ * @return array rest, running (assistant_talk_open's data), said (the
+ *               sentence a sample button answers)
+ */
+function pg_look_examples_talk_samples($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+    $images = $base . 'assets/images/';
+    $assistants = pg_assistant_panel_assistants(array(
+        'ai'     => array('avatar' => $images . 'pinegrap-ai-static.svg'),
+        'claude' => array('avatar' => $images . 'ws-assistant.svg'),
+    ));
+    $line = function ($id, $mine, $text, $ago) use ($now) {
+        return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => date('H:i', $now - $ago), 'timestamp' => $now - $ago), '', $now, 'panel');
+    };
+    $change = function ($id, $name, $fields, $more) {
+        return ws_talk_change_card($more + array(
+            'id' => $id, 'type' => 'product', 'action' => 'update', 'status' => 'pending', 'type_label' => lang('Product'),
+            'action_label' => lang('Update'), 'record_label' => $name, 'fields' => $fields, 'can_apply' => true, 'can_dismiss' => true,
+        ), 'bi-box-seam') + array('asks' => '');
+    };
+    $render = function ($text) {
+        return nl2br(h($text));
+    };
+    $context = function ($conversation) {
+        return ws_talk_context_view(array('conversation' => $conversation, 'screen' => 1800, 'tools' => 9200), 100000, 0) + array('usage' => null, 'cache' => null);
+    };
+    $talk = array(
+        'words'      => pg_assistant_panel_words() + pg_assistant_panel_context_words(),
+        'assistants' => $assistants,
+        'assistant'  => 'ai',
+        'earlier'    => false,
+        'held'       => '',
+        'max'        => defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000,
+        'upload_max' => 0,
+        'library'    => false,
+        'reactions'  => array(),
+        'commands'   => pg_assistant_panel_commands(),
+        'previous'   => null,
+    );
+
+    $cards = array(
+        $change(1, lang('Ceramic mug'), array(array('label' => lang('Name'), 'from' => lang('Ceramic mug'), 'to' => lang('Ceramic mug · Winter edition'))), array()),
+        $change(2, lang('Ceramic mug'), array(array('label' => lang('Price'), 'from' => '18.00', 'to' => '16.50')), array()),
+    );
+    $answer = $line(2, false, lang('The mug is ready for the winter campaign: a picture, a banner, a short video and the plan, and two changes to the product.'), 600);
+    $answer['steps'] = ws_talk_work_rows(array(
+        array('tool' => 'read_record', 'ok' => true),
+        array('tool' => 'draw_picture', 'ok' => true),
+        array('tool' => 'draw_canvas', 'ok' => true),
+        array('tool' => 'piece_drawn_video', 'ok' => true),
+        array('tool' => 'write_document', 'ok' => true),
+        array('tool' => 'propose_change', 'ok' => true),
+    ));
+    $answer['leave'] = array('state' => ws_talk_leave_state(null, count($cards), false, count($cards)), 'request' => 1, 'once' => true);
+    $answer['pictures'] = array(ws_talk_picture_card(array('file_id' => 1, 'width' => 1200, 'height' => 1200), 'pinegrap-mascot-still.webp', $base, $images));
+    $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
+    $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
+    $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
+    $answer['cards'] = $cards;
+    $answer['bulk'] = ws_talk_bulk($cards);
+    $answer['go_on'] = 0;
+    $answer['links'] = array();
+
+    $later = $line(4, false, lang('Raised to 120 under the leave given for this job.'), 120);
+    $later['steps'] = ws_talk_work_rows(array(array('tool' => 'propose_change', 'ok' => true)));
+    $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
+    $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => date('H:i', $now - 120), 'can_undo' => true)));
+    $later['bulk'] = ws_talk_bulk($later['cards']);
+
+    $rest = $talk + array(
+        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later),
+        'running' => false,
+        'work'    => array(),
+        'context' => $context(17000),
+    );
+
+    // A video the server draws and a picture waiting for an open panel tab.
+    $pieces = array(
+        array('id' => 'a1', 'channel' => 1, 'state' => 'waiting', 'kind' => 'video', 'way' => 'server', 'done' => 124, 'count' => 300, 'made' => $now),
+        array('id' => 'b2', 'channel' => 1, 'state' => 'waiting', 'kind' => 'picture', 'way' => 'tab', 'made' => $now),
+    );
+    $running = $talk + array(
+        'lines'   => array($line(1, true, lang('Make a ten second video of the winter banner.'), 60)),
+        'running' => true,
+        'work'    => array_merge(ws_talk_work_rows(array(array('tool' => 'read_canvas', 'ok' => true), array('tool' => 'make_video', 'ok' => true))), ws_talk_piece_rows($pieces, 1, $now)),
+        'context' => $context(78000),
+    );
+
+    return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+}
+
+/**
+ * The sample talks, printed once as JSON for every holder of the screen.
+ *
+ * @return string a <script type="application/json"> element
+ */
+function pg_look_examples_talk_data()
+{
+    return '<script type="application/json" id="pg_look_talk_data">'
+        . json_encode(pg_look_examples_talk_samples(time()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>';
 }
 
 /**

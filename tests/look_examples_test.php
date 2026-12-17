@@ -509,3 +509,63 @@ function test_look_examples_draw_the_looks_without_a_side_bar()
 	$to = strpos($css, '/* ====', $from + 7);
 	pg_assert_same(0, pg_look_bar_count(($to === false) ? substr($css, $from) : substr($css, $from, $to - $from)), 'the look block draws no side bar');
 }
+
+// The assistant talk: two holders the talk's own script mounts, on samples
+// shaped by the talk's own server functions; a sample answers every request.
+function test_look_examples_assistant_talk()
+{
+	foreach (array('light', 'dark') as $pane) {
+		$html = array_column(pg_look_examples_patterns($pane), 'html', 'id')['pattern-assistant-talk'];
+
+		pg_assert_contains('data-pg-look-talk="rest" data-pg-look-talk-id="' . $pane . '_look_talk_rest"', $html, $pane . ': the talk at rest');
+		pg_assert_contains('data-pg-look-talk="running" data-pg-look-talk-id="' . $pane . '_look_talk_running"', $html, $pane . ': the talk while a request runs');
+		pg_assert_same(2, substr_count($html, '<div class="pg-assistant-talk"></div>'), $pane . ': no line drawn on the server');
+	}
+
+	$samples = pg_look_examples_talk_samples(mktime(15, 0, 0, 12, 17, 2026));
+	$rest = $samples['rest'];
+	$answer = $rest['lines'][1];
+	$later = $rest['lines'][3];
+
+	pg_assert_same(false, $rest['running'], 'at rest: Send');
+	pg_assert_same(array('ai', 'claude'), array_column($rest['assistants'], 'key'), 'two assistants: the name is the picker');
+	pg_assert_true(isset($rest['context']['percent']) && isset($rest['words']['send']), 'the ring\'s figure and the words');
+	pg_assert_same('ask', $answer['leave']['state'], 'the leave card asks');
+	pg_assert_true($answer['leave']['once'], 'with "This time"');
+	pg_assert_same('given', $later['leave']['state'], 'the quiet line that takes it back');
+	pg_assert_same(1, count($answer['pictures']), 'the picture\'s card');
+	pg_assert_same(1, count($answer['designs']), 'the design\'s card');
+	pg_assert_contains('pptx', implode(' ', array_column($answer['designs'][0]['rows'], 'kind')), 'its Download offers the slides');
+	pg_assert_same(1, count($answer['videos']), 'the video\'s card');
+	pg_assert_same(1, count($answer['documents']), 'the document\'s card');
+	pg_assert_same(array('apply' => 2, 'dismiss' => 2), $answer['bulk'], 'two proposals and the "Apply all" row');
+	pg_assert_same('applied', $later['cards'][0]['status'], 'a decided card');
+	pg_assert_same(null, $later['bulk'], 'no row under one card');
+
+	$running = $samples['running'];
+	pg_assert_same(true, $running['running'], 'while a request runs: Stop');
+	pg_assert_same(1, count(array_filter(array_column($running['work'], 'run'))), 'a piece drawn with its progress line');
+	pg_assert_same(1, count(array_filter(array_column($running['work'], 'wait'))), 'a piece waiting for a tab');
+	pg_assert_contains('124 / 300', implode(' ', array_column($running['work'], 'text')), 'how far it got');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
+	pg_assert_contains('pg_look_examples_talk_data()', $screen, 'the samples printed once');
+	pg_assert_contains("pg_js_bundle_tags_once('assets/js/pg_assistant.min.js')", $screen, 'the talk\'s own script');
+	pg_assert_contains('send: sample', $screen, 'every request answered by the sample');
+	pg_assert_contains('talk.pause()', $screen, 'the sample reads nothing');
+}
+
+// mount() sends every request through one sender, the holder's own when it
+// gives one; api.php's by default.
+function test_look_examples_assistant_talk_sender()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$from = strpos($js, '    function mount(holder, data, opts) {');
+	$to = strpos($js, "\n    window.pgAssistantTalk = ");
+	$mount = substr($js, $from, $to - $from);
+
+	pg_assert_contains('var send = opts.send || apiSend;', $mount, 'the sender, api.php by default');
+	pg_assert_contains(': apiSendFile;', $mount, 'a file by default as before');
+	pg_assert_same(0, preg_match_all('/(?<![.\w])apiSend(File)?\(/', $mount), 'no request past the sender');
+	pg_assert_contains('window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows};', $js, 'the other screens keep api.php\'s');
+}

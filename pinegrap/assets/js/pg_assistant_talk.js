@@ -55,7 +55,8 @@
  * file), extra (a function answering more fields for the line: the
  * canvas's outline), here (the place whose lines do not fold), under (a
  * function answering a node for under an answer, or null: the steps the
- * answer ran on the open canvas). mount()
+ * answer ran on the open canvas), send (a function answering a request as
+ * a jQuery promise in place of api.php: Design examples' samples). mount()
  * returns {focus, pause, resume}: a paused
  * talk stops reading; resumed, it reads what came meanwhile.
  *
@@ -73,7 +74,7 @@
     var EVERY_LATE = 10000;
     var LATE = 60000;
 
-    function send(request) {
+    function apiSend(request) {
         request.token = (typeof software_token !== "undefined") ? software_token : "";
 
         return $.ajax({
@@ -86,7 +87,7 @@
     }
 
     // A request with a file, as a form part (the Workspace's upload).
-    function sendFile(request, file) {
+    function apiSendFile(request, file) {
         var form = new FormData();
 
         request.token = (typeof software_token !== "undefined") ? software_token : "";
@@ -191,6 +192,13 @@
     function mount(holder, data, opts) {
         opts = opts || {};
 
+        // How a request reaches the server: api.php, or the holder's own
+        // opts.send (a sample's answers itself, so nothing is sent), which
+        // then takes a file's request too.
+        var send = opts.send || apiSend;
+        var sendFile = opts.send ? function (request) {
+            return opts.send(request);
+        } : apiSendFile;
         var words = data.words || {};
         var aboutBox = holder.querySelector(".pg-assistant-about");
         var talkBox = holder.querySelector(".pg-assistant-talk");
@@ -1833,5 +1841,5 @@
         };
     }
 
-    window.pgAssistantTalk = {mount: mount, send: send, rows: rows};
+    window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows};
 })();
