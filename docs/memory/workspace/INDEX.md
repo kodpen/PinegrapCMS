@@ -244,7 +244,9 @@
 - data-site-access-tab.md: The Share window's Site access tab of a Data table (DT2): who sees it, what it holds, the user picker's right, the site_save action and its checks
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: here]
 - data-site-rows.md: data_rows.php's read side (DT7): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
+- data-site-script-hunt.md: Bug hunt (2026-12-17) of pg_data.js on a site page against data_rows.php on a sandbox: the scenarios run, what was fixed, what read clean, what was left
 - data-site-script.md: pg_data.js (DT9), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, how refusals reach the page, where it is loaded from, what it never does
+- data-site-writes-hunt.md: Bug hunt of data_rows.php's writes (add, update, delete): one_of on a list, an add's limits raced, a delete whose bin copy failed; what read clean
 - data-site-writes.md: data_rows.php's write side (DT8): add, update, delete from a site page; columns written, fixed values, checks, limits, row scope, the spent token, events off
 - data-tables-api.md: Data tables in the external API and MCP with the Workspace off: the data module of api_modules(), what it merges (32 table routes, row events, objects), its scope row and ceiling, how it is tested
 - data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it [decision: here]

@@ -167,6 +167,7 @@
 - erp-parasut-legacy-press-claim.md: The order screen's Paraşüt Create Invoice and E-Shipment run under one named lock per order, so two presses at once cannot write two sales invoices, e-documents or waybills (#7570)
 - erp-parasut-legacy-shipment-deleted-products.md: E-Shipment refuses an order whose lines name a product deleted from the catalogue, naming those lines, instead of leaving them off the waybill (#1630)
 - erp-parasut-legacy-shipment-stock.md: E-Shipment's stock step: every line's product card opened first, then each Paraşüt product made ready once for the order's total; one movement per order line (#1630)
+- erp-parasut-legacy-shipment-unsure.md: View Order › E-Shipment whose POST shipment_documents got no answer: the unsure mark on orders.parasut_shipment_id, the search before the next write, and every reader of the mark (#16005)
 - erp-parasut-legacy-stale-ids.md: Legacy Paraşüt buttons on an order keeping the id of a record deleted on Paraşüt's screen: read first, a 404 naming it as not found left out and its id cleared, any other answer refused (#1544)
 - erp-parasut-legacy-token-401.md: The order screen's Paraşüt buttons, inbox and VKN lookup renew a token Paraşüt answers 401 for while the cache still holds it: forget, renew once, send again (#7569)
 - erp-parasut-overview.md: Paraşüt as a whole: connection card, the ERP's e-document driver, the order screen's legacy Create Invoice and E-Shipment, inbox, export; its decisions and which erp-parasut-* file holds each part [decision: here]
