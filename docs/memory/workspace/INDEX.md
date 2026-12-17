@@ -240,6 +240,7 @@
 - data-site-access-tab.md: The Share window's Site access tab of a Data table (DT2): who sees it, what it holds, the user picker's right, the site_save action and its checks
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: here]
 - data-site-rows.md: data_rows.php's read side (DT7): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
+- data-site-script.md: pg_data.js (DT9), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, how refusals reach the page, where it is loaded from, what it never does
 - data-site-writes.md: data_rows.php's write side (DT8): add, update, delete from a site page; columns written, fixed values, checks, limits, row scope, the spent token, events off
 - data-tables-api.md: Data tables in the external API and MCP with the Workspace off: the data module of api_modules(), what it merges (32 table routes, row events, objects), its scope row and ceiling, how it is tested
 - data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it [decision: here]
@@ -370,6 +371,7 @@
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head (drawHead()) and a channel note's Edit window (edit()); what each holds, Undo and Redo off the rows, Close asking while unsaved
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
+- notes-census-hunt.md: Bug hunt of My Notes and of the personal plans the calendar census shaped (2026-12-17): a racing note save, Close during a save, own plans lost to a row cap; what read clean
 - notes-import-hunt.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean
 - notes-list-focus-kept.md: My Notes' list keeps the keyboard focus over its redraw (each 30 s, a return to the tab, a save): focusSpot() / focusBack() in workspace_note_list.js, data-note-id on every row (#13142)
 - notes-screen-close-out.md: My Notes after the redraw, checked against the sheet at 1440, 1024 and 390 px in both themes (#12295): what matches, the row padding fixed, three differences kept
@@ -410,6 +412,7 @@
 - server-drawn-canvas-hunt.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - share-links-api.md: Share links of agent channel items (SL1, SL2): ws_share_links (11.0.275), make, find, state, take back, sweep, the API routes and MCP tools, the workspace_share.php address [decision: decisions-made-schema-48.md]
 - share-links-channel-sharing.md: The channel head's share mark and menu and Channel info's Sharing part (SL4): what the server sends, the two parts, who sees Stop sharing, the phone entry, what redraws them
+- share-links-hunt.md: Bug hunt of agent channel item share links (2026-12-17): links left open after the agent switch went off, a checklist title's tags in its Markdown; what read clean, what was left
 - share-links-item-menu.md: Share links on the screen (SL3): the item's mark, Share by link… / Stop sharing in its menu, the dialog that shows the address once, the conversation's system line
 - share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check [decision: here]
 - share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown
