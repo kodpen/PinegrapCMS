@@ -213,11 +213,14 @@ function pg_not_found_log_is_prefetch($server)
  *              lookup, keeps it out): the slash variant of a live address
  *              failed, and a short link under the name would take the live
  *              address over
+ *   token      the name is the token of a one-time short link (a link whose
+ *              page or file was deleted, or which sits in the Recycle Bin,
+ *              answers 404): the address is the link's secret
  *   prefetch   pg_not_found_log_is_prefetch()
  *   waf_rule   the firewall logged this request (a signature, a rate, a bot)
  *   automated  pg_request_is_automated(); logged only as a verified crawler
  *
- * @param array $request method, rendering, name, live_page, reshaped, page_answers, item_named, prefetch, waf_rule, automated, verified_crawler
+ * @param array $request method, rendering, name, live_page, reshaped, page_answers, item_named, token, prefetch, waf_rule, automated, verified_crawler
  * @return string
  */
 function pg_not_found_log_decide($request)
@@ -239,7 +242,7 @@ function pg_not_found_log_decide($request)
         return '';
     }
 
-    if (!empty($request['prefetch']) || ((string) ($request['waf_rule'] ?? '') !== '')) {
+    if (!empty($request['token']) || !empty($request['prefetch']) || ((string) ($request['waf_rule'] ?? '') !== '')) {
         return '';
     }
 
@@ -248,6 +251,56 @@ function pg_not_found_log_decide($request)
     }
 
     return 'visitor';
+}
+
+/**
+ * Whether a name has the shape of a short link token
+ * (pg_short_link_new_token(): 32 bytes in URL-safe base64, 43 characters),
+ * the address of a one-time link, which router.php looks up by its hash.
+ * Only such a name is asked about (pg_not_found_log_token_named()). Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_not_found_log_token_shaped($name)
+{
+    return preg_match('/^[A-Za-z0-9_-]{43}$/D', (string) $name) === 1;
+}
+
+/**
+ * True when a short link has this name as its token, as router.php reads one
+ * (token_hash, no name), whether the link is live, in the Recycle Bin or
+ * points at a deleted page: the address is the link's secret, and the log is
+ * read by every manager, the dashboard and GET /seo/not-found. db_q() only,
+ * since this runs inside output_error().
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_not_found_log_token_named($name)
+{
+    if (!pg_not_found_log_token_shaped($name) || !function_exists('pg_short_link_modes_ready') || !pg_short_link_modes_ready()) {
+        return false;
+    }
+
+    $result = db_q("SELECT 1 FROM short_links WHERE (token_hash = ?) AND (name = '') LIMIT 1", array(hash('sha256', (string) $name)));
+
+    return ($result !== false) && (mysqli_num_rows($result) > 0);
+}
+
+/**
+ * The DELETE of the log rows whose address is a short link's token, recorded
+ * before the log left them out (pg_not_found_log_token_named()); run by the
+ * daily sweep. Pure.
+ *
+ * @return string
+ */
+function pg_not_found_log_token_rows_sql()
+{
+    return "DELETE not_found_log
+        FROM not_found_log
+        INNER JOIN short_links ON (short_links.token_hash = SHA2(not_found_log.path, 256)) AND (short_links.name = '')
+        WHERE CHAR_LENGTH(not_found_log.path) = 43";
 }
 
 /**
@@ -515,6 +568,7 @@ function pg_not_found_log_mark()
         'automated'        => $automated,
         'verified_crawler' => $automated && function_exists('waf_bot_verified') && waf_bot_verified() && !pg_not_found_log_ai_fetcher($user_agent),
         'item_named'       => false,
+        'token'            => false,
     );
 
     // The slash variant of an address under a live page (/blog/post/) is
@@ -524,6 +578,13 @@ function pg_not_found_log_mark()
 
     if (($class !== '') && pg_not_found_log_asks_item($name, $reshaped, $live_page)) {
         $request['item_named'] = pg_not_found_log_item_named($name);
+        $class = pg_not_found_log_decide($request);
+    }
+
+    // A one-time link's token is looked up only for a name of its shape that
+    // would be recorded.
+    if (($class !== '') && pg_not_found_log_token_shaped($name)) {
+        $request['token'] = pg_not_found_log_token_named($name);
         $class = pg_not_found_log_decide($request);
     }
 
@@ -727,7 +788,7 @@ function pg_not_found_log_sweep_due()
 /**
  * The daily pass (job.php): the addresses not asked for in
  * PG_NOT_FOUND_LOG_DAYS days go, five thousand at a time within the time
- * budget, then the row cap. Writes the state file when through.
+ * budget, then the row cap and the addresses that are a short link's token. Writes the state file when through.
  *
  * @param int $seconds
  * @return int rows removed
@@ -762,6 +823,15 @@ function pg_not_found_log_sweep($seconds = 5)
     }
 
     $removed += pg_not_found_log_cap();
+
+    // A one-time link's token recorded before the log left such addresses out.
+    if (pg_short_link_modes_ready()) {
+        if (db_q(pg_not_found_log_token_rows_sql(), array()) === false) {
+            pg_not_found_log_failure('removing short link tokens');
+        } else {
+            $removed += max(0, (int) mysqli_affected_rows(db::$con));
+        }
+    }
 
     $file = pg_not_found_log_sweep_file();
 
