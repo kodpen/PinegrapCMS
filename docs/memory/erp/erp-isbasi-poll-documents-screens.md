@@ -6,6 +6,7 @@ description: İşbaşı poll status mapping, fetch_document pitfalls and the e-A
 ## How does `poll` map status?
 - `GET invoices/{id}` → `data.eGovernmentInvoice {description, eStatus, isSended, rejectNote, invoiceTypeForEinvoice, …}` + `invoiceNumber`, `isCancelled`, `cancelText`, `firm {id, code, name}` (the card the invoice landed on → `party`).
 - `isCancelled` → `cancelled`; a cancel text or reject note → `rejected`; `eStatus === 10` → `accepted` (report dictionary: 1/4/8 running, 10 done); error words in the description → `error`; `eStatus 0` and not sent → `created` (saved, not handed to GİB; reading it as "sent" once hid the operator's last step); otherwise `sent`. Kind: `invoiceTypeForEinvoice` 1 e-Fatura, 2/3 e-Arşiv.
+- The list's words are read folded (erp-isbasi-hunt.md).
 - `GetOutgoingInvoiceDataList` only while the ETTN is unknown: it lists e-Faturas only, stays empty until GİB has the document, names a row by its GİB number in a field called `invoiceId`, gives `salesInvoiceId` 0 and ignores `invoiceId` / `salesInvoiceId` filters (2026-11-17), so the GİB number matches.
 
 ## How does `fetch_document` behave?

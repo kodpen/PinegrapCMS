@@ -198,6 +198,32 @@ function test_erp_edoc_isbasi_poll_list_read()
 	pg_assert_same('created', $read['status'], 'a draft stays a draft');
 }
 
+// İşbaşı writes its states in capitals ("HENÜZ İŞLENMEDİ"), and PCRE folds
+// neither the dotted İ to i nor I to the dotless ı: "BAŞARISIZ" read as a
+// success and "İPTAL EDİLDİ" as nothing at all. The words are folded to
+// plain lower-case letters before they are read.
+function test_erp_edoc_isbasi_words_status()
+{
+	pg_assert_same('error', erp_edoc_isbasi_words_status('BAŞARISIZ'), 'failed, in capitals');
+	pg_assert_same('error', erp_edoc_isbasi_words_status('İşlem başarısız'), 'failed, in lower case');
+	pg_assert_same('rejected', erp_edoc_isbasi_words_status('İPTAL EDİLDİ'), 'cancelled, in capitals');
+	pg_assert_same('rejected', erp_edoc_isbasi_words_status('REDDEDİLDİ'), 'rejected, in capitals');
+	pg_assert_same('rejected', erp_edoc_isbasi_words_status('', 'ALICI REDDETTİ'), 'a reject note');
+	pg_assert_same('error', erp_edoc_isbasi_words_status('HATALI'), 'in error');
+	pg_assert_same('accepted', erp_edoc_isbasi_words_status('BAŞARIYLA TAMAMLANDI'), 'done, in capitals');
+	pg_assert_same('accepted', erp_edoc_isbasi_words_status('Kabul edildi'), 'accepted');
+	pg_assert_same('', erp_edoc_isbasi_words_status('HENÜZ İŞLENMEDİ'), 'still waiting');
+	pg_assert_same('', erp_edoc_isbasi_words_status('İşlem Bekliyor.'), 'still waiting');
+
+	pg_assert_true(erp_edoc_isbasi_words_error('BAŞARISIZ'), 'description: failed, in capitals');
+	pg_assert_true(erp_edoc_isbasi_words_error('Hatalı (Sistemdeki kesinti)'), 'description: in error');
+	pg_assert_false(erp_edoc_isbasi_words_error('GİB\'E GÖNDERİLECEK'), 'description: waiting');
+
+	$out = array('success' => false, 'status' => 'sent', 'gib_uuid' => '', 'gib_number' => '', 'kind' => '', 'message' => '', 'error' => '', 'party' => array());
+	$failed = erp_edoc_isbasi_poll_list_read($out, array(array('salesInvoiceId' => '1966', 'status' => 'BAŞARISIZ')), '1966', '', true, '');
+	pg_assert_same('error', $failed['status'], 'the list: a failed document is no accepted one');
+}
+
 // An e-Archive invoice İşbaşı has processed and now reports isCancellable
 // false is past the cancellation window: the press answers with the way out
 // (the consumer's signed return section) instead of sending the operator
